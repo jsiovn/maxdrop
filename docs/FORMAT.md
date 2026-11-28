@@ -2925,7 +2925,7 @@ camera and world, a 2 m square area light of 100 W 1 m in front of the plane or 
 builder's material of base color and translucency color white, specular 0 (V-Ray's sub-materials had reflection 0),
 t = 0 / 0.25 / 0.5 / 0.75 / 1; the mean red over the front-lit reading at t = 0. Lit from the front Cycles shows
 1 / 0.7508 / 0.5004 / 0.2503 / 0, from behind 0 / 0.2498 / 0.4996 / 0.7492 / 0.9996, on 4.2.23, 4.5.16 and 5.2.0
-alike; EEVEE within 0.003 of them on 4.5.16 and 5.2.0, and on 4.2.23 within 0.001 from the front and 0.2480 / 0.4948
+alike; EEVEE within 0.003 of them on 4.5.16 and 5.2.0, and on 4.2.23 within 0.0012 from the front and 0.2480 / 0.4948
 / 0.7434 / 0.9911 from behind. V-Ray 5.2 renders 1 - t and t (the rules below): the Translucent BSDF mixed in by t
 gives V-Ray's shares within 0.01.
 
