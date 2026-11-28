@@ -2872,6 +2872,78 @@ MAXScript reaches a flag's color and position, not its interpolation nor the ram
 calls Digilib's `JFlagCtlData::SetInterp` and `JGradCtlData::SetInterpType` through a C# class it compiles at run
 time; read back after a save, a reset and a load, they keep their values and their renderMap.
 
+### The 3D procedural maps: Noise, Cellular and their XYZGen
+
+procedurals gives five more boxes, after its ten, a 3D map each (3ds Max 2020, gamma off; maxdrop-o53.2.6): Noise
+at levels 4 and thresholds 0.3 / 0.7, one per coordinate source (FixtureNoiseRegular regular, size 2.5, Object XYZ;
+FixtureNoiseFractal fractal, size 2.5, World XYZ, offset (1.5, -2, 0.75), tiling 1.5, angle z 30;
+FixtureNoiseTurbulence turbulence, size 0.25, explicit map channel 2, which a collapsed planar UVW Map gives its box),
+and Cellular (FixtureCellularCircular circular, size 2.5, spread 0.6; FixtureCellularChips chips, size 2.5, spread
+0.4, fractal with 3 iterations), each with three colors of distinct gray. Sizes are in file units (the fixture's:
+millimeters).
+
+| Class (ClassID) | References | Block 0 |
+|---|---|---|
+| Noise `(0x234, 0)` | 0 coords (an XYZGen, below), 1 block 0, 2 map1, 3 map2, 4 output | 0 / 1 color1 / color2, 2 / 3 map1 / map2, 4 / 5 their switches, 6 size, 7 phase, 8 levels, 9 / 10 thresholdLow / thresholdHigh, 11 type (0 regular, 1 fractal, 2 turbulence), 12 coords, 13 output (`0x0013`: {2: 2, 3: 3, 13: 4}) |
+| Cellular `(0xC90017A5, 0x111940BB)` | 0 block 0, 1 coords (an XYZGen), 2 output, 3 cellMap, 4 divMap1, 5 divMap2 | 0 cellColor, 1 / 2 divColor1 / divColor2, 3 cellMap, 4 / 5 divMap1 / divMap2, 6-8 their switches, 9 variation, 10 size, 11 spread, 12-14 lowThresh, midThresh, highThresh, 15 type (0 circular, 1 chips), 16 fractal, 17 iteration, 18 roughness, 19 smooth, 20 adaptive, 21 coords, 22 output (`0x0013`: {3: 3, 4: 4, 5: 5, 21: 1, 22: 2}) |
+
+Cellular's ClassID is the class `maxdrop/reader/owner_slots.py` calls `LAYERED_TEXMAP`, measured on corpus scene B
+only: procedurals' `0x0013` is the same table.
+
+The XYZGen of a 3D map (Noise, Cellular, Dent) is class `(0x100, 0)` of superclass XYZGen `0x0C30` (named
+"Placement", like a UVGen). Its leaves, each a `u32` (`tools/maxdiff.py` on one-change saves of a Noise, the base
+saved twice; procedurals' three Noise read back through `maxdrop/reader`):
+
+| Leaf | Holds | Values |
+|---|---|---|
+| `0x0002` | the coordinate source | 0 Object XYZ, 1 explicit map channel, 2 vertex color channel, 3 World XYZ (MAXScript `coordType` 0, 2, 3, 1): FixtureNoiseRegular 0, FixtureNoiseFractal 3, FixtureNoiseTurbulence 1 |
+| `0x0004` | the map channel | 1 as created; FixtureNoiseTurbulence 2; kept with any source |
+| `0x0010` | not known | 1 in every file; no probe changed it |
+
+Its reference 0, an old ParamBlock: 0 offset (point3, file units), 1 tiling (point3), 2 angle (point3, radians: 30
+degrees is 0.5236), 3 blur (1.0), 4 blur offset (0.0). A source point P becomes `p = R(T P + o)`: the tiling scales
+it per axis, the offset is added, then the angle rotates it about the origin (renderMap: tiling 2 with offset 0.125
+at size 0.1 gives the grid of offset 0.0625 at size 0.05; with angle z 90 an offset along x still shifts the grid
+along u). A positive angle about z turns x toward y: angle z 90 with offset (0, -1, 0) samples the base grid at (1 - v,
+u). The map then evaluates at p / size.
+
+renderMap's footprint for a 3D map, measured on a Noise of size 0.05 (offsets of whole cells, rotations of 180
+degrees about each axis against offset grids flipped, error 1.5e-5): cell (i, j) of an n x n grid evaluates the
+XYZGen at the point `((i + 0.5) / n * s, (j + 0.5) / n * s, 0)`, j = 0 the bottom row, s renderMap's `scale:` (1
+by default, file units): the square [0, s] x [0, s] of the plane z = 0, from the origin. Object XYZ, World XYZ,
+explicit map channel (1 or 2) and vertex color give the same grid: renderMap has no node, so the samples do not
+tell the sources apart; the source is in the leaf above.
+
+`procedurals.maps.jsonl` has a line per 3D map after the twelve lines of the 2D maps and Dent (which keep their
+16 x 16 layout): `name`, `class_id`, `grid` (64), `footprint` (`plane` "xy", `z` 0, `extent` s: 10, the box's
+width, for the XYZ sources, 1 for the map channel), `stats`, then `samples`, 4096 of `[u, v, r, g, b]` laid out as
+the 16 x 16 ones, u and v the cell centers (the point is (u s, v s, 0)). `stats` are of the gray g = (r + g + b) / 3
+of each sample, computed in doubles by the script from the values renderMap gives (recomputed from the written
+samples, rounded to six digits: the same within 3.2e-6):
+
+- `mean`: the mean of g over the N = n x n samples;
+- `std`: the population standard deviation, the square root of the mean of (g - mean)^2;
+- `deciles`: nine values, the k-th (k = 1 to 9) the sample at index floor(k N / 10) of the grays sorted in
+  increasing order, counted from 0 (no interpolation);
+- `feature_length`: from the autocorrelation along a row, rho(L) = sum of (g[r][i] - mean)(g[r][i + L] - mean) over
+  every row r and every i with i + L < n, divided by n (n - L) and by the variance (the mean, the variance: those
+  of the whole grid; no wrap at the row's end). For the first lag L (from 1) with rho(L) < 0.5, the lag where
+  rho crosses one half, linearly between L - 1 (rho(0) = 1) and L, times the cell size s / n: a distance in file
+  units (UV units for the map-channel Noise). null when the variance is 0 or rho stays at one half or above up to
+  L = n - 1.
+
+| Map | extent | mean | std | feature length |
+|---|---|---|---|---|
+| FixtureNoiseRegular | 10 | 0.472 | 0.208 | 1.39 |
+| FixtureNoiseFractal | 10 | 0.574 | 0.211 | 0.694 |
+| FixtureNoiseTurbulence | 1 | 0.0618 | 0.129 | 0.0807 (7 deciles 0: the thresholds clip most of it) |
+| FixtureCellularCircular | 10 | 0.570 | 0.113 | 0.808 |
+| FixtureCellularChips | 10 | 0.545 | 0.186 | 0.233 |
+
+Open: leaf `0x0010`; the order in which an angle on several axes rotates (the fixture turns about z only); what a
+blur does (renderMap with `filter:false` does not blur); which point Object XYZ and World XYZ take on a mesh
+(object or world space, measured by renders, not by renderMap).
+
 ## Asset metadata
 
 - The files a scene names are listed in the stream `FileAssetMetaData3` (every fixture; empty, 0 bytes, when the
