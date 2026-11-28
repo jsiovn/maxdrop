@@ -49,9 +49,12 @@ on one side only: a double-sided plane or disc gets half the flux, the side it f
 per-light diffuse or specular factor: affect diffuse off hides the light from diffuse rays, affect specular and
 affect reflections both off from glossy rays (one switch for both: an issue when only one is off); a contribution
 other than 1 sets the light's diffuse or specular factor, which only EEVEE uses (an issue). Cast shadows off ->
-shadow False (not stored: on, V-Ray's default). The color is the
-scene's swatch rule (convert.colors) of the color, or in temperature mode kelvin_rgb (convert.texmaps) decoded from
-sRGB, as CoronaColor's temperature; V-Ray's own temperature color, which it also stores, is not used.
+shadow False (not stored: on, V-Ray's default). A plane's or disc's directional d (36) narrows its emission: Blender's
+spread pi (1 - d^1.3) and the power x (1 + d^0.85) (directional_spread; measured against V-Ray 5.2, docs/FORMAT.md,
+"Directional, measured"); EEVEE ignores the spread (an issue). A sphere's directional is not imported (an issue).
+The color is the scene's swatch rule (convert.colors) of the color, or in temperature mode kelvin_rgb
+(convert.texmaps) decoded from sRGB, as CoronaColor's temperature; V-Ray's own temperature color, which it also
+stores, is not used.
 
 Plane -> AREA RECTANGLE, disc -> AREA DISK, sphere -> POINT with the radius: a V-Ray plane shines along its local
 -Z, as a Blender area light does, so the node transform stays. The FBX route's spot mirrors and light de-instancing
@@ -182,13 +185,13 @@ from .ids import (
     INVERSE, ZERO_START, BEAM, RECTANGLE_CONE, OVERSHOOT, AMBIENT, FAR, NEGATIVE, SHAPE, WEB_FILE, IES_FILE, IES_ZERO,
     IES_RATED, IES_UNREAD, IES_DARK, IES_SHAPE, NO_FILE, SUN_ZENITH, SUN_COLOR, MISSING, DOUBLE_SIDED, TEXMAP,
     DIRECTIONAL, GLOSSY, NOT_FINITE, OUT_OF_RANGE, MAX_FLOAT, MAX_POWER, CONTRIBUTION, _WEB_ROTATION, IES_NODE_CD,
-    IES_WATTS, WEB_PROFILE, IES_PROFILE, UPWARD,
+    IES_WATTS, WEB_PROFILE, IES_PROFILE, UPWARD, DIRECTIONAL_SPREAD,
 )
 from .families import (
     LightDescription, light_class, environment_sky, area, area_scale, watts, light_color, is_dome, is_mesh_light,
     not_built, describe, _rays, _nonnegative, _cone, WEB_CONE, WEB_BLEND, point_watts, _describe_standard,
     _describe_photometric, _describe_sun, _describe_ies, _ies_radius, _DESCRIBE, Profile, _profile, _shine, _turn,
-    _product, web_lookup, IES_LOOKUP,
+    _product, web_lookup, IES_LOOKUP, directional_spread,
 )
 from .reading import _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard
 from .emitters import EmitterDescription, emitter_radiance, _emitter_strength, spread, describe_emitter

@@ -1318,8 +1318,9 @@ Cycles' hard edge, so a side point is off by up to 0.035 of the on-axis value (r
 for 0.6 Cycles has a tenth of V-Ray's 2.7 % of the on-axis value, at 30° for 0.75 a quarter of its 4.6 %; at 15° for
 0.9, 1.6 % against 4.0 % of the on-axis value). Other sizes, the plane at directional 0.5, 0.75
 and 0.9: 50 × 50 mm on-axis +2.9 %, +5.4 %, +3.4 %, 1 × 1 m −1.9 %, −0.3 %, −3.5 %, the side points within 0.04 of
-the on-axis value. MaxDrop does not import directional yet (the issue line); EEVEE would render such a light with
-the factor and without the narrowing. Not measured: a double-sided plane or disc, the lm, lm/m²/sr and W/m²/sr
+the on-axis value. MaxDrop imports a plane's or disc's directional by this rule (convert.lights.directional_spread,
+maxdrop-o53.3.6; directional above 1 taken as 1); EEVEE renders such a light with the factor and without the
+narrowing (a line in the report). Not measured: a double-sided plane or disc, the lm, lm/m²/sr and W/m²/sr
 units, other distances than 1 m, and the directional values between those of the tables.
 
 ## Standard and photometric lights

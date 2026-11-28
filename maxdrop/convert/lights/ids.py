@@ -201,6 +201,8 @@ MISSING = "%s is animated or not stored: %r is used"
 DOUBLE_SIDED = "double-sided: Blender's area light shines on one side, with half the power"
 TEXMAP = "its texture is not imported: the light has its color"
 DIRECTIONAL = "directional %g is not imported: it shines over the whole hemisphere"
+DIRECTIONAL_SPREAD = ("directional %g: a spread of %.1f degrees, which only Cycles uses (EEVEE shines over the "
+                      "whole hemisphere)")
 GLOSSY = ("affect specular %s, affect reflections %s: Cycles has one switch for both and keeps the light in glossy "
           "rays; EEVEE's specular factor follows affect specular")
 NOT_FINITE = "the power is out of range (sizes %g, %g): 0 W"

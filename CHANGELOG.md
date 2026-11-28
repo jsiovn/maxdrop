@@ -49,6 +49,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   camera gets a still camera's exposure, which is wrong for it. Its vignetting and a white balance that is not neutral are lines in the report.
 - Cameras: a Physical or VRayPhysicalCamera with depth of field on has it in Blender, focused at its focus or target
   distance with its f-number, instead of a line in the report.
+- Lights: a V-Ray plane or disc light's directional narrows its beam: Blender's area light spread, with the power
+  V-Ray gives the narrower beam (measured against V-Ray 5.2), instead of "directional is not imported". Cycles only:
+  EEVEE ignores the spread, a line in the report.
 
 ### Changed
 

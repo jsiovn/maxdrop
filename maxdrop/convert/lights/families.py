@@ -10,17 +10,17 @@ from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
     _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, ChunkError, CLASS, CONTRIBUTION, DECAY_NONE, DECAY_SQUARE,
-    DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DISC, DISK, DOME, DOUBLE_SIDED, EMITTER, ENVIRONMENT_MAP_SLOT, FAR,
-    GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES, IES_SPHERE, IES_UNREAD, IES_WATTS,
-    IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT, LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH,
-    MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE, NOT_SKYLIGHT, OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE,
-    P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE, P_DIFFUSE, P_DIRECTIONAL, P_DOUBLE_SIDED,
-    P_INVISIBLE, P_MULTIPLIER, P_ON, P_SHADOW, P_SIZE0, P_SIZE1, P_SPECULAR, P_TEMPERATURE, P_TEXMAP, P_TEXMAP_ON,
-    P_TYPE, P_UNITS, PHOTOMETRIC, PLANE, POINT, RECTANGLE, RECTANGLE_CONE, REFERENCE_DISTANCE, SHAPE, SHAPE_CYLINDER,
-    SHAPE_DISC, SHAPE_LINE, SHAPE_POINT, SHAPE_RECTANGLE, SHAPE_SPHERE, SKYLIGHT, SPHERE, SPOT, SPOT_DISTRIBUTION,
-    SPOTLIGHT, STANDARD, SUN, SUN_ANGLE, SUN_COLOR, SUN_IRRADIANCE, SUN_LIGHT, SUN_ZENITH, TEXMAP, TYPE_NAMES,
-    UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD, VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT,
-    WEB_PROFILE, ZERO_START,
+    DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED, EMITTER,
+    ENVIRONMENT_MAP_SLOT, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
+    IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
+    LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE, NOT_SKYLIGHT,
+    OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE,
+    P_DIFFUSE, P_DIRECTIONAL, P_DOUBLE_SIDED, P_INVISIBLE, P_MULTIPLIER, P_ON, P_SHADOW, P_SIZE0, P_SIZE1, P_SPECULAR,
+    P_TEMPERATURE, P_TEXMAP, P_TEXMAP_ON, P_TYPE, P_UNITS, PHOTOMETRIC, PLANE, POINT, RECTANGLE, RECTANGLE_CONE,
+    REFERENCE_DISTANCE, SHAPE, SHAPE_CYLINDER, SHAPE_DISC, SHAPE_LINE, SHAPE_POINT, SHAPE_RECTANGLE, SHAPE_SPHERE,
+    SKYLIGHT, SPHERE, SPOT, SPOT_DISTRIBUTION, SPOTLIGHT, STANDARD, SUN, SUN_ANGLE, SUN_COLOR, SUN_IRRADIANCE,
+    SUN_LIGHT, SUN_ZENITH, TEXMAP, TYPE_NAMES, UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD,
+    VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT, WEB_PROFILE, ZERO_START,
 )
 
 
@@ -107,16 +107,17 @@ class LightDescription:
     the camera); diffuse_rays and glossy_rays whether diffuse and glossy rays see it (Cycles); diffuse and specular
     Blender's factors (EEVEE); shadow whether it casts shadows; profile the Profile of the IES file it shines with
     (a photometric web or a VRayIES whose file is found and read: it then is a POINT light, _shine), else None;
+    spread (radians) an AREA's emission angle around its normal (Blender's spread), None for the whole hemisphere;
     users the object indices of the nodes that share it, in walk order."""
     __slots__ = ("key", "name", "kind", "shape", "size", "size_y", "radius", "spot_size", "spot_blend", "angle",
                  "watts", "power", "color", "on", "invisible", "diffuse_rays", "glossy_rays", "diffuse", "specular",
-                 "shadow", "profile", "users")
+                 "shadow", "profile", "spread", "users")
 
     def __init__(self, key, name, kind, shape=None, size=0.0, size_y=0.0, radius=0.0, watts=0.0, power=0.0,
                  color=(1.0, 1.0, 1.0), on=True, invisible=False, diffuse_rays=True, glossy_rays=True, diffuse=1.0,
-                 specular=1.0, spot_size=0.0, spot_blend=0.0, angle=0.0, shadow=True, profile=None):
+                 specular=1.0, spot_size=0.0, spot_blend=0.0, angle=0.0, shadow=True, profile=None, spread=None):
         self.key, self.name, self.kind, self.shape = key, name, kind, shape
-        self.size, self.size_y, self.radius = size, size_y, radius
+        self.size, self.size_y, self.radius, self.spread = size, size_y, radius, spread
         self.spot_size, self.spot_blend, self.angle = spot_size, spot_blend, angle
         self.watts, self.power, self.color = watts, power, color
         self.on, self.invisible, self.diffuse_rays, self.glossy_rays = on, invisible, diffuse_rays, glossy_rays
@@ -201,6 +202,15 @@ def watts(units, multiplier, a):
     return multiplier * a * IMAGE_UNIT / LUMENS_PER_WATT
 
 
+def directional_spread(d):
+    """(spread in radians, factor on the power) of a plane's or disc's directional d (docs/FORMAT.md, "Directional,
+    measured"): Cycles at spread pi (1 - d^1.3) and the power x (1 + d^0.85) renders V-Ray 5.2's on-axis and 45 degree
+    values within 5 % at 0, 0.5 and 0.9 (a plane or disc 200 mm across, 1 m away, in W and the default units). d is
+    taken at most 1, V-Ray's range. Not measured: double-sided, lm, lm/m2/sr and W/m2/sr."""
+    d = min(d, 1.0)
+    return math.pi * (1.0 - d ** 1.3), 1.0 + d ** 0.85
+
+
 def light_color(values, swatches):
     """Linear RGB: kelvin_rgb of the temperature decoded from sRGB in temperature mode, else the color swatch."""
     if values[P_COLOR_MODE] == 1:
@@ -258,8 +268,10 @@ def describe(key, name, values, meters, swatches, scale=1.0):
     double = bool(values[P_DOUBLE_SIDED]) and kind in (PLANE, DISC)
     units = values[P_UNITS]
     flux_scale = 1.0 if units in (UNITS_LM, UNITS_W) else scale  # a sphere's scale is in its key in every mode
+    d = values[P_DIRECTIONAL]
+    spread, factor = directional_spread(d) if d > 0 and kind in (PLANE, DISC) else (None, 1.0)
     try:
-        w = watts(units, values[P_MULTIPLIER], area(kind, size0, size1, double, meters, units) * flux_scale)
+        w = watts(units, values[P_MULTIPLIER], area(kind, size0, size1, double, meters, units) * flux_scale) * factor
     except OverflowError:
         w = math.inf
     if not abs(w) <= MAX_POWER:  # also NaN
@@ -269,8 +281,8 @@ def describe(key, name, values, meters, swatches, scale=1.0):
         issues.append(DOUBLE_SIDED)
     if values[P_TEXMAP] is not None and values[P_TEXMAP_ON]:
         issues.append(TEXMAP)
-    if values[P_DIRECTIONAL] > 0:
-        issues.append(DIRECTIONAL % values[P_DIRECTIONAL])
+    if d > 0:
+        issues.append(DIRECTIONAL % d if spread is None else DIRECTIONAL_SPREAD % (d, math.degrees(spread)))
     diffuse, spec, refl = (bool(values[p]) for p in (P_AFFECT_DIFFUSE, P_AFFECT_SPECULAR, P_AFFECT_REFLECTIONS))
     if spec != refl:
         issues.append(GLOSSY % ("on" if spec else "off", "on" if refl else "off"))
@@ -281,7 +293,7 @@ def describe(key, name, values, meters, swatches, scale=1.0):
                           color=light_color(values, swatches), on=bool(values[P_ON]),
                           invisible=bool(values[P_INVISIBLE]), diffuse_rays=diffuse, glossy_rays=spec or refl,
                           diffuse=values[P_DIFFUSE] if diffuse else 0.0, specular=values[P_SPECULAR] if spec else 0.0,
-                          shadow=bool(values[P_SHADOW]))
+                          shadow=bool(values[P_SHADOW]), spread=spread)
     if kind == PLANE:
         ld.shape, ld.size, ld.size_y = RECTANGLE, 2.0 * size0 * meters, 2.0 * size1 * meters
     elif kind == DISC:

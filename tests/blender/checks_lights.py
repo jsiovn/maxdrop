@@ -309,6 +309,9 @@ def check_light(label, ob, ld, o):
     check(label + ": camera, diffuse and glossy visibility, diffuse and specular factors", flags == want, str(flags))
     check(label + ": shadows as in 3ds Max", light.use_shadow == ld.shadow == (o["name"] not in VRAY_NO_SHADOWS),
           "%s, %s" % (light.use_shadow, ld.shadow))
+    if light.type == 'AREA':
+        check(label + ": no directional, the whole hemisphere (spread 180 degrees)",
+              ld.spread is None and abs(light.spread - math.pi) < 1e-6, "%s, %g" % (ld.spread, light.spread))
 
 
 def check_stock_light(label, ob, ld, o):
@@ -548,6 +551,40 @@ def check_light_nodes():
                   output.is_active_output is False and found == (tree, glow, active) and len(tree.nodes) == 5,
                   "%s %s %d" % (found[1].name, found[2].name, len(tree.nodes)))
         finally:
+            bpy.data.lights.remove(light)
+
+
+def check_light_spread():
+    """Hand-made VRayLight values with a directional (convert.lights.describe, docs/FORMAT.md "Directional,
+    measured"): a plane at 0.5, a disc at 0.5 and a plane at 1 are area lights of the description's spread (106.9,
+    106.9 and 0 degrees) and power x Light Strength; a plane at 0 keeps Blender's own spread, 180 degrees."""
+    from maxdrop import options
+    from maxdrop.build import lights as build_lights
+    from maxdrop.convert import colors
+    from maxdrop.convert import lights as L
+
+    def described(name, kind, directional):
+        v = dict(L.DEFAULTS)
+        v.update({L.P_TEXMAP: None, L.P_TYPE: kind, L.P_UNITS: L.UNITS_W, L.P_MULTIPLIER: 10.0,
+                  L.P_DIRECTIONAL: directional})
+        return L.describe(1, name, v, 0.001, colors.GAMMA_ON)[0]
+
+    lds = [described("SpreadPlane", L.PLANE, 0.5), described("SpreadDisc", L.DISC, 0.5),
+           described("SpreadBeam", L.PLANE, 1.0), described("SpreadWide", L.PLANE, 0.0)]
+    made = [build_lights.make_light(ld, options.LIGHT_STRENGTH) for ld in lds]
+    try:
+        for light, ld, shape, spread in zip(made, lds, ('RECTANGLE', 'DISK', 'RECTANGLE', 'RECTANGLE'),
+                                            (106.89728432793882, 106.89728432793882, 0.0, None)):
+            label = "light spread %s" % ld.name
+            want = math.pi if spread is None else math.radians(spread)
+            check(label + ": an area light of the description's spread",
+                  light.type == 'AREA' and light.shape == shape and abs(light.spread - want) < 1e-6 and
+                  (ld.spread is None if spread is None else abs(ld.spread - want) < 1e-12),
+                  "%s %s %g vs %g" % (light.type, light.shape, math.degrees(light.spread), math.degrees(want)))
+            check(label + ": power x Light Strength", abs(light.energy - ld.power * options.LIGHT_STRENGTH) <=
+                  ld.power * options.LIGHT_STRENGTH * 1e-6, "%g vs %g" % (light.energy, ld.power))
+    finally:
+        for light in made:
             bpy.data.lights.remove(light)
 
 
