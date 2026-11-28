@@ -144,8 +144,8 @@ def check_ies_header(max_path):
 
 
 def check_ies_search_stopped(max_path):
-    """max_path (lights_photometric) copied beside fixture_web.ies and filler files that come first, the texture walk
-    cut to 2 entries per rule: the IES file is not found, so IesPower (1500, override off) takes its power as its
+    """max_path (lights_photometric) copied beside filler files, fixture_web.ies in maps/ beside them, the texture
+    walk cut to 2 entries per rule: the IES file is not found, so IesPower (1500, override off) takes its power as its
     flux and its line says the search stopped; the report's stop line is there once, with materials and without
     (only the IES lookup walks then)."""
     from maxdrop import options
@@ -165,7 +165,10 @@ def check_ies_search_stopped(max_path):
         for n in range(3):
             with open(os.path.join(scratch, "a%d.txt" % n), "wb") as f:
                 f.write(b"x")
-        with open(os.path.join(scratch, "fixture_web.ies"), "wb") as f:
+        # in maps/, not beside the scene: the scene's folder is read in the file system's order (hashed on ext4),
+        # so a file beside it could be among the 2 entries taken; maps/ is entered only after that listing
+        os.mkdir(os.path.join(scratch, "maps"))
+        with open(os.path.join(scratch, "maps", "fixture_web.ies"), "wb") as f:
             f.write(FIXTURE_WEB)
         stop = "Texture search of the scene's folder stopped after 2 files and folders, in " + scratch
         textures.TextureIndex = Small
