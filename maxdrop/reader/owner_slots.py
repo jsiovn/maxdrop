@@ -21,6 +21,8 @@ from .classdir import ClassId
 
 # A class no fixture has (reader/classids.py takes a class only with a fixture): measured by the M2 gate.
 LAYERED_TEXMAP = ClassId(0xC90017A5, 0x111940BB)  # a composite-like map from a plug-in; name not needed
+# 3ds Max's Blend material: the layered fixture has it, its rule (and its classids.py name) comes with the code lane
+BLEND_MTL = ClassId(0x250, 0)
 
 _MTL, _TEX = classids.SC_MATERIAL, classids.SC_TEXMAP
 
@@ -33,6 +35,7 @@ TABLE = {
     (_MTL, classids.VRAY_MTL_WRAPPER): {0: {0: 1}},
     (_MTL, classids.DOUBLE_SIDED_MTL): {0: {0: 1, 1: 2}},
     (_MTL, classids.SHELLAC_MTL): {0: {0: 1, 1: 2}},
+    (_MTL, BLEND_MTL): {0: {5: 1, 6: 2, 7: 3}},  # map1, map2, mask (layered)
     (_MTL, classids.VRAY_LIGHT_MTL): {0: {2: 1, 5: 2, 9: 3}},  # also corpus scene B's
     (_MTL, classids.VRAY_MTL): {4: {100 + k: 7 + k for k in range(27)}},  # texmap_diffuse ... in the maps block
     (_TEX, classids.BITMAP_TEX): {0: {15: 2}},

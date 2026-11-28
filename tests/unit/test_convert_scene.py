@@ -96,6 +96,7 @@ UV_LAYERS = {
     "uvwmap_oblique": ["UVMap"],
     "uvwmap_pole": ["UVMap"],
     "exposure": [],  # its box, without Generate Mapping Coords; the cameras are no mesh
+    "layered": ["UVMap"],
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
