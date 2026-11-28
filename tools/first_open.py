@@ -30,9 +30,9 @@ versions apart: a run replaces the files of the same label and tag. The answers,
 
 The JSON holds counts, class names, issue kinds (names, file names and numbers removed: issue_kind()), the image's
 statistics and the exposure it was rendered with (image.exposure, in stops) only; read it before quoting it anywhere
-public, as a name the rules miss can slip through. The images and the log show and
-name the scene: keep all of them outside the repository for scenes that are not yours. Exit 0 when every answer is
-yes. Unlike tools/baseline.py there is no memory watch, only the time limit. Standard library only outside Blender.
+public, as a name the rules miss can slip through. The images and the log show and name the scene: keep all of them
+outside the repository for scenes that are not yours. Exit 0 when every answer is yes. Unlike tools/baseline.py there
+is no memory watch, only the time limit. Standard library only outside Blender.
 """
 import argparse
 import json
