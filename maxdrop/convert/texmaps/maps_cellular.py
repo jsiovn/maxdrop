@@ -20,9 +20,9 @@ from .values import _flag, _num
 
 # Not measured (maxdrop-o53.3.10 fits them): 3ds Max's cells per size against the Voronoi Texture's per unit of its
 # vector (CELL_SCALE), circular as F1 / spread and chips as 1 - (the distance to the edge) / spread, an iteration as
-# one octave (Detail = iterations - 1, roughness 0.5, lacunarity 2), the ramp cell color up to the low threshold,
-# division color 1 at the middle one and division color 2 from the high one. CELL_DEFAULT_SIZE assumes 3ds Max's
-# default size 5 is in inches, as Noise's 25 is.
+# one octave (Detail = iterations - 1, roughness 0.5, lacunarity 2, the octaves' sum normalized), the ramp cell color
+# up to the low threshold, division color 1 at the middle one and division color 2 from the high one.
+# CELL_DEFAULT_SIZE assumes 3ds Max's default size 5 is in inches, as Noise's 25 is.
 CELL_SCALE = 1.0
 CELL_DEFAULT_SIZE = 0.127  # meters
 DEFAULT_SPREAD = 0.5
@@ -37,12 +37,14 @@ def cellular_placement(cell):
 
 def cellular_ramp(cell):
     """(multiplier, addend) of the Math MULTIPLY_ADD the builder puts after the Voronoi Texture's distance d: u = d /
-    spread for circular (F1), u = 1 - d / spread for chips (the distance to the edge)."""
+    spread for circular (F1), u = 1 - d / spread for chips (the distance to the edge). d is the raw distance at
+    detail 0, Blender's normalized sum of the octaves above it."""
     return (-1.0 / cell.spread, 1.0) if cell.kind == CHIPS else (1.0 / cell.spread, 0.0)
 
 
 def _thresholds(m):
-    """low, mid and high within 0..1, each at least THRESHOLD_SPAN above the one before (a step stays a ramp)."""
+    """low, mid and high, each clamped to 0..1, then mid and high pushed to at least THRESHOLD_SPAN above the one
+    before (a step stays a ramp; u is not bounded, so they may pass 1)."""
     low, mid, high = (min(1.0, max(0.0, _num(m, pid, d))) for pid, d in ((CL_LOW, 0.0), (CL_MID, 0.5),
                                                                         (CL_HIGH, 1.0)))
     mid = max(mid, low + THRESHOLD_SPAN)
@@ -61,7 +63,7 @@ def _cellular_leaf(conv, m, walk):
         spread = DEFAULT_SPREAD
     ctype = m.param(CL_TYPE, 0)
     kind = CELL_TYPES.get(ctype, CIRCULAR) if isinstance(ctype, int) and not isinstance(ctype, bool) else CIRCULAR
-    if ctype is not None and ctype not in CELL_TYPES:
+    if ctype is not None and kind == CIRCULAR and ctype != 0:
         conv._issue(walk, m.index, "Cellular %r: type %r drawn as circular" % (m.name, ctype))
     fractal = _flag(m, CL_FRACTAL, False)
     detail = min(MAX_DETAIL, max(0.0, _num(m, CL_ITERATION, 3.0) - 1.0)) if fractal else 0.0

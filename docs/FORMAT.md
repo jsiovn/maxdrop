@@ -2531,12 +2531,17 @@ the scale, the octaves and the contrast can match.
 
 Cellular (maxdrop-o53.3.3) is Mix(Mix(cell, division 1) by Remap(u, low to mid), division 2) by Remap(u, mid to
 high), each side its map when used, else its color (3ds Max's defaults white, grey 0.5, white), approximated and
-counted as Noise; u a Cellular leaf: a Voronoi Texture (3D, Euclidean, Scale 1, randomness 1, normalized) on its
+counted as Noise; u a Cellular leaf: a Voronoi Texture (3D, Euclidean, Scale 1, randomness 1) on its
 coordinate source as Noise's (the same sources, units and q = R(angle) (tiling * p + offset) / size), then a
 MULTIPLY_ADD: circular u = F1 / spread, chips u = 1 - (the distance to the edge) / spread; fractal on: Detail =
-iteration - 1 (0..15), roughness 0.5, lacunarity 2, else Detail 0. The Remaps are Float Curves, flat past their
-ends: the cell color up to lowThresh, division 1 at midThresh, division 2 from highThresh (each clamped to 0..1 and at
-least 0.001 above the one before). Provisional, not measured until maxdrop-o53.3.10 fits them against the
+iteration - 1 (0..15), roughness 0.5, lacunarity 2, Normalize on (the octaves' sum brought back to one octave's
+range), else Detail 0 and Normalize off: Normalize also rescales a single octave (F1 divided by sqrt 3, the edge
+distance unchanged; at Detail 2 F1 0.3299 and the edge distance 1.6 times the raw sum: a geometry-nodes probe of the
+same node on 4.2.23, 4.5.16 and 5.2.0). Blender 5.2's Voronoi places its points otherwise than 4.2's and 4.5's (the
+same probe: other distances at the same points), so the cells differ between versions; only statistics can match.
+The Remaps are Float Curves, flat past their ends: the cell color up to lowThresh, division 1 at midThresh, division
+2 from highThresh (each clamped to 0..1, then mid and high pushed to at least 0.001 above the one before, past 1 if
+need be). Provisional, not measured until maxdrop-o53.3.10 fits them against the
 procedurals samples (below): one Blender cell per size, both shading formulas and the spread's place in them, the
 ramp's order, an iteration as an octave, and the default size of 5 inches (0.127 m) a size that cannot be read
 takes (assumed in inches as Noise's 25). The samples already say: chips holds the cell color (its 0.706 gray) over

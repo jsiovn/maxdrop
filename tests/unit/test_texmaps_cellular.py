@@ -11,6 +11,7 @@ numbers the builder copies, no Blender.
 import collections
 import math
 import os
+import struct
 import sys
 import types
 import unittest
@@ -21,8 +22,8 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.texmaps_support import (  # noqa: E402 (after the loader)
-    _bitmap, _decodes, _noise, _table, _vnormal, Checks, classids, colors, FakeMap, FakeOld, FakeGraph, Fixture, mat,
-    reader_materials, Ref, tx,
+    _bitmap, _decodes, _noise, _table, _vnormal, Checks, classids, colors, FakeChunk, FakeMap, FakeOld, FakeGraph,
+    Fixture, mat, reader_materials, Ref, tx,
 )
 
 RED, GREEN, BLUE = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
@@ -45,8 +46,14 @@ def _cell(index=1, coords=None, level=None, **params):
     return m
 
 
-def _conv(*objects, meters=CM, swatches=None):
-    return tx.TexmapConverter(FakeGraph(*objects), _table(), swatches=swatches, meters=meters)
+def _conv(*objects, meters=CM, swatches=None, source=None):
+    """A converter of those objects; source: the XYZGen's leaves (coordinate source, map channel) as stored (None:
+    no chunk)."""
+    chunk_map = None
+    if source is not None:
+        leaves = [FakeChunk(cid, struct.pack("<I", v)) for cid, v in zip((0x0002, 0x0004), source)]
+        chunk_map = {XYZGEN_OBJECT: FakeChunk(0x0100, children=leaves)}
+    return tx.TexmapConverter(FakeGraph(*objects, chunk_map=chunk_map), _table(), swatches=swatches, meters=meters)
 
 
 def _graph(*objects, kind=tx.COLOR, **kw):
@@ -148,6 +155,26 @@ class CellularRule(Checks):
                 self.assertIsInstance(g.root, tx.Mix)
                 self.assertEqual(g.issues, ("Cellular 'cell': " + issue,))
         self.assertEqual(_graph(_cell(p16=0, p18=0.3)).issues, ())
+        g = _graph(_cell(p15=1.0))
+        self.assertEqual(g.root.a.mask.input.kind, tx.CIRCULAR)
+        self.assertEqual(g.issues, ("Cellular 'cell': type 1.0 drawn as circular",))
+
+    def test_coordinate_sources(self):
+        """Its XYZGen's source as Noise's: World XYZ in meters; a map channel in UV units (a size not read: 3ds Max's
+        default as the file stores it); vertex color on UV channel 1, a line naming the Cellular."""
+        coords = {tx.XYZ_OFFSET: (0.5, 0.0, 0.0)}
+        cell = _graph(_cell(coords=coords, p10=25.0), source=(3, 1)).root.a.mask.input
+        self.assertEqual(cell.coords.source, tx.WORLD_XYZ)
+        self.close((cell.size, cell.coords.offset[0]), (0.25, 0.005))
+        cell = _graph(_cell(coords=coords, p10=25.0), source=(1, 2)).root.a.mask.input
+        self.assertEqual((cell.coords.source, cell.coords.channel), (tx.EXPLICIT, 2))
+        self.close((cell.size, cell.coords.offset[0]), (25.0, 0.5))
+        g = _graph(_cell(coords={}, p10=0.0), source=(1, 1))
+        self.close(g.root.a.mask.input.size, 12.7)
+        self.assertEqual(g.issues, ("Cellular 'cell': size 0.0 not converted: 12.7 UV units",))
+        g = _graph(_cell(coords={}), source=(2, 0))
+        self.assertEqual((g.root.a.mask.input.coords.source, g.root.a.mask.input.coords.channel), (tx.EXPLICIT, 1))
+        self.assertEqual(g.issues, ("Cellular 'cell': vertex color coordinates not imported: UV channel 1",))
 
     def test_sides(self):
         """A side map used: the converted map on that side; switched off: its color. A data input: the means."""

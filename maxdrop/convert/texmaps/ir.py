@@ -198,7 +198,8 @@ class Noise:
 class Cellular:
     """A Cellular map's pattern u, a float: Blender's Voronoi Texture on its Coordinates at its size (meters; UV units
     on a map channel), circular (F1 / spread) or chips (1 - the distance to the edge / spread), with detail octaves
-    past the first (fractal) (cellular_placement, cellular_ramp). A leaf: two Remaps of it mix the three sides."""
+    past the first (fractal: their normalized sum) (cellular_placement, cellular_ramp). A leaf: two Remaps of it mix
+    the three sides."""
     coords: Coordinates = Coordinates()
     size: float = 0.127
     spread: float = 0.5

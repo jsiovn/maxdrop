@@ -232,14 +232,15 @@ class _Textures:
     def cellular(self, n, depth):
         """A Cellular leaf's pattern u, a float socket: its source point through a POINT Mapping node
         (texmaps.cellular_placement), a Voronoi Texture (3D, Euclidean; circular F1, chips the distance to the edge;
-        Scale 1, Detail the leaf's, Roughness 0.5, Lacunarity 2, normalized, Randomness 1), then a Math MULTIPLY_ADD
-        (texmaps.cellular_ramp: d / spread, or 1 - d / spread). Every input set: the node's defaults are not ours."""
+        Scale 1, Detail the leaf's, Roughness 0.5, Lacunarity 2, Randomness 1; normalized only with octaves: at Detail
+        0 Normalize divides F1 by sqrt 3, measured), then a Math MULTIPLY_ADD (texmaps.cellular_ramp: d / spread, or
+        1 - d / spread). Every input set: the node's defaults are not ours."""
         vector = self.placement(self.coordinates(n.coords, depth + 3), tx.cellular_placement(n), depth + 2)
         tex = self.node("ShaderNodeTexVoronoi", depth + 1)
         tex.voronoi_dimensions = '3D'
         tex.feature = 'DISTANCE_TO_EDGE' if n.kind == tx.CHIPS else 'F1'
         tex.distance = 'EUCLIDEAN'
-        tex.normalize = True
+        tex.normalize = n.detail > 0.0
         self.links.new(vector, _in(tex, "Vector"))
         for identifier, value in (("Scale", 1.0), ("Detail", n.detail), ("Roughness", tx.CELL_ROUGHNESS),
                                   ("Lacunarity", tx.CELL_LACUNARITY), ("Randomness", 1.0)):

@@ -44,7 +44,7 @@ def _mapping_ok(mapping, placed):
 
 
 def _voronoi_chain(socket, cell, label):
-    """Check the nodes from a Cellular leaf's MULTIPLY_ADD at socket back to its source point; the Voronoi node."""
+    """Check the nodes from a Cellular leaf's MULTIPLY_ADD at socket back to its source point."""
     from maxdrop.convert import texmaps as tx
     ramp = _from(socket)
     ok = ramp is not None and ramp.bl_idname == "ShaderNodeMath" and ramp.operation == 'MULTIPLY_ADD'
@@ -52,23 +52,23 @@ def _voronoi_chain(socket, cell, label):
           ok and close([_input(ramp, "Value_001").default_value, _input(ramp, "Value_002").default_value],
                        list(tx.cellular_ramp(cell)), 1e-6), getattr(ramp, "bl_idname", None))
     if not ok:
-        return None
+        return
     node, output = _link(_input(ramp, "Value"))
     ok = node is not None and node.bl_idname == "ShaderNodeTexVoronoi" and output == "Distance"
     check("builder cellular (%s): a Voronoi Texture's distance, %s, Euclidean, its inputs set" % (label, cell.kind),
-          ok and node.voronoi_dimensions == '3D' and node.distance == 'EUCLIDEAN' and node.normalize
+          ok and node.voronoi_dimensions == '3D' and node.distance == 'EUCLIDEAN'
+          and node.normalize == (cell.detail > 0.0)
           and node.feature == ('DISTANCE_TO_EDGE' if cell.kind == tx.CHIPS else 'F1')
           and close([_input(node, k).default_value for k in ("Scale", "Detail", "Roughness", "Lacunarity",
                                                              "Randomness")], [1.0, cell.detail, 0.5, 2.0, 1.0], 1e-6),
           getattr(node, "bl_idname", None))
     if not ok:
-        return None
+        return
     mapping = _from(_input(node, "Vector"))
     check("builder cellular (%s): a POINT Mapping node of texmaps.cellular_placement" % label,
           _mapping_ok(mapping, tx.cellular_placement(cell)), getattr(mapping, "bl_idname", None))
     if mapping is not None:
         check("builder cellular (%s): on its source point" % label, _source_ok(mapping, cell.coords))
-    return node
 
 
 def check_builder_xyz_sources():
@@ -93,6 +93,15 @@ def check_builder_xyz_sources():
             check("builder xyz sources (source %d, channel %d): the Mapping node on its source point"
                   % (coords.source, coords.channel), mapping is not None and _source_ok(mapping, coords),
                   [n.bl_idname for n in material.node_tree.nodes])
+        world = tx.Coordinates(tx.WORLD_XYZ)
+        inner = tx.Mix(tx.Constant((1.0, 0.0, 0.0)), tx.Constant((0.0, 0.0, 1.0)), 0.0, tx.Noise(world, 0.25))
+        root = tx.Mix(inner, tx.Constant((0.0, 1.0, 0.0)), 0.0,
+                      tx.Remap(tx.Cellular(world, 0.5), ((0.0, 0.0), (1.0, 1.0))))
+        ir = cm.MaterialIR(129, "SourceShared", "test", base_color=cm.Input((0.5, 0.5, 0.5), cm.MapRef(1)))
+        ir.textures = {"base_color": tx.TextureGraphIR(root, tx.COLOR, True)}
+        kinds = [n.bl_idname for n in builder.make(ir).node_tree.nodes]
+        check("builder xyz sources: a Noise and a Cellular on World XYZ share one Geometry node",
+              kinds.count("ShaderNodeNewGeometry") == 1 and kinds.count("ShaderNodeMapping") == 2, kinds)
     finally:
         empty_scene()
 
@@ -177,7 +186,7 @@ def check_import_procedurals():
             tex = nodes(name, "ShaderNodeTexVoronoi")
             mapping = _from(_input(tex[0], "Vector")) if len(tex) == 1 else None
             check("import procedurals: %s a Voronoi Texture %s, Detail %g" % (name, feature, detail),
-                  mapping is not None and tex[0].feature == feature
+                  mapping is not None and tex[0].feature == feature and tex[0].normalize == (detail > 0.0)
                   and abs(_input(tex[0], "Detail").default_value - detail) < 1e-6
                   and close(list(_input(mapping, "Scale").default_value), [400.0] * 3, 1e-3),
                   [n.bl_idname for n in tex])
