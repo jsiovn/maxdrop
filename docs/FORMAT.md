@@ -1517,8 +1517,8 @@ and a file larger than 4 MiB, of more than 4096 angles per axis or 2^20 candelas
 number out of range or out of order, are not read (a line in the report).
 
 **IES profile** (maxdrop-o53.1.2, `convert/ies.py`, `LightDescription.profile`): every VRayIES (whatever its
-override and power) and every photometric web light (block 3: 0 the file, 1 to 3 its X, Y, Z rotation, kept as
-stored; their unit and order are not measured, maxdrop-o53.3.5 applies them) looks its file up as the texture rules
+override and power) and every photometric web light (block 3: 0 the file, 1 to 3 its X, Y, Z rotation in degrees,
+applied: "Photometric web in Blender, measured") looks its file up as the texture rules
 find maps (never a UNC path or a link), each file read once per import. A file found and read gives the light a
 profile: the base name of the file found; the text up to the last candela (Latin-1, a character per byte; the bytes
 after the table are never read); the largest candela of the table and the one at the nadir, both times the candela
@@ -1700,6 +1700,51 @@ of a column vector:
 The web light renders within 0.43 % of the formula in every row, closer than the file's candelas interpolated linearly
 in angle (up to 1.28 %): between the grid angles it interpolates more smoothly than linearly (not ruled here; the linear
 rule of "IES files" is the VRayIES's flux, measured). The VRayIES unrotated: 0.07 % from the formula.
+
+**Photometric web in Blender, measured** (maxdrop-o53.3.5; Blender 4.2.23, 4.5.16 and 5.2.0, headless, scratch
+scripts not committed). The file above, written from its recipe (5718 bytes, the SHA-256 above), through a web light
+and a VRayIES of `convert.lights.describe` and `build.lights.make_light` at Light Strength 1.43, in the setup of "The
+IES Texture node in Blender, measured" (Cycles CPU, no bounces, a black World, a Diffuse BSDF floor of 1.0, the light
+1 m above it with an identity transform, an orthographic camera 0.02 m wide 0.9 m above each floor point, the mean of
+its 8 × 8 pixels). The rules MaxDrop applies (`convert/lights/families.py`, `build/lights.py`):
+
+- **The lookup.** The node's Vector is Texture Coordinate > Normal (what the node reads unlinked: the same pixels at
+  radius 0 and 0.1 m, the direction d of the shaded point in the light's local frame) times a matrix M of the
+  light's: v = M · d. Blender reads the file at θ = acos(−v_z), φ = atan2(v_x, v_y) + 180°, so a web light, read at
+  φ = atan2(−u_y, u_x) with u = R_z(−c) · R_y(−b) · R_x(a) · d, gets M = R_z(−90°) · R_z(−c) · R_y(−b) · R_x(a); a
+  VRayIES, read at φ = atan2(d_y, d_x), the mirror v = (−d_y, −d_x, d_z). The matrix is in the Light datablock: the
+  nodes of one light share it and keep 3ds Max's transform.
+- **The rotation's unit.** Block 3's parameters 1 to 3 are floats (ParamBlock2 type 0, not an angle in radians):
+  degrees, as MAXScript sets them (the lights_photometric fixture stores type 0; a probe scene saved with web X 30,
+  Y 45, Z 60 reads 30, 45, 60).
+- **The intensity.** The node's output is the light's cd over the file's largest candela times its ballast factor
+  (the largest candela times the multiplier): Cycles multiplies the candelas by both factors, V-Ray's web light by
+  neither. A web file of ballast factor 0, dark in Cycles and not in V-Ray, keeps the wide spot.
+
+The five floor points (as in "Photometric web, measured"), on 5.2; the error is the largest difference over the five
+points relative to V-Ray's value at the point (for the dimmest, at least 5 % of the row's brightest):
+
+| Light | Below | +X | −X | +Y | −Y | 5.2 | 4.2 and 4.5 |
+|---|---|---|---|---|---|---|---|
+| web, 960.46 cd | 0.2666 | 0.2652 | 0.0517 | 0.1228 | 0.3049 | 0.14 % | 1.65 % |
+| web, 1000 cd; also with multiplier 2, also with ballast 0.5 | 0.2775 | 0.2761 | 0.0538 | 0.1278 | 0.3174 | 0.14 % | 1.65 % |
+| web X 30 | 0.1580 | 0.1684 | 0.0259 | 0.0486 | 0.1844 | 0.22 % | 0.22 % |
+| web X −30 | 0.4387 | 0.4440 | 0.0870 | 0.2056 | 0.2874 | 0.43 % | 0.43 % |
+| web Y 30 | 0.3720 | 0.1996 | 0.2040 | 0.1684 | 0.4440 | 0.35 % | 5.27 % |
+| web Z 60 | 0.2666 | 0.3919 | 0.0765 | 0.2060 | 0.0829 | 0.07 % | 0.37 % |
+| web X 45, Y 45 | 0.1427 | 0.0306 | 0.1105 | 0.0281 | 0.1693 | 0.20 % | 0.20 % |
+| web X 30, Y 45, Z 60 | 0.4524 | 0.1790 | 0.2633 | 0.1372 | 0.4610 | 5.43 % | 11.63 % |
+| VRayIES, 1000 lm | 0.2666 | 0.2652 | 0.0517 | 0.3049 | 0.1228 | 0.15 % | 1.61 % |
+
+Over the row's brightest (the metric of "Photometric web, measured") the largest error is 1.53 % on 5.2, 4.01 % on
+4.x. Where a row misses, Blender reads the file so, not the turn: the same file angles below the light without a
+web rotation render the same way. θ 30.2°, φ 357.4° (the −X point of the last row) +2.1 % over the formula on 5.2,
++7.2 % on 4.2; θ 67.1°, φ 355.0° (its +Y point) +5.6 %, +11.9 %; φ 0 on 4.x +1.6 % at θ 26.6° (the unrotated +X
+point) and +4.7 % at θ 3.4° (the −X point of Y 30), on 5.2 +0.1 % and −0.7 %; φ 20°, 40°, 55° and 340° within 0.12 %
+on both. So Blender reads a file of planes 0 to 360° less closely between its last two planes (345° to 360° here),
+and 4.x also on its first; elsewhere 5.2 renders V-Ray's pixel within 0.43 %. 4.5 renders what 4.2 does. Not
+measured: the dimmer of a web light, type A and B files, a VRayIES's own rotation (`rotation_X`, `_Y`, `_Z`: not
+read).
 
 ## Cameras
 
