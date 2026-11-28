@@ -24,6 +24,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   Translucent BSDF mixed in by the translucency (its color or map), and its back material, when switched on (also at
   a black translucency), on back faces, instead of its front material alone; the weight follows V-Ray's documented rule, not measured against V-Ray
   yet, and a colored translucency is drawn as its mean (a line in the report).
+- Cameras: a VRayPhysicalCamera's exposure is imported in stops, as bright as V-Ray 5.2 renders it (its f-number,
+  shutter speed and ISO, or its exposure value, with the lens's focus; measured): the scene camera's becomes the
+  scene's view exposure, the others are named in the report's render line. A cinematic or video camera is taken as a
+  still one (not measured). Its vignetting and a white balance that is not neutral are lines in the report.
+- Cameras: a Physical or VRayPhysicalCamera with depth of field on has it in Blender, focused at its focus or target
+  distance with its f-number, instead of a line in the report.
 
 ### Changed
 

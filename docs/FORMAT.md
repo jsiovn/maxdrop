@@ -1748,7 +1748,8 @@ other from the default 4: 1 white, 2 0.75 0.886365 1, 3 0.816122 0.889125 1, 4 t
 1 0.825353 0.628004, 7 white; 0 (after 4), 8 and 9 (after 7) left the color as it was, whether they set or keep one is
 not measured (maxdiff of 4 -> 0 changes 37 only). What each preset stands for is not read. **Physical**, block 0: 6 f-number (float, 8); its exposure (22 exposure gain
 type, 23 ISO, 24 exposure value: descriptor names only, not checked by maxdiff) is for the exposure control of the
-RenderEnvironment, not read. The exposure fixture
+RenderEnvironment, not read. The camera type (MAXScript `type`: still, cinematic, video) is not read either:
+MaxDrop takes t = 1 / shutter speed, the still camera's (a cinematic or video camera: not measured). The exposure fixture
 (`tools/fixtures/exposure.ms`, system unit millimeters; values read back through `maxdrop/reader`; the column heads
 are VRayPhysicalCamera's ids, the Physical row names its own):
 
@@ -1824,7 +1825,8 @@ the formula. The lens and camera type, measured on a self-lit plane at the defau
 **In Blender.** MaxDrop's lights render as bright as V-Ray's unexposed pixel (Light Strength 1.43, "Power, measured";
 the standard Omni, Spot and Direct included: the 0.705 above is the light's color), so the camera's exposure is
 `scene.view_settings.exposure` = log2(factor) = 1.9924 + log2(ISO · t / N²) + 2 log2(f / v), in mode 2 8.6362 − EV +
-2 log2(f / v), in mode 0 0 stops. The exposure fixture: FixtureExpPhysical −2.3308 (focused at its target, 3816.08
+2 log2(f / v); mode 0 is 0 stops, which MaxDrop imports as no exposure (the scene's view exposure is left as it
+was). The exposure fixture: FixtureExpPhysical −2.3308 (focused at its target, 3816.08
 mm), FixtureExpValue −2.5076, FixtureExpTint −5.6515, FixtureExpStored −5.0076 (these three at the 200 mm target
 distance), FixtureExpOff 0; renders of the fixture's box under V-Ray's default lights, on / off, give these factors
 within 0.7 % (FixtureExpOff's view misses the box).
@@ -1860,9 +1862,18 @@ the image (keystone): Blender has nothing like it.
 **Blender.** sensor_fit HORIZONTAL, so Blender's horizontal FOV is 2 atan(sensor / (2 · lens)) at any render aspect;
 sensor 36 mm for Free and Target (3ds Max's render aperture width), the film width for the others; lens = sensor /
 (2 tan(FOV / 2)). shift_x / shift_y = minus the shift fractions (Blender moves the frame, both in image widths with
-a horizontal fit). Clipping when 3ds Max clips. Depth of field, distortion, tilt, a multi-pass effect and V-Ray's
-exposure are lines in the report. The render size and pixel aspect go to the Blender scene, with the scene camera,
-only for a file that has a camera (build/cameras.py).
+a horizontal fit). Clipping when 3ds Max clips. Depth of field (Physical 11, V-Ray 25) on: Blender's at the focus
+distance in meters (the specified focus distance, else the target distance, a targeted camera's distance to its
+target node) and the f-number (Physical 6, V-Ray 2) as its f-stop; how far Blender's blur matches 3ds Max's or V-Ray's
+is not measured. A VRayPhysicalCamera's exposure in stops by the formula of "In Blender" above (mode 0: none), clamped
+to Blender's −32 .. 32 (a line); with no focus beyond the focal length (or a specified FOV of 180° or more) the lens
+term is left out (not measured); f-number, shutter speed or ISO at or below 0, or a mode other than 0 to 2: no
+exposure, a line. The scene camera's exposure becomes the scene's view exposure (build/cameras.py). Vignetting on with
+an amount, and a white balance (19) whose channel factors (1 / wb_c over the mean of the three) are off 1 by more than
+1 % with the exposure imported (the default preset 4's colour is within 0.05 %), are lines in the report; a
+Physical camera's exposure has none (the exposure control it depends on is not read). Distortion, tilt and a
+multi-pass effect are lines in the report. The render size and pixel aspect go to the Blender scene, with the scene
+camera, only for a file that has a camera (build/cameras.py).
 
 ## Render settings and saved views
 

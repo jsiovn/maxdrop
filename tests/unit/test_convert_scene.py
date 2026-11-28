@@ -190,9 +190,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                           "Max's: the Mirror is moved below the Solidify only for a rim lying on the plane, with slice "
                           "and weld on"],
           "lookat": [NO_DECAY],  # its target spot (its Perspective viewport is a note of the report, no issue)
-          "cameras": ["camera: depth of field is not imported"] * 2 + [
-              "camera: its exposure is not imported: Blender renders as if the camera had none"] * 3 + [
-              "camera: its tilt correction (0, 5) is not imported: Blender has no keystone correction"],
+          "cameras": ["camera: its tilt correction (0, 5) is not imported: Blender has no keystone correction"],
           "lights_standard": [
               "light: ambient only is not imported: it lights as any light",
               "light: inverse decay: Blender's light falls off with the square of the distance; as bright as in 3ds "
@@ -228,10 +226,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "vray_dome": ["light: a second dome light: not imported (Blender has one World, FixtureDome's)"],
           "vray_mesh_light": ["light: not built: a mesh light without a mesh (none picked, or its node deleted): not "
                               "imported"],  # FixtureEmitterOwn's Shell: a Solidify on its emitter
-          # FixturePhysDof; the four VRayPhysicalCameras whose exposure is on (FixtureExpOff's is off). Both lines
-          # go when the code lane reads the exposure and the depth of field (maxdrop-o53.3.1).
-          "exposure": ["camera: depth of field is not imported"] + [
-              "camera: its exposure is not imported: Blender renders as if the camera had none"] * 4}
+          # FixtureExpTint's vignetting and white balance (preset 5); the exposures and the depth of field are
+          # imported
+          "exposure": ["camera: its vignetting (amount 0.5) is not imported",
+                       "camera: its white balance (1, 0.890094, 0.755618) is not imported"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),

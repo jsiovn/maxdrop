@@ -14,23 +14,32 @@ from mathutils.geometry import interpolate_bezier
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .nodes import _advance, _cancel_run, _state
 from .tables import (
-    BBOX_TOLERANCE, CAMERA_SENSORS, CAMERA_SHIFTS, EXTRUDE_EULER, EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS, FOV_TOLERANCE,
-    KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE,
+    BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EXTRUDE_EULER, EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS,
+    FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
 )
 
 
 def check_camera(label, ob, node, desc, o):
     """A camera node: a camera object whose Camera is the description's, frames 3ds Max's horizontal field of view
-    (the oracle's) and looks along the oracle's -Z with its +Y up."""
+    (the oracle's) and looks along the oracle's -Z with its +Y up; depth of field on at CAMERA_DOF's focus distance
+    and f-stop, off otherwise; the description's exposure on the Camera."""
     check(label + ": a camera object", ob.type == 'CAMERA' and node.kind == "CAMERA", ob.type)
     if ob.type != 'CAMERA':
         return
     cam, cd = ob.data, desc.cameras[node.camera]
     got = (cam.type, cam.sensor_fit, cam.sensor_width, cam.lens, cam.shift_x, cam.shift_y, cam.dof.use_dof,
            "maxdrop_exposure" in cam)
-    want = (cd.kind, 'HORIZONTAL', cd.sensor, cd.lens, cd.shift_x, cd.shift_y, False, False)
-    check(label + ": type, sensor fit, sensor, lens, shift, no depth of field, no exposure", got[:2] == want[:2] and
-          close(got[2:6], want[2:6], 1e-5) and got[6:] == want[6:], "%s vs %s" % (got, want))
+    want = (cd.kind, 'HORIZONTAL', cd.sensor, cd.lens, cd.shift_x, cd.shift_y, cd.dof_distance is not None,
+            cd.exposure is not None)
+    check(label + ": type, sensor fit, sensor, lens, shift, depth of field and exposure as the description",
+          got[:2] == want[:2] and close(got[2:6], want[2:6], 1e-5) and got[6:] == want[6:], "%s vs %s" % (got, want))
+    dof = CAMERA_DOF.get(o["name"])
+    check(label + ": depth of field " + ("on at %g m, f/%g" % dof if dof else "off"), cam.dof.use_dof == bool(dof) and (
+        not dof or close((cam.dof.focus_distance, cam.dof.aperture_fstop), dof, 1e-5)), "%s %g %g" % (
+            cam.dof.use_dof, cam.dof.focus_distance, cam.dof.aperture_fstop))
+    if cd.exposure is not None:
+        check(label + ": its exposure on the Camera", abs(cam["maxdrop_exposure"] - cd.exposure) < 1e-9,
+              "%r vs %r" % (cam["maxdrop_exposure"], cd.exposure))
     sx, sy = CAMERA_SHIFTS.get(o["name"], (0.0, 0.0))
     check(label + ": the shift and sensor the fixture script made", close((cam.shift_x, cam.shift_y), (sx, sy), 1e-6)
           and abs(cam.sensor_width - CAMERA_SENSORS.get(o["name"], 36.0)) < 1e-5, "%g, %g, %g" % (
@@ -56,8 +65,8 @@ def check_camera(label, ob, node, desc, o):
 
 def check_render(name, oracle, obs, desc):
     """Every fixture: with a camera, the scene's render size is the oracle's and scene.camera the oracle's render
-    camera or else the first camera; without one, the scene's render size and camera stay as they were. No fixture's
-    camera has an exposure: the scene's view exposure stays as it was."""
+    camera or else the first camera; without one, the scene's render size and camera stay as they were. The scene's
+    view exposure is the scene camera's (SCENE_EXPOSURE), else it stays as it was."""
     scene = bpy.context.scene
     r = oracle["render"]
     got = (scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage,
@@ -73,8 +82,13 @@ def check_render(name, oracle, obs, desc):
     else:
         check("%s: no camera: the scene's render size and camera are kept" % name,
               got == KEPT_SIZE + (1.0,) and scene.camera is None, "%s %s" % (got, scene.camera))
-    check("%s: the scene's view exposure is kept" % name, scene.view_settings.exposure == KEPT_EXPOSURE,
-          "%g" % scene.view_settings.exposure)
+    if name in SCENE_EXPOSURE:
+        own, stops = SCENE_EXPOSURE[name]
+        check("%s: the scene's view exposure is %s's" % (name, own), scene.camera is not None and scene.camera.name ==
+              own and abs(scene.view_settings.exposure - stops) < 1e-3, "%g" % scene.view_settings.exposure)
+    else:
+        check("%s: the scene's view exposure is kept" % name, scene.view_settings.exposure == KEPT_EXPOSURE,
+              "%g" % scene.view_settings.exposure)
     if name == "cameras":
         check("cameras: eleven camera objects, one Camera each, CamTarget the scene camera",
               len(cams) == 11 and len(bpy.data.cameras) == 11 and scene.camera.name == "CamTarget",
@@ -87,7 +101,7 @@ def check_render(name, oracle, obs, desc):
 
 
 def check_camera_settings(cameras_max, no_camera_max):
-    """Hand-made exposures and depth of field (convert.cameras leaves them None until their ids are read): a Camera
+    """Hand-made exposures and depth of field (the fixtures' own: check_camera, check_render): a Camera
     with dof_distance 2.5 and fstop 4 has depth of field on at 2.5 m, f/4, and its exposure as maxdrop_exposure;
     cameras_max with its scene camera's exposure 1.5 and another camera's 0.5, then no_camera_max (no camera), run
     through pipeline._Run: the view exposure is 1.5 (the second file leaves it), the render line names it and the

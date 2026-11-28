@@ -7,8 +7,9 @@
 Every camera of every fixture against its oracle: the horizontal field of view 3ds Max renders with (the oracle's
 EvalCameraState, docs/ORACLE.md) within 0.05 degrees. The cameras fixture (tools/fixtures/cameras.ms) against what its
 script sets: sensor, lens, shift, clipping, orthographic width, the render size and the scene camera (the oracle's
-render camera). The rules against values 3ds Max computed while probing (docs/FORMAT.md, "Cameras"); hand-made
-values, blocks and chunks for the issues and damaged input.
+render camera). The exposure fixture (tools/fixtures/exposure.ms): each camera's exposure in stops (docs/FORMAT.md,
+"In Blender"), f-number and depth of field. The rules against values 3ds Max and V-Ray computed while probing
+(docs/FORMAT.md, "Cameras", "Exposure factor"); hand-made values, blocks and chunks for the issues and damaged input.
 """
 import importlib
 import json
@@ -31,6 +32,7 @@ report = importlib.import_module(_PKG + ".convert.report")
 cfb = importlib.import_module(_PKG + ".reader.cfb")
 classids = importlib.import_module(_PKG + ".reader.classids")
 pblock = importlib.import_module(_PKG + ".reader.pblock")
+scene_reader = importlib.import_module(_PKG + ".reader.scene")
 try:
     import numpy  # noqa: F401  convert.scene needs it for meshes
     conv = importlib.import_module(_PKG + ".convert.scene")
@@ -49,7 +51,7 @@ def physical(**changes):
 
 
 def vray(**changes):
-    v = {C.CLASS: C.VRAY, "ortho": False, "breathing": 1.0}
+    v = {C.CLASS: C.VRAY, "ortho": False, "breathing": 1.0, "white_balance": C._WHITE_BALANCE[1]}
     v.update({name: default for name, (_pid, default) in C._VRAY.items()})
     v.update(changes)
     return v
@@ -123,7 +125,12 @@ class Rules(unittest.TestCase):
         self.assertTrue(C.uses_target(standard(ortho=True)))
         self.assertFalse(C.uses_target(standard()))
         self.assertTrue(C.uses_target(vray()))
-        self.assertFalse(C.uses_target(vray(specify_fov=1)))
+        self.assertFalse(C.uses_target(vray(specify_fov=1, exposure=0)))
+        self.assertFalse(C.uses_target(physical(specify_fov=1)))
+        # a specified FOV still focuses at the target: the exposure and the depth of field take its distance
+        self.assertTrue(C.uses_target(vray(specify_fov=1)))
+        self.assertTrue(C.uses_target(physical(specify_fov=1, dof=1)))
+        self.assertFalse(C.uses_target(vray(specify_focus=1, dof=1)))
 
     def test_clipping_in_meters(self):
         cd, _issues = C.describe("k", "Cam", standard(clip=True, near=120.0, far=4500.0), meters=0.001)
@@ -135,22 +142,47 @@ class Rules(unittest.TestCase):
 
     def test_issues(self):
         _cd, issues = C.describe("k", "Cam", physical(dof=1, tilt_x=2.0, distortion=1))
-        self.assertEqual(issues, [C.TILT % (2.0, 0.0), C.DOF, C.DISTORTION])
+        self.assertEqual(issues, [C.TILT % (2.0, 0.0), C.DISTORTION])
         _cd, issues = C.describe("k", "Cam", vray(exposure=0, distortion=0.0))
         self.assertEqual(issues, [])
-        _cd, issues = C.describe("k", "Cam", vray())
-        self.assertEqual(issues, [C.EXPOSURE])
+        _cd, issues = C.describe("k", "Cam", vray(dof=1))
+        self.assertEqual(issues, [])
         _cd, issues = C.describe("k", "Cam", standard(multipass=1))
         self.assertEqual(issues, [C.MULTIPASS])
+        _cd, issues = C.describe("k", "Cam", vray(vignetting=1, vignetting_amount=0.5))
+        self.assertEqual(issues, [C.VIGNETTING % 0.5])
+        _cd, issues = C.describe("k", "Cam", vray(exposure=0, vignetting=1))  # not measured without the exposure
+        self.assertEqual(issues, [C.VIGNETTING % 1.0])
+        self.assertEqual(C.describe("k", "Cam", vray(vignetting=1, vignetting_amount=0.0))[1], [])
+        tint = (1.0, 0.890094, 0.755618)  # preset 5
+        _cd, issues = C.describe("k", "Cam", vray(white_balance=tint))
+        self.assertEqual(issues, [C.WHITE_BALANCE % tint])
+        # neutral within 1 %, or the exposure off: the white balance changes nothing
+        self.assertEqual(C.describe("k", "Cam", vray(white_balance=(1.0, 1.0, 1.0)))[1], [])
+        self.assertEqual(C.describe("k", "Cam", vray(white_balance=(0.995, 1.0, 1.0)))[1], [])
+        self.assertEqual(C.describe("k", "Cam", vray(exposure=0, white_balance=tint))[1], [])
+        self.assertEqual(C.describe("k", "Cam", vray(white_balance=(0.0, 1.0, 1.0)))[1],
+                         [C.WHITE_BALANCE % (0.0, 1.0, 1.0)])
 
-    def test_exposure_and_depth_of_field_are_left_to_build(self):
+    def test_depth_of_field(self):
         cd = C.CameraDescription("k", "Cam")
         self.assertEqual((cd.exposure, cd.dof_distance, cd.fstop), (None, None, None))
-        cd = C.CameraDescription("k", "Cam", exposure=1.5, dof_distance=2.5, fstop=4.0)
-        self.assertEqual((cd.exposure, cd.dof_distance, cd.fstop), (1.5, 2.5, 4.0))
-        cd, issues = C.describe("k", "Cam", vray(dof=1))
-        self.assertEqual((cd.exposure, cd.dof_distance, cd.fstop), (None, None, None))
-        self.assertEqual(issues, [C.DOF, C.EXPOSURE])
+        # the focus distance in meters: the specified one, else the target distance (a targeted camera's target)
+        cd, _issues = C.describe("k", "Cam", physical(dof=1, f_number=2.8, specify_focus=1, focus=2500.0),
+                                 meters=0.001)
+        self.assertEqual((cd.dof_distance, cd.fstop), (2.5, 2.8))
+        cd, _issues = C.describe("k", "Cam", physical(dof=1, targeted=1, target_distance=2376.92), meters=0.001,
+                                 target=2922.33)
+        self.assertAlmostEqual(cd.dof_distance, 2.92233)
+        self.assertEqual(cd.fstop, 8.0)
+        cd, _issues = C.describe("k", "Cam", vray(dof=1, f_number=4.0), meters=0.01)
+        self.assertEqual((cd.dof_distance, cd.fstop), (2.0, 4.0))
+        cd, _issues = C.describe("k", "Cam", physical(f_number=2.8))  # depth of field off: none
+        self.assertEqual((cd.dof_distance, cd.fstop), (None, None))
+        cd, issues = C.describe("k", "Cam", physical(dof=1, f_number=0.0))
+        self.assertEqual((cd.dof_distance, cd.fstop, issues), (5000.0, None, [C.NO_FSTOP % 0.0]))
+        cd, issues = C.describe("k", "Cam", physical(dof=1, specify_focus=1, focus=1e308), meters=10.0)
+        self.assertEqual((cd.dof_distance, issues), (None, [C.NO_DOF % 1e308]))
 
     def test_out_of_range_values_are_kept_in_blenders_range(self):
         cd, issues = C.describe("k", "Cam", standard(fov=math.radians(179.9)))
@@ -170,11 +202,83 @@ class Rules(unittest.TestCase):
         self.assertAlmostEqual(math.degrees(cd.fov), 45.0)
         self.assertEqual(issues, [C.NO_LENS % (0.0, 1.0)])
         cd, issues = C.describe("k", "Cam", vray(zoom=-2.0))
-        self.assertEqual(issues, [C.NO_LENS % (40.0, -2.0), C.EXPOSURE])
+        self.assertEqual((cd.exposure, issues), (stops(vray()), [C.NO_LENS % (40.0, -2.0)]))
         cd, issues = C.describe("k", "Cam", standard(C.TARGET, ortho=True))  # a target camera without its target
         self.assertEqual((cd.kind, cd.ortho_scale, issues), (C.ORTHO, 1.0, [C.NO_TARGET]))
         cd, issues = C.describe("k", "Cam", standard(ortho=True, target_distance=0.0))
         self.assertEqual((cd.kind, cd.ortho_scale, issues), (C.ORTHO, 1.0, [C.NO_WIDTH % (0.0,)]))
+
+
+def stops(values, mm=1.0, target=None, issues=None):
+    return C.exposure_stops(values, mm, target, issues)
+
+
+class Exposure(unittest.TestCase):
+    """V-Ray 5.2 renders of docs/FORMAT.md, "Exposure factor": log2 of the rendered ratio (exposure on / off, or the
+    self-lit plane's pixel) is the camera's exposure in stops."""
+
+    def test_the_calibration_floor(self):
+        # meters: the free camera's specified FOV 60 degrees, focused at its target distance, 200 m
+        floor = dict(specify_fov=1, fov_degrees=60.0, target_distance=200.0, targeted=0)
+        rows = [(8, 200, 100, 0.0310753), (8, 200, 1600, 0.497205), (8, 30, 100, 0.207168), (8, 4, 100, 1.55376),
+                (1.4, 200, 100, 1.0147), (5.6, 125, 200, 0.20294), (2.8, 30, 800, 13.529),
+                (16, 200, 100, 0.00776881)]
+        for n, shutter, iso, ratio in rows:
+            self.assertAlmostEqual(stops(vray(f_number=n, shutter=shutter, iso=iso, **floor), mm=1000.0),
+                                   math.log2(ratio), delta=0.001, msg=(n, shutter, iso))
+        for ev, ratio in ((10.5, 0.274668), (9.0, 0.776881), (0.0, 397.755), (-2.0, 1591.01)):
+            self.assertAlmostEqual(stops(vray(exposure=2, ev=ev, **floor), mm=1000.0), math.log2(ratio),
+                                   delta=0.001, msg=ev)
+        # millimeters: the same camera at its 200 mm target distance
+        self.assertAlmostEqual(stops(vray(**floor)), math.log2(0.023266), delta=0.001)
+        self.assertAlmostEqual(stops(vray(f_number=5.6, shutter=125, iso=200, **floor)), math.log2(0.151941),
+                               delta=0.001)
+
+    def test_the_lens(self):
+        # the self-lit plane at the defaults 8, 200, 100 (millimeters): pixel = factor
+        for focal, pixel in ((20.0, 0.0251788), (40.0, 0.0198944), (80.0, 0.0111906)):
+            self.assertAlmostEqual(stops(vray(focal=focal, targeted=0)), math.log2(pixel), delta=0.001, msg=focal)
+        self.assertAlmostEqual(stops(vray(specify_fov=1, fov_degrees=60.0, targeted=0)), math.log2(0.0232675),
+                               delta=0.001)
+        self.assertAlmostEqual(stops(vray(focal=17.9963, specify_focus=1, focus=1000.0)), math.log2(0.0299762),
+                               delta=0.001)
+        # targeted: its distance to the target, not the stored 200
+        self.assertAlmostEqual(stops(vray(targeted=1), target=1000.0), math.log2(0.0286479), delta=0.001)
+        self.assertAlmostEqual(stops(vray(targeted=1), target=5000.0), math.log2(0.0305896), delta=0.001)
+        # 1000 mm as 100 cm
+        self.assertAlmostEqual(stops(vray(targeted=0, target_distance=100.0), mm=10.0), math.log2(0.0286479),
+                               delta=0.001)
+        # zoom and the film width leave it as it is
+        self.assertEqual(stops(vray(zoom=2.0, film=24.0)), stops(vray()))
+
+    def test_none_without_an_exposure(self):
+        self.assertIsNone(stops(vray(exposure=0)))
+        self.assertIsNone(stops(physical()))
+        self.assertIsNone(stops(standard()))
+        cd, issues = C.describe("k", "Cam", physical(dof=1))
+        self.assertEqual((cd.exposure, issues), (None, []))
+
+    def test_values_that_give_no_exposure(self):
+        for bad in (dict(f_number=0.0), dict(shutter=-200.0), dict(iso=0.0)):
+            issues = []
+            self.assertIsNone(stops(vray(**bad), issues=issues), bad)
+            v = vray(**bad)
+            self.assertEqual(issues, [C.NO_EXPOSURE % (v["f_number"], v["shutter"], v["iso"])])
+        issues = []
+        self.assertIsNone(stops(vray(exposure=3), issues=issues))
+        self.assertEqual(issues, [C.EXPOSURE_MODE % 3])
+        # past Blender's range: its end
+        issues = []
+        self.assertEqual(stops(vray(exposure=2, ev=-1e300), issues=issues), 32.0)
+        self.assertEqual(issues, [C.EXPOSURE_CLAMPED % (8.63616 + 1e300, 32.0)])
+        self.assertEqual(stops(vray(exposure=2, ev=1e308)), -32.0)
+        self.assertEqual(stops(vray(f_number=1e-30)), 32.0)
+        # no focus beyond the focal length: no lens term (not measured)
+        self.assertAlmostEqual(stops(vray(target_distance=30.0, targeted=0)), math.log2(12.5 / math.pi / 128.0))
+        self.assertAlmostEqual(stops(vray(target_distance=0.0, targeted=0)), math.log2(12.5 / math.pi / 128.0))
+        self.assertAlmostEqual(stops(vray(specify_fov=1, fov_degrees=180.0)), math.log2(12.5 / math.pi / 128.0))
+        cd, issues = C.describe("k", "Cam", vray(exposure=7))
+        self.assertEqual((cd.exposure, issues), (None, [C.EXPOSURE_MODE % 7]))
 
 
 class _Chunk:
@@ -371,6 +475,22 @@ class Params(unittest.TestCase):
         self.assertEqual(issues, [C.MISSING % (name, default) for name, (_i, default) in C._OLD.items()
                                   if name != "fov"])
 
+    def test_a_vray_cameras_white_balance(self):
+        cam = _entry(classids.SC_CAMERA, classids.VRAY_PHYSICAL_CAMERA)
+        orig = C._block
+        try:
+            for stored, want, named in (({19: (1.0, 0.5, 0.25)}, (1.0, 0.5, 0.25), False),
+                                        ({}, C._WHITE_BALANCE[1], False),
+                                        ({19: pblock.Animated(3)}, C._WHITE_BALANCE[1], True),
+                                        ({19: (1.0, float("inf"), 1.0)}, C._WHITE_BALANCE[1], True)):
+                stored.update({0: 36.0, 1: 40.0, 48: 45.0, 3: 1.0})
+                C._block = lambda scene, i, kind, stored=stored: _Block(stored)
+                values, issues = C.read_params(_Scene([cam]), 0)
+                self.assertEqual(values["white_balance"], want, stored)
+                self.assertEqual(issues, [C.MISSING % ("white_balance", C._WHITE_BALANCE[1])] if named else [])
+        finally:
+            C._block = orig
+
 
 class _T:
     """convert.scene's Transforms for _camera: world translations, a Look At target per node, offsets."""
@@ -426,6 +546,10 @@ class SceneHook(unittest.TestCase):
         # a specified FOV does not depend on the target: one camera
         desc, keys = self.hook(lambda scene, i: (physical(targeted=1, specify_fov=1), []), t, [10, 11, 12])
         self.assertEqual(keys, [(0, None)] * 3)
+        # unless its depth of field or exposure is focused at the target
+        desc, keys = self.hook(lambda scene, i: (physical(targeted=1, specify_fov=1, dof=1), []), t, [10, 11, 12])
+        self.assertEqual(keys, [(0, 3000.0), (0, 3000.0), (0, 5000.0)])
+        self.assertEqual([desc.cameras[k].dof_distance for k in sorted(desc.cameras)], [3.0, 5.0])
 
     def test_an_object_offset_is_named(self):
         t = _T({10: (0.0, 0.0, 0.0)}, {}, offsets=[10])
@@ -516,19 +640,55 @@ class Fixtures(unittest.TestCase):
         desc, _oracle = self.cases["cameras"]
         lines = report.gather(desc, source="cameras.max").text().split("\n")
         self.assertIn("Objects built: 17, meshes: 1, cameras: 11", lines)
-        self.assertIn("Render size: 800 x 450; scene camera: CamTarget", lines)
+        # CamTarget has no exposure; the three VRayPhysicalCameras at their defaults have theirs
+        self.assertIn("Render size: 800 x 450; scene camera: CamTarget; other cameras' exposures, not applied: "
+                      "CamVRay -5.04832, CamVRayShift -5.05154, CamVRayTarget -5.02898", lines)
 
     def test_exposure_fixture(self):
         """tools/fixtures/exposure.ms: the render view locked on FixtureExpPhysical, the oracle's render camera (its
-        issue lines are in ISSUES of tests/unit/test_convert_scene.py)."""
+        issue lines are in ISSUES of tests/unit/test_convert_scene.py); each camera's exposure (docs/FORMAT.md, "In
+        Blender": V-Ray renders of the fixture give them within 0.7 %) and f-number, the values its script sets."""
         desc, oracle = self.cases["exposure"]
         handle = {n["name"]: n["handle"] for n in oracle["nodes"]}
         scene_camera = next(n.name for n in desc.nodes if n.index == desc.camera)
         self.assertEqual((scene_camera, handle[scene_camera]), ("FixtureExpPhysical", oracle["render"]["camera"]))
         self.assertIsNone(desc.camera_note)
         self.assertEqual(len(desc.cameras), 6)
+        want = {  # stops (None: no exposure), f-number, depth of field (meters, f-stop)
+            "FixtureExpPhysical": (-2.3308, 5.6, None), "FixtureExpOff": (None, 2.8, None),
+            "FixtureExpValue": (-2.5076, 4.0, None), "FixtureExpTint": (-5.6515, 8.0, None),
+            "FixtureExpStored": (-5.0076, 8.0, None), "FixturePhysDof": (None, 2.8, (2.5, 2.8))}
+        with cfb.CompoundFile(os.path.join(FIXTURES, "exposure.max")) as cf:
+            sc = scene_reader.Scene.from_file(cf)
+        cams = {n.name: n for n in desc.nodes if n.kind == conv.CAMERA}
+        self.assertEqual(sorted(cams), sorted(want))
+        for name, (exposure, f_number, dof) in want.items():
+            cd = desc.cameras[cams[name].camera]
+            values, _issues = C.read_params(sc, cams[name].camera[0])
+            self.assertAlmostEqual(values["f_number"], f_number, places=5, msg=name)
+            if exposure is None:
+                self.assertIsNone(cd.exposure, name)
+            else:
+                self.assertAlmostEqual(cd.exposure, exposure, delta=0.01, msg=name)
+            if dof is None:
+                self.assertEqual((cd.dof_distance, cd.fstop), (None, None), name)
+            else:
+                self.assertAlmostEqual(cd.dof_distance, dof[0], places=6, msg=name)
+                self.assertAlmostEqual(cd.fstop, dof[1], places=5, msg=name)
         lines = report.gather(desc, source="exposure.max").text().split("\n")
-        self.assertIn("Render size: 800 x 450; scene camera: FixtureExpPhysical", lines)
+        self.assertIn("Render size: 800 x 450; scene camera: FixtureExpPhysical; exposure: -2.33083; other cameras' "
+                      "exposures, not applied: FixtureExpOff none, FixtureExpValue -2.50764, FixtureExpTint -5.6515, "
+                      "FixtureExpStored -5.00764, FixturePhysDof none", lines)
+
+    def test_depth_of_field_in_the_cameras_fixture(self):
+        desc, _oracle = self.cases["cameras"]
+        by_name = {n.name: desc.cameras[n.camera] for n in desc.nodes if n.kind == conv.CAMERA}
+        on = {name: (cd.dof_distance, cd.fstop) for name, cd in by_name.items() if cd.dof_distance is not None}
+        # both focused at their distance to their target node (CamPhysShift's stored target distance is 2376.92)
+        self.assertEqual(sorted(on), ["CamPhysShift", "CamVRayShift"])
+        self.assertAlmostEqual(on["CamPhysShift"][0], 2.92232784, places=6)
+        self.assertAlmostEqual(on["CamVRayShift"][0], 2.51793566, places=6)
+        self.assertEqual((on["CamPhysShift"][1], on["CamVRayShift"][1]), (8.0, 8.0))
 
 
 if __name__ == "__main__":
