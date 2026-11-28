@@ -273,9 +273,9 @@ from .maps_color import (
     _corona_peel, _gamma_value, _corona_mix,
 )
 from .maps_pattern import (
-    BLACK, CHECKER_SQUARES, CHECKER_SOFT_MIN, GRADIENT_GREY, GRADIENT_POS, GRADIENT_SPAN, _rotation, placed_uv,
-    checker_uv, _pingpong, _square_wave, checker_value, checker_soft, gradient_value, _pattern_mapping, _checker,
-    _gradient_pos, _gradient,
+    BLACK, CHECKER_SQUARES, CHECKER_SOFT_MIN, CHECKER_SOFT_MAX, GRADIENT_GREY, GRADIENT_POS, GRADIENT_SPAN, _rotation,
+    placed_uv, checker_uv, _pingpong, _square_wave, checker_value, checker_soft, gradient_value, _pattern_mapping,
+    _checker, _gradient_pos, _gradient,
 )
 from .maps_xyz import (
     NOISE_SCALE, DEFAULT_SIZE, MIN_SIZE, MAX_DETAIL, THRESHOLD_SPAN, MAX_CHANNEL, xyz_placement, noise_placement,

@@ -165,7 +165,7 @@ class _Textures:
         1 (color 2 at the origin). Soft: per axis pingpong(a + s) - pingpong(a - s), 2 s times the filtered square
         wave, their product times 1 / (8 s^2) plus 0.5, clamped."""
         soft = n.soften > 0.0
-        top = depth + (5 if soft else 3)  # the Separate XYZ's column
+        top = depth + (6 if soft else 3)  # the Separate XYZ's column
         vector = self.checker_squares(n.mapping, top + 1, 0.0 if soft else 1.0)
         sep = self.node("ShaderNodeSeparateXYZ", top)
         self.links.new(vector, _in(sep, "Vector"))
@@ -207,14 +207,19 @@ class _Textures:
 
     def soft_checker(self, sep, soften, depth):
         """A soft Checker's pattern from the Separate XYZ of its UV in squares (checker): texmaps._square_wave per
-        axis, 0.5 + 0.5 Sx Sy."""
+        axis, 0.5 + 0.5 Sx Sy. Each axis is wrapped to one period (0..2) first, so that float32 keeps the ramp
+        however far the UV is tiled."""
         waves = []
         for axis in "XY":
+            period = self.node("ShaderNodeMath", depth + 5)
+            period.operation = 'WRAP'  # inputs: value, max, min
+            self.links.new(_out(sep, axis), _in(period, "Value"))
+            _in(period, "Value_001").default_value, _in(period, "Value_002").default_value = 2.0, 0.0
             ends = []
             for op in ('ADD', 'SUBTRACT'):
                 end = self.node("ShaderNodeMath", depth + 4)
                 end.operation = op
-                self.links.new(_out(sep, axis), _in(end, "Value"))
+                self.links.new(_out(period, "Value"), _in(end, "Value"))
                 _in(end, "Value_001").default_value = soften
                 ping = self.node("ShaderNodeMath", depth + 3)
                 ping.operation = 'PINGPONG'

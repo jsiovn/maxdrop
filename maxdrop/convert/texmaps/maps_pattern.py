@@ -25,6 +25,7 @@ BLACK = (0.0, 0.0, 0.0)
 # origin (floor(2x) + floor(2y) even).
 CHECKER_SQUARES = 2
 CHECKER_SOFT_MIN = 1e-3  # a narrower soften is drawn hard: the shader's floats would not hold the ramp
+CHECKER_SOFT_MAX = 100.0  # a wider one is this: a box of 100 periods is 0.5 within 1 / 400, and the nodes stay finite
 # 3ds Max's defaults, as created: color 1 black, color 2 grey, color 3 white, color 2 at the middle
 GRADIENT_GREY, GRADIENT_POS = (0.5, 0.5, 0.5), 0.5
 GRADIENT_SPAN = 1e-3  # color2Pos at least this far from 0 and 1: a step stays a ramp the nodes draw
@@ -116,16 +117,16 @@ def _pattern_mapping(conv, m, walk, cls):
 
 def _checker(conv, m, kind, walk, depth, chain):
     """0 soften, 1 / 2 color1 / 2, 3 / 4 map1 / 2, 5 / 6 their switches, 7 coords: Mix(side 1, side 2) by the Checker
-    leaf (side k: map k when used, else color k), soften drawn (below CHECKER_SOFT_MIN: 0). Exact: a hard mask is 0
-    or 1, so the sides stay in the input's kind also with the gamma off (decoding before or after picking one side is
-    the same); a soft one blends the stored values there (checker_soft: the converter's STORED under a Decode). In a
-    bump input with black and white sides the Bump of the pattern itself, with other sides the Mix of their heights
-    (as a Mix's); in a normal map's normal slot nothing (an issue). A used map that converts to nothing: the other
-    side's map (a peel)."""
+    leaf (side k: map k when used, else color k), soften drawn (below CHECKER_SOFT_MIN: 0, at most CHECKER_SOFT_MAX).
+    Exact: a hard mask is 0 or 1, so the sides stay in the input's kind also with the gamma off (decoding before or
+    after picking one side is the same); a soft one blends the stored values there (checker_soft: the converter's
+    STORED under a Decode). In a bump input with black and white sides the Bump of the pattern itself, with other
+    sides the Mix of their heights (as a Mix's); in a normal map's normal slot nothing (an issue). A used map that
+    converts to nothing: the other side's map (a peel)."""
     if kind == NORMAL:
         conv._issue(walk, m.index, "Checker %r: a pattern in a normal map's normal slot not converted" % (m.name,))
         return None
-    soften = _num(m, CK_SOFTEN, 0.0) if checker_soft(m) else 0.0
+    soften = min(_num(m, CK_SOFTEN, 0.0), CHECKER_SOFT_MAX) if checker_soft(m) else 0.0
     pattern = Checker(_pattern_mapping(conv, m, walk, "Checker"), soften)
     ids = ((CK_MAP1, CK_ON1), (CK_MAP2, CK_ON2))
     if (kind == BUMP and all(conv._on(m, pid, on) is None for pid, on in ids)

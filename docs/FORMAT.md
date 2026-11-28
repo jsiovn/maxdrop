@@ -2544,13 +2544,14 @@ tiled (`checker_uv`; a Bitmap's placement tiles first). Measured on the procedur
 below): 2 squares per tile and axis, color 2 on the square at the placed origin, the order of tiling and angle, soften
 0.3 at tiling 1. Not measured: the offset's place in that order and the U / V angles, another soften (past 0.5 the
 ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a soft Checker with the gamma
-on (blended on the linear colors); a soften under 0.001 is drawn as 0. The pattern repeats whatever the UVGen's tile and mirror flags (a line when they are off / on). With the
-gamma off a hard Checker's sides keep the input's kind (a 0 / 1 mask picks one side: decoded before or after, the
-same); a soft one blends the stored values, in STORED under a Decode as the MASK_MIXES. In a bump input the Mix of the
-sides' heights (black to white: the pattern itself), in a normal map's normal slot nothing (a line). The builder
-draws it with Math nodes (one or two Mapping nodes, Separate XYZ, FLOOR, ADD, WRAP to 0..2; soft, per axis PINGPONG
-of x + soften and x - soften, their difference, the product, MULTIPLY_ADD), which the Blender tests' node evaluator
-reads.
+on (blended on the linear colors); a soften under 0.001 is drawn as 0, one over 100 as 100 (a box of 100 periods:
+flat 0.5 either way). The pattern repeats whatever the UVGen's tile and mirror flags (a line when they are off / on).
+With the gamma off a hard Checker's sides keep the input's kind (a 0 / 1 mask picks one side: decoded before or
+after, the same); a soft one blends the stored values, in STORED under a Decode as the MASK_MIXES. In a bump input
+the Mix of the sides' heights (black to white: the pattern itself), in a normal map's normal slot nothing (a line).
+The builder draws it with Math nodes (one or two Mapping nodes, Separate XYZ, FLOOR, ADD, WRAP to 0..2; soft, per
+axis WRAP to 0..2, PINGPONG of x + soften and x - soften, their difference, the product, MULTIPLY_ADD), which the
+Blender tests' node evaluator reads.
 
 | Class (ClassID) | Parameters |
 |---|---|
@@ -3141,7 +3142,9 @@ origin has color 2 (white as created), the next square along u or v color 1 (Fix
 0.03125, color 2 flat (0.118, 0.118, 0.471) from u = 0.15625 to 0.34375, color 1 flat (0.902, 0.784, 0.157) from u =
 0.65625 to 0.84375, a ramp between.
 
-Fitted by maxdrop-o53.3.9 (no 3ds Max: the samples above, `tests/unit/test_texmaps_checker.py`, FixtureProcedurals):
+Fitted by maxdrop-o53.3.9 (no 3ds Max: the samples above; the S R / R S counts and the FixtureRampTiled numbers are
+of a one-off session script, the fit MaxDrop draws is pinned by `tests/unit/test_texmaps_checker.py`,
+FixtureProcedurals):
 
 - Placement order: FixtureCheckerTiled (U 2, V 3, W 30) is (x, y) = (0.5, 0.5) + S R ((u, v) - (0.5, 0.5)), turned
   first and then tiled: 0 of its 256 cells on the wrong color; tiled first (R S, a Bitmap's placement in MaxDrop), 90.

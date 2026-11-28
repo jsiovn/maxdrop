@@ -21,7 +21,8 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.texmaps_support import (  # noqa: E402 (after the loader)
-    _bitmap, _bw_mix, _decodes, _noise, _table, _tex, _vnormal, _wtint, Checks, classids, colors, FakeMap, FakeOld, FakeGraph,
+    _bitmap, _bw_mix, _decodes, _noise, _table, _tex, _vnormal, _wtint, Checks, classids, colors, FakeMap, FakeOld,
+    FakeGraph,
     Fixture, FIXTURE_DIR, mat, reader_materials, Ref, tx, UVGEN_OBJECT,
 )
 
@@ -263,6 +264,16 @@ class GammaOffChecker(Checks):
         self.assertTrue(mask.mean)
         self.assertIsInstance(mask.input.mask, tx.Checker)
         self.close((mask.input.a.value, mask.input.b.value), (g40, g220), "its sides as stored")
+
+    def test_soften_bounds(self):
+        """A soften under CHECKER_SOFT_MIN is drawn hard and stays off the stored path (no Decode); one over
+        CHECKER_SOFT_MAX is that."""
+        root = self._root(_checker(p0=5e-4, p1=(0.5, 0.5, 0.5), p2=BLUE))
+        self.assertIsInstance(root, tx.Mix)
+        self.assertEqual(root.mask.soften, 0.0)
+        self.assertEqual(_decodes(root), [])
+        root = self._root(_checker(p0=1e6, p1=(0.5, 0.5, 0.5), p2=BLUE))
+        self.assertEqual(self.held(root).mask.soften, tx.CHECKER_SOFT_MAX)
 
     def test_below_a_mix_of_two_colors(self):
         g40, g220 = (40 / 255,) * 3, (220 / 255,) * 3

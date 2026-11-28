@@ -209,8 +209,10 @@ def check_import_procedurals():
         gamma = _from(_principled(bpy.data.materials["FixtureCheckerSoft"]).inputs["Base Color"])
         mix = _from(_input(gamma, "Color")) if gamma is not None and gamma.bl_idname == "ShaderNodeGamma" else None
         soft = _from(_input(mix, "Factor_Float")) if mix is not None and mix.bl_idname == "ShaderNodeMix" else None
-        check("import procedurals: FixtureCheckerSoft a Mix of its stored colors by its soft pattern under a Gamma node",
+        check("import procedurals: FixtureCheckerSoft a Mix of its stored colors by its soft pattern under a Gamma "
+              "node of 2.2",
               soft is not None and soft.bl_idname == "ShaderNodeMath" and soft.operation == 'MULTIPLY_ADD'
+              and abs(_input(gamma, "Gamma").default_value - 2.2) < 1e-5
               and close(list(_input(mix, "A_Color").default_value)[:3], [230 / 255, 200 / 255, 40 / 255], 1e-5)
               and close(list(_input(mix, "B_Color").default_value)[:3], [30 / 255, 30 / 255, 120 / 255], 1e-5),
               [getattr(n, "bl_idname", None) for n in (gamma, mix, soft)])
