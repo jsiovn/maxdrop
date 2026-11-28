@@ -156,7 +156,8 @@ class TwoSidedSynthetic(unittest.TestCase, Close):
         one_sided = _vray(1, "Front", b1={1: RED}, b3={13: 0})
         conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 8: 0}, one_sided)
         self.close(ir.translucency_color.value, RED)
-        conv, ir = _two({0: Ref(1), 1: Ref(2), 3: 1, 7: (0.5, 0.5, 0.5), 8: 0}, one_sided, _vray(2, "Back", b1={1: GREEN}))
+        conv, ir = _two({0: Ref(1), 1: Ref(2), 3: 1, 7: (0.5, 0.5, 0.5), 8: 0}, one_sided,
+                        _vray(2, "Back", b1={1: GREEN}))
         self.close(ir.translucency_color.value, (0.0, 0.0, 0.0), "the back shades the light through: double-sided")
         self.close(ir.layers[0].ir.translucency_color.value, RED, "the single-sided front passes it to the back")
         conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5)}, *_front_back())

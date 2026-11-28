@@ -183,9 +183,8 @@ def vray_2sided_mtl(conv, m, ir):
     the side keeps its 1 - t (a class other than VRayMtl and Standard: a line). A colored translucency color where it
     counts is an issue (V-Ray mixes per channel), and so are Mult by front diffuse (V-Ray multiplies that light by the
     front's diffuse), a front's own layers (the translucency is drawn below them) and a front's own translucency
-    (replaced). A back
-    material that is set, on and not the front (two_sided_back) is a Layer (BACK) shown on back faces, with the same t
-    in the front's base color."""
+    (replaced). A back material that is set, on and not the front (two_sided_back) is a Layer (BACK) shown on back
+    faces, with the same t in the front's base color."""
     name = m.name or conv._class_name(m)
     front_index = m.param(VRAY_2SIDED_FRONT, 0).index
     front = conv.convert(front_index)

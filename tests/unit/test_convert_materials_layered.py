@@ -85,7 +85,8 @@ class LayeredFixture(unittest.TestCase, Close):
         self.assertIsInstance(curve, texmaps.Smoothstep)
         self.close((curve.lower, curve.upper), (0.2, 0.85))
         self.assertIsInstance(curve.input, texmaps.Image)
-        self.assertEqual((curve.input.index, curve.input.name), (self.by_name["FixtureMaskMap"], "layered_blend_mask.png"))
+        self.assertEqual((curve.input.index, curve.input.name),
+                         (self.by_name["FixtureMaskMap"], "layered_blend_mask.png"))
         self.assertEqual(curve.input.colorspace, texmaps.NON_COLOR, "the mask as stored: V-Ray's own decode")
 
     def test_no_grey_class(self):

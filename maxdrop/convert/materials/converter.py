@@ -11,7 +11,8 @@ from ..params import finite as _finite, flag as _flag, num as _num
 from .ids import (
     BLEND_ON, ChunkError, CORONA_BASE, CORONA_LAYERS, CORONA_LAYERS_ON, CORONA_SELECT_INDEX, CORONA_SELECT_LIST,
     DOUBLE_SIDED_FACING_ON, GREY_SRGB, MAX_PEEL, MULTI_ENABLED, MULTI_IDS, MULTI_MATERIALS, SHELL_RENDER_INDEX,
-    SHELL_SUBS, VRAY_2SIDED_BACK, VRAY_2SIDED_BACK_ON, VRAY_2SIDED_FRONT, VRAY_2SIDED_MAP, VRAY_2SIDED_MULTIPLIER, VRAY_2SIDED_TRANSLUCENCY, VRAY_BLEND_BASE, VRAY_BLEND_COATS, VRAY_BLEND_COATS_ON,
+    SHELL_SUBS, VRAY_2SIDED_BACK, VRAY_2SIDED_BACK_ON, VRAY_2SIDED_FRONT, VRAY_2SIDED_MAP, VRAY_2SIDED_MULTIPLIER,
+    VRAY_2SIDED_TRANSLUCENCY, VRAY_BLEND_BASE, VRAY_BLEND_COATS, VRAY_BLEND_COATS_ON,
     WRAPPER_STOPS, WRAPPERS,
 )
 from .ir import ConvertStats, Input, MapRef, MaterialIR
@@ -229,8 +230,8 @@ class MaterialConverter:
         if max(self.two_sided_color(m)) > 0.0:
             return True
         ref = m.param(VRAY_2SIDED_MAP, 0)
-        return (_num(m, VRAY_2SIDED_MULTIPLIER, 0, 100.0) > 0.0 and isinstance(ref, pblock.Reference) and ref.index is not None
-                and self.graph.superclass(ref.index) == classids.SC_TEXMAP)
+        return (_num(m, VRAY_2SIDED_MULTIPLIER, 0, 100.0) > 0.0 and isinstance(ref, pblock.Reference)
+                and ref.index is not None and self.graph.superclass(ref.index) == classids.SC_TEXMAP)
 
     def bsdf_count(self, ir):
         """The Principled BSDFs build/materials/ draws for ir: one, plus its layers' at each use (a reflection
