@@ -71,6 +71,11 @@ class ImageStats(unittest.TestCase):
         stats = first_open.image_stats(image((1, 1, 1), (0.995, 0.992, 1.0), (1, 0, 0), (1, 1, 0.85)), 2, 2)
         self.assertEqual(stats["clipped_share"], 0.5)
 
+    def test_near_white_below_the_level_is_not_clipped(self):
+        level = first_open.CLIPPED
+        stats = first_open.image_stats(image((level - 0.001, 1, 1), (level, level, level)), 2, 1)
+        self.assertEqual(stats["clipped_share"], 0.5)
+
     def test_half_magenta(self):
         stats = first_open.image_stats(image((1, 0, 1), (0.3, 0.02, 0.28), (0.5, 0.5, 0.5), (0.2, 0.2, 0.2)), 2, 2)
         self.assertEqual(stats["magenta_share"], 0.5)

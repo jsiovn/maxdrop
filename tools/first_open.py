@@ -11,9 +11,10 @@
 Blender runs headless with --factory-startup and its own profile (--profile becomes BLENDER_USER_RESOURCES) and
 runs this file inside it: the dev package of this checkout imports the file with the operator's default options
 (Units: Auto), the scene is rendered through scene.camera with EEVEE (the world dark, so only the imported lights
-light it; Standard view transform, so a missing texture's magenta stays magenta; the view exposure the import set,
-the scene camera's, as the user sees it) at --size pixels along the long side, once as imported and once with the
-imported lights switched off (the same exposure), and the result is written as <out>/<label>-<tag>.json
+light it; Standard view transform, so a missing texture's magenta stays magenta and clipping is judged without a
+highlight roll-off; the view exposure the import set, the scene camera's, the one the user gets) at --size pixels
+along the long side, once as imported and once with the imported lights switched off (the same exposure), and the
+result is written as <out>/<label>-<tag>.json
 beside the images (.png, -lights-off.png) and Blender's console log (.log). --tag tells runs of several Blender
 versions apart: a run replaces the files of the same label and tag. The answers, yes or no:
 
@@ -339,7 +340,7 @@ def _render(bpy, scene, png, size):
     scene.eevee.taa_render_samples = 16
     scene.view_settings.view_transform = 'Standard'
     scene.view_settings.look = 'None'
-    # The view exposure stays as the import set it (the scene camera's): the gate measures what the user sees.
+    # The view exposure stays as the import set it (the scene camera's): the gate measures the exposure the user gets.
     scene.view_settings.gamma = 1.0
     world = scene.world
     if world is not None:
