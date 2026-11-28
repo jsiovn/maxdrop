@@ -33,6 +33,7 @@ TABLE = {
     (_MTL, classids.VRAY_MTL_WRAPPER): {0: {0: 1}},
     (_MTL, classids.DOUBLE_SIDED_MTL): {0: {0: 1, 1: 2}},
     (_MTL, classids.SHELLAC_MTL): {0: {0: 1, 1: 2}},
+    (_MTL, ClassId(0x250, 0)): {0: {5: 1, 6: 2, 7: 3}},  # Blend: map1, map2, mask (layered)
     (_MTL, classids.VRAY_LIGHT_MTL): {0: {2: 1, 5: 2, 9: 3}},  # also corpus scene B's
     (_MTL, classids.VRAY_MTL): {4: {100 + k: 7 + k for k in range(27)}},  # texmap_diffuse ... in the maps block
     (_TEX, classids.BITMAP_TEX): {0: {15: 2}},
@@ -48,6 +49,8 @@ TABLE = {
     (_TEX, classids.COLOR_CORRECTION): {0: {1: 1}},
     (_TEX, classids.NORMAL_BUMP): {0: {2: 1, 3: 2}},
     (_TEX, classids.FALLOFF): {0: {2: 4, 6: 5}},
+    (_TEX, ClassId(0x200, 0)): {0: {3: 2, 4: 3}},  # Checker: map1, map2 (procedurals)
+    (_TEX, ClassId(0x270, 0)): {0: {3: 2, 4: 3, 5: 4, 20: 5}},  # Gradient: map1-3, output (procedurals)
     # no fixture 0x0013: measured by the M2 gate on corpus scene B's tables
     # Composite: texmap_rules' (Max 2020) keeps its maps as block references (pids 9, 10) and has no 0x0013; pids 0
     # and 2 are the older parameters scene B's 0x0013 lists, both at slot 1 there
