@@ -228,7 +228,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "vray_dome": ["light: a second dome light: not imported (Blender has one World, FixtureDome's)"],
           "vray_mesh_light": ["light: not built: a mesh light without a mesh (none picked, or its node deleted): not "
                               "imported"],  # FixtureEmitterOwn's Shell: a Solidify on its emitter
-          # FixturePhysDof; the four VRayPhysicalCameras whose exposure is on (FixtureExpOff's is off)
+          # FixturePhysDof; the four VRayPhysicalCameras whose exposure is on (FixtureExpOff's is off). Both lines
+          # go when the code lane reads the exposure and the depth of field (maxdrop-o53.3.1).
           "exposure": ["camera: depth of field is not imported"] + [
               "camera: its exposure is not imported: Blender renders as if the camera had none"] * 4}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
