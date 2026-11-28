@@ -23,7 +23,8 @@ FIXTURES = sorted(glob.glob(os.path.join(FIXTURE_DIR, "*.max")))
 ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "corona_maps": 13, "corona_layered": 1,
                 "corona_light": 3, "vray_texmaps": 12, "texmap_wrappers": 17,
                 "falloff_curve": 2,
-                "corona_mix_blends": 1}  # every other fixture names no file
+                "corona_mix_blends": 1,
+                "layered": 3}  # every other fixture names no file
 # files no material names: lights_photometric's web and IES file (one asset for both)
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")]}
 # images no material names: vray_dome's dome texture
@@ -169,7 +170,8 @@ def _oracle_file_names(oracle):
     for e in oracle["material_graph"]:
         for b in e["blocks"]:
             for p in b.get("params", ()):
-                cls = FILE_PARAMS.get(p["name"], (None,))[0]
+                # get(): procedurals' Gradient Ramp has old ParamBlock params, unnamed in the oracle
+                cls = FILE_PARAMS.get(p.get("name"), (None,))[0]
                 if cls is not None and _cid(e["class_id"]) == tuple(cls):
                     out[(_cid(e["class_id"]), e["name"])] = p["value"]
     return out

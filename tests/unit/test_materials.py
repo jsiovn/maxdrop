@@ -48,7 +48,8 @@ FLOORS = {"vray_lights": 0, "vray_dome": 0, "lights_standard": 0, "lights_photom
           "standard_maps": 1900,
           "texmap_rules": 1570, "texmap_wrappers": 1690, "units_cm": 120, "units_in": 120, "units_mm": 120, "uvwmap": 120,
           "uvwmap_oblique": 120, "uvwmap_pole": 120, "vray_basic": 190, "vray_maps": 630, "vray_more": 2500,
-          "vray_texmaps": 2900, "vray_wrappers": 2000}
+          "vray_texmaps": 2900, "vray_wrappers": 2000, "exposure": 190, "layered": 1930,
+          "procedurals": 3117}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -294,8 +295,8 @@ class Fixtures(unittest.TestCase):
                 del cf
 
     def test_owner_slots_match_the_fixtures(self):
-        """Each owner_slots.py entry a fixture's 0x0013 lists says what that table says; every entry has one but the
-        two measured on corpus scene B only, and Output's pid 0 (map1), measured on corpus scene A only."""
+        """Each owner_slots.py entry a fixture's 0x0013 lists says what that table says; every entry has one but
+        Composite, measured on corpus scene B only, and Output's pid 0 (map1), measured on corpus scene A only."""
         tables = {}
         for path in FIXTURES:
             with cfb.CompoundFile(path) as cf:
@@ -320,7 +321,7 @@ class Fixtures(unittest.TestCase):
                         key = (entry.superclass, entry.class_id, pblock.ParamBlock2.from_chunk(chunk).block_id)
                         self.assertEqual(tables.setdefault(key, found), found, os.path.basename(path))
                 del cf
-        corpus_only = {classids.COMPOSITE, owner_slots.LAYERED_TEXMAP}
+        corpus_only = {classids.COMPOSITE}  # LAYERED_TEXMAP is Cellular: procedurals' table is scene B's
         corpus_pids = {(classids.OUTPUT_MAP, 0): 0}  # Output's map1: measured on corpus scene A only
         for (superclass, class_id), blocks in owner_slots.TABLE.items():
             for block_id, want in blocks.items():
