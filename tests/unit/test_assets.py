@@ -170,7 +170,7 @@ def _oracle_file_names(oracle):
     for e in oracle["material_graph"]:
         for b in e["blocks"]:
             for p in b.get("params", ()):
-                cls = FILE_PARAMS.get(p["name"], (None,))[0]
+                cls = FILE_PARAMS.get(p.get("name"), (None,))[0]
                 if cls is not None and _cid(e["class_id"]) == tuple(cls):
                     out[(_cid(e["class_id"]), e["name"])] = p["value"]
     return out

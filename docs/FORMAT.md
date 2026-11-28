@@ -2812,6 +2812,66 @@ fixture itself has force1SidedSubMtls off and double-sided VRayMtl sub-materials
 light through there; its backMtl is assigned with backMtlOn off (the default), so V-Ray shades the back with its
 frontMtl.
 
+### The procedural maps: Checker, Gradient, Gradient Ramp and Dent
+
+procedurals (`tools/fixtures/procedurals.ms`, 3ds Max 2020, gamma off) gives each of these maps a box of its own and
+writes `tests/fixtures/procedurals.maps.jsonl`: one line per map (the ten diffuse maps and the two Checkers inside
+FixtureCheckerNested), its name, its ClassID and 256 samples, `[u, v, r, g, b]`, the map's color at the center of
+each cell of a 16 x 16 UV grid (u, v = (k + 0.5) / 16), v from 0 up, u from 0 within a row. The samples are
+`renderMap` into a 16 x 16 HDR bitmap with `filter:false`, read with `getPixels ... linear:true`: the stored
+values, floats (333 of 349 distinct values are not whole 255ths), no output gamma. renderMap's row 0 is the top of
+the map, v = 1, and its column 0 u = 0 (a probe image, top half red, gives row 0 red, row 15 blue). Two runs of the
+script write the same bytes. A 3D map (Dent) is sampled on renderMap's plane, not on the mesh's UVs.
+
+| Class (ClassID) | References | Block 0 |
+|---|---|---|
+| Checker `(0x200, 0)` (a map: Multi/Sub-Object has the same ClassID among the materials) | 0 coords (a Placement, UVGen `(0x100, 0)`), 1 block 0, 2 map1, 3 map2 | 0 soften, 1 color1, 2 color2, 3 map1, 4 map2 (owner slots 2 and 3, the fixture's `0x0013`), 5 map1Enabled, 6 map2Enabled, 7 coords |
+| Gradient `(0x270, 0)` | 0 coords, 1 block 0, 2-4 map1-3, 5 output | 0-2 color1-3, 3-5 map1-3, 6-8 their switches, 9 color2Pos (a fraction), 10 gradientType (0 linear, 1 radial), 11 noiseAmount, 12 noiseType, 13 noiseSize, 14 noisePhase, 15 noiseLevels, 16-18 the noise thresholds low, high, smoothing, 19 coords, 20 output (`0x0013`: {3: 2, 4: 3, 5: 4, 20: 5}) |
+| Gradient Ramp `(0x1DEC5B86, 0x43383A51)` | 0 coords, 1 an old ParamBlock (not a ParamBlock2), 2 output, 3 its flags (`This_Data`, below) | the old ParamBlock, 11 parameters without names in the oracle: 0 Gradient_Type (an int), 1 noise amount, 2 size, 3 phase, 4 Noise_Type (an int), 5 levels, 6-8 thresholds low, high, smoothing, 9 an int (4 as created, not read), 10 not read |
+| Dent `(0x218, 0)` (a 3D map: XYZGen coords) | 0 coords | 0 / 1 map1 / map2, 2 / 3 color1 / color2, 4 / 5 their switches, 6 size, 7 strength, 8 iterations, 9 coords |
+
+Dent is the map class procedurals leaves without a rule on purpose: a legacy 3D map outside M6, for the check that
+a map without a rule is a line in the report (Marble `(0x210, 0)` was not taken: Double Sided has the same ClassID
+among the materials).
+
+Checker, measured on the samples: at tiling 1 the map has four squares, each half a tile; the square at the UV
+origin has color 2 (white as created), the next square along u or v color 1 (FixtureCheckerDefault: (1, 1, 1) at
+(0.03125, 0.03125), (0, 0, 0) at (0.53125, 0.03125) and at (0.03125, 0.53125)). A tiling of n makes the squares 1 /
+(2n) of the UV square. Soften 0.3 blurs across the edges: FixtureCheckerSoft's row at v = 0.21875 is 0.428 at u =
+0.03125, color 2 flat (0.118, 0.118, 0.471) from u = 0.15625 to 0.34375, color 1 flat (0.902, 0.784, 0.157) from u =
+0.65625 to 0.84375, a ramp between.
+
+Gradient: linear runs along v: color 1 at v = 1, color 3 at v = 0, color 2 at color2Pos measured from the bottom.
+
+Gradient Ramp keeps its flags outside any parameter block, in JData objects of its own (all superclass `0x200`,
+DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out). Reference 3, `This_Data`
+`(0x46D56AA8, 0x1A0703D4)`, references at 0 a `Gradient_GradCtlData` `(0x54396DB6, 0x09715D1D)`, whose references
+are:
+
+- 0 a JFloatData (0, not read);
+- 1 a `JFlagSetData` `(0x15CA4601, 0x62E43DD1)`: the flags, one reference each, in creation order, not by position
+  (a new ramp's flag 1 is at 0, flag 2 at 100, flag 3 the middle one);
+- 2 a JBinaryData (no name; not read);
+- 3 a JFloatData: the ramp's interpolation type as a float, 0 Custom, 1 Ease In, 2 Ease In Out, 3 Ease Out, 4
+  Linear, 5 Solid.
+
+Each flag is a `JFlagCtlData` `(0x181D5EE1, 0x69B06262)`, its references: 0 a `JColor3Data` `(0x41BE1C7A,
+0x6ED25117)` holding a Bezier Color (`0x7127` > `0x2501`: three `f32`, 0 to 1), the flag's color; 1 a `JPercentData`
+`(0x611F0BCA, 0x78D42A43)` holding a Bezier Float, the position as a fraction (0.4 for 40); 2 another JPercentData
+(0, not read); 3 a `JBinaryData` `(0x2DC57967, 0x7A8D75AB)` whose `0x0002` is the flag's name (`Flag #1`, UTF-16);
+4 a `JFloatData` `(0x55756B07, 0x16AD0D15)` holding a Bezier Float, the flag's interpolation as a float (0 Ease In,
+1 Ease In Out, 2 Ease Out, 3 Linear, 4 Solid); 5 a `JSubtex` `(0x6AE30B7D, 0x37903626)`, the flag's map (`0x2034`
+-1: none). maxdiff on one-change saves names each: the position, color and interpolation of flags 1 and 3, the
+interpolation type, and Gradient_Type and U tiling in the old ParamBlock. A flag's interpolation draws the segment
+from it to the next flag (Solid: its own color up to the next flag: FixtureRampLinear stays (40, 220, 60) from u =
+0.4 to 1); the ramp's interpolation type applies to every flag unless it is Custom (renderMap of a three-flag ramp
+per type). Gradient_Type: 0 4 Corner, 1 Box, 2 Diagonal, 3 Lighting, 4 Linear, 5 Mapped, 6 Normal, 7 Pong, 8
+Radial, 9 Spiral, 10 Sweep, 11 Tartan (renderMap of each). Linear runs along u, position 0 at u = 0.
+
+MAXScript reaches a flag's color and position, not its interpolation nor the ramp's interpolation type: the script
+calls Digilib's `JFlagCtlData::SetInterp` and `JGradCtlData::SetInterpType` through a C# class it compiles at run
+time; read back after a save, a reset and a load, they keep their values and their renderMap.
+
 ## Asset metadata
 
 - The files a scene names are listed in the stream `FileAssetMetaData3` (every fixture; empty, 0 bytes, when the
