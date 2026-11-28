@@ -189,8 +189,8 @@ drawn with Blender's own pattern), each issue once in stats.issues. The file
 comes from anywhere: a reference cycle, a chain deeper than MAX_DEPTH, a reference to an object that is not a map or
 a damaged object end that branch (an issue), a shared map is converted once (no blow-up through repeated
 references), and unreadable Placement, Output or BitmapInfo chunks take the defaults. Those chunks are read by
-reader/materials.py (placement, xyz_source, output_invert, bitmap_gamma, mix_curve); what they hold is judged here. No bpy, no
-mathutils.
+reader/materials.py (placement, xyz_source, output_invert, bitmap_gamma, mix_curve); what they hold is judged here.
+No bpy, no mathutils.
 """
 
 import collections

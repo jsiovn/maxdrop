@@ -183,9 +183,8 @@ class Coordinates:
 @dataclasses.dataclass(frozen=True)
 class Noise:
     """A Noise map's pattern, a float 0..1: Blender's Noise Texture on its Coordinates at its size (meters; UV units on
-    a map channel), phase,
-    levels, kind (REGULAR, FRACTAL, TURBULENCE) and thresholds low < high (noise_placement, noise_detail). A leaf: the
-    Mix above it holds the two sides."""
+    a map channel), phase, levels, kind (REGULAR, FRACTAL, TURBULENCE) and thresholds low < high (noise_placement,
+    noise_detail). A leaf: the Mix above it holds the two sides."""
     coords: Coordinates = Coordinates()
     size: float = 0.635
     phase: float = 0.0
