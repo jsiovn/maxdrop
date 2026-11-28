@@ -2,13 +2,15 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The rules of the 3D maps an XYZGen part places (Noise): a float pattern leaf, drawn with Blender's own Noise
-Texture, as the mask of a Mix of the map's two sides; and the numbers the builder copies onto its nodes
-(noise_placement, noise_detail), so that the plain tests pin them."""
+"""The rules of the 3D maps an XYZGen part places (Noise; Cellular in maps_cellular): their Coordinates, a float
+pattern leaf drawn with Blender's own texture, as the mask of a Mix of the map's sides; and the numbers the builder
+copies onto its nodes (xyz_placement, noise_placement, noise_detail), so that the plain tests pin them."""
 from ...reader import classids
+from ...reader import materials as reader_materials
 from .ids import (
-    BUMP, NOISE_TYPES, NORMAL, NZ_COLOR1, NZ_COLOR2, NZ_HIGH, NZ_LEVELS, NZ_LOW, NZ_MAP1, NZ_MAP2, NZ_ON1,
-    NZ_ON2, NZ_PHASE, NZ_SIZE, NZ_TYPE, OBJECT_XYZ, REGULAR, XYZ_ANGLE, XYZ_OFFSET, XYZ_TILING,
+    BUMP, EXPLICIT, NOISE_TYPES, NORMAL, NZ_COLOR1, NZ_COLOR2, NZ_HIGH, NZ_LEVELS, NZ_LOW, NZ_MAP1, NZ_MAP2, NZ_ON1,
+    NZ_ON2, NZ_PHASE, NZ_SIZE, NZ_TYPE, OBJECT_XYZ, REGULAR, VERTEX_COLOR, XYZ_ANGLE, XYZ_OFFSET, XYZ_SOURCES,
+    XYZ_TILING,
 )
 from .ir import Coordinates, Mix, Noise
 from .maps import _other_side, _own_output, _own_part, _sides, WHITE
@@ -17,24 +19,30 @@ from .values import _num, _vec
 
 
 # Not measured (maxdrop-o53.3.10 fits them): 3ds Max's noise lattice per size against the Noise Texture's per unit
-# of its vector (NOISE_SCALE), the XYZGen's order (offset, then tiling, then angle, about the object's origin), a
-# level as one octave (Detail = levels - 1), turbulence as the folded fBm and the thresholds as a clamped ramp.
+# of its vector (NOISE_SCALE), a level as one octave (Detail = levels - 1), turbulence as the folded fBm and the
+# thresholds as a clamped ramp.
 NOISE_SCALE = 1.0
 DEFAULT_SIZE = 0.635  # meters: 3ds Max's default, 25 inches (635 in a millimeter file); a size not read takes it
-MIN_SIZE = 1e-6  # meters
+MIN_SIZE = 1e-6  # meters (UV units on a map channel)
 MAX_DETAIL = 15.0  # the Noise Texture's Detail range is 0..15
 THRESHOLD_SPAN = 1e-3  # high threshold at least this above the low one: a step stays a ramp the Map Range can draw
+MAX_CHANNEL = 99  # 3ds Max's map channels are 1..99 (0 is the vertex color channel)
+
+
+def xyz_placement(coords, size, k=1.0):
+    """The (location, rotation, scale) of the POINT Mapping node that takes a 3D map's source point P (meters, UV units
+    on a map channel) to its texture's vector q = k R(angle) (tiling * P + offset) / size, the order 3ds Max's XYZGen
+    takes (docs/FORMAT.md, measured with renderMap; R as the Mapping node turns, XYZ Euler: the order of a turn on
+    several axes is not measured): scale k tiling / size, location R(k offset / size)."""
+    scale = tuple(k * t / size for t in coords.tiling)
+    r = _rotation(coords.angle)
+    shift = tuple(k * o / size for o in coords.offset)
+    return tuple(sum(r[i][j] * shift[j] for j in range(3)) for i in range(3)), coords.angle, scale
 
 
 def noise_placement(noise):
-    """The (location, rotation, scale) of the POINT Mapping node that takes Blender's object coordinate p (meters) to
-    the Noise Texture's vector q = NOISE_SCALE R(angle) (tiling * (p - offset)) / size (R as the Mapping node turns,
-    XYZ Euler): scale NOISE_SCALE tiling / size, location -R (scale * offset)."""
-    c = noise.coords
-    scale = tuple(NOISE_SCALE * t / noise.size for t in c.tiling)
-    r = _rotation(c.angle)
-    shift = tuple(-s * o for s, o in zip(scale, c.offset))
-    return tuple(sum(r[i][k] * shift[k] for k in range(3)) for i in range(3)), c.angle, scale
+    """xyz_placement of a Noise leaf, at NOISE_SCALE."""
+    return xyz_placement(noise.coords, noise.size, NOISE_SCALE)
 
 
 def noise_detail(noise):
@@ -43,29 +51,55 @@ def noise_detail(noise):
     return 0.0 if noise.kind == REGULAR else min(MAX_DETAIL, max(0.0, noise.levels - 1.0))
 
 
-def _coordinates(conv, m):
-    """The map's XYZGen part as Coordinates, its offset in meters. Its coordinate source and map channel are not
-    decoded (maxdrop-o53.2.6): drawn as Object XYZ (maxdrop-o53.3.3 applies the others)."""
+def _coordinates(conv, m, walk, cls):
+    """The map's XYZGen part as (Coordinates, unit): its source (leaf 0x0002; Object XYZ without it, or for a value
+    not known, a line), map channel (leaf 0x0004, 1 without it, a line outside 1..MAX_CHANNEL), offset, tiling and
+    angle; unit the meters per stored length of that source, the map's size and offset: the file's for the XYZ
+    sources, 1 on a map channel (UV units, as stored). A vertex color source is drawn on UV channel 1 (vertex colors
+    are not imported), a line."""
     xyz = next((p for _s, p in sorted(m.parts.items()) if p.superclass == classids.SC_XYZGEN), None)
     if xyz is None:
-        return Coordinates()
+        return Coordinates(), conv.meters
+    stored = reader_materials.xyz_source(conv.graph.scene, xyz.index)
+    source = OBJECT_XYZ if stored.source is None else XYZ_SOURCES.get(stored.source)
+    if source is None:
+        conv._issue(walk, m.index, "%s %r: coordinate source %r drawn as Object XYZ" % (cls, m.name, stored.source))
+        source = OBJECT_XYZ
+    channel = 1 if stored.channel is None else stored.channel
+    if source == VERTEX_COLOR:
+        conv._issue(walk, m.index, "%s %r: vertex color coordinates not imported: UV channel 1" % (cls, m.name))
+        source, channel = EXPLICIT, 1
+    elif source == EXPLICIT and not 1 <= channel <= MAX_CHANNEL:
+        conv._issue(walk, m.index, "%s %r: map channel %r drawn as UV channel 1" % (cls, m.name, channel))
+        channel = 1
+    unit = 1.0 if source == EXPLICIT else conv.meters
 
     def vec(index, default):
         return conv._old_vec(xyz, index, default, m, "Coordinates")
     offset = vec(XYZ_OFFSET, (0.0, 0.0, 0.0))
-    return Coordinates(OBJECT_XYZ, 1, tuple(c * conv.meters for c in offset), vec(XYZ_TILING, (1.0, 1.0, 1.0)),
-                       vec(XYZ_ANGLE, (0.0, 0.0, 0.0)))
+    return Coordinates(source, channel, tuple(c * unit for c in offset), vec(XYZ_TILING, (1.0, 1.0, 1.0)),
+                       vec(XYZ_ANGLE, (0.0, 0.0, 0.0))), unit
+
+
+def _size(conv, m, pid, coords, unit, default, walk, cls):
+    """A 3D map's size, in its Coordinates' unit (meters, UV units on a map channel): stored times unit, a
+    controller's at frame 0; not finite or below MIN_SIZE: default (meters; on a map channel the file units it is
+    stored as, taken as UV units), a line."""
+    stored = m.param(pid, 0)
+    size = _num(m, pid, 0.0) * unit
+    if not size >= MIN_SIZE:
+        size = default / conv.meters if coords.source == EXPLICIT else default
+        if isinstance(stored, (int, float)) and not isinstance(stored, bool):  # a controller's has its own line
+            conv._issue(walk, m.index, "%s %r: size %r not converted: %g %s" % (
+                cls, m.name, stored, size, "UV units" if coords.source == EXPLICIT else "m"))
+    return size
 
 
 def _noise_leaf(conv, m, walk):
-    """The Noise leaf of map m: size in meters (a controller's at frame 0, else DEFAULT_SIZE, as every parameter),
-    phase, levels, its type (another than 0 to 2: regular, an issue) and thresholds within 0..1."""
-    stored = m.param(NZ_SIZE, 0)
-    size = _num(m, NZ_SIZE, 0.0) * conv.meters
-    if not size >= MIN_SIZE:
-        if isinstance(stored, (int, float)) and not isinstance(stored, bool):  # a controller's has its own line
-            conv._issue(walk, m.index, "Noise %r: size %r not converted: %g m" % (m.name, stored, DEFAULT_SIZE))
-        size = DEFAULT_SIZE
+    """The Noise leaf of map m: its Coordinates and size in their unit (_size, DEFAULT_SIZE when not read), phase,
+    levels, its type (another than 0 to 2: regular, an issue) and thresholds within 0..1."""
+    coords, unit = _coordinates(conv, m, walk, "Noise")
+    size = _size(conv, m, NZ_SIZE, coords, unit, DEFAULT_SIZE, walk, "Noise")
     ntype = m.param(NZ_TYPE, 0)
     kind = NOISE_TYPES.get(ntype, REGULAR) if isinstance(ntype, int) and not isinstance(ntype, bool) else REGULAR
     if ntype is not None and kind == REGULAR and ntype != 0:
@@ -74,7 +108,7 @@ def _noise_leaf(conv, m, walk):
     if high < low + THRESHOLD_SPAN:
         high = min(1.0, low + THRESHOLD_SPAN)
         low = high - THRESHOLD_SPAN
-    return Noise(_coordinates(conv, m), size, _num(m, NZ_PHASE, 0.0), _num(m, NZ_LEVELS, 3.0), low, high, kind)
+    return Noise(coords, size, _num(m, NZ_PHASE, 0.0), _num(m, NZ_LEVELS, 3.0), low, high, kind)
 
 
 def _noise(conv, m, kind, walk, depth, chain):

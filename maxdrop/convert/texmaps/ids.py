@@ -177,8 +177,9 @@ TINT_RED, TINT_GREEN, TINT_BLUE = 0, 1, 2
 UV_U_OFFSET, UV_V_OFFSET, UV_U_TILING, UV_V_TILING, UV_U_ANGLE, UV_V_ANGLE, UV_W_ANGLE, UV_BLUR = range(8)
 # Output (TexOutput) old ParamBlock indices (its flags: reader_materials.output_invert)
 OUT_LEVEL, OUT_OFFSET, OUT_AMOUNT = 0, 1, 2
-# Coordinates (XYZGen) old ParamBlock indices: Point3 offset, tiling and angle; its coordinate source is not decoded
+# Coordinates (XYZGen) old ParamBlock indices: Point3 offset, tiling and angle (its source: reader_materials.xyz_source)
 XYZ_OFFSET, XYZ_TILING, XYZ_ANGLE = 0, 1, 2
+XYZ_SOURCES = reader_materials.XYZ_SOURCES  # stored coordinate source -> EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ
 
 
 # the maps computed on the values the renderer holds in a gamma-off scene: at a color root in STORED under a Decode
