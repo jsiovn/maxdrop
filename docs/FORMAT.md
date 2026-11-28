@@ -2828,7 +2828,7 @@ script write the same bytes. A 3D map (Dent) is sampled on renderMap's plane, no
 | Checker `(0x200, 0)` (a map: Multi/Sub-Object has the same ClassID among the materials) | 0 coords (a Placement, UVGen `(0x100, 0)`), 1 block 0, 2 map1, 3 map2 | 0 soften, 1 color1, 2 color2, 3 map1, 4 map2 (owner slots 2 and 3, the fixture's `0x0013`), 5 map1Enabled, 6 map2Enabled, 7 coords |
 | Gradient `(0x270, 0)` | 0 coords, 1 block 0, 2-4 map1-3, 5 output | 0-2 color1-3, 3-5 map1-3, 6-8 their switches, 9 color2Pos (a fraction), 10 gradientType (0 linear, 1 radial), 11 noiseAmount, 12 noiseType, 13 noiseSize, 14 noisePhase, 15 noiseLevels, 16-18 the noise thresholds low, high, smoothing, 19 coords, 20 output (`0x0013`: {3: 2, 4: 3, 5: 4, 20: 5}) |
 | Gradient Ramp `(0x1DEC5B86, 0x43383A51)` | 0 coords, 1 an old ParamBlock (not a ParamBlock2), 2 output, 3 its flags (`This_Data`, below) | the old ParamBlock, 11 parameters without names in the oracle: 0 Gradient_Type (an int), 1 noise amount, 2 size, 3 phase, 4 Noise_Type (an int), 5 levels, 6-8 thresholds low, high, smoothing, 9 an int (4 as created, not read), 10 not read |
-| Dent `(0x218, 0)` (a 3D map: XYZGen coords) | 0 coords | 0 / 1 map1 / map2, 2 / 3 color1 / color2, 4 / 5 their switches, 6 size, 7 strength, 8 iterations, 9 coords |
+| Dent `(0x218, 0)` (a 3D map: XYZGen coords) | 0 coords, 1 block 0 | 0 / 1 map1 / map2, 2 / 3 color1 / color2, 4 / 5 their switches, 6 size, 7 strength, 8 iterations, 9 coords |
 
 Dent is the map class procedurals leaves without a rule on purpose: a legacy 3D map outside M6, for the check that
 a map without a rule is a line in the report (Marble `(0x210, 0)` was not taken: Double Sided has the same ClassID

@@ -16,8 +16,8 @@
 -- (30, 40, 230) at 100 Ease Out.
 -- FixtureRampRadial: Radial, interpolation Linear, flags (250, 250, 220) at 0, (200, 90, 20) at 30, (20, 20, 60) at
 -- 100.
--- FixtureRampTiled: Linear, flags black at 0, (255, 128, 0) at 50, white at 100, U tiling 2, V tiling 1.5, W angle
--- 45.
+-- FixtureRampTiled: Linear, interpolation Linear, flags black at 0, (255, 128, 0) at 50, white at 100, U tiling 2,
+-- V tiling 1.5, W angle 45.
 -- FixtureDent: Dent as created.
 -- MAXScript does not reach a Gradient Ramp flag's interpolation or the ramp's interpolation type: they are set
 -- through the methods Digilib.dlz exports (JFlagCtlData::SetInterp, JGradCtlData::SetInterpType), called from a
@@ -51,7 +51,8 @@ public static class MaxDropGradientRamp {
 	local ramps = dotNetClass (built.CompiledAssembly.GetType "MaxDropGradientRamp")
 
 	fn num x = (local s = formattedPrint (x as float) format:".6g"; if s == "-0" then "0" else s)
-	-- flags: #(color, position in percent, interpolation); the first at 0, the last at 100, the middle one between
+	-- flags: #(color, position in percent, interpolation: set only when interpType is 0, Custom); the first at 0,
+	-- the last at 100, the middle one between
 	fn rampMap ramps name tp interpType flags =
 	(
 		local m = Gradient_Ramp name:name
