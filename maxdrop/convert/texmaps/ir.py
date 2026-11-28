@@ -6,7 +6,9 @@
 import collections
 import dataclasses
 
-from .ids import CIRCULAR, EXPLICIT, NORMAL_BLEND, OBJECT_XYZ, PERPENDICULAR, REGULAR, REWIRE_NONE, SRGB
+from .ids import (
+    CIRCULAR, EXPLICIT, GRADIENT_LINEAR, NORMAL_BLEND, OBJECT_XYZ, PERPENDICULAR, REGULAR, REWIRE_NONE, SRGB,
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -170,6 +172,24 @@ class Checker:
 
 
 @dataclasses.dataclass(frozen=True)
+class Gradient:
+    """A Gradient map's pattern x, a float: on the UV its Mapping places, wrapped to the tile, v (GRADIENT_LINEAR) or
+    twice the distance from the tile's center (GRADIENT_RADIAL; past 1 toward the corners) (gradient_value). A
+    leaf: the ColorRamp or the Remaps above it hold the three sides."""
+    mapping: Mapping = Mapping()
+    kind: str = GRADIENT_LINEAR
+
+
+@dataclasses.dataclass(frozen=True)
+class ColorRamp:
+    """A float input through a ramp of constants: stops, (position, value) pairs with the position ascending, each
+    value a color or a float of the graph's kind, joined by straight lines and flat past the ends (Blender's Color
+    Ramp, linear). A Gradient's three colors."""
+    input: object
+    stops: tuple
+
+
+@dataclasses.dataclass(frozen=True)
 class Coordinates:
     """How a 3D map (an XYZGen part) is laid in space: source (OBJECT_XYZ, WORLD_XYZ or EXPLICIT, a map channel), map
     channel, offset (meters; UV units on a map channel), tiling and angle (X, Y, Z in radians)."""
@@ -295,7 +315,7 @@ class _Walk:
 
 
 def _children(node):
-    if isinstance(node, (Invert, Decode, Bump, ColorCorrect, Adjust, Tint, Remap, Smoothstep)):
+    if isinstance(node, (Invert, Decode, Bump, ColorCorrect, Adjust, Tint, Remap, Smoothstep, ColorRamp)):
         return (node.input,)
     if isinstance(node, Mix):
         return tuple(n for n in (node.a, node.b, node.mask) if n is not None)

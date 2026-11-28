@@ -185,6 +185,35 @@ class _Textures:
         _in(wrap, "Value_001").default_value, _in(wrap, "Value_002").default_value = 2.0, 0.0
         return _out(wrap, "Value")
 
+    def gradient(self, n, depth):
+        """A Gradient leaf's pattern x, a float socket (texmaps.gradient_value, drawn): the UV placed as a Bitmap's
+        (one Mapping node), wrapped to the tile (Vector Math FRACTION), then its Y (linear) or twice the distance of
+        (x, y, 0) from (0.5, 0.5, 0) (radial: Separate / Combine XYZ drop the z a U or V angle gives, Vector Math
+        DISTANCE, Math MULTIPLY). Its map channel is 1 or more, as a Checker's."""
+        placed = uv_transform(n.mapping) or ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+        radial = n.kind == tx.GRADIENT_RADIAL
+        top = depth + (3 if radial else 0)
+        vector = self.placement(self.uv(n.mapping.channel, top + 4), placed, top + 3)
+        frac = self.node("ShaderNodeVectorMath", top + 2)
+        frac.operation = 'FRACTION'
+        self.links.new(vector, _in(frac, "Vector"))
+        sep = self.node("ShaderNodeSeparateXYZ", top + 1)
+        self.links.new(_out(frac, "Vector"), _in(sep, "Vector"))
+        if not radial:
+            return _out(sep, "Y")
+        comb = self.node("ShaderNodeCombineXYZ", depth + 2)
+        for axis in "XY":
+            self.links.new(_out(sep, axis), _in(comb, axis))
+        dist = self.node("ShaderNodeVectorMath", depth + 1)
+        dist.operation = 'DISTANCE'
+        self.links.new(_out(comb, "Vector"), _in(dist, "Vector"))
+        _in(dist, "Vector_001").default_value = (0.5, 0.5, 0.0)
+        twice = self.node("ShaderNodeMath", depth)
+        twice.operation = 'MULTIPLY'
+        self.links.new(_out(dist, "Value"), _in(twice, "Value"))
+        _in(twice, "Value_001").default_value = 2.0
+        return _out(twice, "Value")
+
     def coordinates(self, coords, depth):
         """The source point of a 3D map's Coordinates, one node per material and source: Texture Coordinate > Object
         (Object XYZ, meters), Geometry > Position (World XYZ, meters: Texture Coordinate has no world output) or the UV

@@ -30,8 +30,8 @@ from .checks_builder_more import (
     check_double_import, check_image_reuse, check_linear_fallback,
 )
 from .checks_placement import (
-    check_builder_checker, check_builder_clip_mask, check_builder_clipped_normal, check_builder_mirror,
-    check_builder_noise, check_import_noise_meters,
+    check_builder_checker, check_builder_clip_mask, check_builder_clipped_normal, check_builder_gradient,
+    check_builder_mirror, check_builder_noise, check_import_noise_meters,
 )
 from .checks_failures import (
     check_asset_table_once, check_conversion_failure, check_ies_header, check_ies_search_stopped,
@@ -103,6 +103,7 @@ def main():
                                  ("builder clip mask", check_builder_clip_mask),
                                  ("builder clipped normal", check_builder_clipped_normal),
                                  ("builder checker", check_builder_checker),
+                                 ("builder gradient", check_builder_gradient),
                                  ("builder noise", check_builder_noise),
                                  ("import noise meters", check_import_noise_meters),
                                  ("builder xyz sources", check_builder_xyz_sources),

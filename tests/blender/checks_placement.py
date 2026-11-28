@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks of texture placement: mirror tiling, clip masks, a clipped normal map, a Checker's and a Noise's pattern."""
+"""Checks of texture placement: mirror tiling, clip masks, a clipped normal map, a Checker's, a Gradient's and a
+Noise's pattern."""
 import math
 import os
 import shutil
@@ -108,6 +109,8 @@ def _sample_vector(socket, uv):
             return Vector([x * f for x, f in zip(v, _input(n, "Vector_001").default_value)])
         if n.operation == 'FRACTION':
             return Vector([x - math.floor(x) for x in v])
+        if n.operation == 'DISTANCE':
+            return (v - Vector(_input(n, "Vector_001").default_value)).length
     if n.bl_idname == "ShaderNodeMapping":
         loc, scale = Vector(n.inputs["Location"].default_value), Vector(n.inputs["Scale"].default_value)
         rot = Euler(n.inputs["Rotation"].default_value, 'XYZ').to_matrix()
@@ -545,3 +548,60 @@ def check_import_noise_meters():
         check("import noise meters (Scale %g): the Noise's Mapping scale is 1 / (size x meters)" % scale,
               result == {'FINISHED'} and len(got) == 1 and close(got[0], [want] * 3, 1e-5), "%s %s" % (result, got))
     empty_scene()
+
+
+def check_builder_gradient():
+    """MaterialBuilder on hand-made IRs (bead maxdrop-o53.3.4): a Gradient leaf is nodes on the placed UV that the node
+    evaluator reads as texmaps.gradient_value on a 12 x 12 grid of UVs (linear and radial, as placed and tiled, offset
+    and turned); a ColorRamp is a Color Ramp whose elements are its stops (color_ramp.evaluate at each stop's position
+    gives its color); with a map on a side the Mix of the sides by two Float Curves of one leaf."""
+    from maxdrop.build import materials as build_materials
+    from maxdrop.convert import materials as cm
+    from maxdrop.convert import texmaps as tx
+    empty_scene()
+    builder = build_materials.MaterialBuilder()
+    red, green, blue, grid = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 12
+    stops = ((0.0, blue), (0.3, green), (1.0, red))
+
+    def material(k, root):
+        ir = cm.MaterialIR(100 + k, "Gradient%d" % k, "test", base_color=cm.Input((0.5, 0.5, 0.5), cm.MapRef(1)))
+        ir.textures = {"base_color": tx.TextureGraphIR(root, tx.COLOR)}
+        return builder.make(ir)
+
+    try:
+        turned = dict(tiling=(1.5, 2.0), offset=(0.1, -0.2), angle=(0.0, 0.0, math.radians(30.0)))
+        cases = (("linear", tx.Gradient()), ("radial", tx.Gradient(kind=tx.GRADIENT_RADIAL)),
+                 ("linear, tiled, offset and turned", tx.Gradient(tx.Mapping(**turned))),
+                 ("radial, tiled, offset and turned", tx.Gradient(tx.Mapping(**turned), tx.GRADIENT_RADIAL)))
+        for k, (label, pattern) in enumerate(cases):
+            ramp = _from(_principled(material(k, tx.ColorRamp(pattern, stops))).inputs["Base Color"])
+            ok = ramp is not None and ramp.bl_idname == "ShaderNodeValToRGB"
+            check("builder gradient (%s): a Color Ramp drives the base color" % label, ok,
+                  getattr(ramp, "bl_idname", None))
+            if not ok:
+                continue
+            cr = ramp.color_ramp
+            got = [(round(e.position, 6), tuple(round(c, 6) for c in e.color)) for e in cr.elements]
+            check("builder gradient (%s): its elements are the stops, linear in RGB" % label,
+                  got == [(x, c + (1.0,)) for x, c in stops] and (cr.interpolation, cr.color_mode) == ('LINEAR', 'RGB')
+                  and all(close(list(cr.evaluate(x))[:3], list(c), 1e-6) for x, c in stops), str(got))
+            bad = []
+            for i in range(grid):
+                for j in range(grid):
+                    uv = ((i + 0.5) / grid, (j + 0.5) / grid)
+                    have, want = _sample_value(_input(ramp, "Fac"), uv), tx.gradient_value(pattern, *uv)
+                    if abs(have - want) > 1e-5:
+                        bad.append((i, j, have, want))
+            check("builder gradient (%s): the nodes give the pattern texmaps.gradient_value gives" % label, not bad,
+                  str(bad[:4]))
+        pattern = tx.Gradient(kind=tx.GRADIENT_RADIAL)
+        lower = tx.Mix(tx.Constant(blue), tx.Constant(green), 0.0, tx.Remap(pattern, ((0.0, 0.0), (0.3, 1.0))))
+        m = material(9, tx.Mix(lower, tx.Constant(red), 0.0, tx.Remap(pattern, ((0.3, 0.0), (1.0, 1.0)))))
+        curves = [n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeFloatCurve"]
+        feeds = {getattr(_from(_input(c, "Value")), "name", None) for c in curves}
+        check("builder gradient (a side map): two Float Curves of one leaf, two Mix nodes",
+              len(curves) == 2 and len(feeds) == 1 and None not in feeds
+              and len([n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeMix"]) == 2,
+              "%d curves, feeds %s" % (len(curves), feeds))
+    finally:
+        empty_scene()

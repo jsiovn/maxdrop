@@ -86,7 +86,8 @@ found, Mapping, Crop, TexOutput, color space, gamma, alpha), Constant, Invert, D
 stored values, shown decoded), Mix(a, b, factor, mask), Multiply,
 Blend (an arithmetic operation, optionally in a gamma space),
 ColorCorrect (with its rewiring), Composite (CompositeLayers bottom first: node, opacity, blend mode, mask), Facing
-(a Falloff's ratio), Checker (a Checker's 0 / 1 pattern on its placement), Noise and Cellular (a 3D map's
+(a Falloff's ratio), Checker (a Checker's 0 / 1 pattern on its placement), Gradient (a Gradient's linear or radial
+pattern on its placement), ColorRamp (a float through a ramp of constants), Noise and Cellular (a 3D map's
 pattern on its Coordinates, lengths in meters, UV units on a map channel),
 Remap (a float through a polyline: a Falloff's mix curve), Smoothstep (a Mix's curve on its
 mask), Adjust (a wrapper's Output), Tint, NormalMap (an image, its strength, flips, the map channel of
@@ -141,6 +142,12 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
 - Checker -> Mix(side 1, side 2) by a Checker leaf on its UVGen's placement (maps_pattern: checker_value, the
   formula the builder draws), exact, not counted; in a bump input the Bump of the pattern, in a normal map's normal
   slot nothing (an issue). Its origin color, squares per tile and soften are not measured (maxdrop-o53.3.9).
+- Gradient -> ColorRamp(Gradient leaf) of its three colors (color 3 at 0, color 2 at color2Pos, color 1 at 1), or
+  with a map on a side Mix(Mix(side 3, side 2), side 1) by two Remaps of the leaf (maps_pattern: gradient_value,
+  linear v or radial twice the distance from the center, on its UVGen's placement), under its Output part, in
+  MASK_MIXES (the samples interpolate the stored values), exact, not counted. Its noise is not converted (an
+  issue), another type is drawn linear (an issue), in a normal map's normal slot nothing (an issue); the tile's
+  wrap is not measured. Gradient Ramp has no rule: its flags are outside any parameter block (docs/FORMAT.md).
 - Noise -> Mix(side 1, side 2) by a Noise leaf (maps_xyz) under its Output part, as a Falloff (also in a gamma-off
   scene: MASK_MIXES), approximated and counted in stats.approximated: Blender's Noise Texture on its Coordinates
   (its XYZGen's source, Object XYZ, World XYZ or a map channel, vertex color drawn on UV channel 1 as an issue;
@@ -209,7 +216,8 @@ from .ids import (
     ChunkError, COLOR, DATA, MASK, NORMAL, BUMP, FLOATS, DATA_RGB, BUMP_RGB, _RGB_KINDS, _BASE_KINDS, STORED,
     STORED_RGB, _AS_STORED, SRGB, NON_COLOR, LINEAR, EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ, MAX_DEPTH,
     MAX_NODES, SRGB_GAMMA, GAMMA_TOLERANCE, SRGB_TWICE, FALLOFF, VRAY_DIRT, VRAY_COLOR2BUMP, OUTPUT, RGB_TINT, MIX,
-    RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, NORMAL_BUMP, CORONA_NORMAL, IMAGES, _NormalIds,
+    RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, GRADIENT, NORMAL_BUMP, CORONA_NORMAL, IMAGES,
+    _NormalIds,
     NORMAL_MAPS,
     NORMAL_BUMP_METHOD, CORONA_ADD_GAMMA, CB_FILE, CB_CHANNEL, CB_SCALE, CB_OFFSET, CB_BLUR, CB_TILE_U, CB_TILE_V,
     CB_REAL_WORLD, CB_MONO, CB_RGB, CB_CLIP_ON, CB_CLIP_MODE, CB_CLIP_U, CB_CLIP_V, CB_CLIP_W, CB_CLIP_H, CB_GAMMA,
@@ -231,7 +239,8 @@ from .ids import (
     REGULAR, FRACTAL, TURBULENCE, NOISE_TYPES, XYZ_OFFSET, XYZ_TILING, XYZ_ANGLE, XYZ_SOURCES, DEFAULT_METERS,
     CL_CELL_COLOR, CL_DIV_COLOR1, CL_DIV_COLOR2, CL_CELL_MAP, CL_DIV_MAP1, CL_DIV_MAP2, CL_ON1, CL_ON2, CL_ON3,
     CL_VARIATION, CL_SIZE, CL_SPREAD, CL_LOW, CL_MID, CL_HIGH, CL_TYPE, CL_FRACTAL, CL_ITERATION, CL_ROUGHNESS,
-    CIRCULAR, CHIPS, CELL_TYPES,
+    CIRCULAR, CHIPS, CELL_TYPES, GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1, GD_MAP2, GD_MAP3, GD_ON1, GD_ON2, GD_ON3,
+    GD_POS, GD_TYPE, GD_NOISE, GRADIENT_LINEAR, GRADIENT_RADIAL, GRADIENT_TYPES,
     NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN,
     SCREEN, COLOR_DODGE, LINEAR_DODGE, SPOTLIGHT, SPOTLIGHT_BLEND, OVERLAY, SOFT_LIGHT, HARD_LIGHT, PIN_LIGHT, HARD_MIX,
     DIFFERENCE, EXCLUSION, HUE, SATURATION, COLOR_BLEND, VALUE, BLENDS, CC_REWIRE_MODE, CC_REWIRE, REWIRE_NONE,
@@ -241,7 +250,8 @@ from .ids import (
 )
 from .ir import (
     Mapping, Crop, TexOutput, Image, Constant, Invert, Decode, Mix, Multiply, Blend, ColorCorrect, CompositeLayer,
-    Composite, Facing, Checker, Coordinates, Noise, Cellular, Remap, Smoothstep, Adjust, Tint, Bump, NormalMap,
+    Composite, Facing, Checker, Gradient, ColorRamp, Coordinates, Noise, Cellular, Remap, Smoothstep, Adjust, Tint,
+    Bump, NormalMap,
     TextureGraphIR, TexmapStats, _Walk, _children,
     _has_decode, tree_size, first_image,
 )
@@ -260,7 +270,10 @@ from .maps_color import (
     _hex_rgb, _corona_color, _vray_color, _corona_layer, _corona_gamma_exponent, _cm_top, _cm_bottom, _gamma_layers,
     _corona_peel, _gamma_value, _corona_mix,
 )
-from .maps_pattern import BLACK, CHECKER_SQUARES, _rotation, placed_uv, checker_value, _pattern_mapping, _checker
+from .maps_pattern import (
+    BLACK, CHECKER_SQUARES, GRADIENT_GREY, GRADIENT_POS, GRADIENT_SPAN, _rotation, placed_uv, checker_value,
+    gradient_value, _pattern_mapping, _checker, _gradient_pos, _gradient,
+)
 from .maps_xyz import (
     NOISE_SCALE, DEFAULT_SIZE, MIN_SIZE, MAX_DETAIL, THRESHOLD_SPAN, MAX_CHANNEL, xyz_placement, noise_placement,
     noise_detail, _coordinates, _size, _noise_leaf, _noise,

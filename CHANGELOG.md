@@ -23,6 +23,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   spread and thresholds ramping its cell color and its two division colors or maps), instead of "no bitmap below",
   and counted under Approximated in the report; Blender's cells are another pattern than 3ds Max's, and its scale and
   shading are not measured against 3ds Max yet.
+- Maps: a Gradient is drawn exactly as nodes, linear or radial on its placement: a Color Ramp of its three colors
+  (color 2 at its position), or with a map on a side its three sides mixed along the gradient, instead of "no bitmap
+  below"; with the gamma off it is interpolated on the stored colors, as 3ds Max renders it (measured). Its noise is
+  not converted and a Gradient in a normal map's normal slot is left out, each a line in the report; how a tiled
+  Gradient repeats is not measured. Gradient Ramp is not converted yet.
 - Materials: a VRayBlendMtl with coats is drawn as its base with each coat that is on over it (a Principled BSDF per
   coat, mixed, or added in additive mode, by its blend color or blend map), instead of its base alone; a colored
   blend color is drawn as its mean (a line in the report).

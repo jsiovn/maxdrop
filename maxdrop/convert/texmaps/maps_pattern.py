@@ -2,15 +2,21 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The rules of the pattern maps (Checker): a float pattern leaf as the mask of a Mix of the map's two sides, and the
-pattern's own evaluator, the formula the builder draws with Math nodes."""
+"""The rules of the pattern maps on a UVGen (Checker, Gradient): a float pattern leaf as the mask of a Mix of the
+map's sides (or, for a Gradient of three colors, through a ColorRamp), and each pattern's own evaluator, the formula
+the builder draws with Math nodes."""
 import dataclasses
 import math
 
 from ...reader import classids
-from .ids import BUMP, CK_COLOR1, CK_COLOR2, CK_MAP1, CK_MAP2, CK_ON1, CK_ON2, CK_SOFTEN, NORMAL
-from .ir import Checker, Mix
-from .maps import _other_side, _sides, WHITE
+from ..params import finite as _finite
+from .ids import (
+    BUMP, CK_COLOR1, CK_COLOR2, CK_MAP1, CK_MAP2, CK_ON1, CK_ON2, CK_SOFTEN, GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1,
+    GD_MAP2, GD_MAP3, GD_NOISE, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE, GRADIENT_LINEAR, GRADIENT_RADIAL,
+    GRADIENT_TYPES, NORMAL,
+)
+from .ir import Checker, ColorRamp, Constant, Gradient, Mix, Remap
+from .maps import _other_side, _own_output, _sides, WHITE
 from .values import _num, _vec
 
 
@@ -18,6 +24,9 @@ BLACK = (0.0, 0.0, 0.0)
 # Not measured (maxdrop-o53.3.9 calibrates them): the squares per tile and axis, and color 1 on the square at the
 # placed origin (floor(2x) + floor(2y) even), as the 3ds Max viewport shows a Checker at tiling 1.
 CHECKER_SQUARES = 2
+# 3ds Max's defaults, as created: color 1 black, color 2 grey, color 3 white, color 2 at the middle
+GRADIENT_GREY, GRADIENT_POS = (0.5, 0.5, 0.5), 0.5
+GRADIENT_SPAN = 1e-3  # color2Pos at least this far from 0 and 1: a step stays a ramp the nodes draw
 
 
 def _rotation(angle):
@@ -42,6 +51,17 @@ def checker_value(checker, u, v):
     x, y = placed_uv(checker.mapping, u, v)
     s = math.floor(CHECKER_SQUARES * x) + math.floor(CHECKER_SQUARES * y)
     return float(s - 2 * math.floor(s / 2.0))
+
+
+def gradient_value(gradient, u, v):
+    """The pattern x of a Gradient leaf at UV (u, v), on the placed UV wrapped to the tile: y (linear), or twice the
+    distance from (0.5, 0.5) (radial, past 1 toward the corners), as the builder's nodes give it. Measured on the
+    procedurals fixture's samples (tiling 1): color 3 at x = 0, color 2 at color2Pos, color 1 at x = 1. The wrap of a
+    tiled Gradient is not measured (no tiled plain Gradient in the fixture): drawn as a Bitmap repeats."""
+    x, y = (c - math.floor(c) for c in placed_uv(gradient.mapping, u, v))
+    if gradient.kind == GRADIENT_RADIAL:
+        return 2.0 * math.hypot(x - 0.5, y - 0.5)
+    return y
 
 
 def _pattern_mapping(conv, m, walk, cls):
@@ -84,3 +104,49 @@ def _checker(conv, m, kind, walk, depth, chain):
     a = a or conv._constant(m, CK_COLOR1, kind, BLACK)
     b = b or conv._constant(m, CK_COLOR2, kind, WHITE)
     return Mix(a, b, 0.0, pattern)
+
+
+def _gradient_pos(conv, m, walk):
+    """color2Pos, within GRADIENT_SPAN of the ends at most (a step stays a ramp the nodes draw); not finite: 0.5, a
+    line."""
+    raw = m.param(GD_POS, 0)
+    if raw is not None and not _finite(raw):
+        conv._issue(walk, m.index, "Gradient %r: color 2 position %r not converted: %g" % (m.name, raw, GRADIENT_POS))
+    return min(1.0 - GRADIENT_SPAN, max(GRADIENT_SPAN, _num(m, GD_POS, GRADIENT_POS)))
+
+
+def _gradient(conv, m, kind, walk, depth, chain):
+    """0 to 2 color1 to 3, 3 to 5 map1 to 3, 6 to 8 their switches, 9 color2Pos, 10 gradientType, 11 noiseAmount: a
+    Gradient leaf x (linear or radial, on its UVGen's placement) with side 3 at 0, side 2 at color2Pos and side 1 at
+    1, linear between on the values the graph's kind holds (stored with the gamma off: MASK_MIXES; the samples
+    interpolate the stored values). Three constant sides: a ColorRamp; else Mix(Mix(side 3, side 2) by x from 0 to
+    color2Pos, side 1) by x from color2Pos to 1 (Remaps, flat past their ends); side k map k when used, else color
+    k, under its Output part. Exact, not counted. Noise is not converted, another type is drawn linear (lines); in a
+    normal map's normal slot nothing (an issue). A used map that converts to nothing: the first other side's map (a
+    peel)."""
+    if kind == NORMAL:
+        conv._issue(walk, m.index, "Gradient %r: a pattern in a normal map's normal slot not converted" % (m.name,))
+        return None
+    noise = _num(m, GD_NOISE, 0.0)
+    if noise != 0.0:
+        conv._issue(walk, m.index, "Gradient %r: noise amount %g not converted" % (m.name, noise))
+    gtype = m.param(GD_TYPE, 0)
+    gkind = GRADIENT_TYPES.get(gtype) if isinstance(gtype, int) and not isinstance(gtype, bool) else None
+    if gkind is None:
+        if gtype is not None:
+            conv._issue(walk, m.index, "Gradient %r: type %r drawn as linear" % (m.name, gtype))
+        gkind = GRADIENT_LINEAR
+    pos = _gradient_pos(conv, m, walk)
+    pattern = Gradient(_pattern_mapping(conv, m, walk, "Gradient"), gkind)
+    ids = ((GD_MAP3, GD_ON3), (GD_MAP2, GD_ON2), (GD_MAP1, GD_ON1))  # from x = 0 up
+    sides, lost = _sides(conv, m, ids, kind, walk, depth, chain)
+    if any(lost):
+        return _other_side(conv, m, sides, walk)
+    bottom, middle, top = (n or conv._constant(m, pid, kind, default) for n, (pid, default) in
+                           zip(sides, ((GD_COLOR3, WHITE), (GD_COLOR2, GRADIENT_GREY), (GD_COLOR1, BLACK))))
+    if all(isinstance(n, Constant) for n in (bottom, middle, top)):
+        node = ColorRamp(pattern, ((0.0, bottom.value), (pos, middle.value), (1.0, top.value)))
+    else:
+        lower = Mix(bottom, middle, 0.0, Remap(pattern, ((0.0, 0.0), (pos, 1.0))))
+        node = Mix(lower, top, 0.0, Remap(pattern, ((pos, 0.0), (1.0, 1.0))))
+    return _own_output(conv, m, node)

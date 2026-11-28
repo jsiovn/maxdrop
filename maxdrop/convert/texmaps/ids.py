@@ -49,6 +49,7 @@ COMPOSITE = classids.COMPOSITE
 CHECKER = classids.CHECKER
 NOISE = classids.NOISE
 CELLULAR = classids.CELLULAR
+GRADIENT = classids.GRADIENT
 NORMAL_BUMP = classids.NORMAL_BUMP
 CORONA_NORMAL = classids.CORONA_NORMAL
 IMAGES = (classids.BITMAP_TEX, classids.CORONA_BITMAP, classids.VRAY_BITMAP)  # map classes that are an image file
@@ -167,6 +168,13 @@ NOISE_TYPES = {0: REGULAR, 1: FRACTAL, 2: TURBULENCE}
  CL_VARIATION, CL_SIZE, CL_SPREAD, CL_LOW, CL_MID, CL_HIGH, CL_TYPE, CL_FRACTAL, CL_ITERATION, CL_ROUGHNESS) = range(19)
 CIRCULAR, CHIPS = "circular", "chips"  # Cellular kinds
 CELL_TYPES = {0: CIRCULAR, 1: CHIPS}
+# Gradient, block 0 (the procedurals oracle): 0 to 2 color1 to 3, 3 to 5 map1 to 3, 6 to 8 their switches, 9 color2Pos
+# (a fraction), 10 gradientType (0 linear, 1 radial), 11 noiseAmount (12 to 18 the noise's other parameters, 19
+# coords and 20 output are not read: the coords and output are parts)
+(GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1, GD_MAP2, GD_MAP3, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE,
+ GD_NOISE) = range(12)
+GRADIENT_LINEAR, GRADIENT_RADIAL = "linear", "radial"  # Gradient kinds
+GRADIENT_TYPES = {0: GRADIENT_LINEAR, 1: GRADIENT_RADIAL}
 # Composite blend modes (blendMode, per layer); measured with renderMap: result = lerp(below, blend(below, layer),
 # opacity x mask). 7 linear burn, 15 soft light (Photoshop's), 17 pin light and 18 hard mix are not drawn: peeled
 (NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN, SCREEN,
@@ -192,5 +200,5 @@ XYZ_SOURCES = reader_materials.XYZ_SOURCES  # stored coordinate source -> EXPLIC
 
 # the maps computed on the values the renderer holds in a gamma-off scene: at a color root in STORED under a Decode
 # (_convert_node), and those not a wrapper of their own (_wrapper_input) in a mask the mean of it decoded
-MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR)
+MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT)
 DISPLAY_MIXES = MASK_MIXES + (COLOR_CORRECTION, OUTPUT, RGB_TINT)

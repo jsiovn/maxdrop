@@ -125,6 +125,8 @@ Invert, the mean or Separate / Combine Color, then Hue/Saturation/Value for the 
 and Vector Math nodes), Bright/Contrast, gain, Gamma (a Vector Math ABSOLUTE before it with magnitude)), Composite
 (per layer its blend at factor 1, then a Mix by opacity x mask), Facing (Layer Weight Facing, Fresnel, or the
 Geometry node's Normal . Incoming), Checker (its placed UV through Separate XYZ, FLOOR, ADD and WRAP: 0 or 1),
+Gradient (its placed UV through Vector Math FRACTION and Separate XYZ: its Y, or radial twice the DISTANCE of its x
+and y from the tile's center), ColorRamp (a Color Ramp, linear, one element per stop),
 Noise (its source point, the object's or world coordinates or a UV map, through a Mapping node, a Noise Texture,
 a fold for turbulence, a Map Range), Cellular (its source point through a Mapping node, a Voronoi Texture, a
 MULTIPLY_ADD by its spread),

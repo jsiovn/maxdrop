@@ -3091,9 +3091,22 @@ origin has color 2 (white as created), the next square along u or v color 1 (Fix
 0.65625 to 0.84375, a ramp between.
 
 Gradient: linear runs along v: color 1 at v = 1, color 3 at v = 0, color 2 at color2Pos measured from the bottom.
+Radial runs along x = 2 |(u, v) - (0.5, 0.5)|: color 3 at the center, color 1 from x = 1 on (the corners flat).
+Between them each channel is linear in x on the stored values: with x = v (linear) or that x (radial), color 3 at
+0, color 2 at color2Pos and color 1 at 1, the 512 samples of FixtureGradientLinear and FixtureGradientRadial (gamma
+off, tiling 1) are within 0.004 / 255 (tests/unit/test_texmaps_gradient.py, from the converted fixture).
+
+**What MaxDrop draws** (maxdrop-o53.3.4, `maxdrop/convert/texmaps/maps_pattern.py`, `_gradient`): a Gradient leaf x
+on the UV its UVGen places (a Bitmap's placement), wrapped to the tile, v or twice the distance from the tile's
+center; three constant sides a Color Ramp (linear, RGB) with stops color 3 at 0, color 2 at color2Pos (kept 0.001
+from the ends), color 1 at 1; a map on a side Mix(Mix(side 3, side 2), side 1) by two Float Curves of x (0 to
+color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`). Not measured:
+the wrap of a tiled Gradient (no tiled plain Gradient in procedurals; FixtureRampTiled is the Digilib class), the
+gamma-on case, the noise (a line). Another gradientType than 0 / 1 is drawn linear (a line).
 
 Gradient Ramp keeps its flags outside any parameter block, in JData objects of its own (all superclass `0x200`,
-DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out). Reference 3, `This_Data`
+DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out of M6: its layout is in the notes of
+the M10 probe maxdrop-0nh.1). Reference 3, `This_Data`
 `(0x46D56AA8, 0x1A0703D4)`, references at 0 a `Gradient_GradCtlData` `(0x54396DB6, 0x09715D1D)`, whose references
 are:
 

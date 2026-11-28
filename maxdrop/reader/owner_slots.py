@@ -46,8 +46,8 @@ TABLE = {
     (_TEX, classids.COLOR_CORRECTION): {0: {1: 1}},
     (_TEX, classids.NORMAL_BUMP): {0: {2: 1, 3: 2}},
     (_TEX, classids.FALLOFF): {0: {2: 4, 6: 5}},
-    (_TEX, ClassId(0x200, 0)): {0: {3: 2, 4: 3}},  # Checker: map1, map2 (procedurals)
-    (_TEX, ClassId(0x270, 0)): {0: {3: 2, 4: 3, 5: 4, 20: 5}},  # Gradient: map1-3, output (procedurals)
+    (_TEX, classids.CHECKER): {0: {3: 2, 4: 3}},  # Checker: map1, map2 (procedurals)
+    (_TEX, classids.GRADIENT): {0: {3: 2, 4: 3, 5: 4, 20: 5}},  # Gradient: map1-3, output (procedurals)
     # Cellular: cellMap, divMap1, divMap2, coords, output (procedurals; also corpus scene B's)
     (_TEX, classids.CELLULAR): {0: {21: 1, 22: 2, 3: 3, 4: 4, 5: 5}},
     # no fixture 0x0013: measured by the M2 gate on corpus scene B's tables

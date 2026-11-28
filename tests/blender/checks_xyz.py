@@ -158,7 +158,8 @@ def check_import_procedurals():
     """procedurals.max imported (millimeters): FixtureNoiseRegular on the object's coordinates, FixtureNoiseFractal
     on the world position, FixtureNoiseTurbulence on UV map UVChannel_2 (its size in UV units: Mapping scale 4);
     FixtureCellularCircular an F1 Voronoi, FixtureCellularChips a Distance to Edge one with Detail 2, both at a
-    Mapping scale of 1 / 0.0025 m."""
+    Mapping scale of 1 / 0.0025 m; FixtureGradientLinear and FixtureGradientRadial each a Color Ramp of their stored
+    colors (color 3, color 2 at color2Pos, color 1) under a Gamma node of 2.2 (the fixture's gamma is off)."""
     from maxdrop.build.materials import sockets
     path = os.path.join(ROOT, "tests", "fixtures", "procedurals.max")
     empty_scene()
@@ -190,5 +191,16 @@ def check_import_procedurals():
                   and abs(_input(tex[0], "Detail").default_value - detail) < 1e-6
                   and close(list(_input(mapping, "Scale").default_value), [400.0] * 3, 1e-3),
                   [n.bl_idname for n in tex])
+        for name, pos, colors in (("FixtureGradientLinear", 0.3, ((40, 50, 230), (30, 200, 60), (220, 30, 30))),
+                                  ("FixtureGradientRadial", 0.6, ((10, 10, 40), (120, 60, 20), (250, 240, 200)))):
+            ramps = nodes(name, "ShaderNodeValToRGB")
+            gamma = _from(_principled(bpy.data.materials[name]).inputs["Base Color"]) if ramps else None
+            got = [(e.position, [c * 255 for c in e.color[:3]]) for e in ramps[0].color_ramp.elements] if ramps else []
+            check("import procedurals: %s a Color Ramp of its stored colors under a Gamma node" % name,
+                  len(ramps) == 1 and gamma is not None and gamma.bl_idname == "ShaderNodeGamma"
+                  and _from(_input(gamma, "Color")) == ramps[0] and len(got) == 3
+                  and all(abs(x - want) < 1e-6 and close(c, list(rgb), 1e-3)
+                          for (x, c), want, rgb in zip(got, (0.0, pos, 1.0), colors)),
+                  [getattr(gamma, "bl_idname", None), got])
     finally:
         empty_scene()
