@@ -16,7 +16,8 @@ from ..params import finite as _finite
 from .ids import (
     _IMAGE_FILES, BM_APPLY, BM_CLIP_H, BM_CLIP_U, BM_CLIP_V, BM_CLIP_W, BM_CROP_PLACE, BM_FILE, BM_MONO, BM_RGB, BUMP,
     CB_BLUR, CB_CHANNEL, CB_CLIP_H, CB_CLIP_MODE, CB_CLIP_ON, CB_CLIP_U, CB_CLIP_V, CB_CLIP_W, CB_GAMMA, CB_MIRROR,
-    CB_MONO, CB_NO_TILE, CB_OFFSET, CB_REAL_WORLD, CB_RGB, CB_SCALE, CB_TILE_U, CB_TILE_V, CB_W_ANGLE, ChunkError,
+    CB_MONO, CB_NO_TILE, CB_OFFSET, CB_REAL_WORLD, CB_RGB, CB_SCALE, CB_TILE_U, CB_TILE_V, CB_W_ANGLE, CHECKER,
+    ChunkError,
     COLOR, CORONA_ADD_GAMMA, CORONA_NORMAL, DEFAULT_METERS, DISPLAY_MIXES, EXPLICIT, FLOAT_IMAGES, FLOATS, IMAGES,
     MASK, MASK_MIXES, MAX_DEPTH, MAX_MULTIPLIER, MAX_NODES, NON_COLOR, NORMAL, NORMAL_BUMP, NORMAL_BUMP_METHOD,
     NORMAL_MAPS, OBJECT_XYZ,
@@ -34,6 +35,7 @@ from .values import (
     _auto_gamma, _constant_value, _flag, _num, _ref, _shown, _stored_mask, _stored_value, _vec, base_kind, colorspace,
 )
 from .maps import _black_white, CORONA_RENDERER, WHITE
+from .maps_pattern import checker_soft
 from .dispatch import _KEEP, _PEEL
 
 
@@ -216,8 +218,9 @@ class TexmapConverter:
             return self._normal(m, NORMAL_MAPS[key], kind, walk, depth, chain)
         rule = _KEEP.get(key)
         if rule is not None:
-            if not self.swatches.linear and ((kind == COLOR and key in DISPLAY_MIXES)
-                                             or (kind == MASK and key in MASK_MIXES)) and not _black_white(self, m):
+            mixes = key in MASK_MIXES or (key == CHECKER and checker_soft(m))
+            if not self.swatches.linear and ((kind == COLOR and (mixes or key in DISPLAY_MIXES))
+                                             or (kind == MASK and mixes)) and not _black_white(self, m):
                 node = rule(self, m, STORED, walk, depth, chain)
                 if kind == MASK:
                     return self._decoded_mask(node, walk, depth, chain)

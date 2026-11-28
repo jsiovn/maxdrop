@@ -165,8 +165,9 @@ class Facing:
 
 @dataclasses.dataclass(frozen=True)
 class Checker:
-    """A Checker map's pattern, a float: 0 on the squares of its color 1, 1 on those of color 2 (checker_value), on
-    the UV its Mapping places; soften as stored (drawn as 0). A leaf: the Mix above it holds the two sides."""
+    """A Checker map's pattern, a float: 0 on the squares of its color 1, 1 on those of color 2, blended across the
+    edges by soften (checker_value), on the UV its Mapping places (checker_uv: turned, then tiled); soften 0 when
+    drawn hard. A leaf: the Mix above it holds the two sides."""
     mapping: Mapping = Mapping()
     soften: float = 0.0
 

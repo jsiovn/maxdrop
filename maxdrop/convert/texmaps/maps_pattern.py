@@ -21,9 +21,10 @@ from .values import _num, _vec
 
 
 BLACK = (0.0, 0.0, 0.0)
-# Not measured (maxdrop-o53.3.9 calibrates them): the squares per tile and axis, and color 1 on the square at the
-# placed origin (floor(2x) + floor(2y) even), as the 3ds Max viewport shows a Checker at tiling 1.
+# Measured on procedurals' samples (maxdrop-o53.3.9): 2 squares per tile and axis, color 2 on the square at the placed
+# origin (floor(2x) + floor(2y) even).
 CHECKER_SQUARES = 2
+CHECKER_SOFT_MIN = 1e-3  # a narrower soften is drawn hard: the shader's floats would not hold the ramp
 # 3ds Max's defaults, as created: color 1 black, color 2 grey, color 3 white, color 2 at the middle
 GRADIENT_GREY, GRADIENT_POS = (0.5, 0.5, 0.5), 0.5
 GRADIENT_SPAN = 1e-3  # color2Pos at least this far from 0 and 1: a step stays a ramp the nodes draw
@@ -45,12 +46,45 @@ def placed_uv(mapping, u, v):
     return tuple(0.5 + sum(r[i][k] * p[k] for k in range(3)) for i in range(2))
 
 
+def checker_uv(mapping, u, v):
+    """The (x, y) a Checker's UVGen places UV (u, v) at: turned about the tile center, then tiled, (0.5, 0.5) + S R
+    ((u, v) - (0.5 + offset)), the order procedurals' FixtureCheckerTiled (U 2, V 3, W 30) and FixtureRampTiled show
+    (measured), where placed_uv (a Bitmap's) tiles first. The offset's place and the U / V angles are not measured."""
+    r = _rotation(mapping.angle)
+    p = (u - 0.5 - mapping.offset[0], v - 0.5 - mapping.offset[1], 0.0)
+    return tuple(0.5 + mapping.tiling[i] * sum(r[i][k] * p[k] for k in range(3)) for i in range(2))
+
+
+def _pingpong(a):
+    """Blender's Math PINGPONG at scale 1: 0 at even a, 1 at odd, linear between (the integral of the square wave)."""
+    f = (a - 1.0) / 2.0
+    return abs((f - math.floor(f)) * 2.0 - 1.0)
+
+
+def _square_wave(a, soften):
+    """+1 on the even squares of a (floor(a) even), -1 on the odd ones; with a soften its mean from a - soften to a +
+    soften, (pingpong(a + soften) - pingpong(a - soften)) / (2 soften): a box soften of a tile wide (a tile is two
+    squares)."""
+    if soften <= 0.0:
+        return 1.0 if math.floor(a) % 2 == 0 else -1.0
+    return (_pingpong(a + soften) - _pingpong(a - soften)) / (2.0 * soften)
+
+
 def checker_value(checker, u, v):
-    """The pattern of a Checker leaf at UV (u, v): 0.0 on color 1's squares, 1.0 on color 2's (floor(2x) + floor(2y)
-    wrapped to 0..2, as the builder's Math WRAP does)."""
-    x, y = placed_uv(checker.mapping, u, v)
-    s = math.floor(CHECKER_SQUARES * x) + math.floor(CHECKER_SQUARES * y)
-    return float(s - 2 * math.floor(s / 2.0))
+    """The pattern of a Checker leaf at UV (u, v), 0.0 on color 1's squares and 1.0 on color 2's: 0.5 + 0.5 Sx Sy, S
+    each axis's square wave on the squares (2 x, 2 y of checker_uv) through a box filter soften of a tile wide, the
+    filter of the product of the axes. Measured: color 2 on the square at the origin, soften 0.3 at tiling 1
+    (FixtureCheckerSoft within 0.004 / 255 on the stored values); not measured: another soften (past 0.5 the ramps of
+    two edges meet) and a soften at another tiling (drawn soften of a placed tile)."""
+    x, y = checker_uv(checker.mapping, u, v)
+    s = checker.soften
+    return min(1.0, max(0.0, 0.5 + 0.5 * _square_wave(CHECKER_SQUARES * x, s) * _square_wave(CHECKER_SQUARES * y, s)))
+
+
+def checker_soft(m):
+    """Whether Checker map m blends across its edges (its soften is drawn): then it mixes the stored values in a
+    gamma-off scene, as the MASK_MIXES do (FixtureCheckerSoft)."""
+    return _num(m, CK_SOFTEN, 0.0) >= CHECKER_SOFT_MIN
 
 
 def gradient_value(gradient, u, v):
@@ -82,17 +116,16 @@ def _pattern_mapping(conv, m, walk, cls):
 
 def _checker(conv, m, kind, walk, depth, chain):
     """0 soften, 1 / 2 color1 / 2, 3 / 4 map1 / 2, 5 / 6 their switches, 7 coords: Mix(side 1, side 2) by the Checker
-    leaf (side k: map k when used, else color k). Exact: the mask is 0 or 1, so the sides stay in the input's kind
-    also with the gamma off (decoding before or after picking one side is the same; not so once soften is drawn).
-    A soften above 0 is drawn as 0 (an issue). In a bump input with black and white sides the Bump of the pattern
-    itself, with other sides the Mix of their heights (as a Mix's); in a normal map's normal slot nothing (an issue).
-    A used map that converts to nothing: the other side's map (a peel)."""
+    leaf (side k: map k when used, else color k), soften drawn (below CHECKER_SOFT_MIN: 0). Exact: a hard mask is 0
+    or 1, so the sides stay in the input's kind also with the gamma off (decoding before or after picking one side is
+    the same); a soft one blends the stored values there (checker_soft: the converter's STORED under a Decode). In a
+    bump input with black and white sides the Bump of the pattern itself, with other sides the Mix of their heights
+    (as a Mix's); in a normal map's normal slot nothing (an issue). A used map that converts to nothing: the other
+    side's map (a peel)."""
     if kind == NORMAL:
         conv._issue(walk, m.index, "Checker %r: a pattern in a normal map's normal slot not converted" % (m.name,))
         return None
-    soften = _num(m, CK_SOFTEN, 0.0)
-    if soften > 0.0:
-        conv._issue(walk, m.index, "Checker %r: soften %g not converted: hard edges" % (m.name, soften))
+    soften = _num(m, CK_SOFTEN, 0.0) if checker_soft(m) else 0.0
     pattern = Checker(_pattern_mapping(conv, m, walk, "Checker"), soften)
     ids = ((CK_MAP1, CK_ON1), (CK_MAP2, CK_ON2))
     if (kind == BUMP and all(conv._on(m, pid, on) is None for pid, on in ids)

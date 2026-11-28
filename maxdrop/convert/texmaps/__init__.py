@@ -139,9 +139,11 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   be read is drawn linear, an issue); another type or direction is peeled to map 1, else color 1, counted, an
   issue), Output (its Output part as an Adjust) and RGB Tint (a Tint unless the identity). Measured in 3ds Max 2020
   (renderMap, a rendered sphere for the Falloff): see the constants below.
-- Checker -> Mix(side 1, side 2) by a Checker leaf on its UVGen's placement (maps_pattern: checker_value, the
-  formula the builder draws), exact, not counted; in a bump input the Bump of the pattern, in a normal map's normal
-  slot nothing (an issue). Its origin color, squares per tile and soften are not measured (maxdrop-o53.3.9).
+- Checker -> Mix(side 1, side 2) by a Checker leaf on its UVGen's placement (maps_pattern: checker_uv, turned then
+  tiled; checker_value, the formula the builder draws), exact, not counted; in a bump input the Bump of the pattern,
+  in a normal map's normal slot nothing (an issue). Measured on procedurals' samples (maxdrop-o53.3.9): color 2 on
+  the square at the origin, 2 squares a tile, soften a box filter; a soft Checker (checker_soft) is computed on the
+  stored values with the gamma off, as the MASK_MIXES.
 - Gradient -> ColorRamp(Gradient leaf) of its three colors (color 3 at 0, color 2 at color2Pos, color 1 at 1), or
   with a map on a side Mix(Mix(side 3, side 2), side 1) by two Remaps of the leaf (maps_pattern: gradient_value,
   linear v or radial twice the distance from the center, on its UVGen's placement), under its Output part, in
@@ -271,8 +273,9 @@ from .maps_color import (
     _corona_peel, _gamma_value, _corona_mix,
 )
 from .maps_pattern import (
-    BLACK, CHECKER_SQUARES, GRADIENT_GREY, GRADIENT_POS, GRADIENT_SPAN, _rotation, placed_uv, checker_value,
-    gradient_value, _pattern_mapping, _checker, _gradient_pos, _gradient,
+    BLACK, CHECKER_SQUARES, CHECKER_SOFT_MIN, GRADIENT_GREY, GRADIENT_POS, GRADIENT_SPAN, _rotation, placed_uv,
+    checker_uv, _pingpong, _square_wave, checker_value, checker_soft, gradient_value, _pattern_mapping, _checker,
+    _gradient_pos, _gradient,
 )
 from .maps_xyz import (
     NOISE_SCALE, DEFAULT_SIZE, MIN_SIZE, MAX_DETAIL, THRESHOLD_SPAN, MAX_CHANNEL, xyz_placement, noise_placement,
