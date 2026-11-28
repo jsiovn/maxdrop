@@ -104,8 +104,8 @@ class GradientRule(Checks):
         self.assertEqual(g.root.input.kind, tx.GRADIENT_LINEAR)
 
     def test_gradient_value(self):
-        """Linear: v; radial: twice the distance from the tile center, past 1 at the corners; both on the placed UV,
-        wrapped to the tile (not measured: no tiled plain Gradient in the fixture)."""
+        """Linear: v; radial: twice the distance from the tile center, past 1 at the corners; both on the placed UV
+        (turned, then tiled), wrapped to the tile (not measured: no tiled plain Gradient in the fixture)."""
         linear, radial = tx.Gradient(), tx.Gradient(kind=tx.GRADIENT_RADIAL)
         for i in range(GRID):
             for j in range(GRID):
@@ -118,6 +118,9 @@ class GradientRule(Checks):
         self.close(tx.gradient_value(tiled, 0.3, 0.875), 0.25, "the next tile: 1.25 wrapped")
         turned = tx.Gradient(tx.Mapping(angle=(0.0, 0.0, math.pi / 2)))
         self.close(tx.gradient_value(turned, 0.2, 0.5), 0.2, "W 90: along u")
+        both = tx.Gradient(tx.Mapping(tiling=(2.0, 1.5), angle=(0.0, 0.0, math.pi / 4)))
+        self.close(tx.gradient_value(both, 0.3, 0.6), 0.5 + 1.5 * math.sqrt(0.5) * (-0.2 + 0.1),
+                   "a UVGen turns, then tiles (maxdrop-o53.3.12): 0.3939, not tiled first's 0.3232")
 
     def test_radial(self):
         g = _tex(_gradient(p9=0.6, p10=1)).convert(mat.MapRef(1), tx.COLOR)

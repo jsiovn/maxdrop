@@ -4,7 +4,6 @@
 
 """_Textures: normal and bump maps, UVs, image texture nodes, crops and repeats."""
 import bpy
-from mathutils import Euler, Vector
 
 from ...convert import texmaps as tx
 from .sockets import (
@@ -116,15 +115,15 @@ class _Textures:
         tex.image = self.builder.image(img, self.label)
         tex.label = img.name
         tex.extension = extension(img.mapping, img.crop)
-        placed = uv_transform(img.mapping)
+        placed = uv_transform(img.mapping) or ()
         double = mirror_scale(img.mapping)
         cell = per_axis(img.mapping, img.crop)
         channel = self.channel(img.mapping.channel, img)
         vector = None
-        if placed is not None or double is not None or cell or channel != 1:
-            vector = self.uv(channel, depth + 6)
-        if placed is not None:
-            vector = self.placement(vector, placed, depth + 5)
+        if placed or double is not None or cell or channel != 1:
+            vector = self.uv(channel, depth + 5 + max(1, len(placed)))
+        for k, p in enumerate(placed):
+            vector = self.placement(vector, p, depth + 4 + len(placed) - k)
         if double is not None:
             n = self.node("ShaderNodeVectorMath", depth + 4)
             n.operation = 'MULTIPLY'
@@ -189,21 +188,14 @@ class _Textures:
 
     def checker_squares(self, mapping, depth, shift):
         """The UV a Checker's UVGen places (texmaps.checker_uv: turned about the tile center, then tiled) in squares
-        (times CHECKER_SQUARES), x plus shift: a POINT Mapping of the angles about (0.5, 0.5) + offset when one is
-        set, then one of the tiling (a single Mapping node turns after it scales). Its map channel is 1 or more:
-        texmaps reported a channel 0 and drew it on UV channel 1, so self.channel() has nothing to say here."""
-        k = tx.CHECKER_SQUARES
-        center = Vector((0.5 + mapping.offset[0], 0.5 + mapping.offset[1], 0.0))
-        scale = Vector((k * mapping.tiling[0], k * mapping.tiling[1], k))
-        turned = any(mapping.angle)
-        vector = self.uv(mapping.channel, depth + (2 if turned else 1))
-        if turned:
-            rotation = Euler(mapping.angle, 'XYZ').to_matrix()
-            vector = self.placement(vector, (tuple(-(rotation @ center)), tuple(mapping.angle), (1.0, 1.0, 1.0)),
-                                    depth + 1)
-            center = Vector((0.0, 0.0, 0.0))
-        location = Vector((0.5 * k + shift, 0.5 * k, 0.0)) - Vector([s * c for s, c in zip(scale, center)])
-        return self.placement(vector, (tuple(location), (0.0, 0.0, 0.0), tuple(scale)), depth)
+        (times CHECKER_SQUARES), x plus shift: uv_transform's Mapping nodes (the turn about (0.5, 0.5) + offset when
+        an angle is set, then the tiling). Its map channel is 1 or more: texmaps reported a channel 0 and drew it on
+        UV channel 1, so self.channel() has nothing to say here."""
+        placed = uv_transform(mapping, tx.CHECKER_SQUARES, shift)
+        vector = self.uv(mapping.channel, depth + len(placed))
+        for k, p in enumerate(placed):
+            vector = self.placement(vector, p, depth + len(placed) - 1 - k)
+        return vector
 
     def soft_checker(self, sep, soften, depth):
         """A soft Checker's pattern from the Separate XYZ of its UV in squares (checker): texmaps._square_wave per
@@ -245,13 +237,15 @@ class _Textures:
 
     def gradient(self, n, depth):
         """A Gradient leaf's pattern x, a float socket (texmaps.gradient_value, drawn): the UV placed as a Bitmap's
-        (one Mapping node), wrapped to the tile (Vector Math FRACTION), then its Y (linear) or twice the distance of
-        (x, y, 0) from (0.5, 0.5, 0) (radial: Separate / Combine XYZ drop the z a U or V angle gives, Vector Math
-        DISTANCE, Math MULTIPLY). Its map channel is 1 or more, as a Checker's."""
-        placed = uv_transform(n.mapping) or ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+        (uv_transform: a Mapping node, two when turned), wrapped to the tile (Vector Math FRACTION), then its Y
+        (linear) or twice the distance of (x, y, 0) from (0.5, 0.5, 0) (radial: Separate / Combine XYZ drop the z a U
+        or V angle gives, Vector Math DISTANCE, Math MULTIPLY). Its map channel is 1 or more, as a Checker's."""
+        placed = uv_transform(n.mapping) or (((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),)
         radial = n.kind == tx.GRADIENT_RADIAL
         top = depth + (2 if radial else -1)  # the leaf's last node in column depth
-        vector = self.placement(self.uv(n.mapping.channel, top + 4), placed, top + 3)
+        vector = self.uv(n.mapping.channel, top + 3 + len(placed))
+        for k, p in enumerate(placed):
+            vector = self.placement(vector, p, top + 2 + len(placed) - k)
         frac = self.node("ShaderNodeVectorMath", top + 2)
         frac.operation = 'FRACTION'
         self.links.new(vector, _in(frac, "Vector"))

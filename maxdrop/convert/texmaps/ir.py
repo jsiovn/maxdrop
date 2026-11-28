@@ -14,7 +14,9 @@ from .ids import (
 @dataclasses.dataclass(frozen=True)
 class Mapping:
     """How a Bitmap is laid on the surface. angle: U, V, W in radians; axis 0 UV, 1 VW, 2 WU; source EXPLICIT (the
-    map channel), OBJECT_XYZ, VERTEX_COLOR (channel 0) or WORLD_XYZ."""
+    map channel), OBJECT_XYZ, VERTEX_COLOR (channel 0) or WORLD_XYZ. turned_first: the order of a UVGen, turned
+    about the tile center, then tiled (measured, maxdrop-o53.3.9); False tiles first (a CoronaBitmap's, not
+    measured with unequal tiling and an angle)."""
     channel: int = 1
     tiling: tuple = (1.0, 1.0)
     offset: tuple = (0.0, 0.0)
@@ -26,6 +28,7 @@ class Mapping:
     environment: bool = False
     real_world: bool = False
     blur: float = 1.0
+    turned_first: bool = True
 
 
 @dataclasses.dataclass(frozen=True)

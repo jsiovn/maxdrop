@@ -8,6 +8,7 @@ by input kind, and the pattern's evaluator against the procedurals fixture's ren
     python -I -m unittest discover tests
 """
 import collections
+import dataclasses
 import json
 import math
 import os
@@ -86,19 +87,28 @@ class CheckerRule(Checks):
         self.assertEqual(tx.checker_value(g.root.mask, -0.25, 0.25), 0.0, "negative UVs keep the parity")
 
     def test_turned_then_tiled(self):
-        """A Checker's UV is turned about the tile center first, then tiled (procedurals' FixtureCheckerTiled), where
-        a Bitmap's placed_uv tiles first: the two differ at unequal tiling with an angle, agree without one."""
+        """A UVGen's UV is turned about the tile center first, then tiled (procedurals' FixtureCheckerTiled and
+        FixtureRampTiled), a Bitmap's and a Gradient's placed_uv as a Checker's (maxdrop-o53.3.12); a CoronaBitmap's
+        (turned_first False) tiles first: the two orders differ at unequal tiling with an angle, agree without
+        one."""
         m = tx.Mapping(tiling=(2.0, 3.0), angle=(0.0, 0.0, math.radians(30.0)))
         du, dv = 0.2 - 0.5, 0.7 - 0.5
         c, s = math.cos(math.radians(30.0)), math.sin(math.radians(30.0))
-        self.close(tx.checker_uv(m, 0.2, 0.7), (0.5 + 2.0 * (c * du - s * dv), 0.5 + 3.0 * (s * du + c * dv)))
-        self.assertGreater(max(abs(a - b) for a, b in zip(tx.checker_uv(m, 0.2, 0.7), tx.placed_uv(m, 0.2, 0.7))),
-                           0.1)
+        turned_first = (0.5 + 2.0 * (c * du - s * dv), 0.5 + 3.0 * (s * du + c * dv))
+        self.close(tx.checker_uv(m, 0.2, 0.7), turned_first)
+        self.close(tx.placed_uv(m, 0.2, 0.7), turned_first)
+        corona = dataclasses.replace(m, turned_first=False)
+        tiled_first = (0.5 + c * 2.0 * du - s * 3.0 * dv, 0.5 + s * 2.0 * du + c * 3.0 * dv)
+        self.close(tx.placed_uv(corona, 0.2, 0.7), tiled_first)
+        self.assertGreater(max(abs(a - b) for a, b in zip(turned_first, tiled_first)), 0.1)
         plain = tx.Mapping(tiling=(2.0, 3.0), offset=(0.1, -0.2))
-        self.close(tx.checker_uv(plain, 0.2, 0.7), tx.placed_uv(plain, 0.2, 0.7))
+        self.close(tx.placed_uv(dataclasses.replace(plain, turned_first=False), 0.2, 0.7),
+                   tx.placed_uv(plain, 0.2, 0.7))
 
     def test_placed_uv(self):
-        """The placement a Bitmap has: offset (0.1, 0) and W 90 degrees turn (u, v) about the tile center."""
+        """The placement a Bitmap has: offset (0.1, 0) and W 90 degrees turn (u, v) about the tile center; a Bitmap's
+        Mapping from its UVGen turns first (turned_first), a CoronaBitmap's does not."""
+        self.assertTrue(tx.Mapping().turned_first)
         m = tx.Mapping(offset=(0.1, 0.0), angle=(0.0, 0.0, math.pi / 2))
         self.close(tx.placed_uv(m, 0.2, 0.7), (0.3, 0.1))
         self.close(tx.placed_uv(tx.Mapping(tiling=(2.0, 1.0)), 0.75, 0.25), (1.0, 0.25))

@@ -50,14 +50,23 @@ _EPS = 1e-6
 MISSING = object()  # what a graph gives where its image is missing
 
 
-def uv_transform(mapping):
-    """(location, rotation, scale) of the Mapping node (POINT) that places a texmaps.Mapping; None for the identity."""
+def uv_transform(mapping, k=1.0, shift=0.0):
+    """The (location, rotation, scale) of each POINT Mapping node, in order, that places a texmaps.Mapping (texmaps
+    placed_uv), times k, x plus shift (a Checker's squares); None for the identity. A UVGen's (turned_first) turns
+    about the tile center + offset, then tiles, (0.5, 0.5) + S R (uv - 0.5 - offset): with an angle two nodes (a
+    single one turns after it scales), the turn, then the tiling; tiled first (a CoronaBitmap's), R S, one node."""
     tiling, offset, angle = tuple(mapping.tiling), tuple(mapping.offset), tuple(mapping.angle)
-    if tiling == (1.0, 1.0) and offset == (0.0, 0.0) and angle == (0.0, 0.0, 0.0):
+    if (k, shift) == (1.0, 0.0) and tiling == (1.0, 1.0) and offset == (0.0, 0.0) and angle == (0.0, 0.0, 0.0):
         return None
-    rs = Euler(angle, 'XYZ').to_matrix() @ Matrix.Diagonal((tiling[0], tiling[1], 1.0))
-    location = Vector((0.5, 0.5, 0.0)) - rs @ Vector((0.5 + offset[0], 0.5 + offset[1], 0.0))
-    return tuple(location), angle, (tiling[0], tiling[1], 1.0)
+    center = Vector((0.5 + offset[0], 0.5 + offset[1], 0.0))
+    scale = (k * tiling[0], k * tiling[1], k)
+    origin = Vector((0.5 * k + shift, 0.5 * k, 0.0))
+    rotation = Euler(angle, 'XYZ').to_matrix()
+    if not mapping.turned_first:
+        return ((tuple(origin - rotation @ Matrix.Diagonal(scale) @ center), angle, scale),)
+    if not any(angle):
+        return ((tuple(origin - Vector([s * c for s, c in zip(scale, center)])), angle, scale),)
+    return ((tuple(-(rotation @ center)), angle, (1.0, 1.0, 1.0)), (tuple(origin), (0.0, 0.0, 0.0), scale))
 
 
 def repeat_axes(mapping):

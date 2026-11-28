@@ -327,20 +327,23 @@ def _decoded(node):
 
 
 def _expected_mapping(tiling, offset, w_degrees):
-    """The Mapping node values for a W angle only: location = 0.5 - R S (0.5 + offset), by hand."""
+    """The Mapping nodes' values, from the UV to the image, for a UVGen's W angle only, turned about the tile center,
+    then tiled (maxdrop-o53.3.12), by hand: the turn, location -R (0.5 + offset); the tiling, location 0.5."""
     c, s = math.cos(w_degrees * DEG), math.sin(w_degrees * DEG)
-    x, y = tiling[0] * (0.5 + offset[0]), tiling[1] * (0.5 + offset[1])
-    return (0.5 - (c * x - s * y), 0.5 - (s * x + c * y), 0.0), (0.0, 0.0, w_degrees * DEG), (tiling[0], tiling[1], 1.0)
+    x, y = 0.5 + offset[0], 0.5 + offset[1]
+    return (((-(c * x - s * y), -(s * x + c * y), 0.0), (0.0, 0.0, w_degrees * DEG), (1.0, 1.0, 1.0)),
+            ((0.5, 0.5, 0.0), (0.0, 0.0, 0.0), (tiling[0], tiling[1], 1.0)))
 
 
 def _mapping_of(material, label):
-    """The values of the Mapping node feeding the Image Texture node labelled label."""
+    """The values (location, rotation, scale) of the chain of Mapping nodes feeding the Image Texture node labelled
+    label, from the UV to the image; None without one."""
     tex = next(n for n in material.node_tree.nodes if n.bl_idname == "ShaderNodeTexImage" and n.label == label)
-    link = tex.inputs["Vector"].links[0] if tex.inputs["Vector"].is_linked else None
-    m = link.from_node if link is not None else None
-    if m is None or m.bl_idname != "ShaderNodeMapping":
-        return None, tex
-    return tuple(tuple(m.inputs[k].default_value) for k in ("Location", "Rotation", "Scale")), tex
+    chain, m = [], _from(tex.inputs["Vector"])
+    while m is not None and m.bl_idname == "ShaderNodeMapping":
+        chain.insert(0, tuple(tuple(m.inputs[k].default_value) for k in ("Location", "Rotation", "Scale")))
+        m = _from(m.inputs["Vector"])
+    return (tuple(chain) or None), tex
 
 
 def _from(socket):

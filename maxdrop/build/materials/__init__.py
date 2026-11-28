@@ -141,8 +141,10 @@ other side, a normal map without its image nothing) and an input left without a 
 image node renders black in EEVEE and magenta in Cycles, and in a normal or alpha input it would wreck the shading
 or hide the object.
 
-Placement, the 3ds Max convention (StdUVGen: scaled and turned about the map's center, offset in UV fractions):
-sample = R(u, v, w angles) S(tiling) (uv - 0.5 - offset) + 0.5, one Mapping node (POINT): uv_transform(). Per axis
+Placement, the 3ds Max convention (StdUVGen: turned about the map's center, then scaled, offset in UV fractions,
+measured on a Checker and a Gradient Ramp): sample = S(tiling) R(u, v, w angles) (uv - 0.5 - offset) + 0.5, Mapping
+nodes (POINT): uv_transform(), two when an angle is set (a single one turns after it scales); a CoronaBitmap's
+tiled first, R S, one node (not measured with unequal tiling and an angle). Per axis
 the map mirrors (mirror on, which tiles too: it wins over tile), tiles or clips (repeat_axes()). A mirrored axis
 shows two copies per tile, the second one mirrored: the sample, on the image's axis after the turn, is doubled (a
 Vector Math MULTIPLY: mirror_scale()) and ping-ponged with period 2 (3ds Max 2020, measured: Bitmap and CoronaBitmap,

@@ -64,18 +64,19 @@ def check_builder_wiring(ma, mb, builder, cm, tx, srgb, data, lost, gamma):
     pings = [_from(comb.inputs[axis]) for axis in ("X", "Y")]
     sep = _from(pings[0].inputs[0])
     double = _from(sep.inputs["Vector"])
-    place = _from(double.inputs["Vector"])
-    uv = _from(place.inputs["Vector"])
+    tiled = _from(double.inputs["Vector"])
+    place = _from(tiled.inputs["Vector"]) if tiled is not None else None
+    uv = _from(place.inputs["Vector"]) if place is not None else None
     from maxdrop.build import materials as build_materials
-    want = build_materials.uv_transform(tx.Mapping(tiling=(2.0, 1.0), angle=(0.0, 0.0, 0.5)))
+    want = build_materials.uv_transform(tx.Mapping(tiling=(2.0, 1.0), angle=(0.0, 0.0, 0.5)))  # turn, then tiling
     check("wiring: Output: inverted, times 2 minus 0.1 (3ds Max's offset under an invert), times 0.5",
           amount.operation == 'SCALE' and abs(_input(amount, "Scale").default_value - 0.5) < 1e-6
           and level.operation == 'MULTIPLY_ADD' and close(list(_input(level, "Vector_001").default_value), [2.0] * 3,
                                                           1e-6)
           and close(list(_input(level, "Vector_002").default_value), [-0.1] * 3, 1e-6)
           and out_inv.bl_idname == "ShaderNodeInvert")
-    check("wiring: a placed crop mirrored both ways: UVChannel_2 -> placement -> times (2, 2, 1) -> ping-pong per "
-          "axis -> Mapping TEXTURE at (0.1, 0.3) x 0.5",
+    check("wiring: a placed crop mirrored both ways: UVChannel_2 -> turn -> tiling -> times (2, 2, 1) -> ping-pong "
+          "per axis -> Mapping TEXTURE at (0.1, 0.3) x 0.5",
           crop.bl_idname == "ShaderNodeMapping" and crop.vector_type == 'TEXTURE'
           and close(list(crop.inputs["Location"].default_value), [0.1, 0.3, 0.0], 1e-6)
           and close(list(crop.inputs["Scale"].default_value), [0.5, 0.5, 1.0], 1e-6)
@@ -84,9 +85,14 @@ def check_builder_wiring(ma, mb, builder, cm, tx, srgb, data, lost, gamma):
           and _from(pings[1].inputs[0]) == sep
           and double.bl_idname == "ShaderNodeVectorMath" and double.operation == 'MULTIPLY'
           and close(list(_input(double, "Vector_001").default_value), [2.0, 2.0, 1.0], 1e-6)
+          and len(want) == 2 and tiled.bl_idname == "ShaderNodeMapping" and tiled.vector_type == 'POINT'
+          and close(list(tiled.inputs["Location"].default_value), list(want[1][0]), 1e-6)
+          and close(list(tiled.inputs["Scale"].default_value), [2.0, 1.0, 1.0], 1e-6)
+          and close(list(tiled.inputs["Rotation"].default_value), [0.0, 0.0, 0.0], 1e-6)
           and place.bl_idname == "ShaderNodeMapping" and place.vector_type == 'POINT'
-          and close(list(place.inputs["Location"].default_value), list(want[0]), 1e-6)
+          and close(list(place.inputs["Location"].default_value), list(want[0][0]), 1e-6)
           and close(list(place.inputs["Rotation"].default_value), [0.0, 0.0, 0.5], 1e-6)
+          and close(list(place.inputs["Scale"].default_value), [1.0, 1.0, 1.0], 1e-6)
           and uv.bl_idname == "ShaderNodeUVMap" and uv.uv_map == "UVChannel_2")
     check("wiring: the placed image's Color masked (Clip) before its Output's invert, as CLIP's black was",
           clip is not None and _from(clip).bl_idname == "ShaderNodeMath" and out_inv.bl_idname == "ShaderNodeInvert")

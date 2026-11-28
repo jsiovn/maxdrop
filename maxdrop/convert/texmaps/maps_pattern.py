@@ -40,17 +40,21 @@ def _rotation(angle):
 
 
 def placed_uv(mapping, u, v):
-    """The (x, y) a Mapping's tiling, offset and angles place UV (u, v) at, as a Bitmap's placement (the builder's
-    uv_transform: tiled and turned about the tile center, (0.5, 0.5) + R S ((u, v) - (0.5 + offset)))."""
+    """The (x, y) a Mapping's tiling, offset and angles place UV (u, v) at, as the builder's uv_transform: a UVGen's
+    (turned_first) turned about the tile center, then tiled (checker_uv); else tiled first, (0.5, 0.5) + R S ((u, v)
+    - (0.5 + offset)) (a CoronaBitmap's)."""
+    if mapping.turned_first:
+        return checker_uv(mapping, u, v)
     p = (mapping.tiling[0] * (u - 0.5 - mapping.offset[0]), mapping.tiling[1] * (v - 0.5 - mapping.offset[1]), 0.0)
     r = _rotation(mapping.angle)
     return tuple(0.5 + sum(r[i][k] * p[k] for k in range(3)) for i in range(2))
 
 
 def checker_uv(mapping, u, v):
-    """The (x, y) a Checker's UVGen places UV (u, v) at: turned about the tile center, then tiled, (0.5, 0.5) + S R
-    ((u, v) - (0.5 + offset)), the order procedurals' FixtureCheckerTiled (U 2, V 3, W 30) and FixtureRampTiled show
-    (measured), where placed_uv (a Bitmap's) tiles first. The offset's place and the U / V angles are not measured."""
+    """The (x, y) a UVGen places UV (u, v) at: turned about the tile center, then tiled, (0.5, 0.5) + S R ((u, v) -
+    (0.5 + offset)), the order procedurals' FixtureCheckerTiled (U 2, V 3, W 30) and FixtureRampTiled (a Gradient
+    Ramp on the same UVGen class) show (measured); a Bitmap's and a Gradient's take it too (maxdrop-o53.3.12). The
+    offset's place and the U / V angles are not measured."""
     r = _rotation(mapping.angle)
     p = (u - 0.5 - mapping.offset[0], v - 0.5 - mapping.offset[1], 0.0)
     return tuple(0.5 + mapping.tiling[i] * sum(r[i][k] * p[k] for k in range(3)) for i in range(2))
@@ -91,8 +95,9 @@ def checker_soft(m):
 def gradient_value(gradient, u, v):
     """The pattern x of a Gradient leaf at UV (u, v), on the placed UV wrapped to the tile: y (linear), or twice the
     distance from (0.5, 0.5) (radial, past 1 toward the corners), as the builder's nodes give it. Measured on the
-    procedurals fixture's samples (tiling 1): color 3 at x = 0, color 2 at color2Pos, color 1 at x = 1. The wrap of a
-    tiled Gradient is not measured (no tiled plain Gradient in the fixture): drawn as a Bitmap repeats."""
+    procedurals fixture's samples (tiling 1): color 3 at x = 0, color 2 at color2Pos, color 1 at x = 1. The UV turns
+    before it tiles, as every UVGen's (checker_uv); the wrap of a tiled Gradient is not measured (no tiled plain
+    Gradient in the fixture): drawn as a Bitmap repeats."""
     x, y = (c - math.floor(c) for c in placed_uv(gradient.mapping, u, v))
     if gradient.kind == GRADIENT_RADIAL:
         return 2.0 * math.hypot(x - 0.5, y - 0.5)

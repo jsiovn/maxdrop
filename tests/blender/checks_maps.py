@@ -390,8 +390,8 @@ def check_wrappers_report():
 
 
 def check_vray_maps_nodes(textured):
-    """FixtureVRayMaps' bitmaps: tiling, offset and W angle as Mapping values (the authoring script's numbers),
-    extension REPEAT. With its textures: the gloss map's mean inverted (1 - x) into the Mix of the roughness, the bump
+    """FixtureVRayMaps' bitmaps: tiling, offset and W angle as the values of two Mapping nodes, the turn then the
+    tiling (the authoring script's numbers, a UVGen's order: maxdrop-o53.3.12), extension REPEAT. With its textures: the gloss map's mean inverted (1 - x) into the Mix of the roughness, the bump
     map's mean a Bump node's height, FixtureVRayNormal's Normal Map node (strength 0.85, its green flipped) under its
     bump map's Bump node. Without them: no Normal Map node and the Normal input free."""
     m = bpy.data.materials.get("FixtureVRayMaps")
@@ -400,7 +400,8 @@ def check_vray_maps_nodes(textured):
                                       ("fixture_opacity.png", 6.0, 0.5, 55.0)):
         got, tex = _mapping_of(m, file)
         want = _expected_mapping((tile, tile + 0.5), (offset, offset + 0.05), angle)
-        ok = got is not None and all(close(g, w, VALUE_TOLERANCE) for g, w in zip(got, want))
+        ok = got is not None and len(got) == len(want) and all(
+            close(g, w, VALUE_TOLERANCE) for node, node_want in zip(got, want) for g, w in zip(node, node_want))
         check("vray_maps/%s: Mapping location, rotation, scale" % file, ok, "%s vs %s" % (got, want))
         check("vray_maps/%s: extension REPEAT" % file, tex.extension == 'REPEAT', tex.extension)
     n = bpy.data.materials.get("FixtureVRayNormal")

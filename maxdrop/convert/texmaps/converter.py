@@ -480,7 +480,8 @@ class TexmapConverter:
 
     def _corona_image(self, m, kind, walk, entry, found, out):
         """A CoronaBitmap's Image. Its tiling, offset and W angle place the image as a Bitmap's do (measured in
-        3ds Max); its environment mode applies only to an environment map. Its gamma applies with the gamma on and
+        3ds Max), tiled first (turned_first False: that order with unequal tiling and an angle is not measured, and
+        it is not a UVGen); its environment mode applies only to an environment map. Its gamma applies with the gamma on and
         off (Corona 12 renders the same internal value); with it off a color input or a mask shows it decoded once
         more (_shown, maxdrop-em3.165)."""
         def mode(pid):
@@ -495,7 +496,7 @@ class TexmapConverter:
             offset=_vec(m, CB_OFFSET, (0.0, 0.0, 0.0))[:2],
             angle=(0.0, 0.0, _num(m, CB_W_ANGLE, 0.0)),
             tile=(tile_u != CB_NO_TILE, tile_v != CB_NO_TILE), mirror=(tile_u == CB_MIRROR, tile_v == CB_MIRROR),
-            real_world=_flag(m, CB_REAL_WORLD, False), blur=_num(m, CB_BLUR, 1.0))
+            real_world=_flag(m, CB_REAL_WORLD, False), blur=_num(m, CB_BLUR, 1.0), turned_first=False)
         if mapping.real_world:
             self._issue(walk, m.index, "CoronaBitmap %r: real-world scale, its tiling in scene units not converted"
                         % (m.name,))

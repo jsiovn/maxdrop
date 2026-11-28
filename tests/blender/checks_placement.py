@@ -233,6 +233,24 @@ def check_builder_mirror():
               tex.extension == 'EXTEND' and _clip_axes_of(tex) == ["X"], "%s %s" % (tex.extension,
                                                                                     _clip_axes_of(tex)))
 
+        bad = []
+        for label, mapping, want in (("UVGen", tx.Mapping(tiling=(2.0, 3.0), offset=(0.1, -0.2),
+                                                          angle=(0.0, 0.0, math.radians(30.0))), tx.checker_uv),
+                                     ("CoronaBitmap", tx.Mapping(tiling=(2.0, 3.0), offset=(0.1, -0.2),
+                                                                 angle=(0.0, 0.0, math.radians(30.0)),
+                                                                 turned_first=False), tx.placed_uv)):
+            tex = tex_of("Turned " + label, mapping)
+            for i in range(8):
+                for j in range(8):
+                    uv = ((i + 0.5) / 8, (j + 0.5) / 8)
+                    got = _sample_image(tex, uv)
+                    x, y = (c - math.floor(c) for c in want(mapping, *uv))
+                    if got is None or max(abs(got[0] - x), abs(got[1] - y)) > 1e-5:
+                        bad.append((label, uv, got, (x, y)))
+        check("builder placement (maxdrop-o53.3.12): a Bitmap's image (U 2, V 3, W 30, offset) read where its UVGen "
+              "places it, turned about the tile center, then tiled (checker_uv); a CoronaBitmap's tiled first",
+              not bad, str(bad[:4]))
+
         tex = tex_of("TileBoth", tx.Mapping())
         check("builder mirror: tile both, no placement: no vector, image REPEAT",
               tex.extension == 'REPEAT' and not tex.inputs["Vector"].is_linked, tex.extension)

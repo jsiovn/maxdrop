@@ -2394,7 +2394,8 @@ reader's children.
 - Sub-materials and maps are referenced by the material (P_OWNERS_REF parameters), by one of its blocks
   (VRayBlendMtl, VRayNormalMap) or, for a Standard material, by its Texmaps object (class `(0x1200, 0)`,
   superclass `0x1080`, slot 1).
-- A Bitmap's Placement object (superclass UVGen, class `(0x100, 0)`) also has leaf chunks of its own, each a `u32`
+- A Bitmap's Placement object (superclass UVGen, class `(0x100, 0)`; its angles turn the UV about the tile center
+  before its tiling scales it, "The procedural maps" below) also has leaf chunks of its own, each a `u32`
   (texmap_rules and probe scenes saved by 3ds Max 2020, one setting changed per Bitmap): `0x9002` flags (bit 0 U
   tile, 1 V tile, 2 U mirror, 3 V mirror, 27 real-world scale; bit 30 set in every file), `0x9003` axis (0 UV, 1 VW,
   2 WU), `0x9005` mapping type (0 texture, 1 environment), `0x9006` coordinate source (0 explicit map channel, 1
@@ -2541,7 +2542,7 @@ The maps of texmap_rules (block 0 each; `convert/texmaps/`):
 Checker (maxdrop-o53.1.4, calibrated by maxdrop-o53.3.9) is a Mix of its two sides (map k when set and on, else
 color k) by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where floor(2x), floor(2y) is even)
 through a box filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then
-tiled (`checker_uv`; a Bitmap's placement tiles first). Measured on the procedurals samples ("The procedural maps",
+tiled (`checker_uv`, every UVGen's order: a Bitmap's and a Gradient's since maxdrop-o53.3.12). Measured on the procedurals samples ("The procedural maps",
 below): 2 squares per tile and axis, color 2 on the square at the placed origin, the order of tiling and angle, soften
 0.3 at tiling 1. Not measured: the offset's place in that order and the U / V angles, another soften (past 0.5 the
 ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a soft Checker with the gamma
@@ -3152,9 +3153,14 @@ of a one-off session script, the fit MaxDrop draws is pinned by `tests/unit/test
 FixtureProcedurals):
 
 - Placement order: FixtureCheckerTiled (U 2, V 3, W 30) is (x, y) = (0.5, 0.5) + S R ((u, v) - (0.5, 0.5)), turned
-  first and then tiled: 0 of its 256 cells on the wrong color; tiled first (R S, a Bitmap's placement in MaxDrop), 90.
-  FixtureRampTiled (Gradient Ramp on the same UVGen class, U 2, V 1.5, W 45, linear along u) fits S R with a worst
-  cell of 0.0 / 255 and R S at 253.6 / 255.
+  first and then tiled: 0 of its 256 cells on the wrong color; tiled first (R S, a Bitmap's placement in MaxDrop
+  before maxdrop-o53.3.12), 90. FixtureRampTiled (Gradient Ramp on the same UVGen class, U 2, V 1.5, W 45, linear
+  along u) fits S R with a worst cell of 0.0 / 255 and R S at 253.6 / 255. A Bitmap's Placement and a Gradient's
+  coords are that UVGen class: maxdrop-o53.3.12 places them S R as well (`placed_uv`, the builder's `uv_transform`:
+  two Mapping nodes when an angle is set, the turn about (0.5, 0.5) + offset, then the tiling). No committed Bitmap
+  has unequal tiling with an angle and a render to check it against (vray_maps' bitmaps have both, no render): the
+  order is the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, keeps R S (one
+  node; its order with unequal tiling and an angle not measured).
 - Soften: on the stored colors, FixtureCheckerSoft is color 1 + (color 2 - color 1) p, p = 0.5 + 0.5 Sx Sy, S(a) =
   (T(a + s) - T(a - s)) / (2 s), T(a) = |2 fract((a - 1) / 2) - 1| (Blender's PINGPONG at scale 1), a = 2x or 2y, s
   the soften: a box filter soften of a tile wide across each edge, the two axes multiplied (at a corner the cell
@@ -3170,7 +3176,8 @@ Between them each channel is linear in x on the stored values: with x = v (linea
 off, tiling 1) are within 0.004 / 255 (tests/unit/test_texmaps_gradient.py, from the converted fixture).
 
 **What MaxDrop draws** (maxdrop-o53.3.4, `maxdrop/convert/texmaps/maps_pattern.py`, `_gradient`): a Gradient leaf x
-on the UV its UVGen places (a Bitmap's placement), wrapped to the tile, v or twice the distance from the tile's
+on the UV its UVGen places (a Bitmap's placement: turned, then tiled), wrapped to the tile, v or twice the distance
+from the tile's
 center; three constant sides a Color Ramp (linear, RGB) with stops color 3 at 0, color 2 at color2Pos (kept 0.001
 from the ends), color 1 at 1; a map on a side Mix(Mix(side 3, side 2), side 1) by two Float Curves of x (0 to
 color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`). Not measured:
