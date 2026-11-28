@@ -8,7 +8,8 @@ The ported formulas (watts per units mode and type, the Kelvin color) against va
 vray_lights fixture (tools/fixtures/vray_lights.ms) read through convert.scene against what 3ds Max 2020 + V-Ray 5.2
 said of it: the watts its rules source's own ocbaby_exsVrayLightWatts computed in 3ds Max on each light, the Kelvin
 color of ocbaby_exsKelvinRGB, sizes, flags and the instance sharing one light; hand-made parameter values and blocks
-for the issues (animated, texture, directional, the glossy switch, contributions, a missing block). The vray_dome
+for the issues (animated, texture, directional, the glossy switch, contributions, a missing block) and the
+directional rule (a plane's or disc's spread and power factor, docs/FORMAT.md "Directional, measured"). The vray_dome
 fixture (tools/fixtures/vray_dome.ms): the dome that is the World, its texture's projection, the second dome, the
 mesh light's emitter, the scaled spheres as V-Ray 5.2 renders them (X scale only); hand-made texture graphs for the
 rules of dome_texture. Mesh lights: the radiance of emitter_radiance against the V-Ray 5.2 renders of
@@ -128,7 +129,7 @@ class Describe(unittest.TestCase):
                                                diffuse=0.25), MM, colors.GAMMA_ON)
         self.assertEqual((ld.on, ld.invisible, ld.diffuse_rays, ld.glossy_rays, ld.diffuse, ld.specular),
                          (False, True, True, True, 0.25, 0.0))
-        self.assertEqual(issues, [L.TEXMAP, L.DIRECTIONAL_SPREAD % (0.4, ld.spread * 180.0 / math.pi),
+        self.assertEqual(issues, [L.TEXMAP, L.DIRECTIONAL_SPREAD % ("0.4", 125.30463890886908, 1.458934802225194),
                                   L.GLOSSY % ("off", "on"), L.CONTRIBUTION % ("diffuse", 0.25, "diffuse")])
         ld, issues = L.describe(1, "x", values(texmap=5, texmap_on=0, affect_diffuse=0, diffuse=0.5,
                                                affect_specular=0, affect_reflections=0), MM, colors.GAMMA_ON)
@@ -151,11 +152,11 @@ class Directional(unittest.TestCase):
             ld, issues = self.describe(directional=d)
             self.assertAlmostEqual(math.degrees(ld.spread), spread, delta=1e-9, msg=d)
             self.assertAlmostEqual(ld.watts, 10.0 * factor, delta=1e-9, msg=d)
-            self.assertEqual((ld.power, issues), (ld.watts, [L.DIRECTIONAL_SPREAD % (d, spread)]), d)
+            self.assertEqual((ld.power, issues), (ld.watts, [L.DIRECTIONAL_SPREAD % ("%g" % d, spread, factor)]), d)
             self.assertNotIn(L.DIRECTIONAL % d, issues)
-        self.assertEqual(L.DIRECTIONAL_SPREAD % (0.5, 106.89728432793882),
-                         "directional 0.5: a spread of 106.9 degrees, which only Cycles uses (EEVEE shines over the "
-                         "whole hemisphere)")
+        _ld, issues = self.describe(directional=0.5)
+        self.assertEqual(issues, ["directional 0.5: a spread of 106.9 degrees and 1.555 times the power; only Cycles "
+                                  "narrows it (EEVEE shines with that power over the whole hemisphere)"])
 
     def test_rounded_table_values(self):
         """The rule's table in docs/FORMAT.md, to its digits."""
@@ -170,7 +171,9 @@ class Directional(unittest.TestCase):
 
     def test_above_one_counts_as_one(self):
         ld, issues = self.describe(directional=1.5)
-        self.assertEqual((ld.spread, ld.watts, issues), (0.0, 20.0, [L.DIRECTIONAL_SPREAD % (1.5, 0.0)]))
+        self.assertEqual((ld.spread, ld.watts, issues), (0.0, 20.0, [
+            "directional 1.5 (taken as 1): a spread of 0.0 degrees and 2.000 times the power; only Cycles narrows it "
+            "(EEVEE shines with that power over the whole hemisphere)"]))
 
     def test_disc_and_default_units(self):
         disc, _ = self.describe(type=L.DISC, size0=50.0, directional=0.5)
@@ -184,7 +187,8 @@ class Directional(unittest.TestCase):
         ld, issues = self.describe(directional=0.5, double_sided=1)
         self.assertAlmostEqual(ld.power, ld.watts / 2.0, delta=1e-12)
         self.assertAlmostEqual(ld.watts, 15.547847360339224, delta=1e-9)
-        self.assertEqual(issues, [L.DOUBLE_SIDED, L.DIRECTIONAL_SPREAD % (0.5, math.degrees(ld.spread))])
+        self.assertEqual(issues, [L.DOUBLE_SIDED, L.DIRECTIONAL_SPREAD % ("0.5", 106.89728432793882,
+                                                                          1.5547847360339224)])
 
     def test_a_sphere_keeps_the_hemisphere_and_the_issue(self):
         ld, issues = self.describe(type=L.SPHERE, directional=0.5)

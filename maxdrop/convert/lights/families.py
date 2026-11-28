@@ -10,8 +10,8 @@ from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
     _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, ChunkError, CLASS, CONTRIBUTION, DECAY_NONE, DECAY_SQUARE,
-    DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED, EMITTER,
-    ENVIRONMENT_MAP_SLOT, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
+    DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
+    EMITTER, ENVIRONMENT_MAP_SLOT, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
     IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
     LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE, NOT_SKYLIGHT,
     OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE,
@@ -282,7 +282,11 @@ def describe(key, name, values, meters, swatches, scale=1.0):
     if values[P_TEXMAP] is not None and values[P_TEXMAP_ON]:
         issues.append(TEXMAP)
     if d > 0:
-        issues.append(DIRECTIONAL % d if spread is None else DIRECTIONAL_SPREAD % (d, math.degrees(spread)))
+        if spread is None:
+            issues.append(DIRECTIONAL % d)
+        else:
+            issues.append(DIRECTIONAL_SPREAD % ("%g" % d if d <= 1.0 else DIRECTIONAL_ABOVE % d, math.degrees(spread),
+                                                factor))
     diffuse, spec, refl = (bool(values[p]) for p in (P_AFFECT_DIFFUSE, P_AFFECT_SPECULAR, P_AFFECT_REFLECTIONS))
     if spec != refl:
         issues.append(GLOSSY % ("on" if spec else "off", "on" if refl else "off"))

@@ -132,7 +132,7 @@ where the search stopped, as the report does once, with materials and without.
 compat.light_nodes gives a new point and spot light its tree with an Emission linked into the Light Output, the same
 nodes on a second call, both back in an emptied tree.
 Hand-made VRayLights with a directional: area lights of the description's spread (106.9 degrees at 0.5, 0 at
-1) and power; at 0 Blender's own 180 degrees, as every vray_lights area light.
+1) and power; at 0 Blender's own 180 degrees, as every vray_lights area light; a hand-made description's spread.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 """

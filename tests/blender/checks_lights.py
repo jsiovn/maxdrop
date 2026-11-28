@@ -557,7 +557,8 @@ def check_light_nodes():
 def check_light_spread():
     """Hand-made VRayLight values with a directional (convert.lights.describe, docs/FORMAT.md "Directional,
     measured"): a plane at 0.5, a disc at 0.5 and a plane at 1 are area lights of the description's spread (106.9,
-    106.9 and 0 degrees) and power x Light Strength; a plane at 0 keeps Blender's own spread, 180 degrees."""
+    106.9 and 0 degrees) and power x Light Strength; a plane at 0 keeps Blender's own spread, 180 degrees. A
+    LightDescription made by hand (a disk of spread 0.5 rad) gets that spread."""
     from maxdrop import options
     from maxdrop.build import lights as build_lights
     from maxdrop.convert import colors
@@ -570,11 +571,16 @@ def check_light_spread():
         return L.describe(1, name, v, 0.001, colors.GAMMA_ON)[0]
 
     lds = [described("SpreadPlane", L.PLANE, 0.5), described("SpreadDisc", L.DISC, 0.5),
-           described("SpreadBeam", L.PLANE, 1.0), described("SpreadWide", L.PLANE, 0.0)]
-    made = [build_lights.make_light(ld, options.LIGHT_STRENGTH) for ld in lds]
+           described("SpreadBeam", L.PLANE, 1.0), described("SpreadWide", L.PLANE, 0.0),
+           L.LightDescription(1, "SpreadHand", L.AREA, shape=L.DISK, size=0.1, size_y=0.1, watts=3.0, power=3.0,
+                              spread=0.5)]
+    made = []
     try:
-        for light, ld, shape, spread in zip(made, lds, ('RECTANGLE', 'DISK', 'RECTANGLE', 'RECTANGLE'),
-                                            (106.89728432793882, 106.89728432793882, 0.0, None)):
+        for ld in lds:
+            made.append(build_lights.make_light(ld, options.LIGHT_STRENGTH))
+        for light, ld, shape, spread in zip(made, lds, ('RECTANGLE', 'DISK', 'RECTANGLE', 'RECTANGLE', 'DISK'),
+                                            (106.89728432793882, 106.89728432793882, 0.0, None,
+                                             math.degrees(0.5))):
             label = "light spread %s" % ld.name
             want = math.pi if spread is None else math.radians(spread)
             check(label + ": an area light of the description's spread",
