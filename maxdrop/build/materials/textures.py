@@ -185,14 +185,25 @@ class _Textures:
         _in(wrap, "Value_001").default_value, _in(wrap, "Value_002").default_value = 2.0, 0.0
         return _out(wrap, "Value")
 
+    def coordinates(self, coords, depth):
+        """The source point of a 3D map's Coordinates, one node per material and source: Texture Coordinate > Object
+        (Object XYZ, meters), Geometry > Position (World XYZ, meters: Texture Coordinate has no world output) or the UV
+        of its map channel (UV units)."""
+        if coords.source == tx.WORLD_XYZ:
+            if "world" not in self.uvs:
+                self.uvs["world"] = _out(self.node("ShaderNodeNewGeometry", depth), "Position")
+            return self.uvs["world"]
+        if coords.source == tx.EXPLICIT:
+            return self.uv(coords.channel, depth)
+        return _out(self.uv(1, depth).node, "Object")  # the Texture Coordinate node UV channel 1 uses
+
     def noise(self, n, depth):
-        """A Noise leaf's pattern, a float socket: the object's coordinates (meters) through a POINT Mapping node
+        """A Noise leaf's pattern, a float socket: its source point (coordinates) through a POINT Mapping node
         (texmaps.noise_placement), a Noise Texture (fBm, normalized, Scale 1, Detail texmaps.noise_detail, Roughness
         0.5, Lacunarity 2, no distortion; 4D with W the phase when there is one), a turbulence folded (|2 fac - 1|),
         then a clamped Map Range from the thresholds to 0..1. Every input set: the node's defaults are not 3ds
         Max's (Scale 5, Detail 2)."""
-        coords = _out(self.uv(1, depth + 5).node, "Object")  # the Texture Coordinate node UV channel 1 uses
-        vector = self.placement(coords, tx.noise_placement(n), depth + 4)
+        vector = self.placement(self.coordinates(n.coords, depth + 5), tx.noise_placement(n), depth + 4)
         tex = self.node("ShaderNodeTexNoise", depth + 3)
         tex.noise_dimensions = '4D' if n.phase else '3D'
         tex.noise_type = 'FBM'
@@ -217,6 +228,27 @@ class _Textures:
         for identifier, v in (("From Min", n.low), ("From Max", n.high), ("To Min", 0.0), ("To Max", 1.0)):
             _in(ramp, identifier).default_value = v
         return _out(ramp, "Result")
+
+    def cellular(self, n, depth):
+        """A Cellular leaf's pattern u, a float socket: its source point through a POINT Mapping node
+        (texmaps.cellular_placement), a Voronoi Texture (3D, Euclidean; circular F1, chips the distance to the edge;
+        Scale 1, Detail the leaf's, Roughness 0.5, Lacunarity 2, normalized, Randomness 1), then a Math MULTIPLY_ADD
+        (texmaps.cellular_ramp: d / spread, or 1 - d / spread). Every input set: the node's defaults are not ours."""
+        vector = self.placement(self.coordinates(n.coords, depth + 3), tx.cellular_placement(n), depth + 2)
+        tex = self.node("ShaderNodeTexVoronoi", depth + 1)
+        tex.voronoi_dimensions = '3D'
+        tex.feature = 'DISTANCE_TO_EDGE' if n.kind == tx.CHIPS else 'F1'
+        tex.distance = 'EUCLIDEAN'
+        tex.normalize = True
+        self.links.new(vector, _in(tex, "Vector"))
+        for identifier, value in (("Scale", 1.0), ("Detail", n.detail), ("Roughness", tx.CELL_ROUGHNESS),
+                                  ("Lacunarity", tx.CELL_LACUNARITY), ("Randomness", 1.0)):
+            _in(tex, identifier).default_value = value
+        ramp = self.node("ShaderNodeMath", depth)
+        ramp.operation = 'MULTIPLY_ADD'  # inputs: value, multiplier, addend
+        self.links.new(_out(tex, "Distance"), _in(ramp, "Value"))
+        _in(ramp, "Value_001").default_value, _in(ramp, "Value_002").default_value = tx.cellular_ramp(n)
+        return _out(ramp, "Value")
 
     def clip_mask(self, vector, axes, depth):
         """1 where the image coordinate lies in 0..1 on each of the axes, else 0 (Math COMPARE, |x - 0.5| <= 0.5)."""

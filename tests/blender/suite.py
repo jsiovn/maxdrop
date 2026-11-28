@@ -40,6 +40,7 @@ from .checks_failures import (
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_two_sided import check_builder_two_sided
 from .checks_mix_weights import check_builder_mix_weights
+from .checks_xyz import check_builder_cellular, check_builder_xyz_sources, check_import_procedurals
 from .fixture import run_fixture
 
 
@@ -104,6 +105,9 @@ def main():
                                  ("builder checker", check_builder_checker),
                                  ("builder noise", check_builder_noise),
                                  ("import noise meters", check_import_noise_meters),
+                                 ("builder xyz sources", check_builder_xyz_sources),
+                                 ("builder cellular", check_builder_cellular),
+                                 ("import procedurals", check_import_procedurals),
                                  ("builder mask mean", check_builder_mask_mean),
                                  ("builder saturation", check_builder_saturation),
                                  ("world shown sky", check_world_shown_sky),
