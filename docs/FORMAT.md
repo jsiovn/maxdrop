@@ -2855,16 +2855,18 @@ when V-Ray renders). Not measured: whether the multipliers come before or after 
 (MaxDrop folds them into its amount), Auto on a float file (taken as linear) and V-Ray's crop origin (taken as a
 Bitmap's).
 
-VRayBlendMtl as layers (maxdrop-o53.1.6, no render in this bead): a base with a coat that is set (coatMtl, 1) and on
-(coatMtl_enable, 6) converts to the base with each such coat as a layer over it, bottom first; additiveMode (5) adds a
-coat over what is below (an Add Shader over the coat scaled by its weight), else it is mixed (a Mix Shader). The weight
-of coat k is its blend color (2) taken as a swatch on a mask (the scene's swatch rule on the mean of its channels, each
-clamped to 0..1, as V-Ray 5.2 was measured to render a constant mask: maxdrop-em3.36); with a blend map (3), that
-weight and the map mixed by texmap_blend_multiplier (4, percent), as a slot mixes its swatch and its map, the map as a
-mask. The ids 1000-1035 an oracle lists are transient aliases of the table elements, not stored. Not measured: the
-weights against V-Ray (maxdrop-o53.3.2), additive mode's sum (a coat with opacity below 1 adds its Transparent BSDF
-too, so the sum lets the base be seen through), V-Ray's per-channel blend of a colored blend color (MaxDrop takes the
-mean, a line in the report) and the multiplier above 100 %. A base without a coat set and on is peeled to it, an
+VRayBlendMtl as layers (maxdrop-o53.1.6; its weights by the measured rules below since maxdrop-o53.3.2): a base with a
+coat that is set (coatMtl, 1) and on (coatMtl_enable, 6) converts to the base with each such coat as a layer over it,
+bottom first (coat 1 first, as V-Ray); additiveMode (5) adds a coat over what is below (an Add Shader over the coat
+scaled by its weight: out + coat w, not clamped), else it is mixed (a Mix Shader: out (1 - w) + coat w). The weight w
+of coat k is V-Ray's (the rules below): the mean of its blend color's (2) channels as stored, each clamped to 0..1;
+with a blend map (3), lerp(that mean, the map, texmap_blend_multiplier (4) / 100), the map a data graph (a swatch as
+stored, an image by its own decode), past 100 % extrapolated and clamped to 0..1 (a Remap flat past 0 and 1); then
+the scene's rule ("The weight and the scene's gamma" below: with the gamma off a Decode of the lerp's mean, exact
+over a black base). The ids 1000-1035 an oracle lists are transient aliases of the table elements, not stored. V-Ray
+blends a colored blend color or map per channel; a Mix Shader has one factor, the mean (a colored blend color is a
+line in the report). Not measured: additive mode with a coat whose opacity is below 1 (the coat adds its
+Transparent BSDF too, so the sum lets the base be seen through). A base without a coat set and on is peeled to it, an
 empty base to its first coat that is on (V-Ray's render of an empty base under a coat switched off not measured). A
 blend map whose file is not found draws the blend color's weight, as a slot whose map is lost shows its swatch.
 Blender side, measured (maxdrop-o53.1.6, a scratch script, 16 x 16 plane under a black world, Standard view, the
@@ -2872,25 +2874,28 @@ builder's own nodes): a base emitting 0.2 with a coat emitting 1.0 at weight 0.6
 0.800 (EEVEE) added, 0.679 / 0.680 mixed, alpha 1, on Blender 4.2.23 and 5.2: the Mix Shader from an unlinked input
 scales the coat (0.2 + 0.6 and lerp(0.2, 1, 0.6) = 0.68).
 
-VRay2SidedMtl translucency (maxdrop-o53.1.7, no render in this bead): a front that is set (frontMtl, 0) and not itself
-a Multi/Sub-Object, with a translucency that is not black (7, or texmap_translucency 4 set, on (5) and at a multiplier
-(6) above 0) or a back material set (1), on (backMtlOn, 3) and not the front, converts to the front with a
-translucency t: V-Ray's documented rule, t of the light arriving on the other side and 1 - t of the side's own,
-drawn as a Translucent BSDF mixed in by t over the front's surface. t is the translucency color taken as a swatch on
-a mask (the scene's swatch rule on the mean of its channels, as VRayBlendMtl's blend color: vray_wrappers'
-FixtureTwoSided, 64 96 128 with the gamma off, gives 0.117, not the raw mean 0.376); with a translucency map, that
-weight and the map mixed by the multiplier, a data graph. The Translucent BSDF's color is the back material's base
+VRay2SidedMtl translucency (maxdrop-o53.1.7; its weight by the measured rules below since maxdrop-o53.3.2): a front
+that is set (frontMtl, 0) and not itself a Multi/Sub-Object, with a translucency that is not black (7, or
+texmap_translucency 4 set and at a multiplier (6) above 0, whatever texmap_translucency_on (5) says: V-Ray 5.2
+renders the map all the same) or a back material set (1), on (backMtlOn, 3) and not the front, converts to the front
+with a translucency t: t of the light arriving on the other side and 1 - t of the side's own, as V-Ray 5.2 renders it
+seen from the front, drawn as a Translucent BSDF mixed in by t over the front's surface. t is V-Ray's weight (the
+rules below), as a VRayBlendMtl coat's: the mean of the translucency color's channels as stored, with a translucency
+map lerp(that mean, the map, the multiplier / 100), then the scene's rule (vray_wrappers' FixtureTwoSided, 64 96 128
+with the gamma off, gives srgb_to_linear(0.376) = 0.117, exact for the light from behind). With force1SidedSubMtls
+(8) off, a double-sided sub-material (VRayMtl's option_doubleSided, block 3 id 13, on as created; a Standard's
+twoSided) lets no light through from the other side: the Translucent BSDF black, so the side keeps its 1 - t (another
+class: drawn as with it on, a line). The Translucent BSDF's color is the back material's base
 color where it is shown, else the front's; a back material that is shown is drawn on back faces (a Mix Shader by
 Geometry > Backfacing) with the same t in the front's color. A missing translucency is black (1.0.2's peel). A front
 that is itself a Multi/Sub-Object keeps the peel and its face IDs (translucency and back not drawn, a line); one
 reached through a wrapper (a VRayMtlWrapper over a Multi/Sub-Object) is drawn as its first entry, a line: unlike
-1.0.2, which kept its face IDs. A front with layers of its own gets the translucency below them (a line). Not
-measured: the weight against V-Ray (maxdrop-o53.3.2); the gamma of a translucency map: the map is a data graph (read
-as stored with the gamma off) while the color goes through the swatch rule of a mask (decoded with the gamma off), so
-with the gamma off a 128 grey map gives 0.502 and the 128 grey color 0.216 (whether V-Ray reads the map as a mask,
-as VRayBlendMtl's blend map is taken, is maxdrop-o53.3.2's); V-Ray's per-channel mix of a colored translucency
-(MaxDrop takes the mean, a line in the report), mult_by_front_diffuse (a line in the report) and force1SidedSubMtls
-(not read). The engines' settings for thin surfaces are maxdrop-o53.1.10's.
+1.0.2, which kept its face IDs. A front with layers of its own gets the translucency below them (a line). V-Ray
+mixes a colored translucency per channel (MaxDrop takes the mean, a line in the report) and multiplies the light
+through by the front's diffuse with mult_by_front_diffuse (9) on (not drawn, a line in the report). Not measured:
+seen from behind (the back layer's translucency), and force1SidedSubMtls with a back material shown (MaxDrop takes the
+sub-material that shades the light through: the back material seen from the front, the front seen from behind). The
+engines' settings for thin surfaces are maxdrop-o53.1.10's.
 
 Two-sided in both engines (maxdrop-o53.1.10, measured, a scratch script outside the repository, Blender headless):
 a 4 x 4 m plane (front +Z), a 2 m square area light of 100 W 1 m behind it shining at its back, an orthographic camera
@@ -2913,8 +2918,16 @@ builder's Blended method shows no light from behind with the thickness 0 (0.0000
 translucency renders Dithered, as with an alpha map. Lit from the front instead (a sun of 3 W/m2 at 45 degrees),
 translucency 0.5: Cycles 0.2675, EEVEE 0.2676 / 0.2678 / 0.2681 (without the setting 0.3162 / 0.3164 / 0.3167);
 translucency 0: 0.5350 and 0.5352 / 0.5352 / 0.5356. Not measured: what EEVEE's refraction and subsurface make of
-the thickness 0 on the same material, and 4.3, 4.4, 5.0 and 5.1. Provisional until maxdrop-o53.3.2 has V-Ray's
-numbers for the same plane.
+the thickness 0 on the same material, and 4.3, 4.4, 5.0 and 5.1.
+
+Against V-Ray's shares (maxdrop-o53.3.2, a scratch script outside the repository, Blender headless): the same plane,
+camera and world, a 2 m square area light of 100 W 1 m in front of the plane or 1 m behind it, shining at it; the
+builder's material of base color and translucency color white, specular 0 (V-Ray's sub-materials had reflection 0),
+t = 0 / 0.25 / 0.5 / 0.75 / 1; the mean red over the front-lit reading at t = 0. Lit from the front Cycles shows
+1 / 0.7508 / 0.5004 / 0.2503 / 0, from behind 0 / 0.2498 / 0.4996 / 0.7492 / 0.9996, on 4.2.23, 4.5.16 and 5.2.0
+alike; EEVEE within 0.003 of them on 4.5.16 and 5.2.0, and on 4.2.23 within 0.001 from the front and 0.2480 / 0.4948
+/ 0.7434 / 0.9911 from behind. V-Ray 5.2 renders 1 - t and t (the rules below): the Translucent BSDF mixed in by t
+gives V-Ray's shares within 0.01.
 
 ### The mix rules of VRayBlendMtl, VRay2SidedMtl and Blend, measured
 
@@ -3001,6 +3014,23 @@ on, with the gamma off, its back light shows (0.0513, 0.117, 0.216) and its fron
 fixture itself has force1SidedSubMtls off and double-sided VRayMtl sub-materials, so V-Ray lets none of the back
 light through there; its backMtl is assigned with backMtlOn off (the default), so V-Ray shades the back with its
 frontMtl.
+
+**What MaxDrop draws** (maxdrop-o53.3.2, `maxdrop/convert/materials/layered.py`, `_weight`). Each weight is built as
+V-Ray's internal value: the mean of a swatch's channels as stored (or a mix amount), with a map lerp(w, map,
+multiplier / 100) where the map is a data graph (a swatch as stored, an image by its own decode), past 100 %
+(1 - f) w + f map under a Remap flat past 0 and 1, and for Blend's Use Curve a Smoothstep of the mask. The scene's
+rule comes last: with the gamma on nothing changes, with it off a constant is srgb_to_linear(w) and a graph a Decode of
+its mean. That is exact for a grey weight with the gamma on, and with the gamma off for a coat over a black base and
+for the light from behind a VRay2SidedMtl; between two colored sides with the gamma off no single Blender weight is
+(see above). A colored weight is its mean (V-Ray's per-channel mix, a line in the report for a colored blend or
+translucency color). VRayBlendMtl: the coats as layers (above). VRay2SidedMtl: t as the Translucent BSDF's mix
+(above). Blend `(0x250, 0)`, block 0 (the table above): with both materials set and on, material 1 with material 2 a
+layer mixed over it at w, the mask (7) when set and maskEnabled (10) is on (its file not found: the mix amount), else
+the mix amount (0, a fraction), Use Curve (3) between lower (1) and upper (2) on the mask only; with one of them unset
+or switched off (map1Enabled 8, map2Enabled 9) the other one whole (a peel, counted in the report); with both switched
+off grey with the reason (not measured). The layered fixture holds a Blend with a mix amount and one with a mask under
+Use Curve, a VRayBlendMtl with a grey coat and one weighted by a Bitmap at 60 %, and a VRay2SidedMtl with its back
+material on and a translucency Bitmap at 70 % (tests/unit/test_convert_materials_layered.py).
 
 ### The procedural maps: Checker, Gradient, Gradient Ramp and Dent
 

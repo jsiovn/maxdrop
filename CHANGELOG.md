@@ -18,12 +18,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   below", and counted under Approximated in the report; Blender's noise is another pattern than 3ds Max's, and its
   scale and contrast are not measured against 3ds Max yet.
 - Materials: a VRayBlendMtl with coats is drawn as its base with each coat that is on over it (a Principled BSDF per
-  coat, mixed, or added in additive mode, by its blend color or blend map), instead of its base alone; the weights are
-  not measured against V-Ray yet, and a colored blend color is drawn as its mean (a line in the report).
+  coat, mixed, or added in additive mode, by its blend color or blend map), instead of its base alone; a colored
+  blend color is drawn as its mean (a line in the report).
+- Materials: the weights of VRayBlendMtl's coats, VRay2SidedMtl's translucency and Blend follow V-Ray 5.2's renders
+  (measured): the stored values mixed by the map multiplier (past 100 % too), then the scene's swatch rule, where
+  the decoded sides were mixed before; a translucency map counts with its checkbox off, as in V-Ray, and Force
+  1-sided sub-materials off over a double-sided sub-material lets no light through.
 - Materials: a VRay2SidedMtl whose translucency is not black lets light through: its front material with a
   Translucent BSDF mixed in by the translucency (its color or map), and its back material, when switched on (also at
-  a black translucency), on back faces, instead of its front material alone; the weight follows V-Ray's documented rule, not measured against V-Ray
-  yet, and a colored translucency is drawn as its mean (a line in the report).
+  a black translucency), on back faces, instead of its front material alone; a colored translucency is drawn as
+  its mean (a line in the report).
+- Materials: a Blend material is drawn as its material 1 with material 2 mixed over it by its mask (Use Curve on the
+  mask) or its mix amount, as V-Ray 5.2 renders it, instead of grey; with one material unset or switched off it gives
+  the other one.
 - Cameras: a VRayPhysicalCamera's exposure is imported in stops, as bright as V-Ray 5.2 renders it (its f-number,
   shutter speed and ISO, or its exposure value, with the lens's focus; measured): the scene camera's becomes the
   scene's view exposure, the others are named in the report's render line. The camera type is not read: a cinematic or video
@@ -33,8 +40,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ### Changed
 
-- Report: a material class MaxDrop has no rule for is named as the file's class directory names it (a Blend material
-  is "Blend"), not by a bare ClassID; the Approximated block has a line for procedural maps drawn with Blender's own
+- Report: a material class MaxDrop has no rule for is named as the file's class directory names it, not by a bare
+  ClassID; the Approximated block has a line for procedural maps drawn with Blender's own
   pattern, by class (none is drawn that way yet).
 - Lights: a VRayIES or photometric web light whose IES file is found and read shines with the file's distribution in
   Cycles (an IES Texture node on a point light, the file kept inside the .blend), instead of a spot of 170 degrees; a
