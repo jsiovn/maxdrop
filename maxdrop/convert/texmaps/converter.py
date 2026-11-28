@@ -481,9 +481,9 @@ class TexmapConverter:
     def _corona_image(self, m, kind, walk, entry, found, out):
         """A CoronaBitmap's Image. Its tiling, offset and W angle place the image as a Bitmap's do (measured in
         3ds Max), tiled first (turned_first False: that order with unequal tiling and an angle is not measured, and
-        it is not a UVGen); its environment mode applies only to an environment map. Its gamma applies with the gamma on and
-        off (Corona 12 renders the same internal value); with it off a color input or a mask shows it decoded once
-        more (_shown, maxdrop-em3.165)."""
+        it is not a UVGen); its environment mode applies only to an environment map. Its gamma applies with the
+        gamma on and off (Corona 12 renders the same internal value); with it off a color input or a mask shows it
+        decoded once more (_shown, maxdrop-em3.165)."""
         def mode(pid):
             v = m.param(pid, 0)
             return v if v in (0, 1, 2) else 1

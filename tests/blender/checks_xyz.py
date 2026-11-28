@@ -168,11 +168,11 @@ def check_import_procedurals():
     on the world position, FixtureNoiseTurbulence on UV map UVChannel_2 (its size in UV units: Mapping scale
     TURBULENCE_SCALE / 0.25), the other two at NOISE_SCALE / 0.0025 m (FixtureNoiseFractal tiled 1.5);
     FixtureCellularCircular an F1 Voronoi, FixtureCellularChips a Distance to Edge one with Detail 2, both at a
-    Mapping scale of CELL_SCALE / 0.0025 m (maxdrop-o53.3.10); FixtureGradientLinear and FixtureGradientRadial each a Color Ramp of their stored
-    colors (color 3, color 2 at color2Pos, color 1) under a Gamma node of 2.2 (the fixture's gamma is off);
-    FixtureCheckerSoft a Mix of its stored colors by its soft pattern under a Gamma node (maxdrop-o53.3.9). The map
-    without a rule (FixtureDent, a Dent with nothing below): its material's base color its diffuse, unlinked, the
-    report's "Map classes without a map below" naming Dent and its "no bitmap below" line."""
+    Mapping scale of CELL_SCALE / 0.0025 m (maxdrop-o53.3.10); FixtureGradientLinear and FixtureGradientRadial each
+    a Color Ramp of their stored colors (color 3, color 2 at color2Pos, color 1) under a Gamma node of 2.2 (the
+    fixture's gamma is off); FixtureCheckerSoft a Mix of its stored colors by its soft pattern under a Gamma node
+    (maxdrop-o53.3.9). The map without a rule (FixtureDent, a Dent with nothing below): its material's base color its
+    diffuse, unlinked, the report's "Map classes without a map below" naming Dent and its "no bitmap below" line."""
     from maxdrop.build.materials import sockets
     from maxdrop.convert import texmaps as tx
     from maxdrop.convert.colors import srgb_to_linear

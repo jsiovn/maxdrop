@@ -47,9 +47,9 @@ def cellular_power(cell):
 
 def cellular_ramp(cell):
     """(multiplier, addend) of the Math MULTIPLY_ADD the builder puts after d ^ cellular_power, d the Voronoi
-    Texture's distance: u = CIRCULAR_GAIN d^2 / spread for circular (F1), u = 1 - CHIPS_GAIN d^0.6 / spread for chips
-    (the distance to the edge). d is the raw distance at detail 0, Blender's normalized sum of the octaves above
-    it."""
+    Texture's distance: u = CIRCULAR_GAIN d^CIRCULAR_POWER / spread for circular (F1), u = 1 - CHIPS_GAIN
+    d^CHIPS_POWER / spread for chips (the distance to the edge). d is the raw distance at detail 0, Blender's
+    normalized sum of the octaves above it."""
     if cell.kind == CHIPS:
         return -CHIPS_GAIN / cell.spread, 1.0
     return CIRCULAR_GAIN / cell.spread, 0.0

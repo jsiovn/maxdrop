@@ -391,9 +391,10 @@ def check_wrappers_report():
 
 def check_vray_maps_nodes(textured):
     """FixtureVRayMaps' bitmaps: tiling, offset and W angle as the values of two Mapping nodes, the turn then the
-    tiling (the authoring script's numbers, a UVGen's order: maxdrop-o53.3.12), extension REPEAT. With its textures: the gloss map's mean inverted (1 - x) into the Mix of the roughness, the bump
-    map's mean a Bump node's height, FixtureVRayNormal's Normal Map node (strength 0.85, its green flipped) under its
-    bump map's Bump node. Without them: no Normal Map node and the Normal input free."""
+    tiling (the authoring script's numbers, a UVGen's order: maxdrop-o53.3.12), extension REPEAT. With its textures:
+    the gloss map's mean inverted (1 - x) into the Mix of the roughness, the bump map's mean a Bump node's height,
+    FixtureVRayNormal's Normal Map node (strength 0.85, its green flipped) under its bump map's Bump node. Without
+    them: no Normal Map node and the Normal input free."""
     m = bpy.data.materials.get("FixtureVRayMaps")
     for file, tile, offset, angle in (("fixture_diffuse.png", 2.0, 0.1, 15.0), ("fixture_reflect.png", 3.0, 0.2, 25.0),
                                       ("fixture_gloss.png", 4.0, 0.3, 35.0), ("fixture_bump.png", 5.0, 0.4, 45.0),
