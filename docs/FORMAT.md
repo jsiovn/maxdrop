@@ -1749,7 +1749,8 @@ other from the default 4: 1 white, 2 0.75 0.886365 1, 3 0.816122 0.889125 1, 4 t
 not measured (maxdiff of 4 -> 0 changes 37 only). What each preset stands for is not read. **Physical**, block 0: 6 f-number (float, 8); its exposure (22 exposure gain
 type, 23 ISO, 24 exposure value: descriptor names only, not checked by maxdiff) is for the exposure control of the
 RenderEnvironment, not read. The camera type (MAXScript `type`: still, cinematic, video) is not read either:
-MaxDrop takes t = 1 / shutter speed, the still camera's (a cinematic or video camera: not measured). The exposure fixture
+MaxDrop takes t = 1 / shutter speed, the still camera's (a cinematic or video camera, measured below, gets the
+still camera's exposure, which is wrong for it, with no line). The exposure fixture
 (`tools/fixtures/exposure.ms`, system unit millimeters; values read back through `maxdrop/reader`; the column heads
 are VRayPhysicalCamera's ids, the Physical row names its own):
 
@@ -1864,13 +1865,13 @@ sensor 36 mm for Free and Target (3ds Max's render aperture width), the film wid
 (2 tan(FOV / 2)). shift_x / shift_y = minus the shift fractions (Blender moves the frame, both in image widths with
 a horizontal fit). Clipping when 3ds Max clips. Depth of field (Physical 11, V-Ray 25) on: Blender's at the focus
 distance in meters (the specified focus distance, else the target distance, a targeted camera's distance to its
-target node) and the f-number (Physical 6, V-Ray 2) as its f-stop; how far Blender's blur matches 3ds Max's or V-Ray's
+target node; at or below 0, or past the float range: off, a line) and the f-number (Physical 6, V-Ray 2) as its f-stop; how far Blender's blur matches 3ds Max's or V-Ray's
 is not measured. A VRayPhysicalCamera's exposure in stops by the formula of "In Blender" above (mode 0: none), clamped
 to Blender's −32 .. 32 (a line); with no focus beyond the focal length (or a specified FOV of 180° or more) the lens
 term is left out (not measured); f-number, shutter speed or ISO at or below 0, or a mode other than 0 to 2: no
 exposure, a line. The scene camera's exposure becomes the scene's view exposure (build/cameras.py). Vignetting on with
 an amount, and a white balance (19) whose channel factors (1 / wb_c over the mean of the three) are off 1 by more than
-1 % with the exposure imported (the default preset 4's colour is within 0.05 %), are lines in the report; a
+1 % with the exposure imported (the default preset 4's color is within 0.05 %; a channel at or below 0 too), are lines in the report; a
 Physical camera's exposure has none (the exposure control it depends on is not read). Distortion, tilt and a
 multi-pass effect are lines in the report. The render size and pixel aspect go to the Blender scene, with the scene
 camera, only for a file that has a camera (build/cameras.py).

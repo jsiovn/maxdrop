@@ -183,6 +183,16 @@ class Rules(unittest.TestCase):
         self.assertEqual((cd.dof_distance, cd.fstop, issues), (5000.0, None, [C.NO_FSTOP % 0.0]))
         cd, issues = C.describe("k", "Cam", physical(dof=1, specify_focus=1, focus=1e308), meters=10.0)
         self.assertEqual((cd.dof_distance, issues), (None, [C.NO_DOF % 1e308]))
+        # focused at the lens or behind it: no depth of field (Blender would blur everything)
+        for values, target in ((physical(dof=1, specify_focus=1, focus=0.0), None),
+                               (vray(dof=1, specify_focus=1, focus=-50.0, exposure=0), None),
+                               (physical(dof=1, targeted=0, target_distance=0.0), None),
+                               (vray(dof=1, targeted=1, exposure=0), 0.0)):
+            cd, issues = C.describe("k", "Cam", values, meters=0.001, target=target)
+            focus = values["focus"] if values["specify_focus"] else C.focus_target(values, target)
+            self.assertEqual((cd.dof_distance, cd.fstop), (None, None), values)
+            self.assertEqual([x for x in issues if x != C.NO_FOCUS % (focus * 1.0, values["focal"])],
+                             [C.NO_DOF % focus], values)  # the field of view names its own
 
     def test_out_of_range_values_are_kept_in_blenders_range(self):
         cd, issues = C.describe("k", "Cam", standard(fov=math.radians(179.9)))
@@ -550,6 +560,14 @@ class SceneHook(unittest.TestCase):
         desc, keys = self.hook(lambda scene, i: (physical(targeted=1, specify_fov=1, dof=1), []), t, [10, 11, 12])
         self.assertEqual(keys, [(0, 3000.0), (0, 3000.0), (0, 5000.0)])
         self.assertEqual([desc.cameras[k].dof_distance for k in sorted(desc.cameras)], [3.0, 5.0])
+        # a VRayPhysicalCamera's exposure focused at its target, with a specified FOV and no depth of field
+        desc, keys = self.hook(lambda scene, i: (vray(targeted=1, specify_fov=1, fov_degrees=60.0), []), t,
+                               [10, 11, 12])
+        self.assertEqual(keys, [(0, 3000.0), (0, 3000.0), (0, 5000.0)])
+        near, far = (desc.cameras[k] for k in sorted(desc.cameras))
+        self.assertEqual((near.dof_distance, far.dof_distance), (None, None))
+        self.assertAlmostEqual(near.exposure, stops(vray(targeted=1, specify_fov=1, fov_degrees=60.0), target=3000.0))
+        self.assertLess(near.exposure, far.exposure)
 
     def test_an_object_offset_is_named(self):
         t = _T({10: (0.0, 0.0, 0.0)}, {}, offsets=[10])

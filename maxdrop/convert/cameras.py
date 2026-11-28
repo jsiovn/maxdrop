@@ -105,7 +105,7 @@ _VRAY = {"targeted": (8, 1), "target_distance": (5, 200.0), "film": (0, 36.0), "
          "tilt_x": (40, 0.0), "distortion": (4, 0.0), "exposure": (10, 1), "f_number": (2, 8.0),
          "shutter": (12, 200.0), "iso": (16, 100.0), "ev": (56, 13.0), "vignetting": (11, 0),
          "vignetting_amount": (39, 1.0), "clip": (32, 0), "near": (33, 0.0), "far": (34, 1000.0)}
-_WHITE_BALANCE = (19, (0.999149, 0.999506, 1.0))  # VRayPhysicalCamera's white balance: a colour, read apart
+_WHITE_BALANCE = (19, (0.999149, 0.999506, 1.0))  # VRayPhysicalCamera's white balance: a color, read apart
 _NEEDED = ("film", "focal", "fov_degrees", "zoom")
 
 # V-Ray's exposure factor: (12.5 / pi) ISO t / N^2 in mode 1, (1250 / pi) 2^-EV in mode 2, times the thin lens's
@@ -293,8 +293,9 @@ def _lens_stops(values, mm, target):
 def exposure_stops(values, mm=1.0, target=None, issues=None):
     """The exposure of a camera in stops, as V-Ray renders it, for the scene's view exposure: None for a camera
     without one (a Free, Target or Physical camera, a VRayPhysicalCamera with the exposure off) or one that cannot be
-    computed (an issue). Mode 1 takes t = 1 / shutter speed, the still camera's: the camera type is not read (a
-    cinematic or video camera is not measured). Computed in stops, so no value overflows."""
+    computed (an issue). Mode 1 takes t = 1 / shutter speed, the still camera's: the camera type is not read, so a
+    cinematic or video camera gets the still camera's exposure, which is wrong for it (docs/FORMAT.md has their
+    rules). Computed in stops, so no value overflows."""
     issues = [] if issues is None else issues
     if values[CLASS] != VRAY or not values["exposure"]:
         return None
@@ -320,7 +321,7 @@ def exposure_stops(values, mm=1.0, target=None, issues=None):
 
 
 def _white_balance_shows(wb):
-    """Whether a white balance colour changes the image: V-Ray multiplies channel c by (1 / wb_c) / the mean of the
+    """Whether a white balance color changes the image: V-Ray multiplies channel c by (1 / wb_c) / the mean of the
     three 1 / wb (docs/FORMAT.md); a channel at or below 0 cannot be applied either."""
     if any(c <= 0 for c in wb):
         return True
@@ -338,7 +339,7 @@ def horizontal_fov(values, mm=1.0, target=None, issues=None):
     if values["specify_fov"]:
         return math.radians(values["fov_degrees"])
     f = values["focal"]
-    d = (values["focus"] if values["specify_focus"] else focus_target(values, target)) * mm
+    d = _focus(values, target) * mm
     if finite(d) and d > f > 0:
         v = 1.0 / (1.0 / f - 1.0 / d)
         f = f + values["breathing"] * (v - f)
@@ -390,8 +391,8 @@ def describe(key, name, values, meters=1.0, mm=1.0, target=None):
             issues.append(TILT % (values["tilt_x"], values["tilt_y"]))
         if values["dof"]:
             focus = _focus(values, target)
-            if finite(focus * meters):
-                cd.dof_distance = abs(focus) * meters
+            if finite(focus * meters) and focus > 0:
+                cd.dof_distance = focus * meters
                 n = values["f_number"]
                 if finite(n) and n > 0:
                     cd.fstop = n
