@@ -11,8 +11,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 ### Added
 
 - Maps: a Checker is drawn as nodes in color, data and bump slots (its two colors or maps mixed by the pattern on its
-  placement), instead of "no bitmap below"; in a normal map's normal slot it is left out, a line in the report. The
-  size of its squares, which color is at the UV origin and soften are not measured against 3ds Max yet.
+  placement), instead of "no bitmap below"; in a normal map's normal slot it is left out, a line in the report. Its
+  squares, the color at the UV origin, the order of its tiling and angle and its soften follow 3ds Max's renderMap
+  (measured); a soft Checker is blended on the stored colors when the scene's gamma is off.
 - Maps: a Noise is drawn with Blender's own Noise Texture on its coordinate source (the object's, the world's or a
   map channel's, its size and offset in UV units there; vertex color coordinates on UV channel 1, a line in the
   report), its offset, tiling and angle in the order 3ds Max applies them, at 3ds Max's size, levels and

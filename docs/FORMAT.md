@@ -2537,14 +2537,20 @@ The maps of texmap_rules (block 0 each; `convert/texmaps/`):
 | CoronaNormal `(0x2870CEAA, 0xCC18437C)` | 500 normalMap, 501 multiplier, 502 addGamma, 503 flipRed, 504 flipGreen, 505 swapRedGreen, 507 additionalBump, 508 additionalBumpStrength, 509 additionalBumpOn |
 | Checker `(0x200, 0)` (pblock_animated, standard_shaders, standard_maps, vray_more) | 0 soften, 1 color1, 2 color2, 3 map1, 4 map2, 5 / 6 map1Enabled / map2Enabled, 7 coords (its UVGen, a Placement part as a Bitmap's) |
 
-Checker (maxdrop-o53.1.4) is a Mix of its two sides (map k when set and on, else color k) by a pattern leaf: 0 or 1
-by the parity of floor(2x) + floor(2y), (x, y) the UV placed as a Bitmap's (tiled and turned about the tile center).
-Provisional, not measured until maxdrop-o53.3.9 has 3ds Max's samples: 2 squares per tile and axis, color 1 on the
-square at the placed origin, soften drawn as 0 (a soften above 0 is a line in the report). The pattern repeats
-whatever the UVGen's tile and mirror flags (a line when they are off / on). With the gamma off the sides keep the
-input's kind (a 0 / 1 mask picks one side: decoded before or after, the same). In a bump input the Mix of the sides'
-heights (black to white: the pattern itself), in a normal map's normal slot nothing (a line). The builder draws it with
-Math nodes (Mapping, Separate XYZ, FLOOR, ADD, WRAP to 0..2), which the Blender tests' node evaluator reads.
+Checker (maxdrop-o53.1.4, calibrated by maxdrop-o53.3.9) is a Mix of its two sides (map k when set and on, else
+color k) by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where floor(2x), floor(2y) is even)
+through a box filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then
+tiled (`checker_uv`; a Bitmap's placement tiles first). Measured on the procedurals samples ("The procedural maps",
+below): 2 squares per tile and axis, color 2 on the square at the placed origin, the order of tiling and angle, soften
+0.3 at tiling 1. Not measured: the offset's place in that order and the U / V angles, another soften (past 0.5 the
+ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a soft Checker with the gamma
+on (blended on the linear colors); a soften under 0.001 is drawn as 0. The pattern repeats whatever the UVGen's tile and mirror flags (a line when they are off / on). With the
+gamma off a hard Checker's sides keep the input's kind (a 0 / 1 mask picks one side: decoded before or after, the
+same); a soft one blends the stored values, in STORED under a Decode as the MASK_MIXES. In a bump input the Mix of the
+sides' heights (black to white: the pattern itself), in a normal map's normal slot nothing (a line). The builder
+draws it with Math nodes (one or two Mapping nodes, Separate XYZ, FLOOR, ADD, WRAP to 0..2; soft, per axis PINGPONG
+of x + soften and x - soften, their difference, the product, MULTIPLY_ADD), which the Blender tests' node evaluator
+reads.
 
 | Class (ClassID) | Parameters |
 |---|---|
@@ -3134,6 +3140,20 @@ origin has color 2 (white as created), the next square along u or v color 1 (Fix
 (2n) of the UV square. Soften 0.3 blurs across the edges: FixtureCheckerSoft's row at v = 0.21875 is 0.428 at u =
 0.03125, color 2 flat (0.118, 0.118, 0.471) from u = 0.15625 to 0.34375, color 1 flat (0.902, 0.784, 0.157) from u =
 0.65625 to 0.84375, a ramp between.
+
+Fitted by maxdrop-o53.3.9 (no 3ds Max: the samples above, `tests/unit/test_texmaps_checker.py`, FixtureProcedurals):
+
+- Placement order: FixtureCheckerTiled (U 2, V 3, W 30) is (x, y) = (0.5, 0.5) + S R ((u, v) - (0.5, 0.5)), turned
+  first and then tiled: 0 of its 256 cells on the wrong color; tiled first (R S, a Bitmap's placement in MaxDrop), 90.
+  FixtureRampTiled (Gradient Ramp on the same UVGen class, U 2, V 1.5, W 45, linear along u) fits S R with a worst
+  cell of 0.0 / 255 and R S at 253.6 / 255.
+- Soften: on the stored colors, FixtureCheckerSoft is color 1 + (color 2 - color 1) p, p = 0.5 + 0.5 Sx Sy, S(a) =
+  (T(a + s) - T(a - s)) / (2 s), T(a) = |2 fract((a - 1) / 2) - 1| (Blender's PINGPONG at scale 1), a = 2x or 2y, s
+  the soften: a box filter soften of a tile wide across each edge, the two axes multiplied (at a corner the cell
+  0.52, not a mean of the axes). Worst cell 0.004 / 255; linear across the edge (0.605 and 0.81 at 1 / 32 and 3 / 32
+  of a tile from it), so not a smoothstep.
+- The six Checker lines (with the sides of FixtureCheckerNested at tiling 4 and 2) are each within 2 / 255 on every
+  cell of the converted graph.
 
 Gradient: linear runs along v: color 1 at v = 1, color 3 at v = 0, color 2 at color2Pos measured from the bottom.
 Radial runs along x = 2 |(u, v) - (0.5, 0.5)|: color 3 at the center, color 1 from x = 1 on (the corners flat).
