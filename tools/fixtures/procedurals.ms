@@ -19,6 +19,13 @@
 -- FixtureRampTiled: Linear, interpolation Linear, flags black at 0, (255, 128, 0) at 50, white at 100, U tiling 2,
 -- V tiling 1.5, W angle 45.
 -- FixtureDent: Dent as created.
+-- Then the 3D maps, each its box after those ten: Noise at levels 4, thresholds 0.3 / 0.7, one per coordinate source:
+-- FixtureNoiseRegular: regular, size 2.5, Object XYZ.
+-- FixtureNoiseFractal: fractal, size 2.5, World XYZ, offset (1.5, -2, 0.75), tiling 1.5, angle z 30.
+-- FixtureNoiseTurbulence: turbulence, size 0.25, explicit map channel 2 (its box gets channel 2 from a planar UVW Map).
+-- FixtureCellularCircular: circular, size 2.5, spread 0.6, cell (240, 220, 120), division (200, 60, 40) / (20, 30, 60).
+-- FixtureCellularChips: chips, size 2.5, spread 0.4, fractal (3 iterations), cell (240, 220, 80), division
+-- (90, 30, 120) / (10, 10, 10).
 -- MAXScript does not reach a Gradient Ramp flag's interpolation or the ramp's interpolation type: they are set
 -- through the methods Digilib.dlz exports (JFlagCtlData::SetInterp, JGradCtlData::SetInterpType), called from a
 -- small C# class compiled at run time. Flag interpolation: 0 Ease In, 1 Ease In Out, 2 Ease Out, 3 Linear, 4 Solid;
@@ -26,7 +33,9 @@
 -- It also writes C:\maxdrop_fixtures\procedurals.maps.jsonl from the saved file loaded again: per map (each box's
 -- diffuse map, then the sides of FixtureCheckerNested) its renderMap on a 16 x 16 grid (filter off, a float
 -- bitmap, the gamma off, read linear: the stored values), one sample per cell center, u = (i + 0.5) / 16 and
--- v = (j + 0.5) / 16, v rising first by rows: [u, v, r, g, b], 256 per map, the colors from 0 to 1.
+-- v = (j + 0.5) / 16, v rising first by rows: [u, v, r, g, b], 256 per map, the colors from 0 to 1. A 3D map (Noise,
+-- Cellular) gets a 64 x 64 grid the same way, renderMap's scale (10, the box's width; 1 for a map channel), and the
+-- statistics of its gray (the mean of r, g, b) as docs/FORMAT.md defines them, computed in doubles.
 -- Authored for MaxDrop's tests (see CONTRIBUTING.md, "Test files"): it resets the scene, so run it in a 3ds Max
 -- session with nothing to keep, then sanitize and check the saved file before it goes into tests/fixtures/.
 (
@@ -71,6 +80,62 @@ public static class MaxDropGradientRamp {
 		b.material = StandardMaterial name:name diffuse:(color 128 128 128) diffuseMap:m
 		convertToPoly b
 	)
+	-- one sidecar line of a 3D map: its n x n grid at renderMap scale sc, the statistics of the gray first
+	fn sample3D f mp sc n =
+	(
+		local bm = renderMap mp into:(bitmap n n hdr:true) filter:false scale:sc
+		local rgb = #()
+		local g = #()
+		for j = n - 1 to 0 by -1 do
+		(
+			local row = getPixels bm [0, j] n linear:true  -- row 0 is the top of the map: v = 1
+			for c in row do
+			(
+				local x = [c.r, c.g, c.b] / 255.0
+				append rgb x
+				append g (((c.r as double) + (c.g as double) + (c.b as double)) / 765.0d0)
+			)
+		)
+		close bm
+		local count = g.count
+		local mean = 0.0d0
+		for x in g do mean += x
+		mean /= count
+		local var = 0.0d0
+		for x in g do var += (x - mean) * (x - mean)
+		var /= count
+		local sorted = deepCopy g
+		sort sorted
+		local deciles = for k = 1 to 9 collect sorted[(k * count) / 10 + 1]
+		-- feature length: the first lag along a row where the autocorrelation falls below one half, interpolated
+		local feature = undefined
+		if var > 0 do
+		(
+			local prev = 1.0d0
+			for lag = 1 to n - 1 while feature == undefined do
+			(
+				local acc = 0.0d0
+				for r = 0 to n - 1 do for i = r * n + 1 to r * n + n - lag do acc += (g[i] - mean) * (g[i + lag] - mean)
+				local rho = acc / (n * (n - lag)) / var
+				if rho < 0.5 do feature = ((lag - 1) + (prev - 0.5) / (prev - rho)) * sc / n
+				prev = rho
+			)
+		)
+		local cid = (classOf mp).classID
+		format "{\"name\":\"%\",\"class_id\":[\"0x%\",\"0x%\"],\"grid\":%" mp.name (bit.intAsHex (cid[1] as integer)) \
+			(bit.intAsHex (cid[2] as integer)) n to:f
+		format ",\"footprint\":{\"plane\":\"xy\",\"z\":0,\"extent\":%}" (num sc) to:f
+		format ",\"stats\":{\"mean\":%,\"std\":%,\"deciles\":[" (num mean) (num (sqrt var)) to:f
+		for k = 1 to 9 do format "%%" (if k == 1 then "" else ",") (num deciles[k]) to:f
+		format "],\"feature_length\":%},\"samples\":[" (if feature == undefined then "null" else num feature) to:f
+		for k = 1 to count do
+		(
+			local x = rgb[k]
+			format "%[%,%,%,%,%]" (if k == 1 then "" else ",") (num (((mod (k - 1) n) + 0.5) / n)) \
+				(num (((k - 1) / n + 0.5) / n)) (num x.x) (num x.y) (num x.z) to:f
+		)
+		format "]}\n" to:f
+	)
 
 	local tiled = Checker name:"FixtureCheckerTiled" color1:(color 200 40 20) color2:(color 20 60 220)
 	tiled.coords.U_Tiling = 2.0
@@ -101,6 +166,26 @@ public static class MaxDropGradientRamp {
 		rampTiled,
 		Dent name:"FixtureDent")
 	for k = 1 to maps.count do fixtureBox maps[k].name maps[k] ((k - 1) * 20)
+	local fractal = Noise name:"FixtureNoiseFractal" type:1 size:2.5 levels:4.0 thresholdLow:0.3 thresholdHigh:0.7
+	fractal.coords.coordType = 1  -- World XYZ
+	fractal.coords.offset = [1.5, -2, 0.75]
+	fractal.coords.tiling = [1.5, 1.5, 1.5]
+	fractal.coords.angle = [0, 0, 30]
+	local turbulence = Noise name:"FixtureNoiseTurbulence" type:2 size:0.25 levels:4.0 thresholdLow:0.3 thresholdHigh:0.7
+	turbulence.coords.coordType = 2  -- explicit map channel
+	turbulence.coords.mapChannel = 2
+	local maps3D = #(
+		Noise name:"FixtureNoiseRegular" type:0 size:2.5 levels:4.0 thresholdLow:0.3 thresholdHigh:0.7,
+		fractal,
+		turbulence,
+		Cellular name:"FixtureCellularCircular" type:0 size:2.5 spread:0.6 cellColor:(color 240 220 120) \
+			divColor1:(color 200 60 40) divColor2:(color 20 30 60),
+		Cellular name:"FixtureCellularChips" type:1 size:2.5 spread:0.4 fractal:true iteration:3.0 \
+			cellColor:(color 240 220 80) divColor1:(color 90 30 120) divColor2:(color 10 10 10))
+	for k = 1 to maps3D.count do fixtureBox maps3D[k].name maps3D[k] ((maps.count + k - 1) * 20)
+	local channel2 = getNodeByName "FixtureNoiseTurbulenceBox"
+	addModifier channel2 (Uvwmap mapChannel:2)
+	convertToPoly channel2
 
 	makeDir @"C:\maxdrop_fixtures" all:true
 	saveMaxFile @"C:\maxdrop_fixtures\procedurals.max" quiet:true
@@ -115,7 +200,8 @@ public static class MaxDropGradientRamp {
 		if classOf mp == Checker and mp.map1 != undefined do join sampled #(mp.map1, mp.map2)
 	)
 	local f = createFile @"C:\maxdrop_fixtures\procedurals.maps.jsonl"
-	for mp in sampled do
+	fn is3D mp = classOf mp == Noise or classOf mp == Cellular
+	for mp in sampled where not (is3D mp) do
 	(
 		local bm = renderMap mp into:(bitmap 16 16 hdr:true) filter:false
 		local cid = (classOf mp).classID
@@ -135,6 +221,7 @@ public static class MaxDropGradientRamp {
 		close bm
 		format "%]}\n" s to:f
 	)
+	for mp in sampled where is3D mp do sample3D f mp (if mp.coords.coordType == 2 then 1.0 else 10.0) 64
 	close f
 	"procedurals: " + (objects.count as string) + " objects, " + (sampled.count as string) + " maps sampled"
 )
