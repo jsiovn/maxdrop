@@ -33,7 +33,7 @@ TABLE = {
     (_MTL, classids.VRAY_MTL_WRAPPER): {0: {0: 1}},
     (_MTL, classids.DOUBLE_SIDED_MTL): {0: {0: 1, 1: 2}},
     (_MTL, classids.SHELLAC_MTL): {0: {0: 1, 1: 2}},
-    (_MTL, ClassId(0x250, 0)): {0: {5: 1, 6: 2, 7: 3}},  # Blend: map1, map2, mask (layered)
+    (_MTL, classids.BLEND_MTL): {0: {5: 1, 6: 2, 7: 3}},  # Blend: map1, map2, mask (layered)
     (_MTL, classids.VRAY_LIGHT_MTL): {0: {2: 1, 5: 2, 9: 3}},  # also corpus scene B's
     (_MTL, classids.VRAY_MTL): {4: {100 + k: 7 + k for k in range(27)}},  # texmap_diffuse ... in the maps block
     (_TEX, classids.BITMAP_TEX): {0: {15: 2}},

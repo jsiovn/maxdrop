@@ -39,6 +39,7 @@ from .checks_failures import (
 )
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_two_sided import check_builder_two_sided
+from .checks_mix_weights import check_builder_mix_weights
 from .fixture import run_fixture
 
 
@@ -88,6 +89,7 @@ def main():
                                  ("builder blend", check_builder_blend), ("builder mono", check_builder_mono),
                                  ("builder added layers", check_builder_added_layers),
                                  ("builder two-sided", check_builder_two_sided),
+                                 ("builder mix weights", check_builder_mix_weights),
                                  ("builder blend modes", check_builder_blend_modes),
                                  ("builder gamma magnitude", check_builder_gamma_magnitude),
                                  ("builder multiply", check_builder_multiply),

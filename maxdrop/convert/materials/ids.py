@@ -35,6 +35,7 @@ WRAPPERS = {
     classids.VRAY_MTL_WRAPPER: (0,),  # baseMtl
     classids.DOUBLE_SIDED_MTL: (0, 1),  # material1 (facing), material2 (back)
     classids.SHELLAC_MTL: (0, 1),  # shellacMtl1 (base), shellacMtl2
+    classids.BLEND_MTL: (5, 6),  # map1, map2: a wrapper only without both set and on (BLEND_ON)
     classids.CORONA_LAYERED_MTL: (1000, 1001),  # baseMtl, layers (table): a wrapper only without a layer on
     classids.CORONA_RAY_SWITCH_MTL: (1603, 1600, 1601, 1602),  # directMtl, giMtl, reflectMtl, refractMtl
     classids.CORONA_SELECT_MTL: (312,),  # materials (table): the one at selected (313, zero-based)
@@ -68,6 +69,13 @@ VRAY_BLEND_COATS_ON = 6
 # 9 mult_by_front_diffuse
 (VRAY_2SIDED_FRONT, VRAY_2SIDED_BACK, VRAY_2SIDED_BACK_ON, VRAY_2SIDED_MAP, VRAY_2SIDED_MAP_ON, VRAY_2SIDED_MULTIPLIER,
  VRAY_2SIDED_TRANSLUCENCY, VRAY_2SIDED_MULT_DIFFUSE) = (0, 1, 3, 4, 5, 6, 7, 9)
+VRAY_2SIDED_FORCE_ONE_SIDED = 8  # force1SidedSubMtls (on as created)
+VRAY_MTL_DOUBLE_SIDED = (3, 13)  # VRayMtl's option_doubleSided: (block, param id), on as created
+# Blend, block 0 (docs/FORMAT.md, the layered oracle): 0 mixAmount (a fraction), 1 lower, 2 upper, 3 useCurve, 5 map1,
+# 6 map2 (materials), 7 mask (a texmap), 8 map1Enabled, 9 map2Enabled, 10 maskEnabled
+BLEND_AMOUNT, BLEND_LOWER, BLEND_UPPER, BLEND_CURVE, BLEND_MAP1, BLEND_MAP2, BLEND_MASK, BLEND_MASK_ON = (
+    0, 1, 2, 3, 5, 6, 7, 10)
+BLEND_ON = {5: 8, 6: 9}  # a material's switch (map1Enabled, map2Enabled)
 VRAY_BLEND_COLOR = (0.5, 0.5, 0.5)  # a blend color as created (the oracles: 0.5 grey)
 MAX_LAYERS = 16  # layers mixed over a CoronaLayeredMtl's base (Corona offers 10; a VRayBlendMtl holds 9 coats)
 MAX_LAYER_BSDFS = 64  # Principled BSDFs one material may draw, its layers' layers counted at each use

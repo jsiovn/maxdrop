@@ -131,6 +131,21 @@ class Close:
             self.assertAlmostEqual(ours, theirs, delta=TOLERANCE, msg=what)
 
 
+FAKE_MAP = texmaps.Constant(0.75)  # FakeTexmaps' graph root
+
+
+class FakeTexmaps:
+    """A TexmapConverter stand-in: records each convert(ref, kind, value) and gives a graph of root FAKE_MAP whose
+    issue is "a map line", None for map 9."""
+
+    def __init__(self):
+        self.calls = []
+
+    def convert(self, ref, kind, value=None):
+        self.calls.append((ref, kind, value))
+        return None if ref.index == 9 else texmaps.TextureGraphIR(FAKE_MAP, kind, False, ("a map line",))
+
+
 def _wrapper(index, class_id, params, name="W"):
     return FakeMtl(index, class_id, name, {0: params})
 

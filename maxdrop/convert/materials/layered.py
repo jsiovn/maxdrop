@@ -2,20 +2,21 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The layered materials: CoronaLayeredMtl (a base and its layers), VRayBlendMtl (a base and its coats) and
-VRay2SidedMtl (a front, its translucency and a back)."""
+"""The layered materials: CoronaLayeredMtl (a base and its layers), VRayBlendMtl (a base and its coats),
+VRay2SidedMtl (a front, its translucency and a back) and Blend (material 1 with material 2 mixed over it)."""
 import dataclasses
 
 from ...reader import classids
 from .. import texmaps as _texmaps
-from ..params import finite as _finite, flag as _flag
+from ..params import finite as _finite, flag as _flag, num as _num
 from .ids import (
+    BLEND_AMOUNT, BLEND_CURVE, BLEND_LOWER, BLEND_MAP1, BLEND_MAP2, BLEND_MASK, BLEND_MASK_ON, BLEND_UPPER,
     CORONA_AMOUNTS, CORONA_BASE, CORONA_MASK_AMOUNTS, CORONA_MASKS, CORONA_MASKS_ON, MAX_LAYER_BSDFS, MAX_LAYERS,
-    VRAY_2SIDED_FRONT, VRAY_2SIDED_MAP, VRAY_2SIDED_MAP_ON, VRAY_2SIDED_MULT_DIFFUSE, VRAY_2SIDED_MULTIPLIER,
+    VRAY_2SIDED_FORCE_ONE_SIDED, VRAY_2SIDED_FRONT, VRAY_2SIDED_MAP, VRAY_2SIDED_MULT_DIFFUSE, VRAY_2SIDED_MULTIPLIER,
     VRAY_BLEND_ADDITIVE, VRAY_BLEND_BASE, VRAY_BLEND_COLOR, VRAY_BLEND_COLORS,
-    VRAY_BLEND_MAPS, VRAY_BLEND_MULTIPLIERS,
+    VRAY_BLEND_MAPS, VRAY_BLEND_MULTIPLIERS, VRAY_MTL_DOUBLE_SIDED,
 )
-from .ir import ADD, BACK, Input, Layer, MIX
+from .ir import ADD, BACK, Input, Layer, MapRef, MIX
 from .values import mean
 from .corona import _flag_tab, _num_tab
 
@@ -65,6 +66,39 @@ def _mask_graph(conv, mask, value, out):
     return graph
 
 
+_CLAMP = ((0.0, 0.0), (1.0, 1.0))  # a Remap's points, flat past its ends: the value clamped to 0..1
+
+
+def _weight(conv, w, ref, out, curve=None):
+    """A weight as V-Ray 5.2 renders it (docs/FORMAT.md, "The mix rules ... measured"), drawn for Blender: (the
+    constant, its DATA TextureGraphIR or None). w: the internal value without a map (a swatch's mean as stored, a
+    mix amount; 0..1); ref: the MapRef of the map at its multiplier (amount), None without one. V-Ray takes
+    clamp(lerp(w, map, multiplier), 0, 1), past 100 % too, the map by its own decode (a DATA graph: a swatch as
+    stored, an image by its gamma); curve (lower, upper): the map through Blend's Use Curve (a Smoothstep) first. The
+    scene's rule comes last: with the gamma off the display-referred scene shows the mix decoded, which one Blender
+    weight gives exactly only over black (a coat over a black base, the light from behind), so the weight is decoded
+    there (a Decode of the graph's mean). No graph without a map, at a multiplier of 0, without a TexmapConverter or
+    a usable map; a graph's issues go to out."""
+    const = conv.swatches.channel(w)
+    if ref is None or ref.amount <= 0.0 or conv.texmaps is None:
+        return const, None
+    raw = conv.texmaps.convert(MapRef(ref.index), _texmaps.DATA)
+    if raw is None:
+        return const, None
+    root, f = raw.root, ref.amount
+    if curve is not None:
+        root = _texmaps.Smoothstep(root, *curve)
+    if f < 1.0:
+        root = _texmaps.Mix(_texmaps.Constant(w), root, f)
+    elif f > 1.0:  # (1 - f) w + f map, then clamped
+        root = _texmaps.Remap(_texmaps.Blend(_texmaps.BLEND_ADD, _texmaps.Constant((1.0 - f) * w),
+                                             _texmaps.Multiply(root, _texmaps.Constant(f))), _CLAMP)
+    if not conv.swatches.linear:
+        root = _texmaps.Decode(root, mean=True)
+    out.issues.extend(r for r in raw.issues if r not in out.issues)
+    return const, _texmaps.TextureGraphIR(root, _texmaps.DATA, raw.approximated, raw.issues)
+
+
 def corona_layered_mtl(conv, m, ir):
     """CoronaLayeredMtl with a base and a layer on (block 0, CORONA_*): _layered over every layer that is on and set,
     each a Layer of its amount and its mask where masksOn, at the mask amount (lerp(1, mask, mask amount))."""
@@ -81,14 +115,12 @@ def corona_layered_mtl(conv, m, ir):
 
 def vray_blend_mtl(conv, m, ir):
     """VRayBlendMtl with a base and a coat set and on (block 0, VRAY_BLEND_*): _layered over those coats (blend_coats),
-    each a Layer mixed over what is below (MIX) or, in additive mode, added over it (ADD). Its weight: the blend color
-    taken as a swatch on a mask (the scene's swatch rule on the mean of its channels, each clamped to 0..1: what V-Ray
-    5.2 was measured to render for a constant mask, TexmapConverter._swatch); with a blend map, that weight and the
-    map mixed by the map multiplier (percent) as a slot mixes its swatch and its map, a MASK graph. Without a graph
-    (no TexmapConverter, an unusable map), or a graph whose map's file is not found at build (Layer.fallback), the
-    weight is the blend color's. A colored blend color where it counts is an
-    issue: V-Ray blends per channel (coats numbered from 1, as 3ds Max shows them). The weights are not measured
-    (maxdrop-o53.3.2 calibrates them)."""
+    coat 1 first, each a Layer mixed over what is below (MIX: out (1 - w) + coat w) or, in additive mode, added over
+    it (ADD: out + coat w, not clamped), as V-Ray 5.2 renders them (measured). Its weight w (_weight): the mean of the
+    blend color's channels as stored, each clamped to 0..1, with a blend map lerped to the map by the map multiplier
+    (percent). Without a graph (no TexmapConverter, an unusable map), or a graph whose map's file is not found at
+    build (Layer.fallback), the weight is the blend color's. A colored blend color where it counts is an issue: V-Ray
+    blends per channel, a Mix Shader by one factor (coats numbered from 1, as 3ds Max shows them)."""
     mode = ADD if _finite(m.param(VRAY_BLEND_ADDITIVE, 0)) and m.param(VRAY_BLEND_ADDITIVE, 0) else MIX
     name = m.name or conv._class_name(m)
 
@@ -97,12 +129,11 @@ def vray_blend_mtl(conv, m, ir):
         if not (isinstance(v, tuple) and len(v) >= 3 and all(_finite(c) for c in v[:3])):
             v = VRAY_BLEND_COLOR
         stored = tuple(min(1.0, max(0.0, c)) for c in v[:3])
-        weight = conv.swatches.channel(mean(stored))
         multiplier = max(0.0, _num_tab(m, VRAY_BLEND_MULTIPLIERS, k, 100.0) / 100.0)
         ref = m.param(VRAY_BLEND_MAPS, 0, tab=k)
         mask = conv.to_map(m, ref, "coat %d blend map" % (k + 1), multiplier, ir=out)
-        graph = _mask_graph(conv, mask, weight, out)
-        if (graph is None or multiplier < 1.0) and max(stored) - min(stored) > 0.5 / 255:
+        weight, graph = _weight(conv, mean(stored), mask, out)
+        if (graph is None or multiplier != 1.0) and max(stored) - min(stored) > 0.5 / 255:
             conv.issue(m.index, "%s: coat %d's blend color (%.3f, %.3f, %.3f) drawn as its mean, not per channel"
                        % ((name, k + 1) + stored), out)
         return Layer(layer, 1.0 if graph is not None else weight, mask, graph, mode, weight)
@@ -111,31 +142,48 @@ def vray_blend_mtl(conv, m, ir):
                     "coat object %d")
 
 
-def _translucent(side, weight, ref, graph, other):
+def _translucent(side, weight, ref, graph, other, dark=False):
     """A copy of IR side letting through the share weight of the light arriving on the other side, colored by IR
-    other's base color: translucency the Input of the weight and its map (ref; graph: its DATA graph, None without
-    one), translucency_color other's base color with its graph."""
+    other's base color (black when dark: that light is lost): translucency the Input of the weight and its map (ref;
+    graph: its DATA graph, None without one), translucency_color other's base color with its graph."""
+    color = Input((0.0, 0.0, 0.0)) if dark else other.base_color
     out = dataclasses.replace(side, textures=dict(side.textures), issues=list(side.issues), layers=list(side.layers),
-                              translucency=Input(weight, ref), translucency_color=other.base_color)
-    for key, g in (("translucency", graph), ("translucency_color", other.textures.get("base_color"))):
+                              translucency=Input(weight, ref), translucency_color=color)
+    color_graph = None if dark else other.textures.get("base_color")
+    for key, g in (("translucency", graph), ("translucency_color", color_graph)):
         out.textures.pop(key, None)
         if g is not None:
             out.textures[key] = g
     return out
 
 
+def _double_sided(conv, index):
+    """Whether material object index (peeled) renders both sides of a face: a VRayMtl's option_doubleSided (on as
+    created), a Standard's twoSided; None for another class or no material."""
+    sub = conv.peel(index)[0] if index is not None else None
+    if sub is None:
+        return None
+    if conv.is_class(sub, classids.SC_MATERIAL, classids.VRAY_MTL):
+        return _flag(conv.graph.get(sub), VRAY_MTL_DOUBLE_SIDED[1], VRAY_MTL_DOUBLE_SIDED[0], True)
+    if conv.is_class(sub, classids.SC_MATERIAL, classids.STANDARD_MTL):
+        sub_ir = conv.convert(sub)
+        return sub_ir.two_sided if sub_ir is not None else None
+    return None
+
+
 def vray_2sided_mtl(conv, m, ir):
     """VRay2SidedMtl that lets light through or shows a back material (block 0, VRAY_2SIDED_*; the peel keeps any
     other: MaterialConverter._mixes_layers): its front's IR, named after it, with a translucency t, the share of the
     light arriving on the other side, drawn as a Translucent BSDF in the other side's base color (the back material's
-    where it is shown, else the front's) mixed in by t: V-Ray's documented rule (t of that light, 1 - t of the side's
-    own), not measured (maxdrop-o53.3.2 calibrates it). t: the translucency color taken as a swatch on a mask (the
-    scene's swatch rule on the mean of its channels, each clamped to 0..1: what V-Ray 5.2 was measured to render for a
-    constant mask, TexmapConverter._swatch; a missing one black); with a translucency map on, that weight and the map
-    mixed by the multiplier (percent), a DATA graph, as the bead's scope sets it (a mask's rule, MASK, would decode
-    the map as the color is with the gamma off: which V-Ray follows is not measured, maxdrop-o53.3.2). A colored
-    translucency color where it counts is an issue (V-Ray mixes per channel), and so are Mult by front diffuse, a
-    front's own layers (the translucency is drawn below them) and a front's own translucency (replaced). A back
+    where it is shown, else the front's) mixed in by t: t of that light, 1 - t of the side's own, as V-Ray 5.2
+    renders it seen from the front (measured). t (_weight): the mean of the translucency color's channels as stored,
+    each clamped to 0..1 (a missing one black), with a translucency map lerped to the map by the multiplier
+    (percent), whatever texmap_translucency_on says (V-Ray renders the map all the same). With force1SidedSubMtls off,
+    a double-sided sub-material lets no light through from the other side (measured): its Translucent BSDF black, so
+    the side keeps its 1 - t (a class other than VRayMtl and Standard: a line). A colored translucency color where it
+    counts is an issue (V-Ray mixes per channel), and so are Mult by front diffuse (V-Ray multiplies that light by the
+    front's diffuse), a front's own layers (the translucency is drawn below them) and a front's own translucency
+    (replaced). A back
     material that is set, on and not the front (two_sided_back) is a Layer (BACK) shown on back faces, with the same t
     in the front's base color."""
     name = m.name or conv._class_name(m)
@@ -147,12 +195,9 @@ def vray_2sided_mtl(conv, m, ir):
                               shadow_catcher=False, textures=dict(front.textures), issues=list(front.issues),
                               layers=list(front.layers))
     stored = conv.two_sided_color(m)
-    weight = conv.swatches.channel(mean(stored))
-    ref = conv.map_ref(m, VRAY_2SIDED_MAP, VRAY_2SIDED_MAP_ON, VRAY_2SIDED_MULTIPLIER, 0, ir=out)
-    graph = conv.texmaps.convert(ref, _texmaps.DATA, weight) if ref is not None and conv.texmaps is not None else None
-    if graph is not None:
-        out.issues.extend(r for r in graph.issues if r not in out.issues)
-    if (graph is None or ref.amount < 1.0) and max(stored) - min(stored) > 0.5 / 255:
+    ref = conv.map_ref(m, VRAY_2SIDED_MAP, None, VRAY_2SIDED_MULTIPLIER, 0, ir=out)
+    weight, graph = _weight(conv, mean(stored), ref, out)
+    if (graph is None or ref.amount != 1.0) and max(stored) - min(stored) > 0.5 / 255:
         conv.issue(m.index, "%s: translucency color (%.3f, %.3f, %.3f) drawn as its mean, not per channel"
                    % ((name,) + stored), out)
     through = weight > 0.0 or graph is not None
@@ -175,7 +220,33 @@ def vray_2sided_mtl(conv, m, ir):
         back = None
     if back is not None and back.medium is not None:
         conv.issue(m.index, "%s: back material's medium not converted" % name, out)
-    out = _translucent(out, weight, ref, graph, front if back is None else back)
+    dark = {}  # sub-material -> whether force1SidedSubMtls off loses the light it shades through
+    if through and not _flag(m, VRAY_2SIDED_FORCE_ONE_SIDED, 0, True):
+        for sub in dict.fromkeys((front_index, front_index if back is None else back_index)):
+            dark[sub] = _double_sided(conv, sub)
+            if dark[sub] is None:
+                conv.issue(m.index, "%s: force1SidedSubMtls off over material %d, not a VRayMtl or Standard: its "
+                           "light drawn through as with it on" % (name, sub), out)
+    shading = front_index if back is None else back_index
+    out = _translucent(out, weight, ref, graph, front if back is None else back, bool(dark.get(shading)))
     if back is not None:
-        out.layers.append(Layer(_translucent(back, weight, ref, graph, front), mode=BACK))
+        out.layers.append(Layer(_translucent(back, weight, ref, graph, front, bool(dark.get(front_index))), mode=BACK))
     return out
+
+
+def blend_mtl(conv, m, ir):
+    """Blend with both materials set and on (block 0, BLEND_*; one alone is peeled: MaterialConverter._sub): _layered
+    with material 1 as the base and material 2 a Layer mixed over it (MIX: material 1 (1 - w) + material 2 w), as
+    V-Ray 5.2 renders 3ds Max's Blend (measured). w (_weight): the mask's value (the mean of its channels) when a mask
+    is set and on, through Use Curve's Smoothstep (lower, upper) when that is on, else the mix amount (a fraction,
+    which Use Curve leaves alone); a mask whose file is not found at build draws the mix amount (Layer.fallback)."""
+    amount = min(1.0, max(0.0, _num(m, BLEND_AMOUNT, 0, 0.0)))
+    curve = (_num(m, BLEND_LOWER, 0, 0.25), _num(m, BLEND_UPPER, 0, 0.75)) if _flag(m, BLEND_CURVE, 0, False) else None
+
+    def weigh(_k, layer, out):
+        mask = conv.to_map(m, m.param(BLEND_MASK, 0), "mask", 1.0, ir=out) if _flag(m, BLEND_MASK_ON, 0, True) else None
+        weight, graph = _weight(conv, amount, mask, out, curve)
+        return Layer(layer, 1.0 if graph is not None else weight, mask, graph, MIX, weight)
+
+    return _layered(conv, m, ir, m.param(BLEND_MAP1, 0).index, [(1, m.param(BLEND_MAP2, 0).index)], weigh,
+                    "material", "material object %d")

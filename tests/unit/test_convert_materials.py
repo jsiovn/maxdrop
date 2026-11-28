@@ -469,13 +469,13 @@ class OtherRules(unittest.TestCase, Close):
         self.assertIs(conv.convert(0), ir)
 
     def test_unknown_class_is_named_by_its_class_directory(self):
-        """A grey material and its count take the class-directory name of the object's class (Blend, ClassID
-        (0x250, 0), has no rule yet); a name of 500 characters or with a line break is cut and cleaned."""
-        for name, want in (("Blend", "Blend"), ("Bl\nend", "Bl end"),
+        """A grey material and its count take the class-directory name of the object's class (ClassID (0x7A11, 0),
+        no rule); a name of 500 characters or with a line break is cut and cleaned."""
+        for name, want in (("Plug", "Plug"), ("Pl\nug", "Pl ug"),
                            ("z" * 500, "z" * (mat.MAX_CLASS_NAME - 3) + "..."),
-                           ("", "ClassID(0x00000250, 0x00000000)")):
+                           ("", "ClassID(0x00007A11, 0x00000000)")):
             with self.subTest(name=name[:8]):
-                conv = mat.MaterialConverter(_NamedGraph({0: name}, FakeMtl(0, (0x250, 0), "Mix")))
+                conv = mat.MaterialConverter(_NamedGraph({0: name}, FakeMtl(0, (0x7A11, 0), "Mix")))
                 ir = conv.convert(0)
                 self.assertTrue(ir.unknown)
                 self.assertEqual((ir.source, dict(conv.stats.unknown)), (want, {want: 1}))

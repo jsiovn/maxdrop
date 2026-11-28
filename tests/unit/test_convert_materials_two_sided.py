@@ -18,25 +18,12 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.convert_materials_support import (  # noqa: E402 (after the loader)
-    _fixture, _map, _multi, _vray, _wrapper, classids, Close, colors, FakeGraph, mat, Ref, texmaps,
+    _fixture, _map, _multi, _vray, _wrapper, classids, Close, colors, FAKE_MAP, FakeGraph, FakeTexmaps, mat, Ref,
+    texmaps,
 )
 
 TWO = classids.VRAY_2SIDED_MTL
 RED, GREEN = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
-
-
-class FakeTexmaps:
-    """A TexmapConverter stand-in: records each convert(ref, kind, value) and gives a graph, None for map 9."""
-
-    class Graph:
-        issues = ("a map line",)
-
-    def __init__(self):
-        self.calls = []
-
-    def convert(self, ref, kind, value=None):
-        self.calls.append((ref, kind, value))
-        return None if ref.index == 9 else self.Graph()
 
 
 def _two(params, *subs, texmaps_=None, swatches=colors.GAMMA_ON):
@@ -52,7 +39,8 @@ def _front_back():
 class TwoSidedFixture(unittest.TestCase, Close):
     def test_fixture_translucency(self):
         """vray_wrappers' FixtureTwoSided: translucency 64 96 128, its back material off, gamma off: the weight is the
-        mean decoded by the sRGB curve (about 0.117), not the raw mean 0.376; no layer; the front's color."""
+        mean decoded by the sRGB curve (about 0.117), not the raw mean 0.376; no layer; force1SidedSubMtls off over
+        a double-sided VRayMtl front: V-Ray lets none of the light behind through (measured), a black color."""
         cf, graph, by_name = _fixture("vray_wrappers")
         with cf:
             conv = mat.MaterialConverter(graph)
@@ -66,7 +54,7 @@ class TwoSidedFixture(unittest.TestCase, Close):
         self.assertLess(ir.translucency.value, 0.2, "not the raw mean 0.376")
         self.assertIsNone(ir.translucency.map)
         self.assertEqual(ir.layers, [])
-        self.assertEqual(ir.translucency_color, front.base_color, "no back shown: the front's own color")
+        self.assertEqual(ir.translucency_color, mat.Input((0.0, 0.0, 0.0)), "force1SidedSubMtls off")
         self.close(ir.base_color.value, front.base_color.value)
         self.close(front.translucency.value, 0.0, "the front's own IR is left alone")
         self.assertEqual(ir.issues, ["FixtureTwoSided: translucency color (0.251, 0.376, 0.502) drawn as its mean, "
@@ -77,7 +65,7 @@ class TwoSidedSynthetic(unittest.TestCase, Close):
     def test_black_without_a_back_stays_a_wrapper(self):
         for params in ({0: Ref(1)}, {0: Ref(1), 7: (0.0, 0.0, 0.0)}, {0: Ref(1), 1: Ref(2), 3: 0, 7: (0.0,) * 3},
                        {0: Ref(1), 7: "bad"}, {0: Ref(1), 1: Ref(1), 3: 1}, {0: Ref(1), 4: Ref(5), 6: 0.0},
-                       {0: Ref(1), 4: Ref(5), 5: 0}):
+                       {0: Ref(1), 7: (0.0,) * 3, 4: Ref(5), 6: 0.0}):
             with self.subTest(params):
                 conv, ir = _two(params, *_front_back(), _map(5))
                 self.assertEqual(conv.peel(0), (1, None))
@@ -118,15 +106,17 @@ class TwoSidedSynthetic(unittest.TestCase, Close):
         self.assertEqual(ir.layers, [])
 
     def test_map_hand_off(self):
-        """A translucency map: the TexmapConverter gets a DATA MapRef at the multiplier with the weight as its value;
-        the graph is the translucency's on both sides, its issues the IR's. No graph back: the weight alone."""
+        """A translucency map: the TexmapConverter gets the map alone (a DATA MapRef at full), lerped from the color's
+        mean by the multiplier (docs/FORMAT.md, measured); the graph is the translucency's on both sides, its issues
+        the IR's. No graph back: the weight alone."""
         fake = FakeTexmaps()
         conv, ir = _two({0: Ref(1), 1: Ref(2), 3: 1, 7: (0.2, 0.4, 0.6), 4: Ref(5), 6: 40.0}, *_front_back(),
                         _map(5), texmaps_=fake)
-        self.assertEqual([(r.index, r.amount, kind) for r, kind, _v in fake.calls], [(5, 0.4, texmaps.DATA)])
-        self.close(fake.calls[0][2], 0.4, "the weight, the slot's own value")
+        self.assertEqual([(r, kind) for r, kind, _v in fake.calls], [(mat.MapRef(5), texmaps.DATA)])
         self.assertEqual(ir.translucency.map, mat.MapRef(5, 0.4))
-        self.assertIsInstance(ir.textures["translucency"], FakeTexmaps.Graph)
+        root = ir.textures["translucency"].root
+        self.assertEqual((type(root), root.b), (texmaps.Mix, FAKE_MAP))
+        self.close((root.a.value, root.factor), (0.4, 0.4), "lerp(the color's mean, the map, the multiplier)")
         self.assertIs(ir.layers[0].ir.textures["translucency"], ir.textures["translucency"])
         self.assertIn("a map line", ir.issues)
         self.assertIn("Two: translucency color (0.200, 0.400, 0.600) drawn as its mean, not per channel", ir.issues,
@@ -138,11 +128,43 @@ class TwoSidedSynthetic(unittest.TestCase, Close):
         self.close(ir.translucency.value, 0.3)
 
     def test_map_alone_leaves_the_peel(self):
-        conv, ir = _two({0: Ref(1), 7: (0.0, 0.0, 0.0), 4: Ref(5), 5: 1, 6: 100.0}, *_front_back(), _map(5),
-                        texmaps_=FakeTexmaps())
-        self.assertEqual(conv.peel(0), (0, None))
-        self.assertIn("translucency", ir.textures)
-        self.close(ir.translucency.value, 0.0)
+        """A translucency map alone lets light through, also with texmap_translucency_on off: V-Ray 5.2 renders the
+        map all the same (measured)."""
+        for on in (1, 0):
+            with self.subTest(on=on):
+                conv, ir = _two({0: Ref(1), 7: (0.0, 0.0, 0.0), 4: Ref(5), 5: on, 6: 100.0}, *_front_back(), _map(5),
+                                texmaps_=FakeTexmaps())
+                self.assertEqual(conv.peel(0), (0, None))
+                self.assertEqual(ir.textures["translucency"].root, FAKE_MAP)
+                self.close(ir.translucency.value, 0.0)
+
+    def test_gamma_off_decodes_the_lerp(self):
+        conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 4: Ref(5), 6: 70.0}, *_front_back(), _map(5),
+                        texmaps_=FakeTexmaps(), swatches=colors.GAMMA_OFF)
+        self.assertEqual(ir.textures["translucency"].root,
+                         texmaps.Decode(texmaps.Mix(texmaps.Constant(0.5), FAKE_MAP, 0.7), mean=True))
+        self.close(ir.translucency.value, colors.srgb_to_linear(0.5))
+
+    def test_force_one_sided_off(self):
+        """force1SidedSubMtls off: a double-sided sub-material (VRayMtl's option_doubleSided, on as created; a
+        Standard's twoSided) lets no light through from the other side: the Translucent BSDF black, the side keeps
+        1 - t (measured); a single-sided VRayMtl passes it; another class: a line."""
+        conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 8: 0}, *_front_back())
+        self.close(ir.translucency.value, 0.5)
+        self.close(ir.translucency_color.value, (0.0, 0.0, 0.0))
+        self.assertNotIn("translucency_color", ir.textures)
+        one_sided = _vray(1, "Front", b1={1: RED}, b3={13: 0})
+        conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 8: 0}, one_sided)
+        self.close(ir.translucency_color.value, RED)
+        conv, ir = _two({0: Ref(1), 1: Ref(2), 3: 1, 7: (0.5, 0.5, 0.5), 8: 0}, one_sided, _vray(2, "Back", b1={1: GREEN}))
+        self.close(ir.translucency_color.value, (0.0, 0.0, 0.0), "the back shades the light through: double-sided")
+        self.close(ir.layers[0].ir.translucency_color.value, RED, "the single-sided front passes it to the back")
+        conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5)}, *_front_back())
+        self.close(ir.translucency_color.value, RED, "on (as created): the light through")
+        other = _wrapper(1, classids.VRAY_LIGHT_MTL, {}, "Glow")
+        conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 8: 0}, other)
+        self.assertIn("Two: force1SidedSubMtls off over material 1, not a VRayMtl or Standard: its light drawn "
+                      "through as with it on", ir.issues)
 
     def test_colored_textures(self):
         """The other side's base color graph is the translucency color's."""

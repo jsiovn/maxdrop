@@ -135,6 +135,7 @@ VRAY_OVERRIDE_MTL = ClassId(0x15D20E6B, 0x54E217EB)
 VRAY_MTL_WRAPPER = ClassId(0x409517DF, 0x3A5F44B6)
 DOUBLE_SIDED_MTL = ClassId(0x00000210, 0)  # MAXScript's DoubleSided
 SHELLAC_MTL = ClassId(0x46EE536A, 0)
+BLEND_MTL = ClassId(0x00000250, 0)  # MAXScript's Blend material
 BITMAP_TEX = ClassId(0x00000240, 0)
 VRAY_NORMAL_MAP = ClassId(0x71FA6E51, 0x72057C2F)
 VRAY_BITMAP = ClassId(0x6769144B, 0x02C1017D)  # MAXScript's VRayHDRI (before V-Ray 5) is the same class
@@ -284,6 +285,7 @@ CLASSES = {
     (SC_MATERIAL, VRAY_MTL_WRAPPER): "VRayMtlWrapper",
     (SC_MATERIAL, DOUBLE_SIDED_MTL): "Double Sided",
     (SC_MATERIAL, SHELLAC_MTL): "Shellac",
+    (SC_MATERIAL, BLEND_MTL): "Blend",
     (SC_TEXMAP, BITMAP_TEX): "Bitmap",
     (SC_TEXMAP, VRAY_NORMAL_MAP): "VRayNormalMap",
     (SC_TEXMAP, VRAY_BITMAP): "VRayBitmap",

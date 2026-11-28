@@ -204,6 +204,8 @@ from .ids import (
     VRAY_BLEND_BASE, VRAY_BLEND_COATS, VRAY_BLEND_COLORS, VRAY_BLEND_MAPS, VRAY_BLEND_MULTIPLIERS, VRAY_BLEND_ADDITIVE,
     VRAY_BLEND_COATS_ON, VRAY_BLEND_COLOR, VRAY_2SIDED_FRONT, VRAY_2SIDED_BACK, VRAY_2SIDED_BACK_ON, VRAY_2SIDED_MAP,
     VRAY_2SIDED_MAP_ON, VRAY_2SIDED_MULTIPLIER, VRAY_2SIDED_TRANSLUCENCY, VRAY_2SIDED_MULT_DIFFUSE,
+    VRAY_2SIDED_FORCE_ONE_SIDED, VRAY_MTL_DOUBLE_SIDED, BLEND_AMOUNT, BLEND_LOWER, BLEND_UPPER, BLEND_CURVE, BLEND_MAP1,
+    BLEND_MAP2, BLEND_MASK, BLEND_MASK_ON, BLEND_ON,
 )
 from .ir import MapRef, DiffuseLevel, Input, Medium, MaterialIR, Layer, ConvertStats, MIX, ADD, BACK
 from .values import (
@@ -224,6 +226,6 @@ from .corona import (
     HAIR_PRINCIPLED_SPECULAR, HAIR_UNREAD, hair_color, corona_hair_mtl, corona_shadow_catcher_mtl, corona_medium,
     _corona_volume, _medium_issues, corona_volume_mtl, CORONA_GREY, corona_named_grey,
 )
-from .layered import corona_layered_mtl, vray_blend_mtl, vray_2sided_mtl
+from .layered import corona_layered_mtl, vray_blend_mtl, vray_2sided_mtl, blend_mtl
 from .rules import RULES
 from .slots import MeshSlots, shadow_catcher_users, Slots, node_materials, _group, _mixed, assign
