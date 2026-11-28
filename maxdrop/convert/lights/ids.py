@@ -184,7 +184,7 @@ IES_FILE = "its IES file %s is approximated by a spot of 170 degrees"
 WEB_PROFILE = ("its photometric web %s shines through an IES Texture on a point light in Cycles (EEVEE draws a "
                "plain point light of its flux)")
 IES_PROFILE = ("its IES file %s shines through an IES Texture on a point light in Cycles (EEVEE draws a plain point "
-               "light of its flux)")
+               "light of its flux); the VRayIES's own rotation is not read")
 UPWARD = "; the file sends %s%% of its light upward, which the point light keeps"
 IES_ZERO = "power 0: it gives no light, in V-Ray too: 0 W"
 IES_RATED = ("its power is taken as its flux: V-Ray scales the IES file's candelas by the power over the file's "

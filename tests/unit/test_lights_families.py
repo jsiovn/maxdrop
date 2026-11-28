@@ -357,12 +357,13 @@ def asymmetric(theta, phi):
 # docs/FORMAT.md, "Photometric web, measured": V-Ray's pixel at the floor points below the light and 0.5 m toward its
 # local +X, -X, +Y and -Y, the web light at 960.46 cd (the file's largest table value), per web rotation X, Y, Z
 FLOOR_POINTS = ((0.0, 0.0), (0.5, 0.0), (-0.5, 0.0), (0.0, 0.5), (0.0, -0.5))
-WEB_ROWS = {(0, 0, 0): (0.2666, 0.2648, 0.0517, 0.1229, 0.3050), (30, 0, 0): (0.1580, 0.1685, 0.0259, 0.0487, 0.1841),
-            (-30, 0, 0): (0.4389, 0.4441, 0.0870, 0.2065, 0.2875), (90, 0, 0): (0.0002, 0.0002, 0.0, 0.0, 0.0362),
-            (0, 30, 0): (0.3717, 0.1992, 0.2047, 0.1685, 0.4442), (0, 0, 60): (0.2665, 0.3920, 0.0765, 0.2061, 0.0830),
-            (0, 0, 90): (0.2665, 0.3049, 0.1227, 0.2650, 0.0517), (45, 45, 0): (0.1428, 0.0305, 0.1105, 0.0281, 0.1694),
-            (30, 0, 60): (0.2827, 0.3228, 0.1197, 0.1349, 0.1965), (0, 30, 60): (0.5766, 0.4247, 0.2150, 0.3229, 0.2319),
-            (30, 45, 60): (0.4528, 0.1791, 0.2581, 0.1301, 0.4612)}
+WEB_ROWS = {
+    (0, 0, 0): (0.2666, 0.2648, 0.0517, 0.1229, 0.3050), (30, 0, 0): (0.1580, 0.1685, 0.0259, 0.0487, 0.1841),
+    (-30, 0, 0): (0.4389, 0.4441, 0.0870, 0.2065, 0.2875), (90, 0, 0): (0.0002, 0.0002, 0.0, 0.0, 0.0362),
+    (0, 30, 0): (0.3717, 0.1992, 0.2047, 0.1685, 0.4442), (0, 0, 60): (0.2665, 0.3920, 0.0765, 0.2061, 0.0830),
+    (0, 0, 90): (0.2665, 0.3049, 0.1227, 0.2650, 0.0517), (45, 45, 0): (0.1428, 0.0305, 0.1105, 0.0281, 0.1694),
+    (30, 0, 60): (0.2827, 0.3228, 0.1197, 0.1349, 0.1965), (0, 30, 60): (0.5766, 0.4247, 0.2150, 0.3229, 0.2319),
+    (30, 45, 60): (0.4528, 0.1791, 0.2581, 0.1301, 0.4612)}
 VRAYIES_ROW = (0.2666, 0.2649, 0.0517, 0.3053, 0.1228)  # the VRayIES of the same file at 1000 lm (= rated)
 
 
@@ -381,6 +382,7 @@ class WebLookup(unittest.TestCase):
         ld, _issues = describe(photometric(distribution=L.WEB, file="lamp.ies", rotation=(10.0, 20.0, 30.0),
                                            ies_name="lamp.ies", photometry=ies_mod.parse(ies_bytes()),
                                            photometry_issue=None))
+        # the rule restated with the test's own turns (test_the_rows_v_ray_rendered pins it against V-Ray's pixels)
         want = _turn(2, -90)  # R_z(-90) . R_z(-c) . R_y(-b) . R_x(a): Blender's phi 0 is the web's 90 degrees on
         for m in (_turn(2, -30), _turn(1, -20), _turn(0, 10)):
             want = [[sum(want[r][k] * m[k][q] for k in range(3)) for q in range(3)] for r in range(3)]
@@ -541,6 +543,7 @@ class SunAndIes(unittest.TestCase):
         sends light upward; a file without light 0 W; one of ballast factor 0 (dark in Cycles, not in V-Ray) the
         wide spot."""
         doubled = ies_bytes(candela=40).replace(b"\n1 500 1 3", b"\n1 500 2 3")  # candela multiplier 2
+        self.assertEqual(ies_mod.parse(doubled).multiplier, 2.0)
         for data, factor, ballast in ((downlight_bytes(), 1.0, 1.0), (downlight_bytes(ballast_lamp=0.5), 0.5, 1.0),
                                       (ies_bytes(candela=40), 1.0, 1.0), (ies_bytes(candela=40, ballast=0.5), 1.0, 0.5),
                                       (doubled, 1.0, 1.0)):

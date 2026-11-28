@@ -1743,8 +1743,8 @@ web rotation render the same way. θ 30.2°, φ 357.4° (the −X point of the l
 point) and +4.7 % at θ 3.4° (the −X point of Y 30), on 5.2 +0.1 % and −0.7 %; φ 20°, 40°, 55° and 340° within 0.12 %
 on both. So Blender reads a file of planes 0 to 360° less closely between its last two planes (345° to 360° here),
 and 4.x also on its first; elsewhere 5.2 renders V-Ray's pixel within 0.43 %. 4.5 renders what 4.2 does. Not
-measured: the dimmer of a web light, type A and B files, a VRayIES's own rotation (`rotation_X`, `_Y`, `_Z`: not
-read).
+measured: the dimmer of a web light, type A and B files. A VRayIES's own rotation (`rotation_X`, `_Y`, `_Z`; V-Ray's
+X and Z measured above, Y not) is not read: its parameter ids are not known yet (a line in the report).
 
 ## Cameras
 
