@@ -6,7 +6,7 @@
 import collections
 import dataclasses
 
-from .ids import EXPLICIT, NORMAL_BLEND, OBJECT_XYZ, PERPENDICULAR, REGULAR, REWIRE_NONE, SRGB
+from .ids import CIRCULAR, EXPLICIT, NORMAL_BLEND, OBJECT_XYZ, PERPENDICULAR, REGULAR, REWIRE_NONE, SRGB
 
 
 @dataclasses.dataclass(frozen=True)
@@ -171,8 +171,8 @@ class Checker:
 
 @dataclasses.dataclass(frozen=True)
 class Coordinates:
-    """How a 3D map (an XYZGen part) is laid in space: source (OBJECT_XYZ, the one drawn), map channel, offset (meters),
-    tiling and angle (X, Y, Z in radians)."""
+    """How a 3D map (an XYZGen part) is laid in space: source (OBJECT_XYZ, WORLD_XYZ or EXPLICIT, a map channel), map
+    channel, offset (meters; UV units on a map channel), tiling and angle (X, Y, Z in radians)."""
     source: int = OBJECT_XYZ
     channel: int = 1
     offset: tuple = (0.0, 0.0, 0.0)
@@ -182,7 +182,8 @@ class Coordinates:
 
 @dataclasses.dataclass(frozen=True)
 class Noise:
-    """A Noise map's pattern, a float 0..1: Blender's Noise Texture on its Coordinates at its size (meters), phase,
+    """A Noise map's pattern, a float 0..1: Blender's Noise Texture on its Coordinates at its size (meters; UV units on
+    a map channel), phase,
     levels, kind (REGULAR, FRACTAL, TURBULENCE) and thresholds low < high (noise_placement, noise_detail). A leaf: the
     Mix above it holds the two sides."""
     coords: Coordinates = Coordinates()
@@ -192,6 +193,18 @@ class Noise:
     low: float = 0.0
     high: float = 1.0
     kind: str = REGULAR
+
+
+@dataclasses.dataclass(frozen=True)
+class Cellular:
+    """A Cellular map's pattern u, a float: Blender's Voronoi Texture on its Coordinates at its size (meters; UV units
+    on a map channel), circular (F1 / spread) or chips (1 - the distance to the edge / spread), with detail octaves
+    past the first (fractal) (cellular_placement, cellular_ramp). A leaf: two Remaps of it mix the three sides."""
+    coords: Coordinates = Coordinates()
+    size: float = 0.127
+    spread: float = 0.5
+    kind: str = CIRCULAR
+    detail: float = 0.0
 
 
 @dataclasses.dataclass(frozen=True)

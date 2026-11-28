@@ -48,6 +48,7 @@ COLOR_CORRECTION = classids.COLOR_CORRECTION
 COMPOSITE = classids.COMPOSITE
 CHECKER = classids.CHECKER
 NOISE = classids.NOISE
+CELLULAR = classids.CELLULAR
 NORMAL_BUMP = classids.NORMAL_BUMP
 CORONA_NORMAL = classids.CORONA_NORMAL
 IMAGES = (classids.BITMAP_TEX, classids.CORONA_BITMAP, classids.VRAY_BITMAP)  # map classes that are an image file
@@ -159,6 +160,13 @@ CK_SOFTEN, CK_COLOR1, CK_COLOR2, CK_MAP1, CK_MAP2, CK_ON1, CK_ON2 = range(7)
  NZ_TYPE) = range(12)
 REGULAR, FRACTAL, TURBULENCE = "regular", "fractal", "turbulence"  # Noise kinds
 NOISE_TYPES = {0: REGULAR, 1: FRACTAL, 2: TURBULENCE}
+# Cellular, block 0 (the procedurals oracle): 0 cellColor, 1 / 2 divColor1 / 2, 3 cellMap, 4 / 5 divMap1 / 2, 6 to 8
+# their switches, 9 variation, 10 size, 11 spread, 12 to 14 low, mid and high thresholds, 15 type (0 circular,
+# 1 chips), 16 fractal, 17 iteration, 18 roughness (19 smooth, bump smoothing, and 20 adaptive are not read)
+(CL_CELL_COLOR, CL_DIV_COLOR1, CL_DIV_COLOR2, CL_CELL_MAP, CL_DIV_MAP1, CL_DIV_MAP2, CL_ON1, CL_ON2, CL_ON3,
+ CL_VARIATION, CL_SIZE, CL_SPREAD, CL_LOW, CL_MID, CL_HIGH, CL_TYPE, CL_FRACTAL, CL_ITERATION, CL_ROUGHNESS) = range(19)
+CIRCULAR, CHIPS = "circular", "chips"  # Cellular kinds
+CELL_TYPES = {0: CIRCULAR, 1: CHIPS}
 # Composite blend modes (blendMode, per layer); measured with renderMap: result = lerp(below, blend(below, layer),
 # opacity x mask). 7 linear burn, 15 soft light (Photoshop's), 17 pin light and 18 hard mix are not drawn: peeled
 (NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN, SCREEN,
@@ -184,5 +192,5 @@ XYZ_SOURCES = reader_materials.XYZ_SOURCES  # stored coordinate source -> EXPLIC
 
 # the maps computed on the values the renderer holds in a gamma-off scene: at a color root in STORED under a Decode
 # (_convert_node), and those not a wrapper of their own (_wrapper_input) in a mask the mean of it decoded
-MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE)
+MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR)
 DISPLAY_MIXES = MASK_MIXES + (COLOR_CORRECTION, OUTPUT, RGB_TINT)
