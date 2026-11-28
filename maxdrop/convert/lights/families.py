@@ -78,11 +78,12 @@ def _profile(v, rotation=None):
     not above 0 (Cycles multiplies the candelas by it, V-Ray does not: the light would be dark or negative), nor for
     a web's file whose ballast factor is not (the same: V-Ray's web light leaves it out, measured)."""
     photometry = v.get("photometry")
-    if photometry is None or not photometry.ballast_lamp > 0 or (rotation is not None and
-                                                                 not photometry.ballast > 0):
+    if photometry is None or not photometry.ballast_lamp > 0:
         return None
     if rotation is None:
         return Profile(v.get("ies_name"), photometry, (0.0, 0.0, 0.0), IES_LOOKUP)
+    if not photometry.ballast > 0:
+        return None
     return Profile(v.get("ies_name"), photometry, tuple(rotation), web_lookup(rotation))
 
 
