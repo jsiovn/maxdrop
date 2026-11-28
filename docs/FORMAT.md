@@ -3136,8 +3136,9 @@ millimeters).
 | Noise `(0x234, 0)` | 0 coords (an XYZGen, below), 1 block 0, 2 map1, 3 map2, 4 output | 0 / 1 color1 / color2, 2 / 3 map1 / map2, 4 / 5 their switches, 6 size, 7 phase, 8 levels, 9 / 10 thresholdLow / thresholdHigh, 11 type (0 regular, 1 fractal, 2 turbulence), 12 coords, 13 output (`0x0013`: {2: 2, 3: 3, 13: 4}) |
 | Cellular `(0xC90017A5, 0x111940BB)` | 0 block 0, 1 coords (an XYZGen), 2 output, 3 cellMap, 4 divMap1, 5 divMap2 | 0 cellColor, 1 / 2 divColor1 / divColor2, 3 cellMap, 4 / 5 divMap1 / divMap2, 6-8 their switches, 9 variation, 10 size, 11 spread, 12-14 lowThresh, midThresh, highThresh, 15 type (0 circular, 1 chips), 16 fractal, 17 iteration, 18 roughness, 19 smooth, 20 adaptive, 21 coords, 22 output (`0x0013`: {3: 3, 4: 4, 5: 5, 21: 1, 22: 2}) |
 
-Cellular's ClassID is the class `maxdrop/reader/owner_slots.py` calls `LAYERED_TEXMAP`, measured on corpus scene B
-only: procedurals' `0x0013` is the same table. `maxdrop/reader/classids.py` names it `CELLULAR` (maxdrop-o53.3.3).
+Cellular's owner slots were first measured on corpus scene B only: procedurals' `0x0013` is the same table.
+`maxdrop/reader/classids.py` names the class `CELLULAR` (maxdrop-o53.3.3), and `maxdrop/reader/owner_slots.py` keys
+its table on that name (maxdrop-o53.3.11).
 
 The XYZGen of a 3D map (Noise, Cellular, Dent) is class `(0x100, 0)` of superclass XYZGen `0x0C30` (named
 "Placement", like a UVGen). Its leaves, each a `u32` (`tools/maxdiff.py` on one-change saves of a Noise, the base

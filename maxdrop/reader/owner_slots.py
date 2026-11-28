@@ -19,9 +19,6 @@ within its superclass). No bpy.
 from . import classids
 from .classdir import ClassId
 
-# A class no fixture has (reader/classids.py takes a class only with a fixture): measured by the M2 gate.
-LAYERED_TEXMAP = ClassId(0xC90017A5, 0x111940BB)  # a composite-like map from a plug-in; name not needed
-
 _MTL, _TEX = classids.SC_MATERIAL, classids.SC_TEXMAP
 
 TABLE = {
@@ -51,11 +48,12 @@ TABLE = {
     (_TEX, classids.FALLOFF): {0: {2: 4, 6: 5}},
     (_TEX, ClassId(0x200, 0)): {0: {3: 2, 4: 3}},  # Checker: map1, map2 (procedurals)
     (_TEX, ClassId(0x270, 0)): {0: {3: 2, 4: 3, 5: 4, 20: 5}},  # Gradient: map1-3, output (procedurals)
+    # Cellular: cellMap, divMap1, divMap2, coords, output (procedurals; also corpus scene B's)
+    (_TEX, classids.CELLULAR): {0: {21: 1, 22: 2, 3: 3, 4: 4, 5: 5}},
     # no fixture 0x0013: measured by the M2 gate on corpus scene B's tables
     # Composite: texmap_rules' (Max 2020) keeps its maps as block references (pids 9, 10) and has no 0x0013; pids 0
     # and 2 are the older parameters scene B's 0x0013 lists, both at slot 1 there
     (_TEX, classids.COMPOSITE): {0: {0: 1, 2: 1}},
-    (_TEX, LAYERED_TEXMAP): {0: {21: 1, 22: 2, 3: 3, 4: 4, 5: 5}},
 }
 
 _NONE = {}
