@@ -4,13 +4,13 @@
 
 """The rules of the 3D maps an XYZGen part places (Noise; Cellular in maps_cellular): their Coordinates, a float
 pattern leaf drawn with Blender's own texture, as the mask of a Mix of the map's sides; and the numbers the builder
-copies onto its nodes (xyz_placement, noise_placement, noise_detail), so that the plain tests pin them."""
+copies onto its nodes (xyz_placement, noise_placement, noise_range, noise_detail), so that the plain tests pin them."""
 from ...reader import classids
 from ...reader import materials as reader_materials
 from .ids import (
     BUMP, EXPLICIT, NOISE_TYPES, NORMAL, NZ_COLOR1, NZ_COLOR2, NZ_HIGH, NZ_LEVELS, NZ_LOW, NZ_MAP1, NZ_MAP2, NZ_ON1,
-    NZ_ON2, NZ_PHASE, NZ_SIZE, NZ_TYPE, OBJECT_XYZ, REGULAR, VERTEX_COLOR, XYZ_ANGLE, XYZ_OFFSET, XYZ_SOURCES,
-    XYZ_TILING,
+    NZ_ON2, NZ_PHASE, NZ_SIZE, NZ_TYPE, OBJECT_XYZ, REGULAR, TURBULENCE, VERTEX_COLOR, XYZ_ANGLE, XYZ_OFFSET,
+    XYZ_SOURCES, XYZ_TILING,
 )
 from .ir import Coordinates, Mix, Noise
 from .maps import _other_side, _own_output, _own_part, _sides, WHITE
@@ -18,10 +18,13 @@ from .maps_pattern import _rotation, BLACK
 from .values import _num, _vec
 
 
-# Not measured (maxdrop-o53.3.10 fits them): 3ds Max's noise lattice per size against the Noise Texture's per unit
-# of its vector (NOISE_SCALE), a level as one octave (Detail = levels - 1), turbulence as the folded fBm and the
-# thresholds as a clamped ramp.
-NOISE_SCALE = 1.0
+# Measured (maxdrop-o53.3.10: Cycles bakes against procedurals' renderMap statistics, docs/FORMAT.md): 3ds Max's
+# noise per size is Blender's unnormalized fBm S (a level one octave, Detail = levels - 1) at NOISE_SCALE lattice
+# units per size, regular and fractal 0.5 + 0.5 NOISE_GAIN S, turbulence TURBULENCE_GAIN |S| at TURBULENCE_SCALE
+# (effective constants of a levels-4 map-channel fixture: its scale is not the others'), then the thresholds as a
+# clamped ramp. Not measured: other levels and thresholds, a phase (4D), a turbulence on an XYZ source.
+NOISE_SCALE, NOISE_GAIN = 0.85, 0.6
+TURBULENCE_SCALE, TURBULENCE_GAIN = 0.55, 0.85
 DEFAULT_SIZE = 0.635  # meters: 3ds Max's default, 25 inches (635 in a millimeter file); a size not read takes it
 MIN_SIZE = 1e-6  # meters (UV units on a map channel)
 MAX_DETAIL = 15.0  # the Noise Texture's Detail range is 0..15
@@ -41,8 +44,16 @@ def xyz_placement(coords, size, k=1.0):
 
 
 def noise_placement(noise):
-    """xyz_placement of a Noise leaf, at NOISE_SCALE."""
-    return xyz_placement(noise.coords, noise.size, NOISE_SCALE)
+    """xyz_placement of a Noise leaf, at TURBULENCE_SCALE for a turbulence, else NOISE_SCALE."""
+    return xyz_placement(noise.coords, noise.size, TURBULENCE_SCALE if noise.kind == TURBULENCE else NOISE_SCALE)
+
+
+def noise_range(noise):
+    """The From Min / From Max of the builder's Map Range: the values of the Noise Texture's unnormalized fBm S (or
+    |S| for a turbulence) where the thresholds fall, 0.5 + 0.5 NOISE_GAIN S (TURBULENCE_GAIN |S|) at low and high."""
+    if noise.kind == TURBULENCE:
+        return noise.low / TURBULENCE_GAIN, noise.high / TURBULENCE_GAIN
+    return (2.0 * noise.low - 1.0) / NOISE_GAIN, (2.0 * noise.high - 1.0) / NOISE_GAIN
 
 
 def noise_detail(noise):

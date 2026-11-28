@@ -66,8 +66,8 @@ class NoiseRule(Checks):
         self.assertIn(classids.NOISE, tx.DISPLAY_MIXES)
 
     def test_size_25_in_a_centimeter_scene(self):
-        """Size 25 in a centimeter scene is 0.25 m: a Mapping scale of 4 per meter (1 / 0.25), no shift; black and
-        white sides; approximated, counted by class."""
+        """Size 25 in a centimeter scene is 0.25 m: a Mapping scale of 4 NOISE_SCALE per meter (NOISE_SCALE / 0.25),
+        no shift; black and white sides; approximated, counted by class."""
         tex = _conv(_nz(p6=25.0))
         g = tex.convert(mat.MapRef(1), tx.COLOR)
         self.assertIsInstance(g.root, tx.Mix)
@@ -76,7 +76,7 @@ class NoiseRule(Checks):
         self.assertIsInstance(noise, tx.Noise)
         self.close(noise.size, 0.25)
         location, rotation, scale = tx.noise_placement(noise)
-        self.close(scale, (4.0, 4.0, 4.0))
+        self.close(scale, (4.0 * tx.NOISE_SCALE,) * 3)
         self.close(location, (0.0, 0.0, 0.0))
         self.close(rotation, (0.0, 0.0, 0.0))
         self.assertTrue(g.approximated)
@@ -104,6 +104,34 @@ class NoiseRule(Checks):
         self.close(detail(tx.FRACTAL, 0.5), 0.0)
         self.close(detail(tx.FRACTAL, 40.0), 15.0)
 
+    def test_measured_constants(self):
+        """The fit of maxdrop-o53.3.10 (docs/FORMAT.md, "The 3D procedural maps"): regular and fractal at 0.85
+        lattice units per size, 0.5 + 0.6 S / 2 of the unnormalized fBm S; turbulence 0.85 |S| at 0.55."""
+        self.close((tx.NOISE_SCALE, tx.NOISE_GAIN, tx.TURBULENCE_SCALE, tx.TURBULENCE_GAIN), (0.85, 0.6, 0.55, 0.85))
+
+    def test_scale_by_kind(self):
+        """A turbulence takes TURBULENCE_SCALE, regular and fractal NOISE_SCALE: lattice units per size."""
+        for kind, k in ((tx.REGULAR, tx.NOISE_SCALE), (tx.FRACTAL, tx.NOISE_SCALE),
+                        (tx.TURBULENCE, tx.TURBULENCE_SCALE)):
+            with self.subTest(kind):
+                _location, _rotation, scale = tx.noise_placement(tx.Noise(size=0.5, kind=kind))
+                self.close(scale, (2.0 * k,) * 3)
+
+    def test_noise_range(self):
+        """The Map Range's From Min / Max: where 0.5 + 0.5 NOISE_GAIN S (TURBULENCE_GAIN |S|) reaches the low and
+        high thresholds: (2 low - 1) / NOISE_GAIN, (2 high - 1) / NOISE_GAIN; low / TURBULENCE_GAIN, high /
+        TURBULENCE_GAIN. procedurals' 0.3 / 0.7: (-2 / 3, 2 / 3) and (0.3529, 0.8235)."""
+        self.close(tx.noise_range(tx.Noise(low=0.3, high=0.7)), (-2.0 / 3.0, 2.0 / 3.0))
+        self.close(tx.noise_range(tx.Noise(low=0.3, high=0.7, kind=tx.FRACTAL)), (-2.0 / 3.0, 2.0 / 3.0))
+        self.close(tx.noise_range(tx.Noise(low=0.3, high=0.7, kind=tx.TURBULENCE)), (0.3 / 0.85, 0.7 / 0.85))
+        self.close(tx.noise_range(tx.Noise()), (-1.0 / 0.6, 1.0 / 0.6))
+        for kind in (tx.REGULAR, tx.TURBULENCE):
+            with self.subTest(kind):
+                low, high = tx.noise_range(tx.Noise(low=0.2, high=0.9, kind=kind))
+                v = (lambda s: tx.TURBULENCE_GAIN * abs(s)) if kind == tx.TURBULENCE else (
+                    lambda s: 0.5 + 0.5 * tx.NOISE_GAIN * s)
+                self.close((v(low), v(high)), (0.2, 0.9))
+
     def test_coordinates(self):
         """The XYZGen's offset (file units, so in meters), tiling and angle (radians): q = R (tiling * P + offset)
         / size, the order 3ds Max takes (measured with renderMap), which the Mapping node draws as scale tiling / size
@@ -115,7 +143,7 @@ class NoiseRule(Checks):
         self.close(n.coords.offset, (0.1, 0.0, -0.2))
         self.close(n.coords.tiling, (2.0, 1.0, 0.5))
         self.close(n.coords.angle, (0.0, 0.0, math.pi / 2))
-        location, rotation, scale = tx.noise_placement(n)
+        location, rotation, scale = tx.xyz_placement(n.coords, n.size)
         self.close(scale, (4.0, 2.0, 1.0))
         self.close(rotation, (0.0, 0.0, math.pi / 2))
         # offset / size = (0.2, 0, -0.4); turned 90 degrees about Z: (0, 0.2, -0.4)

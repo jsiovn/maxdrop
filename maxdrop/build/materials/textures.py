@@ -286,33 +286,31 @@ class _Textures:
 
     def noise(self, n, depth):
         """A Noise leaf's pattern, a float socket: its source point (coordinates) through a POINT Mapping node
-        (texmaps.noise_placement), a Noise Texture (fBm, normalized, Scale 1, Detail texmaps.noise_detail, Roughness
-        0.5, Lacunarity 2, no distortion; 4D with W the phase when there is one), a turbulence folded (|2 fac - 1|),
-        then a clamped Map Range from the thresholds to 0..1. Every input set: the node's defaults are not 3ds
-        Max's (Scale 5, Detail 2)."""
-        vector = self.placement(self.coordinates(n.coords, depth + 5), tx.noise_placement(n), depth + 4)
-        tex = self.node("ShaderNodeTexNoise", depth + 3)
+        (texmaps.noise_placement), a Noise Texture (fBm, not normalized: its raw sum of octaves, Scale 1, Detail
+        texmaps.noise_detail, Roughness 0.5, Lacunarity 2, no distortion; 4D with W the phase when there is one), a
+        turbulence folded (ABSOLUTE), then a clamped Map Range from texmaps.noise_range (the thresholds, the gain
+        folded in) to 0..1. Every input set: the node's defaults are not 3ds Max's (Scale 5, Detail 2)."""
+        top = depth + (2 if n.kind == tx.TURBULENCE else 1)  # the Noise Texture's column
+        vector = self.placement(self.coordinates(n.coords, top + 2), tx.noise_placement(n), top + 1)
+        tex = self.node("ShaderNodeTexNoise", top)
         tex.noise_dimensions = '4D' if n.phase else '3D'
         tex.noise_type = 'FBM'
-        tex.normalize = True
+        tex.normalize = False
         self.links.new(vector, _in(tex, "Vector"))
         for identifier, value in (("W", n.phase), ("Scale", 1.0), ("Detail", tx.noise_detail(n)), ("Roughness", 0.5),
                                   ("Lacunarity", 2.0), ("Distortion", 0.0)):
             _in(tex, identifier).default_value = value
         value = _out(tex, "Fac")
         if n.kind == tx.TURBULENCE:
-            fold = self.node("ShaderNodeMath", depth + 2)
-            fold.operation = 'MULTIPLY_ADD'  # inputs: value, multiplier, addend
-            self.links.new(value, _in(fold, "Value"))
-            _in(fold, "Value_001").default_value, _in(fold, "Value_002").default_value = 2.0, -1.0
             folded = self.node("ShaderNodeMath", depth + 1)
             folded.operation = 'ABSOLUTE'
-            self.links.new(_out(fold, "Value"), _in(folded, "Value"))
+            self.links.new(value, _in(folded, "Value"))
             value = _out(folded, "Value")
         ramp = self.node("ShaderNodeMapRange", depth)
         ramp.data_type, ramp.interpolation_type, ramp.clamp = 'FLOAT', 'LINEAR', True
         self.links.new(value, _in(ramp, "Value"))
-        for identifier, v in (("From Min", n.low), ("From Max", n.high), ("To Min", 0.0), ("To Max", 1.0)):
+        low, high = tx.noise_range(n)
+        for identifier, v in (("From Min", low), ("From Max", high), ("To Min", 0.0), ("To Max", 1.0)):
             _in(ramp, identifier).default_value = v
         return _out(ramp, "Result")
 
@@ -320,10 +318,13 @@ class _Textures:
         """A Cellular leaf's pattern u, a float socket: its source point through a POINT Mapping node
         (texmaps.cellular_placement), a Voronoi Texture (3D, Euclidean; circular F1, chips the distance to the edge;
         Scale 1, Detail the leaf's, Roughness 0.5, Lacunarity 2, Randomness 1; normalized only with octaves: at Detail
-        0 Normalize divides F1 by sqrt 3, measured), then a Math MULTIPLY_ADD (texmaps.cellular_ramp: d / spread, or
-        1 - d / spread). Every input set: the node's defaults are not ours."""
-        vector = self.placement(self.coordinates(n.coords, depth + 3), tx.cellular_placement(n), depth + 2)
-        tex = self.node("ShaderNodeTexVoronoi", depth + 1)
+        0 Normalize divides F1 by sqrt 3, measured), its distance to the power texmaps.cellular_power (a Math
+        POWER), then a Math MULTIPLY_ADD (texmaps.cellular_ramp). Every input set: the node's defaults are not
+        ours."""
+        power = tx.cellular_power(n)
+        top = depth + (2 if power != 1.0 else 1)  # the Voronoi Texture's column
+        vector = self.placement(self.coordinates(n.coords, top + 2), tx.cellular_placement(n), top + 1)
+        tex = self.node("ShaderNodeTexVoronoi", top)
         tex.voronoi_dimensions = '3D'
         tex.feature = 'DISTANCE_TO_EDGE' if n.kind == tx.CHIPS else 'F1'
         tex.distance = 'EUCLIDEAN'
@@ -332,9 +333,16 @@ class _Textures:
         for identifier, value in (("Scale", 1.0), ("Detail", n.detail), ("Roughness", tx.CELL_ROUGHNESS),
                                   ("Lacunarity", tx.CELL_LACUNARITY), ("Randomness", 1.0)):
             _in(tex, identifier).default_value = value
+        distance = _out(tex, "Distance")
+        if power != 1.0:
+            pw = self.node("ShaderNodeMath", depth + 1)
+            pw.operation = 'POWER'  # inputs: base, exponent
+            self.links.new(distance, _in(pw, "Value"))
+            _in(pw, "Value_001").default_value = power
+            distance = _out(pw, "Value")
         ramp = self.node("ShaderNodeMath", depth)
         ramp.operation = 'MULTIPLY_ADD'  # inputs: value, multiplier, addend
-        self.links.new(_out(tex, "Distance"), _in(ramp, "Value"))
+        self.links.new(distance, _in(ramp, "Value"))
         _in(ramp, "Value_001").default_value, _in(ramp, "Value_002").default_value = tx.cellular_ramp(n)
         return _out(ramp, "Value")
 

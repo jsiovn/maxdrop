@@ -44,7 +44,8 @@ def _mapping_ok(mapping, placed):
 
 
 def _voronoi_chain(socket, cell, label):
-    """Check the nodes from a Cellular leaf's MULTIPLY_ADD at socket back to its source point."""
+    """Check the nodes from a Cellular leaf's MULTIPLY_ADD at socket (over a POWER for circular) back to its source
+    point."""
     from maxdrop.convert import texmaps as tx
     ramp = _from(socket)
     ok = ramp is not None and ramp.bl_idname == "ShaderNodeMath" and ramp.operation == 'MULTIPLY_ADD'
@@ -54,6 +55,14 @@ def _voronoi_chain(socket, cell, label):
     if not ok:
         return
     node, output = _link(_input(ramp, "Value"))
+    power = tx.cellular_power(cell)
+    if power != 1.0:
+        ok = node is not None and node.bl_idname == "ShaderNodeMath" and node.operation == 'POWER'
+        check("builder cellular (%s): the distance to the power texmaps.cellular_power" % label,
+              ok and abs(_input(node, "Value_001").default_value - power) < 1e-6, getattr(node, "bl_idname", None))
+        if not ok:
+            return
+        node, output = _link(_input(node, "Value"))
     ok = node is not None and node.bl_idname == "ShaderNodeTexVoronoi" and output == "Distance"
     check("builder cellular (%s): a Voronoi Texture's distance, %s, Euclidean, its inputs set" % (label, cell.kind),
           ok and node.voronoi_dimensions == '3D' and node.distance == 'EUCLIDEAN'
@@ -156,14 +165,16 @@ def check_builder_cellular():
 
 def check_import_procedurals():
     """procedurals.max imported (millimeters): FixtureNoiseRegular on the object's coordinates, FixtureNoiseFractal
-    on the world position, FixtureNoiseTurbulence on UV map UVChannel_2 (its size in UV units: Mapping scale 4);
+    on the world position, FixtureNoiseTurbulence on UV map UVChannel_2 (its size in UV units: Mapping scale
+    TURBULENCE_SCALE / 0.25), the other two at NOISE_SCALE / 0.0025 m (FixtureNoiseFractal tiled 1.5);
     FixtureCellularCircular an F1 Voronoi, FixtureCellularChips a Distance to Edge one with Detail 2, both at a
-    Mapping scale of 1 / 0.0025 m; FixtureGradientLinear and FixtureGradientRadial each a Color Ramp of their stored
+    Mapping scale of CELL_SCALE / 0.0025 m (maxdrop-o53.3.10); FixtureGradientLinear and FixtureGradientRadial each a Color Ramp of their stored
     colors (color 3, color 2 at color2Pos, color 1) under a Gamma node of 2.2 (the fixture's gamma is off);
     FixtureCheckerSoft a Mix of its stored colors by its soft pattern under a Gamma node (maxdrop-o53.3.9). The map
     without a rule (FixtureDent, a Dent with nothing below): its material's base color its diffuse, unlinked, the
     report's "Map classes without a map below" naming Dent and its "no bitmap below" line."""
     from maxdrop.build.materials import sockets
+    from maxdrop.convert import texmaps as tx
     from maxdrop.convert.colors import srgb_to_linear
     path = os.path.join(ROOT, "tests", "fixtures", "procedurals.max")
     empty_scene()
@@ -174,9 +185,10 @@ def check_import_procedurals():
         def nodes(name, kind):
             m = bpy.data.materials.get(name)
             return [] if m is None or m.node_tree is None else [n for n in m.node_tree.nodes if n.bl_idname == kind]
-        for name, want, scale in (("FixtureNoiseRegular", ("ShaderNodeTexCoord", "Object"), 400.0),
-                                  ("FixtureNoiseFractal", ("ShaderNodeNewGeometry", "Position"), 600.0),
-                                  ("FixtureNoiseTurbulence", ("ShaderNodeUVMap", "UV"), 4.0)):
+        for name, want, scale in (("FixtureNoiseRegular", ("ShaderNodeTexCoord", "Object"), 400.0 * tx.NOISE_SCALE),
+                                  ("FixtureNoiseFractal", ("ShaderNodeNewGeometry", "Position"),
+                                   600.0 * tx.NOISE_SCALE),
+                                  ("FixtureNoiseTurbulence", ("ShaderNodeUVMap", "UV"), 4.0 * tx.TURBULENCE_SCALE)):
             tex = nodes(name, "ShaderNodeTexNoise")
             mapping = _from(_input(tex[0], "Vector")) if len(tex) == 1 else None
             node, output = _link(_input(mapping, "Vector")) if mapping is not None else (None, None)
@@ -193,7 +205,7 @@ def check_import_procedurals():
             check("import procedurals: %s a Voronoi Texture %s, Detail %g" % (name, feature, detail),
                   mapping is not None and tex[0].feature == feature and tex[0].normalize == (detail > 0.0)
                   and abs(_input(tex[0], "Detail").default_value - detail) < 1e-6
-                  and close(list(_input(mapping, "Scale").default_value), [400.0] * 3, 1e-3),
+                  and close(list(_input(mapping, "Scale").default_value), [400.0 * tx.CELL_SCALE] * 3, 1e-3),
                   [n.bl_idname for n in tex])
         for name, pos, colors in (("FixtureGradientLinear", 0.3, ((40, 50, 230), (30, 200, 60), (220, 30, 30))),
                                   ("FixtureGradientRadial", 0.6, ((10, 10, 40), (120, 60, 20), (250, 240, 200)))):

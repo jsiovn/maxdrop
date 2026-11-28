@@ -462,10 +462,10 @@ def check_builder_checker():
 
 def check_builder_noise():
     """MaterialBuilder on hand-made IRs (bead maxdrop-o53.1.5): a Noise leaf is the object's coordinates through a
-    POINT Mapping node of texmaps.noise_placement, a Noise Texture (fBm, normalized, Scale 1, Detail
-    texmaps.noise_detail, Roughness 0.5, Lacunarity 2; 4D with W the phase), for turbulence |2 fac - 1|, then a
-    clamped Map Range from the thresholds: the Mix factor between the two colors; in a bump input the Bump's
-    height. The committed tests render nothing: the structure and the copied numbers are checked."""
+    POINT Mapping node of texmaps.noise_placement, a Noise Texture (fBm, not normalized, Scale 1, Detail
+    texmaps.noise_detail, Roughness 0.5, Lacunarity 2; 4D with W the phase), for turbulence its ABSOLUTE, then a
+    clamped Map Range from texmaps.noise_range (maxdrop-o53.3.10): the Mix factor between the two colors; in a bump
+    input the Bump's height. The committed tests render nothing: the structure and the copied numbers are checked."""
     from maxdrop.build import materials as build_materials
     from maxdrop.convert import materials as cm
     from maxdrop.convert import texmaps as tx
@@ -477,26 +477,23 @@ def check_builder_noise():
         """Check the nodes from a Map Range feeding socket back to the Texture Coordinate node."""
         ramp = _from(socket)
         ok = ramp is not None and ramp.bl_idname == "ShaderNodeMapRange"
-        check("builder noise (%s): a clamped linear Map Range from the thresholds" % label,
+        check("builder noise (%s): a clamped linear Map Range from texmaps.noise_range" % label,
               ok and ramp.clamp and ramp.interpolation_type == 'LINEAR'
               and close([_input(ramp, k).default_value for k in ("From Min", "From Max", "To Min", "To Max")],
-                        [noise.low, noise.high, 0.0, 1.0], 1e-6), getattr(ramp, "bl_idname", None))
+                        list(tx.noise_range(noise)) + [0.0, 1.0], 1e-6), getattr(ramp, "bl_idname", None))
         if not ok:
             return
         node = _from(_input(ramp, "Value"))
         if noise.kind == tx.TURBULENCE:
             ok = node is not None and node.bl_idname == "ShaderNodeMath" and node.operation == 'ABSOLUTE'
-            fold = _from(_input(node, "Value")) if ok else None
-            ok = ok and fold is not None and fold.operation == 'MULTIPLY_ADD' and close(
-                [_input(fold, "Value_001").default_value, _input(fold, "Value_002").default_value], [2.0, -1.0], 1e-6)
-            check("builder noise (%s): the turbulence folded, |2 fac - 1|" % label, ok)
+            check("builder noise (%s): the turbulence folded, |fac|" % label, ok)
             if not ok:
                 return
-            node = _from(_input(fold, "Value"))
+            node = _from(_input(node, "Value"))
         ok = node is not None and node.bl_idname == "ShaderNodeTexNoise"
         want = [noise.phase, 1.0, tx.noise_detail(noise), 0.5, 2.0, 0.0]
-        check("builder noise (%s): a Noise Texture, fBm, normalized, its inputs set" % label,
-              ok and node.noise_type == 'FBM' and node.normalize
+        check("builder noise (%s): a Noise Texture, fBm, not normalized, its inputs set" % label,
+              ok and node.noise_type == 'FBM' and not node.normalize
               and node.noise_dimensions == ('4D' if noise.phase else '3D')
               and close([_input(node, k).default_value for k in ("W", "Scale", "Detail", "Roughness", "Lacunarity",
                                                                  "Distortion")], want, 1e-6),
@@ -551,17 +548,18 @@ def check_builder_noise():
 
 def check_import_noise_meters():
     """The import hands its meters per file unit to the texture maps (pipeline._material_slots, bead maxdrop-o53.1.5):
-    vray_texmaps' Noise (size 635 in a millimeter file) gets a Mapping scale of 1 / 0.635 per meter at Scale 1 and
-    of 1 / 1.27 at Scale 2, the object's coordinates being in meters as built."""
+    vray_texmaps' Noise (size 635 in a millimeter file) gets a Mapping scale of NOISE_SCALE / 0.635 per meter at
+    Scale 1 and of NOISE_SCALE / 1.27 at Scale 2, the object's coordinates being in meters as built."""
+    from maxdrop.convert import texmaps as tx
     path = os.path.join(ROOT, "tests", "fixtures", "vray_texmaps.max")
     for scale in (1.0, 2.0):
         empty_scene()
         result = bpy.ops.import_scene.maxdrop(filepath=path, scale_objects=scale)
         mappings = [_from(_input(n, "Vector")) for m in bpy.data.materials if m.node_tree is not None
                     for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeTexNoise"]
-        want = 1.0 / (0.635 * scale)
+        want = tx.NOISE_SCALE / (0.635 * scale)
         got = [list(_input(mp, "Scale").default_value) for mp in mappings if mp is not None]
-        check("import noise meters (Scale %g): the Noise's Mapping scale is 1 / (size x meters)" % scale,
+        check("import noise meters (Scale %g): the Noise's Mapping scale is NOISE_SCALE / (size x meters)" % scale,
               result == {'FINISHED'} and len(got) == 1 and close(got[0], [want] * 3, 1e-5), "%s %s" % (result, got))
     empty_scene()
 

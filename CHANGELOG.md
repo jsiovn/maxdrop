@@ -18,12 +18,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   map channel's, its size and offset in UV units there; vertex color coordinates on UV channel 1, a line in the
   report), its offset, tiling and angle in the order 3ds Max applies them, at 3ds Max's size, levels and
   thresholds (its two colors or maps mixed by it, the pattern as the height in a bump slot), instead of "no bitmap
-  below", and counted under Approximated in the report; Blender's noise is another pattern than 3ds Max's, and its
-  scale and contrast are not measured against 3ds Max yet.
+  below", and counted under Approximated in the report; Blender's noise is another pattern than 3ds Max's, at 3ds
+  Max's scale and contrast (measured on its statistics).
 - Maps: a Cellular is drawn with Blender's Voronoi Texture on its coordinates (circular or chips, fractal, its size,
   spread and thresholds ramping its cell color and its two division colors or maps), instead of "no bitmap below",
-  and counted under Approximated in the report; Blender's cells are another pattern than 3ds Max's, and its scale and
-  shading are not measured against 3ds Max yet.
+  and counted under Approximated in the report; Blender's cells are another pattern than 3ds Max's, at 3ds Max's
+  scale and shading (measured on its statistics).
 - Maps: a Gradient is drawn exactly as nodes, linear or radial on its placement: a Color Ramp of its three colors
   (color 2 at its position), or with a map on a side its three sides mixed along the gradient, instead of "no bitmap
   below"; with the gamma off it is interpolated on the stored colors, as 3ds Max renders it (measured). Its noise is

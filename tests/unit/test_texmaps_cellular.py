@@ -91,7 +91,7 @@ class CellularRule(Checks):
         self.assertEqual((cell.coords, cell.kind, cell.detail), (tx.Coordinates(), tx.CIRCULAR, 0.0))
         self.close((cell.size, cell.spread), (0.25, 0.6))
         location, rotation, scale = tx.cellular_placement(cell)
-        self.close(scale, (4.0, 4.0, 4.0))
+        self.close(scale, (4.0 * tx.CELL_SCALE,) * 3)
         self.close(location, (0.0, 0.0, 0.0))
         self.close(rotation, (0.0, 0.0, 0.0))
         self.assertTrue(g.approximated)
@@ -100,14 +100,16 @@ class CellularRule(Checks):
         self.assertEqual((tex.stats.peeled, tex.stats.unsupported), (collections.Counter(),) * 2)
 
     def test_kinds_and_ramp(self):
-        """Type 0 circular (u = F1 / spread), 1 chips (u = 1 - edge / spread); fractal: detail iterations - 1 within
-        0..15, else 0."""
+        """Type 0 circular (u = CIRCULAR_GAIN F1^2 / spread), 1 chips (u = 1 - CHIPS_GAIN edge^0.6 / spread);
+        fractal: detail iterations - 1 within 0..15, else 0."""
         cell = _graph(_cell(p11=0.4)).root.a.mask.input
         self.assertEqual(cell.kind, tx.CIRCULAR)
-        self.close(tx.cellular_ramp(cell), (2.5, 0.0))
+        self.assertEqual(tx.cellular_power(cell), 2.0)
+        self.close(tx.cellular_ramp(cell), (0.47 * 2.5, 0.0))
         cell = _graph(_cell(p11=0.4, p15=1, p16=1, p17=3.0)).root.a.mask.input
         self.assertEqual((cell.kind, cell.detail), (tx.CHIPS, 2.0))
-        self.close(tx.cellular_ramp(cell), (-2.5, 1.0))
+        self.assertEqual(tx.cellular_power(cell), 0.6)
+        self.close(tx.cellular_ramp(cell), (-1.4 * 2.5, 1.0))
         self.assertEqual(_graph(_cell(p16=0, p17=5.0)).root.a.mask.input.detail, 0.0)
         self.assertEqual(_graph(_cell(p16=1, p17=40.0)).root.a.mask.input.detail, 15.0)
         self.assertEqual(_graph(_cell(p16=1, p17=0.5)).root.a.mask.input.detail, 0.0)
@@ -138,8 +140,15 @@ class CellularRule(Checks):
         cell = _graph(_cell(coords=coords, p10=50.0)).root.a.mask.input
         self.close(cell.coords.offset, (0.1, 0.0, 0.0))
         location, rotation, scale = tx.cellular_placement(cell)
-        self.close(scale, (4.0, 4.0, 4.0))
-        self.close(location, (0.0, 0.2, 0.0))
+        k = tx.CELL_SCALE
+        self.close(scale, (4.0 * k,) * 3)
+        self.close(location, (0.0, 0.2 * k, 0.0))
+
+    def test_measured_constants(self):
+        """The fit of maxdrop-o53.3.10 (docs/FORMAT.md, "The 3D procedural maps"): 1.3 Voronoi cells per size,
+        circular 0.47 F1^2 / spread, chips 1 - 1.4 edge^0.6 / spread."""
+        self.close((tx.CELL_SCALE, tx.CIRCULAR_POWER, tx.CIRCULAR_GAIN, tx.CHIPS_POWER, tx.CHIPS_GAIN),
+                   (1.3, 2.0, 0.47, 0.6, 1.4))
 
     def test_lines(self):
         """A spread not above 0, a size not read, a type outside 0 / 1, a color variation and a fractal roughness:

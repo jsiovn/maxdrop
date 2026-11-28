@@ -4,7 +4,7 @@
 
 """The rule of the Cellular map: a Cellular leaf (Blender's Voronoi Texture) on its XYZGen's Coordinates, through
 two ramps that mix its three sides; and the numbers the builder copies onto its nodes (cellular_placement,
-cellular_ramp), so that the plain tests pin them."""
+cellular_power, cellular_ramp), so that the plain tests pin them."""
 import math
 
 from .ids import (
@@ -18,12 +18,16 @@ from .maps_xyz import _coordinates, _size, MAX_DETAIL, THRESHOLD_SPAN, xyz_place
 from .values import _flag, _num
 
 
-# Not measured (maxdrop-o53.3.10 fits them): 3ds Max's cells per size against the Voronoi Texture's per unit of its
-# vector (CELL_SCALE), circular as F1 / spread and chips as 1 - (the distance to the edge) / spread, an iteration as
-# one octave (Detail = iterations - 1, roughness 0.5, lacunarity 2, the octaves' sum normalized), the ramp cell color
-# up to the low threshold, division color 1 at the middle one and division color 2 from the high one.
-# CELL_DEFAULT_SIZE assumes 3ds Max's default size 5 is in inches, as Noise's 25 is.
-CELL_SCALE = 1.0
+# Measured (maxdrop-o53.3.10: Cycles bakes against procedurals' renderMap statistics, docs/FORMAT.md): CELL_SCALE
+# Voronoi cells per size; circular u = CIRCULAR_GAIN F1^CIRCULAR_POWER / spread (the squared distance: a linear F1
+# gives too narrow a spread), chips u = 1 - CHIPS_GAIN d^CHIPS_POWER / spread, d the distance to the edge at 3
+# iterations, an iteration one octave (Detail = iterations - 1, roughness 0.5, lacunarity 2, the octaves' sum
+# normalized); the ramp cell color up to the low threshold, division color 1 at the middle one and division color 2
+# from the high one. Not measured: other thresholds than 0 / 0.5 / 1, a circular fractal, a chips one without
+# fractal, other iterations. CELL_DEFAULT_SIZE assumes 3ds Max's default size 5 is in inches, as Noise's 25 is.
+CELL_SCALE = 1.3
+CIRCULAR_POWER, CIRCULAR_GAIN = 2.0, 0.47
+CHIPS_POWER, CHIPS_GAIN = 0.6, 1.4
 CELL_DEFAULT_SIZE = 0.127  # meters
 DEFAULT_SPREAD = 0.5
 GREY = (0.5, 0.5, 0.5)
@@ -35,11 +39,20 @@ def cellular_placement(cell):
     return xyz_placement(cell.coords, cell.size, CELL_SCALE)
 
 
+def cellular_power(cell):
+    """The exponent of the Voronoi Texture's distance d the ramp takes (a Math POWER): CIRCULAR_POWER (F1 squared)
+    or CHIPS_POWER."""
+    return CHIPS_POWER if cell.kind == CHIPS else CIRCULAR_POWER
+
+
 def cellular_ramp(cell):
-    """(multiplier, addend) of the Math MULTIPLY_ADD the builder puts after the Voronoi Texture's distance d: u = d /
-    spread for circular (F1), u = 1 - d / spread for chips (the distance to the edge). d is the raw distance at
-    detail 0, Blender's normalized sum of the octaves above it."""
-    return (-1.0 / cell.spread, 1.0) if cell.kind == CHIPS else (1.0 / cell.spread, 0.0)
+    """(multiplier, addend) of the Math MULTIPLY_ADD the builder puts after d ^ cellular_power, d the Voronoi
+    Texture's distance: u = CIRCULAR_GAIN d^2 / spread for circular (F1), u = 1 - CHIPS_GAIN d^0.6 / spread for chips
+    (the distance to the edge). d is the raw distance at detail 0, Blender's normalized sum of the octaves above
+    it."""
+    if cell.kind == CHIPS:
+        return -CHIPS_GAIN / cell.spread, 1.0
+    return CIRCULAR_GAIN / cell.spread, 0.0
 
 
 def _thresholds(m):

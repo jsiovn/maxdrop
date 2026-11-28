@@ -2561,15 +2561,17 @@ Blender tests' node evaluator reads.
 | Cellular `(0xC90017A5, 0x111940BB)` (procedurals) | 0 cellColor, 1 / 2 divColor1 / divColor2, 3 cellMap, 4 / 5 divMap1 / divMap2, 6 to 8 map1Enabled to map3Enabled (cellMap, divMap1, divMap2), 9 variation, 10 size (file units), 11 spread, 12 to 14 lowThresh, midThresh, highThresh, 15 type (0 circular, 1 chips), 16 fractal, 17 iteration, 18 roughness, 19 smooth, 20 adaptive (19 and 20 not read), 21 coords (its XYZGen, a part at reference 1), 22 output (its Output part, reference 2) |
 
 Noise (maxdrop-o53.1.5) is a Mix of its two sides by a Noise leaf, approximated (counted as a procedural map drawn
-with Blender's own pattern): a Noise Texture (fBm, normalized, roughness 0.5, lacunarity 2) on Blender's object
+with Blender's own pattern): a Noise Texture (fBm, not normalized, roughness 0.5, lacunarity 2) on Blender's object
 coordinates p (meters) through a Mapping node, q = R(angle) (tiling * p + offset) / size (maxdrop-o53.3.3: the
 order renderMap measured, below), the offset and size in meters (file units times the import's meters per unit),
 the angle in radians (as a UVGen's old ParamBlock).
-Provisional, not measured until maxdrop-o53.3.10 fits them against 3ds Max's samples: that scale (one Blender noise
-unit per size); Detail = levels - 1 for fractal and turbulence (a level an octave),
-0 for regular (3ds Max uses levels only for those two); turbulence as |2 fBm - 1|; phase as the 4D noise's W (3D
-at phase 0: another function, so the spots change as soon as the phase leaves 0); the
-thresholds as a clamped Map Range from low to high (high at least 0.001 above low). The coordinate source
+Measured by maxdrop-o53.3.10 ("The 3D procedural maps", below): q times 0.85 (`NOISE_SCALE`, Blender lattice units
+per size), the value 0.5 + 0.5 x 0.6 S of the unnormalized sum S (`NOISE_GAIN`) for regular and fractal; turbulence
+0.85 |S| (`TURBULENCE_GAIN`) at 0.55 per size (`TURBULENCE_SCALE`); Detail = levels - 1 for fractal and turbulence
+(a level an octave), 0 for regular (3ds Max uses levels only for those two); the thresholds as a clamped Map Range
+whose bounds are the S (or |S|) where that value reaches low and high (high at least 0.001 above low). Not
+measured: levels other than 4, thresholds other than 0.3 / 0.7, phase as the 4D noise's W (3D at phase 0: another
+function, so the spots change as soon as the phase leaves 0). The coordinate source
 (maxdrop-o53.3.3): Object XYZ on Blender's object coordinates (Texture Coordinate > Object), which hold the pivot
 offset the build bakes into the mesh (3ds Max's Object XYZ may not: with an offset rotation or scale and a tiling
 not the same on every axis the pattern may turn); World XYZ on Geometry > Position (Texture Coordinate has no world
@@ -2586,7 +2588,8 @@ Cellular (maxdrop-o53.3.3) is Mix(Mix(cell, division 1) by Remap(u, low to mid),
 high), each side its map when used, else its color (3ds Max's defaults white, grey 0.5, white), approximated and
 counted as Noise; u a Cellular leaf: a Voronoi Texture (3D, Euclidean, Scale 1, randomness 1) on its
 coordinate source as Noise's (the same sources, units and q = R(angle) (tiling * p + offset) / size), then a
-MULTIPLY_ADD: circular u = F1 / spread, chips u = 1 - (the distance to the edge) / spread; fractal on: Detail =
+Math POWER and a MULTIPLY_ADD: circular u = 0.47 F1^2 / spread, chips u = 1 - 1.4 d^0.6 / spread, d the distance to
+the edge (maxdrop-o53.3.10, below); fractal on: Detail =
 iteration - 1 (0..15), roughness 0.5, lacunarity 2, Normalize on (the octaves' sum brought back to one octave's
 range), else Detail 0 and Normalize off: Normalize also rescales a single octave (F1 divided by sqrt 3, the edge
 distance unchanged; at Detail 2 F1 0.3299 and the edge distance 1.6 times the raw sum: a geometry-nodes probe of the
@@ -2594,11 +2597,12 @@ same node on 4.2.23, 4.5.16 and 5.2.0). Blender 5.2's Voronoi places its points 
 same probe: other distances at the same points), so the cells differ between versions; only statistics can match.
 The Remaps are Float Curves, flat past their ends: the cell color up to lowThresh, division 1 at midThresh, division
 2 from highThresh (each clamped to 0..1, then mid and high pushed to at least 0.001 above the one before, past 1 if
-need be). Provisional, not measured until maxdrop-o53.3.10 fits them against the
-procedurals samples (below): one Blender cell per size, both shading formulas and the spread's place in them, the
-ramp's order, an iteration as an octave, and the default size of 5 inches (0.127 m) a size that cannot be read
-takes (assumed in inches as Noise's 25). The samples already say: chips holds the cell color (its 0.706 gray) over
-the upper deciles, divisions narrow at the edges; circular has no such plateau (its grays 0.40 to 0.70, between
+need be). Measured by maxdrop-o53.3.10 against the procedurals samples (below): 1.3 Blender cells per size
+(`CELL_SCALE`), the powers and gains above (circular on the squared F1: a linear one is too narrow a spread of
+grays), the ramp's order at thresholds 0 / 0.5 / 1, chips at 3 iterations. Not measured: other thresholds, a
+circular fractal, chips without fractal, other iterations, and the default size of 5 inches (0.127 m) a size that
+cannot be read takes (assumed in inches as Noise's 25). The samples say: chips holds the cell color (its 0.706 gray)
+over the upper deciles, divisions narrow at the edges; circular has no such plateau (its grays 0.40 to 0.70, between
 division 1 and the cell color). A spread not above 0: 0.5 (3ds Max's default); type outside 0 / 1: circular;
 variation and, with fractal, roughness not 0: not converted; each a line. Bump smoothing and adaptive are not read.
 With the gamma off it is computed on the stored values (MASK_MIXES); its Output part an Adjust; in a normal map's
@@ -3271,6 +3275,45 @@ samples, rounded to six digits: the same within 3.2e-6):
 | FixtureNoiseTurbulence | 1 | 0.0618 | 0.129 | 0.0807 (7 deciles 0: the thresholds clip most of it) |
 | FixtureCellularCircular | 10 | 0.570 | 0.113 | 0.808 |
 | FixtureCellularChips | 10 | 0.545 | 0.186 | 0.233 |
+
+Fitted by maxdrop-o53.3.10 (no 3ds Max: the samples above against Cycles bakes of Blender 5.2, scratch scripts of
+that session, not committed). Each map is baked as the builder draws it (the material of procedurals.max imported,
+the stored-value color under its Gamma node, the leaf's Mapping node fed the footprint's point (u s, v s, 0) in
+meters, UV units for the map channel): Cycles CPU, 1 sample, an EMIT bake into a float image, margin 0 (pixel
+centers: a 4 x 4 bake of the UV gives (i + 0.5) / 4 within 0.0005), the statistics as defined above (the script
+gives the sidecar's own to six digits). One 64 x 64 footprint is a few lattice cells (regular Noise: 4 sizes
+across), so each statistic of Blender's is also taken over an ensemble of 144 footprints beside it (a 768 x 768
+bake): their mean and standard deviation (sd). The constants were chosen on such ensembles of the raw texture
+(Noise unnormalized, Voronoi distances) over a grid of scales and gains, the cost the RMS of the nine deciles plus
+0.1 |ln| of the feature lengths' ratio, then baked again through the builder's nodes (the numbers below).
+
+| Map | statistic | 3ds Max | Blender, the footprint | Blender, 144 footprints |
+|---|---|---|---|---|
+| FixtureNoiseRegular | mean / std / feature length | 0.472 / 0.208 / 1.39 | 0.475 / 0.167 / 0.92 | 0.500 ± 0.019 / 0.183 ± 0.018 / 1.17 ± 0.19 |
+| FixtureNoiseFractal | mean / std / feature length | 0.574 / 0.211 / 0.694 | 0.480 / 0.216 / 0.633 | 0.499 ± 0.028 / 0.224 ± 0.012 / 0.718 ± 0.068 |
+| FixtureNoiseTurbulence | mean / std / feature length | 0.0618 / 0.129 / 0.0807 | 0.0343 / 0.101 / 0.0703 | 0.0646 ± 0.029 / 0.152 ± 0.044 / 0.0772 ± 0.017 |
+| FixtureCellularCircular | mean / std / feature length | 0.570 / 0.113 / 0.808 | 0.577 / 0.100 / 0.684 | 0.581 ± 0.016 / 0.105 ± 0.009 / 0.776 ± 0.093 |
+| FixtureCellularChips | mean / std / feature length | 0.545 / 0.186 / 0.233 | 0.546 / 0.188 / 0.251 | 0.540 ± 0.010 / 0.187 ± 0.003 / 0.246 ± 0.014 |
+
+The deciles' RMS against 3ds Max's (the ensemble's mean deciles): Regular 0.035, Fractal 0.078, Turbulence 0.010,
+circular 0.012, chips 0.010. Tolerance: every statistic of 3ds Max's within 2 sd of the ensemble's, but the fractal
+Noise's mean, 2.6 sd above (all nine of its deciles 0.07 higher, their spread the same: no scale or gain moves it,
+and one footprint does not tell a bias from chance; not fitted).
+
+What the fit chose and why (the constants in `maxdrop/convert/texmaps/maps_xyz.py` and `maps_cellular.py`, pinned
+by the plain tests):
+
+- Noise: Blender's unnormalized fBm, as 3ds Max's sums are (a normalized one would need a fractal gain 1.875 times
+  the regular one; the per-type fits give 0.81 times). Regular and fractal share 0.85 lattice units per size and the
+  gain 0.6: their best fits apart (0.75 / 0.675 and 0.9 / 0.55) are within the ensemble sd of the shared one.
+- Turbulence does not take the shared scale: at 0.85 its feature length is 0.049 ± 0.007 against 0.081. 0.55 and
+  0.85 |S| are effective constants of a levels-4 map: 3ds Max's form, the sum of the folded octaves (synthesized
+  from detail-0 bakes), fits at 0.6 to 0.65 just as well, so the fold is not the cause, and the fixture's only
+  turbulence is also its only Noise on a map channel: the two are not told apart.
+- Cellular: one scale, 1.3 cells per size, for both types. Circular on the squared F1 (deciles RMS 0.010; a linear
+  F1, whatever its gain, 0.042 and a std of 0.065: too narrow; F1 with a smoothstep ramp 0.029, F2 - F1 0.027, the
+  distance to the edge 0.024). Chips on the distance to the edge to the power 0.6 (0.009; power 1: 0.039 and a std
+  of 0.221, power 0.5: 0.023, F2 - F1 without octaves 0.030).
 
 Open: leaf `0x0010`; the order in which an angle on several axes rotates (the fixture turns about z only); what a
 blur does (renderMap with `filter:false` does not blur); which point Object XYZ and World XYZ take on a mesh

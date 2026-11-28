@@ -156,11 +156,13 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   offset, tiling and angle in the order 3ds Max takes them, xyz_placement), its size in meters (TexmapConverter's
   meters; UV units on a map channel), levels as octaves (fractal, turbulence), the thresholds as a clamped ramp; in
   a bump input with black and white sides the Bump of the leaf, in a normal map's normal slot nothing (an issue).
-  Its scale, octaves and thresholds are not measured (maxdrop-o53.3.10).
+  Its scale and gain are measured (maxdrop-o53.3.10: the statistics of procedurals' renderMap samples, NOISE_SCALE,
+  NOISE_GAIN, TURBULENCE_SCALE, TURBULENCE_GAIN), the pattern itself is Blender's.
 - Cellular -> Mix(Mix(cell, division 1), division 2) by two Remaps (low to mid, mid to high) of a Cellular leaf
   (maps_cellular) on its Coordinates, as Noise: under its Output part, MASK_MIXES, approximated, counted; Blender's
-  Voronoi Texture (circular: F1 over spread, chips: 1 - the distance to the edge over spread), fractal as octaves.
-  Its pattern and constants are not measured (maxdrop-o53.3.10).
+  Voronoi Texture (circular: the squared F1 over spread, chips: 1 - the distance to the edge to the power 0.6 over
+  spread), fractal as octaves. Its scale, powers and gains are measured (maxdrop-o53.3.10: CELL_SCALE,
+  CIRCULAR_POWER, CIRCULAR_GAIN, CHIPS_POWER, CHIPS_GAIN), the pattern itself is Blender's.
 - Peeled to the first usable map below, an approximation counted by class: VRayDirt (the unoccluded map when on,
   else the unoccluded color), VRayColor2Bump (its map). An Output or RGB Tint without a map (or with it off) is
   drawn as over a white map, its own Output or tint applied; a VRayColor2Bump without a map (it has no switch) is
@@ -278,12 +280,13 @@ from .maps_pattern import (
     _checker, _gradient_pos, _gradient,
 )
 from .maps_xyz import (
-    NOISE_SCALE, DEFAULT_SIZE, MIN_SIZE, MAX_DETAIL, THRESHOLD_SPAN, MAX_CHANNEL, xyz_placement, noise_placement,
-    noise_detail, _coordinates, _size, _noise_leaf, _noise,
+    NOISE_SCALE, NOISE_GAIN, TURBULENCE_SCALE, TURBULENCE_GAIN, DEFAULT_SIZE, MIN_SIZE, MAX_DETAIL, THRESHOLD_SPAN,
+    MAX_CHANNEL, xyz_placement, noise_placement, noise_range, noise_detail, _coordinates, _size, _noise_leaf, _noise,
 )
 from .maps_cellular import (
-    CELL_SCALE, CELL_DEFAULT_SIZE, DEFAULT_SPREAD, GREY, CELL_ROUGHNESS, CELL_LACUNARITY, cellular_placement,
-    cellular_ramp, _thresholds, _cellular_leaf, _cellular,
+    CELL_SCALE, CIRCULAR_POWER, CIRCULAR_GAIN, CHIPS_POWER, CHIPS_GAIN, CELL_DEFAULT_SIZE, DEFAULT_SPREAD, GREY,
+    CELL_ROUGHNESS, CELL_LACUNARITY, cellular_placement, cellular_power, cellular_ramp, _thresholds, _cellular_leaf,
+    _cellular,
 )
 from .dispatch import _KEEP, _PEEL, SLOT_KINDS
 from .graphs import MEAN_ROW, _kept, _leveled, texture_graphs
