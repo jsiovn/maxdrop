@@ -124,7 +124,8 @@ Multiply, Blend (Gamma nodes around a Mix node of its operation or Vector Math n
 Invert, the mean or Separate / Combine Color, then Hue/Saturation/Value for the hue, the saturation in HSL (Math
 and Vector Math nodes), Bright/Contrast, gain, Gamma (a Vector Math ABSOLUTE before it with magnitude)), Composite
 (per layer its blend at factor 1, then a Mix by opacity x mask), Facing (Layer Weight Facing, Fresnel, or the
-Geometry node's Normal . Incoming), Checker (its placed UV through Separate XYZ, FLOOR, ADD and WRAP: 0 or 1),
+Geometry node's Normal . Incoming), Checker (its UV turned, then tiled, by one or two Mapping nodes, through
+Separate XYZ, FLOOR, ADD and WRAP: 0 or 1; soft, per axis two PINGPONGs and their difference, multiplied),
 Gradient (its placed UV through Vector Math FRACTION and Separate XYZ: its Y, or radial twice the DISTANCE of its x
 and y from the tile's center), ColorRamp (a Color Ramp, linear, one element per stop),
 Noise (its source point, the object's or world coordinates or a UV map, through a Mapping node, a Noise Texture,

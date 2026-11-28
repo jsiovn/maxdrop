@@ -4,6 +4,7 @@
 
 """_Textures: normal and bump maps, UVs, image texture nodes, crops and repeats."""
 import bpy
+from mathutils import Euler, Vector
 
 from ...convert import texmaps as tx
 from .sockets import (
@@ -158,17 +159,18 @@ class _Textures:
         return _out(m, "Vector")
 
     def checker(self, n, depth):
-        """A Checker leaf's pattern, a float socket (texmaps.checker_value, drawn): the UV placed as a Bitmap's
-        and scaled by the squares per tile (one Mapping node: k (L + R S uv) is kL + R (kS) uv), the parity of
-        floor(x) + floor(y) by a Math WRAP to 0..2 (0 or 1, also below 0). Math nodes, so that the tests' node
-        evaluator reads the pattern without a render. Its map channel is 1 or more: texmaps reported a channel 0 and
-        drew it on UV channel 1, so self.channel() has nothing to say here."""
-        k = tx.CHECKER_SQUARES
-        location, rotation, scale = uv_transform(n.mapping) or ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
-        vector = self.placement(self.uv(n.mapping.channel, depth + 5),
-                                (tuple(k * c for c in location), rotation, tuple(k * c for c in scale)), depth + 4)
-        sep = self.node("ShaderNodeSeparateXYZ", depth + 3)
+        """A Checker leaf's pattern, a float socket (texmaps.checker_value, drawn) in Math nodes, so that the tests'
+        node evaluator reads it without a render. The UV in squares (checker_squares). Hard: the parity of floor(x) +
+        floor(y) by a Math WRAP to 0..2 (0 or 1, also below 0), x shifted by one square so that the even squares give
+        1 (color 2 at the origin). Soft: per axis pingpong(a + s) - pingpong(a - s), 2 s times the filtered square
+        wave, their product times 1 / (8 s^2) plus 0.5, clamped."""
+        soft = n.soften > 0.0
+        top = depth + (5 if soft else 3)  # the Separate XYZ's column
+        vector = self.checker_squares(n.mapping, top + 1, 0.0 if soft else 1.0)
+        sep = self.node("ShaderNodeSeparateXYZ", top)
         self.links.new(vector, _in(sep, "Vector"))
+        if soft:
+            return self.soft_checker(sep, n.soften, depth)
         floors = []
         for axis in "XY":
             f = self.node("ShaderNodeMath", depth + 2)
@@ -184,6 +186,57 @@ class _Textures:
         self.links.new(_out(add, "Value"), _in(wrap, "Value"))
         _in(wrap, "Value_001").default_value, _in(wrap, "Value_002").default_value = 2.0, 0.0
         return _out(wrap, "Value")
+
+    def checker_squares(self, mapping, depth, shift):
+        """The UV a Checker's UVGen places (texmaps.checker_uv: turned about the tile center, then tiled) in squares
+        (times CHECKER_SQUARES), x plus shift: a POINT Mapping of the angles about (0.5, 0.5) + offset when one is
+        set, then one of the tiling (a single Mapping node turns after it scales). Its map channel is 1 or more:
+        texmaps reported a channel 0 and drew it on UV channel 1, so self.channel() has nothing to say here."""
+        k = tx.CHECKER_SQUARES
+        center = Vector((0.5 + mapping.offset[0], 0.5 + mapping.offset[1], 0.0))
+        scale = Vector((k * mapping.tiling[0], k * mapping.tiling[1], k))
+        turned = any(mapping.angle)
+        vector = self.uv(mapping.channel, depth + (2 if turned else 1))
+        if turned:
+            rotation = Euler(mapping.angle, 'XYZ').to_matrix()
+            vector = self.placement(vector, (tuple(-(rotation @ center)), tuple(mapping.angle), (1.0, 1.0, 1.0)),
+                                    depth + 1)
+            center = Vector((0.0, 0.0, 0.0))
+        location = Vector((0.5 * k + shift, 0.5 * k, 0.0)) - Vector([s * c for s, c in zip(scale, center)])
+        return self.placement(vector, (tuple(location), (0.0, 0.0, 0.0), tuple(scale)), depth)
+
+    def soft_checker(self, sep, soften, depth):
+        """A soft Checker's pattern from the Separate XYZ of its UV in squares (checker): texmaps._square_wave per
+        axis, 0.5 + 0.5 Sx Sy."""
+        waves = []
+        for axis in "XY":
+            ends = []
+            for op in ('ADD', 'SUBTRACT'):
+                end = self.node("ShaderNodeMath", depth + 4)
+                end.operation = op
+                self.links.new(_out(sep, axis), _in(end, "Value"))
+                _in(end, "Value_001").default_value = soften
+                ping = self.node("ShaderNodeMath", depth + 3)
+                ping.operation = 'PINGPONG'
+                self.links.new(_out(end, "Value"), _in(ping, "Value"))
+                _in(ping, "Value_001").default_value = 1.0
+                ends.append(_out(ping, "Value"))
+            wave = self.node("ShaderNodeMath", depth + 2)
+            wave.operation = 'SUBTRACT'
+            self.links.new(ends[0], _in(wave, "Value"))
+            self.links.new(ends[1], _in(wave, "Value_001"))
+            waves.append(_out(wave, "Value"))
+        product = self.node("ShaderNodeMath", depth + 1)
+        product.operation = 'MULTIPLY'
+        self.links.new(waves[0], _in(product, "Value"))
+        self.links.new(waves[1], _in(product, "Value_001"))
+        out = self.node("ShaderNodeMath", depth)
+        out.operation = 'MULTIPLY_ADD'
+        out.use_clamp = True
+        self.links.new(_out(product, "Value"), _in(out, "Value"))
+        _in(out, "Value_001").default_value = 1.0 / (8.0 * soften * soften)
+        _in(out, "Value_002").default_value = 0.5
+        return _out(out, "Value")
 
     def gradient(self, n, depth):
         """A Gradient leaf's pattern x, a float socket (texmaps.gradient_value, drawn): the UV placed as a Bitmap's

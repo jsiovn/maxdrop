@@ -159,8 +159,12 @@ def check_import_procedurals():
     on the world position, FixtureNoiseTurbulence on UV map UVChannel_2 (its size in UV units: Mapping scale 4);
     FixtureCellularCircular an F1 Voronoi, FixtureCellularChips a Distance to Edge one with Detail 2, both at a
     Mapping scale of 1 / 0.0025 m; FixtureGradientLinear and FixtureGradientRadial each a Color Ramp of their stored
-    colors (color 3, color 2 at color2Pos, color 1) under a Gamma node of 2.2 (the fixture's gamma is off)."""
+    colors (color 3, color 2 at color2Pos, color 1) under a Gamma node of 2.2 (the fixture's gamma is off);
+    FixtureCheckerSoft a Mix of its stored colors by its soft pattern under a Gamma node (maxdrop-o53.3.9). The map
+    without a rule (FixtureDent, a Dent with nothing below): its material's base color its diffuse, unlinked, the
+    report's "Map classes without a map below" naming Dent and its "no bitmap below" line."""
     from maxdrop.build.materials import sockets
+    from maxdrop.convert.colors import srgb_to_linear
     path = os.path.join(ROOT, "tests", "fixtures", "procedurals.max")
     empty_scene()
     try:
@@ -202,5 +206,23 @@ def check_import_procedurals():
                   and all(abs(x - want) < 1e-6 and close(c, list(rgb), 1e-3)
                           for (x, c), want, rgb in zip(got, (0.0, pos, 1.0), colors)),
                   [getattr(gamma, "bl_idname", None), got])
+        gamma = _from(_principled(bpy.data.materials["FixtureCheckerSoft"]).inputs["Base Color"])
+        mix = _from(_input(gamma, "Color")) if gamma is not None and gamma.bl_idname == "ShaderNodeGamma" else None
+        soft = _from(_input(mix, "Factor_Float")) if mix is not None and mix.bl_idname == "ShaderNodeMix" else None
+        check("import procedurals: FixtureCheckerSoft a Mix of its stored colors by its soft pattern under a Gamma node",
+              soft is not None and soft.bl_idname == "ShaderNodeMath" and soft.operation == 'MULTIPLY_ADD'
+              and close(list(_input(mix, "A_Color").default_value)[:3], [230 / 255, 200 / 255, 40 / 255], 1e-5)
+              and close(list(_input(mix, "B_Color").default_value)[:3], [30 / 255, 30 / 255, 120 / 255], 1e-5),
+              [getattr(n, "bl_idname", None) for n in (gamma, mix, soft)])
+        base = _principled(bpy.data.materials["FixtureDent"]).inputs["Base Color"]
+        check("import procedurals: FixtureDent's base color its diffuse, no map",
+              not base.is_linked and close(list(base.default_value)[:3], [srgb_to_linear(128 / 255)] * 3, 1e-3),
+              [base.is_linked, list(base.default_value)])
+        text = bpy.data.texts.get("MaxDrop Report")
+        body = text.as_string() if text is not None else ""
+        unsupported = [line for line in body.splitlines() if line.startswith("  Map classes without a map below ")]
+        check("import procedurals: Dent a map class without a map below, its line in the report",
+              len(unsupported) == 1 and "Dent 1" in unsupported[0]
+              and "Dent 'FixtureDent': no bitmap below" in body, unsupported or body[-600:])
     finally:
         empty_scene()

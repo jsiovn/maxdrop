@@ -98,11 +98,9 @@ def _sample_vector(socket, uv):
         return Vector([_sample_value(n.inputs[a], uv) for a in "XYZ"])
     if n.bl_idname == "ShaderNodeMath":
         a, b, c = (_sample_value(n.inputs[i], uv) for i in range(3))
-        return {'PINGPONG': lambda: _pingpong(a, b), 'FLOOR': lambda: math.floor(a),
-                'WRAP': lambda: a - (b - c) * math.floor((a - c) / (b - c)), 'MULTIPLY_ADD': lambda: a * b + c,
-                'COMPARE': lambda: float(abs(a - b) <= max(c, 1e-5)), 'MULTIPLY': lambda: a * b,
-                'ADD': lambda: a + b,
-                }[n.operation]()
+        if n.use_clamp:
+            return min(1.0, max(0.0, _math(n.operation, a, b, c)))
+        return _math(n.operation, a, b, c)
     v = _sample_vector(n.inputs["Vector"], uv)
     if n.bl_idname == "ShaderNodeVectorMath":
         if n.operation == 'MULTIPLY':
@@ -119,6 +117,15 @@ def _sample_vector(socket, uv):
         if n.vector_type == 'TEXTURE':
             return Vector([x / s for x, s in zip(rot.transposed() @ (v - loc), scale)])
     raise AssertionError("not evaluated: %s %s" % (n.bl_idname, getattr(n, "operation", "")))
+
+
+def _math(operation, a, b, c):
+    """A Math node's operation on its inputs a, b, c."""
+    return {'PINGPONG': lambda: _pingpong(a, b), 'FLOOR': lambda: math.floor(a),
+            'WRAP': lambda: a - (b - c) * math.floor((a - c) / (b - c)), 'MULTIPLY_ADD': lambda: a * b + c,
+            'COMPARE': lambda: float(abs(a - b) <= max(c, 1e-5)), 'MULTIPLY': lambda: a * b,
+            'ADD': lambda: a + b, 'SUBTRACT': lambda: a - b,
+            }[operation]()
 
 
 def _sample_value(socket, uv):
@@ -379,9 +386,11 @@ def check_builder_clipped_normal():
 
 
 def check_builder_checker():
-    """MaterialBuilder on hand-made IRs (bead maxdrop-o53.1.4): a Checker leaf is Math nodes on the placed UV that the
-    node evaluator reads as texmaps.checker_value on a 12 x 12 grid of UVs (tiling 2 x 3; tiled, offset and turned;
-    on UV channel 2), 0 or 1 and both; the Mix between the two colors by it; in a bump input the Bump's height."""
+    """MaterialBuilder on hand-made IRs (beads maxdrop-o53.1.4, maxdrop-o53.3.9): a Checker leaf is Math nodes on
+    the placed UV that the node evaluator reads as texmaps.checker_value on a 12 x 12 grid of UVs (tiling 2 x 3;
+    tiled, offset and turned, turned before it is tiled; on UV channel 2), 0 or 1 and both; soft (0.3 tiled and
+    turned, 0.8 whose ramps meet) blended between; the Mix between the two colors by it; in a bump input the Bump's
+    height."""
     from maxdrop.build import materials as build_materials
     from maxdrop.build.materials.sockets import uv_layer_name
     from maxdrop.convert import materials as cm
@@ -398,17 +407,21 @@ def check_builder_checker():
                 uv = ((i + 0.5) / grid, (j + 0.5) / grid)
                 got, want = _sample_value(socket, uv), tx.checker_value(pattern, *uv)
                 seen.add(got)
-                if abs(got - want) > 1e-6:
+                if abs(got - want) > (1e-5 if pattern.soften else 1e-6):  # a soft one: float32 sockets
                     bad.append((i, j, got, want))
         return bad, seen
 
     try:
-        cases = (("tiling 2 x 3", tx.Mapping(tiling=(2.0, 3.0))),
+        turned = tx.Mapping(tiling=(2.0, 3.0), angle=(0.0, 0.0, math.radians(30.0)))
+        cases = (("tiling 2 x 3", tx.Mapping(tiling=(2.0, 3.0)), 0.0),
                  ("tiled, offset and turned", tx.Mapping(tiling=(1.5, 1.0), offset=(0.1, -0.2),
-                                                         angle=(0.0, 0.0, math.radians(30.0)))),
-                 ("UV channel 2", tx.Mapping(channel=2)))
-        for k, (label, mapping) in enumerate(cases):
-            pattern = tx.Checker(mapping)
+                                                         angle=(0.0, 0.0, math.radians(30.0))), 0.0),
+                 ("turned, then tiled 2 x 3", turned, 0.0),
+                 ("UV channel 2", tx.Mapping(channel=2), 0.0),
+                 ("soft 0.3, tiled and turned", turned, 0.3),
+                 ("soft 0.8", tx.Mapping(), 0.8))
+        for k, (label, mapping, soften) in enumerate(cases):
+            pattern = tx.Checker(mapping, soften)
             ir = cm.MaterialIR(80 + k, "Checker%d" % k, "test", base_color=cm.Input((0.5, 0.5, 0.5), cm.MapRef(1)))
             ir.textures = {"base_color": tx.TextureGraphIR(
                 tx.Mix(tx.Constant(red), tx.Constant(blue), 0.0, pattern), tx.COLOR)}
@@ -423,8 +436,11 @@ def check_builder_checker():
                 continue
             factor = _input(mix, "Factor_Float")
             bad, seen = sampled(factor, pattern)
-            check("builder checker (%s): the nodes give the pattern texmaps.checker_value gives, 0 and 1" % label,
-                  not bad and seen == {0.0, 1.0}, "%s %s" % (bad[:4], sorted(seen)))
+            check("builder checker (%s): the nodes give the pattern texmaps.checker_value gives, %s" % (
+                label, "blended" if soften else "0 and 1"),
+                not bad and (len(seen) > 2 and min(seen) >= 0.0 and max(seen) <= 1.0 if soften
+                             else seen == {0.0, 1.0}),
+                "%s %s" % (bad[:4], sorted(seen)[:6]))
             if mapping.channel != 1:
                 uvs = [(n.bl_idname, getattr(n, "uv_map", "")) for n in m.node_tree.nodes
                        if n.bl_idname in ("ShaderNodeUVMap", "ShaderNodeTexCoord")]
