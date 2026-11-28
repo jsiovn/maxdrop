@@ -73,13 +73,13 @@ class IesError(ValueError):
     pass
 
 
-class Photometry(collections.namedtuple("Photometry",
-                                         "lamps rated multiplier flux ballast_lamp horizontal peak nadir up text")):
+class Photometry(collections.namedtuple("Photometry", "lamps rated multiplier flux ballast ballast_lamp horizontal "
+                                                       "peak nadir up text")):
     """lamps: the number of lamps; rated: lumens per lamp (-1: absolute photometry); multiplier: the candela
-    multiplier; flux: lumens of the candela table times the multiplier and the ballast factor; ballast_lamp: the
-    ballast-lamp photometric factor; horizontal: the horizontal angles (a tuple); peak, nadir: the largest candela
-    and the one at the nadir, times the multiplier; up: the share of the flux above the horizontal, 0 to 1; text: the
-    file up to its last candela (Latin-1: a character per byte)."""
+    multiplier; flux: lumens of the candela table times the multiplier and the ballast factor; ballast: the ballast
+    factor; ballast_lamp: the ballast-lamp photometric factor; horizontal: the horizontal angles (a tuple); peak,
+    nadir: the largest candela and the one at the nadir, times the multiplier; up: the share of the flux above the
+    horizontal, 0 to 1; text: the file up to its last candela (Latin-1: a character per byte)."""
     __slots__ = ()
 
     def __repr__(self):  # the text can be megabytes
@@ -207,7 +207,7 @@ def parse(data):
     up = 0.0
     if kind == TYPE_C and table > 0:
         up = min(1.0, max(0.0, _flux(vertical, horizontal, candelas, above=90.0) / table))
-    return Photometry(lamps, rated, multiplier, flux, ballast_lamp, tuple(horizontal), peak, nadir, up,
+    return Photometry(lamps, rated, multiplier, flux, ballast, ballast_lamp, tuple(horizontal), peak, nadir, up,
                       data[:n.at].decode("latin-1"))
 
 

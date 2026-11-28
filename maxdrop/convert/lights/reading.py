@@ -37,7 +37,7 @@ def read_params(scene, i, assets=None, ies_files=None):
     a web or IES light; ies_files (convert.ies.Lookup) reads the IES file of a VRayIES and of a photometric web
     light: values "ies_name" (the base name of the file found, or None), "photometry" (convert.ies.Photometry, or
     None) and "photometry_issue" (why a file found is not read, or None); a web light's also "rotation" (block 3,
-    parameters 1 to 3, as stored)."""
+    parameters 1 to 3: X, Y, Z in degrees, an animated one 0, an issue)."""
     family = light_class(scene, i)
     if family == STANDARD:
         return _read_standard(scene, i)
@@ -117,10 +117,9 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
     values["file"] = _file_name(entry)
     web = family == PHOTOMETRIC and values["distribution"] not in (ISOTROPIC, SPOT_DISTRIBUTION, DIFFUSE_DISTRIBUTION)
     if web:
-        # read quietly: not applied yet (maxdrop-o53.3.5 applies and reports it); an animated one is 0
         block = blocks.get(_WEB_ROTATION[0][0])
-        values["rotation"] = tuple(0.0 if block is None else _value(block, pid, [], 0.0, "web rotation")
-                                   for _bid, pid in _WEB_ROTATION)
+        values["rotation"] = tuple(0.0 if block is None else _value(block, pid, issues, 0.0, "web %s rotation" % axis)
+                                   for (_bid, pid), axis in zip(_WEB_ROTATION, "XYZ"))
     if family == IES or web:
         values["ies_name"] = values["photometry"] = values["photometry_issue"] = None
         if ies_files is not None and entry is not None:

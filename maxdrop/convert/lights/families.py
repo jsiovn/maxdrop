@@ -19,16 +19,16 @@ from .ids import (
     P_TYPE, P_UNITS, PHOTOMETRIC, PLANE, POINT, RECTANGLE, RECTANGLE_CONE, REFERENCE_DISTANCE, SHAPE, SHAPE_CYLINDER,
     SHAPE_DISC, SHAPE_LINE, SHAPE_POINT, SHAPE_RECTANGLE, SHAPE_SPHERE, SKYLIGHT, SPHERE, SPOT, SPOT_DISTRIBUTION,
     SPOTLIGHT, STANDARD, SUN, SUN_ANGLE, SUN_COLOR, SUN_IRRADIANCE, SUN_LIGHT, SUN_ZENITH, TEXMAP, TYPE_NAMES,
-    UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD, ROTATION, VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT,
+    UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD, VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT,
     WEB_PROFILE, ZERO_START,
 )
 
 
-class Profile(collections.namedtuple("Profile", "file photometry rotation")):
+class Profile(collections.namedtuple("Profile", "file photometry rotation lookup")):
     """The IES file a light shines with: file the base name of the file found; photometry its convert.ies.Photometry
-    (one per file, shared); rotation a photometric web's X, Y, Z rotation as stored ((0, 0, 0) for a VRayIES; not
-    applied yet, its unit and order not measured: maxdrop-o53.3.5). text, peak, nadir, flux and up are the
-    photometry's."""
+    (one per file, shared); rotation a photometric web's X, Y, Z rotation in degrees as stored ((0, 0, 0) for a
+    VRayIES); lookup the matrix (3 rows) that turns a direction of the light's local frame into the vector Blender's
+    IES Texture reads the file with (web_lookup, IES_LOOKUP). text, peak, nadir, flux and up are the photometry's."""
     __slots__ = ()
 
     text = property(lambda self: self.photometry.text)
@@ -41,29 +41,61 @@ class Profile(collections.namedtuple("Profile", "file photometry rotation")):
         return "Profile(%r, peak %g cd, rotation %r)" % (self.file, self.peak, self.rotation)
 
 
-def _profile(v, rotation=(0.0, 0.0, 0.0)):
-    """The Profile of a light's values (read_params: "photometry" and "ies_name" of the file found), None without,
-    and None for a file whose ballast-lamp factor is not above 0 (Cycles multiplies the candelas by it, V-Ray does
-    not: the light would be dark or negative)."""
+def _turn(axis, degrees):
+    """A right-handed turn about local X, Y or Z (axis 0, 1, 2) of a column vector: 3 rows."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    i, j = ((1, 2), (2, 0), (0, 1))[axis]
+    m = [[float(r == k) for k in range(3)] for r in range(3)]
+    m[i][i], m[i][j], m[j][i], m[j][j] = c, -s, s, c
+    return m
+
+
+def _product(*matrices):
+    """The product of 3 x 3 matrices (rows), left to right, as a tuple of rows."""
+    out = matrices[0]
+    for m in matrices[1:]:
+        out = [[sum(out[r][k] * m[k][q] for k in range(3)) for q in range(3)] for r in range(3)]
+    return tuple(tuple(row) for row in out)
+
+
+def web_lookup(rotation):
+    """The lookup of a photometric web of this X, Y, Z rotation in degrees (measured: docs/FORMAT.md, "Photometric
+    web, measured"): 3ds Max reads the file at theta = acos(-u_z), phi = atan2(-u_y, u_x) with u = R_z(-c) R_y(-b)
+    R_x(a) d; Blender's node at theta = acos(-v_z), phi = atan2(v_x, v_y) + 180 ("The IES Texture node in Blender,
+    measured"), so v = R_z(-90) u."""
+    a, b, c = rotation
+    return _product(_turn(2, -90.0 - c), _turn(1, -b), _turn(0, a))
+
+
+# A VRayIES reads its file at phi = atan2(u_y, u_x), u = d (measured): v = (-u_y, -u_x, u_z), a mirror. Its own
+# rotation_X / Y / Z are not read.
+IES_LOOKUP = ((0.0, -1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+
+
+def _profile(v, rotation=None):
+    """The Profile of a light's values (read_params: "photometry" and "ies_name" of the file found), a web's when
+    rotation is given, a VRayIES's when not; None without a file, and None for a file whose ballast-lamp factor is
+    not above 0 (Cycles multiplies the candelas by it, V-Ray does not: the light would be dark or negative), nor for
+    a web's file whose ballast factor is not (the same: V-Ray's web light leaves it out, measured)."""
     photometry = v.get("photometry")
-    if photometry is None or not photometry.ballast_lamp > 0:
+    if photometry is None or not photometry.ballast_lamp > 0 or (rotation is not None and
+                                                                 not photometry.ballast > 0):
         return None
-    return Profile(v.get("ies_name"), photometry, rotation)
+    if rotation is None:
+        return Profile(v.get("ies_name"), photometry, (0.0, 0.0, 0.0), IES_LOOKUP)
+    return Profile(v.get("ies_name"), photometry, tuple(rotation), web_lookup(rotation))
 
 
 def _shine(ld, s, line, file, issues):
     """ld shines with its profile (docs/FORMAT.md, "The IES Texture node in Blender, measured"): a point light, since a
     spot cuts the profile at half its size and above its horizon; its power s x IES_WATTS over the file's ballast-lamp
     factor (Cycles applies that factor, V-Ray does not), s the factor on the file's candelas; build/ divides by the
-    gain Blender 4.x reads a file with. ld.watts stays the flux it sheds. The issue line, ROTATION appended for a web
-    with a rotation, UPWARD when the file sends light upward."""
+    gain Blender 4.x reads a file with. ld.watts stays the flux it sheds. The issue line, UPWARD appended when the
+    file sends light upward."""
     p = ld.profile
     ld.kind, ld.spot_size, ld.spot_blend = POINT, 0.0, 0.0
     ld.power = s * IES_WATTS / p.photometry.ballast_lamp
-    line = line % file
-    if any(p.rotation):
-        line += ROTATION % tuple(p.rotation)
-    issues.append(line + (UPWARD % ("%.3g" % (100.0 * p.up)) if p.up > 0 else ""))
+    issues.append(line % file + (UPWARD % ("%.3g" % (100.0 * p.up)) if p.up > 0 else ""))
 
 
 class LightDescription:
@@ -372,9 +404,10 @@ def _describe_photometric(key, name, v, meters, swatches, issues):
             if ld.profile is None:
                 issues.append(WEB_FILE % (v["file"] or NO_FILE))
             else:
-                # Not measured (maxdrop-o53.3.5 calibrates it): the light's intensity is taken as the file's peak
-                # (times its multiplier; the file's ballast factor, which Cycles applies, stays on).
-                peak = ld.profile.peak
+                # Measured (docs/FORMAT.md, "Photometric web, measured"): the intensity is the file's largest table
+                # value, whatever its candela multiplier and ballast factor; Cycles multiplies both in (peak has the
+                # multiplier) and _profile refuses a ballast factor of 0.
+                peak = ld.profile.peak * ld.profile.photometry.ballast
                 s = cd / peak if peak > 0 else 0.0
                 ld.watts = s * ld.profile.flux / LUMENS_PER_WATT
                 _shine(ld, s, WEB_PROFILE, v["file"] or NO_FILE, issues)
