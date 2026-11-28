@@ -17,12 +17,14 @@ a light that is off is hidden in the viewport and in renders; the camera sees th
 (Blender makes a light object unseen by the camera, V-Ray the other way round); diffuse and glossy rays see it as
 the description says (Object.visible_camera / visible_diffuse / visible_glossy, the same on 4.2 and 5.2).
 A light with a profile (an IES file, convert.lights: a POINT light) gets a node tree (compat.light_nodes): an IES
-Texture node in internal mode, its Text the profile's text, into the Strength of the Emission. EEVEE ignores a
-light's nodes and draws the plain light (measured: docs/FORMAT.md, "The IES Texture node in Blender, measured"), so
-its energy is the description's watts (the flux it sheds) and the node's Strength input, which Cycles multiplies in,
-carries the rest of its power over those watts, divided by the gain at which Blender 4.x reads the file
-(compat.ies_gain). One Text per file: texts, a dict the build keeps ({(file name, text): Text}), gives it to every
-light of that file.
+Texture node in internal mode, its Text the profile's text, into the Strength of the Emission; its Vector the
+profile's lookup times Texture Coordinate > Normal (the node's own default when unlinked, measured: the direction of
+the shaded point in the light's local frame), one Vector Math dot product per row into a Combine XYZ, so that it
+reads the file where 3ds Max does and the nodes of the light keep sharing it. EEVEE ignores a light's nodes and
+draws the plain light (measured: docs/FORMAT.md, "The IES Texture node in Blender, measured"), so its energy is the
+description's watts (the flux it sheds) and the node's Strength input, which Cycles multiplies in, carries the rest
+of its power over those watts, divided by the gain at which Blender 4.x reads the file (compat.ies_gain). One Text
+per file: texts, a dict the build keeps ({(file name, text): Text}), gives it to every light of that file.
 """
 import bpy
 
@@ -55,11 +57,25 @@ def make_light(ld, strength=1.0, texts=None):
         gain = compat.ies_gain(ld.profile.photometry.horizontal)
         node.inputs["Strength"].default_value = ld.power / (ld.watts * gain) if ld.watts else 0.0
         tree.links.new(node.outputs[0], emission.inputs["Strength"])  # Fac on 4.x, Factor on 5.x
+        _lookup(tree, ld.profile.lookup, node.inputs["Vector"])
     light.color = ld.color
     light.diffuse_factor = ld.diffuse
     light.specular_factor = ld.specular
     light.use_shadow = ld.shadow
     return light
+
+
+def _lookup(tree, rows, socket):
+    """Texture Coordinate > Normal times the matrix rows into socket: a dot product per row, a Combine XYZ."""
+    normal = tree.nodes.new("ShaderNodeTexCoord").outputs["Normal"]
+    combine = tree.nodes.new("ShaderNodeCombineXYZ")
+    for row, axis in zip(rows, ("X", "Y", "Z")):
+        dot = tree.nodes.new("ShaderNodeVectorMath")
+        dot.operation = 'DOT_PRODUCT'
+        dot.inputs[1].default_value = row
+        tree.links.new(normal, dot.inputs[0])
+        tree.links.new(dot.outputs["Value"], combine.inputs[axis])
+    tree.links.new(combine.outputs["Vector"], socket)
 
 
 def _text(profile, texts):

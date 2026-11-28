@@ -562,6 +562,27 @@ def _ies_nodes(light):
     return [n for n in tree.nodes if n.bl_idname == "ShaderNodeTexIES"] if tree is not None else []
 
 
+def _lookup_rows(node):
+    """The rows of the matrix the IES Texture node's Vector is: Texture Coordinate > Normal dotted with each row into
+    a Combine XYZ; None when its Vector is not that."""
+    links = node.inputs["Vector"].links
+    combine = links[0].from_node if links else None
+    if combine is None or combine.bl_idname != "ShaderNodeCombineXYZ":
+        return None
+    rows = []
+    for axis in ("X", "Y", "Z"):
+        links = combine.inputs[axis].links
+        dot = links[0].from_node if links else None
+        if dot is None or dot.bl_idname != "ShaderNodeVectorMath" or dot.operation != 'DOT_PRODUCT':
+            return None
+        normal = dot.inputs[0].links
+        if not normal or normal[0].from_node.bl_idname != "ShaderNodeTexCoord" or \
+                normal[0].from_socket.name != "Normal" or links[0].from_socket.name != "Value":
+            return None
+        rows.append(tuple(dot.inputs[1].default_value))
+    return rows
+
+
 def _layout_gain(planes):
     """The gain docs/FORMAT.md measured for Blender 4.2 and 4.5 ("The IES Texture node in Blender, measured"): 35/32
     for one plane, 17/16 for planes 0 and 180; 1 on 5.x."""
@@ -576,8 +597,10 @@ def check_ies_light():
     is, a NUL a space), its output into the Strength of the Emission on the active Light Output; its energy the
     description's watts x Light Strength (what EEVEE draws), the node's Strength input its power over its watts and
     4.x's layout gain (35/32 for one plane, 17/16 for planes 0 and 180), so that Cycles gets power x Light Strength over
-    that gain; two lights of one file share its Text, another file has its own; a light without a profile is the wide
-    spot without an IES node (4.x: no nodes)."""
+    that gain; its Vector the profile's lookup (IES_LOOKUP; a web of rotation (10, 20, 30) its web_lookup) times
+    Texture Coordinate > Normal, a dot product per row into a Combine XYZ; two lights of one file share its Text,
+    another file has its own (the web shares down.ies); a light without a profile is the wide spot without an IES
+    node (4.x: no nodes)."""
     from maxdrop import compat, options
     from maxdrop.build import lights as build_lights
     from maxdrop.convert import colors, ies
@@ -594,10 +617,14 @@ def check_ies_light():
                  photometry_issue=None)
         return L.describe(1, name, v, 0.001, colors.GAMMA_ON)[0]
 
+    web = {L.CLASS: L.PHOTOMETRIC, "shape": L.SHAPE_POINT, "file": "down.ies"}
+    web.update({n: default for n, (_b, _p, default) in L._PHOTOMETRIC_PARAMS.items()})
+    web.update(distribution=L.WEB, rotation=(10.0, 20.0, 30.0), photometry=ies.parse(files["down.ies"][0]),
+               ies_name="down.ies", photometry_issue=None)
     empty_scene()
     texts = {}
     lds = [described("IesDownA", "down.ies"), described("IesDownB", "down.ies"), described("IesTwo", "two.ies"),
-           described("IesNone", None)]
+           described("IesNone", None), L.describe(1, "WebDown", web, 0.001, colors.GAMMA_ON)[0]]
     made = [build_lights.make_light(ld, options.LIGHT_STRENGTH, texts) for ld in lds]
     try:
         for light, ld in zip(made[:3], lds[:3]):
@@ -620,9 +647,17 @@ def check_ies_light():
                   node is not None and node.mode == 'INTERNAL' and linked and text is not None and
                   text.as_string() == ld.profile.text.replace("\0", " "),
                   "%d nodes, %s" % (len(nodes), text and repr(text.as_string()[:60])))
+        for light, ld in zip(made[:3] + made[4:], lds[:3] + lds[4:]):
+            rows = _lookup_rows(_ies_nodes(light)[0])
+            want = L.IES_LOOKUP if ld.profile.rotation == (0.0, 0.0, 0.0) else L.web_lookup((10.0, 20.0, 30.0))
+            check("ies light %s: its Vector the profile's lookup times Texture Coordinate > Normal" % ld.name,
+                  rows is not None and ld.profile.lookup == want and
+                  all(abs(a - b) <= 1e-6 for row, w in zip(rows, want) for a, b in zip(row, w)),
+                  "%s vs %s" % (rows, want))
         texts_of = [_ies_nodes(light)[0].ies for light in made[:3]]
         check("ies light: two lights of one file share its Text, another file has its own",
               texts_of[0] == texts_of[1] != texts_of[2] and len(texts) == 2 and
+              _ies_nodes(made[4])[0].ies == texts_of[0] and
               texts_of[0].name == "down.ies" and "\r\n" in texts_of[0].as_string() and
               "Max Drop" in texts_of[2].as_string(), str([t.name for t in texts_of]))
         light = made[3]
