@@ -2168,7 +2168,7 @@ Reference parameters, checked against the oracle's targets on every fixture:
   from the fixtures' `0x0013` tables (vray_more's: VRayOverrideMtl at 1 to 5, VRayLightMtl `texmap`,
   `opacity_texmap`, `displacement_texmap` at 1, 2, 3, as corpus scene B has them; VRayMtlWrapper, Double Sided and
   Shellac at 1, 2; layered's Blend `map1`, `map2`, `mask` (5, 6, 7) at 1, 2, 3) and, for Composite and class
-  `0xC90017A5` (no fixture `0x0013` entry: texmap_rules' Composite
+  `0xC90017A5` (Cellular; procedurals' `0x0013` has since given the same table; texmap_rules' Composite
   keeps its maps as block references), from corpus scene B's (format 20000); every object of scene A agrees.
   Output `map1` (0) at slot 0 comes from scene A alone (maxdrop-6n0.6.3): its 8 Output maps hold the map at owner
   slot 0 (1 the TexOutput, 2 the block), the map 3ds Max reports, and 2 of them store -1; the fixtures (3ds Max
@@ -2917,15 +2917,15 @@ tell the sources apart; the source is in the leaf above.
 `procedurals.maps.jsonl` has a line per 3D map after the twelve lines of the 2D maps and Dent (which keep their
 16 x 16 layout): `name`, `class_id`, `grid` (64), `footprint` (`plane` "xy", `z` 0, `extent` s: 10, the box's
 width, for the XYZ sources, 1 for the map channel), `stats`, then `samples`, 4096 of `[u, v, r, g, b]` laid out as
-the 16 x 16 ones, u and v the cell centers (the point is (u s, v s, 0)). `stats` are of the gray g = (r + g + b) / 3
+the 16 x 16 ones, u and v the cell centers (the point is (u s, v s, 0)). `stats` are of the gray y = (r + g + b) / 3
 of each sample, computed in doubles by the script from the values renderMap gives (recomputed from the written
 samples, rounded to six digits: the same within 3.2e-6):
 
-- `mean`: the mean of g over the N = n x n samples;
-- `std`: the population standard deviation, the square root of the mean of (g - mean)^2;
+- `mean`: the mean of y over the N = n x n samples;
+- `std`: the population standard deviation, the square root of the mean of (y - mean)^2;
 - `deciles`: nine values, the k-th (k = 1 to 9) the sample at index floor(k N / 10) of the grays sorted in
   increasing order, counted from 0 (no interpolation);
-- `feature_length`: from the autocorrelation along a row, rho(L) = sum of (g[r][i] - mean)(g[r][i + L] - mean) over
+- `feature_length`: from the autocorrelation along a row, rho(L) = sum of (y[r][i] - mean)(y[r][i + L] - mean) over
   every row r and every i with i + L < n, divided by n (n - L) and by the variance (the mean, the variance: those
   of the whole grid; no wrap at the row's end). For the first lag L (from 1) with rho(L) < 0.5, the lag where
   rho crosses one half, linearly between L - 1 (rho(0) = 1) and L, times the cell size s / n: a distance in file
