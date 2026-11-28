@@ -11,22 +11,26 @@
 Blender runs headless with --factory-startup and its own profile (--profile becomes BLENDER_USER_RESOURCES) and
 runs this file inside it: the dev package of this checkout imports the file with the operator's default options
 (Units: Auto), the scene is rendered through scene.camera with EEVEE (the world dark, so only the imported lights
-light it; Standard view transform, so a missing texture's magenta stays magenta) at --size pixels along the long
-side, once as imported and once with the imported lights switched off, and the result is written as
-<out>/<label>-<tag>.json beside the images (.png, -lights-off.png) and Blender's console log (.log). --tag tells
-runs of several Blender versions apart: a run replaces the files of the same label and tag. The answers, yes or no:
+light it; Standard view transform, so a missing texture's magenta stays magenta; the view exposure the import set,
+the scene camera's, as the user sees it) at --size pixels along the long side, once as imported and once with the
+imported lights switched off (the same exposure), and the result is written as <out>/<label>-<tag>.json
+beside the images (.png, -lights-off.png) and Blender's console log (.log). --tag tells runs of several Blender
+versions apart: a run replaces the files of the same label and tag. The answers, yes or no:
 
     traceback   Blender finished and its log holds no Python traceback
     magenta     at most MAGENTA_MAX of the pixels are magenta (a texture that did not load)
     lit         the mean luminance of the image is at least LIT_MEAN_MIN, and at least LIGHTS_SHARE_MIN of it goes
                 when the imported lights are switched off (the lights work, not only emissive materials)
+    exposed     at most CLIPPED_MAX of the pixels are clipped white (every channel at least CLIPPED): the imported
+                exposure and lights do not blow the image out
     closed      rays from the camera through each quadrant of its frame hit geometry, at least CLOSED_MIN of them
     scale       floor to ceiling in front of the camera (vertical rays) is within HEIGHT meters
     report      the report accounts for every node, light, camera and modifier class of the file read again, and
                 every texture was found and loaded (accounting())
 
-The JSON holds counts, class names and issue kinds (names, file names and numbers removed: issue_kind()) only; read
-it before quoting it anywhere public, as a name the rules miss can slip through. The images and the log show and
+The JSON holds counts, class names, issue kinds (names, file names and numbers removed: issue_kind()), the image's
+statistics and the exposure it was rendered with (image.exposure, in stops) only; read it before quoting it anywhere
+public, as a name the rules miss can slip through. The images and the log show and
 name the scene: keep all of them outside the repository for scenes that are not yours. Exit 0 when every answer is
 yes. Unlike tools/baseline.py there is no memory watch, only the time limit. Standard library only outside Blender.
 """
@@ -40,6 +44,9 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAGENTA_MAX = 0.001       # share of the pixels
+CLIPPED = 0.99            # display value every channel of a clipped-white pixel reaches: white only, not a saturated
+                          # color or a warm blown-out area such as (1, 1, 0.85)
+CLIPPED_MAX = 0.05        # share of the pixels: windows and lamp shades may clip a little, as in 3ds Max
 LIT_MEAN_MIN = 0.02       # mean Rec. 709 luminance of the display image, 0..1
 CLOSED_MIN = 0.9          # share of the rays of each quadrant that hit geometry
 HEIGHT = (2.2, 4.5)       # meters, floor to ceiling
@@ -58,11 +65,12 @@ _NUMBER = re.compile(r"(?<![A-Za-z_\d])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
 
 def image_stats(pixels, width, height):
-    """Mean luminance, the share of lit pixels and the share of magenta ones of a flat RGBA list (display values)."""
+    """Mean luminance, the share of lit pixels, of magenta ones and of clipped-white ones (every channel at least
+    CLIPPED) of a flat RGBA list (display values)."""
     count = width * height
     if len(pixels) != count * 4 or count == 0:
         raise ValueError("%d values for a %d x %d RGBA image" % (len(pixels), width, height))
-    total = lit = magenta = 0
+    total = lit = magenta = clipped = 0
     for k in range(0, len(pixels), 4):
         r, g, b = pixels[k], pixels[k + 1], pixels[k + 2]
         y = 0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -70,8 +78,9 @@ def image_stats(pixels, width, height):
         lit += y >= LIT
         low, high = min(r, b), max(r, b)
         magenta += high >= 0.15 and low >= 0.6 * high and g <= 0.25 * low
+        clipped += min(r, g, b) >= CLIPPED
     return {"mean_luminance": round(total / count, 4), "lit_share": round(lit / count, 4),
-            "magenta_share": round(magenta / count, 5)}
+            "magenta_share": round(magenta / count, 5), "clipped_share": round(clipped / count, 5)}
 
 
 def issue_kind(reason):
@@ -96,6 +105,8 @@ def verdict(result):
         "lit": image is not None and image["mean_luminance"] >= LIT_MEAN_MIN
         and image.get("lights_off_mean_luminance") is not None
         and image["mean_luminance"] - image["lights_off_mean_luminance"] >= LIGHTS_SHARE_MIN * image["mean_luminance"],
+        "exposed": image is not None and image.get("clipped_share") is not None
+        and image["clipped_share"] <= CLIPPED_MAX,
         "closed": bool(result.get("scene_camera")) and rays is not None
         and all(share >= CLOSED_MIN for share in rays["quadrants"]),
         "scale": height is not None and HEIGHT[0] <= height <= HEIGHT[1],
@@ -328,7 +339,7 @@ def _render(bpy, scene, png, size):
     scene.eevee.taa_render_samples = 16
     scene.view_settings.view_transform = 'Standard'
     scene.view_settings.look = 'None'
-    scene.view_settings.exposure = 0.0
+    # The view exposure stays as the import set it (the scene camera's): the gate measures what the user sees.
     scene.view_settings.gamma = 1.0
     world = scene.world
     if world is not None:
@@ -345,7 +356,8 @@ def _render(bpy, scene, png, size):
     r.image_settings.color_mode = 'RGBA'
     start = time.perf_counter()
     stats = _render_still(bpy, scene, png)
-    stats.update(render_seconds=round(time.perf_counter() - start, 1), engine=r.engine)
+    stats.update(render_seconds=round(time.perf_counter() - start, 1), engine=r.engine,
+                 exposure=round(scene.view_settings.exposure, 3))
     # Again without the imported lights: an emissive material alone must not pass for working lights.
     lights = [ob for ob in scene.objects if ob.type == 'LIGHT' and not ob.hide_render]
     stats["lights_off_mean_luminance"] = None
