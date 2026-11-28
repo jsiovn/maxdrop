@@ -17,6 +17,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   thresholds (its two colors or maps mixed by it, the pattern as the height in a bump slot), instead of "no bitmap
   below", and counted under Approximated in the report; Blender's noise is another pattern than 3ds Max's, and its
   scale and contrast are not measured against 3ds Max yet.
+- Maps: a Noise takes its coordinates where 3ds Max takes them: the object's, the world's or a map channel's (its
+  size and offset in UV units there), its offset, tiling and angle in the order 3ds Max applies them, instead of the
+  object's coordinates whatever its source; vertex color coordinates are drawn on UV channel 1, a line in the report.
+- Maps: a Cellular is drawn with Blender's Voronoi Texture on its coordinates (circular or chips, fractal, its size,
+  spread and thresholds ramping its cell color and its two division colors or maps), instead of "no bitmap below",
+  and counted under Approximated in the report; Blender's cells are another pattern than 3ds Max's, and its scale and
+  shading are not measured against 3ds Max yet.
 - Materials: a VRayBlendMtl with coats is drawn as its base with each coat that is on over it (a Principled BSDF per
   coat, mixed, or added in additive mode, by its blend color or blend map), instead of its base alone; a colored
   blend color is drawn as its mean (a line in the report).

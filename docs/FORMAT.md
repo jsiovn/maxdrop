@@ -2504,23 +2504,47 @@ Math nodes (Mapping, Separate XYZ, FLOOR, ADD, WRAP to 0..2), which the Blender 
 | Class (ClassID) | Parameters |
 |---|---|
 | Noise `(0x234, 0)` (pblock_animated, standard_shaders, vray_more, vray_texmaps) | 0 color1, 1 color2, 2 map1, 3 map2, 4 / 5 map1Enabled / map2Enabled, 6 size (file units; 635 in the millimeter fixtures, whose scripts create the Noise without a size: 3ds Max's default, 25 inches), 7 phase, 8 levels, 9 thresholdLow, 10 thresholdHigh, 11 type (0 regular, 1 fractal, 2 turbulence), 12 coords (its XYZGen, a part), 13 output (its Output part) |
-| XYZGen `(0x100, 0)`, superclass `0x0C30` (a Noise's coords) | old ParamBlock: 0 offset (Point3, file units), 1 tiling (Point3), 2 angle (Point3), 3 / 4 floats (1 and 0 in every fixture; assumed blur and blur offset, not read); its u32 leaves `0x0002`, `0x0010`, `0x0004` hold 0, 1, 1 in every fixture Noise: the coordinate source is among them, not decoded (maxdrop-o53.2.6) |
+| XYZGen `(0x100, 0)`, superclass `0x0C30` (a Noise's or Cellular's coords) | old ParamBlock: 0 offset (Point3, file units), 1 tiling (Point3), 2 angle (Point3), 3 / 4 blur and blur offset (not read); its u32 leaves `0x0002` the coordinate source (0 Object XYZ, 1 explicit map channel, 2 vertex color, 3 World XYZ) and `0x0004` the map channel, read by `reader/materials.xyz_source` (decoded by maxdrop-o53.2.6, below; `0x0010` not known, not read) |
+| Cellular `(0xC90017A5, 0x111940BB)` (procedurals) | 0 cellColor, 1 / 2 divColor1 / divColor2, 3 cellMap, 4 / 5 divMap1 / divMap2, 6 to 8 map1Enabled to map3Enabled (cellMap, divMap1, divMap2), 9 variation, 10 size (file units), 11 spread, 12 to 14 lowThresh, midThresh, highThresh, 15 type (0 circular, 1 chips), 16 fractal, 17 iteration, 18 roughness, 19 smooth, 20 adaptive (19 and 20 not read), 21 coords (its XYZGen, a part at reference 1), 22 output (its Output part, reference 2) |
 
 Noise (maxdrop-o53.1.5) is a Mix of its two sides by a Noise leaf, approximated (counted as a procedural map drawn
 with Blender's own pattern): a Noise Texture (fBm, normalized, roughness 0.5, lacunarity 2) on Blender's object
-coordinates p (meters) through a Mapping node, q = R(angle) (tiling * (p - offset)) / size, the offset and size in
-meters (file units times the import's meters per unit), the angle in radians (as a UVGen's old ParamBlock).
+coordinates p (meters) through a Mapping node, q = R(angle) (tiling * p + offset) / size (maxdrop-o53.3.3: the
+order renderMap measured, below), the offset and size in meters (file units times the import's meters per unit),
+the angle in radians (as a UVGen's old ParamBlock).
 Provisional, not measured until maxdrop-o53.3.10 fits them against 3ds Max's samples: that scale (one Blender noise
-unit per size), the order offset, tiling, angle; Detail = levels - 1 for fractal and turbulence (a level an octave),
+unit per size); Detail = levels - 1 for fractal and turbulence (a level an octave),
 0 for regular (3ds Max uses levels only for those two); turbulence as |2 fBm - 1|; phase as the 4D noise's W (3D
 at phase 0: another function, so the spots change as soon as the phase leaves 0); the
-thresholds as a clamped Map Range from low to high (high at least 0.001 above low). The coordinate source is drawn
-as Object XYZ (maxdrop-o53.3.3 applies the others), on Blender's object coordinates, which hold the pivot offset
-the build bakes into the mesh (3ds Max's Object XYZ may not: with an offset rotation or scale and a tiling not the
-same on every axis the pattern may turn). With the gamma off it is computed on the stored values, as a
+thresholds as a clamped Map Range from low to high (high at least 0.001 above low). The coordinate source
+(maxdrop-o53.3.3): Object XYZ on Blender's object coordinates (Texture Coordinate > Object), which hold the pivot
+offset the build bakes into the mesh (3ds Max's Object XYZ may not: with an offset rotation or scale and a tiling
+not the same on every axis the pattern may turn); World XYZ on Geometry > Position (Texture Coordinate has no world
+output), world space in meters, the import's Scale included as for the objects; an explicit map channel on that
+channel's UV (Texture Coordinate > UV for channel 1, a UV Map node for another), its size and offset in UV units as
+stored (not times meters). Without the leaf Object XYZ (3ds Max's default); vertex color, another value or a channel
+outside 1..99 drawn on Object XYZ or UV channel 1, a line. Which point Object XYZ and World XYZ take on a mesh is
+not measured (renderMap has no node). With the gamma off it is computed on the stored values, as a
 Falloff (MASK_MIXES; not measured); its Output part an Adjust. In a bump input with black and white sides the leaf
 itself, in a normal map's normal slot nothing (a line). Blender's noise is another function than 3ds Max's: only
 the scale, the octaves and the contrast can match.
+
+Cellular (maxdrop-o53.3.3) is Mix(Mix(cell, division 1) by Remap(u, low to mid), division 2) by Remap(u, mid to
+high), each side its map when used, else its color (3ds Max's defaults white, grey 0.5, white), approximated and
+counted as Noise; u a Cellular leaf: a Voronoi Texture (3D, Euclidean, Scale 1, randomness 1, normalized) on its
+coordinate source as Noise's (the same sources, units and q = R(angle) (tiling * p + offset) / size), then a
+MULTIPLY_ADD: circular u = F1 / spread, chips u = 1 - (the distance to the edge) / spread; fractal on: Detail =
+iteration - 1 (0..15), roughness 0.5, lacunarity 2, else Detail 0. The Remaps are Float Curves, flat past their
+ends: the cell color up to lowThresh, division 1 at midThresh, division 2 from highThresh (each clamped to 0..1 and at
+least 0.001 above the one before). Provisional, not measured until maxdrop-o53.3.10 fits them against the
+procedurals samples (below): one Blender cell per size, both shading formulas and the spread's place in them, the
+ramp's order, an iteration as an octave, and the default size of 5 inches (0.127 m) a size that cannot be read
+takes (assumed in inches as Noise's 25). The samples already say: chips holds the cell color (its 0.706 gray) over
+the upper deciles, divisions narrow at the edges; circular has no such plateau (its grays 0.40 to 0.70, between
+division 1 and the cell color). A spread not above 0: 0.5 (3ds Max's default); type outside 0 / 1: circular;
+variation and, with fractal, roughness not 0: not converted; each a line. Bump smoothing and adaptive are not read.
+With the gamma off it is computed on the stored values (MASK_MIXES); its Output part an Adjust; in a normal map's
+normal slot nothing (a line).
 
 Empty wrappers, measured (maxdrop-em3.76; 3ds Max 2020, gamma off, renderMap and V-Ray 5.2 renders with linear
 color mapping, a plane under an orthographic camera). An Output or RGB Tint with map1 unset or map1Enabled off renders
@@ -3108,7 +3132,7 @@ millimeters).
 | Cellular `(0xC90017A5, 0x111940BB)` | 0 block 0, 1 coords (an XYZGen), 2 output, 3 cellMap, 4 divMap1, 5 divMap2 | 0 cellColor, 1 / 2 divColor1 / divColor2, 3 cellMap, 4 / 5 divMap1 / divMap2, 6-8 their switches, 9 variation, 10 size, 11 spread, 12-14 lowThresh, midThresh, highThresh, 15 type (0 circular, 1 chips), 16 fractal, 17 iteration, 18 roughness, 19 smooth, 20 adaptive, 21 coords, 22 output (`0x0013`: {3: 3, 4: 4, 5: 5, 21: 1, 22: 2}) |
 
 Cellular's ClassID is the class `maxdrop/reader/owner_slots.py` calls `LAYERED_TEXMAP`, measured on corpus scene B
-only: procedurals' `0x0013` is the same table.
+only: procedurals' `0x0013` is the same table. `maxdrop/reader/classids.py` names it `CELLULAR` (maxdrop-o53.3.3).
 
 The XYZGen of a 3D map (Noise, Cellular, Dent) is class `(0x100, 0)` of superclass XYZGen `0x0C30` (named
 "Placement", like a UVGen). Its leaves, each a `u32` (`tools/maxdiff.py` on one-change saves of a Noise, the base
