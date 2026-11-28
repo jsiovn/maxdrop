@@ -20,10 +20,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Materials: a VRayBlendMtl with coats is drawn as its base with each coat that is on over it (a Principled BSDF per
   coat, mixed, or added in additive mode, by its blend color or blend map), instead of its base alone; a colored
   blend color is drawn as its mean (a line in the report).
-- Materials: the weights of VRayBlendMtl's coats, VRay2SidedMtl's translucency and Blend follow V-Ray 5.2's renders
-  (measured): the stored values mixed by the map multiplier (past 100 % too), then the scene's swatch rule, where
-  the decoded sides were mixed before; a translucency map counts with its checkbox off, as in V-Ray, and Force
-  1-sided sub-materials off over a double-sided sub-material lets no light through.
+- Materials: the weights of VRayBlendMtl's coats and VRay2SidedMtl's translucency follow V-Ray 5.2's renders
+  (measured), as the new Blend's do: the stored values mixed by the map multiplier (past 100 % too), then the scene's
+  swatch rule, where the decoded sides were mixed before; a translucency map counts with its checkbox off, as in
+  V-Ray, and Force 1-sided sub-materials off over a double-sided VRayMtl lets no light through.
 - Materials: a VRay2SidedMtl whose translucency is not black lets light through: its front material with a
   Translucent BSDF mixed in by the translucency (its color or map), and its back material, when switched on (also at
   a black translucency), on back faces, instead of its front material alone; a colored translucency is drawn as

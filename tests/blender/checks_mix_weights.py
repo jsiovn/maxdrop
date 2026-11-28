@@ -11,46 +11,7 @@ import tempfile
 import bpy
 
 from .core import check, empty_scene
-from .nodes import _from, _input, _output_of, _write_png
-
-
-def _value(socket, f, image):
-    """The float reaching socket when the image gives f, from the nodes' own constants."""
-    if not socket.is_linked:
-        v = socket.default_value
-        return float(v) if not hasattr(v, "__len__") else sum(v[:3]) / 3.0
-    n = _from(socket)
-    if n == image:
-        return f
-    if n.bl_idname == "ShaderNodeMath":
-        x = [_value(i, f, image) for i in n.inputs[:3]]
-        return {'MULTIPLY_ADD': lambda: x[0] * x[1] + x[2], 'POWER': lambda: x[0] ** x[1] if x[0] > 0 else 0.0,
-                'DIVIDE': lambda: x[0] / x[1], 'LESS_THAN': lambda: float(x[0] < x[1]),
-                'MULTIPLY': lambda: x[0] * x[1], 'SUBTRACT': lambda: x[0] - x[1]}[n.operation]()
-    if n.bl_idname == "ShaderNodeMix":
-        t = _value(_input(n, "Factor_Float"), f, image)
-        if n.clamp_factor:
-            t = min(1.0, max(0.0, t))
-        kind = "Float" if n.data_type == 'FLOAT' else "Color"
-        a, b = _value(_input(n, "A_" + kind), f, image), _value(_input(n, "B_" + kind), f, image)
-        if n.data_type == 'RGBA' and n.blend_type == 'ADD':
-            return a + b * t
-        if n.data_type == 'RGBA' and n.blend_type == 'MULTIPLY':
-            return a * (1.0 - t + t * b)
-        return a + (b - a) * t
-    if n.bl_idname == "ShaderNodeVectorMath" and n.operation == 'DOT_PRODUCT':
-        weights = _input(n, "Vector_001").default_value
-        return _value(_input(n, "Vector"), f, image) * sum(weights)
-    if n.bl_idname == "ShaderNodeMapRange" and n.interpolation_type == 'SMOOTHSTEP':
-        lo, hi = _input(n, "From Min").default_value, _input(n, "From Max").default_value
-        u = min(1.0, max(0.0, (_value(_input(n, "Value"), f, image) - lo) / (hi - lo)))
-        return u * u * (3.0 - 2.0 * u)
-    if n.bl_idname == "ShaderNodeCombineXYZ":  # a constant below 0 (the builder's unclamped color)
-        return sum(_value(_input(n, k), f, image) for k in "XYZ") / 3.0
-    if n.bl_idname == "ShaderNodeFloatCurve":
-        n.mapping.initialize()
-        return n.mapping.evaluate(n.mapping.curves[0], _value(_input(n, "Value"), f, image))
-    raise ValueError(n.bl_idname)
+from .nodes import _float_value as _value, _from, _output_of, _write_png
 
 
 def _smooth(x, lower, upper):
@@ -59,10 +20,10 @@ def _smooth(x, lower, upper):
 
 
 def check_builder_mix_weights():
-    """Three coats mixed over a base: Decode(Smoothstep(mask)) (a gamma-off Blend mask under Use Curve), the clamped
-    lerp past 100 % (a Float Curve flat past 0 and 1 over (1 - f) w + f map), and a lost mask under its curve: the
-    first two linked into their Mix Shaders and evaluated from the nodes against the formulas, the third at its
-    fallback, unlinked."""
+    """Four coats mixed over a base: Decode(Smoothstep(mask)) (a gamma-off Blend mask under Use Curve), the clamped
+    lerp past 100 % (a Float Curve flat past 0 and 1 over (1 - f) w + f map), a lost mask under its curve and a
+    constant map past 100 %: the first two linked into their Mix Shaders and evaluated from the nodes against the
+    formulas, the third at its fallback, unlinked, the fourth folded into the Float Curve's input."""
     from maxdrop.build import materials as build_materials
     from maxdrop.convert import colors
     from maxdrop.convert import materials as cm
@@ -80,11 +41,15 @@ def check_builder_mix_weights():
                                                    tx.Multiply(img, tx.Constant(1.5))), ((0.0, 0.0), (1.0, 1.0))),
                                  tx.DATA)
         gone = tx.TextureGraphIR(tx.Decode(tx.Smoothstep(lost, 0.3, 0.7), mean=True), tx.DATA)
+        flat = tx.TextureGraphIR(tx.Remap(tx.Blend(tx.BLEND_ADD, tx.Constant(-0.1),
+                                                   tx.Multiply(tx.Constant(0.5), tx.Constant(1.5))),
+                                          ((0.0, 0.0), (1.0, 1.0))), tx.DATA)
         base = cm.MaterialIR(90, "MixWeights", "test", base_color=cm.Input((1.0, 0.0, 0.0)))
         coat = cm.MaterialIR(91, "MixCoat", "test", base_color=cm.Input((0.0, 1.0, 0.0)))
         base.layers = [cm.Layer(coat, 1.0, cm.MapRef(1), curve, cm.MIX, 0.2),
                        cm.Layer(coat, 1.0, cm.MapRef(1, 1.5), over, cm.MIX, 0.3),
-                       cm.Layer(coat, 1.0, cm.MapRef(2), gone, cm.MIX, 0.4)]
+                       cm.Layer(coat, 1.0, cm.MapRef(2), gone, cm.MIX, 0.4),
+                       cm.Layer(coat, 1.0, cm.MapRef(3, 1.5), flat, cm.MIX, 0.5)]
         m = build_materials.MaterialBuilder().make(base)
         top = _from(_output_of(m).inputs["Surface"])
         chain = []
@@ -92,8 +57,8 @@ def check_builder_mix_weights():
             chain.append(top)
             top = _from(top.inputs[1])
         chain.reverse()  # bottom first
-        check("mix weights: a Mix Shader per coat, bottom first", len(chain) == 3, str(len(chain)))
-        if len(chain) != 3:
+        check("mix weights: a Mix Shader per coat, bottom first", len(chain) == 4, str(len(chain)))
+        if len(chain) != 4:
             return
         image = next(n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeTexImage")
         samples = (0.0, 0.2, 0.35, 0.5, 0.62, 0.9, 1.0)
@@ -107,6 +72,9 @@ def check_builder_mix_weights():
               and all(abs(a - b) <= 1e-4 for a, b in zip(got, want)), "%s %s" % (got, want))
         check("mix weights: a lost mask under its curve draws the fallback", not chain[2].inputs[0].is_linked
               and abs(chain[2].inputs[0].default_value - 0.4) < 1e-6, str(chain[2].inputs[0].default_value))
+        got = _value(chain[3].inputs[0], 0.0, image)
+        check("mix weights: a constant map past 100 % folded, through the clamp: 1.5 x 0.5 - 0.1",
+              abs(got - 0.65) < 1e-4, str(got))
         bpy.data.materials.remove(m)
     finally:
         empty_scene()

@@ -368,6 +368,46 @@ def _color_into_float(material):
             for k in material.node_tree.links if k.from_socket.type == 'RGBA' and k.to_socket.type == 'VALUE']
 
 
+def _float_value(socket, f, image):
+    """The float reaching socket when node image gives f, from the nodes' own constants (Math, Mix, a dot product,
+    Map Range smoothstep, Combine XYZ, Float Curve)."""
+    if not socket.is_linked:
+        v = socket.default_value
+        return float(v) if not hasattr(v, "__len__") else sum(v[:3]) / 3.0
+    n = _from(socket)
+    if n == image:
+        return f
+    if n.bl_idname == "ShaderNodeMath":
+        x = [_float_value(i, f, image) for i in n.inputs[:3]]
+        return {'MULTIPLY_ADD': lambda: x[0] * x[1] + x[2], 'POWER': lambda: x[0] ** x[1] if x[0] > 0 else 0.0,
+                'DIVIDE': lambda: x[0] / x[1], 'LESS_THAN': lambda: float(x[0] < x[1]),
+                'MULTIPLY': lambda: x[0] * x[1], 'SUBTRACT': lambda: x[0] - x[1]}[n.operation]()
+    if n.bl_idname == "ShaderNodeMix":
+        t = _float_value(_input(n, "Factor_Float"), f, image)
+        if n.clamp_factor:
+            t = min(1.0, max(0.0, t))
+        kind = "Float" if n.data_type == 'FLOAT' else "Color"
+        a, b = _float_value(_input(n, "A_" + kind), f, image), _float_value(_input(n, "B_" + kind), f, image)
+        if n.data_type == 'RGBA' and n.blend_type == 'ADD':
+            return a + b * t
+        if n.data_type == 'RGBA' and n.blend_type == 'MULTIPLY':
+            return a * (1.0 - t + t * b)
+        return a + (b - a) * t
+    if n.bl_idname == "ShaderNodeVectorMath" and n.operation == 'DOT_PRODUCT':
+        weights = _input(n, "Vector_001").default_value
+        return _float_value(_input(n, "Vector"), f, image) * sum(weights)
+    if n.bl_idname == "ShaderNodeMapRange" and n.interpolation_type == 'SMOOTHSTEP':
+        lo, hi = _input(n, "From Min").default_value, _input(n, "From Max").default_value
+        u = min(1.0, max(0.0, (_float_value(_input(n, "Value"), f, image) - lo) / (hi - lo)))
+        return u * u * (3.0 - 2.0 * u)
+    if n.bl_idname == "ShaderNodeCombineXYZ":  # a constant below 0 (the builder's unclamped color)
+        return sum(_float_value(_input(n, k), f, image) for k in "XYZ") / 3.0
+    if n.bl_idname == "ShaderNodeFloatCurve":
+        n.mapping.initialize()
+        return n.mapping.evaluate(n.mapping.curves[0], _float_value(_input(n, "Value"), f, image))
+    raise ValueError(n.bl_idname)
+
+
 def _write_png(path):
     img = bpy.data.images.new("maxdrop-probe", 4, 4)
     img.filepath_raw = path

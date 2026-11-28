@@ -125,17 +125,22 @@ Rules (the decisions of an earlier 3ds Max -> FBX exporter, without its FBX work
   lerp(1, mask, mask amount), as Corona 12 renders it (maxdrop-em3.115: amount 0.6, mask 0.25, mask amount 0.5 gives
   0.375), the mask taking the value the same map gives a color input.
 - VRayBlendMtl with a base and a coat that is set and on -> the base's IR with those coats as layers (vray_blend_mtl:
-  the same limits), mixed over it or, in additive mode, added (Layer.mode ADD); the weight is the blend color as a
-  swatch on a mask (the scene's rule on the mean of its channels), with a blend map that and the map mixed by the map
-  multiplier (a MASK graph). Not measured against V-Ray (maxdrop-o53.3.2); a colored blend color is an issue.
+  the same limits), mixed over it or, in additive mode, added (Layer.mode ADD); the weight is V-Ray 5.2's, measured
+  (layered._weight): the mean of the blend color's channels as stored, with a blend map lerped to the map (a DATA
+  graph) by the map multiplier, past 100 % extrapolated and clamped, then the scene's rule (with the gamma off a
+  Decode of the result); a colored blend color is an issue.
 - VRay2SidedMtl with a front (not a Multi/Sub-Object itself) whose translucency is not black, or with a back material
-  set, on and not the front -> the front's IR with translucency (vray_2sided_mtl: the translucency color as a swatch
-  on a mask, with a translucency map that and the map mixed by its multiplier, a DATA graph) and translucency_color
-  (the back's base color, else the front's), which build/materials/ draws as a Translucent BSDF mixed in by it; the
-  back material a Layer (BACK) shown on back faces with the same translucency in the front's color. V-Ray's
-  documented rule, not measured (maxdrop-o53.3.2); a colored translucency color is an issue.
+  set, on and not the front -> the front's IR with translucency (vray_2sided_mtl: the weight as a VRayBlendMtl coat's,
+  from the translucency color and its map, whatever the map's switch says) and translucency_color (the back's base
+  color, else the front's; black with force1SidedSubMtls off over a double-sided sub-material), which
+  build/materials/ draws as a Translucent BSDF mixed in by it: 1 - t of the side's light and t of the other side's,
+  as V-Ray 5.2 renders it (measured); the back material a Layer (BACK) shown on back faces with the same translucency
+  in the front's color. A colored translucency color is an issue.
+- Blend with both materials set and on -> material 1's IR with material 2 a Layer (MIX) over it (blend_mtl: the
+  weight the mask, under Use Curve's Smoothstep, else the mix amount, each as a coat's weight), as V-Ray 5.2 renders
+  it (measured).
 - Wrappers (VRay2SidedMtl with a black translucency and no back material shown, VRayBlendMtl without a coat set and on,
-  VRayOverrideMtl, VRayMtlWrapper, Double Sided, Shellac, CoronaLayeredMtl without a base or without a layer on: base,
+  Blend with one material unset or switched off (the other one; both switched off: grey), VRayOverrideMtl, VRayMtlWrapper, Double Sided, Shellac, CoronaLayeredMtl without a base or without a layer on: base,
   then its layers that are on; CoronaRaySwitchMtl: direct, GI, reflect, refract) -> the first set sub-material in 3ds
   Max's getSubMtl order (VRayOverrideMtl's and Double Sided's whatever their switches say: V-Ray 5.2 renders the base
   and the facing material switched off all the same, measured in maxdrop-em3.136; the scanline renders a Double Sided

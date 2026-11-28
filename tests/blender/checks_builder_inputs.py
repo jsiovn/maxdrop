@@ -15,8 +15,8 @@ import bpy
 from .core import check, close, empty_scene
 from .tables import MIRROR_LABEL
 from .nodes import (
-    _bsdfs, _color_into_float, _from, _input, _meaned, _principled, _reaches_image, _refracting, _shaders, _thin,
-    _weight_mix, _write_png,
+    _bsdfs, _color_into_float, _float_value, _from, _input, _meaned, _principled, _reaches_image, _refracting, _shaders,
+    _thin, _weight_mix, _write_png,
 )
 from .checks_materials import check_specular
 
@@ -292,22 +292,6 @@ def check_builder_mask_mean():
     empty_scene()
     scratch = tempfile.mkdtemp(prefix="maxdrop-mask-mean-")
 
-    def evaluate(socket, f, image):  # the float reaching socket when the image's mean is f
-        if not socket.is_linked:
-            return socket.default_value
-        n = _from(socket)
-        if n == image:
-            return f
-        if n.bl_idname == "ShaderNodeMath":
-            x = [evaluate(i, f, image) for i in n.inputs[:3]]
-            return {'MULTIPLY_ADD': lambda: x[0] * x[1] + x[2], 'POWER': lambda: x[0] ** x[1] if x[0] > 0 else 0.0,
-                    'DIVIDE': lambda: x[0] / x[1], 'LESS_THAN': lambda: float(x[0] < x[1])}[n.operation]()
-        if n.bl_idname == "ShaderNodeMix" and n.data_type == 'FLOAT':
-            t = min(1.0, max(0.0, evaluate(_input(n, "Factor_Float"), f, image)))
-            a, b = evaluate(_input(n, "A_Float"), f, image), evaluate(_input(n, "B_Float"), f, image)
-            return a + (b - a) * t
-        raise ValueError(n.bl_idname)
-
     try:
         png = os.path.join(scratch, "mask.png")
         _write_png(png)
@@ -330,7 +314,7 @@ def check_builder_mask_mean():
         ok = (texture is not None and texture.bl_idname == "ShaderNodeTexImage"
               and texture.image.colorspace_settings.name == "Non-Color")
         samples = (0.0, 0.02, 0.04, 0.0405, 0.2, 0.457511, 0.5, 1.0, 1.5)
-        got = [evaluate(factor, f, dots[0]) for f in samples] if ok else []
+        got = [_float_value(factor, f, dots[0]) for f in samples] if ok else []
         want = [colors.srgb_to_linear(f) for f in samples]
         check("mask mean: the Non-Color image's mean through the sRGB curve in Math nodes, exact",
               ok and close(got, want, 1e-6), "%s %s" % (got, want))

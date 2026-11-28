@@ -162,6 +162,11 @@ class BlendSynthetic(unittest.TestCase, Close):
                 self.assertIs(ir, conv.convert(want))
                 self.assertEqual(dict(conv.stats.peeled), {"Blend": 1})
 
+    def test_one_unset_the_other_off_is_grey(self):
+        conv, ir = _blend({5: Ref(None), 6: Ref(2), 9: 0}, *_red_green())
+        self.assertTrue(ir.unknown)
+        self.assertIn("Mix: no sub-material", ir.issues)
+
     def test_both_off_or_empty_is_grey(self):
         conv, ir = _blend({5: Ref(1), 6: Ref(2), 8: 0, 9: 0}, *_red_green())
         self.assertTrue(ir.unknown)

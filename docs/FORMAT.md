@@ -2883,9 +2883,9 @@ seen from the front, drawn as a Translucent BSDF mixed in by t over the front's 
 rules below), as a VRayBlendMtl coat's: the mean of the translucency color's channels as stored, with a translucency
 map lerp(that mean, the map, the multiplier / 100), then the scene's rule (vray_wrappers' FixtureTwoSided, 64 96 128
 with the gamma off, gives srgb_to_linear(0.376) = 0.117, exact for the light from behind). With force1SidedSubMtls
-(8) off, a double-sided sub-material (VRayMtl's option_doubleSided, block 3 id 13, on as created; a Standard's
-twoSided) lets no light through from the other side: the Translucent BSDF black, so the side keeps its 1 - t (another
-class: drawn as with it on, a line). The Translucent BSDF's color is the back material's base
+(8) off, a double-sided VRayMtl (option_doubleSided, block 3 id 13, on as created) lets no light through from the
+other side (measured): the Translucent BSDF black, so the side keeps its 1 - t; a Standard with twoSided is taken
+alike (not measured), another class drawn as with it on (a line). The Translucent BSDF's color is the back material's base
 color where it is shown, else the front's; a back material that is shown is drawn on back faces (a Mix Shader by
 Geometry > Backfacing) with the same t in the front's color. A missing translucency is black (1.0.2's peel). A front
 that is itself a Multi/Sub-Object keeps the peel and its face IDs (translucency and back not drawn, a line); one
@@ -3026,9 +3026,9 @@ for the light from behind a VRay2SidedMtl; between two colored sides with the ga
 translucency color). VRayBlendMtl: the coats as layers (above). VRay2SidedMtl: t as the Translucent BSDF's mix
 (above). Blend `(0x250, 0)`, block 0 (the table above): with both materials set and on, material 1 with material 2 a
 layer mixed over it at w, the mask (7) when set and maskEnabled (10) is on (its file not found: the mix amount), else
-the mix amount (0, a fraction), Use Curve (3) between lower (1) and upper (2) on the mask only; with one of them unset
-or switched off (map1Enabled 8, map2Enabled 9) the other one whole (a peel, counted in the report); with both switched
-off grey with the reason (not measured). The layered fixture holds a Blend with a mix amount and one with a mask under
+the mix amount (0, a fraction), Use Curve (3) between lower (1) and upper (2) on the mask only; with one of them
+switched off (map1Enabled 8, map2Enabled 9) the other one whole, and with one unset (not measured) too (a peel,
+counted in the report); with both switched off grey with the reason (not measured). The layered fixture holds a Blend with a mix amount and one with a mask under
 Use Curve, a VRayBlendMtl with a grey coat and one weighted by a Bitmap at 60 %, and a VRay2SidedMtl with its back
 material on and a translucency Bitmap at 70 % (tests/unit/test_convert_materials_layered.py).
 

@@ -179,8 +179,8 @@ def vray_2sided_mtl(conv, m, ir):
     renders it seen from the front (measured). t (_weight): the mean of the translucency color's channels as stored,
     each clamped to 0..1 (a missing one black), with a translucency map lerped to the map by the multiplier
     (percent), whatever texmap_translucency_on says (V-Ray renders the map all the same). With force1SidedSubMtls off,
-    a double-sided sub-material lets no light through from the other side (measured): its Translucent BSDF black, so
-    the side keeps its 1 - t (a class other than VRayMtl and Standard: a line). A colored translucency color where it
+    a double-sided VRayMtl lets no light through from the other side (measured): its Translucent BSDF black, so the
+    side keeps its 1 - t; a Standard with twoSided is taken alike (not measured), another class a line. A colored translucency color where it
     counts is an issue (V-Ray mixes per channel), and so are Mult by front diffuse (V-Ray multiplies that light by the
     front's diffuse), a front's own layers (the translucency is drawn below them) and a front's own translucency
     (replaced). A back material that is set, on and not the front (two_sided_back) is a Layer (BACK) shown on back

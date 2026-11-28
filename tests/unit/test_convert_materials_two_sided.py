@@ -18,7 +18,7 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.convert_materials_support import (  # noqa: E402 (after the loader)
-    _fixture, _map, _multi, _vray, _wrapper, classids, Close, colors, FAKE_MAP, FakeGraph, FakeTexmaps, mat, Ref,
+    _fixture, _map, _multi, _standard, _vray, _wrapper, classids, Close, colors, FAKE_MAP, FakeGraph, FakeTexmaps, mat, Ref,
     texmaps,
 )
 
@@ -146,9 +146,9 @@ class TwoSidedSynthetic(unittest.TestCase, Close):
         self.close(ir.translucency.value, colors.srgb_to_linear(0.5))
 
     def test_force_one_sided_off(self):
-        """force1SidedSubMtls off: a double-sided sub-material (VRayMtl's option_doubleSided, on as created; a
-        Standard's twoSided) lets no light through from the other side: the Translucent BSDF black, the side keeps
-        1 - t (measured); a single-sided VRayMtl passes it; another class: a line."""
+        """force1SidedSubMtls off: a double-sided VRayMtl (option_doubleSided, on as created) lets no light through
+        from the other side: the Translucent BSDF black, its color map dropped, the side keeps 1 - t (measured); a
+        single-sided VRayMtl passes it; a Standard by its twoSided (not measured); another class: a line."""
         conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 8: 0}, *_front_back())
         self.close(ir.translucency.value, 0.5)
         self.close(ir.translucency_color.value, (0.0, 0.0, 0.0))
@@ -162,6 +162,17 @@ class TwoSidedSynthetic(unittest.TestCase, Close):
         self.close(ir.layers[0].ir.translucency_color.value, RED, "the single-sided front passes it to the back")
         conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5)}, *_front_back())
         self.close(ir.translucency_color.value, RED, "on (as created): the light through")
+        mapped = _vray(1, "Front", b1={1: RED}, b4={100: Ref(5)})
+        conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 8: 0}, mapped, _map(5), texmaps_=FakeTexmaps())
+        self.assertIn("base_color", conv.convert(1).textures)
+        self.assertNotIn("translucency_color", ir.textures, "dark: the front's color map not drawn through")
+        conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5)}, mapped, _map(5), texmaps_=FakeTexmaps())
+        self.assertIn("translucency_color", ir.textures, "on: the color map through")
+        for two_sided, want in ((1, (0.0, 0.0, 0.0)), (0, None)):
+            with self.subTest(two_sided=two_sided):
+                standard = _standard(1, None, {}, blocks={0: {2: two_sided}}, name="Std")
+                conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 8: 0}, standard)
+                self.close(ir.translucency_color.value, want or conv.convert(1).base_color.value)
         other = _wrapper(1, classids.VRAY_LIGHT_MTL, {}, "Glow")
         conv, ir = _two({0: Ref(1), 7: (0.5, 0.5, 0.5), 8: 0}, other)
         self.assertIn("Two: force1SidedSubMtls off over material 1, not a VRayMtl or Standard: its light drawn "
