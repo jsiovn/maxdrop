@@ -121,7 +121,8 @@ def _gradient(conv, m, kind, walk, depth, chain):
     1, linear between on the values the graph's kind holds (stored with the gamma off: MASK_MIXES; the samples
     interpolate the stored values). Three constant sides: a ColorRamp; else Mix(Mix(side 3, side 2) by x from 0 to
     color2Pos, side 1) by x from color2Pos to 1 (Remaps, flat past their ends); side k map k when used, else color
-    k, under its Output part. Exact, not counted. Noise is not converted, another type is drawn linear (lines); in a
+    k, under its Output part. Exact (measured with the gamma off; with it on, interpolated on the linear colors, not
+    measured), not counted. Noise is not converted, another type is drawn linear (lines); in a
     normal map's normal slot nothing (an issue). A used map that converts to nothing: the first other side's map (a
     peel)."""
     if kind == NORMAL:

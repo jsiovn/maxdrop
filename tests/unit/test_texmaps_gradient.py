@@ -22,8 +22,8 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.texmaps_support import (  # noqa: E402 (after the loader)
-    _bitmap, _decodes, _noise, _table, _tex, _vnormal, Checks, classids, colors, FakeGraph, FakeMap, FakeOld, Fixture,
-    FIXTURE_DIR, mat, reader_materials, Ref, tx, UVGEN_OBJECT,
+    _bitmap, _bw_mix, _decodes, _noise, _table, _tex, _vnormal, Checks, classids, colors, FakeGraph, FakeMap, FakeOld,
+    Fixture, FIXTURE_DIR, mat, reader_materials, Ref, tx, UVGEN_OBJECT,
 )
 
 RED, GREEN, BLUE = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
@@ -138,6 +138,21 @@ class GradientRule(Checks):
         self.assertIs(root.a.mask.input, root.mask.input, "one leaf")
         self.assertIsInstance(root.mask.input, tx.Gradient)
         self.assertFalse(g.approximated)
+
+    def test_the_mix_chain_is_the_ramp(self):
+        """The two forms give the same colors: the Mix chain of three constants by the Remaps equals the ColorRamp of
+        them on a grid, linear and radial (past 1 at the corners)."""
+        for kind in (tx.GRADIENT_LINEAR, tx.GRADIENT_RADIAL):
+            with self.subTest(kind):
+                ramp = _tex(_gradient(p0=RED, p1=GREEN, p2=BLUE, p9=0.3, p10=int(kind == tx.GRADIENT_RADIAL))).convert(
+                    mat.MapRef(1), tx.COLOR).root
+                leaf, (_x0, c3), (pos, c2), (_x1, c1) = ramp.input, *ramp.stops
+                lower = tx.Mix(tx.Constant(c3), tx.Constant(c2), 0.0, tx.Remap(leaf, ((0.0, 0.0), (pos, 1.0))))
+                chain = tx.Mix(lower, tx.Constant(c1), 0.0, tx.Remap(leaf, ((pos, 0.0), (1.0, 1.0))))
+                for i in range(GRID):
+                    for j in range(GRID):
+                        u, v = (i + 0.5) / GRID, (j + 0.5) / GRID
+                        self.close(evaluate(chain, u, v), evaluate(ramp, u, v), (i, j))
         g = _tex(_gradient(p1=GREEN, p4=Ref(2), p7=0), _bitmap(2)).convert(mat.MapRef(1), tx.COLOR)
         self.assertIsInstance(g.root, tx.ColorRamp, "map 2 off: its color")
         self.close(g.root.stops[1][1], GREEN)
@@ -199,6 +214,18 @@ class GammaOffGradient(Checks):
         self.close(ramp.stops[2][1], (0.5, 0.5, 0.5), "as stored")
         self.close(ramp.stops[0][1], BLUE)
 
+    def test_as_a_mask(self):
+        """As the mask of a Mix between black and white: the mean of the ramp of stored colors, decoded."""
+        g40, g220 = (40 / 255,) * 3, (220 / 255,) * 3
+        tex = tx.TexmapConverter(FakeGraph(_bw_mix(1, 2), _gradient(2, p0=g40, p2=g220)), _table(),
+                                 swatches=colors.GAMMA_OFF)
+        mask = tex.convert(mat.MapRef(1), tx.COLOR).root.mask
+        self.assertIsInstance(mask, tx.Decode)
+        self.assertTrue(mask.mean)
+        self.assertIsInstance(mask.input, tx.ColorRamp)
+        self.close(mask.input.stops[0][1], g220, "color 3 as stored")
+        self.close(mask.input.stops[2][1], g40, "color 1 as stored")
+
 
 class FixtureGradients(unittest.TestCase):
     """procedurals' two Gradients (gamma off): converted (never unsupported, peeled or approximated, no line), their
@@ -215,7 +242,8 @@ class FixtureGradients(unittest.TestCase):
                 self.assertNotIn("Gradient", counter)
             self.assertFalse([r for _i, r in f.tex.stats.issues if r.startswith("Gradient '")])
             self.assertEqual(f.tex.stats.unsupported["Gradient Ramp"], 3, "Gradient Ramp has no rule (it left M6)")
-            want = {"FixtureGradientLinear": (tx.GRADIENT_LINEAR, 0.3), "FixtureGradientRadial": (tx.GRADIENT_RADIAL, 0.6)}
+            want = {"FixtureGradientLinear": (tx.GRADIENT_LINEAR, 0.3),
+                    "FixtureGradientRadial": (tx.GRADIENT_RADIAL, 0.6)}
             for name, (kind, pos) in want.items():
                 with self.subTest(name):
                     root = f.irs[name].textures["base_color"].root

@@ -192,7 +192,7 @@ class _Textures:
         DISTANCE, Math MULTIPLY). Its map channel is 1 or more, as a Checker's."""
         placed = uv_transform(n.mapping) or ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
         radial = n.kind == tx.GRADIENT_RADIAL
-        top = depth + (3 if radial else 0)
+        top = depth + (2 if radial else -1)  # the leaf's last node in column depth
         vector = self.placement(self.uv(n.mapping.channel, top + 4), placed, top + 3)
         frac = self.node("ShaderNodeVectorMath", top + 2)
         frac.operation = 'FRACTION'
