@@ -265,8 +265,30 @@ the scene in the archive is kept.
 
 ## What comes next
 
-Not imported yet, and not scheduled: V-Ray mesh proxies (`.vrmesh`), the sky and Skylight as the World,
-Corona lights, IES distributions in EEVEE, a Physical camera's exposure, procedural maps other than Checker, Gradient, Noise and Cellular drawn as nodes, Gradient Ramp among them (they are
-simplified to the image below them), animation, and the modifiers that still leave an object as its base object
-(Edit Poly, Edit Mesh, FFD…). A file of 3ds Max 2012 or older has not been imported yet: tell us in an issue when
-one does not open.
+Planned, in this order:
+
+1. **The modifier stack, evaluated**: Smooth, XForm, Edit Spline, Edit Mesh, the FFDs, Noise, Bend, Taper and
+   Twist, the Edit Poly edits that only move vertices, the modifiers that change nothing at rest (Attribute Holder;
+   Skin, Physique and Morpher), and UVW Map, Extrude, TurboSmooth and Shell above them.
+2. **Daylight and Corona lights**: the environment as the World (the background color and map, V-Ray's and
+   Corona's own environment settings, VRaySky, Skylight, CoronaSky), CoronaLight, CoronaSun and Corona's exposure.
+3. **Proxies and displacement**: V-Ray proxies (`.vrmesh`) as meshes (a Corona proxy if its file can be read), and
+   displacement from the materials' displacement slots, VRayDisplacementMod and CoronaDisplacementMod.
+4. **More objects and maps**: Teapot and the extended primitives, Star, Donut, Helix, Text and Section, Point
+   helpers as empties, Particle Flow's nodes counted in the report instead of placed, Boolean as Blender's Boolean
+   modifier, selection sets; VRayDirt, CoronaAO, VRayCompTex, triplanar and multi-sub maps, Tiles, Gradient Ramp and
+   the other procedural maps, vertex colors, a Bitmap's real-world and XYZ mapping, the modes of Composite,
+   Falloff, Output and Color Correction still simplified; Shellac, Double Sided and the material classes still grey
+   (Arnold Standard Surface, Architectural, Raytrace).
+5. **Animation**: keys as F-curves (position, rotation and scale; Bezier, TCB, linear and list controllers), the
+   frame rate and range, animated camera and light values, constraints as Blender constraints.
+6. **Rigs**: bones as an armature, Skin as vertex groups, Morpher as shape keys, IK; Biped if its data can be read.
+
+Not scheduled: evaluating Forest Pack, RailClone, tyFlow or Particle Flow; hair and fur; NURBS curves and
+surfaces; XRefs and plugin scatter, until a scene that uses them can be tested; the older `ClassDirectory` stream
+and files of 3ds Max 2012 or older, until such a file can be tested; encrypted archives and archives split into
+parts; an IES light's distribution in EEVEE, which ignores Blender's IES node.
+
+What an imported feature leaves out (a Physical camera's exposure, MeshSmooth classic, a Direct light's beam…) stays
+a line in the report and in the tables above. A file of 3ds Max 2012 or older has not been imported yet: tell us in
+an issue when one does not open, or when a scene needs something this page leaves out.
