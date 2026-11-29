@@ -44,8 +44,8 @@ def _mapping_ok(mapping, placed):
 
 
 def _voronoi_chain(socket, cell, label):
-    """Check the nodes from a Cellular leaf's MULTIPLY_ADD at socket (over a POWER for circular) back to its source
-    point."""
+    """Check the nodes from a Cellular leaf's MULTIPLY_ADD at socket, over the POWER of texmaps.cellular_power,
+    back to its source point."""
     from maxdrop.convert import texmaps as tx
     ramp = _from(socket)
     ok = ramp is not None and ramp.bl_idname == "ShaderNodeMath" and ramp.operation == 'MULTIPLY_ADD'
@@ -117,9 +117,9 @@ def check_builder_xyz_sources():
 
 def check_builder_cellular():
     """MaterialBuilder on hand-made IRs: Mix(Mix(cell, division 1) by Remap(u, low..mid), division 2) by Remap(u,
-    mid..high) is two Mix nodes, each by a Float Curve over one shared MULTIPLY_ADD of a Voronoi Texture (F1 for
-    circular, Distance to Edge for chips) on its Mapping node. The committed tests render nothing: the structure and
-    the copied numbers are checked."""
+    mid..high) is two Mix nodes, each by a Float Curve over one shared MULTIPLY_ADD of a POWER of a Voronoi Texture's
+    distance (F1 for circular, Distance to Edge for chips) on its Mapping node. The committed tests render nothing: the
+    structure and the copied numbers are checked."""
     from maxdrop.build import materials as build_materials
     from maxdrop.convert import materials as cm
     from maxdrop.convert import texmaps as tx

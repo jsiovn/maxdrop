@@ -148,6 +148,11 @@ class NoiseRule(Checks):
         self.close(rotation, (0.0, 0.0, math.pi / 2))
         # offset / size = (0.2, 0, -0.4); turned 90 degrees about Z: (0, 0.2, -0.4)
         self.close(location, (0.0, 0.2, -0.4))
+        k = tx.NOISE_SCALE
+        got = tx.noise_placement(n)
+        self.close(got[0], (0.0, 0.2 * k, -0.4 * k), "noise_placement: the location times NOISE_SCALE")
+        self.close(got[1], rotation)
+        self.close(got[2], (4.0 * k, 2.0 * k, k), "noise_placement: the scale times NOISE_SCALE")
         r = tx._rotation(rotation)
         for p in ((0.3, -0.1, 0.05), (0.1, 0.0, -0.2)):
             want = tuple((t * c + o) / n.size for t, c, o in zip(n.coords.tiling, p, n.coords.offset))

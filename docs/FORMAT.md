@@ -2539,20 +2539,20 @@ The maps of texmap_rules (block 0 each; `convert/texmaps/`):
 | CoronaNormal `(0x2870CEAA, 0xCC18437C)` | 500 normalMap, 501 multiplier, 502 addGamma, 503 flipRed, 504 flipGreen, 505 swapRedGreen, 507 additionalBump, 508 additionalBumpStrength, 509 additionalBumpOn |
 | Checker `(0x200, 0)` (pblock_animated, standard_shaders, standard_maps, vray_more) | 0 soften, 1 color1, 2 color2, 3 map1, 4 map2, 5 / 6 map1Enabled / map2Enabled, 7 coords (its UVGen, a Placement part as a Bitmap's) |
 
-Checker (maxdrop-o53.1.4, calibrated by maxdrop-o53.3.9) is a Mix of its two sides (map k when set and on, else
-color k) by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where floor(2x), floor(2y) is even)
-through a box filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then
-tiled (`checker_uv`, every UVGen's order: a Bitmap's and a Gradient's since maxdrop-o53.3.12). Measured on the procedurals samples ("The procedural maps",
-below): 2 squares per tile and axis, color 2 on the square at the placed origin, the order of tiling and angle, soften
-0.3 at tiling 1. Not measured: the offset's place in that order and the U / V angles, another soften (past 0.5 the
-ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a soft Checker with the gamma
-on (blended on the linear colors); a soften under 0.001 is drawn as 0, one over 100 as 100 (a box of 100 periods:
-flat 0.5 either way). The pattern repeats whatever the UVGen's tile and mirror flags (a line when they are off / on).
-With the gamma off a hard Checker's sides keep the input's kind (a 0 / 1 mask picks one side: decoded before or
-after, the same); a soft one blends the stored values, in STORED under a Decode as the MASK_MIXES. In a bump input
-the Mix of the sides' heights (black to white: the pattern itself), in a normal map's normal slot nothing (a line).
-The builder draws it with Math nodes (one or two Mapping nodes, Separate XYZ, FLOOR, ADD, WRAP to 0..2; soft, per
-axis WRAP to 0..2, PINGPONG of x + soften and x - soften, their difference, the product, MULTIPLY_ADD), which the
+Checker (maxdrop-o53.1.4, calibrated by maxdrop-o53.3.9) is a Mix of its two sides (map k when set and on, else color k)
+by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where floor(2x), floor(2y) is even) through a box
+filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then tiled (`checker_uv`,
+every UVGen's order: a Bitmap's, a VRayBitmap's and a Gradient's since maxdrop-o53.3.12). Measured on the procedurals
+samples ("The procedural maps", below): 2 squares per tile and axis, color 2 on the square at the placed origin, the
+order of tiling and angle, soften 0.3 at tiling 1. Not measured: the offset's place in that order and the U / V angles,
+another soften (past 0.5 the ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a
+soft Checker with the gamma on (blended on the linear colors); a soften under 0.001 is drawn as 0, one over 100 as 100
+(a box of 100 periods: flat 0.5 either way). The pattern repeats whatever the UVGen's tile and mirror flags (a line when
+they are off / on). With the gamma off a hard Checker's sides keep the input's kind (a 0 / 1 mask picks one side:
+decoded before or after, the same); a soft one blends the stored values, in STORED under a Decode as the MASK_MIXES. In
+a bump input the Mix of the sides' heights (black to white: the pattern itself), in a normal map's normal slot nothing
+(a line). The builder draws it with Math nodes (one or two Mapping nodes, Separate XYZ, FLOOR, ADD, WRAP to 0..2; soft,
+per axis WRAP to 0..2, PINGPONG of x + soften and x - soften, their difference, the product, MULTIPLY_ADD), which the
 Blender tests' node evaluator reads.
 
 | Class (ClassID) | Parameters |
@@ -3152,15 +3152,15 @@ Fitted by maxdrop-o53.3.9 (no 3ds Max: the samples above; the S R / R S counts a
 of a one-off session script, the fit MaxDrop draws is pinned by `tests/unit/test_texmaps_checker.py`,
 FixtureProcedurals):
 
-- Placement order: FixtureCheckerTiled (U 2, V 3, W 30) is (x, y) = (0.5, 0.5) + S R ((u, v) - (0.5, 0.5)), turned
-  first and then tiled: 0 of its 256 cells on the wrong color; tiled first (R S, a Bitmap's placement in MaxDrop
-  before maxdrop-o53.3.12), 90. FixtureRampTiled (Gradient Ramp on the same UVGen class, U 2, V 1.5, W 45, linear
-  along u) fits S R with a worst cell of 0.0 / 255 and R S at 253.6 / 255. A Bitmap's Placement and a Gradient's
-  coords are that UVGen class: maxdrop-o53.3.12 places them S R as well (`placed_uv`, the builder's `uv_transform`:
-  two Mapping nodes when an angle is set, the turn about (0.5, 0.5) + offset, then the tiling). No committed Bitmap
-  has unequal tiling with an angle and a render to check it against (vray_maps' bitmaps have both, no render): the
-  order is the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, keeps R S (one
-  node; its order with unequal tiling and an angle not measured).
+- Placement order: FixtureCheckerTiled (U 2, V 3, W 30) is (x, y) = (0.5, 0.5) + S R ((u, v) - (0.5, 0.5)), turned first
+  and then tiled: 0 of its 256 cells on the wrong color; tiled first (R S, a Bitmap's placement in MaxDrop before
+  maxdrop-o53.3.12), 90. FixtureRampTiled (Gradient Ramp on the same UVGen class, U 2, V 1.5, W 45, linear along u) fits
+  S R with a worst cell of 0.0 / 255 and R S at 253.6 / 255. A Bitmap's and a VRayBitmap's Placement and a Gradient's
+  coords are that UVGen class: maxdrop-o53.3.12 places them S R as well (`placed_uv`, the builder's `uv_transform`: two
+  Mapping nodes when an angle is set, the turn about (0.5, 0.5) + offset, then the tiling). No committed Bitmap has
+  unequal tiling with an angle and a render to check it against (vray_maps' bitmaps have both, no render): the order is
+  the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, keeps R S (one node; its
+  order with unequal tiling and an angle not measured).
 - Soften: on the stored colors, FixtureCheckerSoft is color 1 + (color 2 - color 1) p, p = 0.5 + 0.5 Sx Sy, S(a) =
   (T(a + s) - T(a - s)) / (2 s), T(a) = |2 fract((a - 1) / 2) - 1| (Blender's PINGPONG at scale 1), a = 2x or 2y, s
   the soften: a box filter soften of a tile wide across each edge, the two axes multiplied (at a corner the cell
@@ -3175,14 +3175,13 @@ Between them each channel is linear in x on the stored values: with x = v (linea
 0, color 2 at color2Pos and color 1 at 1, the 512 samples of FixtureGradientLinear and FixtureGradientRadial (gamma
 off, tiling 1) are within 0.004 / 255 (tests/unit/test_texmaps_gradient.py, from the converted fixture).
 
-**What MaxDrop draws** (maxdrop-o53.3.4, `maxdrop/convert/texmaps/maps_pattern.py`, `_gradient`): a Gradient leaf x
-on the UV its UVGen places (a Bitmap's placement: turned, then tiled), wrapped to the tile, v or twice the distance
-from the tile's
-center; three constant sides a Color Ramp (linear, RGB) with stops color 3 at 0, color 2 at color2Pos (kept 0.001
-from the ends), color 1 at 1; a map on a side Mix(Mix(side 3, side 2), side 1) by two Float Curves of x (0 to
-color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`). Not measured:
-the wrap of a tiled Gradient (no tiled plain Gradient in procedurals; FixtureRampTiled is the Digilib class), the
-gamma-on case, the noise (a line). Another gradientType than 0 / 1 is drawn linear (a line).
+**What MaxDrop draws** (maxdrop-o53.3.4, `maxdrop/convert/texmaps/maps_pattern.py`, `_gradient`): a Gradient leaf x on
+the UV its UVGen places (a Bitmap's placement: turned, then tiled), wrapped to the tile, v or twice the distance from
+the tile's center; three constant sides a Color Ramp (linear, RGB) with stops color 3 at 0, color 2 at color2Pos (kept
+0.001 from the ends), color 1 at 1; a map on a side Mix(Mix(side 3, side 2), side 1) by two Float Curves of x (0 to
+color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`). Not measured: the
+wrap of a tiled Gradient (no tiled plain Gradient in procedurals; FixtureRampTiled is the Digilib class), the gamma-on
+case, the noise (a line). Another gradientType than 0 / 1 is drawn linear (a line).
 
 Gradient Ramp keeps its flags outside any parameter block, in JData objects of its own (all superclass `0x200`,
 DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out of M6: its layout is in the notes of
@@ -3303,9 +3302,10 @@ bake): their mean and standard deviation (sd). The constants were chosen on such
 | FixtureCellularChips | mean / std / feature length | 0.545 / 0.186 / 0.233 | 0.546 / 0.188 / 0.251 | 0.540 ± 0.010 / 0.187 ± 0.003 / 0.246 ± 0.014 |
 
 The deciles' RMS against 3ds Max's (the ensemble's mean deciles): Regular 0.035, Fractal 0.078, Turbulence 0.010,
-circular 0.012, chips 0.010. Tolerance: every statistic of 3ds Max's within 2 sd of the ensemble's, but the fractal
-Noise's mean, 2.6 sd above (all nine of its deciles 0.07 higher, their spread the same: no scale or gain moves it,
-and one footprint does not tell a bias from chance; not fitted).
+circular 0.012, chips 0.010. Tolerance: every tabulated statistic of 3ds Max's (mean, std, feature length) within 2 sd
+of the ensemble's, but the fractal Noise's mean, 2.6 sd above (2.7 from the rounded table; all nine of its deciles 0.07
+higher, their spread the same: no scale or gain moves it, and one footprint does not tell a bias from chance; not
+fitted).
 
 What the fit chose and why (the constants in `maxdrop/convert/texmaps/maps_xyz.py` and `maps_cellular.py`, pinned
 by the plain tests):

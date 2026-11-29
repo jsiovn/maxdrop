@@ -67,9 +67,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Materials: a material that lets light through from behind (a VRay2SidedMtl's translucency) shows that light in EEVEE
   as in Cycles, on Blender 4.2, 4.5 and 5.2 (a thickness of 0 on its Material Output, measured); it renders Dithered,
   also at an opacity below 1, as EEVEE's Blended method lets no light through from behind.
-- Maps: a Bitmap's and a Gradient's placement turns the UV about the map's center before it tiles, as 3ds Max's
-  placement does for a Checker and a Gradient Ramp (measured there), where the tiling came first: a different picture
-  only with unequal U / V tiling and an angle. A CoronaBitmap keeps the order it had.
+- Maps: a Bitmap's, a VRayBitmap's and a Gradient's placement turns the UV about the map's center before it tiles, as
+  3ds Max's placement does for a Checker and a Gradient Ramp (measured there), where the tiling came first: a different
+  picture only with unequal U / V tiling and an angle. A CoronaBitmap keeps the order it had.
 
 ## [1.0.2] - 2026-11-25
 
