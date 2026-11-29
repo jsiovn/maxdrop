@@ -160,9 +160,14 @@ VRAY_NO_SHADOWS = {"FixtureNoShadow"}  # the VRayLights whose own Cast shadows i
 # cameras (tools/fixtures/cameras.ms): Blender's shift (image widths) and sensor where they are not 0 and 36 mm
 CAMERA_SHIFTS = {"CamPhysShift": (-0.1, 0.15), "CamVRayShift": (-0.1, -0.25)}
 CAMERA_SENSORS = {"CamVRayTarget": 30.0}
+# depth of field on (meters, f-stop): cameras.ms's two at their distance to their target, exposure.ms's FixturePhysDof
+# at its specified focus distance
+CAMERA_DOF = {"CamPhysShift": (2.92232784, 8.0), "CamVRayShift": (2.51793566, 8.0), "FixturePhysDof": (2.5, 2.8)}
+# the scene camera's exposure in stops (docs/FORMAT.md, "Cameras", "In Blender"): exposure.ms's FixtureExpPhysical
+SCENE_EXPOSURE = {"exposure": ("FixtureExpPhysical", -2.3308)}
 FOV_TOLERANCE = 0.05  # degrees
 KEPT_SIZE = (1234, 567, 50)  # the scene's render size before each import (empty_scene)
-KEPT_EXPOSURE = -0.25  # the scene's view exposure before each import (empty_scene): no fixture's camera has one
+KEPT_EXPOSURE = -0.25  # the scene's view exposure before each import (empty_scene), kept by a scene camera without one
 USER_WORLD = "UserWorld"  # the scene's World before each import (empty_scene)
 BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource"}  # meshes a fixture leaves without a material: the
 # mesh lights' sources (vray_dome, vray_mesh_light)

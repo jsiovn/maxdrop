@@ -16,7 +16,8 @@ from ..params import finite as _finite
 from .ids import (
     _IMAGE_FILES, BM_APPLY, BM_CLIP_H, BM_CLIP_U, BM_CLIP_V, BM_CLIP_W, BM_CROP_PLACE, BM_FILE, BM_MONO, BM_RGB, BUMP,
     CB_BLUR, CB_CHANNEL, CB_CLIP_H, CB_CLIP_MODE, CB_CLIP_ON, CB_CLIP_U, CB_CLIP_V, CB_CLIP_W, CB_GAMMA, CB_MIRROR,
-    CB_MONO, CB_NO_TILE, CB_OFFSET, CB_REAL_WORLD, CB_RGB, CB_SCALE, CB_TILE_U, CB_TILE_V, CB_W_ANGLE, ChunkError,
+    CB_MONO, CB_NO_TILE, CB_OFFSET, CB_REAL_WORLD, CB_RGB, CB_SCALE, CB_TILE_U, CB_TILE_V, CB_W_ANGLE, CHECKER,
+    ChunkError,
     COLOR, CORONA_ADD_GAMMA, CORONA_NORMAL, DEFAULT_METERS, DISPLAY_MIXES, EXPLICIT, FLOAT_IMAGES, FLOATS, IMAGES,
     MASK, MASK_MIXES, MAX_DEPTH, MAX_MULTIPLIER, MAX_NODES, NON_COLOR, NORMAL, NORMAL_BUMP, NORMAL_BUMP_METHOD,
     NORMAL_MAPS, OBJECT_XYZ,
@@ -34,6 +35,7 @@ from .values import (
     _auto_gamma, _constant_value, _flag, _num, _ref, _shown, _stored_mask, _stored_value, _vec, base_kind, colorspace,
 )
 from .maps import _black_white, CORONA_RENDERER, WHITE
+from .maps_pattern import checker_soft
 from .dispatch import _KEEP, _PEEL
 
 
@@ -216,8 +218,9 @@ class TexmapConverter:
             return self._normal(m, NORMAL_MAPS[key], kind, walk, depth, chain)
         rule = _KEEP.get(key)
         if rule is not None:
-            if not self.swatches.linear and ((kind == COLOR and key in DISPLAY_MIXES)
-                                             or (kind == MASK and key in MASK_MIXES)) and not _black_white(self, m):
+            mixes = key in MASK_MIXES or (key == CHECKER and checker_soft(m))
+            if not self.swatches.linear and ((kind == COLOR and (mixes or key in DISPLAY_MIXES))
+                                             or (kind == MASK and mixes)) and not _black_white(self, m):
                 node = rule(self, m, STORED, walk, depth, chain)
                 if kind == MASK:
                     return self._decoded_mask(node, walk, depth, chain)
@@ -476,10 +479,11 @@ class TexmapConverter:
         return None
 
     def _corona_image(self, m, kind, walk, entry, found, out):
-        """A CoronaBitmap's Image. Its tiling, offset and W angle place the image as a Bitmap's do (measured in
-        3ds Max); its environment mode applies only to an environment map. Its gamma applies with the gamma on and
-        off (Corona 12 renders the same internal value); with it off a color input or a mask shows it decoded once
-        more (_shown, maxdrop-em3.165)."""
+        """A CoronaBitmap's Image. Its tiling, offset and W angle place the image (measured in 3ds Max), tiled before it
+        is turned (turned_first False, where a Bitmap's UVGen turns first: a CoronaBitmap is not a UVGen and its order
+        with unequal tiling and an angle is not measured); its environment mode applies only to an environment map. Its
+        gamma applies with the gamma on and off (Corona 12 renders the same internal value); with it off a color input
+        or a mask shows it decoded once more (_shown, maxdrop-em3.165)."""
         def mode(pid):
             v = m.param(pid, 0)
             return v if v in (0, 1, 2) else 1
@@ -492,7 +496,7 @@ class TexmapConverter:
             offset=_vec(m, CB_OFFSET, (0.0, 0.0, 0.0))[:2],
             angle=(0.0, 0.0, _num(m, CB_W_ANGLE, 0.0)),
             tile=(tile_u != CB_NO_TILE, tile_v != CB_NO_TILE), mirror=(tile_u == CB_MIRROR, tile_v == CB_MIRROR),
-            real_world=_flag(m, CB_REAL_WORLD, False), blur=_num(m, CB_BLUR, 1.0))
+            real_world=_flag(m, CB_REAL_WORLD, False), blur=_num(m, CB_BLUR, 1.0), turned_first=False)
         if mapping.real_world:
             self._issue(walk, m.index, "CoronaBitmap %r: real-world scale, its tiling in scene units not converted"
                         % (m.name,))

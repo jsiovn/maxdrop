@@ -3,13 +3,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of maxdrop/convert/texmaps/ on the Noise map: a Mix of its two sides by a Noise leaf on its XYZGen
-coordinates, lengths in meters, approximated, by input kind, and the numbers the builder copies, no Blender.
+coordinates (their source: Object XYZ, World XYZ or a map channel), lengths in meters (UV units on a map channel),
+approximated, by input kind, and the numbers the builder copies, no Blender.
 
     python -I -m unittest discover tests
 """
 import collections
 import math
 import os
+import struct
 import sys
 import types
 import unittest
@@ -21,7 +23,7 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.texmaps_support import (  # noqa: E402 (after the loader)
     _bitmap, _bw_mix, _ControllerScene, _decodes, _noise, _table, _TypedBlock, _vnormal, assets, Checks, classids,
-    colors, FakeMap, FakeOld, FakeGraph, Fixture, mat, pblock, reader_materials, Ref, tx,
+    colors, FakeChunk, FakeMap, FakeOld, FakeGraph, Fixture, mat, pblock, reader_materials, Ref, tx,
 )
 
 RED, BLUE = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
@@ -43,8 +45,14 @@ def _nz(index=1, coords=None, level=None, **params):
     return m
 
 
-def _conv(*objects, meters=CM, swatches=None):
-    return tx.TexmapConverter(FakeGraph(*objects), _table(), swatches=swatches, meters=meters)
+def _conv(*objects, meters=CM, swatches=None, source=None):
+    """A converter of those objects; source: the XYZGen's leaves (coordinate source, map channel) as stored, a None
+    one left out (None: no chunk)."""
+    chunk_map = None
+    if source is not None:
+        leaves = [FakeChunk(cid, struct.pack("<I", v)) for cid, v in zip((0x0002, 0x0004), source) if v is not None]
+        chunk_map = {XYZGEN_OBJECT: FakeChunk(0x0100, children=leaves)}
+    return tx.TexmapConverter(FakeGraph(*objects, chunk_map=chunk_map), _table(), swatches=swatches, meters=meters)
 
 
 class NoiseRule(Checks):
@@ -58,8 +66,8 @@ class NoiseRule(Checks):
         self.assertIn(classids.NOISE, tx.DISPLAY_MIXES)
 
     def test_size_25_in_a_centimeter_scene(self):
-        """Size 25 in a centimeter scene is 0.25 m: a Mapping scale of 4 per meter (1 / 0.25), no shift; black and
-        white sides; approximated, counted by class."""
+        """Size 25 in a centimeter scene is 0.25 m: a Mapping scale of 4 NOISE_SCALE per meter (NOISE_SCALE / 0.25),
+        no shift; black and white sides; approximated, counted by class."""
         tex = _conv(_nz(p6=25.0))
         g = tex.convert(mat.MapRef(1), tx.COLOR)
         self.assertIsInstance(g.root, tx.Mix)
@@ -68,7 +76,7 @@ class NoiseRule(Checks):
         self.assertIsInstance(noise, tx.Noise)
         self.close(noise.size, 0.25)
         location, rotation, scale = tx.noise_placement(noise)
-        self.close(scale, (4.0, 4.0, 4.0))
+        self.close(scale, (4.0 * tx.NOISE_SCALE,) * 3)
         self.close(location, (0.0, 0.0, 0.0))
         self.close(rotation, (0.0, 0.0, 0.0))
         self.assertTrue(g.approximated)
@@ -96,27 +104,106 @@ class NoiseRule(Checks):
         self.close(detail(tx.FRACTAL, 0.5), 0.0)
         self.close(detail(tx.FRACTAL, 40.0), 15.0)
 
+    def test_measured_constants(self):
+        """The fit of maxdrop-o53.3.10 (docs/FORMAT.md, "The 3D procedural maps"): regular and fractal at 0.85
+        lattice units per size, 0.5 + 0.6 S / 2 of the unnormalized fBm S; turbulence 0.85 |S| at 0.55."""
+        self.close((tx.NOISE_SCALE, tx.NOISE_GAIN, tx.TURBULENCE_SCALE, tx.TURBULENCE_GAIN), (0.85, 0.6, 0.55, 0.85))
+
+    def test_scale_by_kind(self):
+        """A turbulence takes TURBULENCE_SCALE, regular and fractal NOISE_SCALE: lattice units per size."""
+        for kind, k in ((tx.REGULAR, tx.NOISE_SCALE), (tx.FRACTAL, tx.NOISE_SCALE),
+                        (tx.TURBULENCE, tx.TURBULENCE_SCALE)):
+            with self.subTest(kind):
+                _location, _rotation, scale = tx.noise_placement(tx.Noise(size=0.5, kind=kind))
+                self.close(scale, (2.0 * k,) * 3)
+
+    def test_noise_range(self):
+        """The Map Range's From Min / Max: where 0.5 + 0.5 NOISE_GAIN S (TURBULENCE_GAIN |S|) reaches the low and
+        high thresholds: (2 low - 1) / NOISE_GAIN, (2 high - 1) / NOISE_GAIN; low / TURBULENCE_GAIN, high /
+        TURBULENCE_GAIN. procedurals' 0.3 / 0.7: (-2 / 3, 2 / 3) and (0.3529, 0.8235)."""
+        self.close(tx.noise_range(tx.Noise(low=0.3, high=0.7)), (-2.0 / 3.0, 2.0 / 3.0))
+        self.close(tx.noise_range(tx.Noise(low=0.3, high=0.7, kind=tx.FRACTAL)), (-2.0 / 3.0, 2.0 / 3.0))
+        self.close(tx.noise_range(tx.Noise(low=0.3, high=0.7, kind=tx.TURBULENCE)), (0.3 / 0.85, 0.7 / 0.85))
+        self.close(tx.noise_range(tx.Noise()), (-1.0 / 0.6, 1.0 / 0.6))
+        for kind in (tx.REGULAR, tx.TURBULENCE):
+            with self.subTest(kind):
+                low, high = tx.noise_range(tx.Noise(low=0.2, high=0.9, kind=kind))
+                v = (lambda s: tx.TURBULENCE_GAIN * abs(s)) if kind == tx.TURBULENCE else (
+                    lambda s: 0.5 + 0.5 * tx.NOISE_GAIN * s)
+                self.close((v(low), v(high)), (0.2, 0.9))
+
     def test_coordinates(self):
-        """The XYZGen's offset (file units, so in meters), tiling and angle (radians): q = R (tiling * (p - offset))
-        / size, which the Mapping node draws as scale tiling / size and location -R (scale * offset)."""
+        """The XYZGen's offset (file units, so in meters), tiling and angle (radians): q = R (tiling * P + offset)
+        / size, the order 3ds Max takes (measured with renderMap), which the Mapping node draws as scale tiling / size
+        and location R(offset / size)."""
         coords = {tx.XYZ_OFFSET: (10.0, 0.0, -20.0), tx.XYZ_TILING: (2.0, 1.0, 0.5),
                   tx.XYZ_ANGLE: (0.0, 0.0, math.pi / 2)}
         n = _conv(_nz(coords=coords, p6=50.0)).convert(mat.MapRef(1), tx.COLOR).root.mask
-        self.assertEqual(n.coords.source, tx.OBJECT_XYZ)
+        self.assertEqual((n.coords.source, n.coords.channel), (tx.OBJECT_XYZ, 1))
         self.close(n.coords.offset, (0.1, 0.0, -0.2))
         self.close(n.coords.tiling, (2.0, 1.0, 0.5))
         self.close(n.coords.angle, (0.0, 0.0, math.pi / 2))
-        location, rotation, scale = tx.noise_placement(n)
+        location, rotation, scale = tx.xyz_placement(n.coords, n.size)
         self.close(scale, (4.0, 2.0, 1.0))
         self.close(rotation, (0.0, 0.0, math.pi / 2))
-        # scale * offset = (0.4, 0, -0.2); turned 90 degrees about Z: (0, 0.4, -0.2); negated
-        self.close(location, (0.0, -0.4, 0.2))
+        # offset / size = (0.2, 0, -0.4); turned 90 degrees about Z: (0, 0.2, -0.4)
+        self.close(location, (0.0, 0.2, -0.4))
+        k = tx.NOISE_SCALE
+        got = tx.noise_placement(n)
+        self.close(got[0], (0.0, 0.2 * k, -0.4 * k), "noise_placement: the location times NOISE_SCALE")
+        self.close(got[1], rotation)
+        self.close(got[2], (4.0 * k, 2.0 * k, k), "noise_placement: the scale times NOISE_SCALE")
+        r = tx._rotation(rotation)
         for p in ((0.3, -0.1, 0.05), (0.1, 0.0, -0.2)):
-            want = tuple(s * (c - o) for s, c, o in zip(scale, p, n.coords.offset))
-            want = (-want[1], want[0], want[2])  # turned 90 degrees about Z
-            r = tx._rotation(rotation)
+            want = tuple((t * c + o) / n.size for t, c, o in zip(n.coords.tiling, p, n.coords.offset))
+            want = (-want[1], want[0], want[2])  # turned 90 degrees about Z: x toward y
             got = tuple(location[i] + sum(r[i][k] * scale[k] * p[k] for k in range(3)) for i in range(3))
             self.close(got, want, str(p))
+
+    def test_placement_as_measured(self):
+        """docs/FORMAT.md's renderMap cases: tiling 2 with offset 0.125 at size 0.1 samples the pattern of offset
+        0.0625 at size 0.05; angle z 90 with offset (0, -1, 0) samples the base grid at (1 - v, u)."""
+        def q(coords, size, p):
+            location, rotation, scale = tx.xyz_placement(coords, size)
+            r = tx._rotation(rotation)
+            return tuple(location[i] + sum(r[i][k] * scale[k] * p[k] for k in range(3)) for i in range(3))
+        p = (0.3, 0.7, 0.0)
+        self.close(q(tx.Coordinates(offset=(0.125,) * 3, tiling=(2.0,) * 3), 0.1, p),
+                   q(tx.Coordinates(offset=(0.0625,) * 3), 0.05, p))
+        self.close(q(tx.Coordinates(offset=(0.0, -1.0, 0.0), angle=(0.0, 0.0, math.pi / 2)), 1.0, p),
+                   (1.0 - p[1], p[0], 0.0))
+
+    def test_coordinate_sources(self):
+        """Leaf 0x0002 (0 Object XYZ, 1 explicit map channel, 3 World XYZ) and 0x0004 (the map channel; 1 without
+        it). On a map channel the size and offset are UV units, as stored; on the XYZ sources meters."""
+        coords = {tx.XYZ_OFFSET: (0.5, 0.0, 0.0)}
+        for stored, source, channel, size, offset in (((0, 1), tx.OBJECT_XYZ, 1, 0.25, 0.005),
+                                                      ((3, 1), tx.WORLD_XYZ, 1, 0.25, 0.005),
+                                                      ((1, 2), tx.EXPLICIT, 2, 25.0, 0.5),
+                                                      ((None, None), tx.OBJECT_XYZ, 1, 0.25, 0.005),
+                                                      ((1, None), tx.EXPLICIT, 1, 25.0, 0.5)):
+            with self.subTest(stored):
+                g = _conv(_nz(coords=coords, p6=25.0), source=stored).convert(mat.MapRef(1), tx.COLOR)
+                n = g.root.mask
+                self.assertEqual((n.coords.source, n.coords.channel), (source, channel))
+                self.close((n.size, n.coords.offset[0]), (size, offset))
+                self.assertEqual(g.issues, ())
+
+    def test_coordinate_sources_not_drawn(self):
+        """Vertex color (2): UV channel 1 (vertex colors are not imported); a source not known: Object XYZ; a map
+        channel outside 1..99: channel 1; each a line. A size not read on a map channel: 3ds Max's default as the
+        file stores it (25 inches in file units), taken as UV units."""
+        for stored, source, issue in (((2, 3), tx.EXPLICIT, "vertex color coordinates not imported: UV channel 1"),
+                                      ((9, 1), tx.OBJECT_XYZ, "coordinate source 9 drawn as Object XYZ"),
+                                      ((1, 0), tx.EXPLICIT, "map channel 0 drawn as UV channel 1"),
+                                      ((1, 100), tx.EXPLICIT, "map channel 100 drawn as UV channel 1")):
+            with self.subTest(stored):
+                g = _conv(_nz(coords={}, p6=25.0), source=stored).convert(mat.MapRef(1), tx.COLOR)
+                self.assertEqual((g.root.mask.coords.source, g.root.mask.coords.channel), (source, 1))
+                self.assertEqual(g.issues, ("Noise 'nz': " + issue,))
+        g = _conv(_nz(coords={}, p6=0.0), source=(1, 1)).convert(mat.MapRef(1), tx.COLOR)
+        self.close(g.root.mask.size, 63.5)
+        self.assertEqual(g.issues, ("Noise 'nz': size 0.0 not converted: 63.5 UV units",))
 
     def test_unusable_coordinates_take_the_defaults(self):
         n = _conv(_nz(coords={tx.XYZ_OFFSET: (1.0, float("nan"), 0.0), tx.XYZ_TILING: 3.0})).convert(
@@ -269,6 +356,33 @@ class FixtureNoises(unittest.TestCase):
                     self.assertFalse([r for _i, r in f.tex.stats.issues if r.startswith("Noise")])
                 finally:
                     f.close()
+
+    def test_procedurals_sources(self):
+        """procedurals' three Noise (millimeters): FixtureNoiseRegular Object XYZ, size 2.5 mm; FixtureNoiseFractal
+        World XYZ, offset (1.5, -2, 0.75) mm, tiling 1.5, angle z 30 degrees; FixtureNoiseTurbulence map channel 2,
+        size 0.25 in UV units; levels 4, thresholds 0.3 and 0.7; no line."""
+        f = Fixture("procedurals")
+        try:
+            names = ("FixtureNoiseRegular", "FixtureNoiseFractal", "FixtureNoiseTurbulence")
+            leaves = [_noises(f.irs[name].textures["base_color"].root) for name in names]
+            self.assertEqual([len(v) for v in leaves], [1, 1, 1])
+            regular, fractal, turbulence = (v[0] for v in leaves)
+            self.assertEqual((regular.coords, regular.kind), (tx.Coordinates(), tx.REGULAR))
+            self.assertAlmostEqual(regular.size, 0.0025)
+            self.assertEqual((fractal.coords.source, fractal.coords.channel, fractal.kind),
+                             (tx.WORLD_XYZ, 1, tx.FRACTAL))
+            for got, want in zip(fractal.coords.offset + fractal.coords.tiling + fractal.coords.angle,
+                                 (0.0015, -0.002, 0.00075, 1.5, 1.5, 1.5, 0.0, 0.0, math.radians(30))):
+                self.assertAlmostEqual(got, want, 5)
+            self.assertEqual((turbulence.coords.source, turbulence.coords.channel, turbulence.kind),
+                             (tx.EXPLICIT, 2, tx.TURBULENCE))
+            self.assertAlmostEqual(turbulence.size, 0.25, 6)
+            for leaf in (regular, fractal, turbulence):
+                self.assertAlmostEqual(leaf.levels, 4.0)
+                self.assertEqual((round(leaf.low, 6), round(leaf.high, 6)), (0.3, 0.7))
+            self.assertFalse([r for _i, r in f.tex.stats.issues if r.startswith("Noise")])
+        finally:
+            f.close()
 
     def test_meters_given(self):
         """vray_texmaps' Noise (size 635) with meters 0.002 (Units millimeters, Scale 2): 1.27 m."""

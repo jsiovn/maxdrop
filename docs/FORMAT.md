@@ -1318,8 +1318,9 @@ Cycles' hard edge, so a side point is off by up to 0.035 of the on-axis value (r
 for 0.6 Cycles has a tenth of V-Ray's 2.7 % of the on-axis value, at 30° for 0.75 a quarter of its 4.6 %; at 15° for
 0.9, 1.6 % against 4.0 % of the on-axis value). Other sizes, the plane at directional 0.5, 0.75
 and 0.9: 50 × 50 mm on-axis +2.9 %, +5.4 %, +3.4 %, 1 × 1 m −1.9 %, −0.3 %, −3.5 %, the side points within 0.04 of
-the on-axis value. MaxDrop does not import directional yet (the issue line); EEVEE would render such a light with
-the factor and without the narrowing. Not measured: a double-sided plane or disc, the lm, lm/m²/sr and W/m²/sr
+the on-axis value. MaxDrop imports a plane's or disc's directional by this rule (convert.lights.directional_spread,
+maxdrop-o53.3.6; directional above 1 taken as 1); EEVEE renders such a light with the factor and without the
+narrowing (a line in the report). Not measured: a double-sided plane or disc, the lm, lm/m²/sr and W/m²/sr
 units, other distances than 1 m, and the directional values between those of the tables.
 
 ## Standard and photometric lights
@@ -1517,8 +1518,8 @@ and a file larger than 4 MiB, of more than 4096 angles per axis or 2^20 candelas
 number out of range or out of order, are not read (a line in the report).
 
 **IES profile** (maxdrop-o53.1.2, `convert/ies.py`, `LightDescription.profile`): every VRayIES (whatever its
-override and power) and every photometric web light (block 3: 0 the file, 1 to 3 its X, Y, Z rotation, kept as
-stored; their unit and order are not measured, maxdrop-o53.3.5 applies them) looks its file up as the texture rules
+override and power) and every photometric web light (block 3: 0 the file, 1 to 3 its X, Y, Z rotation in degrees,
+applied: "Photometric web in Blender, measured") looks its file up as the texture rules
 find maps (never a UNC path or a link), each file read once per import. A file found and read gives the light a
 profile: the base name of the file found; the text up to the last candela (Latin-1, a character per byte; the bytes
 after the table are never read); the largest candela of the table and the one at the nadir, both times the candela
@@ -1701,6 +1702,51 @@ The web light renders within 0.43 % of the formula in every row, closer than the
 in angle (up to 1.28 %): between the grid angles it interpolates more smoothly than linearly (not ruled here; the linear
 rule of "IES files" is the VRayIES's flux, measured). The VRayIES unrotated: 0.07 % from the formula.
 
+**Photometric web in Blender, measured** (maxdrop-o53.3.5; Blender 4.2.23, 4.5.16 and 5.2.0, headless, scratch
+scripts not committed). The file above, written from its recipe (5718 bytes, the SHA-256 above), through a web light
+and a VRayIES of `convert.lights.describe` and `build.lights.make_light` at Light Strength 1.43, in the setup of "The
+IES Texture node in Blender, measured" (Cycles CPU, no bounces, a black World, a Diffuse BSDF floor of 1.0, the light
+1 m above it with an identity transform, an orthographic camera 0.02 m wide 0.9 m above each floor point, the mean of
+its 8 × 8 pixels). The rules MaxDrop applies (`convert/lights/families.py`, `build/lights.py`):
+
+- **The lookup.** The node's Vector is Texture Coordinate > Normal (what the node reads unlinked: the same pixels at
+  radius 0 and 0.1 m, the direction d of the shaded point in the light's local frame) times a matrix M of the
+  light's: v = M · d. Blender reads the file at θ = acos(−v_z), φ = atan2(v_x, v_y) + 180°, so a web light, read at
+  φ = atan2(−u_y, u_x) with u = R_z(−c) · R_y(−b) · R_x(a) · d, gets M = R_z(−90°) · R_z(−c) · R_y(−b) · R_x(a); a
+  VRayIES, read at φ = atan2(d_y, d_x), the mirror v = (−d_y, −d_x, d_z). The matrix is in the Light datablock: the
+  nodes of one light share it and keep 3ds Max's transform.
+- **The rotation's unit.** Block 3's parameters 1 to 3 are floats (ParamBlock2 type 0, not an angle in radians):
+  degrees, as MAXScript sets them (the lights_photometric fixture stores type 0; a probe scene saved with web X 30,
+  Y 45, Z 60 reads 30, 45, 60).
+- **The intensity.** The node's output is the light's cd over the file's largest candela times its ballast factor
+  (the largest candela times the multiplier): Cycles multiplies the candelas by both factors, V-Ray's web light by
+  neither. A web file of ballast factor 0, dark in Cycles and not in V-Ray, keeps the wide spot.
+
+The five floor points (as in "Photometric web, measured"), on 5.2; the error is the largest difference over the five
+points relative to V-Ray's value at the point (for the dimmest, at least 5 % of the row's brightest):
+
+| Light | Below | +X | −X | +Y | −Y | 5.2 | 4.2 and 4.5 |
+|---|---|---|---|---|---|---|---|
+| web, 960.46 cd | 0.2666 | 0.2652 | 0.0517 | 0.1228 | 0.3049 | 0.14 % | 1.65 % |
+| web, 1000 cd; also with multiplier 2, also with ballast 0.5 | 0.2775 | 0.2761 | 0.0538 | 0.1278 | 0.3174 | 0.14 % | 1.65 % |
+| web X 30 | 0.1580 | 0.1684 | 0.0259 | 0.0486 | 0.1844 | 0.22 % | 0.22 % |
+| web X −30 | 0.4387 | 0.4440 | 0.0870 | 0.2056 | 0.2874 | 0.43 % | 0.43 % |
+| web Y 30 | 0.3720 | 0.1996 | 0.2040 | 0.1684 | 0.4440 | 0.35 % | 5.27 % |
+| web Z 60 | 0.2666 | 0.3919 | 0.0765 | 0.2060 | 0.0829 | 0.07 % | 0.37 % |
+| web X 45, Y 45 | 0.1427 | 0.0306 | 0.1105 | 0.0281 | 0.1693 | 0.20 % | 0.20 % |
+| web X 30, Y 45, Z 60 | 0.4524 | 0.1790 | 0.2633 | 0.1372 | 0.4610 | 5.43 % | 11.63 % |
+| VRayIES, 1000 lm | 0.2666 | 0.2652 | 0.0517 | 0.3049 | 0.1228 | 0.15 % | 1.61 % |
+
+Over the row's brightest (the metric of "Photometric web, measured") the largest error is 1.53 % on 5.2, 4.01 % on
+4.x. Where a row misses, Blender reads the file so, not the turn: the same file angles below the light without a
+web rotation render the same way. θ 30.2°, φ 357.4° (the −X point of the last row) +2.1 % over the formula on 5.2,
++7.2 % on 4.2; θ 67.1°, φ 355.0° (its +Y point) +5.6 %, +11.9 %; φ 0 on 4.x +1.6 % at θ 26.6° (the unrotated +X
+point) and +4.7 % at θ 3.4° (the −X point of Y 30), on 5.2 +0.1 % and −0.7 %; φ 20°, 40°, 55° and 340° within 0.12 %
+on both. So Blender reads a file of planes 0 to 360° less closely between its last two planes (345° to 360° here),
+and 4.x also on its first; elsewhere 5.2 renders V-Ray's pixel within 0.43 %. 4.5 renders what 4.2 does. Not
+measured: the dimmer of a web light, type A and B files. A VRayIES's own rotation (`rotation_X`, `_Y`, `_Z`; V-Ray's
+X and Z measured above, Y not) is not read: its parameter ids are not known yet (a line in the report).
+
 ## Cameras
 
 `convert/cameras.py`, 3ds Max 2020 + V-Ray 5.2; ids read through the SDK's .NET wrapper and by changing one setting at
@@ -1748,7 +1794,9 @@ other from the default 4: 1 white, 2 0.75 0.886365 1, 3 0.816122 0.889125 1, 4 t
 1 0.825353 0.628004, 7 white; 0 (after 4), 8 and 9 (after 7) left the color as it was, whether they set or keep one is
 not measured (maxdiff of 4 -> 0 changes 37 only). What each preset stands for is not read. **Physical**, block 0: 6 f-number (float, 8); its exposure (22 exposure gain
 type, 23 ISO, 24 exposure value: descriptor names only, not checked by maxdiff) is for the exposure control of the
-RenderEnvironment, not read. The exposure fixture
+RenderEnvironment, not read. The camera type (MAXScript `type`: still, cinematic, video) is not read either:
+MaxDrop takes t = 1 / shutter speed, the still camera's (a cinematic or video camera, measured below, gets the
+still camera's exposure, which is wrong for it, with no line). The exposure fixture
 (`tools/fixtures/exposure.ms`, system unit millimeters; values read back through `maxdrop/reader`; the column heads
 are VRayPhysicalCamera's ids, the Physical row names its own):
 
@@ -1824,7 +1872,8 @@ the formula. The lens and camera type, measured on a self-lit plane at the defau
 **In Blender.** MaxDrop's lights render as bright as V-Ray's unexposed pixel (Light Strength 1.43, "Power, measured";
 the standard Omni, Spot and Direct included: the 0.705 above is the light's color), so the camera's exposure is
 `scene.view_settings.exposure` = log2(factor) = 1.9924 + log2(ISO · t / N²) + 2 log2(f / v), in mode 2 8.6362 − EV +
-2 log2(f / v), in mode 0 0 stops. The exposure fixture: FixtureExpPhysical −2.3308 (focused at its target, 3816.08
+2 log2(f / v); mode 0 is 0 stops, which MaxDrop imports as no exposure (the scene's view exposure is left as it
+was). The exposure fixture: FixtureExpPhysical −2.3308 (focused at its target, 3816.08
 mm), FixtureExpValue −2.5076, FixtureExpTint −5.6515, FixtureExpStored −5.0076 (these three at the 200 mm target
 distance), FixtureExpOff 0; renders of the fixture's box under V-Ray's default lights, on / off, give these factors
 within 0.7 % (FixtureExpOff's view misses the box).
@@ -1860,9 +1909,18 @@ the image (keystone): Blender has nothing like it.
 **Blender.** sensor_fit HORIZONTAL, so Blender's horizontal FOV is 2 atan(sensor / (2 · lens)) at any render aspect;
 sensor 36 mm for Free and Target (3ds Max's render aperture width), the film width for the others; lens = sensor /
 (2 tan(FOV / 2)). shift_x / shift_y = minus the shift fractions (Blender moves the frame, both in image widths with
-a horizontal fit). Clipping when 3ds Max clips. Depth of field, distortion, tilt, a multi-pass effect and V-Ray's
-exposure are lines in the report. The render size and pixel aspect go to the Blender scene, with the scene camera,
-only for a file that has a camera (build/cameras.py).
+a horizontal fit). Clipping when 3ds Max clips. Depth of field (Physical 11, V-Ray 25) on: Blender's at the focus
+distance in meters (the specified focus distance, else the target distance, a targeted camera's distance to its
+target node; at or below 0, or past the float range: off, a line) and the f-number (Physical 6, V-Ray 2) as its f-stop; how far Blender's blur matches 3ds Max's or V-Ray's
+is not measured. A VRayPhysicalCamera's exposure in stops by the formula of "In Blender" above (mode 0: none), clamped
+to Blender's −32 .. 32 (a line); with no focus beyond the focal length (or a specified FOV of 180° or more) the lens
+term is left out (not measured); f-number, shutter speed or ISO at or below 0, or a mode other than 0 to 2: no
+exposure, a line. The scene camera's exposure becomes the scene's view exposure (build/cameras.py). Vignetting on with
+an amount, and a white balance (19) whose channel factors (1 / wb_c over the mean of the three) are off 1 by more than
+1 % with the exposure imported (the default preset 4's color is within 0.05 %; a channel at or below 0 too), are lines in the report; a
+Physical camera's exposure has none (the exposure control it depends on is not read). Distortion, tilt and a
+multi-pass effect are lines in the report. The render size and pixel aspect go to the Blender scene, with the scene
+camera, only for a file that has a camera (build/cameras.py).
 
 ## Render settings and saved views
 
@@ -2336,7 +2394,8 @@ reader's children.
 - Sub-materials and maps are referenced by the material (P_OWNERS_REF parameters), by one of its blocks
   (VRayBlendMtl, VRayNormalMap) or, for a Standard material, by its Texmaps object (class `(0x1200, 0)`,
   superclass `0x1080`, slot 1).
-- A Bitmap's Placement object (superclass UVGen, class `(0x100, 0)`) also has leaf chunks of its own, each a `u32`
+- A Bitmap's Placement object (superclass UVGen, class `(0x100, 0)`; its angles turn the UV about the tile center
+  before its tiling scales it, "The procedural maps" below) also has leaf chunks of its own, each a `u32`
   (texmap_rules and probe scenes saved by 3ds Max 2020, one setting changed per Bitmap): `0x9002` flags (bit 0 U
   tile, 1 V tile, 2 U mirror, 3 V mirror, 27 real-world scale; bit 30 set in every file), `0x9003` axis (0 UV, 1 VW,
   2 WU), `0x9005` mapping type (0 texture, 1 environment), `0x9006` coordinate source (0 explicit map channel, 1
@@ -2480,35 +2539,75 @@ The maps of texmap_rules (block 0 each; `convert/texmaps/`):
 | CoronaNormal `(0x2870CEAA, 0xCC18437C)` | 500 normalMap, 501 multiplier, 502 addGamma, 503 flipRed, 504 flipGreen, 505 swapRedGreen, 507 additionalBump, 508 additionalBumpStrength, 509 additionalBumpOn |
 | Checker `(0x200, 0)` (pblock_animated, standard_shaders, standard_maps, vray_more) | 0 soften, 1 color1, 2 color2, 3 map1, 4 map2, 5 / 6 map1Enabled / map2Enabled, 7 coords (its UVGen, a Placement part as a Bitmap's) |
 
-Checker (maxdrop-o53.1.4) is a Mix of its two sides (map k when set and on, else color k) by a pattern leaf: 0 or 1
-by the parity of floor(2x) + floor(2y), (x, y) the UV placed as a Bitmap's (tiled and turned about the tile center).
-Provisional, not measured until maxdrop-o53.3.9 has 3ds Max's samples: 2 squares per tile and axis, color 1 on the
-square at the placed origin, soften drawn as 0 (a soften above 0 is a line in the report). The pattern repeats
-whatever the UVGen's tile and mirror flags (a line when they are off / on). With the gamma off the sides keep the
-input's kind (a 0 / 1 mask picks one side: decoded before or after, the same). In a bump input the Mix of the sides'
-heights (black to white: the pattern itself), in a normal map's normal slot nothing (a line). The builder draws it with
-Math nodes (Mapping, Separate XYZ, FLOOR, ADD, WRAP to 0..2), which the Blender tests' node evaluator reads.
+Checker (maxdrop-o53.1.4, calibrated by maxdrop-o53.3.9) is a Mix of its two sides (map k when set and on, else color k)
+by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where floor(2x), floor(2y) is even) through a box
+filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then tiled (`checker_uv`,
+every UVGen's order: a Bitmap's, a VRayBitmap's and a Gradient's since maxdrop-o53.3.12). Measured on the procedurals
+samples ("The procedural maps", below): 2 squares per tile and axis, color 2 on the square at the placed origin, the
+order of tiling and angle, soften 0.3 at tiling 1. Not measured: the offset's place in that order and the U / V angles,
+another soften (past 0.5 the ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a
+soft Checker with the gamma on (blended on the linear colors); a soften under 0.001 is drawn as 0, one over 100 as 100
+(a box of 100 periods: flat 0.5 either way). The pattern repeats whatever the UVGen's tile and mirror flags (a line when
+they are off / on). With the gamma off a hard Checker's sides keep the input's kind (a 0 / 1 mask picks one side:
+decoded before or after, the same); a soft one blends the stored values, in STORED under a Decode as the MASK_MIXES. In
+a bump input the Mix of the sides' heights (black to white: the pattern itself), in a normal map's normal slot nothing
+(a line). The builder draws it with Math nodes (one or two Mapping nodes, Separate XYZ, FLOOR, ADD, WRAP to 0..2; soft,
+per axis WRAP to 0..2, PINGPONG of x + soften and x - soften, their difference, the product, MULTIPLY_ADD), which the
+Blender tests' node evaluator reads.
 
 | Class (ClassID) | Parameters |
 |---|---|
 | Noise `(0x234, 0)` (pblock_animated, standard_shaders, vray_more, vray_texmaps) | 0 color1, 1 color2, 2 map1, 3 map2, 4 / 5 map1Enabled / map2Enabled, 6 size (file units; 635 in the millimeter fixtures, whose scripts create the Noise without a size: 3ds Max's default, 25 inches), 7 phase, 8 levels, 9 thresholdLow, 10 thresholdHigh, 11 type (0 regular, 1 fractal, 2 turbulence), 12 coords (its XYZGen, a part), 13 output (its Output part) |
-| XYZGen `(0x100, 0)`, superclass `0x0C30` (a Noise's coords) | old ParamBlock: 0 offset (Point3, file units), 1 tiling (Point3), 2 angle (Point3), 3 / 4 floats (1 and 0 in every fixture; assumed blur and blur offset, not read); its u32 leaves `0x0002`, `0x0010`, `0x0004` hold 0, 1, 1 in every fixture Noise: the coordinate source is among them, not decoded (maxdrop-o53.2.6) |
+| XYZGen `(0x100, 0)`, superclass `0x0C30` (a Noise's or Cellular's coords) | old ParamBlock: 0 offset (Point3, file units), 1 tiling (Point3), 2 angle (Point3), 3 / 4 blur and blur offset (not read); its u32 leaves `0x0002` the coordinate source (0 Object XYZ, 1 explicit map channel, 2 vertex color, 3 World XYZ) and `0x0004` the map channel, read by `reader/materials.xyz_source` (decoded by maxdrop-o53.2.6, below; `0x0010` not known, not read) |
+| Cellular `(0xC90017A5, 0x111940BB)` (procedurals) | 0 cellColor, 1 / 2 divColor1 / divColor2, 3 cellMap, 4 / 5 divMap1 / divMap2, 6 to 8 map1Enabled to map3Enabled (cellMap, divMap1, divMap2), 9 variation, 10 size (file units), 11 spread, 12 to 14 lowThresh, midThresh, highThresh, 15 type (0 circular, 1 chips), 16 fractal, 17 iteration, 18 roughness, 19 smooth, 20 adaptive (19 and 20 not read), 21 coords (its XYZGen, a part at reference 1), 22 output (its Output part, reference 2) |
 
 Noise (maxdrop-o53.1.5) is a Mix of its two sides by a Noise leaf, approximated (counted as a procedural map drawn
-with Blender's own pattern): a Noise Texture (fBm, normalized, roughness 0.5, lacunarity 2) on Blender's object
-coordinates p (meters) through a Mapping node, q = R(angle) (tiling * (p - offset)) / size, the offset and size in
-meters (file units times the import's meters per unit), the angle in radians (as a UVGen's old ParamBlock).
-Provisional, not measured until maxdrop-o53.3.10 fits them against 3ds Max's samples: that scale (one Blender noise
-unit per size), the order offset, tiling, angle; Detail = levels - 1 for fractal and turbulence (a level an octave),
-0 for regular (3ds Max uses levels only for those two); turbulence as |2 fBm - 1|; phase as the 4D noise's W (3D
-at phase 0: another function, so the spots change as soon as the phase leaves 0); the
-thresholds as a clamped Map Range from low to high (high at least 0.001 above low). The coordinate source is drawn
-as Object XYZ (maxdrop-o53.3.3 applies the others), on Blender's object coordinates, which hold the pivot offset
-the build bakes into the mesh (3ds Max's Object XYZ may not: with an offset rotation or scale and a tiling not the
-same on every axis the pattern may turn). With the gamma off it is computed on the stored values, as a
+with Blender's own pattern): a Noise Texture (fBm, not normalized, roughness 0.5, lacunarity 2) on Blender's object
+coordinates p (meters) through a Mapping node, q = R(angle) (tiling * p + offset) / size (maxdrop-o53.3.3: the
+order renderMap measured, below), the offset and size in meters (file units times the import's meters per unit),
+the angle in radians (as a UVGen's old ParamBlock).
+Measured by maxdrop-o53.3.10 ("The 3D procedural maps", below): q times 0.85 (`NOISE_SCALE`, Blender lattice units
+per size), the value 0.5 + 0.5 x 0.6 S of the unnormalized sum S (`NOISE_GAIN`) for regular and fractal; turbulence
+0.85 |S| (`TURBULENCE_GAIN`) at 0.55 per size (`TURBULENCE_SCALE`); Detail = levels - 1 for fractal and turbulence
+(a level an octave), 0 for regular (3ds Max uses levels only for those two); the thresholds as a clamped Map Range
+whose bounds are the S (or |S|) where that value reaches low and high (high at least 0.001 above low). Not
+measured: levels other than 4, thresholds other than 0.3 / 0.7, phase as the 4D noise's W (3D at phase 0: another
+function, so the spots change as soon as the phase leaves 0). The coordinate source
+(maxdrop-o53.3.3): Object XYZ on Blender's object coordinates (Texture Coordinate > Object), which hold the pivot
+offset the build bakes into the mesh (3ds Max's Object XYZ may not: with an offset rotation or scale and a tiling
+not the same on every axis the pattern may turn); World XYZ on Geometry > Position (Texture Coordinate has no world
+output), world space in meters, the import's Scale included as for the objects; an explicit map channel on that
+channel's UV (Texture Coordinate > UV for channel 1, a UV Map node for another), its size and offset in UV units as
+stored (not times meters). Without the leaf Object XYZ (3ds Max's default); vertex color, another value or a channel
+outside 1..99 drawn on Object XYZ or UV channel 1, a line. Which point Object XYZ and World XYZ take on a mesh is
+not measured (renderMap has no node). With the gamma off it is computed on the stored values, as a
 Falloff (MASK_MIXES; not measured); its Output part an Adjust. In a bump input with black and white sides the leaf
 itself, in a normal map's normal slot nothing (a line). Blender's noise is another function than 3ds Max's: only
 the scale, the octaves and the contrast can match.
+
+Cellular (maxdrop-o53.3.3) is Mix(Mix(cell, division 1) by Remap(u, low to mid), division 2) by Remap(u, mid to
+high), each side its map when used, else its color (3ds Max's defaults white, grey 0.5, white), approximated and
+counted as Noise; u a Cellular leaf: a Voronoi Texture (3D, Euclidean, Scale 1, randomness 1) on its
+coordinate source as Noise's (the same sources, units and q = R(angle) (tiling * p + offset) / size), then a
+Math POWER and a MULTIPLY_ADD: circular u = 0.47 F1^2 / spread, chips u = 1 - 1.4 d^0.6 / spread, d the distance to
+the edge (maxdrop-o53.3.10, below); fractal on: Detail =
+iteration - 1 (0..15), roughness 0.5, lacunarity 2, Normalize on (the octaves' sum brought back to one octave's
+range), else Detail 0 and Normalize off: Normalize also rescales a single octave (F1 divided by sqrt 3, the edge
+distance unchanged; at Detail 2 F1 0.3299 and the edge distance 1.6 times the raw sum: a geometry-nodes probe of the
+same node on 4.2.23, 4.5.16 and 5.2.0). Blender 5.2's Voronoi places its points otherwise than 4.2's and 4.5's (the
+same probe: other distances at the same points), so the cells differ between versions; only statistics can match.
+The Remaps are Float Curves, flat past their ends: the cell color up to lowThresh, division 1 at midThresh, division
+2 from highThresh (each clamped to 0..1, then mid and high pushed to at least 0.001 above the one before, past 1 if
+need be). Measured by maxdrop-o53.3.10 against the procedurals samples (below): 1.3 Blender cells per size
+(`CELL_SCALE`), the powers and gains above (circular on the squared F1: a linear one is too narrow a spread of
+grays), the ramp's order at thresholds 0 / 0.5 / 1, chips at 3 iterations. Not measured: other thresholds, a
+circular fractal, chips without fractal, other iterations, and the default size of 5 inches (0.127 m) a size that
+cannot be read takes (assumed in inches as Noise's 25). The samples say: chips holds the cell color (its 0.706 gray)
+over the upper deciles, divisions narrow at the edges; circular has no such plateau (its grays 0.40 to 0.70, between
+division 1 and the cell color). A spread not above 0: 0.5 (3ds Max's default); type outside 0 / 1: circular;
+variation and, with fractal, roughness not 0: not converted; each a line. Bump smoothing and adaptive are not read.
+With the gamma off it is computed on the stored values (MASK_MIXES); its Output part an Adjust; in a normal map's
+normal slot nothing (a line).
 
 Empty wrappers, measured (maxdrop-em3.76; 3ds Max 2020, gamma off, renderMap and V-Ray 5.2 renders with linear
 color mapping, a plane under an orthographic camera). An Output or RGB Tint with map1 unset or map1Enabled off renders
@@ -2843,16 +2942,18 @@ when V-Ray renders). Not measured: whether the multipliers come before or after 
 (MaxDrop folds them into its amount), Auto on a float file (taken as linear) and V-Ray's crop origin (taken as a
 Bitmap's).
 
-VRayBlendMtl as layers (maxdrop-o53.1.6, no render in this bead): a base with a coat that is set (coatMtl, 1) and on
-(coatMtl_enable, 6) converts to the base with each such coat as a layer over it, bottom first; additiveMode (5) adds a
-coat over what is below (an Add Shader over the coat scaled by its weight), else it is mixed (a Mix Shader). The weight
-of coat k is its blend color (2) taken as a swatch on a mask (the scene's swatch rule on the mean of its channels, each
-clamped to 0..1, as V-Ray 5.2 was measured to render a constant mask: maxdrop-em3.36); with a blend map (3), that
-weight and the map mixed by texmap_blend_multiplier (4, percent), as a slot mixes its swatch and its map, the map as a
-mask. The ids 1000-1035 an oracle lists are transient aliases of the table elements, not stored. Not measured: the
-weights against V-Ray (maxdrop-o53.3.2), additive mode's sum (a coat with opacity below 1 adds its Transparent BSDF
-too, so the sum lets the base be seen through), V-Ray's per-channel blend of a colored blend color (MaxDrop takes the
-mean, a line in the report) and the multiplier above 100 %. A base without a coat set and on is peeled to it, an
+VRayBlendMtl as layers (maxdrop-o53.1.6; its weights by the measured rules below since maxdrop-o53.3.2): a base with a
+coat that is set (coatMtl, 1) and on (coatMtl_enable, 6) converts to the base with each such coat as a layer over it,
+bottom first (coat 1 first, as V-Ray); additiveMode (5) adds a coat over what is below (an Add Shader over the coat
+scaled by its weight: out + coat w, not clamped), else it is mixed (a Mix Shader: out (1 - w) + coat w). The weight w
+of coat k is V-Ray's (the rules below): the mean of its blend color's (2) channels as stored, each clamped to 0..1;
+with a blend map (3), lerp(that mean, the map, texmap_blend_multiplier (4) / 100), the map a data graph (a swatch as
+stored, an image by its own decode), past 100 % extrapolated and clamped to 0..1 (a Remap flat past 0 and 1); then
+the scene's rule ("The weight and the scene's gamma" below: with the gamma off a Decode of the lerp's mean, exact
+over a black base). The ids 1000-1035 an oracle lists are transient aliases of the table elements, not stored. V-Ray
+blends a colored blend color or map per channel; a Mix Shader has one factor, the mean (a colored blend color is a
+line in the report). Not measured: additive mode with a coat whose opacity is below 1 (the coat adds its
+Transparent BSDF too, so the sum lets the base be seen through). A base without a coat set and on is peeled to it, an
 empty base to its first coat that is on (V-Ray's render of an empty base under a coat switched off not measured). A
 blend map whose file is not found draws the blend color's weight, as a slot whose map is lost shows its swatch.
 Blender side, measured (maxdrop-o53.1.6, a scratch script, 16 x 16 plane under a black world, Standard view, the
@@ -2860,25 +2961,28 @@ builder's own nodes): a base emitting 0.2 with a coat emitting 1.0 at weight 0.6
 0.800 (EEVEE) added, 0.679 / 0.680 mixed, alpha 1, on Blender 4.2.23 and 5.2: the Mix Shader from an unlinked input
 scales the coat (0.2 + 0.6 and lerp(0.2, 1, 0.6) = 0.68).
 
-VRay2SidedMtl translucency (maxdrop-o53.1.7, no render in this bead): a front that is set (frontMtl, 0) and not itself
-a Multi/Sub-Object, with a translucency that is not black (7, or texmap_translucency 4 set, on (5) and at a multiplier
-(6) above 0) or a back material set (1), on (backMtlOn, 3) and not the front, converts to the front with a
-translucency t: V-Ray's documented rule, t of the light arriving on the other side and 1 - t of the side's own,
-drawn as a Translucent BSDF mixed in by t over the front's surface. t is the translucency color taken as a swatch on
-a mask (the scene's swatch rule on the mean of its channels, as VRayBlendMtl's blend color: vray_wrappers'
-FixtureTwoSided, 64 96 128 with the gamma off, gives 0.117, not the raw mean 0.376); with a translucency map, that
-weight and the map mixed by the multiplier, a data graph. The Translucent BSDF's color is the back material's base
+VRay2SidedMtl translucency (maxdrop-o53.1.7; its weight by the measured rules below since maxdrop-o53.3.2): a front
+that is set (frontMtl, 0) and not itself a Multi/Sub-Object, with a translucency that is not black (7, or
+texmap_translucency 4 set and at a multiplier (6) above 0, whatever texmap_translucency_on (5) says: V-Ray 5.2
+renders the map all the same) or a back material set (1), on (backMtlOn, 3) and not the front, converts to the front
+with a translucency t: t of the light arriving on the other side and 1 - t of the side's own, as V-Ray 5.2 renders it
+seen from the front, drawn as a Translucent BSDF mixed in by t over the front's surface. t is V-Ray's weight (the
+rules below), as a VRayBlendMtl coat's: the mean of the translucency color's channels as stored, with a translucency
+map lerp(that mean, the map, the multiplier / 100), then the scene's rule (vray_wrappers' FixtureTwoSided, 64 96 128
+with the gamma off, gives srgb_to_linear(0.376) = 0.117, exact for the light from behind). With force1SidedSubMtls
+(8) off, a double-sided VRayMtl (option_doubleSided, block 3 id 13, on as created) lets no light through from the
+other side (measured): the Translucent BSDF black, so the side keeps its 1 - t; a Standard with twoSided is taken
+alike (not measured), another class drawn as with it on (a line). The Translucent BSDF's color is the back material's base
 color where it is shown, else the front's; a back material that is shown is drawn on back faces (a Mix Shader by
 Geometry > Backfacing) with the same t in the front's color. A missing translucency is black (1.0.2's peel). A front
 that is itself a Multi/Sub-Object keeps the peel and its face IDs (translucency and back not drawn, a line); one
 reached through a wrapper (a VRayMtlWrapper over a Multi/Sub-Object) is drawn as its first entry, a line: unlike
-1.0.2, which kept its face IDs. A front with layers of its own gets the translucency below them (a line). Not
-measured: the weight against V-Ray (maxdrop-o53.3.2); the gamma of a translucency map: the map is a data graph (read
-as stored with the gamma off) while the color goes through the swatch rule of a mask (decoded with the gamma off), so
-with the gamma off a 128 grey map gives 0.502 and the 128 grey color 0.216 (whether V-Ray reads the map as a mask,
-as VRayBlendMtl's blend map is taken, is maxdrop-o53.3.2's); V-Ray's per-channel mix of a colored translucency
-(MaxDrop takes the mean, a line in the report), mult_by_front_diffuse (a line in the report) and force1SidedSubMtls
-(not read). The engines' settings for thin surfaces are maxdrop-o53.1.10's.
+1.0.2, which kept its face IDs. A front with layers of its own gets the translucency below them (a line). V-Ray
+mixes a colored translucency per channel (MaxDrop takes the mean, a line in the report) and multiplies the light
+through by the front's diffuse with mult_by_front_diffuse (9) on (not drawn, a line in the report). Not measured:
+seen from behind (the back layer's translucency), and force1SidedSubMtls with a back material shown (MaxDrop takes the
+sub-material that shades the light through: the back material seen from the front, the front seen from behind). The
+engines' settings for thin surfaces are maxdrop-o53.1.10's.
 
 Two-sided in both engines (maxdrop-o53.1.10, measured, a scratch script outside the repository, Blender headless):
 a 4 x 4 m plane (front +Z), a 2 m square area light of 100 W 1 m behind it shining at its back, an orthographic camera
@@ -2901,8 +3005,16 @@ builder's Blended method shows no light from behind with the thickness 0 (0.0000
 translucency renders Dithered, as with an alpha map. Lit from the front instead (a sun of 3 W/m2 at 45 degrees),
 translucency 0.5: Cycles 0.2675, EEVEE 0.2676 / 0.2678 / 0.2681 (without the setting 0.3162 / 0.3164 / 0.3167);
 translucency 0: 0.5350 and 0.5352 / 0.5352 / 0.5356. Not measured: what EEVEE's refraction and subsurface make of
-the thickness 0 on the same material, and 4.3, 4.4, 5.0 and 5.1. Provisional until maxdrop-o53.3.2 has V-Ray's
-numbers for the same plane.
+the thickness 0 on the same material, and 4.3, 4.4, 5.0 and 5.1.
+
+Against V-Ray's shares (maxdrop-o53.3.2, a scratch script outside the repository, Blender headless): the same plane,
+camera and world, a 2 m square area light of 100 W 1 m in front of the plane or 1 m behind it, shining at it; the
+builder's material of base color and translucency color white, specular 0 (V-Ray's sub-materials had reflection 0),
+t = 0 / 0.25 / 0.5 / 0.75 / 1; the mean red over the front-lit reading at t = 0. Lit from the front Cycles shows
+1 / 0.7508 / 0.5004 / 0.2503 / 0, from behind 0 / 0.2498 / 0.4996 / 0.7492 / 0.9996, on 4.2.23, 4.5.16 and 5.2.0
+alike; EEVEE within 0.003 of them on 4.5.16 and 5.2.0, and on 4.2.23 within 0.0012 from the front and 0.2480 / 0.4948
+/ 0.7434 / 0.9911 from behind. V-Ray 5.2 renders 1 - t and t (the rules below): the Translucent BSDF mixed in by t
+gives V-Ray's shares within 0.01.
 
 ### The mix rules of VRayBlendMtl, VRay2SidedMtl and Blend, measured
 
@@ -2990,6 +3102,23 @@ fixture itself has force1SidedSubMtls off and double-sided VRayMtl sub-materials
 light through there; its backMtl is assigned with backMtlOn off (the default), so V-Ray shades the back with its
 frontMtl.
 
+**What MaxDrop draws** (maxdrop-o53.3.2, `maxdrop/convert/materials/layered.py`, `_weight`). Each weight is built as
+V-Ray's internal value: the mean of a swatch's channels as stored (or a mix amount), with a map lerp(w, map,
+multiplier / 100) where the map is a data graph (a swatch as stored, an image by its own decode), past 100 %
+(1 - f) w + f map under a Remap flat past 0 and 1, and for Blend's Use Curve a Smoothstep of the mask. The scene's
+rule comes last: with the gamma on nothing changes, with it off a constant is srgb_to_linear(w) and a graph a Decode of
+its mean. That is exact for a grey weight with the gamma on, and with the gamma off for a coat over a black base and
+for the light from behind a VRay2SidedMtl; between two colored sides with the gamma off no single Blender weight is
+(see above). A colored weight is its mean (V-Ray's per-channel mix, a line in the report for a colored blend or
+translucency color). VRayBlendMtl: the coats as layers (above). VRay2SidedMtl: t as the Translucent BSDF's mix
+(above). Blend `(0x250, 0)`, block 0 (the table above): with both materials set and on, material 1 with material 2 a
+layer mixed over it at w, the mask (7) when set and maskEnabled (10) is on (its file not found: the mix amount), else
+the mix amount (0, a fraction), Use Curve (3) between lower (1) and upper (2) on the mask only; with one of them
+switched off (map1Enabled 8, map2Enabled 9) the other one whole, and with one unset (not measured) too (a peel,
+counted in the report); with both switched off grey with the reason (not measured). The layered fixture holds a Blend with a mix amount and one with a mask under
+Use Curve, a VRayBlendMtl with a grey coat and one weighted by a Bitmap at 60 %, and a VRay2SidedMtl with its back
+material on and a translucency Bitmap at 70 % (tests/unit/test_convert_materials_layered.py).
+
 ### The procedural maps: Checker, Gradient, Gradient Ramp and Dent
 
 procedurals (`tools/fixtures/procedurals.ms`, 3ds Max 2020, gamma off) gives each of these maps a box of its own and
@@ -3019,10 +3148,44 @@ origin has color 2 (white as created), the next square along u or v color 1 (Fix
 0.03125, color 2 flat (0.118, 0.118, 0.471) from u = 0.15625 to 0.34375, color 1 flat (0.902, 0.784, 0.157) from u =
 0.65625 to 0.84375, a ramp between.
 
+Fitted by maxdrop-o53.3.9 (no 3ds Max: the samples above; the S R / R S counts and the FixtureRampTiled numbers are
+of a one-off session script, the fit MaxDrop draws is pinned by `tests/unit/test_texmaps_checker.py`,
+FixtureProcedurals):
+
+- Placement order: FixtureCheckerTiled (U 2, V 3, W 30) is (x, y) = (0.5, 0.5) + S R ((u, v) - (0.5, 0.5)), turned first
+  and then tiled: 0 of its 256 cells on the wrong color; tiled first (R S, a Bitmap's placement in MaxDrop before
+  maxdrop-o53.3.12), 90. FixtureRampTiled (Gradient Ramp on the same UVGen class, U 2, V 1.5, W 45, linear along u) fits
+  S R with a worst cell of 0.0 / 255 and R S at 253.6 / 255. A Bitmap's and a VRayBitmap's Placement and a Gradient's
+  coords are that UVGen class: maxdrop-o53.3.12 places them S R as well (`placed_uv`, the builder's `uv_transform`: two
+  Mapping nodes when an angle is set, the turn about (0.5, 0.5) + offset, then the tiling). No committed Bitmap has
+  unequal tiling with an angle and a render to check it against (vray_maps' bitmaps have both, no render): the order is
+  the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, keeps R S (one node; its
+  order with unequal tiling and an angle not measured).
+- Soften: on the stored colors, FixtureCheckerSoft is color 1 + (color 2 - color 1) p, p = 0.5 + 0.5 Sx Sy, S(a) =
+  (T(a + s) - T(a - s)) / (2 s), T(a) = |2 fract((a - 1) / 2) - 1| (Blender's PINGPONG at scale 1), a = 2x or 2y, s
+  the soften: a box filter soften of a tile wide across each edge, the two axes multiplied (at a corner the cell
+  0.52, not a mean of the axes). Worst cell 0.004 / 255; linear across the edge (0.605 and 0.81 at 1 / 32 and 3 / 32
+  of a tile from it), so not a smoothstep.
+- The six Checker lines (with the sides of FixtureCheckerNested at tiling 4 and 2) are each within 2 / 255 on every
+  cell of the converted graph.
+
 Gradient: linear runs along v: color 1 at v = 1, color 3 at v = 0, color 2 at color2Pos measured from the bottom.
+Radial runs along x = 2 |(u, v) - (0.5, 0.5)|: color 3 at the center, color 1 from x = 1 on (the corners flat).
+Between them each channel is linear in x on the stored values: with x = v (linear) or that x (radial), color 3 at
+0, color 2 at color2Pos and color 1 at 1, the 512 samples of FixtureGradientLinear and FixtureGradientRadial (gamma
+off, tiling 1) are within 0.004 / 255 (tests/unit/test_texmaps_gradient.py, from the converted fixture).
+
+**What MaxDrop draws** (maxdrop-o53.3.4, `maxdrop/convert/texmaps/maps_pattern.py`, `_gradient`): a Gradient leaf x on
+the UV its UVGen places (a Bitmap's placement: turned, then tiled), wrapped to the tile, v or twice the distance from
+the tile's center; three constant sides a Color Ramp (linear, RGB) with stops color 3 at 0, color 2 at color2Pos (kept
+0.001 from the ends), color 1 at 1; a map on a side Mix(Mix(side 3, side 2), side 1) by two Float Curves of x (0 to
+color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`). Not measured: the
+wrap of a tiled Gradient (no tiled plain Gradient in procedurals; FixtureRampTiled is the Digilib class), the gamma-on
+case, the noise (a line). Another gradientType than 0 / 1 is drawn linear (a line).
 
 Gradient Ramp keeps its flags outside any parameter block, in JData objects of its own (all superclass `0x200`,
-DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out). Reference 3, `This_Data`
+DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out of M6: its layout is in the notes of
+the M10 probe maxdrop-0nh.1). Reference 3, `This_Data`
 `(0x46D56AA8, 0x1A0703D4)`, references at 0 a `Gradient_GradCtlData` `(0x54396DB6, 0x09715D1D)`, whose references
 are:
 
@@ -3065,8 +3228,9 @@ millimeters).
 | Noise `(0x234, 0)` | 0 coords (an XYZGen, below), 1 block 0, 2 map1, 3 map2, 4 output | 0 / 1 color1 / color2, 2 / 3 map1 / map2, 4 / 5 their switches, 6 size, 7 phase, 8 levels, 9 / 10 thresholdLow / thresholdHigh, 11 type (0 regular, 1 fractal, 2 turbulence), 12 coords, 13 output (`0x0013`: {2: 2, 3: 3, 13: 4}) |
 | Cellular `(0xC90017A5, 0x111940BB)` | 0 block 0, 1 coords (an XYZGen), 2 output, 3 cellMap, 4 divMap1, 5 divMap2 | 0 cellColor, 1 / 2 divColor1 / divColor2, 3 cellMap, 4 / 5 divMap1 / divMap2, 6-8 their switches, 9 variation, 10 size, 11 spread, 12-14 lowThresh, midThresh, highThresh, 15 type (0 circular, 1 chips), 16 fractal, 17 iteration, 18 roughness, 19 smooth, 20 adaptive, 21 coords, 22 output (`0x0013`: {3: 3, 4: 4, 5: 5, 21: 1, 22: 2}) |
 
-Cellular's ClassID is the class `maxdrop/reader/owner_slots.py` calls `LAYERED_TEXMAP`, measured on corpus scene B
-only: procedurals' `0x0013` is the same table.
+Cellular's owner slots were first measured on corpus scene B only: procedurals' `0x0013` is the same table.
+`maxdrop/reader/classids.py` names the class `CELLULAR` (maxdrop-o53.3.3), and `maxdrop/reader/owner_slots.py` keys
+its table on that name (maxdrop-o53.3.11).
 
 The XYZGen of a 3D map (Noise, Cellular, Dent) is class `(0x100, 0)` of superclass XYZGen `0x0C30` (named
 "Placement", like a UVGen). Its leaves, each a `u32` (`tools/maxdiff.py` on one-change saves of a Noise, the base
@@ -3117,6 +3281,46 @@ samples, rounded to six digits: the same within 3.2e-6):
 | FixtureNoiseTurbulence | 1 | 0.0618 | 0.129 | 0.0807 (7 deciles 0: the thresholds clip most of it) |
 | FixtureCellularCircular | 10 | 0.570 | 0.113 | 0.808 |
 | FixtureCellularChips | 10 | 0.545 | 0.186 | 0.233 |
+
+Fitted by maxdrop-o53.3.10 (no 3ds Max: the samples above against Cycles bakes of Blender 5.2, scratch scripts of
+that session, not committed). Each map is baked as the builder draws it (the material of procedurals.max imported,
+the stored-value color under its Gamma node, the leaf's Mapping node fed the footprint's point (u s, v s, 0) in
+meters, UV units for the map channel): Cycles CPU, 1 sample, an EMIT bake into a float image, margin 0 (pixel
+centers: a 4 x 4 bake of the UV gives (i + 0.5) / 4 within 0.0005), the statistics as defined above (the script
+gives the sidecar's own to six digits). One 64 x 64 footprint is a few lattice cells (regular Noise: 4 sizes
+across), so each statistic of Blender's is also taken over an ensemble of 144 footprints beside it (a 768 x 768
+bake): their mean and standard deviation (sd). The constants were chosen on such ensembles of the raw texture
+(Noise unnormalized, Voronoi distances) over a grid of scales and gains, the cost the RMS of the nine deciles plus
+0.1 |ln| of the feature lengths' ratio, then baked again through the builder's nodes (the numbers below).
+
+| Map | statistic | 3ds Max | Blender, the footprint | Blender, 144 footprints |
+|---|---|---|---|---|
+| FixtureNoiseRegular | mean / std / feature length | 0.472 / 0.208 / 1.39 | 0.475 / 0.167 / 0.92 | 0.500 ± 0.019 / 0.183 ± 0.018 / 1.17 ± 0.19 |
+| FixtureNoiseFractal | mean / std / feature length | 0.574 / 0.211 / 0.694 | 0.480 / 0.216 / 0.633 | 0.499 ± 0.028 / 0.224 ± 0.012 / 0.718 ± 0.068 |
+| FixtureNoiseTurbulence | mean / std / feature length | 0.0618 / 0.129 / 0.0807 | 0.0343 / 0.101 / 0.0703 | 0.0646 ± 0.029 / 0.152 ± 0.044 / 0.0772 ± 0.017 |
+| FixtureCellularCircular | mean / std / feature length | 0.570 / 0.113 / 0.808 | 0.577 / 0.100 / 0.684 | 0.581 ± 0.016 / 0.105 ± 0.009 / 0.776 ± 0.093 |
+| FixtureCellularChips | mean / std / feature length | 0.545 / 0.186 / 0.233 | 0.546 / 0.188 / 0.251 | 0.540 ± 0.010 / 0.187 ± 0.003 / 0.246 ± 0.014 |
+
+The deciles' RMS against 3ds Max's (the ensemble's mean deciles): Regular 0.035, Fractal 0.078, Turbulence 0.010,
+circular 0.012, chips 0.010. Tolerance: every tabulated statistic of 3ds Max's (mean, std, feature length) within 2 sd
+of the ensemble's, but the fractal Noise's mean, 2.6 sd above (2.7 from the rounded table; all nine of its deciles 0.07
+higher, their spread the same: no scale or gain moves it, and one footprint does not tell a bias from chance; not
+fitted).
+
+What the fit chose and why (the constants in `maxdrop/convert/texmaps/maps_xyz.py` and `maps_cellular.py`, pinned
+by the plain tests):
+
+- Noise: Blender's unnormalized fBm, as 3ds Max's sums are (a normalized one would need a fractal gain 1.875 times
+  the regular one; the per-type fits give 0.81 times). Regular and fractal share 0.85 lattice units per size and the
+  gain 0.6: their best fits apart (0.75 / 0.675 and 0.9 / 0.55) are within the ensemble sd of the shared one.
+- Turbulence does not take the shared scale: at 0.85 its feature length is 0.049 ± 0.007 against 0.081. 0.55 and
+  0.85 |S| are effective constants of a levels-4 map: 3ds Max's form, the sum of the folded octaves (synthesized
+  from detail-0 bakes), fits at 0.6 to 0.65 just as well, so the fold is not the cause, and the fixture's only
+  turbulence is also its only Noise on a map channel: the two are not told apart.
+- Cellular: one scale, 1.3 cells per size, for both types. Circular on the squared F1 (deciles RMS 0.010; a linear
+  F1, whatever its gain, 0.042 and a std of 0.065: too narrow; F1 with a smoothstep ramp 0.029, F2 - F1 0.027, the
+  distance to the edge 0.024). Chips on the distance to the edge to the power 0.6 (0.009; power 1: 0.039 and a std
+  of 0.221, power 0.5: 0.023, F2 - F1 without octaves 0.030).
 
 Open: leaf `0x0010`; the order in which an angle on several axes rotates (the fixture turns about z only); what a
 blur does (renderMap with `filter:false` does not blur); which point Object XYZ and World XYZ take on a mesh

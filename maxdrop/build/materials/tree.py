@@ -325,8 +325,14 @@ class _Tree(_Surface, _Textures, _MapNodes):
             return self.facing(n, depth)
         if isinstance(n, tx.Checker):
             return self.checker(n, depth)
+        if isinstance(n, tx.Gradient):
+            return self.gradient(n, depth)
+        if isinstance(n, tx.ColorRamp):
+            return self.color_ramp(n, depth)
         if isinstance(n, tx.Noise):
             return self.noise(n, depth)
+        if isinstance(n, tx.Cellular):
+            return self.cellular(n, depth)
         if isinstance(n, tx.Remap):
             return self.remap(n, depth)
         if isinstance(n, tx.Smoothstep):

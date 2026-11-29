@@ -10,25 +10,25 @@ from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
     _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, ChunkError, CLASS, CONTRIBUTION, DECAY_NONE, DECAY_SQUARE,
-    DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DISC, DISK, DOME, DOUBLE_SIDED, EMITTER, ENVIRONMENT_MAP_SLOT, FAR,
-    GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES, IES_SPHERE, IES_UNREAD, IES_WATTS,
-    IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT, LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH,
-    MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE, NOT_SKYLIGHT, OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE,
-    P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE, P_DIFFUSE, P_DIRECTIONAL, P_DOUBLE_SIDED,
-    P_INVISIBLE, P_MULTIPLIER, P_ON, P_SHADOW, P_SIZE0, P_SIZE1, P_SPECULAR, P_TEMPERATURE, P_TEXMAP, P_TEXMAP_ON,
-    P_TYPE, P_UNITS, PHOTOMETRIC, PLANE, POINT, RECTANGLE, RECTANGLE_CONE, REFERENCE_DISTANCE, SHAPE, SHAPE_CYLINDER,
-    SHAPE_DISC, SHAPE_LINE, SHAPE_POINT, SHAPE_RECTANGLE, SHAPE_SPHERE, SKYLIGHT, SPHERE, SPOT, SPOT_DISTRIBUTION,
-    SPOTLIGHT, STANDARD, SUN, SUN_ANGLE, SUN_COLOR, SUN_IRRADIANCE, SUN_LIGHT, SUN_ZENITH, TEXMAP, TYPE_NAMES,
-    UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD, ROTATION, VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT,
-    WEB_PROFILE, ZERO_START,
+    DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
+    EMITTER, ENVIRONMENT_MAP_SLOT, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
+    IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
+    LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE, NOT_SKYLIGHT,
+    OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE,
+    P_DIFFUSE, P_DIRECTIONAL, P_DOUBLE_SIDED, P_INVISIBLE, P_MULTIPLIER, P_ON, P_SHADOW, P_SIZE0, P_SIZE1, P_SPECULAR,
+    P_TEMPERATURE, P_TEXMAP, P_TEXMAP_ON, P_TYPE, P_UNITS, PHOTOMETRIC, PLANE, POINT, RECTANGLE, RECTANGLE_CONE,
+    REFERENCE_DISTANCE, SHAPE, SHAPE_CYLINDER, SHAPE_DISC, SHAPE_LINE, SHAPE_POINT, SHAPE_RECTANGLE, SHAPE_SPHERE,
+    SKYLIGHT, SPHERE, SPOT, SPOT_DISTRIBUTION, SPOTLIGHT, STANDARD, SUN, SUN_ANGLE, SUN_COLOR, SUN_IRRADIANCE,
+    SUN_LIGHT, SUN_ZENITH, TEXMAP, TYPE_NAMES, UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD,
+    VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT, WEB_PROFILE, ZERO_START,
 )
 
 
-class Profile(collections.namedtuple("Profile", "file photometry rotation")):
+class Profile(collections.namedtuple("Profile", "file photometry rotation lookup")):
     """The IES file a light shines with: file the base name of the file found; photometry its convert.ies.Photometry
-    (one per file, shared); rotation a photometric web's X, Y, Z rotation as stored ((0, 0, 0) for a VRayIES; not
-    applied yet, its unit and order not measured: maxdrop-o53.3.5). text, peak, nadir, flux and up are the
-    photometry's."""
+    (one per file, shared); rotation a photometric web's X, Y, Z rotation in degrees as stored ((0, 0, 0) for a
+    VRayIES); lookup the matrix (3 rows) that turns a direction of the light's local frame into the vector Blender's
+    IES Texture reads the file with (web_lookup, IES_LOOKUP). text, peak, nadir, flux and up are the photometry's."""
     __slots__ = ()
 
     text = property(lambda self: self.photometry.text)
@@ -41,29 +41,62 @@ class Profile(collections.namedtuple("Profile", "file photometry rotation")):
         return "Profile(%r, peak %g cd, rotation %r)" % (self.file, self.peak, self.rotation)
 
 
-def _profile(v, rotation=(0.0, 0.0, 0.0)):
-    """The Profile of a light's values (read_params: "photometry" and "ies_name" of the file found), None without,
-    and None for a file whose ballast-lamp factor is not above 0 (Cycles multiplies the candelas by it, V-Ray does
-    not: the light would be dark or negative)."""
+def _turn(axis, degrees):
+    """A right-handed turn about local X, Y or Z (axis 0, 1, 2) of a column vector: 3 rows."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    i, j = ((1, 2), (2, 0), (0, 1))[axis]
+    m = [[float(r == k) for k in range(3)] for r in range(3)]
+    m[i][i], m[i][j], m[j][i], m[j][j] = c, -s, s, c
+    return m
+
+
+def _product(*matrices):
+    """The product of 3 x 3 matrices (rows), left to right, as a tuple of rows."""
+    out = matrices[0]
+    for m in matrices[1:]:
+        out = [[sum(out[r][k] * m[k][q] for k in range(3)) for q in range(3)] for r in range(3)]
+    return tuple(tuple(row) for row in out)
+
+
+def web_lookup(rotation):
+    """The lookup of a photometric web of this X, Y, Z rotation in degrees (measured: docs/FORMAT.md, "Photometric
+    web, measured"): 3ds Max reads the file at theta = acos(-u_z), phi = atan2(-u_y, u_x) with u = R_z(-c) R_y(-b)
+    R_x(a) d; Blender's node at theta = acos(-v_z), phi = atan2(v_x, v_y) + 180 ("The IES Texture node in Blender,
+    measured"), so v = R_z(-90) u."""
+    a, b, c = rotation
+    return _product(_turn(2, -90.0 - c), _turn(1, -b), _turn(0, a))
+
+
+# A VRayIES reads its file at phi = atan2(u_y, u_x), u = d (measured): v = (-u_y, -u_x, u_z), a mirror. Its own
+# rotation_X / Y / Z are not read.
+IES_LOOKUP = ((0.0, -1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+
+
+def _profile(v, rotation=None):
+    """The Profile of a light's values (read_params: "photometry" and "ies_name" of the file found), a web's when
+    rotation is given, a VRayIES's when not; None without a file, and None for a file whose ballast-lamp factor is
+    not above 0 (Cycles multiplies the candelas by it, V-Ray does not: the light would be dark or negative), nor for
+    a web's file whose ballast factor is not (the same: V-Ray's web light leaves it out, measured)."""
     photometry = v.get("photometry")
     if photometry is None or not photometry.ballast_lamp > 0:
         return None
-    return Profile(v.get("ies_name"), photometry, rotation)
+    if rotation is None:
+        return Profile(v.get("ies_name"), photometry, (0.0, 0.0, 0.0), IES_LOOKUP)
+    if not photometry.ballast > 0:
+        return None
+    return Profile(v.get("ies_name"), photometry, tuple(rotation), web_lookup(rotation))
 
 
 def _shine(ld, s, line, file, issues):
     """ld shines with its profile (docs/FORMAT.md, "The IES Texture node in Blender, measured"): a point light, since a
     spot cuts the profile at half its size and above its horizon; its power s x IES_WATTS over the file's ballast-lamp
     factor (Cycles applies that factor, V-Ray does not), s the factor on the file's candelas; build/ divides by the
-    gain Blender 4.x reads a file with. ld.watts stays the flux it sheds. The issue line, ROTATION appended for a web
-    with a rotation, UPWARD when the file sends light upward."""
+    gain Blender 4.x reads a file with. ld.watts stays the flux it sheds. The issue line, UPWARD appended when the
+    file sends light upward."""
     p = ld.profile
     ld.kind, ld.spot_size, ld.spot_blend = POINT, 0.0, 0.0
     ld.power = s * IES_WATTS / p.photometry.ballast_lamp
-    line = line % file
-    if any(p.rotation):
-        line += ROTATION % tuple(p.rotation)
-    issues.append(line + (UPWARD % ("%.3g" % (100.0 * p.up)) if p.up > 0 else ""))
+    issues.append(line % file + (UPWARD % ("%.3g" % (100.0 * p.up)) if p.up > 0 else ""))
 
 
 class LightDescription:
@@ -74,16 +107,17 @@ class LightDescription:
     the camera); diffuse_rays and glossy_rays whether diffuse and glossy rays see it (Cycles); diffuse and specular
     Blender's factors (EEVEE); shadow whether it casts shadows; profile the Profile of the IES file it shines with
     (a photometric web or a VRayIES whose file is found and read: it then is a POINT light, _shine), else None;
+    spread (radians) an AREA's emission angle around its normal (Blender's spread), None for the whole hemisphere;
     users the object indices of the nodes that share it, in walk order."""
     __slots__ = ("key", "name", "kind", "shape", "size", "size_y", "radius", "spot_size", "spot_blend", "angle",
                  "watts", "power", "color", "on", "invisible", "diffuse_rays", "glossy_rays", "diffuse", "specular",
-                 "shadow", "profile", "users")
+                 "shadow", "profile", "spread", "users")
 
     def __init__(self, key, name, kind, shape=None, size=0.0, size_y=0.0, radius=0.0, watts=0.0, power=0.0,
                  color=(1.0, 1.0, 1.0), on=True, invisible=False, diffuse_rays=True, glossy_rays=True, diffuse=1.0,
-                 specular=1.0, spot_size=0.0, spot_blend=0.0, angle=0.0, shadow=True, profile=None):
+                 specular=1.0, spot_size=0.0, spot_blend=0.0, angle=0.0, shadow=True, profile=None, spread=None):
         self.key, self.name, self.kind, self.shape = key, name, kind, shape
-        self.size, self.size_y, self.radius = size, size_y, radius
+        self.size, self.size_y, self.radius, self.spread = size, size_y, radius, spread
         self.spot_size, self.spot_blend, self.angle = spot_size, spot_blend, angle
         self.watts, self.power, self.color = watts, power, color
         self.on, self.invisible, self.diffuse_rays, self.glossy_rays = on, invisible, diffuse_rays, glossy_rays
@@ -168,6 +202,15 @@ def watts(units, multiplier, a):
     return multiplier * a * IMAGE_UNIT / LUMENS_PER_WATT
 
 
+def directional_spread(d):
+    """(spread in radians, factor on the power) of a plane's or disc's directional d (docs/FORMAT.md, "Directional,
+    measured"): Cycles at spread pi (1 - d^1.3) and the power x (1 + d^0.85) renders V-Ray 5.2's on-axis and 45 degree
+    values within 5 % at 0, 0.5 and 0.9 (a plane or disc 200 mm across, 1 m away, in W and the default units). d is
+    taken at most 1, V-Ray's range. Not measured: double-sided, lm, lm/m2/sr and W/m2/sr."""
+    d = min(d, 1.0)
+    return math.pi * (1.0 - d ** 1.3), 1.0 + d ** 0.85
+
+
 def light_color(values, swatches):
     """Linear RGB: kelvin_rgb of the temperature decoded from sRGB in temperature mode, else the color swatch."""
     if values[P_COLOR_MODE] == 1:
@@ -225,8 +268,10 @@ def describe(key, name, values, meters, swatches, scale=1.0):
     double = bool(values[P_DOUBLE_SIDED]) and kind in (PLANE, DISC)
     units = values[P_UNITS]
     flux_scale = 1.0 if units in (UNITS_LM, UNITS_W) else scale  # a sphere's scale is in its key in every mode
+    d = values[P_DIRECTIONAL]
+    spread, factor = directional_spread(d) if d > 0 and kind in (PLANE, DISC) else (None, 1.0)
     try:
-        w = watts(units, values[P_MULTIPLIER], area(kind, size0, size1, double, meters, units) * flux_scale)
+        w = watts(units, values[P_MULTIPLIER], area(kind, size0, size1, double, meters, units) * flux_scale) * factor
     except OverflowError:
         w = math.inf
     if not abs(w) <= MAX_POWER:  # also NaN
@@ -236,8 +281,12 @@ def describe(key, name, values, meters, swatches, scale=1.0):
         issues.append(DOUBLE_SIDED)
     if values[P_TEXMAP] is not None and values[P_TEXMAP_ON]:
         issues.append(TEXMAP)
-    if values[P_DIRECTIONAL] > 0:
-        issues.append(DIRECTIONAL % values[P_DIRECTIONAL])
+    if d > 0:
+        if spread is None:
+            issues.append(DIRECTIONAL % d)
+        else:
+            issues.append(DIRECTIONAL_SPREAD % ("%g" % d if d <= 1.0 else DIRECTIONAL_ABOVE % d, math.degrees(spread),
+                                                factor))
     diffuse, spec, refl = (bool(values[p]) for p in (P_AFFECT_DIFFUSE, P_AFFECT_SPECULAR, P_AFFECT_REFLECTIONS))
     if spec != refl:
         issues.append(GLOSSY % ("on" if spec else "off", "on" if refl else "off"))
@@ -248,7 +297,7 @@ def describe(key, name, values, meters, swatches, scale=1.0):
                           color=light_color(values, swatches), on=bool(values[P_ON]),
                           invisible=bool(values[P_INVISIBLE]), diffuse_rays=diffuse, glossy_rays=spec or refl,
                           diffuse=values[P_DIFFUSE] if diffuse else 0.0, specular=values[P_SPECULAR] if spec else 0.0,
-                          shadow=bool(values[P_SHADOW]))
+                          shadow=bool(values[P_SHADOW]), spread=spread)
     if kind == PLANE:
         ld.shape, ld.size, ld.size_y = RECTANGLE, 2.0 * size0 * meters, 2.0 * size1 * meters
     elif kind == DISC:
@@ -372,9 +421,10 @@ def _describe_photometric(key, name, v, meters, swatches, issues):
             if ld.profile is None:
                 issues.append(WEB_FILE % (v["file"] or NO_FILE))
             else:
-                # Not measured (maxdrop-o53.3.5 calibrates it): the light's intensity is taken as the file's peak
-                # (times its multiplier; the file's ballast factor, which Cycles applies, stays on).
-                peak = ld.profile.peak
+                # Measured (docs/FORMAT.md, "Photometric web, measured"): the intensity is the file's largest table
+                # value, whatever its candela multiplier and ballast factor; Cycles multiplies both in (peak has the
+                # multiplier) and _profile refuses a ballast factor of 0.
+                peak = ld.profile.peak * ld.profile.photometry.ballast
                 s = cd / peak if peak > 0 else 0.0
                 ld.watts = s * ld.profile.flux / LUMENS_PER_WATT
                 _shine(ld, s, WEB_PROFILE, v["file"] or NO_FILE, issues)

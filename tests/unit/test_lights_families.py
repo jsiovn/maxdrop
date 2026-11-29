@@ -276,9 +276,8 @@ class Photometric(unittest.TestCase):
         ld, issues = describe(photometric(**found))
         self.assertEqual((ld.profile.file, ld.profile.rotation, ld.profile.photometry), ("Lamp.IES", (10.0, 20.0, 30.0),
                                                                                          found["photometry"]))
-        rotated = L.WEB_PROFILE % "lamp.ies" + L.ROTATION % (10.0, 20.0, 30.0) + L.UPWARD % "50"
-        self.assertEqual((ld.kind, ld.spot_size, issues), ("POINT", 0.0, [rotated]))
-        self.assertIn("rotation (10, 20, 30) is not applied", rotated)
+        self.assertEqual((ld.kind, ld.spot_size, issues), ("POINT", 0.0, [shines(L.WEB_PROFILE, "lamp.ies")]))
+        self.assertEqual(ld.profile.lookup, L.web_lookup((10.0, 20.0, 30.0)))
         for missing in ({"photometry": None, "ies_name": None}, {"photometry": None, "photometry_issue": "bad"}):
             ld, issues = describe(photometric(**dict(found, **missing)))
             self.assertEqual((ld.profile, ld.spot_size, issues), (None, L.WEB_CONE, [L.WEB_FILE % "lamp.ies"]))
@@ -310,6 +309,112 @@ class Photometric(unittest.TestCase):
     def test_a_power_out_of_range_is_zero(self):
         ld, issues = describe(photometric(intensity=1e308, use_dimmer=1, dimmer=1e10))
         self.assertEqual((ld.watts, ld.power, issues), (0.0, 0.0, [L.OUT_OF_RANGE]))
+
+
+def _turn(axis, degrees):
+    """docs/FORMAT.md's R_x, R_y, R_z (axis 0, 1, 2): a right-handed turn of a column vector, rows."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    i, j = ((1, 2), (2, 0), (0, 1))[axis]
+    m = [[float(r == k) for k in range(3)] for r in range(3)]
+    m[i][i], m[i][j], m[j][i], m[j][j] = c, -s, s, c
+    return m
+
+
+def _apply(m, d):
+    return tuple(sum(m[r][k] * d[k] for k in range(3)) for r in range(3))
+
+
+def _sphere(theta, phi):
+    """The unit direction of (theta, phi) in degrees, theta from +z, phi from +x toward +y."""
+    t, p = math.radians(theta), math.radians(phi)
+    return math.sin(t) * math.cos(p), math.sin(t) * math.sin(p), math.cos(t)
+
+
+def max_angles(d, rotation=None):
+    """(theta, phi) a web light of 3ds Max (without a rotation: a VRayIES) reads its file at for the direction d of
+    its local frame (docs/FORMAT.md, "Photometric web, measured")."""
+    if rotation is None:
+        return math.degrees(math.acos(-d[2])), math.degrees(math.atan2(d[1], d[0]))
+    a, b, c = rotation
+    u = _apply(_turn(2, -c), _apply(_turn(1, -b), _apply(_turn(0, a), d)))
+    return math.degrees(math.acos(max(-1.0, min(1.0, -u[2])))), math.degrees(math.atan2(-u[1], u[0]))
+
+
+def blender_angles(v):
+    """(theta, phi) Blender's IES Texture reads its file at for its vector v (docs/FORMAT.md, "The IES Texture node
+    in Blender, measured": theta 0 along -Z; phi 0 along -Y, 90 along -X)."""
+    n = math.sqrt(sum(c * c for c in v))
+    return math.degrees(math.acos(max(-1.0, min(1.0, -v[2] / n)))), math.degrees(math.atan2(v[0], v[1])) + 180.0
+
+
+def asymmetric(theta, phi):
+    """docs/FORMAT.md's asymmetric file, its formula (cd)."""
+    t, p = math.radians(theta), math.radians(phi)
+    return (400.0 * max(0.0, math.cos(t)) * (1.0 + math.sin(t) * math.cos(p - math.radians(30.0))) ** 2 *
+            (1.0 + 0.5 * math.sin(t) * math.cos(2.0 * (p - math.radians(75.0)))))
+
+
+# docs/FORMAT.md, "Photometric web, measured": V-Ray's pixel at the floor points below the light and 0.5 m toward its
+# local +X, -X, +Y and -Y, the web light at 960.46 cd (the file's largest table value), per web rotation X, Y, Z
+FLOOR_POINTS = ((0.0, 0.0), (0.5, 0.0), (-0.5, 0.0), (0.0, 0.5), (0.0, -0.5))
+WEB_ROWS = {
+    (0, 0, 0): (0.2666, 0.2648, 0.0517, 0.1229, 0.3050), (30, 0, 0): (0.1580, 0.1685, 0.0259, 0.0487, 0.1841),
+    (-30, 0, 0): (0.4389, 0.4441, 0.0870, 0.2065, 0.2875), (90, 0, 0): (0.0002, 0.0002, 0.0, 0.0, 0.0362),
+    (0, 30, 0): (0.3717, 0.1992, 0.2047, 0.1685, 0.4442), (0, 0, 60): (0.2665, 0.3920, 0.0765, 0.2061, 0.0830),
+    (0, 0, 90): (0.2665, 0.3049, 0.1227, 0.2650, 0.0517), (45, 45, 0): (0.1428, 0.0305, 0.1105, 0.0281, 0.1694),
+    (30, 0, 60): (0.2827, 0.3228, 0.1197, 0.1349, 0.1965), (0, 30, 60): (0.5766, 0.4247, 0.2150, 0.3229, 0.2319),
+    (30, 45, 60): (0.4528, 0.1791, 0.2581, 0.1301, 0.4612)}
+VRAYIES_ROW = (0.2666, 0.2649, 0.0517, 0.3053, 0.1228)  # the VRayIES of the same file at 1000 lm (= rated)
+
+
+class WebLookup(unittest.TestCase):
+    """A Profile's lookup: the matrix that turns a direction of the light's local frame into the vector Blender's IES
+    Texture reads the file with, so that it reads the file where 3ds Max does."""
+
+    def sample(self):
+        return [_sphere(theta, phi) for theta in (10.0, 50.0, 95.0, 140.0, 175.0) for phi in (0.0, 75.0, 160.0, 290.0)]
+
+    def assertSameDirection(self, got, want, msg):
+        a, b = _sphere(*got), _sphere(*want)
+        self.assertLess(max(abs(x - y) for x, y in zip(a, b)), 1e-9, msg)
+
+    def test_web_rotation_10_20_30(self):
+        ld, _issues = describe(photometric(distribution=L.WEB, file="lamp.ies", rotation=(10.0, 20.0, 30.0),
+                                           ies_name="lamp.ies", photometry=ies_mod.parse(ies_bytes()),
+                                           photometry_issue=None))
+        # the rule restated with the test's own turns (test_the_rows_v_ray_rendered pins it against V-Ray's pixels)
+        want = _turn(2, -90)  # R_z(-90) . R_z(-c) . R_y(-b) . R_x(a): Blender's phi 0 is the web's 90 degrees on
+        for m in (_turn(2, -30), _turn(1, -20), _turn(0, 10)):
+            want = [[sum(want[r][k] * m[k][q] for k in range(3)) for q in range(3)] for r in range(3)]
+        lookup = ld.profile.lookup
+        self.assertEqual(len(lookup), 3)
+        for r in range(3):
+            for q in range(3):
+                self.assertAlmostEqual(lookup[r][q], want[r][q], delta=1e-12, msg=(r, q))
+        for d in self.sample():
+            self.assertSameDirection(blender_angles(_apply(lookup, d)), max_angles(d, (10.0, 20.0, 30.0)), d)
+
+    def test_every_rotation_and_the_vrayies(self):
+        for rotation in list(WEB_ROWS) + [(-170.0, 400.0, 12.5)]:
+            lookup = L.web_lookup(rotation)
+            for d in self.sample():
+                self.assertSameDirection(blender_angles(_apply(lookup, d)), max_angles(d, rotation), (rotation, d))
+        ld, _issues = describe(with_file(ies(power=1000.0), ies_bytes()))
+        self.assertEqual(ld.profile.lookup, L.IES_LOOKUP)
+        for d in self.sample():
+            self.assertSameDirection(blender_angles(_apply(L.IES_LOOKUP, d)), max_angles(d), d)
+
+    def test_the_rows_v_ray_rendered(self):
+        """The formula read where the lookup sends Blender's node gives V-Ray's pixels (lx / 1500) within 0.5 % of
+        each row's brightest (V-Ray's own interpolation: 0.43 %): the order and sign of the turns, the azimuth."""
+        rows = [(L.web_lookup(rotation), want) for rotation, want in WEB_ROWS.items()] + [(L.IES_LOOKUP, VRAYIES_ROW)]
+        for lookup, want in rows:
+            got = []
+            for x, y in FLOOR_POINTS:
+                r = math.sqrt(x * x + y * y + 1.0)
+                got.append(asymmetric(*blender_angles(_apply(lookup, (x / r, y / r, -1.0 / r)))) / r ** 3 / 1500.0)
+            for g, w in zip(got, want):
+                self.assertAlmostEqual(g, w, delta=0.005 * max(want) + 5e-5, msg=(lookup, got, want))
 
 
 class SunAndIes(unittest.TestCase):
@@ -431,16 +536,23 @@ class SunAndIes(unittest.TestCase):
         self.assertEqual(issues, [shines(L.IES_PROFILE, "a.ies", "%.3g" % (100.0 * up))])
 
     def test_web_shines_with_its_profile(self):
-        """A web light of 400 cd with a file read is a point light whose intensity is the file's peak (not measured:
-        maxdrop-o53.3.5): s = 400 / the peak, power s x IES_WATTS over the ballast-lamp factor, watts s x the file's
-        flux / 683; its line is WEB_PROFILE, with UPWARD for a file that sends light upward; a file without light
-        0 W."""
-        for data, factor in ((downlight_bytes(), 1.0), (downlight_bytes(ballast_lamp=0.5), 0.5),
-                             (ies_bytes(candela=40), 1.0)):
+        """A web light of 400 cd with a file read is a point light whose intensity is the file's largest table value
+        (measured: docs/FORMAT.md, "Photometric web, measured"; the candela multiplier and the ballast factor change
+        nothing, Cycles multiplies both in): s = 400 / (the peak x the ballast factor), power s x IES_WATTS over the
+        ballast-lamp factor, watts s x the file's flux / 683; its line is WEB_PROFILE, with UPWARD for a file that
+        sends light upward; a file without light 0 W; one of ballast factor 0 (dark in Cycles, not in V-Ray) the
+        wide spot."""
+        doubled = ies_bytes(candela=40).replace(b"\n1 500 1 3", b"\n1 500 2 3")  # candela multiplier 2
+        self.assertEqual(ies_mod.parse(doubled).multiplier, 2.0)
+        for data, factor, ballast in ((downlight_bytes(), 1.0, 1.0), (downlight_bytes(ballast_lamp=0.5), 0.5, 1.0),
+                                      (ies_bytes(candela=40), 1.0, 1.0), (ies_bytes(candela=40, ballast=0.5), 1.0, 0.5),
+                                      (doubled, 1.0, 1.0)):
             photometry = ies_mod.parse(data)
             ld, issues = describe(photometric(distribution=L.WEB, intensity=400.0, file="lamp.ies",
                                               ies_name="Lamp.ies", photometry=photometry, photometry_issue=None))
-            s = 400.0 / photometry.peak
+            s = 400.0 / (photometry.peak * ballast)
+            if b"0 90 180" in data:  # an isotropic file: 400 cd everywhere, whatever its multiplier and ballast
+                self.assertAlmostEqual(ld.watts, 400.0 * CD, delta=1e-9)
             self.assertEqual(ld.kind, "POINT")
             self.assertAlmostEqual(ld.power, s * L.IES_WATTS / factor, delta=1e-12)
             self.assertAlmostEqual(ld.watts, s * photometry.flux / 683.0, delta=1e-9)
@@ -450,6 +562,9 @@ class SunAndIes(unittest.TestCase):
         ld, issues = describe(photometric(distribution=L.WEB, intensity=400.0, file="lamp.ies", ies_name="Lamp.ies",
                                           photometry=ies_mod.parse(ies_bytes(candela=0)), photometry_issue=None))
         self.assertEqual((ld.kind, ld.power, ld.watts, issues), ("POINT", 0.0, 0.0, [L.WEB_PROFILE % "lamp.ies"]))
+        ld, issues = describe(photometric(distribution=L.WEB, intensity=400.0, file="lamp.ies", ies_name="Lamp.ies",
+                                          photometry=ies_mod.parse(ies_bytes(ballast=0)), photometry_issue=None))
+        self.assertEqual((ld.profile, ld.kind, issues), (None, "SPOT", [L.WEB_FILE % "lamp.ies"]))
 
     def test_ies_shadow_switch(self):
         self.assertEqual(L._IES_PARAMS["shadow"], (0, 4, 1))
@@ -529,8 +644,8 @@ class Params(unittest.TestCase):
             L.reading._blocks = orig
 
     def test_the_lookup_runs_for_every_web_and_vrayies(self):
-        """A web light's file (block 3 parameter 0) and rotation (1 to 3, as stored; an animated one 0, without a
-        line: not applied yet) and a VRayIES's file whatever its override and power go to the lookup; a photometric
+        """A web light's file (block 3 parameter 0) and rotation (1 to 3, in degrees as stored; an animated one 0, a
+        line) and a VRayIES's file whatever its override and power go to the lookup; a photometric
         light of another distribution is not looked up."""
         asked = []
 
@@ -556,7 +671,8 @@ class Params(unittest.TestCase):
                 L.reading._blocks = lambda scene, i: (blocks, [])
                 del asked[:]
                 values, issues = L._read_blocks(Scene(), 0, L.PHOTOMETRIC, Assets(), Lookup())
-                self.assertEqual((values["file"], issues), ("lamp.ies", []), dist)
+                self.assertEqual((values["file"], issues),
+                                 ("lamp.ies", ["web Y rotation is animated: 0.0 is used"] if looked_up else []), dist)
                 if looked_up:
                     self.assertEqual((values["rotation"], values["ies_name"], values["photometry"], asked),
                                      ((10.0, 0.0, 30.0), "lamp.ies", "photometry",

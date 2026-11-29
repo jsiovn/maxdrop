@@ -13,7 +13,9 @@ import bpy
 
 from .core import argv, check, ROOT
 from .checks_objects import check_camera_settings, check_ignore_option
-from .checks_lights import check_dome_undo, check_ies_cleanup, check_ies_light, check_light_nodes, check_spread_cancel
+from .checks_lights import (
+    check_dome_undo, check_ies_cleanup, check_ies_light, check_light_nodes, check_light_spread, check_spread_cancel,
+)
 from .checks_maps import check_builder_volume, check_curve_step
 from .checks_operator import check_mesh_steps, check_read_cancel, check_worker_errors
 from .checks_builder import (
@@ -30,8 +32,8 @@ from .checks_builder_more import (
     check_double_import, check_image_reuse, check_linear_fallback,
 )
 from .checks_placement import (
-    check_builder_checker, check_builder_clip_mask, check_builder_clipped_normal, check_builder_mirror,
-    check_builder_noise, check_import_noise_meters,
+    check_builder_checker, check_builder_clip_mask, check_builder_clipped_normal, check_builder_gradient,
+    check_builder_mirror, check_builder_noise, check_import_noise_meters,
 )
 from .checks_failures import (
     check_asset_table_once, check_conversion_failure, check_ies_header, check_ies_search_stopped,
@@ -39,6 +41,8 @@ from .checks_failures import (
 )
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_two_sided import check_builder_two_sided
+from .checks_mix_weights import check_builder_mix_weights
+from .checks_xyz import check_builder_cellular, check_builder_xyz_sources, check_import_procedurals
 from .fixture import run_fixture
 
 
@@ -88,6 +92,7 @@ def main():
                                  ("builder blend", check_builder_blend), ("builder mono", check_builder_mono),
                                  ("builder added layers", check_builder_added_layers),
                                  ("builder two-sided", check_builder_two_sided),
+                                 ("builder mix weights", check_builder_mix_weights),
                                  ("builder blend modes", check_builder_blend_modes),
                                  ("builder gamma magnitude", check_builder_gamma_magnitude),
                                  ("builder multiply", check_builder_multiply),
@@ -100,8 +105,12 @@ def main():
                                  ("builder clip mask", check_builder_clip_mask),
                                  ("builder clipped normal", check_builder_clipped_normal),
                                  ("builder checker", check_builder_checker),
+                                 ("builder gradient", check_builder_gradient),
                                  ("builder noise", check_builder_noise),
                                  ("import noise meters", check_import_noise_meters),
+                                 ("builder xyz sources", check_builder_xyz_sources),
+                                 ("builder cellular", check_builder_cellular),
+                                 ("import procedurals", check_import_procedurals),
                                  ("builder mask mean", check_builder_mask_mean),
                                  ("builder saturation", check_builder_saturation),
                                  ("world shown sky", check_world_shown_sky),
@@ -138,6 +147,7 @@ def main():
                                  ("ies search stopped", lambda: check_ies_search_stopped(
                                      os.path.join(ROOT, "tests", "fixtures", "lights_photometric.max"))),
                                  ("light nodes", check_light_nodes),
+                                 ("light spread", check_light_spread),
                                  ("ies light", check_ies_light),
                                  ("ies cleanup", lambda: check_ies_cleanup(
                                      os.path.join(ROOT, "tests", "fixtures", "lights_photometric.max"))),

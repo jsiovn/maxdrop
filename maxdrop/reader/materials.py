@@ -33,6 +33,7 @@ Some parts keep settings in chunks of their own, read into values here (3ds Max 
 
     placement(scene, uv.index)          # Placement: tile, mirror, real-world scale, axis, environment, source,
                                         # channel of a Placement (UVGen) object
+    xyz_source(scene, xyz.index)        # XYZSource: coordinate source and map channel of a 3D map's XYZGen
     output_invert(scene, out.index)     # an Output (TexOutput) part's invert flag
     bitmap_gamma(scene, m)              # a Bitmap's gamma override as stored, None for automatic
     mix_curve(scene, m)                 # the CurvePoints of the Custom Curve Control m references (a Falloff's
@@ -41,7 +42,7 @@ Some parts keep settings in chunks of their own, read into values here (3ds Max 
                                         # object, as 3ds Max answers them; None without a readable one
 
 An unreadable flags chunk gives 3ds Max's defaults (both axes tiled, nothing mirrored, not inverted); a Placement's
-axis, source and channel are None without their chunk, for convert to default. No bpy.
+axis, source and channel are None without their chunk, for convert to default, as an XYZGen's. No bpy.
 """
 import collections
 import math
@@ -62,6 +63,9 @@ _UV_FLAGS, _UV_AXIS, _UV_MAPPING_TYPE, _UV_SOURCE, _UV_CHANNEL = 0x9002, 0x9003,
 _UV_ENVIRONMENT = 0x9009
 _U_TILE, _V_TILE, _U_MIRROR, _V_MIRROR, _REAL_WORLD = 0x1, 0x2, 0x4, 0x8, 0x08000000
 UV_EXPLICIT, UV_OBJECT_XYZ, UV_VERTEX_COLOR, UV_WORLD_XYZ = 0, 1, 2, 3
+# A 3D map's XYZGen: u32 leaves, its coordinate source (numbered otherwise than a UVGen's) and map channel
+_XYZ_SOURCE, _XYZ_CHANNEL = 0x0002, 0x0004
+XYZ_SOURCES = {0: UV_OBJECT_XYZ, 1: UV_EXPLICIT, 2: UV_VERTEX_COLOR, 3: UV_WORLD_XYZ}  # stored -> UV_*
 # Output (TexOutput) part: its flags leaf
 _OUT_FLAGS, _OUT_INVERT = 0x0002, 0x2
 # BitmapInfo: the 0x0003 sibling of the bitmap entry holds 0x1201; its last 14 bytes start with gamma, flags
@@ -100,6 +104,12 @@ class Placement(collections.namedtuple("Placement", "tile mirror real_world axis
 
 
 Placement.__new__.__defaults__ = (None,)
+
+
+class XYZSource(collections.namedtuple("XYZSource", "source channel")):
+    """An XYZGen's coordinate source (XYZ_SOURCES's keys: 0 Object XYZ, 1 explicit map channel, 2 vertex color,
+    3 World XYZ) and map channel, as stored; None without their chunk."""
+    __slots__ = ()
 
 
 class StdMaps(collections.namedtuple("StdMaps", "maps enabled amounts")):
@@ -285,6 +295,12 @@ def placement(scene, index):
                      real_world=bool(flags & _REAL_WORLD), axis=raw.get(_UV_AXIS),
                      environment=raw.get(_UV_MAPPING_TYPE, 0) != 0, source=raw.get(_UV_SOURCE),
                      channel=raw.get(_UV_CHANNEL), env_mapping=raw.get(_UV_ENVIRONMENT))
+
+
+def xyz_source(scene, index):
+    """The XYZSource of the XYZGen object index."""
+    raw = _leaf_u32s(scene, index, (_XYZ_SOURCE, _XYZ_CHANNEL))
+    return XYZSource(raw.get(_XYZ_SOURCE), raw.get(_XYZ_CHANNEL))
 
 
 def output_invert(scene, index):

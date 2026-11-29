@@ -256,9 +256,9 @@ def _fold(n, present):
     if isinstance(n, (tx.Adjust, tx.Tint)):  # made only when they change something: nodes
         v = _fold(n.input, present)
         return LOST if v is LOST else MAP
-    if isinstance(n, (tx.Facing, tx.Checker, tx.Noise)):  # a pattern of its own: nodes, no image
+    if isinstance(n, (tx.Facing, tx.Checker, tx.Gradient, tx.Noise, tx.Cellular)):  # a pattern of its own: no image
         return MAP
-    if isinstance(n, (tx.Remap, tx.Smoothstep)):  # a float through a curve: a node over its input
+    if isinstance(n, (tx.Remap, tx.Smoothstep, tx.ColorRamp)):  # a float through a curve: a node over its input
         v = _fold(n.input, present)
         return LOST if v is LOST else MAP
     if isinstance(n, tx.Composite):
@@ -327,20 +327,23 @@ def _decoded(node):
 
 
 def _expected_mapping(tiling, offset, w_degrees):
-    """The Mapping node values for a W angle only: location = 0.5 - R S (0.5 + offset), by hand."""
+    """The Mapping nodes' values, from the UV to the image, for a UVGen's W angle only, turned about the tile center,
+    then tiled (maxdrop-o53.3.12), by hand: the turn, location -R (0.5 + offset); the tiling, location 0.5."""
     c, s = math.cos(w_degrees * DEG), math.sin(w_degrees * DEG)
-    x, y = tiling[0] * (0.5 + offset[0]), tiling[1] * (0.5 + offset[1])
-    return (0.5 - (c * x - s * y), 0.5 - (s * x + c * y), 0.0), (0.0, 0.0, w_degrees * DEG), (tiling[0], tiling[1], 1.0)
+    x, y = 0.5 + offset[0], 0.5 + offset[1]
+    return (((-(c * x - s * y), -(s * x + c * y), 0.0), (0.0, 0.0, w_degrees * DEG), (1.0, 1.0, 1.0)),
+            ((0.5, 0.5, 0.0), (0.0, 0.0, 0.0), (tiling[0], tiling[1], 1.0)))
 
 
 def _mapping_of(material, label):
-    """The values of the Mapping node feeding the Image Texture node labelled label."""
+    """The values (location, rotation, scale) of the chain of Mapping nodes feeding the Image Texture node labelled
+    label, from the UV to the image; None without one."""
     tex = next(n for n in material.node_tree.nodes if n.bl_idname == "ShaderNodeTexImage" and n.label == label)
-    link = tex.inputs["Vector"].links[0] if tex.inputs["Vector"].is_linked else None
-    m = link.from_node if link is not None else None
-    if m is None or m.bl_idname != "ShaderNodeMapping":
-        return None, tex
-    return tuple(tuple(m.inputs[k].default_value) for k in ("Location", "Rotation", "Scale")), tex
+    chain, m = [], _from(tex.inputs["Vector"])
+    while m is not None and m.bl_idname == "ShaderNodeMapping":
+        chain.insert(0, tuple(tuple(m.inputs[k].default_value) for k in ("Location", "Rotation", "Scale")))
+        m = _from(m.inputs["Vector"])
+    return (tuple(chain) or None), tex
 
 
 def _from(socket):
@@ -366,6 +369,46 @@ def _color_into_float(material):
     Blender converts there by its luminance, where 3ds Max and V-Ray take the mean of the channels."""
     return ["%s.%s -> %s.%s" % (k.from_node.name, k.from_socket.identifier, k.to_node.name, k.to_socket.identifier)
             for k in material.node_tree.links if k.from_socket.type == 'RGBA' and k.to_socket.type == 'VALUE']
+
+
+def _float_value(socket, f, image):
+    """The float reaching socket when node image gives f, from the nodes' own constants (Math, Mix, a dot product,
+    Map Range smoothstep, Combine XYZ, Float Curve)."""
+    if not socket.is_linked:
+        v = socket.default_value
+        return float(v) if not hasattr(v, "__len__") else sum(v[:3]) / 3.0
+    n = _from(socket)
+    if n == image:
+        return f
+    if n.bl_idname == "ShaderNodeMath":
+        x = [_float_value(i, f, image) for i in n.inputs[:3]]
+        return {'MULTIPLY_ADD': lambda: x[0] * x[1] + x[2], 'POWER': lambda: x[0] ** x[1] if x[0] > 0 else 0.0,
+                'DIVIDE': lambda: x[0] / x[1], 'LESS_THAN': lambda: float(x[0] < x[1]),
+                'MULTIPLY': lambda: x[0] * x[1], 'SUBTRACT': lambda: x[0] - x[1]}[n.operation]()
+    if n.bl_idname == "ShaderNodeMix":
+        t = _float_value(_input(n, "Factor_Float"), f, image)
+        if n.clamp_factor:
+            t = min(1.0, max(0.0, t))
+        kind = "Float" if n.data_type == 'FLOAT' else "Color"
+        a, b = _float_value(_input(n, "A_" + kind), f, image), _float_value(_input(n, "B_" + kind), f, image)
+        if n.data_type == 'RGBA' and n.blend_type == 'ADD':
+            return a + b * t
+        if n.data_type == 'RGBA' and n.blend_type == 'MULTIPLY':
+            return a * (1.0 - t + t * b)
+        return a + (b - a) * t
+    if n.bl_idname == "ShaderNodeVectorMath" and n.operation == 'DOT_PRODUCT':
+        weights = _input(n, "Vector_001").default_value
+        return _float_value(_input(n, "Vector"), f, image) * sum(weights)
+    if n.bl_idname == "ShaderNodeMapRange" and n.interpolation_type == 'SMOOTHSTEP':
+        lo, hi = _input(n, "From Min").default_value, _input(n, "From Max").default_value
+        u = min(1.0, max(0.0, (_float_value(_input(n, "Value"), f, image) - lo) / (hi - lo)))
+        return u * u * (3.0 - 2.0 * u)
+    if n.bl_idname == "ShaderNodeCombineXYZ":  # a constant below 0 (the builder's unclamped color)
+        return sum(_float_value(_input(n, k), f, image) for k in "XYZ") / 3.0
+    if n.bl_idname == "ShaderNodeFloatCurve":
+        n.mapping.initialize()
+        return n.mapping.evaluate(n.mapping.curves[0], _float_value(_input(n, "Value"), f, image))
+    raise ValueError(n.bl_idname)
 
 
 def _write_png(path):

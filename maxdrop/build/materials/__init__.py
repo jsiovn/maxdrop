@@ -124,8 +124,13 @@ Multiply, Blend (Gamma nodes around a Mix node of its operation or Vector Math n
 Invert, the mean or Separate / Combine Color, then Hue/Saturation/Value for the hue, the saturation in HSL (Math
 and Vector Math nodes), Bright/Contrast, gain, Gamma (a Vector Math ABSOLUTE before it with magnitude)), Composite
 (per layer its blend at factor 1, then a Mix by opacity x mask), Facing (Layer Weight Facing, Fresnel, or the
-Geometry node's Normal . Incoming), Checker (its placed UV through Separate XYZ, FLOOR, ADD and WRAP: 0 or 1),
-Noise (the object's coordinates through a Mapping node, a Noise Texture, a fold for turbulence, a Map Range),
+Geometry node's Normal . Incoming), Checker (its UV turned, then tiled, by one or two Mapping nodes, through
+Separate XYZ, FLOOR, ADD and WRAP: 0 or 1; soft, per axis two PINGPONGs and their difference, multiplied),
+Gradient (its placed UV through Vector Math FRACTION and Separate XYZ: its Y, or radial twice the DISTANCE of its x
+and y from the tile's center), ColorRamp (a Color Ramp, linear, one element per stop),
+Noise (its source point, the object's or world coordinates or a UV map, through a Mapping node, a Noise Texture,
+a fold for turbulence, a Map Range), Cellular (its source point through a Mapping node, a Voronoi Texture, a
+MULTIPLY_ADD by its spread),
 Remap (Float Curve, its points straight between them, not clipped; the Mix it
 drives does not clamp its factor), Smoothstep (Map Range SMOOTHSTEP, or a step: 1 - LESS_THAN), Adjust (a map's
 Output, as an image's), Tint (Separate Color, three scales, two adds), NormalMap (Normal Map node, flips through
@@ -136,8 +141,10 @@ other side, a normal map without its image nothing) and an input left without a 
 image node renders black in EEVEE and magenta in Cycles, and in a normal or alpha input it would wreck the shading
 or hide the object.
 
-Placement, the 3ds Max convention (StdUVGen: scaled and turned about the map's center, offset in UV fractions):
-sample = R(u, v, w angles) S(tiling) (uv - 0.5 - offset) + 0.5, one Mapping node (POINT): uv_transform(). Per axis
+Placement, the 3ds Max convention (StdUVGen: turned about the map's center, then scaled, offset in UV fractions,
+measured on a Checker and a Gradient Ramp): sample = S(tiling) R(u, v, w angles) (uv - 0.5 - offset) + 0.5, Mapping
+nodes (POINT): uv_transform(), two when an angle is set (a single one turns after it scales); a CoronaBitmap's
+tiled first, R S, one node (not measured with unequal tiling and an angle). Per axis
 the map mirrors (mirror on, which tiles too: it wins over tile), tiles or clips (repeat_axes()). A mirrored axis
 shows two copies per tile, the second one mirrored: the sample, on the image's axis after the turn, is doubled (a
 Vector Math MULTIPLY: mirror_scale()) and ping-ponged with period 2 (3ds Max 2020, measured: Bitmap and CoronaBitmap,

@@ -321,7 +321,7 @@ class Fixtures(unittest.TestCase):
                         key = (entry.superclass, entry.class_id, pblock.ParamBlock2.from_chunk(chunk).block_id)
                         self.assertEqual(tables.setdefault(key, found), found, os.path.basename(path))
                 del cf
-        corpus_only = {classids.COMPOSITE}  # LAYERED_TEXMAP is Cellular: procedurals' table is scene B's
+        corpus_only = {classids.COMPOSITE}  # Cellular's table: procedurals' is scene B's
         corpus_pids = {(classids.OUTPUT_MAP, 0): 0}  # Output's map1: measured on corpus scene A only
         for (superclass, class_id), blocks in owner_slots.TABLE.items():
             for block_id, want in blocks.items():

@@ -115,15 +115,15 @@ class _Textures:
         tex.image = self.builder.image(img, self.label)
         tex.label = img.name
         tex.extension = extension(img.mapping, img.crop)
-        placed = uv_transform(img.mapping)
+        placed = uv_transform(img.mapping) or ()
         double = mirror_scale(img.mapping)
         cell = per_axis(img.mapping, img.crop)
         channel = self.channel(img.mapping.channel, img)
         vector = None
-        if placed is not None or double is not None or cell or channel != 1:
-            vector = self.uv(channel, depth + 6)
-        if placed is not None:
-            vector = self.placement(vector, placed, depth + 5)
+        if placed or double is not None or cell or channel != 1:
+            vector = self.uv(channel, depth + 5 + max(1, len(placed)))
+        for k, p in enumerate(placed):
+            vector = self.placement(vector, p, depth + 4 + len(placed) - k)
         if double is not None:
             n = self.node("ShaderNodeVectorMath", depth + 4)
             n.operation = 'MULTIPLY'
@@ -158,17 +158,18 @@ class _Textures:
         return _out(m, "Vector")
 
     def checker(self, n, depth):
-        """A Checker leaf's pattern, a float socket (texmaps.checker_value, drawn): the UV placed as a Bitmap's
-        and scaled by the squares per tile (one Mapping node: k (L + R S uv) is kL + R (kS) uv), the parity of
-        floor(x) + floor(y) by a Math WRAP to 0..2 (0 or 1, also below 0). Math nodes, so that the tests' node
-        evaluator reads the pattern without a render. Its map channel is 1 or more: texmaps reported a channel 0 and
-        drew it on UV channel 1, so self.channel() has nothing to say here."""
-        k = tx.CHECKER_SQUARES
-        location, rotation, scale = uv_transform(n.mapping) or ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
-        vector = self.placement(self.uv(n.mapping.channel, depth + 5),
-                                (tuple(k * c for c in location), rotation, tuple(k * c for c in scale)), depth + 4)
-        sep = self.node("ShaderNodeSeparateXYZ", depth + 3)
+        """A Checker leaf's pattern, a float socket (texmaps.checker_value, drawn) in Math nodes, so that the tests'
+        node evaluator reads it without a render. The UV in squares (checker_squares). Hard: the parity of floor(x) +
+        floor(y) by a Math WRAP to 0..2 (0 or 1, also below 0), x shifted by one square so that the even squares give
+        1 (color 2 at the origin). Soft: per axis pingpong(a + s) - pingpong(a - s), 2 s times the filtered square
+        wave, their product times 1 / (8 s^2) plus 0.5, clamped."""
+        soft = n.soften > 0.0
+        top = depth + (6 if soft else 3)  # the Separate XYZ's column
+        vector = self.checker_squares(n.mapping, top + 1, 0.0 if soft else 1.0)
+        sep = self.node("ShaderNodeSeparateXYZ", top)
         self.links.new(vector, _in(sep, "Vector"))
+        if soft:
+            return self.soft_checker(sep, n.soften, depth)
         floors = []
         for axis in "XY":
             f = self.node("ShaderNodeMath", depth + 2)
@@ -185,38 +186,159 @@ class _Textures:
         _in(wrap, "Value_001").default_value, _in(wrap, "Value_002").default_value = 2.0, 0.0
         return _out(wrap, "Value")
 
+    def checker_squares(self, mapping, depth, shift):
+        """The UV a Checker's UVGen places (texmaps.checker_uv: turned about the tile center, then tiled) in squares
+        (times CHECKER_SQUARES), x plus shift: uv_transform's Mapping nodes (the turn about (0.5, 0.5) + offset when
+        an angle is set, then the tiling). Its map channel is 1 or more: texmaps reported a channel 0 and drew it on
+        UV channel 1, so self.channel() has nothing to say here."""
+        placed = uv_transform(mapping, tx.CHECKER_SQUARES, shift)
+        vector = self.uv(mapping.channel, depth + len(placed))
+        for k, p in enumerate(placed):
+            vector = self.placement(vector, p, depth + len(placed) - 1 - k)
+        return vector
+
+    def soft_checker(self, sep, soften, depth):
+        """A soft Checker's pattern from the Separate XYZ of its UV in squares (checker): texmaps._square_wave per
+        axis, 0.5 + 0.5 Sx Sy. Each axis is wrapped to one period (0..2) first, so that float32 keeps the ramp
+        however far the UV is tiled."""
+        waves = []
+        for axis in "XY":
+            period = self.node("ShaderNodeMath", depth + 5)
+            period.operation = 'WRAP'  # inputs: value, max, min
+            self.links.new(_out(sep, axis), _in(period, "Value"))
+            _in(period, "Value_001").default_value, _in(period, "Value_002").default_value = 2.0, 0.0
+            ends = []
+            for op in ('ADD', 'SUBTRACT'):
+                end = self.node("ShaderNodeMath", depth + 4)
+                end.operation = op
+                self.links.new(_out(period, "Value"), _in(end, "Value"))
+                _in(end, "Value_001").default_value = soften
+                ping = self.node("ShaderNodeMath", depth + 3)
+                ping.operation = 'PINGPONG'
+                self.links.new(_out(end, "Value"), _in(ping, "Value"))
+                _in(ping, "Value_001").default_value = 1.0
+                ends.append(_out(ping, "Value"))
+            wave = self.node("ShaderNodeMath", depth + 2)
+            wave.operation = 'SUBTRACT'
+            self.links.new(ends[0], _in(wave, "Value"))
+            self.links.new(ends[1], _in(wave, "Value_001"))
+            waves.append(_out(wave, "Value"))
+        product = self.node("ShaderNodeMath", depth + 1)
+        product.operation = 'MULTIPLY'
+        self.links.new(waves[0], _in(product, "Value"))
+        self.links.new(waves[1], _in(product, "Value_001"))
+        out = self.node("ShaderNodeMath", depth)
+        out.operation = 'MULTIPLY_ADD'
+        out.use_clamp = True
+        self.links.new(_out(product, "Value"), _in(out, "Value"))
+        _in(out, "Value_001").default_value = 1.0 / (8.0 * soften * soften)
+        _in(out, "Value_002").default_value = 0.5
+        return _out(out, "Value")
+
+    def gradient(self, n, depth):
+        """A Gradient leaf's pattern x, a float socket (texmaps.gradient_value, drawn): the UV placed as a Bitmap's
+        (uv_transform: a Mapping node, two when turned), wrapped to the tile (Vector Math FRACTION), then its Y
+        (linear) or twice the distance of (x, y, 0) from (0.5, 0.5, 0) (radial: Separate / Combine XYZ drop the z a U
+        or V angle gives, Vector Math DISTANCE, Math MULTIPLY). Its map channel is 1 or more, as a Checker's."""
+        placed = uv_transform(n.mapping) or (((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),)
+        radial = n.kind == tx.GRADIENT_RADIAL
+        top = depth + (2 if radial else -1)  # the leaf's last node in column depth
+        vector = self.uv(n.mapping.channel, top + 3 + len(placed))
+        for k, p in enumerate(placed):
+            vector = self.placement(vector, p, top + 2 + len(placed) - k)
+        frac = self.node("ShaderNodeVectorMath", top + 2)
+        frac.operation = 'FRACTION'
+        self.links.new(vector, _in(frac, "Vector"))
+        sep = self.node("ShaderNodeSeparateXYZ", top + 1)
+        self.links.new(_out(frac, "Vector"), _in(sep, "Vector"))
+        if not radial:
+            return _out(sep, "Y")
+        comb = self.node("ShaderNodeCombineXYZ", depth + 2)
+        for axis in "XY":
+            self.links.new(_out(sep, axis), _in(comb, axis))
+        dist = self.node("ShaderNodeVectorMath", depth + 1)
+        dist.operation = 'DISTANCE'
+        self.links.new(_out(comb, "Vector"), _in(dist, "Vector"))
+        _in(dist, "Vector_001").default_value = (0.5, 0.5, 0.0)
+        twice = self.node("ShaderNodeMath", depth)
+        twice.operation = 'MULTIPLY'
+        self.links.new(_out(dist, "Value"), _in(twice, "Value"))
+        _in(twice, "Value_001").default_value = 2.0
+        return _out(twice, "Value")
+
+    def coordinates(self, coords, depth):
+        """The source point of a 3D map's Coordinates, one node per material and source: Texture Coordinate > Object
+        (Object XYZ, meters), Geometry > Position (World XYZ, meters: Texture Coordinate has no world output) or the UV
+        of its map channel (UV units)."""
+        if coords.source == tx.WORLD_XYZ:
+            if "world" not in self.uvs:
+                self.uvs["world"] = _out(self.node("ShaderNodeNewGeometry", depth), "Position")
+            return self.uvs["world"]
+        if coords.source == tx.EXPLICIT:
+            return self.uv(coords.channel, depth)
+        return _out(self.uv(1, depth).node, "Object")  # the Texture Coordinate node UV channel 1 uses
+
     def noise(self, n, depth):
-        """A Noise leaf's pattern, a float socket: the object's coordinates (meters) through a POINT Mapping node
-        (texmaps.noise_placement), a Noise Texture (fBm, normalized, Scale 1, Detail texmaps.noise_detail, Roughness
-        0.5, Lacunarity 2, no distortion; 4D with W the phase when there is one), a turbulence folded (|2 fac - 1|),
-        then a clamped Map Range from the thresholds to 0..1. Every input set: the node's defaults are not 3ds
-        Max's (Scale 5, Detail 2)."""
-        coords = _out(self.uv(1, depth + 5).node, "Object")  # the Texture Coordinate node UV channel 1 uses
-        vector = self.placement(coords, tx.noise_placement(n), depth + 4)
-        tex = self.node("ShaderNodeTexNoise", depth + 3)
+        """A Noise leaf's pattern, a float socket: its source point (coordinates) through a POINT Mapping node
+        (texmaps.noise_placement), a Noise Texture (fBm, not normalized: its raw sum of octaves, Scale 1, Detail
+        texmaps.noise_detail, Roughness 0.5, Lacunarity 2, no distortion; 4D with W the phase when there is one), a
+        turbulence folded (ABSOLUTE), then a clamped Map Range from texmaps.noise_range (the thresholds, the gain
+        folded in) to 0..1. Every input set: the node's defaults are not 3ds Max's (Scale 5, Detail 2)."""
+        top = depth + (2 if n.kind == tx.TURBULENCE else 1)  # the Noise Texture's column
+        vector = self.placement(self.coordinates(n.coords, top + 2), tx.noise_placement(n), top + 1)
+        tex = self.node("ShaderNodeTexNoise", top)
         tex.noise_dimensions = '4D' if n.phase else '3D'
         tex.noise_type = 'FBM'
-        tex.normalize = True
+        tex.normalize = False
         self.links.new(vector, _in(tex, "Vector"))
         for identifier, value in (("W", n.phase), ("Scale", 1.0), ("Detail", tx.noise_detail(n)), ("Roughness", 0.5),
                                   ("Lacunarity", 2.0), ("Distortion", 0.0)):
             _in(tex, identifier).default_value = value
         value = _out(tex, "Fac")
         if n.kind == tx.TURBULENCE:
-            fold = self.node("ShaderNodeMath", depth + 2)
-            fold.operation = 'MULTIPLY_ADD'  # inputs: value, multiplier, addend
-            self.links.new(value, _in(fold, "Value"))
-            _in(fold, "Value_001").default_value, _in(fold, "Value_002").default_value = 2.0, -1.0
             folded = self.node("ShaderNodeMath", depth + 1)
             folded.operation = 'ABSOLUTE'
-            self.links.new(_out(fold, "Value"), _in(folded, "Value"))
+            self.links.new(value, _in(folded, "Value"))
             value = _out(folded, "Value")
         ramp = self.node("ShaderNodeMapRange", depth)
         ramp.data_type, ramp.interpolation_type, ramp.clamp = 'FLOAT', 'LINEAR', True
         self.links.new(value, _in(ramp, "Value"))
-        for identifier, v in (("From Min", n.low), ("From Max", n.high), ("To Min", 0.0), ("To Max", 1.0)):
+        low, high = tx.noise_range(n)
+        for identifier, v in (("From Min", low), ("From Max", high), ("To Min", 0.0), ("To Max", 1.0)):
             _in(ramp, identifier).default_value = v
         return _out(ramp, "Result")
+
+    def cellular(self, n, depth):
+        """A Cellular leaf's pattern u, a float socket: its source point through a POINT Mapping node
+        (texmaps.cellular_placement), a Voronoi Texture (3D, Euclidean; circular F1, chips the distance to the edge;
+        Scale 1, Detail the leaf's, Roughness 0.5, Lacunarity 2, Randomness 1; normalized only with octaves: at Detail
+        0 Normalize divides F1 by sqrt 3, measured), its distance to the power texmaps.cellular_power (a Math
+        POWER), then a Math MULTIPLY_ADD (texmaps.cellular_ramp). Every input set: the node's defaults are not
+        ours."""
+        power = tx.cellular_power(n)
+        top = depth + (2 if power != 1.0 else 1)  # the Voronoi Texture's column
+        vector = self.placement(self.coordinates(n.coords, top + 2), tx.cellular_placement(n), top + 1)
+        tex = self.node("ShaderNodeTexVoronoi", top)
+        tex.voronoi_dimensions = '3D'
+        tex.feature = 'DISTANCE_TO_EDGE' if n.kind == tx.CHIPS else 'F1'
+        tex.distance = 'EUCLIDEAN'
+        tex.normalize = n.detail > 0.0
+        self.links.new(vector, _in(tex, "Vector"))
+        for identifier, value in (("Scale", 1.0), ("Detail", n.detail), ("Roughness", tx.CELL_ROUGHNESS),
+                                  ("Lacunarity", tx.CELL_LACUNARITY), ("Randomness", 1.0)):
+            _in(tex, identifier).default_value = value
+        distance = _out(tex, "Distance")
+        if power != 1.0:
+            pw = self.node("ShaderNodeMath", depth + 1)
+            pw.operation = 'POWER'  # inputs: base, exponent
+            self.links.new(distance, _in(pw, "Value"))
+            _in(pw, "Value_001").default_value = power
+            distance = _out(pw, "Value")
+        ramp = self.node("ShaderNodeMath", depth)
+        ramp.operation = 'MULTIPLY_ADD'  # inputs: value, multiplier, addend
+        self.links.new(distance, _in(ramp, "Value"))
+        _in(ramp, "Value_001").default_value, _in(ramp, "Value_002").default_value = tx.cellular_ramp(n)
+        return _out(ramp, "Value")
 
     def clip_mask(self, vector, axes, depth):
         """1 where the image coordinate lies in 0..1 on each of the axes, else 0 (Math COMPARE, |x - 0.5| <= 0.5)."""

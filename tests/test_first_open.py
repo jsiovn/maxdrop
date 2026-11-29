@@ -50,7 +50,8 @@ def passing():
     return {
         "traceback": False, "exit_code": 0,
         "scene_camera": True,
-        "image": {"mean_luminance": 0.2, "magenta_share": 0.0, "lights_off_mean_luminance": 0.05},
+        "image": {"mean_luminance": 0.2, "magenta_share": 0.0, "clipped_share": 0.0, "exposure": -2.331,
+                  "lights_off_mean_luminance": 0.05},
         "rays": {"quadrants": [1.0, 1.0, 0.95, 0.9]},
         "room_height_m": 2.8,
         "accounting": {"nodes": True, "lights": True, "cameras": True, "modifiers": True, "textures": True},
@@ -63,6 +64,17 @@ class ImageStats(unittest.TestCase):
         self.assertEqual(stats["mean_luminance"], 0.0)
         self.assertEqual(stats["lit_share"], 0.0)
         self.assertEqual(stats["magenta_share"], 0.0)
+        self.assertEqual(stats["clipped_share"], 0.0)
+
+    def test_clipped_white(self):
+        """White only: a saturated red or a warm blown-out pixel is not counted."""
+        stats = first_open.image_stats(image((1, 1, 1), (0.995, 0.992, 1.0), (1, 0, 0), (1, 1, 0.85)), 2, 2)
+        self.assertEqual(stats["clipped_share"], 0.5)
+
+    def test_near_white_below_the_level_is_not_clipped(self):
+        level = first_open.CLIPPED
+        stats = first_open.image_stats(image((level - 0.001, 1, 1), (level, level, level)), 2, 1)
+        self.assertEqual(stats["clipped_share"], 0.5)
 
     def test_half_magenta(self):
         stats = first_open.image_stats(image((1, 0, 1), (0.3, 0.02, 0.28), (0.5, 0.5, 0.5), (0.2, 0.2, 0.2)), 2, 2)
@@ -137,7 +149,8 @@ class IssueKind(unittest.TestCase):
 class Verdict(unittest.TestCase):
     def test_everything_passes(self):
         verdict = first_open.verdict(passing())
-        self.assertEqual(set(verdict), {"traceback", "magenta", "lit", "closed", "scale", "report", "passed"})
+        self.assertEqual(set(verdict),
+                         {"traceback", "magenta", "lit", "exposed", "closed", "scale", "report", "passed"})
         self.assertTrue(all(verdict.values()), verdict)
 
     def check_fails(self, key, **change):
@@ -160,6 +173,24 @@ class Verdict(unittest.TestCase):
 
     def test_magenta_above_the_limit_fails(self):
         self.check_fails("magenta", image__magenta_share=first_open.MAGENTA_MAX * 2)
+
+    def test_a_blown_out_image_fails(self):
+        """30 % of the pixels clipped white answers no, none yes: made-up pixels through image_stats."""
+        result = passing()
+        pixels = image(*([(1, 1, 1)] * 3 + [(0.3, 0.3, 0.3)] * 7))
+        result["image"].update(first_open.image_stats(pixels, 10, 1))
+        self.assertEqual(result["image"]["clipped_share"], 0.3)
+        verdict = first_open.verdict(result)
+        self.assertFalse(verdict["exposed"])
+        self.assertFalse(verdict["passed"])
+        result["image"].update(first_open.image_stats(image(*([(0.3, 0.3, 0.3)] * 10)), 10, 1))
+        self.assertTrue(first_open.verdict(result)["exposed"])
+
+    def test_clipping_up_to_the_limit_passes(self):
+        result = passing()
+        result["image"]["clipped_share"] = first_open.CLIPPED_MAX
+        self.assertTrue(first_open.verdict(result)["exposed"])
+        self.check_fails("exposed", image__clipped_share=first_open.CLIPPED_MAX * 1.5)
 
     def test_a_dark_image_fails(self):
         self.check_fails("lit", image__mean_luminance=first_open.LIT_MEAN_MIN / 2)
@@ -193,6 +224,7 @@ class Verdict(unittest.TestCase):
         verdict = first_open.verdict(result)
         self.assertFalse(verdict["magenta"])
         self.assertFalse(verdict["lit"])
+        self.assertFalse(verdict["exposed"])
 
 
 def report(**fields):

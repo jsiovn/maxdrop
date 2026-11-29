@@ -8,9 +8,10 @@ render aspect, lens shift, clipping and orthographic width in meters; the render
     camera_class(scene, i)              # FREE, TARGET, PHYSICAL, VRAY; None: not a camera read here
     values, issues = read_params(scene, i)   # {name: value} with CLASS; CameraError without its block
     distance = focus_target(values, target)  # the target distance that counts: a targeted camera's to its target
-    uses_target(values)                 # whether the framing depends on it (part of the key)
+    uses_target(values)                 # whether the description depends on it (part of the key)
     cd, issues = describe(key, name, values, meters, mm, target)   # CameraDescription
     fov = horizontal_fov(values, mm, target)  # radians, as 3ds Max and V-Ray render
+    stops = exposure_stops(values, mm, target)  # a VRayPhysicalCamera's exposure as V-Ray renders it, or None
     settings, issues = render_settings(scene)   # RenderSettings or None: width, height, pixel aspect, locked view
     views = saved_views(cf)             # SavedViews of the current viewport layout (Config stream), or None
     views = views_of(chunk)             # the same of the Config stream's 0x2080 chunk
@@ -34,8 +35,15 @@ HORIZONTAL, so its horizontal FOV is 2 atan(sensor / (2 lens)) for any aspect: s
 (an issue). Lens shift (renders: the image only translates): both store it as a fraction of the film width
 (Physical's UI shows percent), which is Blender's shift in image widths, negated (Blender moves the frame, 3ds Max
 the image). Tilt corrections,
-depth of field, distortion, a multi-pass effect and V-Ray's exposure have no Blender equivalent here: issues. Clipping
-(clip manually, clip on) sets clip_start / clip_end in meters; without it Blender's own stay.
+distortion, a multi-pass effect, V-Ray's vignetting and a white balance that is not neutral have no Blender
+equivalent here: issues. Clipping (clip manually, clip on) sets clip_start / clip_end in meters; without it Blender's
+own stay.
+
+Depth of field (Physical, V-Ray): dof_distance the focus distance in meters (the specified one, else the target
+distance), fstop the f-number. Exposure (VRayPhysicalCamera; docs/FORMAT.md, "Exposure factor", measured in V-Ray
+5.2): exposure_stops, log2 of (12.5 / pi) ISO t / N^2 (mode 1, t = 1 / shutter speed) or (1250 / pi) 2^-EV (mode 2),
+plus 2 log2(f / v) of the thin lens focused at d; mode 0 (off) gives None. A Physical camera's exposure belongs to
+the scene's exposure control, which is not read: None and no issue.
 
 Render settings: the RenderEnvironment object's chunk 0x0110 / 0x2000: width, height, pixel aspect and, when the
 render view is locked, its viewport index. Saved views: the Config stream's current layout, each viewport's view type
@@ -87,22 +95,36 @@ _ORTHO, _CLIP = 0x268C, 0x2686
 # name: (parameter id, default of a new camera) in ParamBlock2 block 0
 _PHYSICAL = {"targeted": (0, 1), "target_distance": (8, 5000.0), "film": (4, 36.0), "focal": (5, 40.0),
              "specify_fov": (19, 0), "fov_degrees": (20, 45.0), "zoom": (7, 1.0), "breathing": (54, 1.0),
-             "specify_focus": (10, 0), "focus": (9, 5000.0), "dof": (11, 0), "shift_x": (39, 0.0),
-             "shift_y": (40, 0.0), "tilt_x": (41, 0.0), "tilt_y": (42, 0.0), "distortion": (44, 0),
-             "clip": (47, 0), "near": (48, 0.0), "far": (49, 1e6)}
+             "specify_focus": (10, 0), "focus": (9, 5000.0), "dof": (11, 0), "f_number": (6, 8.0),
+             "shift_x": (39, 0.0), "shift_y": (40, 0.0), "tilt_x": (41, 0.0), "tilt_y": (42, 0.0),
+             "distortion": (44, 0), "clip": (47, 0), "near": (48, 0.0), "far": (49, 1e6)}
+# exposure: 0 off, 1 from the f-number, the shutter speed (the denominator in 1/s) and the ISO, 2 from ev
 _VRAY = {"targeted": (8, 1), "target_distance": (5, 200.0), "film": (0, 36.0), "focal": (1, 40.0),
          "specify_fov": (47, 0), "fov_degrees": (48, 45.0), "zoom": (3, 1.0), "specify_focus": (7, 0),
          "focus": (6, 200.0), "dof": (25, 0), "shift_x": (41, 0.0), "shift_y": (42, 0.0), "tilt_y": (18, 0.0),
-         "tilt_x": (40, 0.0), "distortion": (4, 0.0), "exposure": (10, 1), "clip": (32, 0), "near": (33, 0.0),
-         "far": (34, 1000.0)}
+         "tilt_x": (40, 0.0), "distortion": (4, 0.0), "exposure": (10, 1), "f_number": (2, 8.0),
+         "shutter": (12, 200.0), "iso": (16, 100.0), "ev": (56, 13.0), "vignetting": (11, 0),
+         "vignetting_amount": (39, 1.0), "clip": (32, 0), "near": (33, 0.0), "far": (34, 1000.0)}
+_WHITE_BALANCE = (19, (0.999149, 0.999506, 1.0))  # VRayPhysicalCamera's white balance: a color, read apart
 _NEEDED = ("film", "focal", "fov_degrees", "zoom")
+
+# V-Ray's exposure factor: (12.5 / pi) ISO t / N^2 in mode 1, (1250 / pi) 2^-EV in mode 2, times the thin lens's
+# (f / v)^2 (docs/FORMAT.md, "Exposure factor"); in stops, log2 of it.
+_MODE1_STOPS, _MODE2_STOPS = math.log2(12.5 / math.pi), math.log2(1250.0 / math.pi)
+EXPOSURE_RANGE = (-32.0, 32.0)  # stops: Blender's view exposure
+NEUTRAL = 0.01  # a white balance whose channel factors are all within this of 1 is not named
 
 MISSING = "%s is animated or not stored: %r is used"
 NO_FOCUS = "focused at %g mm, not beyond its focal length (%g mm): its field of view is taken without lens breathing"
-DOF = "depth of field is not imported"
+NO_DOF = "its focus distance %r cannot be used: depth of field is not imported"
+NO_FSTOP = "its f-number %r is out of range: Blender's is used for depth of field"
 TILT = "its tilt correction (%g, %g) is not imported: Blender has no keystone correction"
 DISTORTION = "its lens distortion is not imported"
-EXPOSURE = "its exposure is not imported: Blender renders as if the camera had none"
+NO_EXPOSURE = "its exposure (f-number %g, shutter speed 1/%g s, ISO %g) cannot be computed: it is not imported"
+EXPOSURE_MODE = "its exposure mode %r is not known: its exposure is not imported"
+EXPOSURE_CLAMPED = "its exposure (%g stops) is out of Blender's range: %g is used"
+VIGNETTING = "its vignetting (amount %g) is not imported"
+WHITE_BALANCE = "its white balance (%g, %g, %g) is not imported"
 MULTIPASS = "its multi-pass effect (depth of field or motion blur) is not imported"
 LENS = "its field of view (%g degrees) needs a lens of %g mm: Blender's shortest, %g mm, is used"
 SENSOR = "film width %r mm is out of Blender's range: %g mm is used"
@@ -124,7 +146,7 @@ class CameraDescription:
     (radians); shift_x, shift_y in image widths; clip_start, clip_end in meters (None: Blender's own); ortho_scale the
     orthographic width in meters; users the object indices of the nodes that share it, in walk order. exposure: stops
     for the scene's view exposure (None: the camera has none); dof_distance: the focus distance in meters (None: depth
-    of field off) and fstop its f-number (None: Blender's). describe() leaves these three None."""
+    of field off) and fstop its f-number (None: Blender's)."""
     __slots__ = ("key", "name", "kind", "lens", "sensor", "fov", "shift_x", "shift_y", "clip_start", "clip_end",
                  "ortho_scale", "users", "exposure", "dof_distance", "fstop")
 
@@ -213,6 +235,14 @@ def read_params(scene, i):
         values[name] = v
     if family == VRAY:
         values["breathing"] = 1.0
+        pid, default = _WHITE_BALANCE
+        raw = block.get(pid)
+        if isinstance(raw, (tuple, list)) and len(raw) == 3 and all(finite(c) for c in raw):
+            values["white_balance"] = tuple(float(c) for c in raw)
+        else:
+            if raw is not None:
+                issues.append(MISSING % ("white_balance", default))
+            values["white_balance"] = default
     values["ortho"] = False
     return values, issues
 
@@ -229,11 +259,75 @@ def focus_target(values, target):
 
 
 def uses_target(values):
-    """Whether the camera's framing depends on the distance to its target: an orthographic width, or the thin lens of
-    a Physical or V-Ray camera focused at its target."""
+    """Whether the camera's description depends on the distance to its target: an orthographic width, or a Physical
+    or V-Ray camera focused at its target whose field of view (not specified), depth of field or exposure takes it."""
     if values.get("ortho"):
         return True
-    return values[CLASS] in (PHYSICAL, VRAY) and not values["specify_fov"] and not values["specify_focus"]
+    family = values[CLASS]
+    if family not in (PHYSICAL, VRAY) or values["specify_focus"]:
+        return False
+    return not values["specify_fov"] or bool(values["dof"]) or (family == VRAY and values["exposure"] in (1, 2))
+
+
+def _focus(values, target):
+    """The distance the camera is focused at, file units: the specified focus distance, else the target distance."""
+    return values["focus"] if values["specify_focus"] else focus_target(values, target)
+
+
+def _lens_stops(values, mm, target):
+    """2 log2(f / v), the thin lens's part of the exposure: f / v = 1 - f / d, with a specified FOV d / (d + v) at
+    v = film / (2 tan(FOV / 2)); 0 without a focus beyond the focal length (not measured)."""
+    d = _focus(values, target) * mm
+    if not (finite(d) and d > 0):
+        return 0.0
+    if values["specify_fov"]:
+        half = math.radians(values["fov_degrees"]) / 2.0
+        v = values["film"] / (2.0 * math.tan(half)) if 0 < half < math.pi / 2 else None
+        ratio = d / (d + v) if v is not None and finite(v) and v > 0 else 1.0
+    else:
+        f = values["focal"]
+        ratio = 1.0 - f / d if finite(f) and 0 < f < d else 1.0
+    return 2.0 * math.log2(ratio) if ratio > 0 else 0.0
+
+
+def exposure_stops(values, mm=1.0, target=None, issues=None):
+    """The exposure of a camera in stops, as V-Ray renders it, for the scene's view exposure: None for a camera
+    without one (a Free, Target or Physical camera, a VRayPhysicalCamera with the exposure off) or one that cannot be
+    computed (an issue). Mode 1 takes t = 1 / shutter speed, the still camera's: the camera type is not read, so a
+    cinematic or video camera gets the still camera's exposure, which is wrong for it (docs/FORMAT.md has their
+    rules). Computed in stops, so no value overflows."""
+    issues = [] if issues is None else issues
+    if values[CLASS] != VRAY or not values["exposure"]:
+        return None
+    mode = values["exposure"]
+    if mode == 1:
+        n, shutter, iso = values["f_number"], values["shutter"], values["iso"]
+        if not all(finite(x) and x > 0 for x in (n, shutter, iso)):
+            issues.append(NO_EXPOSURE % (n, shutter, iso))
+            return None
+        stops = _MODE1_STOPS + math.log2(iso) - math.log2(shutter) - 2.0 * math.log2(n)
+    elif mode == 2:
+        stops = _MODE2_STOPS - values["ev"]
+    else:
+        issues.append(EXPOSURE_MODE % (mode,))
+        return None
+    stops += _lens_stops(values, mm, target)
+    low, high = EXPOSURE_RANGE
+    if not low <= stops <= high:
+        clamped = min(high, max(low, stops))
+        issues.append(EXPOSURE_CLAMPED % (stops, clamped))
+        stops = clamped
+    return stops
+
+
+def _white_balance_shows(wb):
+    """Whether a white balance color changes the image: V-Ray multiplies channel c by (1 / wb_c) / the mean of the
+    three 1 / wb (docs/FORMAT.md); a channel at or below 0 cannot be applied either."""
+    if any(c <= 0 for c in wb):
+        return True
+    inverse = [1.0 / c for c in wb]
+    mean = sum(inverse) / 3.0
+    return any(abs(x / mean - 1.0) > NEUTRAL for x in inverse)
 
 
 def horizontal_fov(values, mm=1.0, target=None, issues=None):
@@ -245,7 +339,7 @@ def horizontal_fov(values, mm=1.0, target=None, issues=None):
     if values["specify_fov"]:
         return math.radians(values["fov_degrees"])
     f = values["focal"]
-    d = (values["focus"] if values["specify_focus"] else focus_target(values, target)) * mm
+    d = _focus(values, target) * mm
     if finite(d) and d > f > 0:
         v = 1.0 / (1.0 / f - 1.0 / d)
         f = f + values["breathing"] * (v - f)
@@ -296,11 +390,24 @@ def describe(key, name, values, meters=1.0, mm=1.0, target=None):
         if values["tilt_x"] or values["tilt_y"]:
             issues.append(TILT % (values["tilt_x"], values["tilt_y"]))
         if values["dof"]:
-            issues.append(DOF)
+            focus = _focus(values, target)
+            if finite(focus * meters) and focus > 0:
+                cd.dof_distance = focus * meters
+                n = values["f_number"]
+                if finite(n) and n > 0:
+                    cd.fstop = n
+                else:
+                    issues.append(NO_FSTOP % (n,))
+            else:
+                issues.append(NO_DOF % (focus,))
         if values["distortion"]:
             issues.append(DISTORTION)
-        if family == VRAY and values["exposure"]:
-            issues.append(EXPOSURE)
+        if family == VRAY:
+            cd.exposure = exposure_stops(values, mm, target, issues)
+            if values["vignetting"] and values["vignetting_amount"]:
+                issues.append(VIGNETTING % values["vignetting_amount"])
+            if cd.exposure is not None and _white_balance_shows(values["white_balance"]):
+                issues.append(WHITE_BALANCE % values["white_balance"])
     elif values["multipass"]:
         issues.append(MULTIPASS)
     return cd, issues

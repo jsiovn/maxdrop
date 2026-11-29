@@ -287,6 +287,10 @@ The v0.1.0 gate: drop each scene and look through its own camera. `tools/first_o
 operator's default options (Units: Auto) in a fresh headless Blender, renders one frame through `scene.camera` with
 EEVEE at 640 pixels across, the world dark so that only the imported lights light it (and once more with those
 lights off: the brightness must come from them, not from glowing materials alone), and answers the gate's questions.
+The tool renders with the view exposure the import sets (the scene camera's, the one the user gets; its JSON
+records it) and also asks whether the image is blown out: at most a small share of its pixels clipped white under
+the Standard view transform. The 0.1.0 run below and the 1.0.0 gate further down rendered at exposure 0 and did not
+ask that question.
 Run on Blender 5.2.0 and 4.2.23 on 2026-11-19: both versions gave the same answers and counts; the luminances below are
 5.2's (4.2.23's within 0.002).
 
@@ -418,9 +422,9 @@ a limit to raise.
 
 ## Version 1.0.0: the gate
 
-The first open of 0.1.0 run again on the 1.0.0 release candidate (`tools/first_open.py`, as above), on Blender 5.2.0
-and 4.2.23 on 2026-11-21: every answer yes on both versions, the same counts on both; luminances are 5.2's (4.2.23's
-within 0.002, with its lights off at most 0.002).
+The first open of 0.1.0 run again on the 1.0.0 release candidate (`tools/first_open.py`, as above, at exposure 0),
+on Blender 5.2.0 and 4.2.23 on 2026-11-21: every answer yes on both versions, the same counts on both; luminances are
+5.2's (4.2.23's within 0.002, with its lights off at most 0.002).
 
 | | Scene A | Scene B |
 |---|---|---|

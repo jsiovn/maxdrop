@@ -391,6 +391,23 @@ class _MapNodes:
         self.feed(_in(fc, "Value"), v)
         return _out(fc, "Value")
 
+    def color_ramp(self, n, depth):
+        """A float through a ramp of constants (a color socket): a Color Ramp, RGB, linear, one element per stop
+        (its Factor is clamped to 0..1, flat past the ends as the IR's); MISSING without its input."""
+        v = self.graph(n.input, FLOAT, depth + 1)
+        if v is MISSING:
+            return MISSING
+        node = self.node("ShaderNodeValToRGB", depth)
+        ramp = node.color_ramp
+        ramp.color_mode, ramp.interpolation = 'RGB', 'LINEAR'
+        elements = ramp.elements  # a new Color Ramp has two elements: moved to the first two stops
+        for e, (x, value) in zip(elements, n.stops[:2]):
+            e.position, e.color = x, _as(value, COLOR) + (1.0,)
+        for x, value in n.stops[2:]:
+            elements.new(x).color = _as(value, COLOR) + (1.0,)
+        self.feed(_in(node, "Fac"), v)
+        return _out(node, "Color")
+
     def smoothstep(self, n, depth):
         """Mix's Use Curve on a float (a float socket): Map Range SMOOTHSTEP from lower..upper to 0..1, or a step
         when lower >= upper, 1 from lower on (1 - LESS_THAN: 3ds Max gives 1 at lower itself, an 8-bit mask can hit

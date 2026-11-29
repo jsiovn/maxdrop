@@ -545,7 +545,8 @@ class CoronaSynthetic(Checks):
 
     def test_corona_bitmap_defaults_gamma_and_real_world(self):
         g = _tex(_cbitmap(1)).convert(mat.MapRef(1), tx.COLOR)
-        self.assertEqual(g.root.mapping, tx.Mapping())
+        # not a UVGen: tiled first (maxdrop-o53.3.12; that order with unequal tiling and an angle is not measured)
+        self.assertEqual(g.root.mapping, tx.Mapping(turned_first=False))
         self.assertIsNone(g.root.gamma)
         tex = _tex(_cbitmap(1, p125=2.2, p114=1, p108=7, p103=-3))
         g = tex.convert(mat.MapRef(1), tx.COLOR)

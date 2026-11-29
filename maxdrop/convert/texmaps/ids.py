@@ -48,6 +48,8 @@ COLOR_CORRECTION = classids.COLOR_CORRECTION
 COMPOSITE = classids.COMPOSITE
 CHECKER = classids.CHECKER
 NOISE = classids.NOISE
+CELLULAR = classids.CELLULAR
+GRADIENT = classids.GRADIENT
 NORMAL_BUMP = classids.NORMAL_BUMP
 CORONA_NORMAL = classids.CORONA_NORMAL
 IMAGES = (classids.BITMAP_TEX, classids.CORONA_BITMAP, classids.VRAY_BITMAP)  # map classes that are an image file
@@ -159,6 +161,20 @@ CK_SOFTEN, CK_COLOR1, CK_COLOR2, CK_MAP1, CK_MAP2, CK_ON1, CK_ON2 = range(7)
  NZ_TYPE) = range(12)
 REGULAR, FRACTAL, TURBULENCE = "regular", "fractal", "turbulence"  # Noise kinds
 NOISE_TYPES = {0: REGULAR, 1: FRACTAL, 2: TURBULENCE}
+# Cellular, block 0 (the procedurals oracle): 0 cellColor, 1 / 2 divColor1 / 2, 3 cellMap, 4 / 5 divMap1 / 2, 6 to 8
+# their switches, 9 variation, 10 size, 11 spread, 12 to 14 low, mid and high thresholds, 15 type (0 circular,
+# 1 chips), 16 fractal, 17 iteration, 18 roughness (19 smooth, bump smoothing, and 20 adaptive are not read)
+(CL_CELL_COLOR, CL_DIV_COLOR1, CL_DIV_COLOR2, CL_CELL_MAP, CL_DIV_MAP1, CL_DIV_MAP2, CL_ON1, CL_ON2, CL_ON3,
+ CL_VARIATION, CL_SIZE, CL_SPREAD, CL_LOW, CL_MID, CL_HIGH, CL_TYPE, CL_FRACTAL, CL_ITERATION, CL_ROUGHNESS) = range(19)
+CIRCULAR, CHIPS = "circular", "chips"  # Cellular kinds
+CELL_TYPES = {0: CIRCULAR, 1: CHIPS}
+# Gradient, block 0 (the procedurals oracle): 0 to 2 color1 to 3, 3 to 5 map1 to 3, 6 to 8 their switches, 9 color2Pos
+# (a fraction), 10 gradientType (0 linear, 1 radial), 11 noiseAmount (12 to 18 the noise's other parameters, 19
+# coords and 20 output are not read: the coords and output are parts)
+(GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1, GD_MAP2, GD_MAP3, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE,
+ GD_NOISE) = range(12)
+GRADIENT_LINEAR, GRADIENT_RADIAL = "linear", "radial"  # Gradient kinds
+GRADIENT_TYPES = {0: GRADIENT_LINEAR, 1: GRADIENT_RADIAL}
 # Composite blend modes (blendMode, per layer); measured with renderMap: result = lerp(below, blend(below, layer),
 # opacity x mask). 7 linear burn, 15 soft light (Photoshop's), 17 pin light and 18 hard mix are not drawn: peeled
 (NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN, SCREEN,
@@ -177,11 +193,12 @@ TINT_RED, TINT_GREEN, TINT_BLUE = 0, 1, 2
 UV_U_OFFSET, UV_V_OFFSET, UV_U_TILING, UV_V_TILING, UV_U_ANGLE, UV_V_ANGLE, UV_W_ANGLE, UV_BLUR = range(8)
 # Output (TexOutput) old ParamBlock indices (its flags: reader_materials.output_invert)
 OUT_LEVEL, OUT_OFFSET, OUT_AMOUNT = 0, 1, 2
-# Coordinates (XYZGen) old ParamBlock indices: Point3 offset, tiling and angle; its coordinate source is not decoded
+# Coordinates (XYZGen) old ParamBlock indices: Point3 offset, tiling and angle (its source: reader_materials.xyz_source)
 XYZ_OFFSET, XYZ_TILING, XYZ_ANGLE = 0, 1, 2
+XYZ_SOURCES = reader_materials.XYZ_SOURCES  # stored coordinate source -> EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ
 
 
 # the maps computed on the values the renderer holds in a gamma-off scene: at a color root in STORED under a Decode
 # (_convert_node), and those not a wrapper of their own (_wrapper_input) in a mask the mean of it decoded
-MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE)
+MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT)
 DISPLAY_MIXES = MASK_MIXES + (COLOR_CORRECTION, OUTPUT, RGB_TINT)

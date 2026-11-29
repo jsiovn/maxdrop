@@ -97,10 +97,11 @@ MIX, ADD, BACK = "mix", "add", "back"  # Layer.mode
 
 @dataclasses.dataclass
 class Layer:
-    """A material over the ones below it (CoronaLayeredMtl, a VRayBlendMtl's coat, a VRay2SidedMtl's back): its
-    MaterialIR, its amount, its mask (a MapRef, or None) and the mask's TextureGraphIR (MASK) when a TexmapConverter
-    made one. Its weight is amount x the mask graph: a CoronaLayeredMtl's graph is lerp(1, mask, mask amount) (Corona 12
-    renders), a VRayBlendMtl's lerp(blend, blend map, multiplier). mode: MIX mixes it over what is below by the weight;
+    """A material over the ones below it (CoronaLayeredMtl, a VRayBlendMtl's coat, a VRay2SidedMtl's back, a Blend's
+    material 2): its MaterialIR, its amount, its mask (a MapRef, or None) and the weight's TextureGraphIR when a
+    TexmapConverter made one. Its weight is amount x that graph: a CoronaLayeredMtl's graph (MASK) is lerp(1, mask, mask
+    amount) (Corona 12 renders), a VRayBlendMtl's and a Blend's (DATA) the weight of layered._weight (V-Ray 5.2
+    renders). mode: MIX mixes it over what is below by the weight;
     ADD adds it, scaled by the weight, over what is below (VRayBlendMtl's additive mode); BACK shows it on back faces
     instead of what is below, its weight unused (a VRay2SidedMtl's back material). fallback: the weight drawn when the
     graph comes to nothing at build (its map's file not found), as a slot shows its swatch then; None: the amount."""

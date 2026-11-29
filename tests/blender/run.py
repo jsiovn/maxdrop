@@ -75,13 +75,15 @@ on its emitter, the radiance spread over the shelled area, measured the same wit
 collection excluded. lights_standard, lights_photometric (and lookat's
 target spot): each light of the type, spot cone, power and color of the rules (STOCK_LIGHTS), its -Z axis along the
 oracle's, its flags, its shadow switch (STOCK_SHADOWS); the Skylight an empty.
-Cameras (cameras, lookat): each camera node a camera object of the description's type, sensor fit HORIZONTAL, sensor,
-lens, shift, clipping and orthographic width, Blender's horizontal field of view (angle_x) within 0.05 degrees of 3ds
-Max's (the oracle's EvalCameraState), depth of field off, its -Z axis and +Y up along the oracle's; cameras' shifts and
-sensors from its script (CAMERA_SHIFTS, CAMERA_SENSORS). A fixture with a camera: the scene's render size is the
-oracle's, and scene.camera the oracle's render camera (cameras: CamTarget, the locked render view) or else the first
-camera (lookat: FixtureCam); cameras holds eleven camera objects with a Camera each. Without a camera the scene's render
-size and camera stay as they were.
+Cameras (cameras, lookat, exposure): each camera node a camera object of the description's type, sensor fit HORIZONTAL,
+sensor, lens, shift, clipping and orthographic width, Blender's horizontal field of view (angle_x) within 0.05 degrees
+of 3ds Max's (the oracle's EvalCameraState), depth of field and exposure as the description, its -Z axis and +Y up along
+the oracle's; cameras' shifts and sensors from its script (CAMERA_SHIFTS, CAMERA_SENSORS), depth of field on only at
+CAMERA_DOF's focus distance and f-stop. A fixture with a camera: the scene's render size is the oracle's, and
+scene.camera the oracle's render camera (cameras: CamTarget, the locked render view; exposure: FixtureExpPhysical) or
+else the first camera (lookat: FixtureCam), the view exposure the scene camera's (SCENE_EXPOSURE: exposure), else kept;
+cameras holds eleven camera objects with a Camera each. Without a camera the scene's render size and camera stay as they
+were.
 Each fixture's import report is published (build.report) and must say nothing was left out; the one the
 operator published for vray_wrappers lists its peeled wrapper by class (its VRayBlendMtl's coats are layers, its
 VRay2SidedMtl lets light through).
@@ -129,6 +131,8 @@ The same beside filler files with a texture walk of 2 entries: IesPower takes it
 where the search stopped, as the report does once, with materials and without.
 compat.light_nodes gives a new point and spot light its tree with an Emission linked into the Light Output, the same
 nodes on a second call, both back in an emptied tree.
+Hand-made VRayLights with a directional: area lights of the description's spread (106.9 degrees at 0.5, 0 at
+1) and power; at 0 Blender's own 180 degrees, as every vray_lights area light; a hand-made description's spread.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 """

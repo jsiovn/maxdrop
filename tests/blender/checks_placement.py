@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks of texture placement: mirror tiling, clip masks, a clipped normal map, a Checker's and a Noise's pattern."""
+"""Checks of texture placement: mirror tiling, clip masks, a clipped normal map, a Checker's, a Gradient's and a
+Noise's pattern."""
 import math
 import os
 import shutil
@@ -97,17 +98,17 @@ def _sample_vector(socket, uv):
         return Vector([_sample_value(n.inputs[a], uv) for a in "XYZ"])
     if n.bl_idname == "ShaderNodeMath":
         a, b, c = (_sample_value(n.inputs[i], uv) for i in range(3))
-        return {'PINGPONG': lambda: _pingpong(a, b), 'FLOOR': lambda: math.floor(a),
-                'WRAP': lambda: a - (b - c) * math.floor((a - c) / (b - c)), 'MULTIPLY_ADD': lambda: a * b + c,
-                'COMPARE': lambda: float(abs(a - b) <= max(c, 1e-5)), 'MULTIPLY': lambda: a * b,
-                'ADD': lambda: a + b,
-                }[n.operation]()
+        if n.use_clamp:
+            return min(1.0, max(0.0, _math(n.operation, a, b, c)))
+        return _math(n.operation, a, b, c)
     v = _sample_vector(n.inputs["Vector"], uv)
     if n.bl_idname == "ShaderNodeVectorMath":
         if n.operation == 'MULTIPLY':
             return Vector([x * f for x, f in zip(v, _input(n, "Vector_001").default_value)])
         if n.operation == 'FRACTION':
             return Vector([x - math.floor(x) for x in v])
+        if n.operation == 'DISTANCE':
+            return (v - Vector(_input(n, "Vector_001").default_value)).length
     if n.bl_idname == "ShaderNodeMapping":
         loc, scale = Vector(n.inputs["Location"].default_value), Vector(n.inputs["Scale"].default_value)
         rot = Euler(n.inputs["Rotation"].default_value, 'XYZ').to_matrix()
@@ -116,6 +117,15 @@ def _sample_vector(socket, uv):
         if n.vector_type == 'TEXTURE':
             return Vector([x / s for x, s in zip(rot.transposed() @ (v - loc), scale)])
     raise AssertionError("not evaluated: %s %s" % (n.bl_idname, getattr(n, "operation", "")))
+
+
+def _math(operation, a, b, c):
+    """A Math node's operation on its inputs a, b, c."""
+    return {'PINGPONG': lambda: _pingpong(a, b), 'FLOOR': lambda: math.floor(a),
+            'WRAP': lambda: a - (b - c) * math.floor((a - c) / (b - c)), 'MULTIPLY_ADD': lambda: a * b + c,
+            'COMPARE': lambda: float(abs(a - b) <= max(c, 1e-5)), 'MULTIPLY': lambda: a * b,
+            'ADD': lambda: a + b, 'SUBTRACT': lambda: a - b,
+            }[operation]()
 
 
 def _sample_value(socket, uv):
@@ -222,6 +232,24 @@ def check_builder_mirror():
         check("builder mirror: mirror V, U clipped: image EXTEND, X clipped by a mask",
               tex.extension == 'EXTEND' and _clip_axes_of(tex) == ["X"], "%s %s" % (tex.extension,
                                                                                     _clip_axes_of(tex)))
+
+        bad = []
+        for label, mapping, want in (("UVGen", tx.Mapping(tiling=(2.0, 3.0), offset=(0.1, -0.2),
+                                                          angle=(0.0, 0.0, math.radians(30.0))), tx.checker_uv),
+                                     ("CoronaBitmap", tx.Mapping(tiling=(2.0, 3.0), offset=(0.1, -0.2),
+                                                                 angle=(0.0, 0.0, math.radians(30.0)),
+                                                                 turned_first=False), tx.placed_uv)):
+            tex = tex_of("Turned " + label, mapping)
+            for i in range(8):
+                for j in range(8):
+                    uv = ((i + 0.5) / 8, (j + 0.5) / 8)
+                    got = _sample_image(tex, uv)
+                    x, y = (c - math.floor(c) for c in want(mapping, *uv))
+                    if got is None or max(abs(got[0] - x), abs(got[1] - y)) > 1e-5:
+                        bad.append((label, uv, got, (x, y)))
+        check("builder placement (maxdrop-o53.3.12): a Bitmap's image (U 2, V 3, W 30, offset) read where its UVGen "
+              "places it, turned about the tile center, then tiled (checker_uv); a CoronaBitmap's tiled first",
+              not bad, str(bad[:4]))
 
         tex = tex_of("TileBoth", tx.Mapping())
         check("builder mirror: tile both, no placement: no vector, image REPEAT",
@@ -376,9 +404,11 @@ def check_builder_clipped_normal():
 
 
 def check_builder_checker():
-    """MaterialBuilder on hand-made IRs (bead maxdrop-o53.1.4): a Checker leaf is Math nodes on the placed UV that the
-    node evaluator reads as texmaps.checker_value on a 12 x 12 grid of UVs (tiling 2 x 3; tiled, offset and turned;
-    on UV channel 2), 0 or 1 and both; the Mix between the two colors by it; in a bump input the Bump's height."""
+    """MaterialBuilder on hand-made IRs (beads maxdrop-o53.1.4, maxdrop-o53.3.9): a Checker leaf is Math nodes on
+    the placed UV that the node evaluator reads as texmaps.checker_value on a 12 x 12 grid of UVs (tiling 2 x 3;
+    tiled, offset and turned, turned before it is tiled; on UV channel 2), 0 or 1 and both; soft (0.3 tiled and
+    turned, 0.8 whose ramps meet) blended between; the Mix between the two colors by it; in a bump input the Bump's
+    height."""
     from maxdrop.build import materials as build_materials
     from maxdrop.build.materials.sockets import uv_layer_name
     from maxdrop.convert import materials as cm
@@ -395,17 +425,21 @@ def check_builder_checker():
                 uv = ((i + 0.5) / grid, (j + 0.5) / grid)
                 got, want = _sample_value(socket, uv), tx.checker_value(pattern, *uv)
                 seen.add(got)
-                if abs(got - want) > 1e-6:
+                if abs(got - want) > (1e-5 if pattern.soften else 1e-6):  # a soft one: float32 sockets
                     bad.append((i, j, got, want))
         return bad, seen
 
     try:
-        cases = (("tiling 2 x 3", tx.Mapping(tiling=(2.0, 3.0))),
+        turned = tx.Mapping(tiling=(2.0, 3.0), angle=(0.0, 0.0, math.radians(30.0)))
+        cases = (("tiling 2 x 3", tx.Mapping(tiling=(2.0, 3.0)), 0.0),
                  ("tiled, offset and turned", tx.Mapping(tiling=(1.5, 1.0), offset=(0.1, -0.2),
-                                                         angle=(0.0, 0.0, math.radians(30.0)))),
-                 ("UV channel 2", tx.Mapping(channel=2)))
-        for k, (label, mapping) in enumerate(cases):
-            pattern = tx.Checker(mapping)
+                                                         angle=(0.0, 0.0, math.radians(30.0))), 0.0),
+                 ("turned, then tiled 2 x 3", turned, 0.0),
+                 ("UV channel 2", tx.Mapping(channel=2), 0.0),
+                 ("soft 0.3, tiled and turned", turned, 0.3),
+                 ("soft 0.8", tx.Mapping(), 0.8))
+        for k, (label, mapping, soften) in enumerate(cases):
+            pattern = tx.Checker(mapping, soften)
             ir = cm.MaterialIR(80 + k, "Checker%d" % k, "test", base_color=cm.Input((0.5, 0.5, 0.5), cm.MapRef(1)))
             ir.textures = {"base_color": tx.TextureGraphIR(
                 tx.Mix(tx.Constant(red), tx.Constant(blue), 0.0, pattern), tx.COLOR)}
@@ -420,8 +454,11 @@ def check_builder_checker():
                 continue
             factor = _input(mix, "Factor_Float")
             bad, seen = sampled(factor, pattern)
-            check("builder checker (%s): the nodes give the pattern texmaps.checker_value gives, 0 and 1" % label,
-                  not bad and seen == {0.0, 1.0}, "%s %s" % (bad[:4], sorted(seen)))
+            check("builder checker (%s): the nodes give the pattern texmaps.checker_value gives, %s" % (
+                label, "blended" if soften else "0 and 1"),
+                not bad and (len(seen) > 2 and min(seen) >= 0.0 and max(seen) <= 1.0 if soften
+                             else seen == {0.0, 1.0}),
+                "%s %s" % (bad[:4], sorted(seen)[:6]))
             if mapping.channel != 1:
                 uvs = [(n.bl_idname, getattr(n, "uv_map", "")) for n in m.node_tree.nodes
                        if n.bl_idname in ("ShaderNodeUVMap", "ShaderNodeTexCoord")]
@@ -443,10 +480,10 @@ def check_builder_checker():
 
 def check_builder_noise():
     """MaterialBuilder on hand-made IRs (bead maxdrop-o53.1.5): a Noise leaf is the object's coordinates through a
-    POINT Mapping node of texmaps.noise_placement, a Noise Texture (fBm, normalized, Scale 1, Detail
-    texmaps.noise_detail, Roughness 0.5, Lacunarity 2; 4D with W the phase), for turbulence |2 fac - 1|, then a
-    clamped Map Range from the thresholds: the Mix factor between the two colors; in a bump input the Bump's
-    height. The committed tests render nothing: the structure and the copied numbers are checked."""
+    POINT Mapping node of texmaps.noise_placement, a Noise Texture (fBm, not normalized, Scale 1, Detail
+    texmaps.noise_detail, Roughness 0.5, Lacunarity 2; 4D with W the phase), for turbulence its ABSOLUTE, then a
+    clamped Map Range from texmaps.noise_range (maxdrop-o53.3.10): the Mix factor between the two colors; in a bump
+    input the Bump's height. The committed tests render nothing: the structure and the copied numbers are checked."""
     from maxdrop.build import materials as build_materials
     from maxdrop.convert import materials as cm
     from maxdrop.convert import texmaps as tx
@@ -458,26 +495,23 @@ def check_builder_noise():
         """Check the nodes from a Map Range feeding socket back to the Texture Coordinate node."""
         ramp = _from(socket)
         ok = ramp is not None and ramp.bl_idname == "ShaderNodeMapRange"
-        check("builder noise (%s): a clamped linear Map Range from the thresholds" % label,
+        check("builder noise (%s): a clamped linear Map Range from texmaps.noise_range" % label,
               ok and ramp.clamp and ramp.interpolation_type == 'LINEAR'
               and close([_input(ramp, k).default_value for k in ("From Min", "From Max", "To Min", "To Max")],
-                        [noise.low, noise.high, 0.0, 1.0], 1e-6), getattr(ramp, "bl_idname", None))
+                        list(tx.noise_range(noise)) + [0.0, 1.0], 1e-6), getattr(ramp, "bl_idname", None))
         if not ok:
             return
         node = _from(_input(ramp, "Value"))
         if noise.kind == tx.TURBULENCE:
             ok = node is not None and node.bl_idname == "ShaderNodeMath" and node.operation == 'ABSOLUTE'
-            fold = _from(_input(node, "Value")) if ok else None
-            ok = ok and fold is not None and fold.operation == 'MULTIPLY_ADD' and close(
-                [_input(fold, "Value_001").default_value, _input(fold, "Value_002").default_value], [2.0, -1.0], 1e-6)
-            check("builder noise (%s): the turbulence folded, |2 fac - 1|" % label, ok)
+            check("builder noise (%s): the turbulence folded, |fac|" % label, ok)
             if not ok:
                 return
-            node = _from(_input(fold, "Value"))
+            node = _from(_input(node, "Value"))
         ok = node is not None and node.bl_idname == "ShaderNodeTexNoise"
         want = [noise.phase, 1.0, tx.noise_detail(noise), 0.5, 2.0, 0.0]
-        check("builder noise (%s): a Noise Texture, fBm, normalized, its inputs set" % label,
-              ok and node.noise_type == 'FBM' and node.normalize
+        check("builder noise (%s): a Noise Texture, fBm, not normalized, its inputs set" % label,
+              ok and node.noise_type == 'FBM' and not node.normalize
               and node.noise_dimensions == ('4D' if noise.phase else '3D')
               and close([_input(node, k).default_value for k in ("W", "Scale", "Detail", "Roughness", "Lacunarity",
                                                                  "Distortion")], want, 1e-6),
@@ -532,16 +566,74 @@ def check_builder_noise():
 
 def check_import_noise_meters():
     """The import hands its meters per file unit to the texture maps (pipeline._material_slots, bead maxdrop-o53.1.5):
-    vray_texmaps' Noise (size 635 in a millimeter file) gets a Mapping scale of 1 / 0.635 per meter at Scale 1 and
-    of 1 / 1.27 at Scale 2, the object's coordinates being in meters as built."""
+    vray_texmaps' Noise (size 635 in a millimeter file) gets a Mapping scale of NOISE_SCALE / 0.635 per meter at
+    Scale 1 and of NOISE_SCALE / 1.27 at Scale 2, the object's coordinates being in meters as built."""
+    from maxdrop.convert import texmaps as tx
     path = os.path.join(ROOT, "tests", "fixtures", "vray_texmaps.max")
     for scale in (1.0, 2.0):
         empty_scene()
         result = bpy.ops.import_scene.maxdrop(filepath=path, scale_objects=scale)
         mappings = [_from(_input(n, "Vector")) for m in bpy.data.materials if m.node_tree is not None
                     for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeTexNoise"]
-        want = 1.0 / (0.635 * scale)
+        want = tx.NOISE_SCALE / (0.635 * scale)
         got = [list(_input(mp, "Scale").default_value) for mp in mappings if mp is not None]
-        check("import noise meters (Scale %g): the Noise's Mapping scale is 1 / (size x meters)" % scale,
+        check("import noise meters (Scale %g): the Noise's Mapping scale is NOISE_SCALE / (size x meters)" % scale,
               result == {'FINISHED'} and len(got) == 1 and close(got[0], [want] * 3, 1e-5), "%s %s" % (result, got))
     empty_scene()
+
+
+def check_builder_gradient():
+    """MaterialBuilder on hand-made IRs (bead maxdrop-o53.3.4): a Gradient leaf is nodes on the placed UV that the node
+    evaluator reads as texmaps.gradient_value on a 12 x 12 grid of UVs (linear and radial, as placed and tiled, offset
+    and turned); a ColorRamp is a Color Ramp whose elements are its stops (color_ramp.evaluate at each stop's position
+    gives its color); with a map on a side the Mix of the sides by two Float Curves of one leaf."""
+    from maxdrop.build import materials as build_materials
+    from maxdrop.convert import materials as cm
+    from maxdrop.convert import texmaps as tx
+    empty_scene()
+    builder = build_materials.MaterialBuilder()
+    red, green, blue, grid = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 12
+    stops = ((0.0, blue), (0.3, green), (1.0, red))
+
+    def material(k, root):
+        ir = cm.MaterialIR(100 + k, "Gradient%d" % k, "test", base_color=cm.Input((0.5, 0.5, 0.5), cm.MapRef(1)))
+        ir.textures = {"base_color": tx.TextureGraphIR(root, tx.COLOR)}
+        return builder.make(ir)
+
+    try:
+        turned = dict(tiling=(1.5, 2.0), offset=(0.1, -0.2), angle=(0.0, 0.0, math.radians(30.0)))
+        cases = (("linear", tx.Gradient()), ("radial", tx.Gradient(kind=tx.GRADIENT_RADIAL)),
+                 ("linear, tiled, offset and turned", tx.Gradient(tx.Mapping(**turned))),
+                 ("radial, tiled, offset and turned", tx.Gradient(tx.Mapping(**turned), tx.GRADIENT_RADIAL)))
+        for k, (label, pattern) in enumerate(cases):
+            ramp = _from(_principled(material(k, tx.ColorRamp(pattern, stops))).inputs["Base Color"])
+            ok = ramp is not None and ramp.bl_idname == "ShaderNodeValToRGB"
+            check("builder gradient (%s): a Color Ramp drives the base color" % label, ok,
+                  getattr(ramp, "bl_idname", None))
+            if not ok:
+                continue
+            cr = ramp.color_ramp
+            got = [(round(e.position, 6), tuple(round(c, 6) for c in e.color)) for e in cr.elements]
+            check("builder gradient (%s): its elements are the stops, linear in RGB" % label,
+                  got == [(x, c + (1.0,)) for x, c in stops] and (cr.interpolation, cr.color_mode) == ('LINEAR', 'RGB')
+                  and all(close(list(cr.evaluate(x))[:3], list(c), 1e-6) for x, c in stops), str(got))
+            bad = []
+            for i in range(grid):
+                for j in range(grid):
+                    uv = ((i + 0.5) / grid, (j + 0.5) / grid)
+                    have, want = _sample_value(_input(ramp, "Fac"), uv), tx.gradient_value(pattern, *uv)
+                    if abs(have - want) > 1e-5:
+                        bad.append((i, j, have, want))
+            check("builder gradient (%s): the nodes give the pattern texmaps.gradient_value gives" % label, not bad,
+                  str(bad[:4]))
+        pattern = tx.Gradient(kind=tx.GRADIENT_RADIAL)
+        lower = tx.Mix(tx.Constant(blue), tx.Constant(green), 0.0, tx.Remap(pattern, ((0.0, 0.0), (0.3, 1.0))))
+        m = material(9, tx.Mix(lower, tx.Constant(red), 0.0, tx.Remap(pattern, ((0.3, 0.0), (1.0, 1.0)))))
+        curves = [n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeFloatCurve"]
+        feeds = {getattr(_from(_input(c, "Value")), "name", None) for c in curves}
+        check("builder gradient (a side map): two Float Curves of one leaf, two Mix nodes",
+              len(curves) == 2 and len(feeds) == 1 and None not in feeds
+              and len([n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeMix"]) == 2,
+              "%d curves, feeds %s" % (len(curves), feeds))
+    finally:
+        empty_scene()

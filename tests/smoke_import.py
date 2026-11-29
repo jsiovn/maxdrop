@@ -33,7 +33,8 @@ and the other named in a warning; that file alone: cancelled with its name in th
 After every import the text "MaxDrop Report" exists and its first line names the .max (and the archive of a pack);
 for the fixtures the operator reported INFO with the report's summary, nothing left out, or WARNING when the
 only things listed are on the material side: wrappers and maps approximated, map classes without a map below
-(none since Noise is drawn), texture files not found (the fixtures carry no images), material issues or, on
+(Gradient Ramp and Dent: Checker, Gradient, Noise and Cellular are drawn), texture files not found (the fixtures carry no
+images), material issues or, on
 Blender 4, Principled inputs that Blender lacks; and the modifiers not applied, as many as the oracle lists, in a
 fixture whose oracle lists some (modifier_pivot; the ones converted to Blender modifiers are not counted), the
 issues a fixture is made to raise (uvwmap, stack_convert, stack_shell, vray_lights) and the placeholders of classes
@@ -73,13 +74,13 @@ FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
 NOT_EVALUATED = {"FixtureUVWShrink"}
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
-                  "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 6,
+                  "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
                   "shapes_more.max": 1,  # shapes_more: FixtureCurveMixed's spline mixes material IDs
                   "layers_flags.max": 1,  # layers_flags: FixtureNoReceiveShadow (no such switch in Blender)
                   "layers_render.max": 1,  # layers_render: FixtureByLayerNoReceive (its layer)
                   "vray_mesh_light.max": 1,  # vray_mesh_light: a mesh light without a mesh
-                  "exposure.max": 5}  # exposure: FixturePhysDof's depth of field, four cameras' exposure
+                  "exposure.max": 2}  # exposure: FixtureExpTint's vignetting and white balance
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point
@@ -203,7 +204,8 @@ def _block_heads(lines, title):
 
 def only_known_gaps(body):
     """True when the report's only gaps are on the material side, which the fixtures have on purpose: wrappers and
-    maps approximated, map classes without a map below (none since Noise is drawn), material classes without a rule
+    maps approximated, map classes without a map below (Gradient Ramp and Dent: Checker, Gradient, Noise and Cellular are
+    drawn), material classes without a rule
     (none in the fixtures), texture files not found (the fixtures carry no images), material issues and,
     on Blender 4, the Principled inputs it lacks (vray_basic is thin-walled: Thin Wall exists from Blender 5);
     modifiers only in a fixture whose oracle lists

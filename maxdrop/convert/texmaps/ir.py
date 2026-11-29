@@ -6,13 +6,17 @@
 import collections
 import dataclasses
 
-from .ids import EXPLICIT, NORMAL_BLEND, OBJECT_XYZ, PERPENDICULAR, REGULAR, REWIRE_NONE, SRGB
+from .ids import (
+    CIRCULAR, EXPLICIT, GRADIENT_LINEAR, NORMAL_BLEND, OBJECT_XYZ, PERPENDICULAR, REGULAR, REWIRE_NONE, SRGB,
+)
 
 
 @dataclasses.dataclass(frozen=True)
 class Mapping:
     """How a Bitmap is laid on the surface. angle: U, V, W in radians; axis 0 UV, 1 VW, 2 WU; source EXPLICIT (the
-    map channel), OBJECT_XYZ, VERTEX_COLOR (channel 0) or WORLD_XYZ."""
+    map channel), OBJECT_XYZ, VERTEX_COLOR (channel 0) or WORLD_XYZ. turned_first: the order of a UVGen, turned
+    about the tile center, then tiled (measured, maxdrop-o53.3.9); False tiles first (a CoronaBitmap's, not
+    measured with unequal tiling and an angle)."""
     channel: int = 1
     tiling: tuple = (1.0, 1.0)
     offset: tuple = (0.0, 0.0)
@@ -24,6 +28,7 @@ class Mapping:
     environment: bool = False
     real_world: bool = False
     blur: float = 1.0
+    turned_first: bool = True
 
 
 @dataclasses.dataclass(frozen=True)
@@ -163,16 +168,35 @@ class Facing:
 
 @dataclasses.dataclass(frozen=True)
 class Checker:
-    """A Checker map's pattern, a float: 0 on the squares of its color 1, 1 on those of color 2 (checker_value), on
-    the UV its Mapping places; soften as stored (drawn as 0). A leaf: the Mix above it holds the two sides."""
+    """A Checker map's pattern, a float: 0 on the squares of its color 1, 1 on those of color 2, blended across the
+    edges by soften (checker_value), on the UV its Mapping places (checker_uv: turned, then tiled); soften 0 when
+    drawn hard. A leaf: the Mix above it holds the two sides."""
     mapping: Mapping = Mapping()
     soften: float = 0.0
 
 
 @dataclasses.dataclass(frozen=True)
+class Gradient:
+    """A Gradient map's pattern x, a float: on the UV its Mapping places, wrapped to the tile, v (GRADIENT_LINEAR) or
+    twice the distance from the tile's center (GRADIENT_RADIAL; past 1 toward the corners) (gradient_value). A
+    leaf: the ColorRamp or the Remaps above it hold the three sides."""
+    mapping: Mapping = Mapping()
+    kind: str = GRADIENT_LINEAR
+
+
+@dataclasses.dataclass(frozen=True)
+class ColorRamp:
+    """A float input through a ramp of constants: stops, (position, value) pairs with the position ascending, each
+    value a color or a float of the graph's kind, joined by straight lines and flat past the ends (Blender's Color
+    Ramp, linear). A Gradient's three colors."""
+    input: object
+    stops: tuple
+
+
+@dataclasses.dataclass(frozen=True)
 class Coordinates:
-    """How a 3D map (an XYZGen part) is laid in space: source (OBJECT_XYZ, the one drawn), map channel, offset (meters),
-    tiling and angle (X, Y, Z in radians)."""
+    """How a 3D map (an XYZGen part) is laid in space: source (OBJECT_XYZ, WORLD_XYZ or EXPLICIT, a map channel), map
+    channel, offset (meters; UV units on a map channel), tiling and angle (X, Y, Z in radians)."""
     source: int = OBJECT_XYZ
     channel: int = 1
     offset: tuple = (0.0, 0.0, 0.0)
@@ -182,9 +206,9 @@ class Coordinates:
 
 @dataclasses.dataclass(frozen=True)
 class Noise:
-    """A Noise map's pattern, a float 0..1: Blender's Noise Texture on its Coordinates at its size (meters), phase,
-    levels, kind (REGULAR, FRACTAL, TURBULENCE) and thresholds low < high (noise_placement, noise_detail). A leaf: the
-    Mix above it holds the two sides."""
+    """A Noise map's pattern, a float 0..1: Blender's Noise Texture on its Coordinates at its size (meters; UV units on
+    a map channel), phase, levels, kind (REGULAR, FRACTAL, TURBULENCE) and thresholds low < high (noise_placement,
+    noise_range, noise_detail). A leaf: the Mix above it holds the two sides."""
     coords: Coordinates = Coordinates()
     size: float = 0.635
     phase: float = 0.0
@@ -192,6 +216,19 @@ class Noise:
     low: float = 0.0
     high: float = 1.0
     kind: str = REGULAR
+
+
+@dataclasses.dataclass(frozen=True)
+class Cellular:
+    """A Cellular map's pattern u, a float: Blender's Voronoi Texture on its Coordinates at its size (meters; UV units
+    on a map channel), circular (the squared F1 / spread) or chips (1 - the distance to the edge ^ 0.6 / spread),
+    with detail octaves past the first (fractal: their normalized sum) (cellular_placement, cellular_power,
+    cellular_ramp). A leaf: two Remaps of it mix the three sides."""
+    coords: Coordinates = Coordinates()
+    size: float = 0.127
+    spread: float = 0.5
+    kind: str = CIRCULAR
+    detail: float = 0.0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -282,7 +319,7 @@ class _Walk:
 
 
 def _children(node):
-    if isinstance(node, (Invert, Decode, Bump, ColorCorrect, Adjust, Tint, Remap, Smoothstep)):
+    if isinstance(node, (Invert, Decode, Bump, ColorCorrect, Adjust, Tint, Remap, Smoothstep, ColorRamp)):
         return (node.input,)
     if isinstance(node, Mix):
         return tuple(n for n in (node.a, node.b, node.mask) if n is not None)

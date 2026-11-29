@@ -102,6 +102,7 @@ class VRayRules(unittest.TestCase):
 
     def test_the_ballast_factor_scales_the_flux(self):
         p = ies.parse(ies_file(ballast=0.5))
+        self.assertEqual((p.ballast, ies.parse(ies_file()).ballast), (0.5, 1.0))  # kept: a web light divides it out
         self.assertAlmostEqual(p.flux, ISOTROPIC / 2.0, delta=1e-9)
         self.assertAlmostEqual(p.scale, ISOTROPIC / 2.0 / 500.0, delta=1e-12)
         self.assertEqual(ies.parse(ies_file(ballast=0)).flux, 0.0)

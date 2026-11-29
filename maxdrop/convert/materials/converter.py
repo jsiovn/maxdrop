@@ -9,10 +9,10 @@ from .. import colors, params
 from .. import texmaps as _texmaps
 from ..params import finite as _finite, flag as _flag, num as _num
 from .ids import (
-    ChunkError, CORONA_BASE, CORONA_LAYERS, CORONA_LAYERS_ON, CORONA_SELECT_INDEX, CORONA_SELECT_LIST,
+    BLEND_ON, ChunkError, CORONA_BASE, CORONA_LAYERS, CORONA_LAYERS_ON, CORONA_SELECT_INDEX, CORONA_SELECT_LIST,
     DOUBLE_SIDED_FACING_ON, GREY_SRGB, MAX_PEEL, MULTI_ENABLED, MULTI_IDS, MULTI_MATERIALS, SHELL_RENDER_INDEX,
-    SHELL_SUBS, VRAY_2SIDED_BACK, VRAY_2SIDED_BACK_ON, VRAY_2SIDED_FRONT, VRAY_2SIDED_MAP, VRAY_2SIDED_MAP_ON,
-    VRAY_2SIDED_MULTIPLIER, VRAY_2SIDED_TRANSLUCENCY, VRAY_BLEND_BASE, VRAY_BLEND_COATS, VRAY_BLEND_COATS_ON,
+    SHELL_SUBS, VRAY_2SIDED_BACK, VRAY_2SIDED_BACK_ON, VRAY_2SIDED_FRONT, VRAY_2SIDED_MAP, VRAY_2SIDED_MULTIPLIER,
+    VRAY_2SIDED_TRANSLUCENCY, VRAY_BLEND_BASE, VRAY_BLEND_COATS, VRAY_BLEND_COATS_ON,
     WRAPPER_STOPS, WRAPPERS,
 )
 from .ir import ConvertStats, Input, MapRef, MaterialIR
@@ -134,6 +134,8 @@ class MaterialConverter:
             if not isinstance(first, pblock.Reference) or first.index is None:
                 return None, "%s: %s empty: %s" % (name, slot, shows)
         for pid in pids:
+            if key == classids.BLEND_MTL and not _flag(m, BLEND_ON[pid], 0, True):
+                continue  # V-Ray renders the other material whole
             values = block.value(pid) if block is not None else None
             for k, v in enumerate(values if isinstance(values, list) else [values]):
                 if (key, pid) in ((classids.CORONA_LAYERED_MTL, CORONA_LAYERS), (classids.VRAY_BLEND_MTL,
@@ -158,6 +160,8 @@ class MaterialConverter:
                         self._issue_once(m.index, "%s: base material empty: drawn as its coat, which V-Ray renders "
                                          "over nothing (transparent where the blend is below white)" % name)
                     return v.index, None
+        if key == classids.BLEND_MTL and not any(_flag(m, BLEND_ON[pid], 0, True) for pid in pids):
+            return None, "%s: both materials switched off (not measured)" % name
         return None, "%s: no sub-material" % name
 
     def _selected(self, m):
@@ -221,13 +225,13 @@ class MaterialConverter:
 
     def two_sided_translucent(self, m):
         """Whether a VRay2SidedMtl's translucency is not black: its color (two_sided_color), or a translucency map
-        set, on and at a multiplier above 0."""
+        set and at a multiplier above 0, whatever texmap_translucency_on says (V-Ray 5.2 renders the map all the same:
+        docs/FORMAT.md, the mix rules measured)."""
         if max(self.two_sided_color(m)) > 0.0:
             return True
         ref = m.param(VRAY_2SIDED_MAP, 0)
-        return (_flag(m, VRAY_2SIDED_MAP_ON, 0, True) and _num(m, VRAY_2SIDED_MULTIPLIER, 0, 100.0) > 0.0
-                and isinstance(ref, pblock.Reference) and ref.index is not None
-                and self.graph.superclass(ref.index) == classids.SC_TEXMAP)
+        return (_num(m, VRAY_2SIDED_MULTIPLIER, 0, 100.0) > 0.0 and isinstance(ref, pblock.Reference)
+                and ref.index is not None and self.graph.superclass(ref.index) == classids.SC_TEXMAP)
 
     def bsdf_count(self, ir):
         """The Principled BSDFs build/materials/ draws for ir: one, plus its layers' at each use (a reflection
@@ -241,7 +245,10 @@ class MaterialConverter:
         """A CoronaLayeredMtl with a base and a layer on, or a VRayBlendMtl with a base and a coat set and on, is a
         material of its own (corona_layered_mtl, vray_blend_mtl); without either it is a wrapper of the one it has. So
         is a VRay2SidedMtl with a front (not itself a Multi/Sub-Object: the peel keeps its face IDs) that lets light
-        through or shows a back material (vray_2sided_mtl)."""
+        through or shows a back material (vray_2sided_mtl), and a Blend with both materials set and on (blend_mtl)."""
+        if key == classids.BLEND_MTL:
+            return all(_flag(m, BLEND_ON[pid], 0, True) and isinstance(m.param(pid, 0), pblock.Reference)
+                       and m.param(pid, 0).index is not None for pid in WRAPPERS[key])
         if key == classids.VRAY_2SIDED_MTL:
             front = m.param(VRAY_2SIDED_FRONT, 0)
             return (isinstance(front, pblock.Reference) and front.index is not None
