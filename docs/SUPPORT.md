@@ -272,7 +272,7 @@ Planned, in this order:
    Skin, Physique and Morpher), and UVW Map, Extrude, TurboSmooth and Shell above them.
 2. **Daylight and Corona lights**: the environment as the World (the background color and map, V-Ray's and
    Corona's own environment settings, VRaySky, Skylight, CoronaSky), CoronaLight, CoronaSun, Corona's exposure and
-   a Physical camera's (both held by the scene's exposure control).
+   a Physical camera's exposure (held by the scene's exposure control).
 3. **Proxies and displacement**: V-Ray proxies (`.vrmesh`) as meshes (a Corona proxy if its file can be read), and
    displacement from the materials' displacement slots, VRayDisplacementMod and CoronaDisplacementMod.
 4. **More objects and maps**: Teapot and the extended primitives, Star, Donut, Helix, Text and Section, Point
