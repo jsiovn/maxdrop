@@ -157,7 +157,9 @@ class Page(unittest.TestCase):
                     self.assertEqual(re.findall(pattern, page), re.findall(pattern, english), pattern)
                 for attribute in ("data-click", "data-copied", "data-press"):
                     self.assertEqual(page.count(attribute + '="'), 1, attribute)
-                self.assertEqual(page.count("<li"), english.count("<li"), "the same list items")
+                lists = r"<[ou]l\b[^>]*>(.*?)</[ou]l>"
+                self.assertEqual([item.count("<li") for item in re.findall(lists, page, re.S)],
+                                 [item.count("<li") for item in re.findall(lists, english, re.S)], "the same lists")
 
     def test_each_page_links_the_other_language(self):
         english, vietnamese = self.page("index.html"), self.page("vi.html")
@@ -175,11 +177,12 @@ class Page(unittest.TestCase):
                        "Checker, Gradient, normal map", "Noise và Cellular bằng họa tiết của chính Blender",
                        "VRayBlendMtl và Blend thành các lớp của chúng", "VRay2SidedMtl cùng độ trong mờ",
                        "phân bố của tệp IES trong Cycles", "exposure của VRayPhysicalCamera",
+                       "Physical và VRayPhysicalCamera kèm độ sâu trường ảnh",
                        "<strong>Proxy và displacement</strong>", "(Gradient Ramp, VRayDirt…)"):
             self.assertIn(needle, vietnamese)
         for gone in ("đèn mesh và dome của V-Ray", "primitive bị cắt lát (slice) và bán cầu",
                      "Corona Volume and Slicer", "phân bố IES (thành một đèn spot rộng)", "(Gradient, VRayDirt…)",
-                     "Proxy, hạt (particle), tóc và xương"):
+                     "Proxy, hạt (particle), tóc và xương", "khung hình của 3ds Max và độ sâu trường ảnh"):
             self.assertNotIn(gone, vietnamese)
 
     def test_the_page_says_what_this_release_is(self):
@@ -204,6 +207,7 @@ class Page(unittest.TestCase):
                 "Checker, Gradient, normal and bump maps", "Noise and Cellular with Blender's own patterns",
                 "VRayBlendMtl and Blend as their layers", "VRay2SidedMtl with its translucency",
                 "an IES file's distribution in Cycles", "a VRayPhysicalCamera's exposure",
+                "Physical and VRayPhysicalCamera with their depth of field",
                 "<strong>Proxies and displacement</strong>", "(Gradient Ramp, VRayDirt…)"):
             self.assertTrue(needle in page, needle)
 
@@ -217,7 +221,8 @@ class Page(unittest.TestCase):
                      "Lights and cameras are not imported yet",
                      "Falloff and other procedural maps", "<strong>Lights and cameras</strong>, V-Ray lights included",
                      "sliced primitives and hemispheres", "V-Ray mesh and dome lights",
-                     "IES distributions (a wide spot)", "(Gradient, VRayDirt…)", "Proxies, particles, hair and bones"):
+                     "IES distributions (a wide spot)", "(Gradient, VRayDirt…)", "Proxies, particles, hair and bones",
+                     "framing and their depth of field"):
             self.assertFalse(gone in page, gone)
 
     def test_the_page_says_how_scene_packs_are_imported(self):

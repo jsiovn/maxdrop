@@ -33,21 +33,22 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
 - **Materials** as a Principled BSDF with their maps as nodes (tiling, offset, rotation, cropping, Mix, Color
   Correction, Falloff, Composite, Checker, Gradient, normal and bump maps; Noise and Cellular with Blender's own
   patterns, approximately): VRayMtl and the other V-Ray materials and wrappers, VRayBlendMtl and Blend as their
-  layers, VRay2SidedMtl with its translucency, Standard, Physical, Multi/Sub-Object, CoronaPhysicalMtl, CoronaMtl,
-  CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl and CoronaHairMtl (simplified), CoronaVolumeMtl as a volume.
+  layers, VRay2SidedMtl with its translucency and back material, Standard, Physical, Multi/Sub-Object,
+  CoronaPhysicalMtl, CoronaMtl, CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl and CoronaHairMtl (simplified),
+  CoronaVolumeMtl as a volume.
 - **Textures** that are plain image files, next to the `.max` file, in a `maps` or `textures` folder beside it, or
   in folders you add in the preferences.
 - **Lights**: V-Ray plane, disc and sphere lights, standard and photometric lights, VRaySun and VRayIES as Blender
   area, point, spot and sun lights, V-Ray mesh lights as glowing meshes and the V-Ray dome light as the World, as
   bright as V-Ray renders them (the import option **Light Strength** scales them all). In Cycles a VRayIES or
-  photometric web light shines with its IES file's distribution, and a plane or disc light's directional narrows
-  its beam.
-- **Cameras** (Free, Target, Physical, VRayPhysicalCamera) with 3ds Max's framing and their depth of field; the
-  camera the file renders becomes the scene camera, the file's render size Blender's and a VRayPhysicalCamera's
-  exposure the scene's view exposure.
+  photometric web light whose IES file is found shines with the file's distribution, and a plane or disc light's
+  directional narrows its beam.
+- **Cameras** (Free, Target, Physical, VRayPhysicalCamera) with 3ds Max's framing, Physical and VRayPhysicalCamera
+  with their depth of field; the camera the file renders becomes the scene camera (a VRayPhysicalCamera's exposure
+  the scene's view exposure) and the file's render size Blender's.
 
 Not yet, in the order they are planned: the other modifiers (Edit Poly, Edit Mesh, FFD, Noise…: the object arrives
-as it was before them), Corona lights, the sky and Skylight, V-Ray proxies and displacement, Teapot, other shapes
+as it was before them), Corona lights, the sky and Skylight, proxies and displacement, Teapot, other shapes
 (Star, Text, Helix, Donut…), other procedural maps (Gradient Ramp, VRayDirt…: simplified to the image below them),
 animation, bones. EEVEE draws an IES light without its distribution. See
 [docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).

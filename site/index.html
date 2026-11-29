@@ -262,9 +262,9 @@ footer p { margin: 0; }
             <li><strong>Position, rotation, scale and the whole hierarchy</strong> of the objects; groups and Dummy helpers become empties.</li>
             <li><strong>Scene units</strong>: a scene saved in millimeters, centimeters, inches or feet arrives at its real size.</li>
             <li><strong>Layers</strong> as collections, with their hidden, frozen and non-rendering flags.</li>
-            <li><strong>Materials</strong>, as a Principled BSDF with their maps as nodes (tiling, offset, rotation, cropping, Mix, Color Correction, Falloff, Composite, Checker, Gradient, normal and bump maps; Noise and Cellular with Blender's own patterns, approximately): VRayMtl and the other V-Ray materials and wrappers, VRayBlendMtl and Blend as their layers, VRay2SidedMtl with its translucency, Standard, Physical, Multi/Sub-Object, CoronaPhysicalMtl, CoronaMtl, CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl and CoronaHairMtl (simplified), CoronaVolumeMtl as a volume.</li>
+            <li><strong>Materials</strong>, as a Principled BSDF with their maps as nodes (tiling, offset, rotation, cropping, Mix, Color Correction, Falloff, Composite, Checker, Gradient, normal and bump maps; Noise and Cellular with Blender's own patterns, approximately): VRayMtl and the other V-Ray materials and wrappers, VRayBlendMtl and Blend as their layers, VRay2SidedMtl with its translucency and back material, Standard, Physical, Multi/Sub-Object, CoronaPhysicalMtl, CoronaMtl, CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl and CoronaHairMtl (simplified), CoronaVolumeMtl as a volume.</li>
             <li><strong>Textures</strong> that are plain image files, next to the <code>.max</code> file, in a <code>maps</code> or <code>textures</code> folder beside it, or in folders you add in the preferences.</li>
-            <li><strong>Lights and cameras</strong>: V-Ray plane, disc and sphere lights (a directional plane or disc as a narrower beam in Cycles), V-Ray mesh lights as glowing meshes, the V-Ray dome light as the World, standard and photometric lights, VRaySun and VRayIES, as bright as V-Ray renders them, with an IES file's distribution in Cycles; Free, Target, Physical and VRayPhysicalCamera cameras with 3ds Max's framing and their depth of field, the one the file renders as the scene camera (with a VRayPhysicalCamera's exposure).</li>
+            <li><strong>Lights and cameras</strong>: V-Ray plane, disc and sphere lights (a directional plane or disc as a narrower beam in Cycles), V-Ray mesh lights as glowing meshes, the V-Ray dome light as the World, standard and photometric lights, VRaySun and VRayIES, as bright as V-Ray renders them, with an IES file's distribution in Cycles when the file is found; Free, Target, Physical and VRayPhysicalCamera cameras with 3ds Max's framing, Physical and VRayPhysicalCamera with their depth of field, the one the file renders as the scene camera (with a VRayPhysicalCamera's exposure).</li>
           </ul>
         </div>
         <div class="card">
@@ -272,7 +272,7 @@ footer p { margin: 0; }
           <ul class="marks no">
             <li><strong>Other modifiers</strong> (Edit Poly, Edit Mesh, FFD, Noise…): the object arrives as it was before them.</li>
             <li><strong>Some lights</strong>: Corona lights, the sky and Skylight (EEVEE draws an IES light without its distribution).</li>
-            <li><strong>Proxies and displacement</strong>: a V-Ray proxy's <code>.vrmesh</code> mesh, displacement maps and modifiers.</li>
+            <li><strong>Proxies and displacement</strong>: a V-Ray proxy's <code>.vrmesh</code> mesh (a Corona proxy if its file can be read), displacement maps and modifiers.</li>
             <li><strong>Teapot</strong>: it arrives as an empty until a later version.</li>
             <li><strong>Star, Text, Helix, Donut</strong> and NURBS curves.</li>
             <li><strong>Other procedural maps</strong> (Gradient Ramp, VRayDirt…): simplified to the image below them, or the channel keeps its plain color.</li>

@@ -271,12 +271,13 @@ Planned, in this order:
    Twist, the Edit Poly edits that only move vertices, the modifiers that change nothing at rest (Attribute Holder;
    Skin, Physique and Morpher), and UVW Map, Extrude, TurboSmooth and Shell above them.
 2. **Daylight and Corona lights**: the environment as the World (the background color and map, V-Ray's and
-   Corona's own environment settings, VRaySky, Skylight, CoronaSky), CoronaLight, CoronaSun and Corona's exposure.
+   Corona's own environment settings, VRaySky, Skylight, CoronaSky), CoronaLight, CoronaSun, Corona's exposure and
+   a Physical camera's (both held by the scene's exposure control).
 3. **Proxies and displacement**: V-Ray proxies (`.vrmesh`) as meshes (a Corona proxy if its file can be read), and
    displacement from the materials' displacement slots, VRayDisplacementMod and CoronaDisplacementMod.
 4. **More objects and maps**: Teapot and the extended primitives, Star, Donut, Helix, Text and Section, Point
-   helpers as empties, Particle Flow's nodes counted in the report instead of placed, Boolean as Blender's Boolean
-   modifier, selection sets; VRayDirt, CoronaAO, VRayCompTex, triplanar and multi-sub maps, Tiles, Gradient Ramp and
+   helpers as empties of their own (not placeholders), Particle Flow's nodes counted in the report instead of
+   placed as placeholders, Boolean as Blender's Boolean modifier, selection sets; VRayDirt, CoronaAO, VRayCompTex, triplanar and multi-sub maps, Tiles, Gradient Ramp and
    the other procedural maps, vertex colors, a Bitmap's real-world and XYZ mapping, the modes of Composite,
    Falloff, Output and Color Correction still simplified; Shellac, Double Sided and the material classes still grey
    (Arnold Standard Surface, Architectural, Raytrace).
@@ -289,6 +290,6 @@ surfaces; XRefs and plugin scatter, until a scene that uses them can be tested; 
 and files of 3ds Max 2012 or older, until such a file can be tested; encrypted archives and archives split into
 parts; an IES light's distribution in EEVEE, which ignores Blender's IES node.
 
-What an imported feature leaves out (a Physical camera's exposure, MeshSmooth classic, a Direct light's beam…) stays
-a line in the report and in the tables above. A file of 3ds Max 2012 or older has not been imported yet: tell us in
+What an imported feature leaves out (MeshSmooth classic, a Shell's segments, a Direct light's beam…) stays a line
+in the report and in the tables above. A file of 3ds Max 2012 or older has not been imported yet: tell us in
 an issue when one does not open, or when a scene needs something this page leaves out.
