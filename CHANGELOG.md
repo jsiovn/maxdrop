@@ -8,6 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
 ### Added
 
 - Maps: a Checker is drawn as nodes in color, data and bump slots (its two colors or maps mixed by the pattern on its
@@ -24,29 +26,32 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   spread and thresholds ramping its cell color and its two division colors or maps), instead of "no bitmap below",
   and counted under Approximated in the report; Blender's cells are another pattern than 3ds Max's, at 3ds Max's
   scale and shading (measured on its statistics).
-- Maps: a Gradient is drawn exactly as nodes, linear or radial on its placement: a Color Ramp of its three colors
-  (color 2 at its position), or with a map on a side its three sides mixed along the gradient, instead of "no bitmap
-  below"; with the gamma off it is interpolated on the stored colors, as 3ds Max renders it (measured). Its noise is
-  not converted and a Gradient in a normal map's normal slot is left out, each a line in the report; how a tiled
-  Gradient repeats and a Gradient with the gamma on are not measured. Gradient Ramp is not converted yet.
+- Maps: a Gradient is drawn exactly as nodes, linear or radial on its placement (the UV turned about the map's center
+  before it tiles, as 3ds Max's placement does): a Color Ramp of its three colors (color 2 at its position), or with
+  a map on a side its three sides mixed along the gradient, instead of "no bitmap below"; with the gamma off it is
+  interpolated on the stored colors, as 3ds Max renders it (measured). Its noise is not converted and a Gradient in a
+  normal map's normal slot is left out, each a line in the report; how a tiled Gradient repeats and a Gradient with
+  the gamma on are not measured. Gradient Ramp is not converted yet.
 - Materials: a VRayBlendMtl with coats is drawn as its base with each coat that is on over it (a Principled BSDF per
   coat, mixed, or added in additive mode, by its blend color or blend map), instead of its base alone; a colored
-  blend color is drawn as its mean (a line in the report).
-- Materials: the weights of VRayBlendMtl's coats and VRay2SidedMtl's translucency follow V-Ray 5.2's renders
-  (measured), as the new Blend's do: the stored values mixed by the map multiplier (past 100 % too), then the scene's
-  swatch rule, where the decoded sides were mixed before; a translucency map counts with its checkbox off, as in
-  V-Ray, and Force 1-sided sub-materials off over a double-sided VRayMtl lets no light through.
+  blend color is drawn as its mean (a line in the report). The coats' weights follow V-Ray 5.2's renders (measured):
+  the stored values mixed by the map multiplier (past 100 % too), then the scene's swatch rule.
 - Materials: a VRay2SidedMtl whose translucency is not black lets light through: its front material with a
   Translucent BSDF mixed in by the translucency (its color or map), and its back material, when switched on (also at
   a black translucency), on back faces, instead of its front material alone; a colored translucency is drawn as
-  its mean (a line in the report).
+  its mean (a line in the report). The translucency is weighted as VRayBlendMtl's coats are (measured), a
+  translucency map counts with its checkbox off, as in V-Ray, and Force 1-sided sub-materials off over a
+  double-sided VRayMtl lets no light through. EEVEE shows the light from behind as Cycles does, on Blender 4.2, 4.5
+  and 5.2 (a thickness of 0 on its Material Output, measured); such a material renders Dithered, also at an opacity
+  below 1, as EEVEE's Blended method lets no light through from behind.
 - Materials: a Blend material is drawn as its material 1 with material 2 mixed over it by its mask (Use Curve on the
-  mask) or its mix amount, as V-Ray 5.2 renders it, instead of grey; with one material unset or switched off it gives
-  the other one.
+  mask) or its mix amount, as V-Ray 5.2 renders it (measured; then the scene's swatch rule, as for VRayBlendMtl's
+  coats), instead of grey; with one material unset or switched off it gives the other one.
 - Cameras: a VRayPhysicalCamera's exposure is imported in stops, as bright as V-Ray 5.2 renders it (its f-number,
   shutter speed and ISO, or its exposure value, with the lens's focus; measured): the scene camera's becomes the
-  scene's view exposure, the others are named in the report's render line. The camera type is not read: a cinematic or video
-  camera gets a still camera's exposure, which is wrong for it. Its vignetting and a white balance that is not neutral are lines in the report.
+  scene's view exposure, the others are named in the report's render line. The camera type is not read: a cinematic
+  or video camera gets a still camera's exposure, which is wrong for it. Its vignetting and a white balance that is
+  not neutral are lines in the report.
 - Cameras: a Physical or VRayPhysicalCamera with depth of field on has it in Blender, focused at its focus or target
   distance with its f-number, instead of a line in the report.
 - Lights: a V-Ray plane or disc light's directional narrows its beam: Blender's area light spread, with the power
@@ -56,8 +61,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 ### Changed
 
 - Report: a material class MaxDrop has no rule for is named as the file's class directory names it, not by a bare
-  ClassID; the Approximated block has a line for procedural maps drawn with Blender's own
-  pattern, by class (none is drawn that way yet).
+  ClassID; the Approximated block has a line for the procedural maps drawn with Blender's own pattern, by class
+  (Noise and Cellular).
 - Lights: a VRayIES or photometric web light whose IES file is found and read shines with the file's distribution in
   Cycles (an IES Texture node on a point light, the file kept inside the .blend), instead of a spot of 170 degrees; a
   VRayIES as bright as V-Ray 5.2 lights it (V-Ray's and Blender's rules measured apart), a web light too, and both
@@ -66,12 +71,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   VRayIES's own rotation is not read, a line in the report. EEVEE draws a plain point light of the light's flux,
   without the file's beam, with a custom distance of 100 m so that EEVEE's light threshold does not cut it off a
   couple of meters away (measured on 4.2, 4.5 and 5.2; Cycles ignores the setting, measured on 4.2 and 5.2).
-- Materials: a material that lets light through from behind (a VRay2SidedMtl's translucency) shows that light in EEVEE
-  as in Cycles, on Blender 4.2, 4.5 and 5.2 (a thickness of 0 on its Material Output, measured); it renders Dithered,
-  also at an opacity below 1, as EEVEE's Blended method lets no light through from behind.
-- Maps: a Bitmap's, a VRayBitmap's and a Gradient's placement turns the UV about the map's center before it tiles, as
-  3ds Max's placement does for a Checker and a Gradient Ramp (measured there), where the tiling came first: a different
-  picture only with unequal U / V tiling and an angle. A CoronaBitmap keeps the order it had.
+- Maps: a Bitmap's and a VRayBitmap's placement turns the UV about the map's center before it tiles, as 3ds Max's
+  placement does for a Checker and a Gradient Ramp (measured there), where the tiling came first: a different picture
+  only with unequal U / V tiling and an angle. A CoronaBitmap keeps the order it had.
 
 ## [1.0.2] - 2026-11-25
 
