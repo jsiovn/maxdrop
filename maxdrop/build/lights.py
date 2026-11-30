@@ -26,10 +26,16 @@ draws the plain light (measured: docs/FORMAT.md, "The IES Texture node in Blende
 description's watts (the flux it sheds) and the node's Strength input, which Cycles multiplies in, carries the rest
 of its power over those watts, divided by the gain at which Blender 4.x reads the file (compat.ies_gain). One Text
 per file: texts, a dict the build keeps ({(file name, text): Text}), gives it to every light of that file.
+Those watts are small for a narrow beam, and EEVEE culls a light where its estimate of the light's influence falls
+below the scene's light threshold (0.01 by default: a narrow file's light of 2.5 W went dark about 2 m away), so a
+profile light gets a custom distance of PROFILE_REACH instead (Light.use_custom_distance; Cycles ignores it,
+measured on 4.2 and 5.2).
 """
 import bpy
 
 from .. import compat
+
+PROFILE_REACH = 100.0  # m: EEVEE's cutoff for a light with a profile, past any room
 
 
 def make_light(ld, strength=1.0, texts=None):
@@ -61,6 +67,8 @@ def make_light(ld, strength=1.0, texts=None):
         node.inputs["Strength"].default_value = ld.power / (ld.watts * gain) if ld.watts else 0.0
         tree.links.new(node.outputs[0], emission.inputs["Strength"])  # Fac on 4.x, Factor on 5.x
         _lookup(tree, ld.profile.lookup, node.inputs["Vector"])
+        light.use_custom_distance = True
+        light.cutoff_distance = PROFILE_REACH
     light.color = ld.color
     light.diffuse_factor = ld.diffuse
     light.specular_factor = ld.specular
