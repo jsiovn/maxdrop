@@ -63,7 +63,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   VRayIES as bright as V-Ray 5.2 lights it (V-Ray's and Blender's rules measured apart), a web light too, and both
   read the file where V-Ray does: its azimuth and a web light's X, Y, Z rotation (measured: within 0.5 % on Blender
   5.2, but where Blender reads a file between its last two planes, and on 4.2 and 4.5 also next to its first); a
-  VRayIES's own rotation is not read, a line in the report. EEVEE draws a plain point light of the light's flux.
+  VRayIES's own rotation is not read, a line in the report. EEVEE draws a plain point light of the light's flux,
+  without the file's beam, with a custom distance of 100 m so that EEVEE's light threshold does not cut it off a
+  couple of meters away (measured on 4.2, 4.5 and 5.2; Cycles ignores the setting).
 - Materials: a material that lets light through from behind (a VRay2SidedMtl's translucency) shows that light in EEVEE
   as in Cycles, on Blender 4.2, 4.5 and 5.2 (a thickness of 0 on its Material Output, measured); it renders Dithered,
   also at an opacity below 1, as EEVEE's Blended method lets no light through from behind.

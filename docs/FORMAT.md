@@ -1606,6 +1606,24 @@ The two rules maxdrop-o53.1.3 implements:
 - **The light kind:** a point light keeps the whole profile; a spot cuts it at half its size and above its horizon
   even at 180°, so an IES light is a point light.
 
+**EEVEE's reach and the beam** (maxdrop-o53.6; Blender 4.2.23, 4.5.16 and 5.2.0, self-authored files: a narrow
+downlight of one plane with a faint tail down to 90°, nothing upward; a wide one; the narrow one with its tail cut at
+30°). EEVEE culls a light where its estimate of the light's influence falls below the scene's Light Threshold (0.01
+by default), from the light's energy: a light of the flux it sheds (3.48 W for the gate's file, 1663 lm) loses 30 %
+of its light on the floor 1 m below and all of it by about 2 m. `Light.use_custom_distance` with
+`cutoff_distance` replaces that estimate: at 100 m nothing is cut, on all three versions; Cycles ignores both (4.2
+and 5.2: the same pixels with and without). In a closed room of the narrow file, mean luminance: Cycles 0.0255 (no
+bounces 0.0130), EEVEE 0.0068 at the default threshold, 0.0107 with the custom distance. EEVEE still draws a point
+light, not the beam: on the floor below, Cycles 8.84 at the nadir and 4.31 at the beam's edge, EEVEE 0.063 and 0.061
+(Light Threshold 1e-6; 0 gives spurious zeros off the nadir). **Why not a spot for EEVEE:** a blend-0 spot renders in
+Cycles as the point light only when its cone holds every lit candela (180° for the narrow and wide files, 60° for the
+cut one, the same pixels at radius 0 and 0.05 m), and EEVEE then fills that whole cone at the energy of the nadir
+(4π nadir / 683): beam edge 2×, 30° about 2000× Cycles, the room 30 to 42× (2π (1 − cos a) × nadir / flux: about 4×
+at 20°, 10× at 30°, 72× at 90° of the gate's file). A spot's blend changes Cycles too, and a web turned about X or Y
+has no spot axis. On a corpus interior whose lights are 3 webs of one narrow file (scene A of the 1.1.0 gate), EEVEE
+mean luminance through the camera 0.058 without the custom distance, 0.079 with it (4.2, 4.5, 5.2), 0.359 as such
+spots (6.9 % of pixels clipped); Cycles 0.148 with either (32 samples), 0.051 with no bounces.
+
 **Photometric web, measured** (maxdrop-o53.2.7; 3dsmaxbatch, 3ds Max 2020 + V-Ray 5.2). One self-authored LM-63 file
 without symmetry through a Free Light of distribution 3 (photometric web) and through a VRayIES. The file, type C, is
 written from

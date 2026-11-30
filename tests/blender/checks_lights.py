@@ -691,6 +691,9 @@ def check_ies_light():
                   text.as_string() == ld.profile.text.replace("\0", " "),
                   "%d nodes, %s" % (len(nodes), text and repr(text.as_string()[:60])))
         for light, ld in zip(made[:3] + made[4:], lds[:3] + lds[4:]):
+            check("ies light %s: EEVEE's custom distance of PROFILE_REACH, past its light threshold's cut" % ld.name,
+                  light.use_custom_distance and abs(light.cutoff_distance - build_lights.PROFILE_REACH) <= 1e-6,
+                  "%s %g" % (light.use_custom_distance, light.cutoff_distance))
             rows = _lookup_rows(_ies_nodes(light)[0])
             want = L.IES_LOOKUP if ld.profile.rotation == (0.0, 0.0, 0.0) else L.web_lookup((10.0, 20.0, 30.0))
             check("ies light %s: its Vector the profile's lookup times Texture Coordinate > Normal" % ld.name,
@@ -704,9 +707,10 @@ def check_ies_light():
               texts_of[0].name == "down.ies" and "\r\n" in texts_of[0].as_string() and
               "Max Drop" in texts_of[2].as_string(), str([t.name for t in texts_of]))
         light = made[3]
-        check("ies light: no profile, the wide spot without an IES node",
+        check("ies light: no profile, the wide spot without an IES node nor a custom distance",
               lds[3].profile is None and light.type == 'SPOT' and not _ies_nodes(light) and
-              (bpy.app.version >= (5, 0, 0) or not light.use_nodes), "%s %s" % (light.type, _ies_nodes(light)))
+              not light.use_custom_distance and (bpy.app.version >= (5, 0, 0) or not light.use_nodes),
+              "%s %s %s" % (light.type, _ies_nodes(light), light.use_custom_distance))
     finally:
         for light in made:
             bpy.data.lights.remove(light)
