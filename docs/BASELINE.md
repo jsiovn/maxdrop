@@ -458,17 +458,29 @@ all three; luminances are 5.2's (4.5.16's the same, 4.2.23's within 0.002, with 
 | Objects, materials | 747, 159 | 2,252, 143 |
 | Import time (operator; 5.2.0, 4.5.16, 4.2.23) | 10.9 s, 10.2 s, 10.4 s | 12.5 s, 12.3 s, 11.5 s |
 
-- Scene A is darker in EEVEE than in 1.0.0 (0.34): its three photometric web lights now shine with their IES file in
-  Cycles, as bright as V-Ray reads the file, where 1.0.x drew each as a spot of 170 degrees at the file's peak (about
-  144 times the light the file sends). EEVEE draws them as point lights of their flux, without the beam (docs/FORMAT.md,
-  "EEVEE's reach and the beam"). Cycles at 32 samples: 0.148 (0.051 without bounces); 1.0.2 0.480.
-- Measured on 2026-11-29 before the EEVEE light fix (two light properties, nothing these read), and not run again:
-  performance budget (`tools/baseline.py`, 5.2.0, three runs each): scene A 13.2 s wall (12.2 to 13.2), peak memory
-  1.52 GB, of 30 s and 2 GB; scene B 14.7 s (14.7 to 14.8), 1.46 GB, of 102 s and 6 GB.
-- Material parity (the M2 gate's tool, the same day) as on 1.0.2: scene A 214 of 214, scene B 220 of 220; the
-  fixtures 244 of 244.
-- A third interior, scene C, imports on 5.2.0 with the same answers as on 1.0.2 (its scale and clipped share
-  included).
+- Clipped on 4.2.23: 0.18 % and 0.09 %. Scene B is darker than in 1.0.0 (0.44) by its camera's exposure, now
+  imported.
+- Scene A is darker in EEVEE than in 1.0.0 (0.34) and 1.0.2 (0.322): its three web light datablocks (six objects)
+  now shine with their IES file in Cycles, at the strength measured against V-Ray (docs/FORMAT.md, "Photometric web
+  in Blender, measured"), where 1.0.x drew each as a spot of 170 degrees at the file's peak (about 144 times the light
+  the file sends). EEVEE draws them as point lights of their flux, without the beam (docs/FORMAT.md, "EEVEE's reach
+  and the beam"). Cycles on 5.2.0 at 32 samples: 0.148 (0.051 without bounces); on 1.0.2, 0.480.
+- Measured in the first gate run (2026-11-29 and 30), before the EEVEE light fix (two light properties, nothing the
+  budget or parity tools measure), and not run again:
+  - Performance budget (`tools/baseline.py`, 5.2.0, three runs each): scene A 13.2 s wall (12.2 to 13.2), peak
+    memory 1.52 GB (1.33 to 1.52; 1.22 before), of 30 s and 2 GB; scene B 14.7 s (14.7 to 14.8), 1.46 GB (1.13
+    before), of 102 s and 6 GB.
+  - Material parity (the M2 gate's tool), not lower than 1.0.2: scene A 214 of 214, scene B 220 of 220 (both as on
+    1.0.2), the fixtures 244 of 244 (1.0.2: 215 of 215).
+  - The report against 1.0.2 (5.2.0), counts by class. Scene A: maps without a bitmap below Cellular 9 and Noise 1, now
+    none; drawn approximately Cellular 10, Noise 1; peeled VRayBlendMtl 4 and Mix 9, now built (VRay2SidedMtl 4 still
+    peeled); 3 web lights a spot, now an IES Texture; a directional spread imported; 137 textures found (134). Scene B:
+    without a bitmap below Noise 8, Cellular 4, Gradient Ramp 1, now Gradient Ramp 1; approximated Noise 8, Cellular 4;
+    VRay2SidedMtl 10 and Falloff 3 peeled, now built; the camera's exposure applied; 141 textures (133). No grey
+    material class in either.
+  - Scene C, a third interior (5.2.0): without a bitmap below Checker 1, Gradient Ramp 1, Noise 1, now Gradient Ramp
+    1; VRayBlendMtl peeled 2, now 1; a grey Blend now built; 67 textures (64). Its first open answers scale no, as
+    on 1.0.2, and exposed no: 9.4 % of its pixels clipped, the same share as 1.0.2's image.
 
 ## Reproduce
 
