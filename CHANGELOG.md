@@ -27,11 +27,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   and counted under Approximated in the report; Blender's cells are another pattern than 3ds Max's, at 3ds Max's
   scale and shading (measured on its statistics).
 - Maps: a Gradient is drawn exactly as nodes, linear or radial on its placement (the UV turned about the map's center
-  before it tiles, as 3ds Max's placement does): a Color Ramp of its three colors
-  (color 2 at its position), or with a map on a side its three sides mixed along the gradient, instead of "no bitmap
-  below"; with the gamma off it is interpolated on the stored colors, as 3ds Max renders it (measured). Its noise is
-  not converted and a Gradient in a normal map's normal slot is left out, each a line in the report; how a tiled
-  Gradient repeats and a Gradient with the gamma on are not measured. Gradient Ramp is not converted yet.
+  before it tiles, as 3ds Max's placement does): a Color Ramp of its three colors (color 2 at its position), or with
+  a map on a side its three sides mixed along the gradient, instead of "no bitmap below"; with the gamma off it is
+  interpolated on the stored colors, as 3ds Max renders it (measured). Its noise is not converted and a Gradient in a
+  normal map's normal slot is left out, each a line in the report; how a tiled Gradient repeats and a Gradient with
+  the gamma on are not measured. Gradient Ramp is not converted yet.
 - Materials: a VRayBlendMtl with coats is drawn as its base with each coat that is on over it (a Principled BSDF per
   coat, mixed, or added in additive mode, by its blend color or blend map), instead of its base alone; a colored
   blend color is drawn as its mean (a line in the report). The coats' weights follow V-Ray 5.2's renders (measured):
