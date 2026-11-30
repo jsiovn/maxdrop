@@ -439,6 +439,36 @@ on Blender 5.2.0 and 4.2.23 on 2026-11-21: every answer yes on both versions, th
 
 The report found 118 and 132 textures in 0.1.0 and finds 134 and 133 now; none is missing in either.
 
+## Version 1.1.0: the gate
+
+The first open run again on the 1.1.0 release candidate (`tools/first_open.py`, as above, with the view exposure the
+import sets), on Blender 5.2.0, 4.5.16 and 4.2.23 on 2026-11-30: every answer yes on all three, the same counts on
+all three; luminances are 5.2's (4.5.16's the same, 4.2.23's within 0.002, with its lights off at most 0.002).
+
+| | Scene A | Scene B |
+|---|---|---|
+| No traceback | yes | yes |
+| No magenta, every texture found and loaded | yes: 0 % of the pixels; 137 textures found, 0 missing | yes: 0 %; 141 found, 0 missing |
+| Lit by its own lights (mean luminance; with its lights off) | yes: 0.079 (0.001) | yes: 0.33 (0.0003) |
+| Not blown out: pixels clipped white | yes: 0.2 % | yes: 0.06 % |
+| View exposure the import sets | 0 stops | -0.742 stops (the camera's) |
+| Closed: rays through each quarter of the frame hit geometry | yes: 98 %, 100 %, 94 %, 94 % | yes: 100 % in each |
+| Right scale: floor to ceiling in front of the camera | yes: 3.4 m | yes: 3.3 m |
+| The report accounts for every node, light, camera and modifier class | yes: 746 nodes, 289 lights, 1 camera | yes: 2,251 nodes, 25 lights, 1 camera |
+| Objects, materials | 747, 159 | 2,252, 143 |
+| Import time (operator; 5.2.0, 4.5.16, 4.2.23) | 10.9 s, 10.2 s, 10.4 s | 12.5 s, 12.3 s, 11.5 s |
+
+- Scene A is darker in EEVEE than in 1.0.0 (0.34): its three photometric web lights now shine with their IES file in
+  Cycles, as bright as V-Ray reads the file, where 1.0.x drew each as a spot of 170 degrees at the file's peak (about
+  144 times the light the file sends). EEVEE draws them as point lights of their flux, without the beam (docs/FORMAT.md,
+  "EEVEE's reach and the beam"). Cycles at 32 samples: 0.148 (0.051 without bounces); 1.0.2 0.480.
+- Measured on 2026-11-29 before the EEVEE light fix (two light properties, nothing these read), and not run again:
+  performance budget (`tools/baseline.py`, 5.2.0, three runs each): scene A 13.2 s wall (12.2 to 13.2), peak memory
+  1.52 GB, of 30 s and 2 GB; scene B 14.7 s (14.7 to 14.8), 1.46 GB, of 102 s and 6 GB.
+- Material parity (the M2 gate's tool, the same day) as on 1.0.2: scene A 214 of 214, scene B 220 of 220; the fixtures 244 of 244.
+- A third interior, scene C, imports on 5.2.0 with the same answers as on 1.0.2 (its scale and clipped share
+  included).
+
 ## Reproduce
 
 ```powershell
