@@ -465,7 +465,8 @@ all three; luminances are 5.2's (4.5.16's the same, 4.2.23's within 0.002, with 
 - Measured on 2026-11-29 before the EEVEE light fix (two light properties, nothing these read), and not run again:
   performance budget (`tools/baseline.py`, 5.2.0, three runs each): scene A 13.2 s wall (12.2 to 13.2), peak memory
   1.52 GB, of 30 s and 2 GB; scene B 14.7 s (14.7 to 14.8), 1.46 GB, of 102 s and 6 GB.
-- Material parity (the M2 gate's tool, the same day) as on 1.0.2: scene A 214 of 214, scene B 220 of 220; the fixtures 244 of 244.
+- Material parity (the M2 gate's tool, the same day) as on 1.0.2: scene A 214 of 214, scene B 220 of 220; the
+  fixtures 244 of 244.
 - A third interior, scene C, imports on 5.2.0 with the same answers as on 1.0.2 (its scale and clipped share
   included).
 
