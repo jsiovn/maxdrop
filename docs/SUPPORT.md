@@ -20,10 +20,10 @@ Corona glass media as volumes, CoronaHairMtl with the color Corona renders, an E
 flags and By Layer rendering, keyframe out-of-range types and list Average, and a value between two keys along their
 tangents; 1.0.2 also brings many material and map rules closer to what V-Ray 5.2 and Corona 12 render
 (measured), above all in scenes saved with the gamma off. From 1.1.0 a VRayIES or photometric web light shines with
-its IES file's beam in Cycles, a V-Ray plane or disc light's directional narrows its beam, a VRayPhysicalCamera's
-exposure becomes the scene's view exposure and a physical camera's depth of field is kept, VRayBlendMtl's coats,
-VRay2SidedMtl's translucency and the Blend material are drawn, and the Checker and Gradient maps are drawn as nodes,
-Noise and Cellular with Blender's own patterns (approximately).
+its IES file's beam in Cycles, a V-Ray plane or disc light's directional narrows its beam in Cycles, the scene
+camera's VRayPhysicalCamera exposure becomes the scene's view exposure and a physical camera's depth of field is
+kept, VRayBlendMtl's coats, VRay2SidedMtl's translucency and the Blend material are drawn, and the Checker and
+Gradient maps are drawn as nodes, Noise and Cellular with Blender's own patterns (approximately).
 
 How far to trust the list: MaxDrop's test files (`tests/fixtures/`, saved by 3ds Max 2020) are compared with what
 3ds Max itself reports for every node: world matrix, bounding box, vertex and face counts, parents, instances,
@@ -38,8 +38,8 @@ the parameters 3ds Max reports, textures included (see [BASELINE.md](BASELINE.md
 the first scene's 214 do and 220 of 220 in the second (four differ in their base-color texture, which 1.0.0 began
 to keep as a graph: in three, the map an Output map holds in that file, saved in the 3ds Max 2012 format, is not
 read, so the Output is drawn as over a white map; in one, a Color Correction's rewiring is held by controllers,
-which MaxDrop did not read in materials and maps: it reported it and left the color unrewired). In 1.0.2 and 1.1.0, which read
-both (the controllers at frame 0, the Output's map from its owner's references), 214 of 214 do again. Modifiers are checked the same
+which MaxDrop did not read in materials and maps: it reported it and left the color unrewired). In 1.0.2 and
+1.1.0, which read both (the controllers at frame 0, the Output's map from its owner's references), 214 of 214 do again. Modifiers are checked the same
 way: in the test files, the meshes MaxDrop makes from shapes with an Extrude, from primitives, with UVW Maps and with
 the modifiers it keeps as Blender modifiers have 3ds Max's vertex and triangle counts and bounding box (Symmetry's
 weld aside, see its row), and UVW Map coordinates equal 3ds Max's. In the scene whose room is built from outlines
