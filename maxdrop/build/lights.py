@@ -27,7 +27,7 @@ description's watts (the flux it sheds) and the node's Strength input, which Cyc
 of its power over those watts, divided by the gain at which Blender 4.x reads the file (compat.ies_gain). One Text
 per file: texts, a dict the build keeps ({(file name, text): Text}), gives it to every light of that file.
 Those watts are small for a narrow beam, and EEVEE culls a light where its estimate of the light's influence falls
-below the scene's light threshold (0.01 by default: a flux-sized light goes dark about 2 m away, measured), so a
+below the scene's light threshold (0.01 by default: a narrow file's light of 2.5 W went dark about 2 m away), so a
 profile light gets a custom distance of PROFILE_REACH instead (Light.use_custom_distance; Cycles ignores it,
 measured on 4.2 and 5.2).
 """

@@ -642,8 +642,8 @@ def check_ies_light():
     4.x's layout gain (35/32 for one plane, 17/16 for planes 0 and 180), so that Cycles gets power x Light Strength over
     that gain; its Vector the profile's lookup (IES_LOOKUP; a web of rotation (10, 20, 30) its web_lookup) times
     Texture Coordinate > Normal, a dot product per row into a Combine XYZ; two lights of one file share its Text,
-    another file has its own (the web shares down.ies); a light without a profile is the wide spot without an IES
-    node (4.x: no nodes)."""
+    another file has its own (the web shares down.ies); each has EEVEE's custom distance of PROFILE_REACH; a light
+    without a profile is the wide spot without an IES node (4.x: no nodes) nor a custom distance."""
     from maxdrop import compat, options
     from maxdrop.build import lights as build_lights
     from maxdrop.convert import colors, ies

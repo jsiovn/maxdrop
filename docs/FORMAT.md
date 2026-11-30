@@ -1609,11 +1609,14 @@ The two rules maxdrop-o53.1.3 implements:
 **EEVEE's reach and the beam** (maxdrop-o53.6; Blender 4.2.23, 4.5.16 and 5.2.0, self-authored files: a narrow
 downlight of one plane with a faint tail down to 90°, nothing upward; a wide one; the narrow one with its tail cut at
 30°). EEVEE culls a light where its estimate of the light's influence falls below the scene's Light Threshold (0.01
-by default), from the light's energy: a light of the flux it sheds (3.48 W for the gate's file, 1663 lm) loses 30 %
-of its light on the floor 1 m below and all of it by about 2 m. `Light.use_custom_distance` with
+by default), from the light's energy: the narrow file's light at the flux it sheds (2.5 W, 1704 lm) loses 30 % of
+its light on the floor 1 m below and all of it by about 2 m; how far depends on the energy. `Light.use_custom_distance` with
 `cutoff_distance` replaces that estimate: at 100 m nothing is cut, on all three versions; Cycles ignores both (4.2
 and 5.2: the same pixels with and without). In a closed room of the narrow file, mean luminance: Cycles 0.0255 (no
-bounces 0.0130), EEVEE 0.0068 at the default threshold, 0.0107 with the custom distance. EEVEE still draws a point
+bounces 0.0130), EEVEE 0.0068 at the default threshold, 0.0107 with the custom distance; of the wide file: Cycles
+0.0397 (no bounces 0.0158), EEVEE 0.0125 and 0.0197 (5.2; 4.2 and 4.5 within 1 %). Cost: 225 such lights (2.5 W,
+2 m apart under a ceiling) render in EEVEE in 0.83 s with the custom distance, 0.13 s culled and 0.75 s as lights
+of 500 W without it (1.0.2's spots), on 4.2 and 5.2: a light that reaches the floor costs the same either way. EEVEE still draws a point
 light, not the beam: on the floor below, Cycles 8.84 at the nadir and 4.31 at the beam's edge, EEVEE 0.063 and 0.061
 (Light Threshold 1e-6; 0 gives spurious zeros off the nadir). **Why not a spot for EEVEE:** a blend-0 spot renders in
 Cycles as the point light only when its cone holds every lit candela (180° for the narrow and wide files, 60° for the
