@@ -45,11 +45,11 @@ UV_LAYERS = {
     "editable_mesh": ["UVMap"],
     # per mesh (named after its first node): Extrude makes channel 1 only with Generate Mapping Coords.
     "falloff_curve": ["UVMap"],
-    "gradients": ["UVMap"],
-    "gradients_gamma": ["UVMap"],
     "extrude": {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"], "FixtureExtDownStart": ["UVMap"],
                 "FixtureExtDownEndReal": ["UVMap"]},
     "gamma_swatches": ["UVMap"],
+    "gradients": ["UVMap"],
+    "gradients_gamma": ["UVMap"],
     "hierarchy": [],
     "instances": ["UVMap"],
     "layers_flags": [],

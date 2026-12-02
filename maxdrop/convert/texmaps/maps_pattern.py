@@ -54,8 +54,8 @@ def checker_uv(mapping, u, v):
     """The (x, y) a UVGen places UV (u, v) at: turned about the tile center, then tiled, (0.5, 0.5) + S R ((u, v) -
     (0.5 + offset)), the order procedurals' FixtureCheckerTiled (U 2, V 3, W 30) and FixtureRampTiled (a Gradient
     Ramp on the same UVGen class) show (measured); a Bitmap's and a Gradient's take it too (maxdrop-o53.3.12). The
-    offset subtracted before the tiling, as gradients' two tiled Gradients show (maxdrop-em3.169, measured); the U / V
-    angles are not measured."""
+    offset subtracted before the tiling, as gradients' two tiled Gradients show (maxdrop-em3.169, measured without an
+    angle); the offset's place relative to the turn and the U / V angles are not measured."""
     r = _rotation(mapping.angle)
     p = (u - 0.5 - mapping.offset[0], v - 0.5 - mapping.offset[1], 0.0)
     return tuple(0.5 + mapping.tiling[i] * sum(r[i][k] * p[k] for k in range(3)) for i in range(2))
