@@ -90,7 +90,8 @@ _IES_PARAMS = {"on": (0, 0, 1), "temperature": (0, 7, 6500.0), "color": (0, 8, (
                "diffuse_contribution": (0, 30, 1.0), "specular": (0, 15, 1), "specular_contribution": (0, 31, 1.0),
                "intensity_type": (0, 32, 0), "override": (0, 34, 0), "shadow": (0, 4, 1), "use_shape": (0, 5, 1),
                "override_shape": (0, 21, 0), "shape_type": (0, 22, 0), "height": (0, 23, 0.0), "width": (0, 24, 0.0),
-               "length": (0, 25, 0.0), "diameter": (0, 26, 0.0)}
+               "length": (0, 25, 0.0), "diameter": (0, 26, 0.0), "rotation_x": (0, 17, 0.0),
+               "rotation_y": (0, 18, 0.0), "rotation_z": (0, 19, 0.0)}  # rotation_X / Y / Z: floats in degrees
 _IES_FILE = (0, 1)
 # a VRayIES shape: (name, the sizes V-Ray's panel enables for it); a sphere is what Blender's radius draws
 IES_SPHERE = 3
@@ -184,7 +185,7 @@ IES_FILE = "its IES file %s is approximated by a spot of 170 degrees"
 WEB_PROFILE = ("its photometric web %s shines through an IES Texture on a point light in Cycles (EEVEE draws a "
                "plain point light of its flux, without the file's beam)")
 IES_PROFILE = ("its IES file %s shines through an IES Texture on a point light in Cycles (EEVEE draws a plain point "
-               "light of its flux, without the file's beam); the VRayIES's own rotation is not read")
+               "light of its flux, without the file's beam)")
 UPWARD = "; the file sends %s%% of its light upward, which the point light keeps"
 IES_ZERO = "power 0: it gives no light, in V-Ray too: 0 W"
 IES_RATED = ("its power is taken as its flux: V-Ray scales the IES file's candelas by the power over the file's "

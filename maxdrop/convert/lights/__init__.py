@@ -136,10 +136,11 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   in). Its watts stay the flux it sheds, what EEVEE's plain point light gets (build/ puts the rest on the node's
   Strength). The Profile's lookup is the matrix build/ puts before the IES Texture's vector so that Blender reads the
   file where 3ds Max does: web_lookup of the web's rotation (measured: the azimuth and the order and sign of the
-  turns), IES_LOOKUP for a VRayIES (measured: its azimuth, the mirror of the web's; its own rotation not read). Its
-  issue line is WEB_PROFILE or IES_PROFILE in place of WEB_FILE or IES_FILE, UPWARD appended when the file sends
-  light upward; a file without light, also with the override on, IES_DARK and 0 W. A file whose ballast-lamp factor
-  is not above 0 gives no Profile, nor a web's file whose ballast factor is not.
+  turns), ies_lookup of a VRayIES's own rotation_X, _Y, _Z (block 0, parameters 17 to 19, degrees; measured: its
+  azimuth the mirror of the web's, its turns the web's). Its issue line is WEB_PROFILE or IES_PROFILE in place of
+  WEB_FILE or IES_FILE, UPWARD appended when the file sends light upward; a file without light, also with the
+  override on, IES_DARK and 0 W. A file whose ballast-lamp factor is not above 0 gives no Profile, nor a web's file
+  whose ballast factor is not.
 - Skylight: not built (the reason; its World is later work). environment_sky finds a VRaySky as the environment map
   (RenderEnvironment reference ENVIRONMENT_MAP_SLOT) for convert.scene's report line.
 
@@ -191,7 +192,7 @@ from .families import (
     LightDescription, light_class, environment_sky, area, area_scale, watts, light_color, is_dome, is_mesh_light,
     not_built, describe, _rays, _nonnegative, _cone, WEB_CONE, WEB_BLEND, point_watts, _describe_standard,
     _describe_photometric, _describe_sun, _describe_ies, _ies_radius, _DESCRIBE, Profile, _profile, _shine, _turn,
-    _product, web_lookup, IES_LOOKUP, directional_spread,
+    _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread,
 )
 from .reading import _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard
 from .emitters import EmitterDescription, emitter_radiance, _emitter_strength, spread, describe_emitter
