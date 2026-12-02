@@ -81,7 +81,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "layers_render.max": 1,  # layers_render: FixtureByLayerNoReceive (its layer)
                   "vray_mesh_light.max": 1,  # vray_mesh_light: a mesh light without a mesh
                   "exposure.max": 2,  # exposure: FixtureExpTint's vignetting and white balance
-                  "stack_deform.max": 10}  # stack_deform: what sits above its Smooth and FFD modifiers
+                  "stack_deform.max": 12}  # stack_deform: what sits above its Smooth and FFD modifiers
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point

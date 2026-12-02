@@ -10,6 +10,8 @@
 -- FixtureFFDPoints: FFD 2x2x2, two control points moved.
 -- FixtureFFDLattice: FFD 2x2x2, its lattice turned 30 degrees about Z and moved [4, -3, 6], one control point moved:
 -- part of the box lies outside the lattice (deform only in volume, the default).
+-- FixtureFFDSharedA and FixtureFFDSharedB: one FFD 2x2x2 added to both selected boxes (a modifier context per node),
+-- its lattice turned 20 degrees about Z and moved [2, 1, -3], two control points moved; a UVW Map above each.
 -- The Smooth boxes have a raised top: on the top's vertices z += 0.62 max(x, 0) + 0.55 max(y, 0) (object space).
 -- Every quad stays planar; around the top's centre the four facets meet at 31.8 degrees (x = 0, y < 0), 28.5
 -- (x = 0, y > 0), 28.8 and 25.0 (y = 0): an edge over the threshold inside a ring of edges under it, so prevent
@@ -124,6 +126,25 @@
 			addModifier o top
 			append cases #(o, top)
 		)
+	)
+
+	-- one FFD added to both selected boxes, as in the modifier panel: a modifier context per node (translated)
+	local sa = polyBox "FixtureFFDSharedA" [200, 0, 0] false
+	local sb = polyBox "FixtureFFDSharedB" [230, 10, 5] false
+	local fs = FFD_2x2x2()
+	max modify mode
+	select #(sa, sb)
+	modPanel.addModToSelection fs ui:on
+	clearSelection()
+	fs.Lattice_Transform.rotation = eulerangles 0 0 20
+	fs.Lattice_Transform.position = [2, 1, -3]
+	movePoint sa fs 3 [1, 0, 3]
+	movePoint sa fs 6 [0, -2, 0]
+	for o in #(sa, sb) do
+	(
+		local top = Uvwmap maptype:0
+		addModifier o top
+		append cases #(o, top)
 	)
 
 	local mat = StandardMaterial name:"FixtureGrey" diffuse:(color 128 128 128)

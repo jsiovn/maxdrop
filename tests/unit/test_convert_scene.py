@@ -234,7 +234,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_deform: what sits above its Smooth and FFD modifiers (not evaluated yet)
           "stack_deform": ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
           + ["modifiers: TurboSmooth above Smooth is not converted"] * 3
-          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 2
+          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 4
           + ["uvw map: a UVW Map above Smooth is not evaluated"] * 3}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
