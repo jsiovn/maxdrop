@@ -127,7 +127,8 @@ NO_FSTOP = "its f-number %r is out of range: Blender's is used for depth of fiel
 TILT = "its tilt correction (%g, %g) is not imported: Blender has no keystone correction"
 DISTORTION = "its lens distortion is not imported"
 NO_EXPOSURE = "its exposure (f-number %g, shutter speed 1/%g s, ISO %g) cannot be computed: it is not imported"
-NO_EXPOSURE_TIME = "its exposure (f-number %g, %s camera at %g fps, shutter angle %g, latency %g s, ISO %g) " \n    "cannot be computed: it is not imported"
+NO_EXPOSURE_TIME = "its exposure (f-number %g, %s camera at %g fps, shutter angle %g, latency %g s, ISO %g) " \
+    "cannot be computed: it is not imported"
 EXPOSURE_MODE = "its exposure mode %r is not known: its exposure is not imported"
 CAMERA_TYPE = "its camera type %r is not known: its exposure is not imported"
 EXPOSURE_CLAMPED = "its exposure (%g stops) is out of Blender's range: %g is used"
