@@ -88,7 +88,7 @@ MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
-# with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the verdict of no argument
+# with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
 
 
@@ -651,13 +651,14 @@ def run():
             check("%s exists" % path, os.path.isfile(path))
             if not os.path.isfile(path):
                 continue
-            if path.lower().endswith(ARCHIVES):
-                import_one(path, pack_name=os.path.basename(path))
-                continue
+            # set for every file, an archive too: nothing of the file before may carry over
             FIXTURE["modifiers"] = 0 if argv else oracle_modifiers(path)
             FIXTURE["issues"] = 0 if argv else FIXTURE_ISSUES.get(os.path.basename(path), 0)
             FIXTURE["placeholders"] = 0 if argv else FIXTURE_PLACEHOLDERS.get(os.path.basename(path), 0)
             FIXTURE["lights_only"] = committed_fixture(path) and os.path.basename(path) in LIGHTS_ONLY
+            if path.lower().endswith(ARCHIVES):
+                import_one(path, pack_name=os.path.basename(path))
+                continue
             images = import_one(path)
             work = os.path.join(scratch, str(n))
             as_pack(path, work, images, archive, ops)
