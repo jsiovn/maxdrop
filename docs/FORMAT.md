@@ -1950,8 +1950,11 @@ gamma off, no GI, the mean of the 8 x 8 center pixels: a camera-side ratio, not 
 block 0: 10 exposure (int: 0 off, 1 physical exposure, 2 exposure value; default 1), 2 f-number (float, 8), 12 shutter
 speed (float, the denominator in 1/s: 200 = 1/200 s), 16 ISO (float, 100), 56 exposure value (float, EV; default 13),
 11 vignetting (bool, off), 39 vignetting amount (float, 1), 37 white balance preset (int, default 4), 19 white balance
-(the color, stored as floats 0..1; default 0.999149 0.999506 1), 46 temperature (float, kelvin, 6500). Also in the
-block, not read: 14 shutter angle, 17 shutter offset, 15 latency, 36 legacy ISO, 38 system lighting units. V-Ray keeps
+(the color, stored as floats 0..1; default 0.999149 0.999506 1), 46 temperature (float, kelvin, 6500), 13 camera type
+(int: MAXScript `type`, 0 still, 1 cinematic, 2 video; default 0), 14 shutter angle (float, degrees, 180), 15 latency
+(float, seconds, 0) (maxdrop-em3.168: saves that change only one of the three, read back through `maxdrop/reader`;
+two saves of the same scene identical). Also in the block, not read: 17 shutter offset (maxdiff; it changes no
+exposure), 36 legacy ISO, 38 system lighting units. V-Ray keeps
 the exposure value and the three settings in step: setting the f-number, the shutter speed or the ISO stores EV =
 log2(N² · shutter · 100 / ISO) again (maxdiff: param 56 changes with each), setting the exposure value stores a new
 ISO, and in mode 2 a new f-number or shutter speed keeps the exposure value and stores a new ISO. A new camera stores
@@ -1963,9 +1966,8 @@ other from the default 4: 1 white, 2 0.75 0.886365 1, 3 0.816122 0.889125 1, 4 t
 1 0.825353 0.628004, 7 white; 0 (after 4), 8 and 9 (after 7) left the color as it was, whether they set or keep one is
 not measured (maxdiff of 4 -> 0 changes 37 only). What each preset stands for is not read. **Physical**, block 0: 6 f-number (float, 8); its exposure (22 exposure gain
 type, 23 ISO, 24 exposure value: descriptor names only, not checked by maxdiff) is for the exposure control of the
-RenderEnvironment, not read. The camera type (MAXScript `type`: still, cinematic, video) is not read either:
-MaxDrop takes t = 1 / shutter speed, the still camera's (a cinematic or video camera, measured below, gets the
-still camera's exposure, which is wrong for it, with no line). The exposure fixture
+RenderEnvironment, not read. The camera type sets the exposure time of mode 1 (**Exposure factor**). The exposure
+fixture (its cameras all still ones)
 (`tools/fixtures/exposure.ms`, system unit millimeters; values read back through `maxdrop/reader`; the column heads
 are VRayPhysicalCamera's ids, the Physical row names its own):
 
@@ -2017,8 +2019,11 @@ centimeters and inches the ratio (0.030138, 0.0307069) is the formula's at the d
 
 The formula: factor = (12.5 / π) · ISO · t / N² · (f / v)² in mode 1, (1250 / π) · 2^−EV · (f / v)² in mode 2 (EV the
 stored 56), 1 in mode 0. N is the f-number as stored (5.6², not 32); t the exposure time in seconds: for the still
-camera (MAXScript `type` 0; its block id is not read) 1 / shutter speed, the cinematic one (1) shutter angle / 360 /
-the scene's frame rate (180° at 30 fps: 1/60 s), the video one (2) 1 / frame rate + latency (s). (f / v)² is the thin
+camera (13 `type` 0) 1 / shutter speed, the cinematic one (1) shutter angle (14) / 360 / the scene's frame rate (180°
+at 30 fps: 1/60 s), the video one (2) 1 / frame rate + latency (15, s); a cinematic or video camera ignores the shutter
+speed (and the cinematic one the shutter offset), and mode 2 renders from the exposure value whatever the type
+(maxdrop-em3.168, below). The frame rate is 4800 / ticks per frame (Config `0x20B0/0x0010`): 3ds Max keeps it a
+divisor of 4800 (MAXScript `frameRate = 29` stores 30, 7 stores 8, and V-Ray renders at those). (f / v)² is the thin
 lens of the next paragraph: f the focal length, d the focus distance (the specified focus distance, else the target
 distance, for a targeted camera its distance to its target node), in millimeters through the system unit, v = 1 /
 (1/f − 1/d), so (f / v)² = (1 − f / d)²; with a specified FOV v = film / (2 tan(FOV / 2)) and f / v = d / (d + v).
@@ -2037,6 +2042,9 @@ the formula. The lens and camera type, measured on a self-lit plane at the defau
 | focal 40, targeted, 1000 and 5000 from the target (stored target distance 200) | 0.0286479, 0.0305896 | 0.9216, 0.9841 |
 | focal 40 at d 1000: cinematic 180° at 30 fps, 90° at 30 fps, 180° at 60 fps | 0.095493, 0.0477465, 0.0477465 | 0.9216 |
 | focal 40 at d 1000: video at 30 fps, latency 0 and 0.01 | 0.190986, 0.248282 | 0.9216 |
+| focal 40 at d 1000 (maxdrop-em3.168): still; cinematic 180° at 24 fps; cinematic 180° at 30 fps with shutter speed 50, or with shutter offset −90 | 0.0286479; 0.119366; 0.095493, 0.095493 | 0.9216 |
+| focal 40 at d 1000, mode 2 at EV 10: still, cinematic, video | 0.358098 each | 0.9216 |
+| focal 40 at d 1000, video at 30 fps, ISO 375, shutter speed 50; video and cinematic at 8 fps (saved as 7), ISO 100 | 0.716197; 0.716197, 0.358098 | 0.9216 |
 
 **In Blender.** MaxDrop's lights render as bright as V-Ray's unexposed pixel (Light Strength 1.43, "Power, measured";
 the standard Omni, Spot and Direct included: the 0.705 above is the light's color), so the camera's exposure is
@@ -2057,7 +2065,7 @@ Left out of the factor:
   within 0.05 %); with exposure off it does nothing.
 
 Not measured: legacy ISO (36) at an ISO other than 100 (at 100 it changes nothing), system lighting units (38) other
-than in this setup (off changes nothing), shutter offset, optical vignetting, the bitmap aperture's affect exposure,
+than in this setup (off changes nothing), shutter offset of a still or video camera, optical vignetting, the bitmap aperture's affect exposure,
 distortion, a lens file. A 1 W VRayLight sphere 1 m above the floor of a millimeter scene renders 0 exposed at the
 defaults (0.0361 off; 0.00112 exposed in meters): consistent with V-Ray's light cut-off threshold (0.001 by default)
 applied to the exposed contribution, not checked.

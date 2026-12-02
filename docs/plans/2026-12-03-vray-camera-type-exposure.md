@@ -53,10 +53,10 @@ mode 1 (mode 2 ignores the type: measured). No signature changes.
 
 **Files:** `docs/FORMAT.md` (Exposure and f-number: ids 13/14/15/17; Exposure factor: the type rows, mode 2, frame
 rate rounding), `docs/SUPPORT.md` (cameras row), `CHANGELOG.md` (`[Unreleased]` / Fixed). Grep `site/` for "camera
-type" / "still camera": change both pages if any.
+type" / "still camera": change both pages if any (none there).
 
-- [ ] **Step 1:** Edit; `python -I -m unittest discover tests` (docs tests included).
-- [ ] **Step 2: Commit.**
+- [x] **Step 1:** Edit; `python -I -m unittest discover tests` (docs tests included).
+- [x] **Step 2: Commit.**
 
 ### Task 3: Clean up the diff
 
