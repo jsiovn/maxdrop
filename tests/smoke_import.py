@@ -10,8 +10,8 @@ Run headless with an isolated profile so your own preferences are never touched:
 
 Without arguments it takes tests/fixtures/*.max; with no file at all it prints `IMPORT SKIPPED` and exits 0.
 Each file is imported into an emptied scene with the default options and must bring at least one mesh with faces
-and one material (a fixture of lights only, LIGHTS_ONLY: a light); the counts are printed so that runs on different
-Blender versions can be compared.
+and one material (a fixture of lights only, LIGHTS_ONLY, in tests/fixtures, named or not: a light); the counts are
+printed so that runs on different Blender versions can be compared.
 
 Every .max is then packed into a .zip in a scratch folder (the scene with the image and .ies files of its folder
 tree, plus one image no scene names) and imported from it: same checks, no fewer images, unpacked beside the zip;
@@ -88,7 +88,7 @@ MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
-# with a material
+# with a material. Decided by the file (committed_fixture), so naming tests/fixtures gives the run without arguments
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
 
 
@@ -255,6 +255,13 @@ def import_one(path, label=None, max_name=None, pack_name=None, **options):
 def inside(path, folder):
     path, folder = os.path.normcase(os.path.abspath(path)), os.path.normcase(os.path.abspath(folder))
     return os.path.commonpath([path, folder]) == folder
+
+
+def committed_fixture(path):
+    """True for a file of the repository's tests/fixtures folder (not a subfolder), with or without arguments.
+    Compares the parent folder: os.path.commonpath raises for paths on two drives."""
+    folder = os.path.normcase(os.path.abspath(os.path.join(ROOT, "tests", "fixtures")))
+    return os.path.normcase(os.path.dirname(os.path.abspath(path))) == folder
 
 
 def maps_of(max_path, extensions):
@@ -650,7 +657,7 @@ def run():
             FIXTURE["modifiers"] = 0 if argv else oracle_modifiers(path)
             FIXTURE["issues"] = 0 if argv else FIXTURE_ISSUES.get(os.path.basename(path), 0)
             FIXTURE["placeholders"] = 0 if argv else FIXTURE_PLACEHOLDERS.get(os.path.basename(path), 0)
-            FIXTURE["lights_only"] = not argv and os.path.basename(path) in LIGHTS_ONLY
+            FIXTURE["lights_only"] = committed_fixture(path) and os.path.basename(path) in LIGHTS_ONLY
             images = import_one(path)
             work = os.path.join(scratch, str(n))
             as_pack(path, work, images, archive, ops)
