@@ -171,6 +171,7 @@
 		for j = 1 to hw.count where i == 0 and hw[j][5] == "Outline" and hw[j][4] == "CustButton" do i = j
 		local e = undefined
 		for j = i + 1 to hw.count where e == undefined and hw[j][4] == "Edit" do e = hw[j][1]  -- its spinner's field
+		if i == 0 or e == undefined do throw "stack_edits: the Outline spinner is not on the panel"
 		UIAccessor.SetWindowText e (d as string)
 		windows.sendMessage e 0x0102 13 0
 		s[2].ClearSelection 3
@@ -203,11 +204,22 @@
 		DialogMonitorOPS.RegisterNotification cloneAnswer id:#maxdropClone
 		DialogMonitorOPS.Enabled = true
 		local mm = (sdk o m)[2]
-		theHold.Begin()
-		mm.CloneSelSubComponents 0
-		moveSel mm v
-		mm.AcceptCloneSelSubComponents 0
-		theHold.Accept "Clone"
+		try
+		(
+			theHold.Begin()
+			mm.CloneSelSubComponents 0
+			moveSel mm v
+			mm.AcceptCloneSelSubComponents 0
+			theHold.Accept "Clone"
+		)
+		catch
+		(
+			-- the dialog monitor would otherwise answer every later dialog of this session
+			if theHold.Holding() do theHold.Cancel()
+			DialogMonitorOPS.Enabled = false
+			DialogMonitorOPS.unRegisterNotification id:#maxdropClone
+			throw()
+		)
 		DialogMonitorOPS.Enabled = false
 		DialogMonitorOPS.unRegisterNotification id:#maxdropClone
 		setFaceSelection o m #{}

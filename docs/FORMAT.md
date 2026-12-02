@@ -258,7 +258,8 @@ smoothing groups, material IDs) or, for a node that stays a shape, its evaluated
 and out vector), and under `probed` the same with the modifier above the edit modifier switched off (the same bytes
 on a second run). A proof in plain Python on `maxdrop/reader` (not kept) gave 3ds Max's result from the base
 object and the data below on every node but the extruded polygon: knots within 5.7e-6 file units, Edit Mesh and
-Edit Poly vertices equal (0.0), faces, smoothing groups and material IDs equal in order. Each modifier keeps its
+Edit Poly vertices equal (0.0), and on the Edit Mesh nodes the faces, smoothing groups and material IDs equal in
+order. Each modifier keeps its
 per-node data in its context's `0x2512` (every context of the fixture has an identity `0x2510`, so the space of
 the offsets below is object space here; under another context matrix it is open). The three are superclass
 `0x810`: Edit Spline `(0x60, 0)` and Edit Mesh `(0x50, 0)` without references, Edit Poly `(0x79AA6E1D, 0x71A075B7)`
@@ -269,17 +270,19 @@ with `[ParamBlock2, Position/Rotation/Scale, Master Point Controller]`.
 | Chunk in `0x1000` | Content |
 |---|---|
 | `0x1020` | `u32`: 0 untouched (FixtureESplPlain), 4 edited (not decoded further) |
-| `0x1030` | a `u32` `0x1000` (1 in every context: one spline in), then a container `0x1010` holding a `0x1010`: `u32` n, the Bezier vertices of the input spline (three per knot: in vector, knot, out vector), then n records of 24 bytes: `i32` output spline, `i32` output vertex, 3 x `f32` offset, a `u32` (0 in the fixture) |
+| `0x1030` | a `u32` `0x1000` (1 in every context: one spline in), then a container `0x1010` holding a `0x1010`: `u32` n, the number of Bezier vertices of the input spline (three per knot: in vector, knot, out vector), then n records of 24 bytes: `i32` output spline, `i32` output vertex, 3 x `f32` offset, a `u32` (0 in the fixture) |
 | `0x1040` | the shape as of the last edit, as an Editable Spline keeps it ([Shapes](#shapes): one `0x1010` per spline with `0x2900`, `0x2904`, `0x290A`, `0x290D`; the selections `0x1020` to `0x1040`; `0x1050` to `0x1090`, `0x1100`, `0x2000`) |
 
-What 3ds Max 2020 makes: while every record names an output vertex, it moves the input's Bezier vertex k (a knot's
-in vector, the knot, its out vector) to output spline and vertex of record k plus its offset, so it follows a
+What 3ds Max 2020 makes: while every record names an output vertex, it adds each record's offset to the input's
+Bezier vertex (a knot's in vector, the knot, its out vector) at the record's output spline and vertex; in the
+fixture record k always names vertex k of spline 0, so a record that maps elsewhere is not shown. It follows a
 change below it: FixtureESplKnotWide's knot was moved by `[3, 4, 0]`, then its Rectangle widened from 30 to 40; 3ds
 Max moves the widened Rectangle's knot (`[-17, 14, 0]`), the stored shape still holds `[-12, 14, 0]`, 5 units off.
 After a topology edit the records are `-1, -1` and 3ds Max shows the stored shape whatever the input:
 FixtureESplAdded (its spline outlined by 3, a second spline added) widened to 40 afterwards keeps the two
 splines of width 30 and 24. FixtureESplExtrude: the same knot move under an Extrude; its `probed` knots are the
-moved Rectangle's. In two local scenes (not the corpus) 3 of 15 Edit Spline contexts have every record mapped, 12
+moved Rectangle's. In two local scenes outside the corpus (not scenes A and B; the same two scenes throughout
+this section) 3 of 15 Edit Spline contexts have every record mapped, 12
 records of `-1`.
 
 **Edit Mesh**: `0x2512` holds `0x2740` (`u32`: 0 untouched, 4 or 5 edited; not decoded) and `0x4000`, its edit as
@@ -288,7 +291,7 @@ a list of changes to the incoming mesh:
 | Chunk in `0x4000` | Content | Shown by |
 |---|---|---|
 | `0x0100`, `0x0110` | `u32` vertex and face count of the incoming mesh; both 0 when nothing was ever edited (the input passes unchanged) | every node; 0 on FixtureEMeshPlain |
-| `0x0130` | vertices made by a clone: count, then per vertex `u32` source vertex and 3 x `f32` offset; appended, each at its source plus the offset | FixtureEMeshCreate (face 1 cloned to an element, moved `[0, 0, -5]`): 3 |
+| `0x0130` | vertices made by a clone: count, then per vertex `u32` source vertex and 3 x `f32` offset; appended, each at its source plus the offset | FixtureEMeshCreate (face 0 cloned to an element, moved `[0, 0, -5]`): 3 |
 | `0x0140` | vertex moves: count, then `u32` vertex and 3 x `f32` offset | FixtureEMeshVerts, FixtureEMeshUVW: vertices 0 and 25 by `[2, 3, 4]` |
 | `0x0208` | faces made: count, then per face a `u32` (0), 3 x `u32` vertex, `u32` smoothing groups, `u32` flags (high 16 bits: the zero-based material ID; low bits `0x3`); appended | FixtureEMeshCreate: `[26, 27, 28]`, group 2, ID 2 |
 | `0x0220` | face attribute changes: count, then `u32` face, `u32` what changes (`0x10` the material ID), `u32` value (the zero-based ID shifted left by 5) | FixtureEMeshMatSG: faces 4 and 5, `0x10`, 192 (ID 7) |
@@ -299,7 +302,8 @@ a list of changes to the incoming mesh:
 
 Applied in this order, the result equals 3ds Max's on every Edit Mesh node: the clones appended, the moves added,
 the made faces appended, the attribute and smoothing changes by face index, then the deleted faces removed (the
-order of the faces left is 3ds Max's). Seen only in two local scenes (1661 Edit Mesh contexts): `0x0170`, a
+order of the faces left is 3ds Max's); every node has one kind of change but
+FixtureEMeshCreate (a clone and its face), so the order between kinds is not shown. Seen only in two local scenes (1661 Edit Mesh contexts): `0x0170`, a
 `0x2700` BitArray of the incoming vertex count (111 contexts, deleted vertices by its place beside `0x0270`; not
 applied by a proof), and `0x0400`, `0x0410`, `0x0420`, each a `0x2700` BitArray (`0x0400` of the vertex count,
 `0x0420` of the face count: the selections, probably; no fixture has them, its script clears the selections);
@@ -3561,8 +3565,7 @@ Not shown by any fixture yet, so not stated above:
   Section, NURBS curves...), which stay placeholders.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
   classes than Edit Spline, Edit Mesh and Edit Poly; how the gizmo controller combines with the context matrix
-  (shown for FFD 2x2x2 only, [Smooth and FFD
-  2x2x2](#smooth-and-ffd-2x2x2)); a modifier without `0x39BF` (4 of 74 modifier objects in scene
+  (shown for FFD 2x2x2 only, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)); a modifier without `0x39BF` (4 of 74 modifier objects in scene
   A, 3 of 46 in scene B: read with every switch on and the class name).
 - Of Smooth and FFD 2x2x2 ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)): how prevent indirect smoothing assigns
   the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
@@ -3571,12 +3574,13 @@ Not shown by any fixture yet, so not stated above:
   point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
   `0x2700`; an FFD whose context box was not stored; the box and cylinder FFDs and FFD 3x3x3 and 4x4x4.
 - Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
-  the space of their offsets under a context matrix other than the identity; Edit Spline's `0x1020` values, the
-  last `u32` of its records, several input splines and how a partly mapped edit (some records `-1`) evaluates;
-  Edit Mesh's `0x2740`, `0x0300` to `0x0328`, `0x0170` (not applied), `0x0400` to `0x0420`, a vertex delete, a
-  face made in Create mode, the order of deletes against made faces when both occur, and the map channel
-  records; Edit Poly's operations other than 53 (41 is shown, not replayed), its parameters 14, 71, 36, 120,
-  `0x0440`, `0x0450` and `0x0224`, `0x0228`, `0x0240`; several transforms in one record.
+  the space of their offsets under a context matrix other than the identity; Edit Spline's `0x1020` values, the last
+  `u32` of its records, a record whose output is not its own vertex, several input splines and how a partly mapped
+  edit (some records `-1`) evaluates; Edit Mesh's `0x2740`, `0x0300` to `0x0328`, `0x0170` (not applied), `0x0400` to
+  `0x0420`, a vertex delete, a face made in Create mode, the order between kinds of change in one edit (deletes
+  against made faces, moves of cloned vertices, attribute changes of made faces), and the map channel records; Edit
+  Poly's operations other than 53 (41 is shown, not replayed), its parameters 14, 71, 36, 120, `0x0440`, `0x0450` and
+  `0x0224`, `0x0228`, `0x0240`; several transforms in one record.
 - The meaning of bit `0x800` and the other flag bits in `0x0960`.
 - Of a node's `0x0A28`: the display mask (its first `u32`) and the bits of the render mask other than `0x8000`,
   `0x400` and `0x200`.
