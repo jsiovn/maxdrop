@@ -62,7 +62,7 @@ import math
 import struct
 
 from ..reader import chunks, classids, pblock
-from ..reader import scene as scene_reader
+from ..reader import scene as reader_scene
 from ..reader.errors import MaxFileError
 from .params import finite
 
@@ -127,8 +127,7 @@ NO_FSTOP = "its f-number %r is out of range: Blender's is used for depth of fiel
 TILT = "its tilt correction (%g, %g) is not imported: Blender has no keystone correction"
 DISTORTION = "its lens distortion is not imported"
 NO_EXPOSURE = "its exposure (f-number %g, shutter speed 1/%g s, ISO %g) cannot be computed: it is not imported"
-NO_EXPOSURE_TIME = "its exposure (f-number %g, %s camera at %g fps, shutter angle %g, latency %g s, ISO %g) " \
-    "cannot be computed: it is not imported"
+NO_EXPOSURE_TIME = "its exposure (f-number %g, %s camera at %g fps, %s, ISO %g) cannot be computed: it is not imported"
 EXPOSURE_MODE = "its exposure mode %r is not known: its exposure is not imported"
 CAMERA_TYPE = "its camera type %r is not known: its exposure is not imported"
 EXPOSURE_CLAMPED = "its exposure (%g stops) is out of Blender's range: %g is used"
@@ -244,7 +243,7 @@ def read_params(scene, i):
         values[name] = v
     if family == VRAY:
         values["breathing"] = 1.0
-        values["frame_rate"] = scene_reader.TICKS_PER_SECOND / scene.ticks_per_frame
+        values["frame_rate"] = reader_scene.TICKS_PER_SECOND / scene.ticks_per_frame
         pid, default = _WHITE_BALANCE
         raw = block.get(pid)
         if isinstance(raw, (tuple, list)) and len(raw) == 3 and all(finite(c) for c in raw):
@@ -334,8 +333,9 @@ def exposure_stops(values, mm=1.0, target=None, issues=None):
         elif kind in _CAMERA_TYPES:
             log_t = _log_time(values)
             if log_t is None or not all(finite(x) and x > 0 for x in (n, iso)):
-                issues.append(NO_EXPOSURE_TIME % (n, _CAMERA_TYPES[kind], values["frame_rate"],
-                                                  values["shutter_angle"], values["latency"], iso))
+                time = "shutter angle %g" % values["shutter_angle"] if kind == CINEMATIC else \
+                    "latency %g s" % values["latency"]
+                issues.append(NO_EXPOSURE_TIME % (n, _CAMERA_TYPES[kind], values["frame_rate"], time, iso))
                 return None
         else:
             issues.append(CAMERA_TYPE % (kind,))

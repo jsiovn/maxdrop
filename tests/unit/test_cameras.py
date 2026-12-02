@@ -321,8 +321,8 @@ class Exposure(unittest.TestCase):
             issues = []
             v = vray(**bad)
             self.assertIsNone(stops(v, issues=issues), bad)
-            self.assertEqual(issues, [C.NO_EXPOSURE_TIME % (v["f_number"], kind, v["frame_rate"], v["shutter_angle"],
-                                                            v["latency"], v["iso"])], bad)
+            time = "shutter angle %g" % v["shutter_angle"] if kind == "cinematic" else "latency %g s" % v["latency"]
+            self.assertEqual(issues, [C.NO_EXPOSURE_TIME % (v["f_number"], kind, v["frame_rate"], time, v["iso"])], bad)
         # the still camera's shutter speed does not count for the others, and theirs not for it
         self.assertIsNotNone(stops(vray(camera_type=1, shutter=0.0)))
         self.assertIsNotNone(stops(vray(shutter_angle=0.0, latency=-1.0)))

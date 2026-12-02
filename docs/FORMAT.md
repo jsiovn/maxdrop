@@ -1954,8 +1954,8 @@ speed (float, the denominator in 1/s: 200 = 1/200 s), 16 ISO (float, 100), 56 ex
 (int: MAXScript `type`, 0 still, 1 cinematic, 2 video; default 0), 14 shutter angle (float, degrees, 180), 15 latency
 (float, seconds, 0) (maxdrop-em3.168: saves that change only one of the three, read back through `maxdrop/reader`;
 two saves of the same scene identical). Also in the block, not read: 17 shutter offset (maxdiff; it changes no
-exposure), 36 legacy ISO, 38 system lighting units. V-Ray keeps
-the exposure value and the three settings in step: setting the f-number, the shutter speed or the ISO stores EV =
+exposure of a cinematic camera), 36 legacy ISO, 38 system lighting units. V-Ray keeps the exposure value and the three
+settings in step: setting the f-number, the shutter speed or the ISO stores EV =
 log2(N² · shutter · 100 / ISO) again (maxdiff: param 56 changes with each), setting the exposure value stores a new
 ISO, and in mode 2 a new f-number or shutter speed keeps the exposure value and stores a new ISO. A new camera stores
 EV 13, not the 13.6439 of its defaults, until one of them is set. Mode 1 renders from the f-number, shutter speed and
@@ -2065,8 +2065,8 @@ Left out of the factor:
   within 0.05 %); with exposure off it does nothing.
 
 Not measured: legacy ISO (36) at an ISO other than 100 (at 100 it changes nothing), system lighting units (38) other
-than in this setup (off changes nothing), shutter offset of a still or video camera, optical vignetting, the bitmap aperture's affect exposure,
-distortion, a lens file. A 1 W VRayLight sphere 1 m above the floor of a millimeter scene renders 0 exposed at the
+than in this setup (off changes nothing), shutter offset of a still or video camera, optical vignetting, the bitmap
+aperture's affect exposure, distortion, a lens file. A 1 W VRayLight sphere 1 m above the floor of a millimeter scene renders 0 exposed at the
 defaults (0.0361 off; 0.00112 exposed in meters): consistent with V-Ray's light cut-off threshold (0.001 by default)
 applied to the exposed contribution, not checked.
 
