@@ -25,6 +25,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "falloff_curve": ["UVMap"],
     "extrude": [],  # per mesh: EXTRUDE_UV_LAYERS
     "gamma_swatches": ["UVMap"],
+    "gradients": ["UVMap"],
+    "gradients_gamma": ["UVMap"],
     "hierarchy": [],
     "instances": ["UVMap"],
     "layers_flags": [],

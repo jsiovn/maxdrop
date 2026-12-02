@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of maxdrop/reader/gamma.py, the Gamma/LUT setting of a .max: no Blender. Every committed fixture (saved
-with the gamma off, but gamma_swatches: on), and synthetic 0x6010 payloads and scenes for what no fixture has.
+with the gamma off, but gamma_swatches and gradients_gamma: on), and synthetic 0x6010 payloads and scenes for what
+no fixture has.
 
     python -I -m unittest discover tests
 """
@@ -18,7 +19,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
-GAMMA_ON = {"gamma_swatches"}  # the fixtures saved with the gamma on; every other one has it off
+GAMMA_ON = {"gamma_swatches", "gradients_gamma"}  # the fixtures saved with the gamma on; every other one has it off
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
