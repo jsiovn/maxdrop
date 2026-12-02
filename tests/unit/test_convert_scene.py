@@ -99,6 +99,7 @@ UV_LAYERS = {
     "layered": ["UVMap"],
     # per mesh: FixtureNoiseTurbulenceBox has a UVW Map on channel 2 collapsed into it
     "procedurals": collections.defaultdict(lambda: ["UVMap"], {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]}),
+    "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -229,7 +230,12 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # FixtureExpTint's vignetting and white balance (preset 5); the exposures and the depth of field are
           # imported
           "exposure": ["camera: its vignetting (amount 0.5) is not imported",
-                       "camera: its white balance (1, 0.890094, 0.755618) is not imported"]}
+                       "camera: its white balance (1, 0.890094, 0.755618) is not imported"],
+          # stack_deform: what sits above its Smooth and FFD modifiers (not evaluated yet)
+          "stack_deform": ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
+          + ["modifiers: TurboSmooth above Smooth is not converted"] * 3
+          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 2
+          + ["uvw map: a UVW Map above Smooth is not evaluated"] * 3}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -247,6 +253,8 @@ EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmi
 # meshes under a converted smoother with Smooth Result: no sharp edge (modifier_pivot's reference, stack_basic's box)
 SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne": 0, "FixtureMeshSmooth": 0,
                         "FixtureOrder": 0, "FixtureTurboSymHalf": 0}
+# stack_deform: boxes of 4 x 4 x 4 segments, a group per side: every edge of the box, 12 x 4
+SHARP_EDGES_SEGMENTED_BOX = 48
 
 
 def _run_py_table(name):
@@ -453,7 +461,8 @@ class Fixtures(unittest.TestCase):
         for name, desc, _o in self.cases:
             want = {"editable_mesh": SHARP_EDGES_EDITABLE_MESH,
                     "modifier_pivot": SHARP_EDGES_TALL_BOX, "uvwmap": 28,
-                    "stack_shell": SHARP_EDGES_OPEN_BOX, "vray_mesh_light": 0}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_shell": SHARP_EDGES_OPEN_BOX, "vray_mesh_light": 0,
+                    "stack_deform": SHARP_EDGES_SEGMENTED_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
