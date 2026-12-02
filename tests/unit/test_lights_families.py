@@ -412,7 +412,8 @@ class WebLookup(unittest.TestCase):
         for rotation in list(VRAYIES_ROWS) + [(-170.0, 400.0, 12.5)]:
             lookup = L.ies_lookup(rotation)
             for d in self.sample():
-                self.assertSameDirection(blender_angles(_apply(lookup, d)), max_angles(d, rotation, True), (rotation, d))
+                self.assertSameDirection(blender_angles(_apply(lookup, d)), max_angles(d, rotation, vrayies=True),
+                                         (rotation, d))
 
     def test_vrayies_own_rotation(self):
         """rotation_X, _Y, _Z: block 0's floats 17, 18, 19 in degrees (docs/FORMAT.md, "Standard and photometric

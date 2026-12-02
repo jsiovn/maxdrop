@@ -27,8 +27,9 @@ from .ids import (
 class Profile(collections.namedtuple("Profile", "file photometry rotation lookup")):
     """The IES file a light shines with: file the base name of the file found; photometry its convert.ies.Photometry
     (one per file, shared); rotation a photometric web's X, Y, Z rotation, or a VRayIES's own rotation_X, _Y, _Z, in
-    degrees as stored; lookup the matrix (3 rows) that turns a direction of the light's local frame into the vector Blender's
-    IES Texture reads the file with (web_lookup, ies_lookup). text, peak, nadir, flux and up are the photometry's."""
+    degrees as stored; lookup the matrix (3 rows) that turns a direction of the light's local frame into the vector
+    Blender's IES Texture reads the file with (web_lookup, ies_lookup). text, peak, nadir, flux and up are the
+    photometry's."""
     __slots__ = ()
 
     text = property(lambda self: self.photometry.text)
@@ -73,7 +74,7 @@ IES_LOOKUP = ((0.0, -1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
 
 
 def ies_lookup(rotation):
-    """The lookup of a VRayIES of this own rotation_X, _Y, _Z in degrees (measured: docs/FORMAT.md, "Photometric web,
+    """The lookup of a VRayIES of this own rotation_X, _Y, _Z in degrees (measured: docs/FORMAT.md, "VRayIES rotation,
     measured"): V-Ray reads the file at theta = acos(-u_z), phi = atan2(u_y, u_x) with u = R_z(-c) R_y(-b) R_x(a) d,
     the turns of a web's rotation; Blender's node at v = (-u_y, -u_x, u_z), IES_LOOKUP u."""
     a, b, c = rotation
@@ -82,9 +83,10 @@ def ies_lookup(rotation):
 
 def _profile(v, rotation=None):
     """The Profile of a light's values (read_params: "photometry" and "ies_name" of the file found), a web's when
-    rotation is given, a VRayIES's (of its own rotation_x, _y, _z) when not; None without a file, and None for a file whose ballast-lamp factor is
-    not above 0 (Cycles multiplies the candelas by it, V-Ray does not: the light would be dark or negative), nor for
-    a web's file whose ballast factor is not (the same: V-Ray's web light leaves it out, measured)."""
+    rotation is given, a VRayIES's (of its own rotation_x, _y, _z) when not; None without a file, and None for a file
+    whose ballast-lamp factor is not above 0 (Cycles multiplies the candelas by it, V-Ray does not: the light would be
+    dark or negative), nor for a web's file whose ballast factor is not (the same: V-Ray's web light leaves it out,
+    measured)."""
     photometry = v.get("photometry")
     if photometry is None or not photometry.ballast_lamp > 0:
         return None

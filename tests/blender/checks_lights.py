@@ -643,8 +643,8 @@ def check_ies_light():
     that gain; its Vector the profile's lookup (IES_LOOKUP; a VRayIES of own rotation (30, 45, 60) its ies_lookup, a
     web of rotation (10, 20, 30) its web_lookup) times Texture Coordinate > Normal, a dot product per row into a
     Combine XYZ; two lights of one file share its Text, another file has its own (the web and the turned VRayIES share
-    down.ies); each has EEVEE's custom distance of PROFILE_REACH; a light
-    without a profile is the wide spot without an IES node (4.x: no nodes) nor a custom distance."""
+    down.ies); each has EEVEE's custom distance of PROFILE_REACH; a light without a profile is the wide spot without
+    an IES node (4.x: no nodes) nor a custom distance."""
     from maxdrop import compat, options
     from maxdrop.build import lights as build_lights
     from maxdrop.convert import colors, ies
