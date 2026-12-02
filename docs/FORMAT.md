@@ -188,6 +188,62 @@ binding keeps an empty `0x0100` name: MaxDrop names it by the class directory (M
 Binding" (the oracle's `name`), and the oracle's context of it is `null` (`getModContextTM` answers `undefined` for
 a world-space modifier). Its references: `[-1, -1, a Map Scaler object]`. Neither corpus scene has one.
 
+### Smooth and FFD 2x2x2
+
+stack_deform (`tools/fixtures/stack_deform.ms`): Editable Poly boxes of 4 x 4 x 4 segments, each case once under a
+UVW Map and once under a TurboSmooth. The oracle holds no vertex positions of a modified mesh, so the script writes
+`tests/fixtures/stack_deform.eval.jsonl`: per node, in object space, 3ds Max's evaluated mesh (`snapshotAsMesh`:
+vertices, triangles, their smoothing groups) whole, and under `probed` the same with the modifier above the Smooth or
+FFD switched off (on again before the save; the same bytes on a second run). A proof in plain Python on
+`maxdrop/reader` (not kept) gave 3ds Max's result from the base mesh and the data below: every vertex within 1.2e-5
+file units, every hard edge and region. Neither modifier keeps anything in its context: `0x2510`, `0x2511`, `0x2513`
+(`00 01 04 00`) as every modifier; the empty `0x2512` is the TurboSmooths'.
+
+**Smooth** `(0x000F8613, 0)`, superclass `0x810`: references `[ParamBlock2]`, block 0: 0 auto smooth (bool), 1
+threshold (an angle, radians: 30 degrees is 0.5236), 2 smoothing bits (int: the groups, bit k = group k + 1), 3
+prevent indirect smoothing (bool). Its own chunk `0x1000` holds a `u32` 4 (not decoded). It moves no vertex and sets
+the smoothing groups of every face, per polygon (a quad's two triangles share them):
+
+- Auto smooth: the faces joined through edges whose polygon normals meet at no more than the threshold form a
+  region; every edge inside a region is smooth, every edge between two regions hard. The Smooth boxes have a raised
+  top (`z += 0.62 max(x, 0) + 0.55 max(y, 0)`, every quad planar): around its centre the facets meet at 31.8 degrees
+  along `x = 0, y < 0` and at 28.5, 28.8 and 25.0 degrees along the other three edges, so the 31.8-degree edges lie
+  inside one region and stay smooth (FixtureSmoothAutoUVW: 48 hard edges, the box's, 6 regions; the oracle and the
+  sidecar agree).
+- Prevent indirect smoothing: the two 31.8-degree edges are hard too (FixtureSmoothIndirectUVW: 50 hard edges, 6
+  regions): here every edge over the threshold is hard. How 3ds Max assigns the groups in general is open (below).
+- Auto smooth off: every face gets the bits; FixtureSmoothBits (bits 5, groups 1 and 3): one region, no hard edge.
+- Under a TurboSmooth that separates by smoothing groups the oracle counts 96 and 100 hard edges (auto, prevent
+  indirect), 6 regions, and 0 hard edges and 1 region over the explicit bits; the sidecar's `probed` groups are
+  the Smooth's as above.
+
+**FFD 2x2x2** `(0x21325596, 0x2CD10BD0)`, superclass `0x810`: references `[the lattice transform (a
+Position/Rotation/Scale), ParamBlock2, Master Point Controller]`; the first `u32` of its `0x2035` is 67, the Master
+Point Controller's 64. Animating the points (MAXScript's `animateAll`, not in the fixture) puts a Bezier Point3
+controller per point in slots 3 to 10; the fixture's points are moved as the modifier panel moves them, without
+controllers. Block 0: 0 display lattice, 1 display source volume, 2 deform (0 only in volume, the default; 1 all
+vertices), 3 and 4 the conform options inside and outside points, 5 their offset (0.05). Its own chunks:
+
+| Chunk | Content |
+|---|---|
+| `0x2000` | `u32` 1 |
+| `0x0100` | container: `0x2700`, a `u32` 8 (the point count) and one byte, 0 in the fixture (no point selected when saved) |
+| `0x0200` | 8 x 3 `f32`: the control points in lattice coordinates (0 .. 1 at rest), point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1) in x, y, z |
+| `0x0400` | 8 x 3 `f32`, all 0 (not decoded) |
+| `0x0300` | `u32`, 0 (not decoded) |
+
+What 3ds Max 2020 makes (FixtureFFDPoints, FixtureFFDLattice, FixtureFFDSharedA and B): with C the context matrix
+(`0x2510`), L the lattice transform's matrix and min, max the context box (`0x2511`; here the box of the object
+below), a vertex p goes to q = p * C * inverse(L), s = (q - min) / (max - min) per
+axis, s' = the sum over the points of their trilinear weights at s times the point, and back to
+(min + s' (max - min)) * L * inverse(C). FixtureFFDLattice's lattice is turned 30 degrees about Z and moved, so 69 of
+its 98 vertices lie outside it; FixtureFFDSharedA and B share one FFD and differ by their contexts (translations
+`[-15, -5, -12.5]` and `[15, 5, -7.5]`, one box `[-25, -15, -12.5] .. [25, 15, 12.5]`). Deform only in volume: a
+vertex whose s lies outside 0 .. 1 by more than a tolerance on any axis stays where it is, the others follow the
+weights, extrapolated: FixtureFFDSharedA's five vertices 0.0006 outside move, the vertices 0.028 and more outside
+stay (a probe, not in a fixture: 0.00099 outside moves, 0.00101 does not, so the tolerance is 0.001). All vertices
+(probed, not in a fixture): every vertex follows the trilinear weights, extrapolated.
+
 ## Layers
 
 A layer is an object of class Base Layer `(0x7E9858FE, 0x1DBA1DF0)`, superclass `0x10F0`; a node's slot 6 points
@@ -3416,8 +3472,15 @@ Not shown by any fixture yet, so not stated above:
   BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes (Star, Text, Helix, Donut,
   Section, NURBS curves...), which stay placeholders.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2512` and `0x2513`; how the
-  gizmo controller combines with the context matrix; a modifier without `0x39BF` (4 of 74 modifier objects in scene
+  gizmo controller combines with the context matrix (shown for FFD 2x2x2 only, [Smooth and FFD
+  2x2x2](#smooth-and-ffd-2x2x2)); a modifier without `0x39BF` (4 of 74 modifier objects in scene
   A, 3 of 46 in scene B: read with every switch on and the class name).
+- Of Smooth and FFD 2x2x2 ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)): how prevent indirect smoothing assigns
+  the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
+  quads around a raised vertex folded found 2 of the 4 edges over the threshold hard); the normal of a non-planar
+  polygon for the threshold; an angle equal to the threshold; a Smooth over a face selection from below; FFD
+  point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
+  `0x2700`; an FFD whose context box was not stored; the box and cylinder FFDs and FFD 3x3x3 and 4x4x4.
 - The meaning of bit `0x800` and the other flag bits in `0x0960`.
 - Of a node's `0x0A28`: the display mask (its first `u32`) and the bits of the render mask other than `0x8000`,
   `0x400` and `0x200`.
