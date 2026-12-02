@@ -60,9 +60,9 @@ type" / "still camera": change both pages if any (none there).
 
 ### Task 3: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff db8cc55..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code, unrelated edits. 
-- [ ] **Step 3:** Tick these boxes and commit (`refactor: clean up maxdrop-em3.168 diff`), or note clean.
+- [x] **Step 1:** Re-read `git diff db8cc55..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code, unrelated edits. Fixed: a message string joined on one line, a docstring paragraph rewrapped, a test docstring that named the offset. 
+- [x] **Step 3:** Tick these boxes and commit (`refactor: clean up maxdrop-em3.168 diff`), or note clean.
 
 ## Verification
 

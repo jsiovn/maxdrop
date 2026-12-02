@@ -44,8 +44,7 @@ distance), fstop the f-number. Exposure (VRayPhysicalCamera; docs/FORMAT.md, "Ex
 5.2): exposure_stops, log2 of (12.5 / pi) ISO t / N^2 (mode 1, t the camera type's exposure time: 1 / shutter speed,
 shutter angle / 360 / frame rate, or 1 / frame rate + latency, the scene's frame rate 4800 / ticks per frame) or
 (1250 / pi) 2^-EV (mode 2, whatever the type), plus 2 log2(f / v) of the thin lens focused at d; mode 0 (off) gives
-None. A Physical camera's exposure belongs to
-the scene's exposure control, which is not read: None and no issue.
+None. A Physical camera's exposure belongs to the scene's exposure control, which is not read: None and no issue.
 
 Render settings: the RenderEnvironment object's chunk 0x0110 / 0x2000: width, height, pixel aspect and, when the
 render view is locked, its viewport index. Saved views: the Config stream's current layout, each viewport's view type
@@ -128,7 +127,7 @@ NO_FSTOP = "its f-number %r is out of range: Blender's is used for depth of fiel
 TILT = "its tilt correction (%g, %g) is not imported: Blender has no keystone correction"
 DISTORTION = "its lens distortion is not imported"
 NO_EXPOSURE = "its exposure (f-number %g, shutter speed 1/%g s, ISO %g) cannot be computed: it is not imported"
-NO_EXPOSURE_TIME = "its exposure (f-number %g, %s camera at %g fps, shutter angle %g, latency %g s, ISO %g) cannot "     "be computed: it is not imported"
+NO_EXPOSURE_TIME = "its exposure (f-number %g, %s camera at %g fps, shutter angle %g, latency %g s, ISO %g) " \n    "cannot be computed: it is not imported"
 EXPOSURE_MODE = "its exposure mode %r is not known: its exposure is not imported"
 CAMERA_TYPE = "its camera type %r is not known: its exposure is not imported"
 EXPOSURE_CLAMPED = "its exposure (%g stops) is out of Blender's range: %g is used"

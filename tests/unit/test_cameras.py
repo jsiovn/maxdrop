@@ -292,7 +292,7 @@ class Exposure(unittest.TestCase):
 
     def test_the_camera_type(self):
         """The self-lit plane, focal 40 focused at its target 1000 mm away, 8 / 200 / 100 (maxdrop-em3.168): t is the
-        type's exposure time; a cinematic or video camera ignores the shutter speed and its offset."""
+        type's exposure time; a cinematic or video camera ignores the shutter speed."""
         def at(**changes):
             return stops(vray(targeted=1, **changes), target=1000.0)
         self.assertAlmostEqual(at(), math.log2(0.0286479), delta=0.001)
