@@ -332,7 +332,8 @@ def _sphere(theta, phi):
 
 def max_angles(d, rotation, vrayies=False):
     """(theta, phi) a web light of 3ds Max of this rotation (a VRayIES of this own rotation) reads its file at for the
-    direction d of its local frame (docs/FORMAT.md, "Photometric web, measured": the same turns, mirrored azimuths)."""
+    direction d of its local frame (docs/FORMAT.md, "Photometric web, measured" and "VRayIES rotation, measured": the
+    same turns, mirrored azimuths)."""
     a, b, c = rotation
     u = _apply(_turn(2, -c), _apply(_turn(1, -b), _apply(_turn(0, a), d)))
     phi = math.atan2(u[1], u[0]) if vrayies else math.atan2(-u[1], u[0])
@@ -371,7 +372,9 @@ VRAYIES_ROWS = {
     (-30, 0, 0): (0.1579, 0.1685, 0.0259, 0.1839, 0.0486), (0, 30, 0): (0.3716, 0.1993, 0.2053, 0.4442, 0.1685),
     (0, -30, 0): (0.0581, 0.1670, 0.0052, 0.0872, 0.0259), (0, 0, 90): (0.2666, 0.1228, 0.3050, 0.2649, 0.0517),
     (30, 0, 60): (0.5203, 0.2131, 0.4060, 0.3546, 0.2141), (0, 30, 60): (0.2312, 0.1053, 0.1904, 0.2130, 0.0600),
-    (30, 45, 60): (0.2257, 0.0557, 0.2703, 0.1552, 0.1423)}
+    (30, 45, 60): (0.2257, 0.0557, 0.2703, 0.1552, 0.1423), (0, 0, 60): (0.2665, 0.1708, 0.1701, 0.3578, 0.0522),
+    (45, 45, 0): (0.5650, 0.1137, 0.3906, 0.1751, 0.3637), (90, 0, 0): (0.0019, 0.0017, 0.0003, 0.0, 0.2480),
+    (0, 90, 0): (0.0011, 0.0, 0.1647, 0.0011, 0.0003)}
 VRAYIES_ALLOWANCE = {(30, 45, 60): 0.03}
 
 

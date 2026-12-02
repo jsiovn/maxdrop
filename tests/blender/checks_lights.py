@@ -707,7 +707,7 @@ def check_ies_light():
         texts_of = [_ies_nodes(light)[0].ies for light in made[:3]]
         check("ies light: two lights of one file share its Text, another file has its own",
               texts_of[0] == texts_of[1] != texts_of[2] and len(texts) == 2 and
-              _ies_nodes(made[4])[0].ies == texts_of[0] and
+              _ies_nodes(made[4])[0].ies == texts_of[0] and _ies_nodes(made[5])[0].ies == texts_of[0] and
               texts_of[0].name == "down.ies" and "\r\n" in texts_of[0].as_string() and
               "Max Drop" in texts_of[2].as_string(), str([t.name for t in texts_of]))
         light = made[3]
