@@ -21,6 +21,10 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
+# the issues a stack is read with: stack_edits' Edit Poly keeps a matrix3 parameter the block reader does not
+# size yet (maxdrop-8gz.3)
+STACK_ISSUES = dict.fromkeys(("FixtureEPolyPlain", "FixtureEPolyVerts", "FixtureEPolyExtrude", "FixtureEPolyTurbo"),
+                             ["block at slot 0: parameter 13: type 20: element size unknown"])
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -78,7 +82,7 @@ class TestFixtures(unittest.TestCase):
                 for n in oracle["nodes"]:
                     st, plain = stacks[n["name"]]
                     label = n["name"]
-                    self.assertEqual(st.issues, (), label)
+                    self.assertEqual([r for _i, r in st.issues], STACK_ISSUES.get(label, []), label)
                     self.assertEqual(st.base, plain.base if plain is not None else None, label)
                     want = list(reversed(n["modifiers"]))
                     self.assertEqual([m.class_id for m in st.modifiers], [_cid(m["class_id"]) for m in want], label)
