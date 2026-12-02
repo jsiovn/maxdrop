@@ -191,21 +191,22 @@ a world-space modifier). Its references: `[-1, -1, a Map Scaler object]`. Neithe
 ### Smooth and FFD 2x2x2
 
 stack_deform (`tools/fixtures/stack_deform.ms`): Editable Poly boxes of 4 x 4 x 4 segments, each case once under a
-UVW Map and once under a TurboSmooth. The oracle holds no vertex positions of a modified mesh, so the script writes
+UVW Map and once under a TurboSmooth (the shared FFD under a UVW Map only). The oracle holds no vertex positions of a modified mesh, so the script writes
 `tests/fixtures/stack_deform.eval.jsonl`: per node, in object space, 3ds Max's evaluated mesh (`snapshotAsMesh`:
 vertices, triangles, their smoothing groups) whole, and under `probed` the same with the modifier above the Smooth or
 FFD switched off (on again before the save; the same bytes on a second run). A proof in plain Python on
 `maxdrop/reader` (not kept) gave 3ds Max's result from the base mesh and the data below: every vertex within 1.2e-5
-file units, every hard edge and region. Neither modifier keeps anything in its context: `0x2510`, `0x2511`, `0x2513`
-(`00 01 04 00`) as every modifier; the empty `0x2512` is the TurboSmooths'.
+file units, every hard edge and region. Neither keeps data of its own in its context (no `0x2512`; the empty one is
+the TurboSmooths'): `0x2510`, `0x2511` and a `0x2513` of `00 01 04 00`, but `00 00 04 04` and `00 00 04 00` on the
+shared FFD's two contexts, as on stack_basic's shared Noise.
 
 **Smooth** `(0x000F8613, 0)`, superclass `0x810`: references `[ParamBlock2]`, block 0: 0 auto smooth (bool), 1
 threshold (an angle, radians: 30 degrees is 0.5236), 2 smoothing bits (int: the groups, bit k = group k + 1), 3
 prevent indirect smoothing (bool). Its own chunk `0x1000` holds a `u32` 4 (not decoded). It moves no vertex and sets
 the smoothing groups of every face, per polygon (a quad's two triangles share them):
 
-- Auto smooth: the faces joined through edges whose polygon normals meet at no more than the threshold form a
-  region; every edge inside a region is smooth, every edge between two regions hard. The Smooth boxes have a raised
+- Auto smooth: the faces joined through edges whose polygon normals meet at less than the threshold form a
+  region (an angle equal to it is open); every edge inside a region is smooth, every edge between two regions hard. The Smooth boxes have a raised
   top (`z += 0.62 max(x, 0) + 0.55 max(y, 0)`, every quad planar): around its centre the facets meet at 31.8 degrees
   along `x = 0, y < 0` and at 28.5, 28.8 and 25.0 degrees along the other three edges, so the 31.8-degree edges lie
   inside one region and stay smooth (FixtureSmoothAutoUVW: 48 hard edges, the box's, 6 regions; the oracle and the
@@ -222,10 +223,12 @@ Position/Rotation/Scale), ParamBlock2, Master Point Controller]`; the first `u32
 Point Controller's 64. Animating the points (MAXScript's `animateAll`, not in the fixture) puts a Bezier Point3
 controller per point in slots 3 to 10; the fixture's points are moved as the modifier panel moves them, without
 controllers. Block 0: 0 display lattice, 1 display source volume, 2 deform (0 only in volume, the default; 1 all
-vertices), 3 and 4 the conform options inside and outside points, 5 their offset (0.05). Its own chunks:
+vertices), 3 and 4 the conform options inside and outside points, 5 their offset (0.05); the fixture holds only
+the defaults (the ids and the other values from the .NET wrapper's dump). Its own chunks:
 
 | Chunk | Content |
 |---|---|
+| `0x2150` | container: `0x0100` (4 bytes), three `0x0110` (`0x0120` of 20 bytes, `0x0130` of 1, 4, 4 bytes) (not decoded) |
 | `0x2000` | `u32` 1 |
 | `0x0100` | container: `0x2700`, a `u32` 8 (the point count) and one byte, 0 in the fixture (no point selected when saved) |
 | `0x0200` | 8 x 3 `f32`: the control points in lattice coordinates (0 .. 1 at rest), point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1) in x, y, z |
@@ -233,15 +236,15 @@ vertices), 3 and 4 the conform options inside and outside points, 5 their offset
 | `0x0300` | `u32`, 0 (not decoded) |
 
 What 3ds Max 2020 makes (FixtureFFDPoints, FixtureFFDLattice, FixtureFFDSharedA and B): with C the context matrix
-(`0x2510`), L the lattice transform's matrix and min, max the context box (`0x2511`; here the box of the object
-below), a vertex p goes to q = p * C * inverse(L), s = (q - min) / (max - min) per
+(`0x2510`), L the lattice transform's matrix and min, max the context box (`0x2511`: the box of the object
+below on a node of its own, the box of both around their centre on the shared one), a vertex p goes to q = p * C * inverse(L), s = (q - min) / (max - min) per
 axis, s' = the sum over the points of their trilinear weights at s times the point, and back to
 (min + s' (max - min)) * L * inverse(C). FixtureFFDLattice's lattice is turned 30 degrees about Z and moved, so 69 of
 its 98 vertices lie outside it; FixtureFFDSharedA and B share one FFD and differ by their contexts (translations
 `[-15, -5, -12.5]` and `[15, 5, -7.5]`, one box `[-25, -15, -12.5] .. [25, 15, 12.5]`). Deform only in volume: a
 vertex whose s lies outside 0 .. 1 by more than a tolerance on any axis stays where it is, the others follow the
-weights, extrapolated: FixtureFFDSharedA's five vertices 0.0006 outside move, the vertices 0.028 and more outside
-stay (a probe, not in a fixture: 0.00099 outside moves, 0.00101 does not, so the tolerance is 0.001). All vertices
+weights, extrapolated: FixtureFFDSharedA's five vertices 0.0006 outside move, its vertices 0.035 and more outside
+stay (FixtureFFDLattice's 0.028 and more) (a probe, not in a fixture: 0.00099 outside moves, 0.00101 does not, so the tolerance is 0.001). All vertices
 (probed, not in a fixture): every vertex follows the trilinear weights, extrapolated.
 
 ## Layers

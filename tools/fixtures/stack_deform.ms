@@ -115,7 +115,7 @@
 		local e = polyBox ("FixtureFFDLattice" + t[1]) [160, y, 0] false
 		local fe = FFD_2x2x2()
 		addModifier e fe
-		fe.Lattice_Transform.rotation = eulerangles 0 0 30  -- the rotation before the position
+		fe.Lattice_Transform.rotation = eulerangles 0 0 30
 		fe.Lattice_Transform.position = [4, -3, 6]
 		movePoint e fe 5 [0, 3, 4]
 
