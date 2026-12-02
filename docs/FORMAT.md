@@ -1521,8 +1521,9 @@ ozone, 9 invisible, 12 sky model, 14 / 19 affect diffuse / its contribution, 15 
 17 filter color, 18 color mode (0 filter, 1 direct, 2 override); no shadow switch in V-Ray 5.2 (16
 `cast_atmospheric_shadows` only). A targeted VRaySun is a Look At node. **VRayIES** `(0x2EAF2F07, 0x7EC44F31)`, block 0:
 0 enabled, 1 IES file (an asset of type `Photometric`), 7 color temperature, 8 color, 9 color mode (1 temperature), 10
-power, 11 targeted, 14 / 30 affect diffuse / contribution, 15 / 31 affect specular / contribution, 32 intensity type (0
-lm, 1 cd), 34 override intensity. 10 is lumens in both units of the override (the panel converts a cd value with
+power, 11 targeted, 14 / 30 affect diffuse / contribution, 15 / 31 affect specular / contribution, 17 / 18 / 19
+`rotation_X` / `_Y` / `_Z` (floats in degrees, not angles in radians: "VRayIES rotation, measured"), 32 intensity type
+(0 lm, 1 cd), 34 override intensity. 10 is lumens in both units of the override (the panel converts a cd value with
 the IES file: an isotropic 100 cd file rated 500 lm stores 100 cd as 500; the photometric fixture, whose file does
 not exist, stored its 300 cd as 300); 33 (`intensity_value`) is stored stale (0). 4 cast shadows; 5 use light shape
 (0 no, 1 for shadows only, 2 for illumination and shadows), 21 override shape (off: the IES file's shape), 22 shape, 23 height, 24 width, 25 length, 26 diameter
@@ -1666,7 +1667,7 @@ and a file larger than 4 MiB, of more than 4096 angles per axis or 2^20 candelas
 number out of range or out of order, are not read (a line in the report).
 
 **IES profile** (maxdrop-o53.1.2, `convert/ies.py`, `LightDescription.profile`): every VRayIES (whatever its
-override and power) and every photometric web light (block 3: 0 the file, 1 to 3 its X, Y, Z rotation in degrees,
+override and power; its own rotation applied: "VRayIES rotation, measured") and every photometric web light (block 3: 0 the file, 1 to 3 its X, Y, Z rotation in degrees,
 applied: "Photometric web in Blender, measured") looks its file up as the texture rules
 find maps (never a UNC path or a link), each file read once per import. A file found and read gives the light a
 profile: the base name of the file found; the text up to the last candela (Latin-1, a character per byte; the bytes
@@ -1847,8 +1848,7 @@ of a column vector:
 - **Azimuth.** A web light reads the file at θ = acos(−u_z), φ = atan2(−u_y, u_x), u = d without a web rotation: φ 0
   toward local +X, 90 toward local −Y (clockwise seen from above). Proved by the web rows of the five-point table: +Y
   sees φ 270 and −Y φ 90, the mirror of the VRayIES. A VRayIES reads φ = atan2(u_y, u_x) (90 toward +Y); its own
-  `rotation_Z` of 90 turns the profile 90° about local +Z (0.04 %), its `rotation_X` of 30 turns it by R_x(−30) (the +Y
-  / −Y mirror of the web light's X −30; one case, 1.0 %); its `rotation_Y` is not measured.
+  rotation turns the profile as the web rotation does ("VRayIES rotation, measured").
 - **Rotation.** With the web rotation a, b, c: u = R_z(−c) · R_y(−b) · R_x(a) · d. The profile is turned by R_x(−a) ·
   R_y(b) · R_z(c) about the light's local axes: Z first, then Y, then X, X with the opposite sign. In the file's own
   frame (x local +X, y local −Y, z local −Z; θ from +z, φ from +x toward +y) that is u_f = R_z(c) · R_y(b) · R_x(a) ·
@@ -1870,6 +1870,43 @@ of a column vector:
 The web light renders within 0.43 % of the formula in every row, closer than the file's candelas interpolated linearly
 in angle (up to 1.28 %): between the grid angles it interpolates more smoothly than linearly (not ruled here; the linear
 rule of "IES files" is the VRayIES's flux, measured). The VRayIES unrotated: 0.07 % from the formula.
+
+**VRayIES rotation, measured** (maxdrop-em3.170; 3dsmaxbatch, 3ds Max 2020 + V-Ray 5.2; the setup, file and metric of
+"Photometric web, measured"; the VRayIES at power 1000 lm, the file's rated lumens, its node rotation identity). The
+ids: a VRayIES saved with `rotation_X` 30 alone, `_Y` 45 alone, `_Z` 60 alone and all three stores 30, 45 and 60 in
+block 0's parameters 17, 18 and 19, type 0 (float), the other parameters unchanged; MAXScript sets and reads degrees.
+The own rotation a, b, c (`rotation_X`, `_Y`, `_Z`); the columns as in the web rotation's table ("rule" the rule below
+on the formula):
+
+| X, Y, Z | Below | +X | −X | +Y | −Y | Rule | Linear | Other | Order |
+|---|---|---|---|---|---|---|---|---|---|
+| 0, 0, 0 | 0.2666 | 0.2649 | 0.0517 | 0.3053 | 0.1228 | 0.07 % | 0.22 % | | |
+| 30, 0, 0 | 0.4388 | 0.4441 | 0.0870 | 0.2876 | 0.2073 | 1.04 % | 1.12 % | 38.8 % | |
+| −30, 0, 0 | 0.1579 | 0.1685 | 0.0259 | 0.1839 | 0.0486 | 2.45 % | 2.00 % | 52.2 % | |
+| 90, 0, 0 | 0.0019 | 0.0017 | 0.0003 | 0.0000 | 0.2480 | 0.73 % | 1.40 % | 99.8 % | |
+| 0, 30, 0 | 0.3716 | 0.1993 | 0.2053 | 0.4442 | 0.1685 | 0.30 % | 0.22 % | 27.5 % | |
+| 0, −30, 0 | 0.0581 | 0.1670 | 0.0052 | 0.0872 | 0.0259 | 0.95 % | 1.21 % | 48.8 % | |
+| 0, 90, 0 | 0.0011 | 0.0000 | 0.1647 | 0.0011 | 0.0003 | 0.55 % | 0.55 % | 97.7 % | |
+| 0, 0, 60 | 0.2665 | 0.1708 | 0.1701 | 0.3578 | 0.0522 | 0.31 % | 0.33 % | 41.4 % | |
+| 0, 0, 90 | 0.2666 | 0.1228 | 0.3050 | 0.2649 | 0.0517 | 0.04 % | 0.16 % | 81.0 % | |
+| 45, 45, 0 | 0.5650 | 0.1137 | 0.3906 | 0.1751 | 0.3637 | 0.53 % | 1.53 % | 11.7 % | 11.7 % |
+| 30, 0, 60 | 0.5203 | 0.2131 | 0.4060 | 0.3546 | 0.2141 | 0.49 % | 0.67 % | 28.6 % | 41.6 % |
+| 0, 30, 60 | 0.2312 | 0.1053 | 0.1904 | 0.2130 | 0.0600 | 0.55 % | 0.64 % | 34.9 % | 84.7 % |
+| 30, 45, 60 | 0.2257 | 0.0557 | 0.2703 | 0.1552 | 0.1423 | 2.46 % | 3.22 % | 9.0 % | 32.0 % |
+| 30, 45, 60, saved, reset and loaded | 0.2257 | 0.0557 | 0.2703 | 0.1552 | 0.1423 | 2.46 % | 3.22 % | 9.0 % | 32.0 % |
+
+- **Rotation.** The web rotation's turns: the profile is turned by R_x(−a) · R_y(b) · R_z(c) about the light's local
+  axes (Z first, then Y, then X, X with the opposite sign), read at the VRayIES's azimuth: u = R_z(−c) · R_y(−b) ·
+  R_x(a) · d, θ = acos(−u_z), φ = atan2(u_y, u_x). Proved by the one-parameter rows (every other axis misses by 27 % or
+  more) and the 30, 45, 60 row (the order: 32 % for the next), and exactly by the node: the VRayIES unrotated, its node
+  turned by that matrix (its local X, Y, Z the matrix's columns), renders the X 30, X −30, Y −30, X 45 Y 45 and
+  X 30 Y 45 Z 60 rows within 0.006 % of the row's brightest. The node's own rotation comes on top: a node turned 90°
+  about Z renders the Z 90 row, and with `rotation_X` 30 the rule in the light's frame (1.01 %; 55 % about the world's
+  X). Saved, reset and loaded, the scene renders the same pixels (within 10⁻⁶).
+- Where a row misses the formula by more than 0.5 %, V-Ray reads the file so, not the turn (the node turned instead
+  renders the same pixels): the points read near the file's first plane miss most (X −30: +2.45 % at θ 24.3°, φ
+  352.4°; X 30: −1.04 % at φ 7.6°; 30, 45, 60: −2.46 % at θ 67.1°, φ 5.0° and −1.45 % at φ 2.6°), and with X or Y 90
+  the floor below lies on the file's horizon (θ 90°: the formula gives 0, V-Ray up to 0.73 % of the row's brightest).
 
 **Photometric web in Blender, measured** (maxdrop-o53.3.5; Blender 4.2.23, 4.5.16 and 5.2.0, headless, scratch
 scripts not committed). The file above, written from its recipe (5718 bytes, the SHA-256 above), through a web light
@@ -1913,8 +1950,9 @@ web rotation render the same way. θ 30.2°, φ 357.4° (the −X point of the l
 point) and +4.7 % at θ 3.4° (the −X point of Y 30), on 5.2 +0.1 % and −0.7 %; φ 20°, 40°, 55° and 340° within 0.12 %
 on both. So Blender reads a file of planes 0 to 360° less closely between its last two planes (345° to 360° here),
 and 4.x also on its first; elsewhere 5.2 renders V-Ray's pixel within 0.43 %. 4.5 renders what 4.2 does. Not
-measured: the dimmer of a web light, type A and B files. A VRayIES's own rotation (`rotation_X`, `_Y`, `_Z`; V-Ray's
-X and Z measured above, Y not) is not read: its parameter ids are not known yet (a line in the report).
+measured: the dimmer of a web light, type A and B files. A VRayIES's own rotation (block 0, parameters 17 to 19) goes
+into its matrix as the web rotation does, behind the mirror: M = (the mirror) · R_z(−c) · R_y(−b) · R_x(a)
+(maxdrop-em3.170, "VRayIES rotation, measured"; not rendered in Blender: the rule is the one the web rows check).
 
 ## Cameras
 
