@@ -60,8 +60,9 @@ class TiledAndNoisy(_Measured):
     fixture = "gradients"
 
     def test_tiled(self):
-        for name, kind, tiling, offset in (("FixtureGradientTiledLinear", tx.GRADIENT_LINEAR, (2.0, 2.0), (0.37, 0.13)),
-                                           ("FixtureGradientTiledRadial", tx.GRADIENT_RADIAL, (2.0, 2.0), (-0.12, 0.38))):
+        tiled = (("FixtureGradientTiledLinear", tx.GRADIENT_LINEAR, (2.0, 2.0), (0.37, 0.13)),
+                 ("FixtureGradientTiledRadial", tx.GRADIENT_RADIAL, (2.0, 2.0), (-0.12, 0.38)))
+        for name, kind, tiling, offset in tiled:
             with self.subTest(name):
                 ramp = self.ramp(name, decoded=True)
                 self.assertEqual(ramp.input.kind, kind)

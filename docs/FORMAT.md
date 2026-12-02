@@ -2149,7 +2149,7 @@ picker and Material Editor switches off).
 
 - The Scene stream has one object of class RenderEnvironment `(0xEE448B23, 0)`, superclass `0x1010`. Its `0x6010`
   chunk is a `u32` (1: gamma on, 0: off), then two `f32`: the file input gamma and the file output gamma. Every
-  fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches: `1`, `2.2`, `2.2`. The probes: off
+  fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches and gradients_gamma: `1`, `2.2`, `2.2`. The probes: off
   `0`; input gamma 1.0 changes the first `f32`, output gamma 1.0 the second.
 - The display gamma and the two switches are not in the file: those probes differ from the first save only in the
   thumbnail. LUT mode left the Scene chunk at `1` (`Config` `0x2160/0x0100`, which otherwise repeats the 12 bytes,
@@ -2721,8 +2721,8 @@ by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where flo
 filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then tiled (`checker_uv`,
 every UVGen's order: a Bitmap's, a VRayBitmap's and a Gradient's since maxdrop-o53.3.12). Measured on the procedurals
 samples ("The procedural maps", below): 2 squares per tile and axis, color 2 on the square at the placed origin, the
-order of tiling and angle, soften 0.3 at tiling 1. Not measured: the offset's place in that order and the U / V angles,
-another soften (past 0.5 the ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a
+order of tiling and angle, soften 0.3 at tiling 1; the offset's place (subtracted before the tiling) on the gradients
+fixture's tiled Gradients, the same UVGen class (maxdrop-em3.169). Not measured: the U / V angles, another soften (past 0.5 the ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a
 soft Checker with the gamma on (blended on the linear colors); a soften under 0.001 is drawn as 0, one over 100 as 100
 (a box of 100 periods: flat 0.5 either way). The pattern repeats whatever the UVGen's tile and mirror flags (a line when
 they are off / on). With the gamma off a hard Checker's sides keep the input's kind (a 0 / 1 mask picks one side:
@@ -3356,9 +3356,29 @@ off, tiling 1) are within 0.004 / 255 (tests/unit/test_texmaps_gradient.py, from
 the UV its UVGen places (a Bitmap's placement: turned, then tiled), wrapped to the tile, v or twice the distance from
 the tile's center; three constant sides a Color Ramp (linear, RGB) with stops color 3 at 0, color 2 at color2Pos (kept
 0.001 from the ends), color 1 at 1; a map on a side Mix(Mix(side 3, side 2), side 1) by two Float Curves of x (0 to
-color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`). Not measured: the
-wrap of a tiled Gradient (no tiled plain Gradient in procedurals; FixtureRampTiled is the Digilib class), the gamma-on
-case, the noise (a line). Another gradientType than 0 / 1 is drawn linear (a line).
+color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`); with it on on
+the linear colors, without one. The noise is not converted (a line); another gradientType than 0 / 1 is drawn linear (a
+line).
+
+Tiled, gamma on and noise (maxdrop-em3.169): `tools/fixtures/gradients.ms` (gamma off) and
+`tools/fixtures/gradients_gamma.ms` (gamma on 2.2, files in and out 2.2) write `tests/fixtures/gradients.maps.jsonl`
+and `gradients_gamma.maps.jsonl` as procedurals writes its samples, from the saved file loaded again
+(`tests/unit/test_texmaps_gradient_measured.py`):
+
+- FixtureGradientTiledLinear (U / V tiling 2, offset (0.37, 0.13)) and FixtureGradientTiledRadial (tiling 2, offset
+  (-0.12, 0.38); the offsets keep every cell center 0.05 from a seam under each candidate below) are within 0.004 /
+  255 on every cell of (x, y) = (0.5, 0.5) + S ((u, v) - (0.5, 0.5) - offset), wrapped to the tile (fract): the offset
+  subtracted before the tiling, as `checker_uv` places it. The other candidates (the offset added, or added or
+  subtracted after the tiling; a mirror or a clamp in place of fract) are 152 / 255 off or more on the linear one;
+  on the radial one, symmetric about the tile center, a mirror fits as well.
+- FixtureGradientGammaFlat, three 128 swatches, reads 0.501961 on every cell, the internal value of a 128 swatch
+  with the gamma on ("Scene gamma"), so the readback is the renderer's. FixtureGradientGammaRamp ((250, 230, 40),
+  (120, 20, 160), (5, 30, 10), color 2 at 0.4) is within 0.004 / 255 of the stored swatches interpolated, which with
+  the gamma on are the linear colors MaxDrop draws (no Decode); interpolated decoded and encoded again it would be
+  51.7 / 255 off on the worst cell, the stored interpolation decoded 73.2 / 255.
+- FixtureGradientNoise (FixtureGradientTiledLinear's colors at tiling 1, noise amount 0.5, the other noise
+  parameters as created) differs from the Gradient without noise by up to 0.445 on a cell, 0.093 on the mean
+  cell, 238 of 256 cells over 2 / 255: the noise moves each point along the ramp, by a pattern of its own.
 
 Gradient Ramp keeps its flags outside any parameter block, in JData objects of its own (all superclass `0x200`,
 DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out of M6: its layout is in the notes of

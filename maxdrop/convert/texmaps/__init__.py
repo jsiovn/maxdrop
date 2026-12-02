@@ -148,8 +148,9 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   with a map on a side Mix(Mix(side 3, side 2), side 1) by two Remaps of the leaf (maps_pattern: gradient_value,
   linear v or radial twice the distance from the center, on its UVGen's placement), under its Output part, in
   MASK_MIXES (the samples interpolate the stored values), exact, not counted. Its noise is not converted (an
-  issue), another type is drawn linear (an issue), in a normal map's normal slot nothing (an issue); the tile's
-  wrap is not measured. Gradient Ramp has no rule: its flags are outside any parameter block (docs/FORMAT.md).
+  issue), another type is drawn linear (an issue), in a normal map's normal slot nothing (an issue); tiled it
+  repeats per tile, with the gamma on it interpolates the linear colors (both measured: gradients, gradients_gamma).
+  Gradient Ramp has no rule: its flags are outside any parameter block (docs/FORMAT.md).
 - Noise -> Mix(side 1, side 2) by a Noise leaf (maps_xyz) under its Output part, as a Falloff (also in a gamma-off
   scene: MASK_MIXES), approximated and counted in stats.approximated: Blender's Noise Texture on its Coordinates
   (its XYZGen's source, Object XYZ, World XYZ or a map channel, vertex color drawn on UV channel 1 as an issue;

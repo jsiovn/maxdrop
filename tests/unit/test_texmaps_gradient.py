@@ -71,7 +71,7 @@ class GradientRule(Checks):
 
     def test_gradient_value(self):
         """Linear: v; radial: twice the distance from the tile center, past 1 at the corners; both on the placed UV
-        (turned, then tiled), wrapped to the tile (not measured: no tiled plain Gradient in the fixture)."""
+        (turned, then tiled), wrapped to the tile (measured: test_texmaps_gradient_measured.py)."""
         linear, radial = tx.Gradient(), tx.Gradient(kind=tx.GRADIENT_RADIAL)
         for i in range(GRID):
             for j in range(GRID):
