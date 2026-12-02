@@ -1,6 +1,6 @@
 # VRayPhysicalCamera camera type in the exposure time Implementation Plan
 
-> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A VRayPhysicalCamera's exposure (mode 1) takes the exposure time of its camera type: still 1 / shutter
 speed, cinematic shutter angle / 360 / frame rate, video 1 / frame rate + latency (bead maxdrop-em3.168).
@@ -29,24 +29,25 @@ mode 1 (mode 2 ignores the type: measured). No signature changes.
 - Modify: `maxdrop/convert/cameras.py` (`_VRAY`, `read_params`, `exposure_stops`, messages, docstrings)
 - Test: `tests/unit/test_cameras.py` (`vray()` helper, `_Scene` stub, `Exposure`, `Params`)
 
-- [ ] **Step 1: Failing tests**: `Exposure.test_the_camera_type` (cinematic 180° at 30 fps → log2 0.095493 and the
+- [x] **Step 1: Failing tests**: `Exposure.test_the_camera_type` (cinematic 180° at 30 fps → log2 0.095493 and the
   other measured rows; mode 2 the same for each type; shutter speed ignored by cinematic and video);
   `Exposure.test_a_camera_type_that_gives_no_exposure` (unknown type in mode 1: `CAMERA_TYPE` issue, None; in mode 2
   no issue; angle 0, negative latency: `NO_EXPOSURE_TIME` issue); `Params.test_a_vray_cameras_type_and_frame_rate`
   (ids 13/14/15 through `_Block`, frame rate 4800 / ticks_per_frame of the scene).
-- [ ] **Step 2: Red**: `python -I -m unittest tests.unit.test_cameras` fails on the new tests.
-- [ ] **Step 3: Implement**:
+- [x] **Step 2: Red**: `python -I -m unittest tests.unit.test_cameras` fails on the new tests.
+- [x] **Step 3: Implement**:
   - `_VRAY` += `"camera_type": (13, 0), "shutter_angle": (14, 180.0), "latency": (15, 0.0)`.
   - `read_params`: V-Ray: `values["frame_rate"] = scene_reader.TICKS_PER_SECOND / scene.ticks_per_frame`.
   - `_log_time(values)`: log2 t, None when it cannot be computed; still `-log2(shutter)`, cinematic
     `log2(angle / 360 / fps)`, video `log2(1 / fps + latency)`.
   - `exposure_stops` mode 1: type not 0/1/2 → `CAMERA_TYPE` issue, None; still keeps `NO_EXPOSURE`; others
     `NO_EXPOSURE_TIME`.
-- [ ] **Step 4: Green**: the same command passes.
-- [ ] **Step 5: End-to-end on the probe saves** (local, not committed): `conv.read` of `type1.max` (cinematic,
+- [x] **Step 4: Green**: the same command passes.
+- [x] **Step 5: End-to-end on the probe saves** (local, not committed): `conv.read` of `type1.max` (cinematic,
   30 fps), `cine24.max` (24 fps), `video7.max` (video, saved at 8 fps) → exposures log2 of 0.095493, 0.119366,
-  0.716197 (the rendered pixels; ISO 100 in each save).
-- [ ] **Step 6: Commit** code + tests + plan ticks.
+  0.716197 (the rendered pixels; ISO 100 in each save). Result: every save (a, type1, type2, cine24, cine29,
+  video7) within 1e-5 stops of log2 of its rendered pixel, no exposure issue.
+- [x] **Step 6: Commit** code + tests + plan ticks.
 
 ### Task 2: Docs
 

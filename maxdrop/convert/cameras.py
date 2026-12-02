@@ -41,8 +41,10 @@ own stay.
 
 Depth of field (Physical, V-Ray): dof_distance the focus distance in meters (the specified one, else the target
 distance), fstop the f-number. Exposure (VRayPhysicalCamera; docs/FORMAT.md, "Exposure factor", measured in V-Ray
-5.2): exposure_stops, log2 of (12.5 / pi) ISO t / N^2 (mode 1, t = 1 / shutter speed) or (1250 / pi) 2^-EV (mode 2),
-plus 2 log2(f / v) of the thin lens focused at d; mode 0 (off) gives None. A Physical camera's exposure belongs to
+5.2): exposure_stops, log2 of (12.5 / pi) ISO t / N^2 (mode 1, t the camera type's exposure time: 1 / shutter speed,
+shutter angle / 360 / frame rate, or 1 / frame rate + latency, the scene's frame rate 4800 / ticks per frame) or
+(1250 / pi) 2^-EV (mode 2, whatever the type), plus 2 log2(f / v) of the thin lens focused at d; mode 0 (off) gives
+None. A Physical camera's exposure belongs to
 the scene's exposure control, which is not read: None and no issue.
 
 Render settings: the RenderEnvironment object's chunk 0x0110 / 0x2000: width, height, pixel aspect and, when the
@@ -61,6 +63,7 @@ import math
 import struct
 
 from ..reader import chunks, classids, pblock
+from ..reader import scene as scene_reader
 from ..reader.errors import MaxFileError
 from .params import finite
 
@@ -98,15 +101,19 @@ _PHYSICAL = {"targeted": (0, 1), "target_distance": (8, 5000.0), "film": (4, 36.
              "specify_focus": (10, 0), "focus": (9, 5000.0), "dof": (11, 0), "f_number": (6, 8.0),
              "shift_x": (39, 0.0), "shift_y": (40, 0.0), "tilt_x": (41, 0.0), "tilt_y": (42, 0.0),
              "distortion": (44, 0), "clip": (47, 0), "near": (48, 0.0), "far": (49, 1e6)}
-# exposure: 0 off, 1 from the f-number, the shutter speed (the denominator in 1/s) and the ISO, 2 from ev
+# exposure: 0 off, 1 from the f-number, the exposure time of the camera type and the ISO, 2 from ev; camera_type:
+# 0 still (t = 1 / shutter, the denominator in 1/s), 1 cinematic (shutter angle in degrees), 2 video (latency in s)
 _VRAY = {"targeted": (8, 1), "target_distance": (5, 200.0), "film": (0, 36.0), "focal": (1, 40.0),
          "specify_fov": (47, 0), "fov_degrees": (48, 45.0), "zoom": (3, 1.0), "specify_focus": (7, 0),
          "focus": (6, 200.0), "dof": (25, 0), "shift_x": (41, 0.0), "shift_y": (42, 0.0), "tilt_y": (18, 0.0),
          "tilt_x": (40, 0.0), "distortion": (4, 0.0), "exposure": (10, 1), "f_number": (2, 8.0),
          "shutter": (12, 200.0), "iso": (16, 100.0), "ev": (56, 13.0), "vignetting": (11, 0),
-         "vignetting_amount": (39, 1.0), "clip": (32, 0), "near": (33, 0.0), "far": (34, 1000.0)}
+         "vignetting_amount": (39, 1.0), "clip": (32, 0), "near": (33, 0.0), "far": (34, 1000.0),
+         "camera_type": (13, 0), "shutter_angle": (14, 180.0), "latency": (15, 0.0)}
 _WHITE_BALANCE = (19, (0.999149, 0.999506, 1.0))  # VRayPhysicalCamera's white balance: a color, read apart
 _NEEDED = ("film", "focal", "fov_degrees", "zoom")
+STILL, CINEMATIC, VIDEO = 0, 1, 2
+_CAMERA_TYPES = {CINEMATIC: "cinematic", VIDEO: "video"}
 
 # V-Ray's exposure factor: (12.5 / pi) ISO t / N^2 in mode 1, (1250 / pi) 2^-EV in mode 2, times the thin lens's
 # (f / v)^2 (docs/FORMAT.md, "Exposure factor"); in stops, log2 of it.
@@ -121,7 +128,9 @@ NO_FSTOP = "its f-number %r is out of range: Blender's is used for depth of fiel
 TILT = "its tilt correction (%g, %g) is not imported: Blender has no keystone correction"
 DISTORTION = "its lens distortion is not imported"
 NO_EXPOSURE = "its exposure (f-number %g, shutter speed 1/%g s, ISO %g) cannot be computed: it is not imported"
+NO_EXPOSURE_TIME = "its exposure (f-number %g, %s camera at %g fps, shutter angle %g, latency %g s, ISO %g) cannot "     "be computed: it is not imported"
 EXPOSURE_MODE = "its exposure mode %r is not known: its exposure is not imported"
+CAMERA_TYPE = "its camera type %r is not known: its exposure is not imported"
 EXPOSURE_CLAMPED = "its exposure (%g stops) is out of Blender's range: %g is used"
 VIGNETTING = "its vignetting (amount %g) is not imported"
 WHITE_BALANCE = "its white balance (%g, %g, %g) is not imported"
@@ -235,6 +244,7 @@ def read_params(scene, i):
         values[name] = v
     if family == VRAY:
         values["breathing"] = 1.0
+        values["frame_rate"] = scene_reader.TICKS_PER_SECOND / scene.ticks_per_frame
         pid, default = _WHITE_BALANCE
         raw = block.get(pid)
         if isinstance(raw, (tuple, list)) and len(raw) == 3 and all(finite(c) for c in raw):
@@ -290,22 +300,47 @@ def _lens_stops(values, mm, target):
     return 2.0 * math.log2(ratio) if ratio > 0 else 0.0
 
 
+def _log_time(values):
+    """log2 of the exposure time t in seconds of a cinematic camera (shutter angle / 360 / frame rate) or a video
+    camera (1 / frame rate + latency); None when it is none."""
+    fps = values["frame_rate"]
+    if not (finite(fps) and fps > 0):
+        return None
+    if values["camera_type"] == CINEMATIC:
+        angle = values["shutter_angle"]
+        return math.log2(angle) - math.log2(360.0 * fps) if finite(angle) and angle > 0 else None
+    t = 1.0 / fps + values["latency"]
+    return math.log2(t) if finite(t) and t > 0 else None
+
+
 def exposure_stops(values, mm=1.0, target=None, issues=None):
     """The exposure of a camera in stops, as V-Ray renders it, for the scene's view exposure: None for a camera
     without one (a Free, Target or Physical camera, a VRayPhysicalCamera with the exposure off) or one that cannot be
-    computed (an issue). Mode 1 takes t = 1 / shutter speed, the still camera's: the camera type is not read, so a
-    cinematic or video camera gets the still camera's exposure, which is wrong for it (docs/FORMAT.md has their
-    rules). Computed in stops, so no value overflows."""
+    computed (an issue). Mode 1 takes the exposure time t of the camera type: a still camera's 1 / shutter speed, a
+    cinematic one's shutter angle / 360 / frame rate, a video one's 1 / frame rate + latency; mode 2 ignores the type
+    (docs/FORMAT.md, "Exposure factor"). Computed in stops, so no value overflows."""
     issues = [] if issues is None else issues
     if values[CLASS] != VRAY or not values["exposure"]:
         return None
     mode = values["exposure"]
     if mode == 1:
-        n, shutter, iso = values["f_number"], values["shutter"], values["iso"]
-        if not all(finite(x) and x > 0 for x in (n, shutter, iso)):
-            issues.append(NO_EXPOSURE % (n, shutter, iso))
+        kind, n, iso = values["camera_type"], values["f_number"], values["iso"]
+        if kind == STILL:
+            shutter = values["shutter"]
+            if not all(finite(x) and x > 0 for x in (n, shutter, iso)):
+                issues.append(NO_EXPOSURE % (n, shutter, iso))
+                return None
+            log_t = -math.log2(shutter)
+        elif kind in _CAMERA_TYPES:
+            log_t = _log_time(values)
+            if log_t is None or not all(finite(x) and x > 0 for x in (n, iso)):
+                issues.append(NO_EXPOSURE_TIME % (n, _CAMERA_TYPES[kind], values["frame_rate"],
+                                                  values["shutter_angle"], values["latency"], iso))
+                return None
+        else:
+            issues.append(CAMERA_TYPE % (kind,))
             return None
-        stops = _MODE1_STOPS + math.log2(iso) - math.log2(shutter) - 2.0 * math.log2(n)
+        stops = _MODE1_STOPS + math.log2(iso) + log_t - 2.0 * math.log2(n)
     elif mode == 2:
         stops = _MODE2_STOPS - values["ev"]
     else:
