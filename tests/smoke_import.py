@@ -88,7 +88,7 @@ MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
-# with a material. Decided by the file (committed_fixture), so naming tests/fixtures gives the run without arguments
+# with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the verdict of no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
 
 
