@@ -154,7 +154,7 @@ A modifier context `0x2500`:
 
 | Chunk | Content | Shown by |
 |---|---|---|
-| `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6) |
+| `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only, 4 = turned and translated: stack_contexts) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6) |
 | `0x2511` | 6 x `f32`: the context's box, min then max; `+1e30` x 3, `-1e30` x 3 = not computed when saved | `getModContextBBoxMin/Max` where stored; FixtureSharedA/B `[-15, -5, -10]..[15, 5, 10]` |
 | `0x2513` | 4 bytes: `00 01 04 00` on most, `00 00 04 04` and `00 00 04 00` on the shared contexts | not decoded |
 | `0x2512` | the modifier's per-node data: empty in stack_basic (FixtureTurbo's TurboSmooth); in 29 of 126 contexts of scene A, 80 of 121 of scene B | Edit Spline, Edit Mesh and Edit Poly: [their section](#edit-spline-edit-mesh-and-edit-poly); other classes not decoded |
@@ -348,7 +348,7 @@ off). What the file holds:
 
 | Chunk | Node A | Node B |
 |---|---|---|
-| `0x2510` | identity rotation, translation to the pair's centre, flags 6 (Edit Mesh pair `[-22.1962, -6.4641, -10]`) | node B's rotation (rows `[0.866025, 0.5, 0]`, `[-0.5, 0.866025, 0]`, `[0, 0, 1]`) and translation (`[17.8038, 3.5359, -5]`), flags 4 |
+| `0x2510` | identity rotation; translation: node A's origin relative to the pair's centre (Edit Mesh and Edit Poly pairs `[-22.1962, -6.4641, -10]`); flags 6 | node B's rotation (rows `[0.866025, 0.5, 0]`, `[-0.5, 0.866025, 0]`, `[0, 0, 1]`); translation: node B's origin relative to the pair's centre (Edit Mesh and Edit Poly pairs `[17.8038, 3.5359, -5]`, Edit Spline pair `[16.8397, 1.5359, 2.5]`); flags 4 |
 | `0x2511` | the box of both inputs around the centre, the same on both contexts (Edit Mesh pair `[-32.1962, -16.4641, -10] .. [32.1962, 16.4641, 10]`) | the same |
 | `0x2513` | `00 00 04 04` | `00 00 04 00` (a UVW Map of the node's own: `00 01 04 00`) |
 | `0x2512` | its own records | its own records |
@@ -357,7 +357,9 @@ Both derived objects reference the same modifier object, and each context keeps 
 Edit Mesh's `0x0140` (A: vertices 0 and 25 by `[2, 3, 4]`; B: vertices 2 and 25 by `[3.23205, 1.59808, 4]`; A's
 `0x0270` alone holds the deleted face), one Edit Poly operation 53 per context (`0x12C4`: the same offsets on
 vertices 0 and 25, and 2 and 25), Edit Spline's twelve `0x1030` records (A's Bezier vertices 3 to 5, B's 6 to 8,
-with the same offsets; `0x1020` 4 on both). Node B's offset is the world move turned into its object space.
+with the same offsets; `0x1020` 4 on both). Node B's offset is the world move turned into its object space. Edit
+Poly's `0x12C5` holds each context's own node name; its block (one for both nodes) keeps parameter 13 the
+identity.
 
 The rule: the offsets are in object space, also under a turned and moved context. A proof in plain Python on
 `maxdrop/reader` (not kept) added them to the base three ways and compared with the sidecar (`probed` under a UVW

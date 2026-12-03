@@ -22,8 +22,9 @@
 -- through the SDK's SelectSubComponent and setVertSelection and moved by Modifier.Move (the .NET wrapper; Edit
 -- Spline's between TransformStart and TransformFinish, inside a hold, as a drag in the viewport); Edit Mesh's face
 -- delete through meshOps, Edit Poly through its own MAXScript interface, on the node selected. So it needs the 3ds
--- Max user interface (not 3dsmaxbatch), with nothing to keep in the scene; it switches to the Modify panel. Every
--- edit of one node is checked to leave the other node of its pair as it was.
+-- Max user interface (not 3dsmaxbatch), with nothing to keep in the scene; it switches to the Modify panel. Each
+-- Edit Mesh and Edit Poly edit of one node is checked to leave the other node of its pair as it was (the Edit
+-- Spline move covers both nodes).
 -- One Standard material on every node.
 -- It also writes C:\maxdrop_fixtures\stack_contexts.eval.jsonl, the reference the oracle lacks: per node, in object
 -- space, the evaluated mesh (snapshotAsMesh: vertices, triangles, smoothing groups, material IDs) or, for a node
@@ -147,7 +148,8 @@
 			throw "stack_contexts: the shared Edit Spline is not current for both nodes"
 		subobjectLevel = 1
 		completeRedraw()
-		local mm = undefined
+		local mm = (sdk a m)[2]
+		mm.ClearSelection 1  -- both nodes' contexts
 		for k in #(#(a, ka), #(b, kb)) do
 		(
 			local s = sdk k[1] m
