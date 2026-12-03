@@ -45,8 +45,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   camera type gives no exposure and a line in the report.
 - Lights: a VRayIES's own rotation (rotation X, Y and Z) turns its IES file's distribution in Cycles as V-Ray 5.2
   turns it (measured), instead of being left out with a line in the report.
-- Modifiers: a UVW Map on a shape without an Extrude (3ds Max fills the shape into a mesh, MaxDrop draws the curve)
-  is a line in the report instead of being left out silently.
+- Modifiers: a UVW Map on a shape without an Extrude (3ds Max makes a closed shape a filled mesh, MaxDrop draws the
+  curve) is a line in the report saying why, instead of only being counted under the modifiers not applied.
 
 ## [1.1.0] - 2026-11-30
 

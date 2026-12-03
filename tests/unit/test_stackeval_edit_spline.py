@@ -299,7 +299,7 @@ class ShapeStage(unittest.TestCase):
 
 class CurveUnderUVWMap(unittest.TestCase):
     """_evaluated on a shape with no Extrude right above its shape stage: a UVW Map above it is one issue line (3ds
-    Max fills the shape into a mesh, MaxDrop draws the curve); an Extrude above another modifier keeps its own line."""
+    Max makes a closed shape a filled mesh, MaxDrop draws the curve); an Extrude above another modifier keeps its own line."""
 
     LINE = "uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"
     NAMES = {21: "UVW Map", 22: "Extrude", 23: "Bend"}

@@ -36,7 +36,7 @@ def _evaluated(scene, stacks, node, issues, i, shape):
         if not (n < len(active) and extrude.is_extrude(active[n])):
             if any(extrude.is_extrude(m) for m in active[n:]):
                 _not_extruded(scene, issues, i, active[n])
-            elif any(uvwmap.is_uvwmap(m) for m in active[n:]):  # 3ds Max fills the shape into a mesh
+            elif any(uvwmap.is_uvwmap(m) for m in active[n:]):  # 3ds Max makes a closed shape a filled mesh
                 issues.append((i, "uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"))
             return stage, None, (), ()
         ext, start = active[n], n + 1
