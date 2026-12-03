@@ -260,8 +260,9 @@ on a second run). A proof in plain Python on `maxdrop/reader` (not kept) gave 3d
 object and the data below on every node but the extruded polygon: knots within 5.7e-6 file units, Edit Mesh and
 Edit Poly vertices equal (0.0), and on the Edit Mesh nodes the faces, smoothing groups and material IDs equal in
 order. Each modifier keeps its
-per-node data in its context's `0x2512` (every context of the fixture has an identity `0x2510`, so the space of
-the offsets below is object space here; under another context matrix it is open). The three are superclass
+per-node data in its context's `0x2512` (every context of the fixture has an identity `0x2510`; the offsets below
+are in object space under a turned and moved one too: [Under another context matrix](#under-another-context-matrix)).
+The three are superclass
 `0x810`: Edit Spline `(0x60, 0)` and Edit Mesh `(0x50, 0)` without references, Edit Poly `(0x79AA6E1D, 0x71A075B7)`
 with `[ParamBlock2, Position/Rotation/Scale, Master Point Controller]`.
 
@@ -335,6 +336,40 @@ order they were applied:
 Edit Poly's block keeps parameter 13 of type 20 (matrix3): 52 bytes, 12 x `f32` rows and a `u32` of flags, the
 layout of a context's `0x2510` (identity, flags 7, on every node); the block reader reads it as a context's matrix
 (Parameter blocks).
+
+#### Under another context matrix
+
+stack_contexts (`tools/fixtures/stack_contexts.ms`): one Edit Spline, one Edit Mesh and one Edit Poly, each added
+to two selected nodes, then edited per node; a second set of pairs has a UVW Map of each node's own above (the
+script's header lists the cases). Node A of a pair stands unrotated, node B is of another size, turned 30 degrees
+about Z and moved, so the two contexts differ in translation and rotation; the moves were `[2, 3, 4]` in world
+space. Its sidecar `tests/fixtures/stack_contexts.eval.jsonl` is written as stack_edits' (`probed` = the UVW Map
+off). What the file holds:
+
+| Chunk | Node A | Node B |
+|---|---|---|
+| `0x2510` | identity rotation, translation to the pair's centre, flags 6 (Edit Mesh pair `[-22.1962, -6.4641, -10]`) | node B's rotation (rows `[0.866025, 0.5, 0]`, `[-0.5, 0.866025, 0]`, `[0, 0, 1]`) and translation (`[17.8038, 3.5359, -5]`), flags 4 |
+| `0x2511` | the box of both inputs around the centre, the same on both contexts (Edit Mesh pair `[-32.1962, -16.4641, -10] .. [32.1962, 16.4641, 10]`) | the same |
+| `0x2513` | `00 00 04 04` | `00 00 04 00` (a UVW Map of the node's own: `00 01 04 00`) |
+| `0x2512` | its own records | its own records |
+
+Both derived objects reference the same modifier object, and each context keeps the records of its node only:
+Edit Mesh's `0x0140` (A: vertices 0 and 25 by `[2, 3, 4]`; B: vertices 2 and 25 by `[3.23205, 1.59808, 4]`; A's
+`0x0270` alone holds the deleted face), one Edit Poly operation 53 per context (`0x12C4`: the same offsets on
+vertices 0 and 25, and 2 and 25), Edit Spline's twelve `0x1030` records (A's Bezier vertices 3 to 5, B's 6 to 8,
+with the same offsets; `0x1020` 4 on both). Node B's offset is the world move turned into its object space.
+
+The rule: the offsets are in object space, also under a turned and moved context. A proof in plain Python on
+`maxdrop/reader` (not kept) added them to the base three ways and compared with the sidecar (`probed` under a UVW
+Map): as stored, every node within 3.1e-5 file units (Edit Mesh and Edit Poly A exactly; on the Edit Mesh nodes the
+triangles, the deleted one removed, equal in order); through the context matrix (an offset in its space taken back
+by its inverse rotation) and through its inverse, every B node 1.8 and 1.4 off, every A node equal (a translation
+does not turn an offset). No context with a scale was saved.
+
+The route: with one node of a pair selected, a second Modifier.Move on a shared Edit Spline makes 3ds Max 2020
+throw (or crash) whichever node comes second; the fixture moves both nodes' knots in one move with both nodes
+selected. Edit Mesh and Edit Poly take one node at a time. Without `node:`, `modPanel.setCurrentObject` of a
+shared modifier selects its first node.
 
 ## Layers
 
@@ -3642,7 +3677,7 @@ Not shown by any fixture yet, so not stated above:
   point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
   `0x2700`; an FFD whose context box was not stored; the box and cylinder FFDs and FFD 3x3x3 and 4x4x4.
 - Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
-  the space of their offsets under a context matrix other than the identity; Edit Spline's `0x1020` values, the last
+  a context matrix with a scale (stack_contexts: rotation and translation); Edit Spline's `0x1020` values, the last
   `u32` of its records, a record whose output is not its own vertex, several input splines and how a partly mapped
   edit (some records `-1`) evaluates; Edit Mesh's `0x2740`, `0x0300` to `0x0328`, `0x0170` (not applied), `0x0400` to
   `0x0420`, a vertex delete, a face made in Create mode, the order between kinds of change in one edit (deletes
