@@ -20,7 +20,7 @@ def _emitter(scene, t, desc, meshes, values, base, node, name, meters, swatches,
     modifiers (_emitter_mesh) in its object space with the light node's offset baked (V-Ray places it at the light's
     object transform); the modifiers above it are converted with that offset (_converted: told and convert as there;
     their issues as a mesh node's), a converted smoother that separates by smoothing groups creasing the mesh's sharp
-    edges (md.creases, as _mapped_mesh does: the shape and so the area depend on it; a smoother's SMOOTH shading and a
+    edges (md.creases, as _described does: the shape and so the area depend on it; a smoother's SMOOTH shading and a
     Shell's rim change the shading only, which an emitter does not show). The description's issues, and the line
     naming the modifiers neither evaluated nor converted (but those _converted names), are named on the first
     node. extrusions: as _emitter_mesh's."""
