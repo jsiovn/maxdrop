@@ -16,20 +16,22 @@ Edit Mesh: 0x2512{0x2740 u32 state, 0x4000{0x0100 u32 vertex count, 0x0110 u32 f
 a u32 count then fixed-size items (Clones 0x0130, Moves 0x0140, MadeFaces 0x0208, AttributeChanges 0x0220,
 SmoothingChanges 0x0230, MapVertices 0x0334, MapFaces 0x0338: one record per chunk), a BitArray (DeletedFaces
 0x0270; Selection 0x0400, 0x0410, 0x0420 when they hold one), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328);
-any other record is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32
-id, 0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238
-(0x12C3 u32 count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name). Edit Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32
-input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32 offset, u32}},
-0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then the bits, 8
-to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2") says which fixture
-shows what.
+any other record is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id,
+0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238 (0x12C3 u32
+count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name). Edit Spline: 0x2512{0x1000{0x1020 u32 state,
+0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32
+offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then
+the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2") says which
+fixture shows what.
 
 The file comes from anywhere: a count is checked against its chunk's size before anything is made; a record cut
 short or longer than its items, a BitArray longer than its chunk, a float that is not finite, a leaf where a
 container belongs, raise EditError (a ChunkError) with a short reason: the modifier is not applied. Everything
-returned is plain data (ints, floats, bytes, tuples): nothing holds the file. No bpy.
+returned is plain data (ints, floats, bytes, tuples): nothing holds the file. One read makes at most MAX_ITEMS
+records, items, set bits and offsets. No bpy.
 """
 import collections
+import contextvars
 import functools
 import math
 import struct
@@ -39,8 +41,10 @@ from . import chunks, classids, shapes
 ChunkError = chunks.ChunkError
 
 FFD_2X2X2_POINTS = 8
+MAX_ITEMS = 1 << 22  # per modifier read: records, items, set bits and offsets made into Python objects
 
 _U32 = struct.Struct("<I")
+_SET_BITS = bytes(bin(i).count("1") for i in range(256))  # per byte value (int.bit_count needs Python 3.10)
 _BITS = 0x2700
 # Edit Mesh
 _MESH_STATE, _MESH_EDIT, _VERTEX_COUNT, _FACE_COUNT = 0x2740, 0x4000, 0x0100, 0x0110
@@ -51,6 +55,7 @@ _SELECTIONS = frozenset((0x0400, 0x0410, 0x0420))
 # Edit Poly
 _OPERATION, _PARAMETERS, _NODE_DATA = 0x0230, 0x0234, 0x0238
 _PARAMETER_LIST, _SELECTION, _PARAMETER = 0x0600, 0x0400, 0x0410
+_PARAMETER_KNOWN = frozenset((_SELECTION, _PARAMETER, 0x0440, 0x0450))  # 0x0440, 0x0450: in every fixture, not decoded
 _OFFSET_COUNT, _OFFSETS, _NODE_NAME = 0x12C3, 0x12C4, 0x12C5
 # Edit Spline
 _SPLINE_EDIT, _SPLINE_STATE, _SPLINE_MAP, _INPUTS, _VERTEX_MAP, _STORED = 0x1000, 0x1020, 0x1030, 0x1000, 0x1010, 0x1040
@@ -193,7 +198,8 @@ class NodeData(collections.namedtuple("NodeData", "offsets name")):
 
 class Operation(collections.namedtuple("Operation", "op selection parameters data unknown")):
     """One Edit Poly operation: its id, the selection it was applied to (Bits; None when empty), its Parameters in
-    file order, its NodeData (None without 0x0238) and the chunks of it not read (Unknown)."""
+    file order, its NodeData (None without 0x0238) and the chunks of it not read (Unknown: beside 0x0234, or in its
+    0x0600 other than 0x0400, 0x0410, 0x0440 and 0x0450)."""
     __slots__ = ()
 
 
@@ -208,22 +214,38 @@ class SplineRecord(collections.namedtuple("SplineRecord", "spline vertex offset 
 
 
 class EditSpline(collections.namedtuple("EditSpline", "state inputs maps stored")):
-    """state: 0x1020 (None without one); inputs: the number of input splines (None without 0x1030); maps: per
-    0x1010 record list, in file order, a tuple of SplineRecords; stored: the shape as of the last edit, a tuple of
-    reader shapes.Splines (None without 0x1040)."""
+    """state: 0x1020 (None without one); inputs: the number of input splines (None without 0x1030); maps: per 0x1010
+    record list, in file order, a tuple of SplineRecords (every fixture has one input spline and one list; with more,
+    how the lists match the inputs is not shown: a caller compares inputs with len(maps)); stored: the shape as of the
+    last edit, a tuple of reader shapes.Splines (None without 0x1040)."""
     __slots__ = ()
 
 
+_BUDGET = contextvars.ContextVar("maxdrop_edits_budget")  # per read, per thread: [items left]
+
+
+def _take(n, what):
+    """Charge n Python objects to the read's MAX_ITEMS before they are made."""
+    left = _BUDGET.get()
+    if n > left[0]:
+        raise EditError("%s: more than the %d items MaxDrop reads in one modifier" % (what, MAX_ITEMS))
+    left[0] -= n
+
+
 def _refusing(read):
-    """read with every ChunkError it meets in the chunk tree turned into an EditError."""
+    """read with its own MAX_ITEMS budget, and every ChunkError it meets in the chunk tree (or memory it cannot
+    get) turned into an EditError."""
     @functools.wraps(read)
     def wrapper(chunk):
+        token = _BUDGET.set([MAX_ITEMS])
         try:
             return read(chunk)
         except EditError:
             raise
-        except ChunkError as exc:
-            raise EditError(str(exc)) from None
+        except (ChunkError, MemoryError, OverflowError) as exc:
+            raise EditError(str(exc) or type(exc).__name__) from None
+        finally:
+            _BUDGET.reset(token)
     return wrapper
 
 
@@ -261,6 +283,7 @@ def _counted(chunk, item):
     n = chunk.unpack("<I")[0]
     if size != 4 + n * item.size:
         raise EditError("0x%04X: %d bytes for %d records of %d bytes" % (chunk.id, size, n, item.size))
+    _take(n, "0x%04X" % chunk.id)
     return list(item.iter_unpack(chunk.view()[4:])) if n else []
 
 
@@ -275,9 +298,11 @@ def _bits(chunk):
     n = held.unpack("<I")[0]
     if (n + 7) // 8 > size - 4:
         raise EditError("a BitArray of %d bits in %d bytes" % (n, size - 4))
-    raw = bytes(held.view()[4:4 + (n + 7) // 8])
-    return Bits(n, tuple(k * 8 + b for k, byte in enumerate(raw) if byte for b in range(8)
-                         if byte >> b & 1 and k * 8 + b < n))
+    raw = bytearray(held.view()[4:4 + (n + 7) // 8])
+    if n % 8:
+        raw[-1] &= (1 << n % 8) - 1  # the bits past the count
+    _take(sum(raw.translate(_SET_BITS)), "a BitArray of %d bits" % n)
+    return Bits(n, tuple(k * 8 + b for k, byte in enumerate(raw) if byte for b in range(8) if byte >> b & 1))
 
 
 def _vector_items(cls, chunk, what):
@@ -323,6 +348,7 @@ def read_edit_mesh(data):
         counts.append(_u32(c))
     records = []
     for c in edit.children:
+        _take(1, "the records")
         if c.id not in (_VERTEX_COUNT, _FACE_COUNT):
             records.append(_mesh_record(c))
     return EditMesh(None if state is None else _u32(state), counts[0], counts[1], tuple(records))
@@ -337,13 +363,17 @@ def _selection(c):
 def _parameters(chunk, k):
     params = _container(_container(chunk, "operation %d's parameters" % k).first(_PARAMETER_LIST),
                         "operation %d's parameter list (0x0600)" % k)
-    out = []
-    for c in params.find_all(_PARAMETER):
-        if _leaf(c).payload_size < 4:
-            raise EditError("operation %d: a parameter of %d bytes" % (k, c.payload_size))
-        raw = c.tobytes()
-        out.append(Parameter(_U32.unpack_from(raw)[0], raw[4:]))
-    return _selection(params.first(_SELECTION)), tuple(out)
+    out, unknown = [], []
+    _take(len(params.children), "operation %d's parameters" % k)
+    for c in params.children:
+        if c.id not in _PARAMETER_KNOWN:
+            unknown.append(Unknown(c.id, c.payload_size))
+        elif c.id == _PARAMETER:
+            if _leaf(c).payload_size < 4:
+                raise EditError("operation %d: a parameter of %d bytes" % (k, c.payload_size))
+            raw = c.tobytes()
+            out.append(Parameter(_U32.unpack_from(raw)[0], raw[4:]))
+    return _selection(params.first(_SELECTION)), tuple(out), unknown
 
 
 def _node_data(chunk, k):
@@ -356,6 +386,7 @@ def _node_data(chunk, k):
         n = _u32(count)
         if _leaf(values).payload_size != n * _VECTOR.size:
             raise EditError("operation %d: %d bytes for %d offsets" % (k, values.payload_size, n))
+        _take(n, "operation %d's offsets" % k)
         offsets = tuple(_finite(v, "operation %d's offset %d" % (k, i))
                         for i, v in enumerate(_VECTOR.iter_unpack(values.view())))
     name = held.first(_NODE_NAME)
@@ -369,6 +400,7 @@ def read_edit_poly(data):
     held = _container(data, "per-node data")
     ops = []
     for c in held.children:
+        _take(1, "the operations")
         if c.id == _OPERATION:
             ops.append([_u32(c), None, None, None, []])
         elif not ops:
@@ -376,7 +408,8 @@ def read_edit_poly(data):
         elif c.id == _PARAMETERS:
             if ops[-1][2] is not None:
                 raise EditError("operation %d has two parameter records" % (len(ops) - 1))
-            ops[-1][1], ops[-1][2] = _parameters(c, len(ops) - 1)
+            ops[-1][1], ops[-1][2], more = _parameters(c, len(ops) - 1)
+            ops[-1][4].extend(more)
         elif c.id == _NODE_DATA:
             if ops[-1][3] is not None:
                 raise EditError("operation %d has two node data records" % (len(ops) - 1))

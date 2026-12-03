@@ -381,6 +381,19 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual(kept.first(0x2740).unpack("<I"), (4,))
         self.assertEqual(modifiers.Context(IDENTITY_4, None).data, None)
 
+    def test_context_data_read_once_and_not_without_a_matrix(self):
+        """A derived object's context data is copied once per reader (two nodes of one instance share it); a context
+        whose matrix cannot be read keeps no data and names no issue for it."""
+        data = node(0x2512, leaf(0x2740, struct.pack("<I", 4)))
+        s = _scene(node(0), _modifier(1), _derived(0x2032, (1, 0), [node(0x2500, leaf(0x2510, IDENTITY), data)]),
+                   _derived(0x2032, (1, 0), [node(0x2500, leaf(0x2510, IDENTITY[:20]), data)]))
+        reader = modifiers.Modifiers(s)
+        first, again = (reader.object_stack(2).modifiers[0] for _k in range(2))
+        self.assertIs(first.context.data, again.context.data)
+        bad = reader.object_stack(3)
+        self.assertIsNone(bad.modifiers[0].context)
+        self.assertEqual(len(bad.issues), 1)  # the matrix only
+
     def test_shared_modifier_read_once(self):
         s = _scene(node(0), _modifier(1), _derived(0x2032, (1, 0), [_context()]),
                    _derived(0x2032, (1, 0), [_context()]))

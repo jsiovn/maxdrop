@@ -95,8 +95,7 @@ class TestStackEdits(unittest.TestCase):
         self.assertEqual(em.records[:2], (
             edits.AttributeChanges((edits.AttributeChange(4, 0x10, 192), edits.AttributeChange(5, 0x10, 192))),
             edits.SmoothingChanges((edits.SmoothingChange(4, 4, 4), edits.SmoothingChange(5, 4, 4)))))
-        self.assertEqual(em.records[2:], CONSTANTS)
-        self.assertEqual(192 >> 5, 6)  # zero-based ID 6: 3ds Max's ID 7
+        self.assertEqual(em.records[2:], CONSTANTS)  # value 192: the zero-based ID 6 (3ds Max's 7) shifted by 5
 
     def test_edit_mesh_create(self):
         em = self.one("FixtureEMeshCreate", "Edit Mesh")
@@ -356,10 +355,37 @@ class TestSynthetic(unittest.TestCase):
             with self.subTest(why), self.assertRaises(EditError):
                 edits.read_ffd(data)
 
-    def test_readers_by_class(self):
-        self.assertEqual(edits.CONTEXT_READERS, {(MOD, classids.EDIT_MESH): edits.read_edit_mesh,
-                                                 (MOD, classids.EDIT_POLY): edits.read_edit_poly,
-                                                 (MOD, classids.EDIT_SPLINE): edits.read_edit_spline})
+    def test_item_cap(self):
+        """One read makes at most MAX_ITEMS records, items, set bits and offsets; the budget is per read."""
+        saved = edits.MAX_ITEMS
+        edits.MAX_ITEMS = 8  # every chunk of a list, the two counts included, is one
+        try:
+            five = moves(*((k, (0.0, 0.0, 0.0)) for k in range(5)))
+            self.assertEqual(len(edits.read_edit_mesh(mesh(five)).records[0].items), 5)  # 2 counts, 1 record, 5 items
+            self.assertEqual(len(edits.read_edit_mesh(mesh(five)).records[0].items), 5)  # a fresh budget
+            cases = {
+                "items": (edits.read_edit_mesh, mesh(moves(*((k, ZERO) for k in range(6))))),
+                "records": (edits.read_edit_mesh, mesh(*(leaf(0x0999) for _k in range(7)))),
+                "set bits": (edits.read_edit_mesh, mesh(node(0x0270, bitarray(8, bytes([0xFF]))))),
+                "offsets": (edits.read_edit_poly, poly(operation(53, data=node(
+                    0x0238, leaf(0x12C3, u32(6)), leaf(0x12C4, bytes(72)))))),
+                "parameters": (edits.read_edit_poly, poly(operation(53, *((k, u32(0)) for k in range(6))))),
+                "spline records": (edits.read_edit_spline, spline([(0, k, ZERO) for k in range(9)], stored=())),
+            }
+            for why, (read, data) in cases.items():
+                with self.subTest(why), self.assertRaises(EditError):
+                    read(data)
+            self.assertEqual(edits.read_edit_mesh(mesh(node(0x0270, bitarray(8, bytes([0x0F]))))).records[0].bits,
+                             edits.Bits(8, (0, 1, 2, 3)))
+        finally:
+            edits.MAX_ITEMS = saved
+
+    def test_poly_unknown_parameter_chunks(self):
+        """In 0x0600, 0x0440 and 0x0450 are known and skipped; any other chunk is kept on the operation."""
+        params = node(0x0234, node(0x0600, leaf(0x0400), leaf(0x0410, u32(14) + u32(0)), node(0x0440, leaf(0x0500)),
+                                   leaf(0x0450, u32(4)), leaf(0x0460, b"ab")))
+        (op,) = edits.read_edit_poly(poly(leaf(0x0230, u32(53)) + params)).operations
+        self.assertEqual(([p.id for p in op.parameters], op.unknown), ([14], (edits.Unknown(0x0460, 2),)))
 
 
 if __name__ == "__main__":

@@ -21,11 +21,11 @@ the shared ones). Its k-th 0x2500 is the modifier context of reference slot k: 0
 1 to 4, then u32 flags), 0x2511 = the context's box (min, max), +1e30 .. -1e30 when Max had not computed it
 before saving, and 0x2512 = the modifier's data for this node (reader/edits.py reads it), kept as a copy indexed
 on its own: a Modifier may outlive the compound file (convert keeps the UVW Maps it applied), and a chunk of the
-stream would keep the file mapped.
-A world-space modifier sits in a 0x2033 derived object, [world-space modifiers, the object's derived
-object or its base object], so it comes above every object-space modifier. A modifier keeps 0x39BF{0x0100: UTF-16 name, empty = the
-class name; 0x0110 present: off; 0x0120: off in the viewport; 0x0130: off in the renderer}. Its parameter blocks
-and gizmo controller (superclass 0x9008) are among its references. docs/FORMAT.md says which fixture shows what.
+stream would keep the file mapped. A world-space modifier sits in a 0x2033 derived object, [world-space modifiers, the
+object's derived object or its base object], so it comes above every object-space modifier. A modifier keeps
+0x39BF{0x0100: UTF-16 name, empty = the class name; 0x0110 present: off; 0x0120: off in the viewport; 0x0130: off in the
+renderer}. Its parameter blocks and gizmo controller (superclass 0x9008) are among its references. docs/FORMAT.md says
+which fixture shows what.
 
 The stack is read, never evaluated: the file holds no result of it. The file comes from anywhere: a derived-object
 cycle or a damaged derived object raises ChunkError (as Scene.object_stack does); a missing or damaged context
@@ -54,7 +54,8 @@ _BOX = struct.Struct("<6f")
 class Context(collections.namedtuple("Context", "tm box data", defaults=(None,))):
     """A modifier's context on one node: tm, a 4x4 tuple of row tuples (row-vector convention, row 4 = the
     translation), box ((min x, y, z), (max x, y, z)) in the space of tm, None when the file holds none, and data
-    the 0x2512 chunk (a copy of its own, as stored: a container, or a leaf), None when the context has none."""
+    the 0x2512 chunk (a copy of its own, as stored: a container, or a leaf), None when the context has none. A
+    Chunk compares by identity: two Contexts holding data are equal only when they come from one read."""
     __slots__ = ()
 
 
@@ -101,13 +102,13 @@ def _matrix(chunk):
 
 
 def _detached(chunk):
-    """chunk with its payload copied into a stream of its own (the stream's string codec kept)."""
-    payload = chunk.tobytes()
-    size = 6 + len(payload)
-    if size > 0x7FFFFFFF:
-        raise ChunkError("0x%04X of %d bytes" % (chunk.id, len(payload)))
-    head = struct.pack("<HI", chunk.id, size | (0x80000000 if chunk.container else 0))
-    return chunks.index(head + payload, strings=chunk.strings)[0]
+    """chunk with its payload copied, once, into a stream of its own (the stream's string codec kept)."""
+    size = 6 + chunk.payload_size
+    if size > 0x7FFFFFFF:  # past a 32-bit chunk header
+        raise ChunkError("0x%04X of %d bytes" % (chunk.id, chunk.payload_size))
+    buf = bytearray(struct.pack("<HI", chunk.id, size | (0x80000000 if chunk.container else 0)))
+    buf += chunk.view()
+    return chunks.index(buf, strings=chunk.strings)[0]
 
 
 def _box(chunk):
@@ -130,6 +131,7 @@ class Modifiers:
     def __init__(self, scene):
         self.scene = scene
         self._info = {}
+        self._data = {}  # (derived object, slot) -> (its context's detached 0x2512 or None, why it is None or None)
 
     def _derived_kind(self, i):
         """0x2032 or 0x2033 when object i is a derived object (a special id no class claims), else None."""
@@ -190,8 +192,7 @@ class Modifiers:
         self._info[i] = info
         return info
 
-    @staticmethod
-    def _context(d, k, contexts, issues):
+    def _context(self, d, k, contexts, issues):
         if k >= len(contexts) or not contexts[k].container:
             issues.append((d, "no modifier context for reference slot %d" % k))
             return None
@@ -206,11 +207,17 @@ class Modifiers:
         except ChunkError as e:
             issues.append((d, "modifier context %d: %s" % (k, e)))
         if tm is not None:
-            held = c.first(_CONTEXT_DATA)
-            try:
-                data = None if held is None else _detached(held)
-            except ChunkError as e:
-                issues.append((d, "modifier context %d: its data (0x2512): %s" % (k, e)))
+            kept = self._data.get((d, k))
+            if kept is None:
+                held, why = c.first(_CONTEXT_DATA), None
+                try:
+                    data = None if held is None else _detached(held)
+                except (ChunkError, MemoryError) as e:
+                    why = "modifier context %d: its data (0x2512): %s" % (k, e or type(e).__name__)
+                kept = self._data[d, k] = (data, why)
+            data, why = kept
+            if why is not None:
+                issues.append((d, why))
         return None if tm is None else Context(tm, box, data)
 
     def object_stack(self, i):
