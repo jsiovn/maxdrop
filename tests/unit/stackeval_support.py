@@ -6,7 +6,7 @@
 stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
 groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
 its sidecar, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and synthetic Edit Spline
-data."""
+data; the Edit Poly nodes of stack_edits and synthetic Edit Poly data."""
 import importlib
 import importlib.util
 import json
@@ -36,6 +36,7 @@ stackeval = importlib.import_module(_PKG + ".convert.stackeval")
 smooth = importlib.import_module(_PKG + ".convert.stackeval.smooth")
 edit_mesh = importlib.import_module(_PKG + ".convert.stackeval.edit_mesh")
 edit_spline = importlib.import_module(_PKG + ".convert.stackeval.edit_spline")
+edit_poly = importlib.import_module(_PKG + ".convert.stackeval.edit_poly")
 shapes = importlib.import_module(_PKG + ".reader.shapes")
 extrude = importlib.import_module(_PKG + ".convert.extrude")
 chunks = importlib.import_module(_PKG + ".reader.chunks")
@@ -216,3 +217,45 @@ def edit_spline_modifier(data, tm=IDENTITY, index=13):
     """A reader Modifier of class Edit Spline whose context holds data (a 0x2512 Chunk, or None)."""
     return reader_modifiers.Modifier(index, classids.EDIT_SPLINE, classids.SC_OSMODIFIER, "Edit Spline", True, True,
                                      True, reader_modifiers.Context(tm, None, data), {}, {}, {}, None, 100, False, 0)
+
+
+def edits_poly_nodes():
+    """[(node name, the Edit Poly's reader Modifier, the base's reader MeshData)] of stack_edits, in walk order
+    (detached: usable once the file is closed)."""
+    out = []
+    with cfb.CompoundFile(EDITS) as cf:
+        sc = reader_scene.Scene.from_file(cf)
+        stacks = reader_modifiers.Modifiers(sc)
+        for i in sc.walk():
+            node = sc.node(i)
+            st = stacks.stack(node)
+            if st.modifiers and st.modifiers[0].class_id == classids.EDIT_POLY:
+                out.append((node.name, st.modifiers[0], geometry.read_mesh(sc, st.base)))
+    return out
+
+
+def poly_operation(op, params=((14, u32(0)), (71, u32(0))), offsets=None, count=None, data=True):
+    """The chunks of one Edit Poly operation: its id, its parameters ((id, raw value) pairs) and, when data, its
+    per-node data with offsets (a list of 3-tuples; None: no 0x12C3 / 0x12C4) and their count (default: theirs)."""
+    plist = node(0x0600, *(leaf(0x0410, u32(pid) + raw) for pid, raw in params), leaf(0x0440, u32(4)),
+                 leaf(0x0450, u32(4)))
+    parts = [leaf(0x0230, u32(op)), node(0x0234, plist)]
+    if data:
+        held = [] if offsets is None else [
+            leaf(0x12C3, u32(len(offsets) if count is None else count)),
+            leaf(0x12C4, b"".join(struct.pack("<3f", *o) for o in offsets))]
+        parts.append(node(0x0238, *held, leaf(0x12C5, "Node".encode("utf-16-le"))))
+    return b"".join(parts)
+
+
+def edit_poly_data(*operations):
+    """An Edit Poly's per-node data (a 0x2512 Chunk): an empty vertex selection, then the operations (chunk bytes)."""
+    return chunks.index(node(0x2512, node(0x0200, leaf(0x2700, u32(0))), leaf(0x0240), *operations))[0]
+
+
+def edit_poly_modifier(data, tm=IDENTITY, block=IDENTITY, index=17):
+    """A reader Modifier of class Edit Poly whose context holds data (a 0x2512 Chunk, or None) and whose block (slot
+    0) holds parameter 13 = block (block None: no parameter block; FakeBlock: that one)."""
+    blocks = {} if block is None else {0: block if isinstance(block, FakeBlock) else FakeBlock({13: block})}
+    return reader_modifiers.Modifier(index, classids.EDIT_POLY, classids.SC_OSMODIFIER, "Edit Poly", True, True, True,
+                                     reader_modifiers.Context(tm, None, data), blocks, {}, {}, None, 100, False, 0)
