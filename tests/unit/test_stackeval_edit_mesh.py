@@ -1,0 +1,202 @@
+# SPDX-FileCopyrightText: 2026 jsiovn
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Tests of maxdrop/convert/stackeval/edit_mesh.py, the Edit Mesh modifier: no Blender. The Edit Mesh nodes of
+stack_edits against 3ds Max's own evaluated meshes (tests/fixtures/stack_edits.eval.jsonl: vertices, triangles in
+order, smoothing groups, material IDs), FixtureEMeshCreate refused; each guard on synthetic per-node data.
+
+    python -I -m unittest discover tests
+"""
+import os
+import sys
+import types
+import unittest
+
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
+    counted, deleted, edit_mesh, edit_mesh_data, edit_mesh_modifier, EDITS, EDITS_SIDECAR,
+    edits_mesh_nodes, geometry, leaf, mesh, node, numpy, sidecar, smooth_modifier, stackeval, u32,
+)
+
+QUAD = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)]
+TRIANGLES = [[0, 1, 2], [1, 3, 2]]
+MOVE, ATTRIBUTE, SMOOTHING = "<I3f", "<3I", "<3I"
+
+
+def triangles(groups=1):
+    """A Carrier of two triangles (an Editable Mesh), groups per face, material IDs 0 and channel 1 per loop."""
+    data = mesh(QUAD, TRIANGLES, groups)
+    data.maps[1] = geometry.MapChannel(1, numpy.asarray(QUAD, dtype=numpy.float32),
+                                       numpy.asarray([0, 1, 2, 1, 3, 2], dtype=numpy.int32))
+    return stackeval.of_base(data, stackeval.EDITABLE_MESH)
+
+
+def run(*records, carrier=None, counts=(4, 2), **kw):
+    return edit_mesh.evaluate(None, edit_mesh_modifier(edit_mesh_data(*records, counts=counts), **kw),
+                              carrier or triangles())
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+@unittest.skipUnless(os.path.exists(EDITS) and os.path.exists(EDITS_SIDECAR), "no stack_edits")
+class StackEdits(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.nodes = {name: (m, data) for name, m, data in edits_mesh_nodes()}
+        cls.side = sidecar(EDITS_SIDECAR)
+
+    def test_the_nodes(self):
+        self.assertEqual(sorted(self.nodes), sorted(
+            ["FixtureEMeshPlain", "FixtureEMeshVerts", "FixtureEMeshDelete", "FixtureEMeshCreate",
+             "FixtureEMeshMatSG", "FixtureEMeshUVW"]))
+
+    def test_equal_to_3ds_max(self):
+        # FixtureEMeshUVW: its UVW Map above switched off (probed)
+        for name in ("FixtureEMeshPlain", "FixtureEMeshVerts", "FixtureEMeshDelete", "FixtureEMeshMatSG",
+                     "FixtureEMeshUVW"):
+            m, data = self.nodes[name]
+            want = self.side[name].get("probed", self.side[name]["eval"])
+            c = stackeval.of_base(data, stackeval.EDITABLE_MESH)
+            out, notes = edit_mesh.evaluate(None, m, c)
+            got = out.data
+            self.assertEqual(notes, ())
+            self.assertEqual((out.order, out.kind, out.groups_native), (stackeval.TRIANGLES, c.kind, True), name)
+            self.assertEqual(got.positions.shape, (len(want["verts"]), 3), name)
+            self.assertLessEqual(float(numpy.abs(got.positions - numpy.asarray(want["verts"])).max()), 1e-6, name)
+            self.assertEqual(got.loop_vertices.tolist(), [v for f in want["faces"] for v in f], name)
+            self.assertEqual(got.loop_totals.tolist(), [3] * len(want["faces"]), name)
+            self.assertEqual(got.smoothing_groups.tolist(), want["sg"], name)
+            self.assertEqual((got.material_ids.astype(int) + 1).tolist(), want["mat"], name)  # the sidecar's: one-based
+            for ch in got.maps.values():
+                self.assertEqual(len(ch.indices), len(got.loop_vertices), name)
+
+    def test_the_base_is_left_as_it_was(self):
+        m, data = self.nodes["FixtureEMeshVerts"]
+        before = data.positions.copy()
+        edit_mesh.evaluate(None, m, stackeval.of_base(data, stackeval.EDITABLE_MESH))
+        self.assertTrue((data.positions == before).all())
+
+    def test_create_is_refused_by_its_clones(self):
+        m, data = self.nodes["FixtureEMeshCreate"]
+        with self.assertRaisesRegex(stackeval.Refused, "^record 0x0130 is not evaluated$"):
+            edit_mesh.evaluate(None, m, stackeval.of_base(data, stackeval.EDITABLE_MESH))
+
+    def test_registered_and_keyed_per_node(self):
+        m, _data = self.nodes["FixtureEMeshVerts"]
+        found = stackeval.entry(m)
+        self.assertIs(found.evaluate, edit_mesh.evaluate)
+        self.assertTrue(found.moves)
+        self.assertEqual(stackeval.key_part(m)[2], (m.derived, m.slot))  # the context holds per-node data
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Applied(unittest.TestCase):
+
+    def test_never_edited_passes(self):
+        c = triangles()
+        out, notes = run(counts=(0, 0))
+        self.assertEqual(notes, ())
+        self.assertEqual(out.order, stackeval.TRIANGLES)
+        # over polygons, or anything else, the input passes too; its order is no longer 3ds Max's (triangles there)
+        poly = stackeval.of_base(c.data, stackeval.EDITABLE_POLY)
+        out, _ = run(counts=(0, 0), carrier=poly, tm=((2.0,) * 4,) * 4)
+        self.assertIs(out.data, poly.data)
+        self.assertIsNone(out.order)
+        # counts, and records that change nothing: an empty move, the constants, no face deleted
+        out, _ = run(counted(0x0140, MOVE), leaf(0x0300, u32(2)), deleted(2), carrier=poly)
+        self.assertIs(out.data, poly.data)
+
+    def test_moves_add_the_offset(self):
+        out, _ = run(counted(0x0140, MOVE, (3, 2.0, 3.0, 4.0)))
+        self.assertEqual(out.data.positions[3].tolist(), [3.0, 4.0, 4.0])
+        self.assertEqual(out.data.positions[:3].tolist(), [list(map(float, p)) for p in QUAD[:3]])
+
+    def test_material_id_and_smoothing(self):
+        out, _ = run(counted(0x0220, ATTRIBUTE, (1, 0x10, 6 << 5)),
+                     counted(0x0230, SMOOTHING, (0, 0b110, 0b100)), carrier=triangles(0b011))
+        self.assertEqual(out.data.material_ids.tolist(), [0, 6])
+        self.assertEqual(out.data.smoothing_groups.tolist(), [0b101, 0b011])  # outside the mask kept
+
+    def test_deleted_faces_leave_the_vertices_and_the_maps_follow(self):
+        out, _ = run(deleted(2, 0))
+        d = out.data
+        self.assertEqual(len(d.positions), 4)
+        self.assertEqual(d.loop_vertices.tolist(), [1, 3, 2])
+        self.assertEqual(d.loop_starts.tolist(), [0])
+        self.assertEqual(d.maps[1].indices.tolist(), [1, 3, 2])
+        self.assertEqual((d.stored_vertices, d.stored_faces), (4, 1))
+        out, _ = run(deleted(2, 0, 1))
+        self.assertEqual((len(out.data.loop_starts), len(out.data.loop_vertices)), (0, 0))
+
+    def test_selections_are_skipped(self):
+        sel = node(0x0400, leaf(0x2700, u32(4) + b"\x01"))
+        out, _ = run(sel, counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)))
+        self.assertEqual(out.data.positions[0].tolist(), [1.0, 0.0, 0.0])
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Refused(unittest.TestCase):
+
+    def refused(self, pattern, *records, **kw):
+        with self.assertRaisesRegex(stackeval.Refused, pattern):
+            run(*records, **kw)
+
+    def test_counts_that_differ(self):
+        self.refused("made on 5 vertices and 2 faces, the mesh below has 4 and 2",
+                     counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), counts=(5, 2))
+
+    def test_a_context_matrix_not_the_identity(self):
+        tm = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 1.0, 1.0))
+        self.refused("context matrix is not the identity", counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), tm=tm)
+
+    def test_an_unknown_record(self):
+        # a never-edited Edit Mesh with a record not read is refused too, named by its id
+        self.refused("^record 0x0170 is not evaluated$", node(0x0170, leaf(0x2700, u32(4) + b"\x00")), counts=(0, 0))
+        self.refused("^record 0x0208 is not evaluated$", counted(0x0208, "<6I", (0, 0, 1, 2, 1, 3 << 16)))
+
+    def test_an_attribute_other_than_the_material_id(self):
+        self.refused("attribute change 0x20 is not evaluated", counted(0x0220, ATTRIBUTE, (0, 0x20, 1)))
+
+    def test_an_index_past_its_count(self):
+        self.refused("vertex 4 past the count 4", counted(0x0140, MOVE, (4, 1.0, 0.0, 0.0)))
+        self.refused("face 2 past the count 2", counted(0x0220, ATTRIBUTE, (2, 0x10, 32)))
+        self.refused("face 7 past the count 2", counted(0x0230, SMOOTHING, (7, 1, 1)))
+        self.refused("deleted faces count 3 faces", deleted(3, 2))
+
+    def test_an_index_changed_twice(self):
+        self.refused("a vertex changed twice", counted(0x0140, MOVE, (1, 1.0, 0.0, 0.0), (1, 0.0, 1.0, 0.0)))
+        self.refused("a face changed twice", counted(0x0220, ATTRIBUTE, (0, 0x10, 32)),
+                     counted(0x0220, ATTRIBUTE, (0, 0x10, 64)))
+
+    def test_a_material_id_past_the_range(self):
+        self.refused("material ID 65537 past 65536", counted(0x0220, ATTRIBUTE, (0, 0x10, 0x10000 << 5)))
+
+    def test_not_triangles_in_3ds_max_order(self):
+        for kind in (stackeval.EDITABLE_POLY, stackeval.PRIMITIVE, stackeval.EXTRUSION):
+            c = stackeval.of_base(triangles().data, kind)
+            self.refused("not 3ds Max's own triangles", counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), carrier=c)
+
+    def test_smoothing_over_groups_that_are_not_3ds_max_s(self):
+        smoothed, _ = stackeval.entry(smooth_modifier()).evaluate(None, smooth_modifier(auto=0, bits=1), triangles())
+        self.refused("need 3ds Max's groups below", counted(0x0230, SMOOTHING, (0, 1, 1)), carrier=smoothed)
+        # a move over them is fine: the groups stay the Smooth's
+        out, _ = run(counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), carrier=smoothed)
+        self.assertFalse(out.groups_native)
+
+    def test_data_that_cannot_be_read(self):
+        with self.assertRaisesRegex(stackeval.Refused, "^no per-node data"):
+            edit_mesh.evaluate(None, edit_mesh_modifier(None), triangles())
+        with self.assertRaisesRegex(stackeval.Refused, "^no modifier context$"):
+            edit_mesh.evaluate(None, edit_mesh_modifier(None)._replace(context=None), triangles())
+        cut = counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0))[:-4]
+        cut = cut[:2] + (len(cut)).to_bytes(4, "little") + cut[6:]
+        self.refused("^its edit cannot be read: ", cut)
+
+
+if __name__ == "__main__":
+    unittest.main()

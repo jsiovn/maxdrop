@@ -4,11 +4,13 @@
 
 """What the tests of maxdrop/convert/stackeval/ share: numpy when present, the package loaded without Blender, the
 stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
-groups, the Smooth nodes of stack_deform read once, and small mesh builders."""
+groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
+its sidecar, synthetic Edit Mesh data (0x2512 chunks)."""
 import importlib
 import importlib.util
 import json
 import os
+import struct
 import sys
 import types
 
@@ -20,6 +22,8 @@ except ImportError:  # optional here: CI installs it, Blender ships it
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 DEFORM_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_deform.eval.jsonl")
+EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
+EDITS_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_edits.eval.jsonl")
 
 _PKG = "maxdrop_convert_test"  # the same package as test_convert_scene: the add-on's __init__ never runs
 if _PKG not in sys.modules:
@@ -29,6 +33,8 @@ if _PKG not in sys.modules:
 conv = importlib.import_module(_PKG + ".convert.scene")
 stackeval = importlib.import_module(_PKG + ".convert.stackeval")
 smooth = importlib.import_module(_PKG + ".convert.stackeval.smooth")
+edit_mesh = importlib.import_module(_PKG + ".convert.stackeval.edit_mesh")
+chunks = importlib.import_module(_PKG + ".reader.chunks")
 geometry = importlib.import_module(_PKG + ".reader.geometry")
 cfb = importlib.import_module(_PKG + ".reader.cfb")
 classids = importlib.import_module(_PKG + ".reader.classids")
@@ -102,3 +108,59 @@ def smooth_modifier(auto=1, threshold=0.5235987901687622, bits=0, indirect=0, in
     return reader_modifiers.Modifier(index, classids.SMOOTH, classids.SC_OSMODIFIER, "Smooth", True, True, True,
                                      reader_modifiers.Context(tm, None), {0: FakeBlock(values)} if blocks is None
                                      else blocks, {}, {}, None, 100, False, 0)
+
+
+def edits_mesh_nodes():
+    """[(node name, the Edit Mesh's reader Modifier, the base's reader MeshData)] of stack_edits, in walk order (the
+    per-node data is a detached copy: usable once the file is closed)."""
+    out = []
+    with cfb.CompoundFile(EDITS) as cf:
+        sc = reader_scene.Scene.from_file(cf)
+        stacks = reader_modifiers.Modifiers(sc)
+        for i in sc.walk():
+            node = sc.node(i)
+            st = stacks.stack(node)
+            if st.modifiers and st.modifiers[0].class_id == classids.EDIT_MESH:
+                out.append((node.name, st.modifiers[0], geometry.read_mesh(sc, st.base)))
+    return out
+
+
+def leaf(cid, payload=b""):
+    return struct.pack("<HI", cid, 6 + len(payload)) + payload
+
+
+def node(cid, *children):
+    body = b"".join(children)
+    return struct.pack("<HI", cid, (6 + len(body)) | 0x80000000) + body
+
+
+def u32(v):
+    return struct.pack("<I", v)
+
+
+def edit_mesh_data(*records, counts=(4, 2)):
+    """An Edit Mesh's per-node data (a 0x2512 Chunk) of the incoming counts and the records (chunk bytes)."""
+    return chunks.index(node(0x2512, leaf(0x2740, u32(4)), node(0x4000, leaf(0x0100, u32(counts[0])),
+                                                                 leaf(0x0110, u32(counts[1])), *records)))[0]
+
+
+def counted(cid, fmt, *items):
+    """A record of a u32 count and items packed by fmt."""
+    return leaf(cid, u32(len(items)) + b"".join(struct.pack(fmt, *it) for it in items))
+
+
+def deleted(count, *faces):
+    """A deleted faces record (0x0270): a BitArray of count bits, faces set."""
+    raw = bytearray((count + 7) // 8)
+    for f in faces:
+        raw[f // 8] |= 1 << f % 8
+    return node(0x0270, leaf(0x2700, u32(count) + bytes(raw)))
+
+
+IDENTITY = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
+
+
+def edit_mesh_modifier(data, tm=IDENTITY, index=11):
+    """A reader Modifier of class Edit Mesh whose context holds data (a 0x2512 Chunk, or None)."""
+    return reader_modifiers.Modifier(index, classids.EDIT_MESH, classids.SC_OSMODIFIER, "Edit Mesh", True, True, True,
+                                     reader_modifiers.Context(tm, None, data), {}, {}, {}, None, 100, False, 0)
