@@ -67,11 +67,12 @@ EXTRUDE = ("0x000000a0", "0x00000000")  # its ClassID as the oracle writes it
 UVW_MAP = ("0x000f72b1", "0x00000000")
 # the classes MaxDrop evaluates on a shape, below its Extrude (convert/stackeval/ SHAPES): Edit Spline
 SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
-# the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh
-EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000")}
+# the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh, Edit Poly
+EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7")}
 # evaluated classes refused above an extrusion (not measured): Smooth; an edited Edit Mesh (not 3ds Max's own
-# triangles; one that changes nothing passes: no fixture has it, nor an edited one on an Editable Poly)
-REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000")}
+# triangles; one that changes nothing passes: no fixture has it, nor an edited one on an Editable Poly); an Edit Poly
+# with an operation (not 3ds Max's own polygons; one without passes: no fixture has it)
+REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7")}
 # TurboSmooth, MeshSmooth, Shell, Symmetry: kept as Blender modifiers (convert/modifiers.py)
 CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3b9b1a16", "0x6d84e8d0"),
                ("0x2d7e702b", "0x0be41a6e")}
@@ -81,7 +82,8 @@ FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
 NOT_EVALUATED = {"FixtureUVWShrink"}
 # node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
-REFUSED = {"FixtureEMeshCreate": ("0x00000050", "0x00000000")}  # stack_edits: a clone and a made face
+REFUSED = {"FixtureEMeshCreate": ("0x00000050", "0x00000000"),  # stack_edits: a clone and a made face
+           "FixtureEPolyExtrude": ("0x79aa6e1d", "0x71a075b7")}  # stack_edits: an extrude
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -92,7 +94,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "exposure.max": 2,  # exposure: FixtureExpTint's vignetting and white balance
                   # stack_deform: what sits above its FFD modifiers, two Smooths' prevent indirect approximated
                   "stack_deform.max": 8,
-                  # stack_edits: what sits above its Edit Poly, FixtureEMeshCreate's Edit Mesh refused
+                  # stack_edits: FixtureEMeshCreate's Edit Mesh and FixtureEPolyExtrude's Edit Poly refused
                   "stack_edits.max": 2}
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}

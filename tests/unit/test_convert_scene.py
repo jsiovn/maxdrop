@@ -104,7 +104,7 @@ UV_LAYERS = {
     "procedurals": collections.defaultdict(lambda: ["UVMap"], {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]}),
     "stack_deform": ["UVMap"],  # its FFDs are not applied (the base meshes are built), its Smooths are
     "stack_edits": collections.defaultdict(lambda: ["UVMap"], {"FixtureESplExtrude": []}),  # its Edit Meshes are
-    # applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys not; its Extrude makes no mapping
+    # applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys but the extrude; its Extrude makes no mapping
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -243,10 +243,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_deform": ["modifiers: Smooth: prevent indirect smoothing is approximated"] * 2
           + ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
           + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 4,
-          # stack_edits: what sits above its Edit Poly (not evaluated yet); its Edit Splines and Edit Meshes are
-          # applied but FixtureEMeshCreate's (a clone and a made face)
+          # stack_edits: its Edit Splines, Edit Meshes and Edit Polys are applied but FixtureEMeshCreate's (a clone
+          # and a made face) and FixtureEPolyExtrude's (an extrude)
           "stack_edits": ["modifiers: Edit Mesh not applied: record 0x0130 is not evaluated",
-                          "modifiers: TurboSmooth above Edit Poly is not converted"]}
+                          "modifiers: Edit Poly not applied: operation 41 is not evaluated"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -272,7 +272,8 @@ SHARP_EDGES_DEFORM = {"FixtureSmoothAutoUVW": 48, "FixtureSmoothAutoTurbo": 48, 
 # stack_edits: boxes of 2 x 2 x 2 segments, a group per side: 12 x 2
 SHARP_EDGES_TWO_SEGMENT_BOX = 24
 # stack_edits' Edit Mesh nodes where the edit changes them: FixtureEMeshDelete's hole opens two box edges (open: not sharp)
-SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22}
+# FixtureEPolyTurbo: its TurboSmooth (Smooth Result) is converted above the Edit Poly and smooths every edge
+SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0}
 
 
 def _run_py_table(name):

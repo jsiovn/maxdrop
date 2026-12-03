@@ -27,6 +27,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   right above it is made from the edited shape (it stayed a curve before). An Edit Spline on more than one spline,
   on another knot count than its edit was made on or under a modifier context that is not the identity is not applied
   (a line in the report).
+- Modifiers: an Edit Poly on an Editable Poly that only moved vertices is applied as 3ds Max replays it; a
+  TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier and a UVW Map above it is
+  applied. Any other Edit Poly operation (named in the report), more than one operation, an Edit Poly on
+  another kind of mesh or under a modifier context that is not the identity are not applied (a line in the
+  report).
 
 ### Fixed
 
