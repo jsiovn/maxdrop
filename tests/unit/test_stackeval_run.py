@@ -21,8 +21,8 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
-    cfb, classids, conv, DEFORM, geometry, mesh, numpy, reader_modifiers, reader_scene, ROOT, smooth_modifier,
-    stackeval,
+    cfb, classids, conv, DEFORM, geometry, mesh, numpy, patching, reader_modifiers, reader_scene, ROOT,
+    smooth_modifier, stackeval,
 )
 
 STUB = classids.ClassId(0x51AB0001, 0x51AB0002)  # a class no file holds
@@ -49,7 +49,7 @@ class StubClasses(unittest.TestCase):
         def refusing(_scene, _m, _carrier):
             raise stackeval.Refused("no")
 
-        base = stackeval.base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
+        base = stackeval.of_base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
         above = smooth_modifier(index=8)
         run = (_stub(), above)
         with self.registered(refusing):
@@ -88,7 +88,7 @@ class StubClasses(unittest.TestCase):
                                       d.loop_starts, d.smoothing_groups, d.material_ids, d.maps)
             return carrier._replace(data=moved), ()
 
-        base = stackeval.base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
+        base = stackeval.of_base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
         for moves in (True, False):
             with self.registered(far, moves=moves):
                 desc, runs, ranges = _desc(), conv._Runs(), {}
@@ -107,7 +107,7 @@ class StubClasses(unittest.TestCase):
         def keep(_scene, _m, carrier):
             return carrier, ()
 
-        base = stackeval.base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
+        base = stackeval.of_base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
         for key, meshes in ((None, 1), (lambda m: (m.index, m.slot), 2)):
             with self.registered(keep, key=key):
                 desc, runs = _desc(), conv._Runs()
@@ -121,7 +121,7 @@ class StubClasses(unittest.TestCase):
         def noting(_scene, _m, carrier):
             return carrier, ("a note",)
 
-        base = stackeval.base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
+        base = stackeval.of_base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
         with self.registered(noting):
             desc, runs = _desc(), conv._Runs()
             for node, key in ((0, (3, None)), (1, (4, None))):  # two bases: two runs, one modifier
@@ -130,7 +130,7 @@ class StubClasses(unittest.TestCase):
 
     def test_a_dropped_base_lets_its_runs_go(self):
         runs = conv._Runs()
-        base = stackeval.base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
+        base = stackeval.of_base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
         conv._mapped_mesh(SCENE, _desc(), runs, {}, (3, None), base, (), 0, None, 1.0)
         self.assertIn(3, runs.made)
         runs.drop(3)
@@ -177,6 +177,25 @@ class Bases(unittest.TestCase):
         refused = [r for _i, r in desc.issues if r.startswith("modifiers: ")]
         self.assertEqual(len(refused), 1)
         self.assertTrue(refused[0].endswith(" not applied: the mesh below is an extrusion (not measured)"), refused)
+
+    def test_a_uvw_map_keeps_the_order(self):
+        """The carrier a run of UVW Maps gives keeps the base's kind and order (uvwmap fixture: Editable Polys and
+        primitives under UVW Maps)."""
+        seen = []
+        real = conv._described
+
+        def described(desc, ran, *args, **kw):
+            seen.append((ran.done != (), ran.carrier.kind, ran.carrier.order, ran.carrier.groups_native))
+            return real(desc, ran, *args, **kw)
+
+        with patching.patch_all(conv, "_described", described):
+            conv.read(os.path.join(ROOT, "tests", "fixtures", "uvwmap.max"))
+        mapped = {s[1:] for s in seen if s[0]}
+        self.assertTrue(mapped)
+        for kind, order, native in mapped:
+            self.assertTrue(native)
+            self.assertEqual(order, stackeval.POLYGONS if kind == stackeval.EDITABLE_POLY else
+                             stackeval.TRIANGLES if kind == stackeval.EDITABLE_MESH else None, kind)
 
     def test_smooth_is_applied_in_stack_deform(self):
         desc = conv.read(DEFORM)

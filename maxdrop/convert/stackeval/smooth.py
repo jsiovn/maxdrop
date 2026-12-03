@@ -7,7 +7,8 @@
 Block 0 (reference slot 0): 0 auto smooth, 1 threshold (radians), 2 the smoothing bits, 3 prevent indirect
 smoothing. Auto smooth off: every face gets the bits (0: every face flat). Auto smooth on: a polygon's normal is
 Newell's; the faces joined through edges (of two faces) whose normals meet at less than the threshold form a region,
-an edge inside a region is smooth, one between two regions hard, an edge of more than two faces hard. Prevent indirect
+an edge inside a region is smooth, one between two regions hard, an edge of more than two faces hard (its first
+two faces share no group, which mesh_description reads as hard). Prevent indirect
 smoothing: every edge over the threshold is hard: an approximation (the probe found a folded case where 3ds Max
 hardens fewer), named in the notes.
 
@@ -24,7 +25,7 @@ imported when a mesh is evaluated.
 import math
 
 from ...reader import geometry, pblock
-from .base import EDITABLE_MESH, EDITABLE_POLY, PRIMITIVE, Refused
+from .base import EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, PRIMITIVE, Refused
 
 SLOT_BLOCK = 0
 P_AUTO, P_THRESHOLD, P_BITS, P_INDIRECT = 0, 1, 2, 3
@@ -67,7 +68,8 @@ def evaluate(_scene, modifier, carrier):
     import numpy
     auto, threshold, bits, indirect = read_params(modifier)
     if carrier.kind != EDITABLE_POLY and carrier.kind not in PROVISIONAL_P1:
-        raise Refused("the mesh below is an %s (not measured)" % carrier.kind)
+        raise Refused("the mesh below is %s (not measured)" % ("an extrusion" if carrier.kind == EXTRUSION else
+                                                                "of another kind"))
     # P2, provisional (maxdrop-8gz.6.3): a selection passed up from below is not considered; every face is smoothed
     data = carrier.data
     if auto:
@@ -79,14 +81,23 @@ def evaluate(_scene, modifier, carrier):
     return carrier._replace(data=out, groups_native=False), (INDIRECT,) if auto and indirect else ()
 
 
+def _following(numpy, lv, starts, totals):
+    """The next loop of each loop's face, int32 (the last loop of a face closes it)."""
+    following = numpy.arange(1, len(lv) + 1, dtype=numpy.int32)
+    following[starts + totals - 1] = starts
+    return following
+
+
 def _normals(numpy, p, lv, starts, totals, face):
-    """Unit Newell normals per face (float64); Refused for a face whose normal has no length."""
-    following = numpy.arange(1, len(lv) + 1)
-    if len(starts):
-        following[starts + totals - 1] = starts  # the last loop of a face closes it
-    q = numpy.asarray(p, dtype=numpy.float64)[lv]
-    c = numpy.cross(q, q[following])
-    n = numpy.stack([numpy.bincount(face, weights=c[:, k], minlength=len(starts)) for k in range(3)], axis=1)
+    """Unit Newell normals per face (float64), summed one component at a time (the arrays per loop are the peak of
+    a mesh's conversion); Refused for a face whose normal has no length."""
+    following = _following(numpy, lv, starts, totals)
+    p = numpy.asarray(p, dtype=numpy.float64)
+    n = numpy.zeros((len(starts), 3))
+    for k, (a, b) in enumerate(((1, 2), (2, 0), (0, 1))):  # (q x q')_k = q_a q'_b - q_b q'_a
+        qa, qb = p[lv, a], p[lv, b]
+        n[:, k] = numpy.bincount(face, weights=qa * qb[following] - qb * qa[following], minlength=len(starts))
+        del qa, qb
     length = numpy.sqrt((n * n).sum(axis=1))
     if not (length > 0).all():
         raise Refused("a face has no normal (zero area)")
@@ -94,12 +105,13 @@ def _normals(numpy, p, lv, starts, totals, face):
 
 
 def _edges(numpy, lv, starts, totals, face):
-    """(f, g, more): the two faces of each edge of exactly two faces (int64 arrays, in edge order), and per edge of
+    """(f, g, more): the two faces of each edge of exactly two faces (index arrays, in edge order), and per edge of
     more than two faces its first two distinct faces (an (M, 2) array): the pair a hard edge there separates."""
-    following = numpy.arange(1, len(lv) + 1)
-    following[starts + totals - 1] = starts
-    b = lv[following]
-    key = numpy.minimum(lv, b) * (int(lv.max()) + 1) + numpy.maximum(lv, b)
+    b = lv[_following(numpy, lv, starts, totals)]
+    key = numpy.minimum(lv, b).astype(numpy.int64)
+    key *= int(lv.max()) + 1
+    key += numpy.maximum(lv, b)
+    del b
     order = numpy.argsort(key, kind="stable")
     key, owner = key[order], face[order]
     first = numpy.flatnonzero(numpy.concatenate(([True], key[1:] != key[:-1])))
@@ -134,13 +146,14 @@ def _regions(numpy, n, f, g):
 def _auto_groups(data, threshold, indirect):
     """uint32 groups per face for auto smooth (the module's docstring)."""
     import numpy
-    lv = numpy.asarray(data.loop_vertices, dtype=numpy.int64)
-    starts = numpy.asarray(data.loop_starts, dtype=numpy.int64)
-    totals = numpy.asarray(data.loop_totals, dtype=numpy.int64)
+    # int32 per loop (indices are int32 in reader.geometry), int64 only for the edge key
+    lv = numpy.asarray(data.loop_vertices, dtype=numpy.int32)
+    starts = numpy.asarray(data.loop_starts, dtype=numpy.int32)
+    totals = numpy.asarray(data.loop_totals, dtype=numpy.int32)
     n = len(starts)
     if not len(lv):
         return numpy.ones(n, dtype=numpy.uint32)
-    face = numpy.repeat(numpy.arange(n), totals)
+    face = numpy.repeat(numpy.arange(n, dtype=numpy.int32), totals)
     normals = _normals(numpy, data.positions, lv, starts, totals, face)
     f, g, more = _edges(numpy, lv, starts, totals, face)
     a, b = normals[f], normals[g]
@@ -184,35 +197,35 @@ def _assigned(n, f, g, hard):
     """Bit masks (Python ints) per face: the faces of each smooth pair (f[k], g[k]) share a bit, those of each hard
     pair share none, a face left without a bit gets one its hard neighbours lack. Greedy: a smooth pair takes a bit
     of either face where the other's hard neighbours allow it, else the lowest one neither's allows."""
-    mask = [0] * n
+    mask, ban = [0] * n, [0] * n  # ban: the bits of a face's hard neighbours, kept as they gain bits
     near = [[] for _ in range(n)]
     for x, y in hard:
         near[x].append(y)
         near[y].append(x)
 
-    def banned(x):
-        m = 0
-        for y in near[x]:
-            m |= mask[y]
-        return m
+    def gain(x, bit):
+        # a face gains each of at most MAX_GROUPS bits once: linear in the hard pairs, whatever a file's face sizes
+        if not mask[x] & bit:
+            mask[x] |= bit
+            for y in near[x]:
+                ban[y] |= bit
 
     every = (1 << MAX_GROUPS) - 1
     for x, y in zip(f, g):
         if mask[x] & mask[y]:
             continue
-        bx, by = banned(x), banned(y)
-        free = (mask[x] & ~by) or (mask[y] & ~bx) or (every & ~(bx | by))
+        free = (mask[x] & ~ban[y]) or (mask[y] & ~ban[x]) or (every & ~(ban[x] | ban[y]))
         if not free:
             raise Refused("more than %d smoothing groups needed" % MAX_GROUPS)
         bit = free & -free
-        mask[x] |= bit
-        mask[y] |= bit
+        gain(x, bit)
+        gain(y, bit)
     for x in range(n):
         if not mask[x]:
-            free = every & ~banned(x)
+            free = every & ~ban[x]
             if not free:
                 raise Refused("more than %d smoothing groups needed" % MAX_GROUPS)
-            mask[x] = free & -free
+            gain(x, free & -free)
     return mask
 
 

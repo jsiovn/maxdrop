@@ -136,7 +136,8 @@ evaluated (an issue).
 
 Blender modifiers: right above what is evaluated here (the run; a UVW Map left unapplied changes no geometry), the
 run of TurboSmooth, MeshSmooth, Shell and Symmetry that render becomes node.converted (convert.modifiers
-ModifierDescriptions, bottom first), built as Subdivision Surface, Solidify and Mirror; the first other modifier, or one the rules refuse, ends the run, and each of the four above it is an issue.
+ModifierDescriptions, bottom first), built as Subdivision Surface, Solidify and Mirror; the first other modifier,
+or one the rules refuse, ends the run, and each of the four above it is an issue.
 The lowest converted smoother that changes the shading sets the mesh's, which adds ("shading", SMOOTH or CREASE) to the mesh key: SMOOTH
 leaves no sharp edge or flat face, CREASE keeps them and sets md.creases. A converted Shell gives its rim smoothing
 groups of its own in 3ds Max, hard against both surfaces: unless a smoother with Smooth Result is above it, the

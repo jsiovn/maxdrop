@@ -30,6 +30,6 @@ def order_of(kind, data):
     return None
 
 
-def base(data, kind):
+def of_base(data, kind):
     """The Carrier of a base mesh: its order (order_of), its own smoothing groups."""
     return Carrier(data, order_of(kind, data), True, kind)

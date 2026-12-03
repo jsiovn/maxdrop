@@ -54,8 +54,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 remaining[stack.base] += 1
         except ChunkError as exc:
             found[i] = exc
-    data_of = {}  # base object index -> its convert.stackeval Carrier, or None when the reader refused or does not
-    # read it
+    data_of = {}  # base object index -> its convert.stackeval Carrier, or None when there is no mesh (_base_mesh)
     runs = _Runs()  # the runs evaluated per base object, until its last node (_mapped_mesh)
     built = [0]  # face corners the primitives and extrusions made so far
     extrusions = _Extrusions(scene, desc, shape_of, built)  # shared by the shapes' nodes and the mesh lights
@@ -232,13 +231,14 @@ def _base_mesh(scene, desc, base, node, built, check):
     except geometry.GeometryError as exc:
         desc.issues.append((node, "geometry: %s" % exc))
         return None
-    if data is not None:
-        kind = stackeval.EDITABLE_MESH if scene.is_a(base, classids.SC_GEOMOBJECT, classids.EDITABLE_MESH) else \
-            stackeval.EDITABLE_POLY
-        return stackeval.base(data, kind)
+    if data is not None:  # a class read_mesh reads beside these two: no kind (its order not known, None)
+        kind = next((k for cid, k in ((classids.EDITABLE_MESH, stackeval.EDITABLE_MESH),
+                                      (classids.EDITABLE_POLY, stackeval.EDITABLE_POLY))
+                     if scene.is_a(base, classids.SC_GEOMOBJECT, cid)), None)
+        return stackeval.of_base(data, kind)
     if primitives.is_primitive(scene, base):
         data = _primitive(scene, base, desc.issues, node, built)
-        return None if data is None else stackeval.base(data, stackeval.PRIMITIVE)
+        return None if data is None else stackeval.of_base(data, stackeval.PRIMITIVE)
     return None
 
 

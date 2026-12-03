@@ -5,7 +5,7 @@
 """Modifiers evaluated on a mesh, one after the other: the registry, the carrier and the refusal.
 
     found = entry(modifier)             # Entry(evaluate, moves, key) of a reader Modifier's class, None without one
-    c = Carrier(data, order, groups_native, kind)     # a reader MeshData and what is known of it
+    c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind)
     c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated
     part = key_part(modifier)           # what decides its result, for the mesh key (found.key's when it gives one)
 
@@ -19,7 +19,8 @@ POLYGONS (an Editable Poly without dead vertices or faces: order_of) or None (an
 extrusion, an Editable Poly the reader renumbered). It is set from the base object's class, never from stored counts
 alone; an evaluator that keeps the vertices and faces keeps it. groups_native says whether the smoothing groups are
 3ds Max's own numbers (False once a rule such as Smooth assigned bits of its own that only give the right hard
-edges). kind is the base: EDITABLE_POLY, EDITABLE_MESH, PRIMITIVE or EXTRUSION.
+edges). kind is the base: EDITABLE_POLY, EDITABLE_MESH, PRIMITIVE, EXTRUSION, or None for a class read beside
+them that no rule knows.
 No bpy; numpy is imported by the rules when a mesh is evaluated.
 """
 import collections
@@ -27,7 +28,7 @@ import collections
 from ...reader import classids
 from . import smooth
 from .base import (  # noqa: F401  (the package's names)
-    base, Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, order_of, POLYGONS, PRIMITIVE, Refused, TRIANGLES,
+    Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, of_base, order_of, POLYGONS, PRIMITIVE, Refused, TRIANGLES,
 )
 
 

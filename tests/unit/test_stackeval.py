@@ -14,6 +14,7 @@ import os
 import sys
 import types
 import unittest
+from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
 if _TESTS not in sys.modules:
@@ -42,12 +43,12 @@ class Carrier(unittest.TestCase):
         self.assertIsNone(stackeval.order_of(stackeval.EDITABLE_POLY, mesh(FOLDED, TRIANGLES, stored_faces=3)))
         self.assertIsNone(stackeval.order_of(stackeval.PRIMITIVE, tri))
         self.assertIsNone(stackeval.order_of(stackeval.EXTRUSION, tri))
-        c = stackeval.base(tri, stackeval.EDITABLE_MESH)
+        c = stackeval.of_base(tri, stackeval.EDITABLE_MESH)
         self.assertEqual((c.order, c.groups_native, c.kind), (stackeval.TRIANGLES, True, stackeval.EDITABLE_MESH))
 
     def test_smooth_keeps_the_order_and_its_groups_are_not_native(self):
         for kind in (stackeval.EDITABLE_MESH, stackeval.EDITABLE_POLY, stackeval.PRIMITIVE):
-            c = stackeval.base(mesh(FOLDED, TRIANGLES), kind)
+            c = stackeval.of_base(mesh(FOLDED, TRIANGLES), kind)
             out, _notes = smooth.evaluate(None, smooth_modifier(), c)
             self.assertEqual((out.order, out.kind, out.groups_native), (c.order, kind, False))
             self.assertIs(out.data.positions, c.data.positions)  # Smooth moves no vertex
@@ -94,7 +95,7 @@ class SmoothFixture(unittest.TestCase):
         self.assertEqual(len(self.nodes), 6)
         counts = {}
         for name, m, data in self.nodes:
-            out, notes = smooth.evaluate(None, m, stackeval.base(data, stackeval.EDITABLE_POLY))
+            out, notes = smooth.evaluate(None, m, stackeval.of_base(data, stackeval.EDITABLE_POLY))
             ours = hard_edges(out.data)
             self.assertEqual(ours, hard_from_triangles(self.side[name]["probed"]), name)
             counts[name] = len(ours)
@@ -109,7 +110,7 @@ class SmoothFixture(unittest.TestCase):
 class SmoothRules(unittest.TestCase):
 
     def evaluate(self, m, data, kind=stackeval.EDITABLE_POLY):
-        return smooth.evaluate(None, m, stackeval.base(data, kind))
+        return smooth.evaluate(None, m, stackeval.of_base(data, kind))
 
     def test_p1_triangles_by_their_own_normals(self):
         """P1: a triangle mesh is evaluated by its triangles' normals: folded over the threshold, the edge between
@@ -193,6 +194,17 @@ class SmoothRules(unittest.TestCase):
         with self.assertRaisesRegex(stackeval.Refused, "more than 32 smoothing groups needed"):
             smooth._assigned(33, [], [], clique)
         self.assertEqual(len(set(smooth._assigned(32, [], [], [p for p in clique if max(p) < 32]))), 32)
+        # the same through the regions' colouring: 33 regions of one face each, every one next to every other
+        pairs = numpy.asarray(clique, dtype=numpy.int64)
+        with self.assertRaisesRegex(stackeval.Refused, "more than 32 smoothing groups needed"):
+            smooth._coloured(numpy, numpy.arange(33), pairs[:, 0], pairs[:, 1], numpy.zeros((0, 2), dtype=numpy.int64))
+        few = pairs[pairs.max(axis=1) < 32]
+        got = smooth._coloured(numpy, numpy.arange(32), few[:, 0], few[:, 1], numpy.zeros((0, 2), dtype=numpy.int64))
+        self.assertEqual(len(set(got.tolist())), 32)
+
+    def test_a_mesh_of_another_kind_is_refused(self):
+        with self.assertRaisesRegex(stackeval.Refused, r"^the mesh below is of another kind \(not measured\)$"):
+            self.evaluate(smooth_modifier(), mesh(FOLDED, TRIANGLES), None)
 
     def test_a_pair_both_smooth_and_hard_is_refused(self):
         groups = numpy.asarray(smooth._assigned(2, [0], [1], []), dtype=numpy.uint32)
@@ -204,15 +216,17 @@ class SmoothRules(unittest.TestCase):
                       numpy.zeros((0, 2), dtype=numpy.int64))
 
     def test_a_hard_edge_of_three_faces_inside_one_region(self):
-        """Three coplanar triangles on one edge (0, 1), joined in one region through other smooth edges: the edge
-        of three faces stays hard, its first two faces share no group."""
+        """Three coplanar triangles on one edge (0, 1), the first two (in loop order) joined in one region through
+        the fourth: the edge of three faces stays hard, its first two faces share no group, each shares one with the
+        fourth (the greedy assignment, not one bit per region)."""
         p = [(0, 0, 0), (1, 0, 0), (0.5, 1, 0), (0.5, -1, 0), (0.5, 0.5, 0.001)]
-        faces = [[0, 1, 2], [1, 0, 3], [0, 1, 4], [4, 1, 2]]
-        out, _notes = self.evaluate(smooth_modifier(threshold=math.radians(80)), mesh(p, faces))
+        faces = [[0, 1, 2], [0, 1, 4], [1, 0, 3], [4, 1, 2]]
+        with mock.patch.object(smooth, "_coloured", side_effect=AssertionError("one bit per region")):
+            out, _notes = self.evaluate(smooth_modifier(threshold=math.radians(80)), mesh(p, faces))
         g = out.data.smoothing_groups.tolist()
         self.assertEqual(g[0] & g[1], 0)
-        self.assertIn((0, 1), hard_edges(out.data))
-
+        self.assertTrue(g[0] & g[3] and g[1] & g[3], g)
+        self.assertEqual(hard_edges(out.data), {(0, 1)})
 
 if __name__ == "__main__":
     unittest.main()
