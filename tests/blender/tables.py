@@ -152,7 +152,8 @@ FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,
                  "FixtureShellPlane": 1.0,  # stack_shell's base plane (its Shell is a Solidify)
                  "FixtureEmitterSource": 1.0,  # vray_mesh_light's source
-                 "FixtureBaseSmoothMesh": 1.0, "FixtureBaseSmoothMeshIndirect": 1.0}  # stack_bases' folded grids
+                 "FixtureBaseSmoothMesh": 1.0, "FixtureBaseSmoothMeshIndirect": 1.0,  # stack_bases' folded grids
+                 "FixtureFFDFlat": 1.0}  # stack_ffd_b's plane (its FFD not applied)
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided
