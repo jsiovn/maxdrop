@@ -25,6 +25,8 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   the mesh 3ds Max makes of it: walls, floors and ceilings drawn as outlines arrive closed, with their caps.
 - **UVW Map** (planar, box, cylindrical, spherical) applied to its map channel, and **TurboSmooth, MeshSmooth, Shell
   and Symmetry** kept as Subdivision Surface, Solidify and Mirror modifiers.
+- **Smooth, Edit Spline, Edit Mesh, FFD 2x2x2** (vertices inside the lattice) and an **Edit Poly** that only moves
+  vertices applied as 3ds Max evaluates the stack, from the bottom up to the first modifier MaxDrop does not apply.
 - **Position, rotation, scale and the whole hierarchy**, matched by the file's own object references (two objects
   with the same name stay apart); groups and Dummy helpers become empties.
 - **Scene units**: a scene saved in millimeters, centimeters, inches or feet arrives at its real size in meters.
@@ -47,11 +49,11 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   with their depth of field; the camera the file renders becomes the scene camera (a VRayPhysicalCamera's exposure
   the scene's view exposure) and the file's render size Blender's.
 
-Not yet, in the order they are planned: the other modifiers (Edit Poly, Edit Mesh, FFD, Noise…: the object arrives
-as it was before them), Corona lights, the sky and Skylight, proxies and displacement, Teapot, other shapes
-(Star, Text, Helix, Donut…), other procedural maps (Gradient Ramp, VRayDirt…: simplified to the image below them),
-animation, bones. EEVEE draws an IES light without its distribution. See
-[docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).
+Not yet, in the order they are planned: the other modifiers (FFD 3x3x3, 4x4x4, box and cylinder, Noise, Bend, the
+other Edit Poly operations…: the object arrives as it was before them), Corona lights, the sky and Skylight,
+proxies and displacement, Teapot, other shapes (Star, Text, Helix, Donut…), other procedural maps (Gradient Ramp,
+VRayDirt…: simplified to the image below them), animation, bones. EEVEE draws an IES light without its
+distribution. See [docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).
 
 ## Install
 
@@ -146,9 +148,10 @@ any importer; it then complains about a missing manifest. Import a `.zip` throug
 **The scene arrives at the wrong size.** The file states its unit and **Units: Auto** uses it. If the scene was
 modelled in another unit than it was saved with, pick that unit in **Units**; **Scale** is an extra factor.
 
-**Objects are missing or misshapen.** A modifier MaxDrop does not apply (Edit Poly, Edit Mesh, FFD…) leaves the
-object as it was below it; an object MaxDrop cannot convert arrives as an empty with its 3ds Max class in the
-custom property `maxdrop_class`. The text **MaxDrop Report** (Text Editor) lists them, and what became of the materials.
+**Objects are missing or misshapen.** A modifier MaxDrop does not apply (FFD 3x3x3, 4x4x4, box or cylinder, Noise,
+Bend, an Edit Poly that does more than move vertices…) leaves the object as it was below it; an object MaxDrop
+cannot convert arrives as an empty with its 3ds Max class in the custom property `maxdrop_class`. The text
+**MaxDrop Report** (Text Editor) lists them, and what became of the materials.
 
 **Which 3ds Max versions?** MaxDrop's own test files are saved by 3ds Max 2020, also in the 2017, 2018 and 2019
 formats, and scenes of 3ds Max 2015 and 2020 have been imported; files of 3ds Max 2013 and later are expected to
