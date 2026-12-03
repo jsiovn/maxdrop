@@ -751,9 +751,9 @@ class TestFixtures(unittest.TestCase):
                 counted = {}  # object index: its head, for the FFDs of by_count and their Master Point Controllers
                 for i in range(len(s)):
                     if s.entry(i) is not None and s.entry(i).class_id in by_count:
-                        n = math.prod(s.chunk(i).first(0x0300).unpack("<3I"))
+                        count = math.prod(s.chunk(i).first(0x0300).unpack("<3I"))
                         refs = dict(struct.iter_unpack("<Ii", s.chunk(i).first(0x2035).tobytes()[4:]))
-                        counted.update({i: 3 + n, refs[2]: n})
+                        counted.update({i: 3 + count, refs[2]: count})
                 seen = {}
                 for i in range(len(s)):
                     chunk = s.chunk(i)
