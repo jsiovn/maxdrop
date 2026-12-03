@@ -111,6 +111,7 @@ UV_LAYERS = {
                                                                "FixtureBaseEMeshExtrudeDelete": [],
                                                                "FixtureBaseEMeshExtrudeMatID": []}),
     "stack_select": ["UVMap"],  # boxes; its FFD, Smooth, Edit Mesh and Edit Poly are not applied
+    "stack_emesh": ["UVMap"],  # boxes; its Edit Mesh is not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -263,7 +264,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_bases": [],
           # stack_select: the UVW Maps above its Edit Mesh and Edit Poly (not evaluated yet)
           "stack_select": ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
-          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2}
+          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2,
+          # stack_emesh: nothing above its Edit Mesh; it is left out without a line yet
+          "stack_emesh": []}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -520,7 +523,8 @@ class Fixtures(unittest.TestCase):
                     "stack_edits": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_contexts": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_bases": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "stack_select": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_select": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    "stack_emesh": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
