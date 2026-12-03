@@ -1,0 +1,104 @@
+# SPDX-FileCopyrightText: 2026 jsiovn
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""What the tests of maxdrop/convert/stackeval/ share: numpy when present, the package loaded without Blender, the
+stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
+groups, the Smooth nodes of stack_deform read once, and small mesh builders."""
+import importlib
+import importlib.util
+import json
+import os
+import sys
+import types
+
+try:
+    import numpy
+except ImportError:  # optional here: CI installs it, Blender ships it
+    numpy = None
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
+DEFORM_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_deform.eval.jsonl")
+
+_PKG = "maxdrop_convert_test"  # the same package as test_convert_scene: the add-on's __init__ never runs
+if _PKG not in sys.modules:
+    _pkg = types.ModuleType(_PKG)
+    _pkg.__path__ = [os.path.join(ROOT, "maxdrop")]
+    sys.modules[_PKG] = _pkg
+conv = importlib.import_module(_PKG + ".convert.scene")
+stackeval = importlib.import_module(_PKG + ".convert.stackeval")
+smooth = importlib.import_module(_PKG + ".convert.stackeval.smooth")
+geometry = importlib.import_module(_PKG + ".reader.geometry")
+cfb = importlib.import_module(_PKG + ".reader.cfb")
+classids = importlib.import_module(_PKG + ".reader.classids")
+pblock = importlib.import_module(_PKG + ".reader.pblock")
+reader_modifiers = importlib.import_module(_PKG + ".reader.modifiers")
+reader_scene = importlib.import_module(_PKG + ".reader.scene")
+_spec_patching = importlib.util.spec_from_file_location("maxdrop_test_patching",
+                                                        os.path.join(ROOT, "tests", "patching.py"))
+patching = importlib.util.module_from_spec(_spec_patching)
+_spec_patching.loader.exec_module(patching)  # patch_all(): a split package's modules read their own names
+
+
+def sidecar(path=DEFORM_SIDECAR):
+    """{node name: record} of a .eval.jsonl sidecar (docs/FORMAT.md: per node mesh and probed, object space)."""
+    with open(path, encoding="ascii") as f:
+        return {r["name"]: r for r in map(json.loads, f) if r}
+
+
+def hard_from_triangles(mesh):
+    """The hard edges of a sidecar mesh (verts, faces as triangles, sg) as a set of sorted vertex pairs: an edge of
+    two smoothed triangles that share no group (the oracle's rule, conv.sharp_edges)."""
+    faces = numpy.asarray(mesh["faces"], dtype=numpy.int32).reshape(-1, 3)
+    groups = numpy.asarray(mesh["sg"], dtype=numpy.uint32)
+    sharp = conv.sharp_edges(faces.ravel(), numpy.arange(0, 3 * len(faces), 3), numpy.full(len(faces), 3), groups)
+    return {tuple(e) for e in sharp.tolist()}
+
+
+def hard_edges(data):
+    """The hard edges of reader MeshData data as a set of sorted vertex pairs (conv.sharp_edges)."""
+    sharp = conv.sharp_edges(data.loop_vertices, data.loop_starts, data.loop_totals, data.smoothing_groups)
+    return {tuple(e) for e in sharp.tolist()}
+
+
+def deform_smooth_nodes():
+    """[(node name, the Smooth's reader Modifier, the base's reader MeshData)] of stack_deform, in walk order."""
+    out = []
+    with cfb.CompoundFile(DEFORM) as cf:
+        sc = reader_scene.Scene.from_file(cf)
+        stacks = reader_modifiers.Modifiers(sc)
+        for i in sc.walk():
+            node = sc.node(i)
+            st = stacks.stack(node)
+            if st.modifiers and st.modifiers[0].class_id == classids.SMOOTH:
+                out.append((node.name, st.modifiers[0], geometry.read_mesh(sc, st.base)))
+    return out
+
+
+def mesh(positions, faces, groups=1, stored_vertices=None, stored_faces=None):
+    """A reader MeshData of positions (V, 3) and faces (lists of vertex indices), every face in groups."""
+    starts = numpy.cumsum([0] + [len(f) for f in faces[:-1]]).astype(numpy.int32)
+    return geometry.MeshData(numpy.asarray(positions, dtype=numpy.float32),
+                             numpy.asarray([v for f in faces for v in f], dtype=numpy.int32), starts,
+                             numpy.full(len(faces), groups, dtype=numpy.uint32),
+                             numpy.zeros(len(faces), dtype=numpy.uint16), {}, stored_vertices, stored_faces)
+
+
+class FakeBlock:
+    """A ParamBlock2 stand-in: get(pid) from a dict."""
+
+    def __init__(self, values):
+        self.values = values
+
+    def get(self, pid, tab=0, default=None):
+        return self.values.get(pid, default)
+
+
+def smooth_modifier(auto=1, threshold=0.5235987901687622, bits=0, indirect=0, index=7, blocks=None):
+    """A reader Modifier of class Smooth with those parameters (block 0), identity context."""
+    values = {smooth.P_AUTO: auto, smooth.P_THRESHOLD: threshold, smooth.P_BITS: bits, smooth.P_INDIRECT: indirect}
+    tm = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
+    return reader_modifiers.Modifier(index, classids.SMOOTH, classids.SC_OSMODIFIER, "Smooth", True, True, True,
+                                     reader_modifiers.Context(tm, None), {0: FakeBlock(values)} if blocks is None
+                                     else blocks, {}, {}, None, 100, False, 0)

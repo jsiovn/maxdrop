@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 jsiovn
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Modifiers evaluated on a mesh, one after the other: the registry, the carrier and the refusal.
+
+    found = entry(modifier)             # Entry(evaluate, moves, key) of a reader Modifier's class, None without one
+    c = Carrier(data, order, groups_native, kind)     # a reader MeshData and what is known of it
+    c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated
+    part = key_part(modifier)           # what decides its result, for the mesh key (found.key's when it gives one)
+
+The registry is keyed by (superclass, ClassID), never by a class name: an entry's evaluate(scene, modifier,
+carrier) returns (a new Carrier, notes: short lines about the result, each named once per modifier) or raises
+Refused; moves says whether it can move positions (the caller then checks them against single precision again);
+key, when given, is a callable(modifier) -> its own key part, else key_part's default is used.
+
+order says whether the vertices and faces are 3ds Max's own, in kind and order: TRIANGLES (an Editable Mesh),
+POLYGONS (an Editable Poly without dead vertices or faces: order_of) or None (anything else: a primitive, an
+extrusion, an Editable Poly the reader renumbered). It is set from the base object's class, never from stored counts
+alone; an evaluator that keeps the vertices and faces keeps it. groups_native says whether the smoothing groups are
+3ds Max's own numbers (False once a rule such as Smooth assigned bits of its own that only give the right hard
+edges). kind is the base: EDITABLE_POLY, EDITABLE_MESH, PRIMITIVE or EXTRUSION.
+No bpy; numpy is imported by the rules when a mesh is evaluated.
+"""
+import collections
+
+from ...reader import classids
+from . import smooth
+from .base import (  # noqa: F401  (the package's names)
+    base, Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, order_of, POLYGONS, PRIMITIVE, Refused, TRIANGLES,
+)
+
+
+class Entry(collections.namedtuple("Entry", "evaluate moves key", defaults=(False, None))):
+    """A registered class: evaluate(scene, modifier, carrier) -> (Carrier, notes); moves: it can move positions;
+    key: None, or a callable(modifier) -> the key part it gives for itself."""
+    __slots__ = ()
+
+
+def entry(modifier):
+    """The Entry of reader Modifier modifier's class, None when it has none."""
+    return REGISTRY.get((modifier.superclass, modifier.class_id))
+
+
+def key_part(modifier):
+    """What decides modifier's result on a mesh: (its index, (context matrix, box) or None when its context cannot
+    be read, (derived object, reference slot) when the context holds per-node data, else None), or the part its
+    entry gives for itself. The Context itself is never in a key: its data compares by identity."""
+    found = entry(modifier)
+    if found is not None and found.key is not None:
+        return found.key(modifier)
+    c = modifier.context
+    return (modifier.index, None if c is None else (c.tm, c.box),
+            (modifier.derived, modifier.slot) if c is not None and c.data is not None else None)
+
+
+REGISTRY = {
+    (classids.SC_OSMODIFIER, classids.SMOOTH): Entry(smooth.evaluate),
+}
