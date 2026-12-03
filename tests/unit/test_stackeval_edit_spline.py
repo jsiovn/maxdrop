@@ -224,6 +224,47 @@ class ShapeStage(unittest.TestCase):
         self.assertEqual((knot.kind, knot.applied), (conv.CURVE, ()))
         self.assertEqual(desc.curves[knot.curve].splines[0].points[1][0] / desc.meters, -15.0)  # not moved
 
+    def test_shaped_keeps_the_edits_of_one_base_apart(self):
+        """_shaped on one base for two Edit Splines that differ only in their per-node slot (the context's data):
+        two stage keys, two shapes, two extrusions (also made again once dropped); a repeat is the cached _Shaped; a
+        refusal is named once per stage key; the base's stages go with runs.drop."""
+        with cfb.CompoundFile(os.path.join(ROOT, "tests", "fixtures", "extrude.max")) as cf:
+            sc = reader_scene.Scene.from_file(cf)
+            stacks = reader_modifiers.Modifiers(sc)
+            node = next(i for i in sc.walk() if sc.node(i).name == "FixtureExtRect")
+            obj = sc.node(node).object
+            base = sc.object_stack(obj).base
+            ext = [m for m in stacks.object_stack(obj).modifiers if m.renders][0]
+            desc, shape_of, runs = conv.SceneDescription(1.0), {}, conv._Runs()
+            sh = conv._shape(sc, desc, shape_of, base, node)
+            n = 3 * len(sh.splines[0].knots)
+            a = edit_spline_modifier(edit_spline_data(mapped(n, {4: (1.0, 0.0, 0.0)})), index=21)
+            b = a._replace(context=a.context._replace(data=edit_spline_data(mapped(n, {4: (0.0, 2.0, 0.0)}))),
+                           slot=1)
+            sa, sb = (conv._shaped(sc, desc, shape_of, runs, base, (m,), node) for m in (a, b))
+            self.assertNotEqual(sa.key, sb.key)
+            self.assertEqual((sa.done, sb.done, sa.stop, sb.stop), ((a,), (b,), None, None))
+            moved = [s.shape.splines[0].knots[1].point for s in (sa, sb)]
+            p = sh.splines[0].knots[1].point
+            self.assertEqual(moved, [(p[0] + 1.0, p[1], p[2]), (p[0], p[1] + 2.0, p[2])])
+            self.assertIs(conv._shaped(sc, desc, shape_of, runs, base, (a,), node + 1), sa)
+            extrusions = conv._Extrusions(sc, desc, shape_of, [0])
+            da, db = (extrusions.get(base, ext, node, shaped=s) for s in (sa, sb))
+            self.assertFalse(numpy.array_equal(da.positions, db.positions))
+            extrusions.drop(base)
+            numpy.testing.assert_array_equal(extrusions.get(base, ext, node, shaped=sb).positions, db.positions)
+
+            def refusing(_scene, _m, _shape):
+                raise stackeval.Refused("refused here")
+
+            c = a._replace(index=22)
+            with mock.patch.dict(stackeval.SHAPES, {(classids.SC_OSMODIFIER, classids.EDIT_SPLINE): refusing}):
+                refused = [conv._shaped(sc, desc, shape_of, runs, base, (c,), k) for k in (node, node + 1)]
+        self.assertEqual([(s.stop, s.done, s.key, s.shape) for s in refused], [(0, (), (), sh)] * 2)
+        self.assertEqual(len([r for _i, r in desc.issues if r.endswith(" not applied: refused here")]), 1)
+        runs.drop(base)
+        self.assertNotIn(base, runs.shaped)
+
     def test_each_edit_gets_its_own_curve_and_extrusion(self):
         """Two nodes of one base under different edits: the caches keyed per base keep them apart; without an edit
         the keys are those of a shape without a stage."""
