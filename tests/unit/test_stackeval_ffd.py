@@ -20,8 +20,8 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
-    chunks, controllers, conv, DEFORM, DEFORM_SIDECAR, deform_ffd_nodes, FakeBlock, FakeScene, ffd, ffd_modifier, ffd_points,
-    IDENTITY, leaf, mesh, node, numpy, pblock, REST, sidecar, stackeval, u32, UNIT_BOX,
+    chunks, controllers, conv, DEFORM, DEFORM_SIDECAR, deform_ffd_nodes, FakeBlock, FakeScene, ffd, ffd_modifier,
+    ffd_points, IDENTITY, leaf, mesh, node, numpy, pblock, REST, sidecar, stackeval, u32, UNIT_BOX,
 )
 
 NODES = ("FixtureFFDPointsUVW", "FixtureFFDLatticeUVW", "FixtureFFDPointsTurbo", "FixtureFFDLatticeTurbo",
@@ -192,6 +192,13 @@ class Evaluate(unittest.TestCase):
         self.assertLessEqual(float(numpy.abs(out.data.positions - self.carrier.data.positions).max()), 1e-6)
         self.assertEqual(out._replace(data=None), self.carrier._replace(data=None))
         self.assertIs(out.data.loop_vertices, self.carrier.data.loop_vertices)
+
+    def test_any_mesh_below(self):
+        # no guard on the base kind: positions only, the order and kind pass through
+        for kind in (stackeval.EDITABLE_MESH, stackeval.PRIMITIVE, stackeval.EXTRUSION):
+            self.carrier = stackeval.of_base(mesh(CUBE, FACES), kind)
+            out, _notes = self.run_ffd()
+            self.assertEqual(out._replace(data=None), self.carrier._replace(data=None), kind)
 
     def test_the_deform_mode(self):
         self.refused(r"^no parameter block \(reference slot 1\)$", ffd_modifier(blocks={}))

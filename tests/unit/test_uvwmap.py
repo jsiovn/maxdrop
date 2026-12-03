@@ -86,8 +86,8 @@ def _fixtures():
 
 def _match(tri_points, tri_normal, corners, faces):
     """The face corners (loop indices) of the built mesh at the three oracle corners, all on one face, where the
-    triangle they make faces the oracle's way (not the face's normal: a deformed quad is not planar); None when no
-    face holds them."""
+    triangle they make in the face's own loop order faces the oracle's way (not the face's normal: a deformed quad is
+    not planar); None when no face holds them."""
     picks = []
     for p in tri_points:
         near = numpy.flatnonzero(numpy.abs(corners - p).max(axis=1) <= POSITION_TOLERANCE * max(1.0, abs(p).max()))
@@ -98,7 +98,7 @@ def _match(tri_points, tri_normal, corners, faces):
     found = []
     for f in common:
         loops = [int(near[faces[near] == f][0]) for near in picks]
-        a, b, c = corners[loops]
+        a, b, c = corners[sorted(loops)]  # three loops of a face in increasing order keep its winding
         n = numpy.cross(b - a, c - a)
         if numpy.dot(n / (numpy.linalg.norm(n) or 1.0), tri_normal) > 0.99:
             found.append(loops)
@@ -259,8 +259,6 @@ class Fixtures(unittest.TestCase):
                 ot = numpy.asarray(o["object_transform"], dtype=numpy.float64).reshape(4, 3)
                 inv = numpy.linalg.inv(numpy.vstack((numpy.hstack((ot, [[0], [0], [0], [1]])))))
                 pos = numpy.asarray(data.positions, dtype=numpy.float64)
-                md = types.SimpleNamespace(loop_starts=data.loop_starts, loop_totals=data.loop_totals,
-                                           loop_vertices=data.loop_vertices)
                 faces = numpy.repeat(numpy.arange(len(data.loop_starts)), data.loop_totals)
                 corners = pos[data.loop_vertices]
                 for channel in o["eval_maps"]:
@@ -278,7 +276,7 @@ class Fixtures(unittest.TestCase):
                         poles = numpy.abs(tri[:, 7] / tile[1] - 0.5) > 0.5 - POLE if kind == "spherical" else \
                             numpy.zeros(3, dtype=bool)
                         f = faces[loops[0]]
-                        face_u = uvw[data.loop_starts[f]:data.loop_starts[f] + md.loop_totals[f], 0]
+                        face_u = uvw[data.loop_starts[f]:data.loop_starts[f] + data.loop_totals[f], 0]
                         _compare(self, label, kind, tile[0], uvw[loops], tri[:, 6:9], poles, face_u)
                         compared += 1
         self.assertEqual(compared, 800)  # the same, but FixtureUVWExtrude (a shape)
