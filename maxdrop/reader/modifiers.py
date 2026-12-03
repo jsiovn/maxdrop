@@ -21,7 +21,8 @@ the shared ones). Its k-th 0x2500 is the modifier context of reference slot k: 0
 1 to 4, then u32 flags), 0x2511 = the context's box (min, max), +1e30 .. -1e30 when Max had not computed it
 before saving, and 0x2512 = the modifier's data for this node (reader/edits.py reads it), kept as a copy indexed
 on its own: a Modifier may outlive the compound file (convert keeps the UVW Maps it applied), and a chunk of the
-stream would keep the file mapped. A world-space modifier sits in a 0x2033 derived object, [world-space modifiers, the object's derived
+stream would keep the file mapped.
+A world-space modifier sits in a 0x2033 derived object, [world-space modifiers, the object's derived
 object or its base object], so it comes above every object-space modifier. A modifier keeps 0x39BF{0x0100: UTF-16 name, empty = the
 class name; 0x0110 present: off; 0x0120: off in the viewport; 0x0130: off in the renderer}. Its parameter blocks
 and gizmo controller (superclass 0x9008) are among its references. docs/FORMAT.md says which fixture shows what.

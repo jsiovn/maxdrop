@@ -83,8 +83,8 @@ class TestStackEdits(unittest.TestCase):
         for name in ("FixtureEMeshVerts", "FixtureEMeshUVW"):
             em = self.one(name, "Edit Mesh")
             self.assertEqual((em.state, em.vertex_count, em.face_count), (4, 26, 48), name)
-            self.assertEqual(em.records, (edits.Moves((edits.Move(0, (2.0, 3.0, 4.0)), edits.Move(25, (2.0, 3.0, 4.0)))),)
-                             + CONSTANTS, name)
+            moved = edits.Moves((edits.Move(0, (2.0, 3.0, 4.0)), edits.Move(25, (2.0, 3.0, 4.0))))
+            self.assertEqual(em.records, (moved,) + CONSTANTS, name)
 
     def test_edit_mesh_delete(self):
         em = self.one("FixtureEMeshDelete", "Edit Mesh")
@@ -318,7 +318,8 @@ class TestSynthetic(unittest.TestCase):
     def test_spline(self):
         es = edits.read_edit_spline(spline([(0, 0, (1.0, 2.0, 3.0)), (-1, -1, ZERO)], stored=(4, 2)))
         self.assertEqual((es.state, es.inputs), (4, 1))
-        self.assertEqual(es.maps, ((edits.SplineRecord(0, 0, (1.0, 2.0, 3.0), 0), edits.SplineRecord(-1, -1, ZERO, 0)),))
+        self.assertEqual(es.maps, ((edits.SplineRecord(0, 0, (1.0, 2.0, 3.0), 0),
+                                    edits.SplineRecord(-1, -1, ZERO, 0)),))
         self.assertEqual([len(sp.knots) for sp in es.stored], [4, 2])
         bare = edits.read_edit_spline(chunk(node(0x2512, node(0x1000, leaf(0x1020, u32(0))))))
         self.assertEqual(bare, edits.EditSpline(0, None, (), None))

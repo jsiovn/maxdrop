@@ -14,11 +14,11 @@ FFD 2x2x2 in its own chunks. Read and bounded here, never applied (convert/ deci
 
 Edit Mesh: 0x2512{0x2740 u32 state, 0x4000{0x0100 u32 vertex count, 0x0110 u32 face count, records}}; a record is
 a u32 count then fixed-size items (Clones 0x0130, Moves 0x0140, MadeFaces 0x0208, AttributeChanges 0x0220,
-SmoothingChanges 0x0230, MapVertices 0x0334, MapFaces 0x0338: one record per chunk), a BitArray (DeletedFaces 0x0270; Selection 0x0400,
-0x0410, 0x0420 when they hold one), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328); any other record is kept as
-Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id, 0x0234{0x0600{0x0400 the
-selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238 (0x12C3 u32 count, 0x12C4 that
-many 3 x f32 offsets, 0x12C5 the node's name). Edit Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32
+SmoothingChanges 0x0230, MapVertices 0x0334, MapFaces 0x0338: one record per chunk), a BitArray (DeletedFaces
+0x0270; Selection 0x0400, 0x0410, 0x0420 when they hold one), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328);
+any other record is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32
+id, 0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238
+(0x12C3 u32 count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name). Edit Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32
 input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32 offset, u32}},
 0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then the bits, 8
 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2") says which fixture
