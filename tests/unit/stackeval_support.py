@@ -6,7 +6,8 @@
 stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
 groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
 its sidecar, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and synthetic Edit Spline
-data; the Edit Poly nodes of stack_edits and synthetic Edit Poly data."""
+data; the Edit Poly nodes of stack_edits and synthetic Edit Poly data; the FFD nodes of stack_deform evaluated
+in their open file and synthetic FFD modifiers."""
 import importlib
 import importlib.util
 import json
@@ -37,6 +38,8 @@ smooth = importlib.import_module(_PKG + ".convert.stackeval.smooth")
 edit_mesh = importlib.import_module(_PKG + ".convert.stackeval.edit_mesh")
 edit_spline = importlib.import_module(_PKG + ".convert.stackeval.edit_spline")
 edit_poly = importlib.import_module(_PKG + ".convert.stackeval.edit_poly")
+ffd = importlib.import_module(_PKG + ".convert.stackeval.ffd")
+controllers = importlib.import_module(_PKG + ".reader.controllers")
 shapes = importlib.import_module(_PKG + ".reader.shapes")
 extrude = importlib.import_module(_PKG + ".convert.extrude")
 chunks = importlib.import_module(_PKG + ".reader.chunks")
@@ -259,3 +262,54 @@ def edit_poly_modifier(data, tm=IDENTITY, block=IDENTITY, index=17):
     blocks = {} if block is None else {0: block if isinstance(block, FakeBlock) else FakeBlock({13: block})}
     return reader_modifiers.Modifier(index, classids.EDIT_POLY, classids.SC_OSMODIFIER, "Edit Poly", True, True, True,
                                      reader_modifiers.Context(tm, None, data), blocks, {}, {}, None, 100, False, 0)
+
+
+def deform_ffd_nodes():
+    """{node name: (the FFD's reader Modifier, the base's reader MeshData, ffd.evaluate's (Carrier, notes) or the
+    Refused it raised, the lattice's matrix)} of stack_deform, evaluated while the file is open (the evaluator reads
+    the scene)."""
+    out = {}
+    with cfb.CompoundFile(DEFORM) as cf:
+        sc = reader_scene.Scene.from_file(cf)
+        stacks = reader_modifiers.Modifiers(sc)
+        for i in sc.walk():
+            node = sc.node(i)
+            st = stacks.stack(node)
+            if st.modifiers and st.modifiers[0].class_id == classids.FFD_2X2X2:
+                m, data = st.modifiers[0], geometry.read_mesh(sc, st.base)
+                try:
+                    result = ffd.evaluate(sc, m, stackeval.of_base(data, stackeval.EDITABLE_POLY))
+                except stackeval.Refused as exc:
+                    result = exc
+                out[node.name] = (m, data, result, controllers.matrix(sc, m.refs[ffd.SLOT_LATTICE])[0])
+    return out
+
+
+REST = tuple(((i >> 2) & 1, (i >> 1) & 1, i & 1) for i in range(8))  # the FFD 2x2x2 points at rest
+UNIT_BOX = ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+
+
+def ffd_points(points=REST):
+    """An FFD 2x2x2's own chunk (a container holding 0x0200) of the points (8 3-tuples)."""
+    return chunks.index(node(0x2500, leaf(0x0200, b"".join(struct.pack("<3f", *p) for p in points))))[0]
+
+
+class FakeScene:
+    """A scene stand-in: chunk(i) gives the chunk held for object i."""
+
+    def __init__(self, held):
+        self.held = held
+
+    def chunk(self, i):
+        return self.held[i]
+
+
+def ffd_modifier(deform=0, refs=None, tm=IDENTITY, box=UNIT_BOX, blocks=None, context=True, index=19):
+    """A reader Modifier of class FFD 2x2x2: block (slot 1) id 2 = deform (FakeBlock values when blocks is None),
+    references refs (default: the lattice in slot 0, the block, the Master Point Controller), the context tm and
+    box (context False: none)."""
+    blocks = {1: FakeBlock({} if deform is None else {2: deform})} if blocks is None else blocks
+    refs = {0: 3, 1: 4, 2: 5} if refs is None else refs
+    ctx = reader_modifiers.Context(tm, box) if context else None
+    return reader_modifiers.Modifier(index, classids.FFD_2X2X2, classids.SC_OSMODIFIER, "FFD 2x2x2", True, True, True,
+                                     ctx, blocks, {}, refs, refs.get(0), 100, False, 1)

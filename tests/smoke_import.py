@@ -67,8 +67,10 @@ EXTRUDE = ("0x000000a0", "0x00000000")  # its ClassID as the oracle writes it
 UVW_MAP = ("0x000f72b1", "0x00000000")
 # the classes MaxDrop evaluates on a shape, below its Extrude (convert/stackeval/ SHAPES): Edit Spline
 SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
-# the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh, Edit Poly
-EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7")}
+# the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh, Edit Poly,
+# FFD 2x2x2
+EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
+             ("0x21325596", "0x2cd10bd0")}
 # evaluated classes refused above an extrusion (not measured): Smooth; an edited Edit Mesh (not 3ds Max's own
 # triangles; one that changes nothing passes: no fixture has it, nor an edited one on an Editable Poly); an Edit Poly
 # with an operation (not 3ds Max's own polygons; one without passes: no fixture has it)
@@ -92,8 +94,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "layers_render.max": 1,  # layers_render: FixtureByLayerNoReceive (its layer)
                   "vray_mesh_light.max": 1,  # vray_mesh_light: a mesh light without a mesh
                   "exposure.max": 2,  # exposure: FixtureExpTint's vignetting and white balance
-                  # stack_deform: what sits above its FFD modifiers, two Smooths' prevent indirect approximated
-                  "stack_deform.max": 8,
+                  # stack_deform: two Smooths' prevent indirect approximated
+                  "stack_deform.max": 2,
                   # stack_edits: FixtureEMeshCreate's Edit Mesh and FixtureEPolyExtrude's Edit Poly refused
                   "stack_edits.max": 2}
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found

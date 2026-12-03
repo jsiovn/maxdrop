@@ -84,9 +84,10 @@ def _fixtures():
     return out
 
 
-def _match(tri_points, tri_normal, corners, normals, faces):
-    """The face corners (loop indices) of the built mesh at the three oracle corners, all on one face whose normal
-    agrees; None when no face holds them."""
+def _match(tri_points, tri_normal, corners, faces):
+    """The face corners (loop indices) of the built mesh at the three oracle corners, all on one face, where the
+    triangle they make faces the oracle's way (not the face's normal: a deformed quad is not planar); None when no
+    face holds them."""
     picks = []
     for p in tri_points:
         near = numpy.flatnonzero(numpy.abs(corners - p).max(axis=1) <= POSITION_TOLERANCE * max(1.0, abs(p).max()))
@@ -94,11 +95,14 @@ def _match(tri_points, tri_normal, corners, normals, faces):
     common = set(faces[picks[0]].tolist())
     for near in picks[1:]:
         common &= set(faces[near].tolist())
-    common = [f for f in common if numpy.dot(normals[f], tri_normal) > 0.99]
-    if len(common) != 1:
-        return None
-    f = common[0]
-    return [int(near[faces[near] == f][0]) for near in picks]
+    found = []
+    for f in common:
+        loops = [int(near[faces[near] == f][0]) for near in picks]
+        a, b, c = corners[loops]
+        n = numpy.cross(b - a, c - a)
+        if numpy.dot(n / (numpy.linalg.norm(n) or 1.0), tri_normal) > 0.99:
+            found.append(loops)
+    return found[0] if len(found) == 1 else None
 
 
 def _around_the_axis(u, tile):
@@ -125,16 +129,6 @@ def _compare(case, label, kind, tile, ours, theirs, poles, face_u):
             d = d[:, 1:]
     case.assertLessEqual(float(numpy.abs(d).max()), tolerance, "%s: %s vs %s" % (label, ours.tolist(),
                                                                                 theirs.tolist()))
-
-
-def _face_normals(p, md):
-    out = numpy.zeros((len(md.loop_starts), 3))
-    for f, (s, t) in enumerate(zip(md.loop_starts.tolist(), md.loop_totals.tolist())):
-        q = p[md.loop_vertices[s:s + t]]
-        n = numpy.cross(q[1] - q[0], q[2] - q[0]) if t == 3 else \
-            sum(numpy.cross(q[k], q[(k + 1) % t]) for k in range(t))
-        out[f] = n / (numpy.linalg.norm(n) or 1.0)
-    return out
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
@@ -165,7 +159,6 @@ class Fixtures(unittest.TestCase):
                 p = (numpy.asarray(md.positions, dtype=numpy.float64) @ m[:3, :3].T + m[:3, 3]) / desc.meters
                 if numpy.linalg.det(m[:3, :3]) < 0:
                     self.fail("a mirrored node in a UVW Map fixture: the normals below would be turned")
-                normals = _face_normals(p, md)
                 faces = numpy.repeat(numpy.arange(len(md.loop_starts)), md.loop_totals)
                 corners = p[md.loop_vertices]
                 layers = dict(md.uv_layers)
@@ -176,7 +169,7 @@ class Fixtures(unittest.TestCase):
                     c = numpy.asarray(channel["corners"], dtype=numpy.float64)
                     for t in range(0, len(c), 3):
                         tri = c[t:t + 3]
-                        loops = _match(tri[:, :3], tri[0, 3:6], corners, normals, faces)
+                        loops = _match(tri[:, :3], tri[0, 3:6], corners, faces)
                         label = "%s %s channel %d triangle %d" % (os.path.basename(path), o["name"], ch, t // 3)
                         self.assertIsNotNone(loops, label)
                         f = faces[loops[0]]
@@ -191,7 +184,7 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        self.assertEqual(compared, 2532)  # the triangles of the 34 nodes whose stack is evaluated
+        self.assertEqual(compared, 3300)  # the triangles of the 38 nodes whose stack is evaluated
 
     def test_the_corners_on_the_axis_equal_the_oracle(self):
         """uvwmap_pole: every corner, the poles included, under turned gizmos (the axis vertices a float residue off
@@ -268,7 +261,6 @@ class Fixtures(unittest.TestCase):
                 pos = numpy.asarray(data.positions, dtype=numpy.float64)
                 md = types.SimpleNamespace(loop_starts=data.loop_starts, loop_totals=data.loop_totals,
                                            loop_vertices=data.loop_vertices)
-                normals = _face_normals(pos, md)
                 faces = numpy.repeat(numpy.arange(len(data.loop_starts)), data.loop_totals)
                 corners = pos[data.loop_vertices]
                 for channel in o["eval_maps"]:
@@ -280,7 +272,7 @@ class Fixtures(unittest.TestCase):
                     local_n = c[:, 3:6] @ ot[:3].T  # the fixture's nodes are not scaled: rotation only
                     for t in range(0, len(c), 3):
                         tri = c[t:t + 3]
-                        loops = _match(local[t:t + 3, :3], local_n[t], corners, normals, faces)
+                        loops = _match(local[t:t + 3, :3], local_n[t], corners, faces)
                         label = "%s triangle %d" % (node.name, t // 3)
                         self.assertIsNotNone(loops, label)
                         poles = numpy.abs(tri[:, 7] / tile[1] - 0.5) > 0.5 - POLE if kind == "spherical" else \

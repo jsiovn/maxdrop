@@ -75,7 +75,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "exposure": [],  # its box, without Generate Mapping Coords
     "layered": ["UVMap"],
     "procedurals": {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]},  # else UVMap
-    "stack_deform": ["UVMap"],  # its FFDs are not applied (the base meshes are built), its Smooths are
+    "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
     "stack_edits": ["UVMap"],  # its Edit Meshes are applied (FixtureEMeshUVW's UVW Map above too), Edit Polys but one
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
@@ -117,10 +117,11 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                               "FixtureSphereSliceHemi": 29, "FixtureGeoHemi": 30, "FixtureGeoHemiTetra": 6,
                               "FixtureCylinderSlice": 30, "FixtureCylinderSliceDown": 19, "FixtureConeSlice": 26,
                               "FixtureTubeSlice": 36, "FixtureTorusSlice": 60, None: 0},
-               # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not applied); the Smooths' raised
-               # tops: auto smooth the box's edges, prevent indirect two more, the bits none
+               # boxes of 4 x 4 x 4 segments, a group per side; the Smooths' raised tops: auto smooth the box's
+               # edges, prevent indirect two more, the bits none; the FFD nodes' TurboSmooth (Smooth Result) none
                "stack_deform": {"FixtureSmoothIndirectUVW": 50, "FixtureSmoothIndirectTurbo": 50,
-                                "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0, None: 48},
+                                "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0,
+                                "FixtureFFDPointsTurbo": 0, "FixtureFFDLatticeTurbo": 0, None: 48},
                # boxes of 2 x 2 x 2 segments, a group per side (its Edit Polys only move vertices); its Edit Meshes
                # are: FixtureEMeshDelete's hole opens two box edges (open: not sharp); FixtureEPolyTurbo's TurboSmooth
                # (Smooth Result) is converted above its Edit Poly and smooths every edge

@@ -102,7 +102,7 @@ UV_LAYERS = {
     "layered": ["UVMap"],
     # per mesh: FixtureNoiseTurbulenceBox has a UVW Map on channel 2 collapsed into it
     "procedurals": collections.defaultdict(lambda: ["UVMap"], {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]}),
-    "stack_deform": ["UVMap"],  # its FFDs are not applied (the base meshes are built), its Smooths are
+    "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
     "stack_edits": collections.defaultdict(lambda: ["UVMap"], {"FixtureESplExtrude": []}),  # its Edit Meshes are
     # applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys but the extrude; its Extrude makes no mapping
 }
@@ -238,11 +238,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # imported
           "exposure": ["camera: its vignetting (amount 0.5) is not imported",
                        "camera: its white balance (1, 0.890094, 0.755618) is not imported"],
-          # stack_deform: what sits above its FFD modifiers (not evaluated yet); its Smooths are applied, prevent
-          # indirect smoothing approximated (FixtureSmoothIndirectUVW and FixtureSmoothIndirectTurbo)
-          "stack_deform": ["modifiers: Smooth: prevent indirect smoothing is approximated"] * 2
-          + ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
-          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 4,
+          # stack_deform: its Smooths and FFDs are applied, prevent indirect smoothing approximated
+          # (FixtureSmoothIndirectUVW and FixtureSmoothIndirectTurbo)
+          "stack_deform": ["modifiers: Smooth: prevent indirect smoothing is approximated"] * 2,
           # stack_edits: its Edit Splines, Edit Meshes and Edit Polys are applied but FixtureEMeshCreate's (a clone
           # and a made face) and FixtureEPolyExtrude's (an extrude)
           "stack_edits": ["modifiers: Edit Mesh not applied: record 0x0130 is not evaluated",
@@ -268,7 +266,9 @@ SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne"
 SHARP_EDGES_SEGMENTED_BOX = 48
 # stack_deform's Smooth nodes (raised tops): auto smooth the box's edges, prevent indirect two more, the bits none
 SHARP_EDGES_DEFORM = {"FixtureSmoothAutoUVW": 48, "FixtureSmoothAutoTurbo": 48, "FixtureSmoothIndirectUVW": 50,
-                      "FixtureSmoothIndirectTurbo": 50, "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0}
+                      "FixtureSmoothIndirectTurbo": 50, "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0,
+                      # the FFD nodes' TurboSmooth (Smooth Result, not by smoothing groups) smooths every edge
+                      "FixtureFFDPointsTurbo": 0, "FixtureFFDLatticeTurbo": 0}
 # stack_edits: boxes of 2 x 2 x 2 segments, a group per side: 12 x 2
 SHARP_EDGES_TWO_SEGMENT_BOX = 24
 # stack_edits' Edit Mesh nodes where the edit changes them: FixtureEMeshDelete's hole opens two box edges (open: not sharp)
