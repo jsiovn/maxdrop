@@ -9,7 +9,6 @@ evaluated against their renderMap samples, no Blender.
     python -I -m unittest discover tests
 """
 import collections
-import json
 import math
 import os
 import sys
@@ -23,8 +22,9 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.texmaps_support import (  # noqa: E402 (after the loader)
     _bitmap, _bw_mix, _decodes, _noise, _table, _tex, _vnormal, Checks, classids, colors, FakeGraph, FakeMap, FakeOld,
-    Fixture, FIXTURE_DIR, mat, reader_materials, Ref, tx, UVGEN_OBJECT,
+    Fixture, mat, reader_materials, Ref, tx, UVGEN_OBJECT,
 )
+from maxdrop_unit_tests.texmaps_gradient_support import evaluate, samples as fixture_samples  # noqa: E402
 
 RED, GREEN, BLUE = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
 GRID = 12
@@ -39,40 +39,6 @@ def _gradient(index=1, tiling=None, **params):
         m.parts = {0: reader_materials.Part(UVGEN_OBJECT, classids.STD_UVGEN, classids.SC_UVGEN, {},
                                             {0: FakeOld({tx.UV_U_TILING: tiling[0], tx.UV_V_TILING: tiling[1]})})}
     return m
-
-
-def _rgb(v):
-    return tuple(v[:3]) if isinstance(v, tuple) else (v,) * 3
-
-
-def _lerp(a, b, f):
-    return tuple(x + (y - x) * f for x, y in zip(a, b))
-
-
-def _curve(points, x):
-    """A polyline (x ascending) at x, flat past its ends: what a Remap and a Color Ramp's stops give."""
-    if x <= points[0][0]:
-        return _rgb(points[0][1])
-    for (x0, y0), (x1, y1) in zip(points, points[1:]):
-        if x <= x1:
-            return _lerp(_rgb(y0), _rgb(y1), (x - x0) / (x1 - x0) if x1 > x0 else 1.0)
-    return _rgb(points[-1][1])
-
-
-def evaluate(n, u, v):
-    """The RGB a texture graph of Constant, Gradient, Remap, Mix and ColorRamp nodes gives at UV (u, v): the
-    builder's nodes in plain Python (a float socket on a color input is its mean)."""
-    if isinstance(n, tx.Constant):
-        return _rgb(n.value)
-    if isinstance(n, tx.Gradient):
-        return (tx.gradient_value(n, u, v),) * 3
-    if isinstance(n, (tx.Remap, tx.ColorRamp)):
-        x = sum(evaluate(n.input, u, v)) / 3.0
-        return _curve(n.points if isinstance(n, tx.Remap) else n.stops, x)
-    if isinstance(n, tx.Mix):
-        f = n.factor if n.mask is None else sum(evaluate(n.mask, u, v)) / 3.0
-        return _lerp(evaluate(n.a, u, v), evaluate(n.b, u, v), f)
-    raise AssertionError("not evaluated: %r" % (n,))
 
 
 class GradientRule(Checks):
@@ -105,7 +71,7 @@ class GradientRule(Checks):
 
     def test_gradient_value(self):
         """Linear: v; radial: twice the distance from the tile center, past 1 at the corners; both on the placed UV
-        (turned, then tiled), wrapped to the tile (not measured: no tiled plain Gradient in the fixture)."""
+        (turned, then tiled), wrapped to the tile (measured: test_texmaps_gradient_measured.py)."""
         linear, radial = tx.Gradient(), tx.Gradient(kind=tx.GRADIENT_RADIAL)
         for i in range(GRID):
             for j in range(GRID):
@@ -236,8 +202,7 @@ class FixtureGradients(unittest.TestCase):
     2 / 255. Its three Gradient Ramps stay without a rule."""
 
     def test_procedurals(self):
-        with open(os.path.join(FIXTURE_DIR, "procedurals.maps.jsonl"), encoding="utf-8") as fh:
-            samples = {d["name"]: d["samples"] for d in map(json.loads, fh) if d["name"].startswith("FixtureGradient")}
+        samples = {k: v for k, v in fixture_samples("procedurals").items() if k.startswith("FixtureGradient")}
         self.assertEqual(sorted(samples), ["FixtureGradientLinear", "FixtureGradientRadial"])
         f = Fixture("procedurals")
         try:

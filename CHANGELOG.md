@@ -8,6 +8,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+### Fixed
+
+- Cameras: a VRayPhysicalCamera of the cinematic or video type gets the exposure V-Ray renders for it (the shutter
+  angle, or the latency, at the scene's frame rate) instead of a still camera's from its shutter speed; an unknown
+  camera type gives no exposure and a line in the report.
+- Lights: a VRayIES's own rotation (rotation X, Y and Z) turns its IES file's distribution in Cycles as V-Ray 5.2
+  turns it (measured), instead of being left out with a line in the report.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added

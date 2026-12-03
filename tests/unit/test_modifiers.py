@@ -21,6 +21,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
+STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -142,6 +143,14 @@ class TestFixtures(unittest.TestCase):
         self.assertEqual(ref.derived[1], nested.derived[0])
         self.assertEqual(ref.modifiers[0].derived, nested.derived[0])  # the derived object holding each one
         self.assertEqual(ref.modifiers[1].derived, ref.derived[0])
+
+    @unittest.skipUnless(os.path.exists(STACK_EDITS), "no stack_edits")
+    def test_edit_poly_block(self):
+        """Edit Poly's block keeps parameter 13 as a matrix3 (type 20): the identity on FixtureEPolyPlain."""
+        (edit_poly,) = _stacks(STACK_EDITS)["FixtureEPolyPlain"][0].modifiers
+        (block,) = edit_poly.blocks.values()
+        self.assertEqual((block.param(13).base_type, block.issues), (20, ()))
+        self.assertEqual(block.get(13), IDENTITY_4)
 
     def test_stack_wsm(self):
         """A Map Scaler binding: node slot 1 is a 0x2033 derived object over the 0x2032 one (FixtureWSM) or over

@@ -330,14 +330,14 @@ def _sphere(theta, phi):
     return math.sin(t) * math.cos(p), math.sin(t) * math.sin(p), math.cos(t)
 
 
-def max_angles(d, rotation=None):
-    """(theta, phi) a web light of 3ds Max (without a rotation: a VRayIES) reads its file at for the direction d of
-    its local frame (docs/FORMAT.md, "Photometric web, measured")."""
-    if rotation is None:
-        return math.degrees(math.acos(-d[2])), math.degrees(math.atan2(d[1], d[0]))
+def max_angles(d, rotation, vrayies=False):
+    """(theta, phi) a web light of 3ds Max of this rotation (a VRayIES of this own rotation) reads its file at for the
+    direction d of its local frame (docs/FORMAT.md, "Photometric web, measured" and "VRayIES rotation, measured": the
+    same turns, mirrored azimuths)."""
     a, b, c = rotation
     u = _apply(_turn(2, -c), _apply(_turn(1, -b), _apply(_turn(0, a), d)))
-    return math.degrees(math.acos(max(-1.0, min(1.0, -u[2])))), math.degrees(math.atan2(-u[1], u[0]))
+    phi = math.atan2(u[1], u[0]) if vrayies else math.atan2(-u[1], u[0])
+    return math.degrees(math.acos(max(-1.0, min(1.0, -u[2])))), math.degrees(phi)
 
 
 def blender_angles(v):
@@ -364,7 +364,18 @@ WEB_ROWS = {
     (0, 0, 90): (0.2665, 0.3049, 0.1227, 0.2650, 0.0517), (45, 45, 0): (0.1428, 0.0305, 0.1105, 0.0281, 0.1694),
     (30, 0, 60): (0.2827, 0.3228, 0.1197, 0.1349, 0.1965), (0, 30, 60): (0.5766, 0.4247, 0.2150, 0.3229, 0.2319),
     (30, 45, 60): (0.4528, 0.1791, 0.2581, 0.1301, 0.4612)}
-VRAYIES_ROW = (0.2666, 0.2649, 0.0517, 0.3053, 0.1228)  # the VRayIES of the same file at 1000 lm (= rated)
+# the VRayIES of the same file at 1000 lm (= rated), per own rotation_X, _Y, _Z (maxdrop-em3.170); the allowance over
+# the row's brightest: V-Ray reads the file near its first plane less closely (30, 45, 60: its +Y point at phi 5),
+# also with the node turned instead
+VRAYIES_ROWS = {
+    (0, 0, 0): (0.2666, 0.2649, 0.0517, 0.3053, 0.1228), (30, 0, 0): (0.4388, 0.4441, 0.0870, 0.2876, 0.2073),
+    (-30, 0, 0): (0.1579, 0.1685, 0.0259, 0.1839, 0.0486), (0, 30, 0): (0.3716, 0.1993, 0.2053, 0.4442, 0.1685),
+    (0, -30, 0): (0.0581, 0.1670, 0.0052, 0.0872, 0.0259), (0, 0, 90): (0.2666, 0.1228, 0.3050, 0.2649, 0.0517),
+    (30, 0, 60): (0.5203, 0.2131, 0.4060, 0.3546, 0.2141), (0, 30, 60): (0.2312, 0.1053, 0.1904, 0.2130, 0.0600),
+    (30, 45, 60): (0.2257, 0.0557, 0.2703, 0.1552, 0.1423), (0, 0, 60): (0.2665, 0.1708, 0.1701, 0.3578, 0.0522),
+    (45, 45, 0): (0.5650, 0.1137, 0.3906, 0.1751, 0.3637), (90, 0, 0): (0.0019, 0.0017, 0.0003, 0.0, 0.2480),
+    (0, 90, 0): (0.0011, 0.0, 0.1647, 0.0011, 0.0003)}
+VRAYIES_ALLOWANCE = {(30, 45, 60): 0.03}
 
 
 class WebLookup(unittest.TestCase):
@@ -400,21 +411,39 @@ class WebLookup(unittest.TestCase):
             for d in self.sample():
                 self.assertSameDirection(blender_angles(_apply(lookup, d)), max_angles(d, rotation), (rotation, d))
         ld, _issues = describe(with_file(ies(power=1000.0), ies_bytes()))
-        self.assertEqual(ld.profile.lookup, L.IES_LOOKUP)
-        for d in self.sample():
-            self.assertSameDirection(blender_angles(_apply(L.IES_LOOKUP, d)), max_angles(d), d)
+        self.assertEqual((ld.profile.lookup, ld.profile.rotation), (L.IES_LOOKUP, (0.0, 0.0, 0.0)))
+        for rotation in list(VRAYIES_ROWS) + [(-170.0, 400.0, 12.5)]:
+            lookup = L.ies_lookup(rotation)
+            for d in self.sample():
+                self.assertSameDirection(blender_angles(_apply(lookup, d)), max_angles(d, rotation, vrayies=True),
+                                         (rotation, d))
+
+    def test_vrayies_own_rotation(self):
+        """rotation_X, _Y, _Z: block 0's floats 17, 18, 19 in degrees (docs/FORMAT.md, "Standard and photometric
+        lights"); the Profile carries them and their lookup."""
+        self.assertEqual([L._IES_PARAMS["rotation_" + axis] for axis in "xyz"],
+                         [(0, 17, 0.0), (0, 18, 0.0), (0, 19, 0.0)])
+        ld, issues = describe(with_file(ies(power=1000.0, rotation_x=30.0, rotation_y=45.0, rotation_z=60.0),
+                                        ies_bytes()))
+        self.assertEqual((ld.profile.rotation, ld.profile.lookup), ((30.0, 45.0, 60.0), L.ies_lookup((30, 45, 60))))
+        self.assertNotEqual(ld.profile.lookup, L.IES_LOOKUP)
+        self.assertEqual(issues[-1], L.IES_PROFILE % "a.ies" + L.UPWARD % "50")
+        self.assertNotIn("rotation", L.IES_PROFILE)
 
     def test_the_rows_v_ray_rendered(self):
         """The formula read where the lookup sends Blender's node gives V-Ray's pixels (lx / 1500) within 0.5 % of
-        each row's brightest (V-Ray's own interpolation: 0.43 %): the order and sign of the turns, the azimuth."""
-        rows = [(L.web_lookup(rotation), want) for rotation, want in WEB_ROWS.items()] + [(L.IES_LOOKUP, VRAYIES_ROW)]
-        for lookup, want in rows:
+        each row's brightest for a web (V-Ray's own interpolation: 0.43 %), 1 % for a VRayIES (VRAYIES_ALLOWANCE):
+        the order and sign of the turns, the azimuth."""
+        rows = [(L.web_lookup(rotation), want, 0.005) for rotation, want in WEB_ROWS.items()]
+        rows += [(L.ies_lookup(rotation), want, VRAYIES_ALLOWANCE.get(rotation, 0.01))
+                 for rotation, want in VRAYIES_ROWS.items()]
+        for lookup, want, allowance in rows:
             got = []
             for x, y in FLOOR_POINTS:
                 r = math.sqrt(x * x + y * y + 1.0)
                 got.append(asymmetric(*blender_angles(_apply(lookup, (x / r, y / r, -1.0 / r)))) / r ** 3 / 1500.0)
             for g, w in zip(got, want):
-                self.assertAlmostEqual(g, w, delta=0.005 * max(want) + 5e-5, msg=(lookup, got, want))
+                self.assertAlmostEqual(g, w, delta=allowance * max(want) + 5e-5, msg=(lookup, got, want))
 
 
 class SunAndIes(unittest.TestCase):

@@ -48,6 +48,8 @@ UV_LAYERS = {
     "extrude": {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"], "FixtureExtDownStart": ["UVMap"],
                 "FixtureExtDownEndReal": ["UVMap"]},
     "gamma_swatches": ["UVMap"],
+    "gradients": ["UVMap"],
+    "gradients_gamma": ["UVMap"],
     "hierarchy": [],
     "instances": ["UVMap"],
     "layers_flags": [],
@@ -99,6 +101,8 @@ UV_LAYERS = {
     "layered": ["UVMap"],
     # per mesh: FixtureNoiseTurbulenceBox has a UVW Map on channel 2 collapsed into it
     "procedurals": collections.defaultdict(lambda: ["UVMap"], {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]}),
+    "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
+    "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -229,7 +233,16 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # FixtureExpTint's vignetting and white balance (preset 5); the exposures and the depth of field are
           # imported
           "exposure": ["camera: its vignetting (amount 0.5) is not imported",
-                       "camera: its white balance (1, 0.890094, 0.755618) is not imported"]}
+                       "camera: its white balance (1, 0.890094, 0.755618) is not imported"],
+          # stack_deform: what sits above its Smooth and FFD modifiers (not evaluated yet)
+          "stack_deform": ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
+          + ["modifiers: TurboSmooth above Smooth is not converted"] * 3
+          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 4
+          + ["uvw map: a UVW Map above Smooth is not evaluated"] * 3,
+          # stack_edits: what sits above its Edit Spline, Edit Mesh and Edit Poly (not evaluated yet)
+          "stack_edits": ["extrude: an Extrude above Edit Spline is not evaluated: the shape is a curve",
+                          "modifiers: TurboSmooth above Edit Poly is not converted",
+                          "uvw map: a UVW Map above Edit Mesh is not evaluated"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -247,6 +260,12 @@ EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmi
 # meshes under a converted smoother with Smooth Result: no sharp edge (modifier_pivot's reference, stack_basic's box)
 SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne": 0, "FixtureMeshSmooth": 0,
                         "FixtureOrder": 0, "FixtureTurboSymHalf": 0}
+# stack_deform: boxes of 4 x 4 x 4 segments, a group per side: every edge of the box, 12 x 4
+SHARP_EDGES_SEGMENTED_BOX = 48
+# stack_edits: boxes of 2 x 2 x 2 segments, a group per side: 12 x 2
+SHARP_EDGES_TWO_SEGMENT_BOX = 24
+# shapes under an Extrude that sits above a modifier not evaluated yet: curves (stack_edits' Edit Spline)
+CURVES_UNDER_EXTRUDE = {"FixtureESplExtrude"}
 
 
 def _run_py_table(name):
@@ -273,7 +292,7 @@ def _extruded_nodes():
     under an Extrude (an Extrude that is off leaves no eval_verts; test_counts_equal_the_oracle holds that rule to the
     node kinds). The tables are keyed by node name: an extruded object with instances would need its mesh's name."""
     return [(_name(p), o["name"]) for p in FIXTURES for o in _oracle(p)["nodes"]
-            if o["shape"] is not None and o["eval_verts"] is not None]
+            if o["shape"] is not None and o["eval_verts"] is not None and o["name"] not in CURVES_UNDER_EXTRUDE]
 
 
 class FixtureTables(unittest.TestCase):
@@ -373,7 +392,8 @@ class Fixtures(unittest.TestCase):
     def test_counts_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
             for node, o in zip(desc.nodes, oracle["nodes"]):
-                extruded = o["shape"] is not None and o["eval_verts"] is not None  # an Extrude on the shape
+                extruded = o["shape"] is not None and o["eval_verts"] is not None \
+                    and o["name"] not in CURVES_UNDER_EXTRUDE  # an Extrude on the shape
                 primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES
                 light = tuple(o["base_class_id"] or ()) in LIGHT_CLASSES and o["name"] not in UNBUILT_LIGHTS | EMITTERS
                 kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or o["name"] in EMITTERS else \
@@ -453,7 +473,9 @@ class Fixtures(unittest.TestCase):
         for name, desc, _o in self.cases:
             want = {"editable_mesh": SHARP_EDGES_EDITABLE_MESH,
                     "modifier_pivot": SHARP_EDGES_TALL_BOX, "uvwmap": 28,
-                    "stack_shell": SHARP_EDGES_OPEN_BOX, "vray_mesh_light": 0}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_shell": SHARP_EDGES_OPEN_BOX, "vray_mesh_light": 0,
+                    "stack_deform": SHARP_EDGES_SEGMENTED_BOX,
+                    "stack_edits": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]

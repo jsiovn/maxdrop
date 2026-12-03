@@ -51,7 +51,7 @@ def physical(**changes):
 
 
 def vray(**changes):
-    v = {C.CLASS: C.VRAY, "ortho": False, "breathing": 1.0, "white_balance": C._WHITE_BALANCE[1]}
+    v = {C.CLASS: C.VRAY, "ortho": False, "breathing": 1.0, "white_balance": C._WHITE_BALANCE[1], "frame_rate": 30.0}
     v.update({name: default for name, (_pid, default) in C._VRAY.items()})
     v.update(changes)
     return v
@@ -290,6 +290,45 @@ class Exposure(unittest.TestCase):
         cd, issues = C.describe("k", "Cam", vray(exposure=7))
         self.assertEqual((cd.exposure, issues), (None, [C.EXPOSURE_MODE % 7]))
 
+    def test_the_camera_type(self):
+        """The self-lit plane, focal 40 focused at its target 1000 mm away, 8 / 200 / 100 (maxdrop-em3.168): t is the
+        type's exposure time; a cinematic or video camera ignores the shutter speed."""
+        def at(**changes):
+            return stops(vray(targeted=1, **changes), target=1000.0)
+        self.assertAlmostEqual(at(), math.log2(0.0286479), delta=0.001)
+        for changes, pixel in ((dict(camera_type=1), 0.095493), (dict(camera_type=1, shutter_angle=90.0), 0.0477465),
+                               (dict(camera_type=1, frame_rate=60.0), 0.0477465),
+                               (dict(camera_type=1, frame_rate=24.0), 0.119366),
+                               (dict(camera_type=1, shutter=50.0), 0.095493),
+                               (dict(camera_type=2), 0.190986), (dict(camera_type=2, latency=0.01), 0.248282),
+                               (dict(camera_type=2, frame_rate=8.0), 0.716197),
+                               (dict(camera_type=2, shutter=50.0, iso=375.0), 0.716197)):
+            self.assertAlmostEqual(at(**changes), math.log2(pixel), delta=0.001, msg=changes)
+        # mode 2 renders from the exposure value whatever the type
+        for kind in (0, 1, 2, 9):
+            issues = []
+            self.assertAlmostEqual(stops(vray(targeted=1, exposure=2, ev=10.0, camera_type=kind), target=1000.0,
+                                         issues=issues), math.log2(0.358098), delta=0.001, msg=kind)
+            self.assertEqual(issues, [])
+
+    def test_a_camera_type_that_gives_no_exposure(self):
+        issues = []
+        self.assertIsNone(stops(vray(camera_type=3), issues=issues))
+        self.assertEqual(issues, [C.CAMERA_TYPE % 3])
+        for bad, kind in ((dict(camera_type=1, shutter_angle=0.0), "cinematic"),
+                          (dict(camera_type=1, frame_rate=0.0), "cinematic"),
+                          (dict(camera_type=2, latency=-1.0), "video"), (dict(camera_type=2, iso=0.0), "video")):
+            issues = []
+            v = vray(**bad)
+            self.assertIsNone(stops(v, issues=issues), bad)
+            time = "shutter angle %g" % v["shutter_angle"] if kind == "cinematic" else "latency %g s" % v["latency"]
+            self.assertEqual(issues, [C.NO_EXPOSURE_TIME % (v["f_number"], kind, v["frame_rate"], time, v["iso"])], bad)
+        # the still camera's shutter speed does not count for the others, and theirs not for it
+        self.assertIsNotNone(stops(vray(camera_type=1, shutter=0.0)))
+        self.assertIsNotNone(stops(vray(shutter_angle=0.0, latency=-1.0)))
+        cd, issues = C.describe("k", "Cam", vray(camera_type=-1))
+        self.assertEqual((cd.exposure, issues), (None, [C.CAMERA_TYPE % -1]))
+
 
 class _Chunk:
     def __init__(self, children=(), cid=0, payload=b""):
@@ -313,6 +352,7 @@ class _Scene:
     def __init__(self, entries, refs=None, chunks=None):
         self.entries, self._refs, self._chunks = entries, refs or {}, chunks or {}
         self.classes = [e for e in entries if e is not None]
+        self.ticks_per_frame = scene_reader.DEFAULT_TICKS_PER_FRAME
 
     def __len__(self):
         return len(self.entries)
@@ -498,6 +538,28 @@ class Params(unittest.TestCase):
                 values, issues = C.read_params(_Scene([cam]), 0)
                 self.assertEqual(values["white_balance"], want, stored)
                 self.assertEqual(issues, [C.MISSING % ("white_balance", C._WHITE_BALANCE[1])] if named else [])
+        finally:
+            C._block = orig
+
+    def test_a_vray_cameras_type_and_frame_rate(self):
+        """Block 0 ids 13 type, 14 shutter angle, 15 latency (maxdrop-em3.168: saves that change one of them); the
+        frame rate from the scene's ticks per frame."""
+        cam = _entry(classids.SC_CAMERA, classids.VRAY_PHYSICAL_CAMERA)
+        stored = {0: 36.0, 1: 40.0, 48: 45.0, 3: 1.0, 13: 1, 14: 90.0, 15: 0.01}
+        sc = _Scene([cam])
+        sc.ticks_per_frame = 200
+        orig = C._block
+        C._block = lambda scene, i, kind: _Block(stored)
+        try:
+            values, issues = C.read_params(sc, 0)
+            self.assertEqual((values["camera_type"], values["shutter_angle"], values["latency"], values["frame_rate"],
+                              issues), (1, 90.0, 0.01, 24.0, []))
+            stored.update({13: pblock.Animated(1), 14: float("nan")})
+            del stored[15]
+            values, issues = C.read_params(_Scene([cam]), 0)
+            self.assertEqual((values["camera_type"], values["shutter_angle"], values["latency"], values["frame_rate"]),
+                             (0, 180.0, 0.0, 30.0))
+            self.assertEqual(issues, [C.MISSING % ("camera_type", 0), C.MISSING % ("shutter_angle", 180.0)])
         finally:
             C._block = orig
 

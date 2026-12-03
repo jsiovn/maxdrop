@@ -157,7 +157,7 @@ A modifier context `0x2500`:
 | `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6) |
 | `0x2511` | 6 x `f32`: the context's box, min then max; `+1e30` x 3, `-1e30` x 3 = not computed when saved | `getModContextBBoxMin/Max` where stored; FixtureSharedA/B `[-15, -5, -10]..[15, 5, 10]` |
 | `0x2513` | 4 bytes: `00 01 04 00` on most, `00 00 04 04` and `00 00 04 00` on the shared contexts | not decoded |
-| `0x2512` | empty in stack_basic (FixtureTurbo's TurboSmooth); in 29 of 126 contexts of scene A, 80 of 121 of scene B | not decoded |
+| `0x2512` | the modifier's per-node data: empty in stack_basic (FixtureTurbo's TurboSmooth); in 29 of 126 contexts of scene A, 80 of 121 of scene B | Edit Spline, Edit Mesh and Edit Poly: [their section](#edit-spline-edit-mesh-and-edit-poly); other classes not decoded |
 
 Max computes a context's box when the modifier first needs it: modifier_pivot, built by script and saved before
 anything evaluated its stacks, holds empty boxes for its Bend and its TurboSmooth, while the oracle, dumped after
@@ -187,6 +187,154 @@ every object-space one; `modifiers.py` marks them `world_space` and `Scene.objec
 binding keeps an empty `0x0100` name: MaxDrop names it by the class directory (MapScaler), 3ds Max shows "Map Scaler
 Binding" (the oracle's `name`), and the oracle's context of it is `null` (`getModContextTM` answers `undefined` for
 a world-space modifier). Its references: `[-1, -1, a Map Scaler object]`. Neither corpus scene has one.
+
+### Smooth and FFD 2x2x2
+
+stack_deform (`tools/fixtures/stack_deform.ms`): Editable Poly boxes of 4 x 4 x 4 segments, each case once under a
+UVW Map and once under a TurboSmooth (the shared FFD under a UVW Map only). The oracle holds no vertex positions of a modified mesh, so the script writes
+`tests/fixtures/stack_deform.eval.jsonl`: per node, in object space, 3ds Max's evaluated mesh (`snapshotAsMesh`:
+vertices, triangles, their smoothing groups) whole, and under `probed` the same with the modifier above the Smooth or
+FFD switched off (on again before the save; the same bytes on a second run). A proof in plain Python on
+`maxdrop/reader` (not kept) gave 3ds Max's result from the base mesh and the data below: every vertex within 1.2e-5
+file units, every hard edge and region. Neither keeps data of its own in its context (no `0x2512`; the empty one is
+the TurboSmooths'): `0x2510`, `0x2511` and a `0x2513` of `00 01 04 00`, but `00 00 04 04` and `00 00 04 00` on the
+shared FFD's two contexts, as on stack_basic's shared Noise.
+
+**Smooth** `(0x000F8613, 0)`, superclass `0x810`: references `[ParamBlock2]`, block 0: 0 auto smooth (bool), 1
+threshold (an angle, radians: 30 degrees is 0.5236), 2 smoothing bits (int: the groups, bit k = group k + 1), 3
+prevent indirect smoothing (bool). Its own chunk `0x1000` holds a `u32` 4 (not decoded). It moves no vertex and sets
+the smoothing groups of every face, per polygon (a quad's two triangles share them):
+
+- Auto smooth: the faces joined through edges whose polygon normals meet at less than the threshold form a
+  region (an angle equal to it is open); every edge inside a region is smooth, every edge between two regions hard. The Smooth boxes have a raised
+  top (`z += 0.62 max(x, 0) + 0.55 max(y, 0)`, every quad planar): around its centre the facets meet at 31.8 degrees
+  along `x = 0, y < 0` and at 28.5, 28.8 and 25.0 degrees along the other three edges, so the 31.8-degree edges lie
+  inside one region and stay smooth (FixtureSmoothAutoUVW: 48 hard edges, the box's, 6 regions; the oracle and the
+  sidecar agree).
+- Prevent indirect smoothing: the two 31.8-degree edges are hard too (FixtureSmoothIndirectUVW: 50 hard edges, 6
+  regions): here every edge over the threshold is hard. How 3ds Max assigns the groups in general is open (below).
+- Auto smooth off: every face gets the bits; FixtureSmoothBits (bits 5, groups 1 and 3): one region, no hard edge.
+- Under a TurboSmooth that separates by smoothing groups the oracle counts 96 and 100 hard edges (auto, prevent
+  indirect), 6 regions, and 0 hard edges and 1 region over the explicit bits; the sidecar's `probed` groups are
+  the Smooth's as above.
+
+**FFD 2x2x2** `(0x21325596, 0x2CD10BD0)`, superclass `0x810`: references `[the lattice transform (a
+Position/Rotation/Scale), ParamBlock2, Master Point Controller]`; the first `u32` of its `0x2035` is 67, the Master
+Point Controller's 64. Animating the points (MAXScript's `animateAll`, not in the fixture) puts a Bezier Point3
+controller per point in slots 3 to 10; the fixture's points are moved as the modifier panel moves them, without
+controllers. Block 0: 0 display lattice, 1 display source volume, 2 deform (0 only in volume, the default; 1 all
+vertices), 3 and 4 the conform options inside and outside points, 5 their offset (0.05); the fixture holds only
+the defaults (the ids and the other values from the .NET wrapper's dump). Its own chunks:
+
+| Chunk | Content |
+|---|---|
+| `0x2150` | container: `0x0100` (4 bytes), three `0x0110` (`0x0120` of 20 bytes, `0x0130` of 1, 4, 4 bytes) (not decoded) |
+| `0x2000` | `u32` 1 |
+| `0x0100` | container: `0x2700`, a `u32` 8 (the point count) and one byte, 0 in the fixture (no point selected when saved) |
+| `0x0200` | 8 x 3 `f32`: the control points in lattice coordinates (0 .. 1 at rest), point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1) in x, y, z |
+| `0x0400` | 8 x 3 `f32`, all 0 (not decoded) |
+| `0x0300` | `u32`, 0 (not decoded) |
+
+What 3ds Max 2020 makes (FixtureFFDPoints, FixtureFFDLattice, FixtureFFDSharedA and B): with C the context matrix
+(`0x2510`), L the lattice transform's matrix and min, max the context box (`0x2511`: the box of the object
+below on a node of its own, the box of both around their centre on the shared one), a vertex p goes to q = p * C * inverse(L), s = (q - min) / (max - min) per
+axis, s' = the sum over the points of their trilinear weights at s times the point, and back to
+(min + s' (max - min)) * L * inverse(C). FixtureFFDLattice's lattice is turned 30 degrees about Z and moved, so 69 of
+its 98 vertices lie outside it; FixtureFFDSharedA and B share one FFD and differ by their contexts (translations
+`[-15, -5, -12.5]` and `[15, 5, -7.5]`, one box `[-25, -15, -12.5] .. [25, 15, 12.5]`). Deform only in volume: a
+vertex whose s lies outside 0 .. 1 by more than a tolerance on any axis stays where it is, the others follow the
+weights, extrapolated: FixtureFFDSharedA's five vertices 0.0006 outside move, its vertices 0.035 and more outside
+stay (FixtureFFDLattice's 0.028 and more) (a probe, not in a fixture: 0.00099 outside moves, 0.00101 does not, so the tolerance is 0.001). All vertices
+(probed, not in a fixture): every vertex follows the trilinear weights, extrapolated.
+
+### Edit Spline, Edit Mesh and Edit Poly
+
+stack_edits (`tools/fixtures/stack_edits.ms`): Rectangles of 20 x 30 under an Edit Spline, Editable Mesh and
+Editable Poly boxes of 20 with 2 x 2 x 2 segments under an Edit Mesh and an Edit Poly, each edited as the modifier
+panel edits it, one node per case (the script's header lists them). The oracle's `shape` is the base shape without
+its modifiers and it holds no vertex positions of a modified mesh, so the script writes
+`tests/fixtures/stack_edits.eval.jsonl`: per node, in object space, 3ds Max's evaluated mesh (vertices, triangles,
+smoothing groups, material IDs) or, for a node that stays a shape, its evaluated splines' knots (type, position, in
+and out vector), and under `probed` the same with the modifier above the edit modifier switched off (the same bytes
+on a second run). A proof in plain Python on `maxdrop/reader` (not kept) gave 3ds Max's result from the base
+object and the data below on every node but the extruded polygon: knots within 5.7e-6 file units, Edit Mesh and
+Edit Poly vertices equal (0.0), and on the Edit Mesh nodes the faces, smoothing groups and material IDs equal in
+order. Each modifier keeps its
+per-node data in its context's `0x2512` (every context of the fixture has an identity `0x2510`, so the space of
+the offsets below is object space here; under another context matrix it is open). The three are superclass
+`0x810`: Edit Spline `(0x60, 0)` and Edit Mesh `(0x50, 0)` without references, Edit Poly `(0x79AA6E1D, 0x71A075B7)`
+with `[ParamBlock2, Position/Rotation/Scale, Master Point Controller]`.
+
+**Edit Spline**: `0x2512` holds one container `0x1000`:
+
+| Chunk in `0x1000` | Content |
+|---|---|
+| `0x1020` | `u32`: 0 untouched (FixtureESplPlain), 4 edited (not decoded further) |
+| `0x1030` | a `u32` `0x1000` (1 in every context: one spline in), then a container `0x1010` holding a `0x1010`: `u32` n, the number of Bezier vertices of the input spline (three per knot: in vector, knot, out vector), then n records of 24 bytes: `i32` output spline, `i32` output vertex, 3 x `f32` offset, a `u32` (0 in the fixture) |
+| `0x1040` | the shape as of the last edit, as an Editable Spline keeps it ([Shapes](#shapes): one `0x1010` per spline with `0x2900`, `0x2904`, `0x290A`, `0x290D`; the selections `0x1020` to `0x1040`; `0x1050` to `0x1090`, `0x1100`, `0x2000`) |
+
+What 3ds Max 2020 makes: while every record names an output vertex, it adds each record's offset to the input's
+Bezier vertex (a knot's in vector, the knot, its out vector) at the record's output spline and vertex; in the
+fixture record k always names vertex k of spline 0, so a record that maps elsewhere is not shown. It follows a
+change below it: FixtureESplKnotWide's knot was moved by `[3, 4, 0]`, then its Rectangle widened from 30 to 40; 3ds
+Max moves the widened Rectangle's knot (`[-17, 14, 0]`), the stored shape still holds `[-12, 14, 0]`, 5 units off.
+After a topology edit the records are `-1, -1` and 3ds Max shows the stored shape whatever the input:
+FixtureESplAdded (its spline outlined by 3, a second spline added) widened to 40 afterwards keeps the two
+splines of width 30 and 24. FixtureESplExtrude: the same knot move under an Extrude; its `probed` knots are the
+moved Rectangle's. In two local scenes outside the corpus (not scenes A and B; the same two scenes throughout
+this section) 3 of 15 Edit Spline contexts have every record mapped, 12
+records of `-1`.
+
+**Edit Mesh**: `0x2512` holds `0x2740` (`u32`: 0 untouched, 4 or 5 edited; not decoded) and `0x4000`, its edit as
+a list of changes to the incoming mesh:
+
+| Chunk in `0x4000` | Content | Shown by |
+|---|---|---|
+| `0x0100`, `0x0110` | `u32` vertex and face count of the incoming mesh; both 0 when nothing was ever edited (the input passes unchanged) | every node; 0 on FixtureEMeshPlain |
+| `0x0130` | vertices made by a clone: count, then per vertex `u32` source vertex and 3 x `f32` offset; appended, each at its source plus the offset | FixtureEMeshCreate (face 0 cloned to an element, moved `[0, 0, -5]`): 3 |
+| `0x0140` | vertex moves: count, then `u32` vertex and 3 x `f32` offset | FixtureEMeshVerts, FixtureEMeshUVW: vertices 0 and 25 by `[2, 3, 4]` |
+| `0x0208` | faces made: count, then per face a `u32` (0), 3 x `u32` vertex, `u32` smoothing groups, `u32` flags (high 16 bits: the zero-based material ID; low bits `0x3`); appended | FixtureEMeshCreate: `[26, 27, 28]`, group 2, ID 2 |
+| `0x0220` | face attribute changes: count, then `u32` face, `u32` what changes (`0x10` the material ID), `u32` value (the zero-based ID shifted left by 5) | FixtureEMeshMatSG: faces 4 and 5, `0x10`, 192 (ID 7) |
+| `0x0230` | smoothing changes: count, then `u32` face, `u32` mask, `u32` groups: the face's groups outside the mask stay | FixtureEMeshMatSG: faces 4 and 5, mask 4, groups 4 (group 3 on beside group 2) |
+| `0x0270` | faces deleted: a `0x2700` BitArray, `u32` bit count (the incoming face count), then the bits, 8 to a byte | FixtureEMeshDelete: face 4 |
+| `0x0300`, `0x0320`, `0x0324`, `0x0328` | `u32` 2, 1, 27, 48 on every edited node (not decoded) | |
+| `0x0334`, `0x0338` | map channel 1's made map vertices (count, 3 x `f32` each) and map faces (count, 3 x `u32` each) for the made face (not applied in the proof: the sidecar holds no UVs) | FixtureEMeshCreate |
+
+Applied in this order, the result equals 3ds Max's on every Edit Mesh node: the clones appended, the moves added,
+the made faces appended, the attribute and smoothing changes by face index, then the deleted faces removed (the
+order of the faces left is 3ds Max's); every node has one kind of change but
+FixtureEMeshCreate (a clone and its face), so the order between kinds is not shown. Seen only in two local scenes (1661 Edit Mesh contexts): `0x0170`, a
+`0x2700` BitArray of the incoming vertex count (111 contexts, deleted vertices by its place beside `0x0270`; not
+applied by a proof), and `0x0400`, `0x0410`, `0x0420`, each a `0x2700` BitArray (`0x0400` of the vertex count,
+`0x0420` of the face count: the selections, probably; no fixture has them, its script clears the selections);
+121 contexts have the counts at 0 and 268 the counts but no change. The Edit Mesh face made in Create mode was not
+probed (it needs clicks in the viewport): the fixture's face is a clone.
+
+**Edit Poly**: `0x2512` holds its selections, `0x0200` (vertices), `0x0210` (edges), `0x0220` (faces), `0x0224`,
+`0x0228`, each a container of a `0x2700` BitArray, an empty `0x0240`, then one record per operation, in the
+order they were applied:
+
+| Chunk | Content |
+|---|---|
+| `0x0230` | `u32` operation id |
+| `0x0234` | `0x0600`: `0x0400` the selection it was applied to (a `0x2700`; empty for a transform), one `0x0410` per parameter (`u32` parameter id, a 4-byte value), `0x0440`, `0x0450` (`u32` 4) |
+| `0x0238` | optional: the operation's per-node data |
+
+- 53, a transform: FixtureEPolyVerts, FixtureEPolyTurbo (vertices 0 and 25 moved by `[2, 3, 4]`); parameters 14 and
+  71 (0 and 0); `0x0238` holds `0x12C3` (`u32` the vertex count, 26), `0x12C4` (that many 3 x `f32` offsets, 0 on
+  the vertices not moved) and `0x12C5` (the node's name, UTF-16). 3ds Max adds the offsets to the incoming
+  vertices: equal.
+- 41, extrude polygons: FixtureEPolyExtrude (polygon 1 by 5): parameters 37 (5.0, the height), 36 (0) and 120 (1.0),
+  its `0x0400` the polygons extruded, no `0x0238`; 3ds Max makes 30 vertices and 56 triangles of 26 and 48. Not
+  replayed by the proof.
+- A probe (not in the fixture): an operation committed without a selection is recorded all the same (three empty
+  extrudes before the real one gave four records 41).
+- In two local scenes (21 Edit Poly contexts): 53 (always with `0x0238`), 64, 34, 28, 38, 41, 74; ids 28, 34, 38,
+  64 and 74 are not in a fixture.
+
+Edit Poly's block keeps parameter 13 of type 20 (matrix3): 52 bytes, 12 x `f32` rows and a `u32` of flags, the
+layout of a context's `0x2510` (identity, flags 7, on every node); the block reader reads it as a context's matrix
+(Parameter blocks).
 
 ## Layers
 
@@ -1373,8 +1521,9 @@ ozone, 9 invisible, 12 sky model, 14 / 19 affect diffuse / its contribution, 15 
 17 filter color, 18 color mode (0 filter, 1 direct, 2 override); no shadow switch in V-Ray 5.2 (16
 `cast_atmospheric_shadows` only). A targeted VRaySun is a Look At node. **VRayIES** `(0x2EAF2F07, 0x7EC44F31)`, block 0:
 0 enabled, 1 IES file (an asset of type `Photometric`), 7 color temperature, 8 color, 9 color mode (1 temperature), 10
-power, 11 targeted, 14 / 30 affect diffuse / contribution, 15 / 31 affect specular / contribution, 32 intensity type (0
-lm, 1 cd), 34 override intensity. 10 is lumens in both units of the override (the panel converts a cd value with
+power, 11 targeted, 14 / 30 affect diffuse / contribution, 15 / 31 affect specular / contribution, 17 / 18 / 19
+`rotation_X` / `_Y` / `_Z` (floats in degrees, not angles in radians: "VRayIES rotation, measured"), 32 intensity type
+(0 lm, 1 cd), 34 override intensity. 10 is lumens in both units of the override (the panel converts a cd value with
 the IES file: an isotropic 100 cd file rated 500 lm stores 100 cd as 500; the photometric fixture, whose file does
 not exist, stored its 300 cd as 300); 33 (`intensity_value`) is stored stale (0). 4 cast shadows; 5 use light shape
 (0 no, 1 for shadows only, 2 for illumination and shadows), 21 override shape (off: the IES file's shape), 22 shape, 23 height, 24 width, 25 length, 26 diameter
@@ -1517,20 +1666,20 @@ as V-Ray renders it). Other ranges of type A and B (partial: V-Ray renders them 
 and a file larger than 4 MiB, of more than 4096 angles per axis or 2^20 candelas, or with a
 number out of range or out of order, are not read (a line in the report).
 
-**IES profile** (maxdrop-o53.1.2, `convert/ies.py`, `LightDescription.profile`): every VRayIES (whatever its
-override and power) and every photometric web light (block 3: 0 the file, 1 to 3 its X, Y, Z rotation in degrees,
-applied: "Photometric web in Blender, measured") looks its file up as the texture rules
-find maps (never a UNC path or a link), each file read once per import. A file found and read gives the light a
-profile: the base name of the file found; the text up to the last candela (Latin-1, a character per byte; the bytes
-after the table are never read); the largest candela of the table and the one at the nadir, both times the candela
-multiplier only (Blender's node applies the ballast factors itself: "The IES Texture node in Blender, measured");
-the flux as above; the share of the flux above the horizontal; the ballast-lamp factor and the horizontal angles
-(the watts rule below needs them). Type C: the nadir is the planes' mean at vertical 0, 0 when the table starts past
-0 (as Blender's node gives it; not measured in V-Ray); the upward share integrates the vertical angles past 90 (a
-zone split at 90 linearly) with the flux's planes and symmetries. Types A and B, not measured in Blender: the nadir is
-vertical 0 at horizontal 0 (the axis V-Ray aims down), the upward share 0 (V-Ray renders horizontal angles from −90
-to 90 only), the peak the whole table's (V-Ray's render can pass it, a run going on below 0, or leave it out, planes
-past ±90 and type A from 0 to 90). A file not found or not read: no profile, the report's lines as before.
+**IES profile** (maxdrop-o53.1.2, `convert/ies.py`, `LightDescription.profile`): every VRayIES (whatever its override
+and power; its own rotation applied: "VRayIES rotation, measured") and every photometric web light (block 3: 0 the file,
+1 to 3 its X, Y, Z rotation in degrees, applied: "Photometric web in Blender, measured") looks its file up as the
+texture rules find maps (never a UNC path or a link), each file read once per import. A file found and read gives the
+light a profile: the base name of the file found; the text up to the last candela (Latin-1, a character per byte; the
+bytes after the table are never read); the largest candela of the table and the one at the nadir, both times the candela
+multiplier only (Blender's node applies the ballast factors itself: "The IES Texture node in Blender, measured"); the
+flux as above; the share of the flux above the horizontal; the ballast-lamp factor and the horizontal angles (the watts
+rule below needs them). Type C: the nadir is the planes' mean at vertical 0, 0 when the table starts past 0 (as
+Blender's node gives it; not measured in V-Ray); the upward share integrates the vertical angles past 90 (a zone split
+at 90 linearly) with the flux's planes and symmetries. Types A and B, not measured in Blender: the nadir is vertical 0
+at horizontal 0 (the axis V-Ray aims down), the upward share 0 (V-Ray renders horizontal angles from −90 to 90 only),
+the peak the whole table's (V-Ray's render can pass it, a run going on below 0, or leave it out, planes past ±90 and
+type A from 0 to 90). A file not found or not read: no profile, the report's lines as before.
 
 **Spot cones.** Blender's spot size is the falloff; its blend is set so that full intensity ends at the hotspot, as in
 3ds Max: Blender blends in cosine space (full intensity where cos θ ≥ cos(size / 2) + (1 − cos(size / 2)) · blend),
@@ -1699,8 +1848,7 @@ of a column vector:
 - **Azimuth.** A web light reads the file at θ = acos(−u_z), φ = atan2(−u_y, u_x), u = d without a web rotation: φ 0
   toward local +X, 90 toward local −Y (clockwise seen from above). Proved by the web rows of the five-point table: +Y
   sees φ 270 and −Y φ 90, the mirror of the VRayIES. A VRayIES reads φ = atan2(u_y, u_x) (90 toward +Y); its own
-  `rotation_Z` of 90 turns the profile 90° about local +Z (0.04 %), its `rotation_X` of 30 turns it by R_x(−30) (the +Y
-  / −Y mirror of the web light's X −30; one case, 1.0 %); its `rotation_Y` is not measured.
+  rotation turns the profile as the web rotation does ("VRayIES rotation, measured").
 - **Rotation.** With the web rotation a, b, c: u = R_z(−c) · R_y(−b) · R_x(a) · d. The profile is turned by R_x(−a) ·
   R_y(b) · R_z(c) about the light's local axes: Z first, then Y, then X, X with the opposite sign. In the file's own
   frame (x local +X, y local −Y, z local −Z; θ from +z, φ from +x toward +y) that is u_f = R_z(c) · R_y(b) · R_x(a) ·
@@ -1722,6 +1870,43 @@ of a column vector:
 The web light renders within 0.43 % of the formula in every row, closer than the file's candelas interpolated linearly
 in angle (up to 1.28 %): between the grid angles it interpolates more smoothly than linearly (not ruled here; the linear
 rule of "IES files" is the VRayIES's flux, measured). The VRayIES unrotated: 0.07 % from the formula.
+
+**VRayIES rotation, measured** (maxdrop-em3.170; 3dsmaxbatch, 3ds Max 2020 + V-Ray 5.2; the setup, file and metric of
+"Photometric web, measured"; the VRayIES at power 1000 lm, the file's rated lumens, its node rotation identity). The
+ids: a VRayIES saved with `rotation_X` 30 alone, `_Y` 45 alone, `_Z` 60 alone and all three stores 30, 45 and 60 in
+block 0's parameters 17, 18 and 19, type 0 (float), the other parameters unchanged; MAXScript sets and reads degrees.
+The own rotation a, b, c (`rotation_X`, `_Y`, `_Z`); the columns as in the web rotation's table ("rule" the rule below
+on the formula):
+
+| X, Y, Z | Below | +X | −X | +Y | −Y | Rule | Linear | Other | Order |
+|---|---|---|---|---|---|---|---|---|---|
+| 0, 0, 0 | 0.2666 | 0.2649 | 0.0517 | 0.3053 | 0.1228 | 0.07 % | 0.22 % | | |
+| 30, 0, 0 | 0.4388 | 0.4441 | 0.0870 | 0.2876 | 0.2073 | 1.04 % | 1.12 % | 38.8 % | |
+| −30, 0, 0 | 0.1579 | 0.1685 | 0.0259 | 0.1839 | 0.0486 | 2.45 % | 2.00 % | 52.2 % | |
+| 90, 0, 0 | 0.0019 | 0.0017 | 0.0003 | 0.0000 | 0.2480 | 0.73 % | 1.40 % | 99.8 % | |
+| 0, 30, 0 | 0.3716 | 0.1993 | 0.2053 | 0.4442 | 0.1685 | 0.30 % | 0.22 % | 27.5 % | |
+| 0, −30, 0 | 0.0581 | 0.1670 | 0.0052 | 0.0872 | 0.0259 | 0.95 % | 1.21 % | 48.8 % | |
+| 0, 90, 0 | 0.0011 | 0.0000 | 0.1647 | 0.0011 | 0.0003 | 0.55 % | 0.55 % | 97.7 % | |
+| 0, 0, 60 | 0.2665 | 0.1708 | 0.1701 | 0.3578 | 0.0522 | 0.31 % | 0.33 % | 41.4 % | |
+| 0, 0, 90 | 0.2666 | 0.1228 | 0.3050 | 0.2649 | 0.0517 | 0.04 % | 0.16 % | 81.0 % | |
+| 45, 45, 0 | 0.5650 | 0.1137 | 0.3906 | 0.1751 | 0.3637 | 0.53 % | 1.53 % | 11.7 % | 11.7 % |
+| 30, 0, 60 | 0.5203 | 0.2131 | 0.4060 | 0.3546 | 0.2141 | 0.49 % | 0.67 % | 28.6 % | 41.6 % |
+| 0, 30, 60 | 0.2312 | 0.1053 | 0.1904 | 0.2130 | 0.0600 | 0.55 % | 0.64 % | 34.9 % | 84.7 % |
+| 30, 45, 60 | 0.2257 | 0.0557 | 0.2703 | 0.1552 | 0.1423 | 2.46 % | 3.22 % | 9.0 % | 32.0 % |
+| 30, 45, 60, saved, reset and loaded | 0.2257 | 0.0557 | 0.2703 | 0.1552 | 0.1423 | 2.46 % | 3.22 % | 9.0 % | 32.0 % |
+
+- **Rotation.** The web rotation's turns: the profile is turned by R_x(−a) · R_y(b) · R_z(c) about the light's local
+  axes (Z first, then Y, then X, X with the opposite sign), read at the VRayIES's azimuth: u = R_z(−c) · R_y(−b) ·
+  R_x(a) · d, θ = acos(−u_z), φ = atan2(u_y, u_x). Proved by the one-parameter rows (every other axis misses by 27 % or
+  more) and the 30, 45, 60 row (the order: 32 % for the next), and exactly by the node: the VRayIES unrotated, its node
+  turned by that matrix (its local X, Y, Z the matrix's columns), renders the X 30, X −30, Y −30, X 45 Y 45 and
+  X 30 Y 45 Z 60 rows within 0.006 % of the row's brightest. The node's own rotation comes on top: a node turned 90°
+  about Z renders the Z 90 row, and with `rotation_X` 30 the rule in the light's frame (1.01 %; 55 % about the world's
+  X). Saved, reset and loaded, the scene renders the same pixels (within 10⁻⁶).
+- Where a row misses the formula by more than 0.5 %, V-Ray reads the file so, not the turn (the node turned instead
+  renders the same pixels): the points read near the file's first plane miss most (X −30: +2.45 % at θ 24.3°, φ
+  352.4°; X 30: −1.04 % at φ 7.6°; 30, 45, 60: −2.46 % at θ 67.1°, φ 5.0° and −1.45 % at φ 2.6°), and with X or Y 90
+  the floor below lies on the file's horizon (θ 90°: the formula gives 0, V-Ray up to 0.73 % of the row's brightest).
 
 **Photometric web in Blender, measured** (maxdrop-o53.3.5; Blender 4.2.23, 4.5.16 and 5.2.0, headless, scratch
 scripts not committed). The file above, written from its recipe (5718 bytes, the SHA-256 above), through a web light
@@ -1765,8 +1950,9 @@ web rotation render the same way. θ 30.2°, φ 357.4° (the −X point of the l
 point) and +4.7 % at θ 3.4° (the −X point of Y 30), on 5.2 +0.1 % and −0.7 %; φ 20°, 40°, 55° and 340° within 0.12 %
 on both. So Blender reads a file of planes 0 to 360° less closely between its last two planes (345° to 360° here),
 and 4.x also on its first; elsewhere 5.2 renders V-Ray's pixel within 0.43 %. 4.5 renders what 4.2 does. Not
-measured: the dimmer of a web light, type A and B files. A VRayIES's own rotation (`rotation_X`, `_Y`, `_Z`; V-Ray's
-X and Z measured above, Y not) is not read: its parameter ids are not known yet (a line in the report).
+measured: the dimmer of a web light, type A and B files. A VRayIES's own rotation (block 0, parameters 17 to 19) goes
+into its matrix as the web rotation does, behind the mirror: M = (the mirror) · R_z(−c) · R_y(−b) · R_x(a)
+(maxdrop-em3.170, "VRayIES rotation, measured"; not rendered in Blender: the rule is the one the web rows check).
 
 ## Cameras
 
@@ -1802,9 +1988,12 @@ gamma off, no GI, the mean of the 8 x 8 center pixels: a camera-side ratio, not 
 block 0: 10 exposure (int: 0 off, 1 physical exposure, 2 exposure value; default 1), 2 f-number (float, 8), 12 shutter
 speed (float, the denominator in 1/s: 200 = 1/200 s), 16 ISO (float, 100), 56 exposure value (float, EV; default 13),
 11 vignetting (bool, off), 39 vignetting amount (float, 1), 37 white balance preset (int, default 4), 19 white balance
-(the color, stored as floats 0..1; default 0.999149 0.999506 1), 46 temperature (float, kelvin, 6500). Also in the
-block, not read: 14 shutter angle, 17 shutter offset, 15 latency, 36 legacy ISO, 38 system lighting units. V-Ray keeps
-the exposure value and the three settings in step: setting the f-number, the shutter speed or the ISO stores EV =
+(the color, stored as floats 0..1; default 0.999149 0.999506 1), 46 temperature (float, kelvin, 6500), 13 camera type
+(int: MAXScript `type`, 0 still, 1 cinematic, 2 video; default 0), 14 shutter angle (float, degrees, 180), 15 latency
+(float, seconds, 0) (maxdrop-em3.168: saves that change only one of the three, read back through `maxdrop/reader`;
+two saves of the same scene identical). Also in the block, not read: 17 shutter offset (maxdiff; it changes no
+exposure of a cinematic camera), 36 legacy ISO, 38 system lighting units. V-Ray keeps the exposure value and the three
+settings in step: setting the f-number, the shutter speed or the ISO stores EV =
 log2(N² · shutter · 100 / ISO) again (maxdiff: param 56 changes with each), setting the exposure value stores a new
 ISO, and in mode 2 a new f-number or shutter speed keeps the exposure value and stores a new ISO. A new camera stores
 EV 13, not the 13.6439 of its defaults, until one of them is set. Mode 1 renders from the f-number, shutter speed and
@@ -1815,9 +2004,8 @@ other from the default 4: 1 white, 2 0.75 0.886365 1, 3 0.816122 0.889125 1, 4 t
 1 0.825353 0.628004, 7 white; 0 (after 4), 8 and 9 (after 7) left the color as it was, whether they set or keep one is
 not measured (maxdiff of 4 -> 0 changes 37 only). What each preset stands for is not read. **Physical**, block 0: 6 f-number (float, 8); its exposure (22 exposure gain
 type, 23 ISO, 24 exposure value: descriptor names only, not checked by maxdiff) is for the exposure control of the
-RenderEnvironment, not read. The camera type (MAXScript `type`: still, cinematic, video) is not read either:
-MaxDrop takes t = 1 / shutter speed, the still camera's (a cinematic or video camera, measured below, gets the
-still camera's exposure, which is wrong for it, with no line). The exposure fixture
+RenderEnvironment, not read. The camera type sets the exposure time of mode 1 (**Exposure factor**). The exposure
+fixture (its cameras all still ones)
 (`tools/fixtures/exposure.ms`, system unit millimeters; values read back through `maxdrop/reader`; the column heads
 are VRayPhysicalCamera's ids, the Physical row names its own):
 
@@ -1869,8 +2057,11 @@ centimeters and inches the ratio (0.030138, 0.0307069) is the formula's at the d
 
 The formula: factor = (12.5 / π) · ISO · t / N² · (f / v)² in mode 1, (1250 / π) · 2^−EV · (f / v)² in mode 2 (EV the
 stored 56), 1 in mode 0. N is the f-number as stored (5.6², not 32); t the exposure time in seconds: for the still
-camera (MAXScript `type` 0; its block id is not read) 1 / shutter speed, the cinematic one (1) shutter angle / 360 /
-the scene's frame rate (180° at 30 fps: 1/60 s), the video one (2) 1 / frame rate + latency (s). (f / v)² is the thin
+camera (13 `type` 0) 1 / shutter speed, the cinematic one (1) shutter angle (14) / 360 / the scene's frame rate (180°
+at 30 fps: 1/60 s), the video one (2) 1 / frame rate + latency (15, s); a cinematic or video camera ignores the shutter
+speed (and the cinematic one the shutter offset), and mode 2 renders from the exposure value whatever the type
+(maxdrop-em3.168, below). The frame rate is 4800 / ticks per frame (Config `0x20B0/0x0010`): 3ds Max keeps it a
+divisor of 4800 (MAXScript `frameRate = 29` stores 30, 7 stores 8, and V-Ray renders at those). (f / v)² is the thin
 lens of the next paragraph: f the focal length, d the focus distance (the specified focus distance, else the target
 distance, for a targeted camera its distance to its target node), in millimeters through the system unit, v = 1 /
 (1/f − 1/d), so (f / v)² = (1 − f / d)²; with a specified FOV v = film / (2 tan(FOV / 2)) and f / v = d / (d + v).
@@ -1889,6 +2080,9 @@ the formula. The lens and camera type, measured on a self-lit plane at the defau
 | focal 40, targeted, 1000 and 5000 from the target (stored target distance 200) | 0.0286479, 0.0305896 | 0.9216, 0.9841 |
 | focal 40 at d 1000: cinematic 180° at 30 fps, 90° at 30 fps, 180° at 60 fps | 0.095493, 0.0477465, 0.0477465 | 0.9216 |
 | focal 40 at d 1000: video at 30 fps, latency 0 and 0.01 | 0.190986, 0.248282 | 0.9216 |
+| focal 40 at d 1000 (maxdrop-em3.168): still; cinematic 180° at 24 fps; cinematic 180° at 30 fps with shutter speed 50, or with shutter offset −90 | 0.0286479; 0.119366; 0.095493, 0.095493 | 0.9216 |
+| focal 40 at d 1000, mode 2 at EV 10: still, cinematic, video | 0.358098 each | 0.9216 |
+| focal 40 at d 1000, video at 30 fps, ISO 375, shutter speed 50; video and cinematic at 8 fps (saved as 7), ISO 100 | 0.716197; 0.716197, 0.358098 | 0.9216 |
 
 **In Blender.** MaxDrop's lights render as bright as V-Ray's unexposed pixel (Light Strength 1.43, "Power, measured";
 the standard Omni, Spot and Direct included: the 0.705 above is the light's color), so the camera's exposure is
@@ -1909,8 +2103,8 @@ Left out of the factor:
   within 0.05 %); with exposure off it does nothing.
 
 Not measured: legacy ISO (36) at an ISO other than 100 (at 100 it changes nothing), system lighting units (38) other
-than in this setup (off changes nothing), shutter offset, optical vignetting, the bitmap aperture's affect exposure,
-distortion, a lens file. A 1 W VRayLight sphere 1 m above the floor of a millimeter scene renders 0 exposed at the
+than in this setup (off changes nothing), shutter offset of a still or video camera, optical vignetting, the bitmap
+aperture's affect exposure, distortion, a lens file. A 1 W VRayLight sphere 1 m above the floor of a millimeter scene renders 0 exposed at the
 defaults (0.0361 off; 0.00112 exposed in meters): consistent with V-Ray's light cut-off threshold (0.001 by default)
 applied to the exposed contribution, not checked.
 
@@ -1993,8 +2187,8 @@ picker and Material Editor switches off).
 
 - The Scene stream has one object of class RenderEnvironment `(0xEE448B23, 0)`, superclass `0x1010`. Its `0x6010`
   chunk is a `u32` (1: gamma on, 0: off), then two `f32`: the file input gamma and the file output gamma. Every
-  fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches: `1`, `2.2`, `2.2`. The probes: off
-  `0`; input gamma 1.0 changes the first `f32`, output gamma 1.0 the second.
+  fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches and gradients_gamma: `1`, `2.2`, `2.2`.
+  The probes: off `0`; input gamma 1.0 changes the first `f32`, output gamma 1.0 the second.
 - The display gamma and the two switches are not in the file: those probes differ from the first save only in the
   thumbnail. LUT mode left the Scene chunk at `1` (`Config` `0x2160/0x0100`, which otherwise repeats the 12 bytes,
   said `0`); MaxDrop reads the Scene stream.
@@ -2315,6 +2509,7 @@ transient, `0x100` P_NO_REF, `0x200` P_OWNERS_REF), `u32` unknown, then:
 | 8 string | `u32` byte count, UTF-16LE with a terminating NUL; count `0xFFFFFFFF` = none | vray_wrappers `names`; Standard's `shaderByName` is stored as none (3ds Max reports it from the shader) |
 | 9 file name | `i32`: -1 none, -2 the asset follows as the next sibling `0x000F{0x0002: 16-byte asset id}` | vray_maps (the Bitmap's `fileName` is transient; its file is the bitmap's asset) |
 | 16 bitmap | `u8` (1: set), the data follows as the next sibling `0x0003{0x1201, 0x1260{0x0002: asset id}}` | vray_maps, standard_physical (Bitmap parameter 13) |
+| 20 matrix3 | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity), as a modifier context's `0x2510`; read as four rows of four without the flags | stack_edits (Edit Poly parameter 13, the identity) |
 | 14 material, 15 map, 17 node, 18 reference target, 21 ParamBlock2 | with P_OWNERS_REF or P_NO_REF an `i32` object index (-1: none); otherwise no value | below |
 
 Reference parameters, checked against the oracle's targets on every fixture:
@@ -2565,9 +2760,10 @@ by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where flo
 filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then tiled (`checker_uv`,
 every UVGen's order: a Bitmap's, a VRayBitmap's and a Gradient's since maxdrop-o53.3.12). Measured on the procedurals
 samples ("The procedural maps", below): 2 squares per tile and axis, color 2 on the square at the placed origin, the
-order of tiling and angle, soften 0.3 at tiling 1. Not measured: the offset's place in that order and the U / V angles,
-another soften (past 0.5 the ramps of two edges meet), a soften at another tiling (drawn as soften of a placed tile), a
-soft Checker with the gamma on (blended on the linear colors); a soften under 0.001 is drawn as 0, one over 100 as 100
+order of tiling and angle, soften 0.3 at tiling 1; the offset's place (subtracted before the tiling) on the gradients
+fixture's tiled Gradients, the same UVGen class, without an angle (maxdrop-em3.169). Not measured: the offset's place
+relative to the W turn, the U / V angles, another soften (past 0.5 the ramps of two edges meet), a soften at another
+tiling (drawn as soften of a placed tile), a soft Checker with the gamma on (blended on the linear colors); a soften under 0.001 is drawn as 0, one over 100 as 100
 (a box of 100 periods: flat 0.5 either way). The pattern repeats whatever the UVGen's tile and mirror flags (a line when
 they are off / on). With the gamma off a hard Checker's sides keep the input's kind (a 0 / 1 mask picks one side:
 decoded before or after, the same); a soft one blends the stored values, in STORED under a Decode as the MASK_MIXES. In
@@ -3200,9 +3396,29 @@ off, tiling 1) are within 0.004 / 255 (tests/unit/test_texmaps_gradient.py, from
 the UV its UVGen places (a Bitmap's placement: turned, then tiled), wrapped to the tile, v or twice the distance from
 the tile's center; three constant sides a Color Ramp (linear, RGB) with stops color 3 at 0, color 2 at color2Pos (kept
 0.001 from the ends), color 1 at 1; a map on a side Mix(Mix(side 3, side 2), side 1) by two Float Curves of x (0 to
-color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`). Not measured: the
-wrap of a tiled Gradient (no tiled plain Gradient in procedurals; FixtureRampTiled is the Digilib class), the gamma-on
-case, the noise (a line). Another gradientType than 0 / 1 is drawn linear (a line).
+color2Pos, color2Pos to 1). With the gamma off on the stored values under a Gamma node (`MASK_MIXES`); with it on on
+the linear colors, without one. The noise is not converted (a line); another gradientType than 0 / 1 is drawn linear (a
+line).
+
+Tiled, gamma on and noise (maxdrop-em3.169): `tools/fixtures/gradients.ms` (gamma off) and
+`tools/fixtures/gradients_gamma.ms` (gamma on 2.2, files in and out 2.2) write `tests/fixtures/gradients.maps.jsonl`
+and `gradients_gamma.maps.jsonl` as procedurals writes its samples, from the saved file loaded again
+(`tests/unit/test_texmaps_gradient_measured.py`):
+
+- FixtureGradientTiledLinear (U / V tiling 2, offset (0.37, 0.13)) and FixtureGradientTiledRadial (tiling 2, offset
+  (-0.12, 0.38); the offsets keep every cell center 0.05 from a seam under each candidate below) are within 0.004 /
+  255 on every cell of (x, y) = (0.5, 0.5) + S ((u, v) - (0.5, 0.5) - offset), wrapped to the tile (fract): the offset
+  subtracted before the tiling, as `checker_uv` places it. The other candidates (the offset added, or added or
+  subtracted after the tiling; a mirror or a clamp in place of fract) are 151.9 / 255 off or more on the linear one;
+  on the radial one, symmetric about the tile center, a mirror fits as well.
+- FixtureGradientGammaFlat, three 128 swatches, reads 0.501961 on every cell, the internal value of a 128 swatch
+  with the gamma on ("Scene gamma"), so the readback is the renderer's. FixtureGradientGammaRamp ((250, 230, 40),
+  (120, 20, 160), (5, 30, 10), color 2 at 0.4) is within 0.004 / 255 of the stored swatches interpolated, which with
+  the gamma on are the linear colors MaxDrop draws (no Decode); interpolated decoded and encoded again it would be
+  51.7 / 255 off on the worst cell, the stored interpolation decoded 73.2 / 255.
+- FixtureGradientNoise (FixtureGradientTiledLinear's colors at tiling 1, noise amount 0.5, the other noise
+  parameters as created) differs from the Gradient without noise by up to 0.445 on a cell, 0.093 on the mean
+  cell, 238 of 256 cells over 2 / 255: the noise moves each point along the ramp, by a pattern of its own.
 
 Gradient Ramp keeps its flags outside any parameter block, in JData objects of its own (all superclass `0x200`,
 DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out of M6: its layout is in the notes of
@@ -3400,8 +3616,8 @@ Not shown by any fixture yet, so not stated above:
   - entries in `0x000E` instead of `0x100E`, same layout, in corpus scene A (saved as 3ds Max 2012); scenes A and
     B walk without an issue: 726 and 560 materials and maps, 33,543 and 41,274 stored parameters;
   - not known: the fourth `u32` of an entry, the third `u16` of a `0x0013` record,
-    `0x0005` and `0x0004` of the old ParamBlock, and the value layout of the types no file has shown (matrix3,
-    and the others the reader keeps as raw bytes).
+    `0x0005` and `0x0004` of the old ParamBlock, and the value layout of the types no file has shown (the reader
+    keeps them as raw bytes).
 - Other root container ids: `0x2014` (the 2012 format, corpus scene A) occurs in the corpus, and the 64-bit
   chunk header (size 0, then a `u64`) in large ones.
 - Files of 3ds Max 2012 and older: no such file has been read. Taken from the 3ds Max SDK of those versions and
@@ -3415,9 +3631,24 @@ Not shown by any fixture yet, so not stated above:
   section (not drawn); the `f32` and the last `u32` of a knot, `0x2904`, `0x1070` of the
   BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes (Star, Text, Helix, Donut,
   Section, NURBS curves...), which stay placeholders.
-- Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2512` and `0x2513`; how the
-  gizmo controller combines with the context matrix; a modifier without `0x39BF` (4 of 74 modifier objects in scene
+- Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
+  classes than Edit Spline, Edit Mesh and Edit Poly; how the gizmo controller combines with the context matrix
+  (shown for FFD 2x2x2 only, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)); a modifier without `0x39BF` (4 of 74 modifier objects in scene
   A, 3 of 46 in scene B: read with every switch on and the class name).
+- Of Smooth and FFD 2x2x2 ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)): how prevent indirect smoothing assigns
+  the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
+  quads around a raised vertex folded found 2 of the 4 edges over the threshold hard); the normal of a non-planar
+  polygon for the threshold; an angle equal to the threshold; a Smooth over a face selection from below; FFD
+  point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
+  `0x2700`; an FFD whose context box was not stored; the box and cylinder FFDs and FFD 3x3x3 and 4x4x4.
+- Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
+  the space of their offsets under a context matrix other than the identity; Edit Spline's `0x1020` values, the last
+  `u32` of its records, a record whose output is not its own vertex, several input splines and how a partly mapped
+  edit (some records `-1`) evaluates; Edit Mesh's `0x2740`, `0x0300` to `0x0328`, `0x0170` (not applied), `0x0400` to
+  `0x0420`, a vertex delete, a face made in Create mode, the order between kinds of change in one edit (deletes
+  against made faces, moves of cloned vertices, attribute changes of made faces), and the map channel records; Edit
+  Poly's operations other than 53 (41 is shown, not replayed), its parameters 14, 71, 36, 120, `0x0440`, `0x0450` and
+  `0x0224`, `0x0228`, `0x0240`; several transforms in one record.
 - The meaning of bit `0x800` and the other flag bits in `0x0960`.
 - Of a node's `0x0A28`: the display mask (its first `u32`) and the bits of the render mask other than `0x8000`,
   `0x400` and `0x200`.

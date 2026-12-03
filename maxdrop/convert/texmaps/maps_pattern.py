@@ -54,7 +54,8 @@ def checker_uv(mapping, u, v):
     """The (x, y) a UVGen places UV (u, v) at: turned about the tile center, then tiled, (0.5, 0.5) + S R ((u, v) -
     (0.5 + offset)), the order procedurals' FixtureCheckerTiled (U 2, V 3, W 30) and FixtureRampTiled (a Gradient
     Ramp on the same UVGen class) show (measured); a Bitmap's and a Gradient's take it too (maxdrop-o53.3.12). The
-    offset's place and the U / V angles are not measured."""
+    offset subtracted before the tiling, as gradients' two tiled Gradients show (maxdrop-em3.169, measured without an
+    angle); the offset's place relative to the turn and the U / V angles are not measured."""
     r = _rotation(mapping.angle)
     p = (u - 0.5 - mapping.offset[0], v - 0.5 - mapping.offset[1], 0.0)
     return tuple(0.5 + mapping.tiling[i] * sum(r[i][k] * p[k] for k in range(3)) for i in range(2))
@@ -96,8 +97,8 @@ def gradient_value(gradient, u, v):
     """The pattern x of a Gradient leaf at UV (u, v), on the placed UV wrapped to the tile: y (linear), or twice the
     distance from (0.5, 0.5) (radial, past 1 toward the corners), as the builder's nodes give it. Measured on the
     procedurals fixture's samples (tiling 1): color 3 at x = 0, color 2 at color2Pos, color 1 at x = 1. The UV turns
-    before it tiles, as every UVGen's (checker_uv); the wrap of a tiled Gradient is not measured (no tiled plain
-    Gradient in the fixture): drawn as a Bitmap repeats."""
+    before it tiles, as every UVGen's (checker_uv), and repeats per tile (fract): measured on gradients' tiled linear
+    and radial Gradients (maxdrop-em3.169; a mirror or a clamp does not fit the linear one)."""
     x, y = (c - math.floor(c) for c in placed_uv(gradient.mapping, u, v))
     if gradient.kind == GRADIENT_RADIAL:
         return 2.0 * math.hypot(x - 0.5, y - 0.5)
@@ -160,10 +161,10 @@ def _gradient(conv, m, kind, walk, depth, chain):
     1, linear between on the values the graph's kind holds (stored with the gamma off: MASK_MIXES; the samples
     interpolate the stored values). Three constant sides: a ColorRamp; else Mix(Mix(side 3, side 2) by x from 0 to
     color2Pos, side 1) by x from color2Pos to 1 (Remaps, flat past their ends); side k map k when used, else color
-    k, under its Output part. Exact (measured with the gamma off; with it on, interpolated on the linear colors, not
-    measured), not counted. Noise is not converted, another type is drawn linear (lines); in a
-    normal map's normal slot nothing (an issue). A used map that converts to nothing: the first other side's map (a
-    peel)."""
+    k, under its Output part. Exact (measured with the gamma off; with it on, on the linear colors, which are the
+    stored swatches 3ds Max interpolates: gradients_gamma), not counted. Noise is not converted, another type is
+    drawn linear (lines); in a normal map's normal slot nothing (an issue). A used map that converts to nothing: the
+    first other side's map (a peel)."""
     if kind == NORMAL:
         conv._issue(walk, m.index, "Gradient %r: a pattern in a normal map's normal slot not converted" % (m.name,))
         return None

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of maxdrop/convert/colors.py, the swatch rule: no Blender. The curve, each setting, and the rule read from
-the committed fixtures (every one saved with the gamma off but gamma_swatches).
+the committed fixtures (every one saved with the gamma off but gamma_swatches and gradients_gamma).
 
     python -I -m unittest discover tests
 """
@@ -90,7 +90,7 @@ class Fixtures(unittest.TestCase):
     def test_every_fixture(self):
         for path in sorted(glob.glob(os.path.join(FIXTURE_DIR, "*.max"))):
             name = os.path.basename(path)[:-4]
-            want = colors.GAMMA_ON if name == "gamma_swatches" else colors.GAMMA_OFF
+            want = colors.GAMMA_ON if name in ("gamma_swatches", "gradients_gamma") else colors.GAMMA_OFF
             with self.subTest(name), cfb.CompoundFile(path) as cf:
                 self.assertIs(colors.of_scene(cf), want)
                 graph = reader_materials.MaterialGraph(reader_scene.Scene.from_file(cf))

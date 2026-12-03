@@ -22,7 +22,9 @@ mostly not stored (an alias sometimes is, with a stale value); a block may store
 many entries it holds).
 
 Values by type: float, angle (radians), fraction, world and color channel f32; int, bool, time, radio button and
-index i32; color, hsv and point3 3 x f32; point4 and float color with alpha 4 x f32; point2 2 x f32; string u32
+index i32; color, hsv and point3 3 x f32; point4 and float color with alpha 4 x f32; point2 2 x f32; matrix3 12 x
+f32 (rows 1 to 4, row 4 the translation) then u32 Matrix3 flags, read as four rows of four floats without the flags
+(the fourth column 0, 0, 0, 1, as a modifier context's matrix); string u32
 byte count (0xFFFFFFFF: none) then UTF-16LE (with a NUL); file name i32, -2 when the asset follows as the next
 sibling chunk 0x000F{0x0002: 16-byte asset id}; bitmap u8, its data following as the next sibling 0x0003 (asset
 id in 0x1260{0x0002}). Reference types (material, map, node, reference target, ParamBlock2) with P_OWNERS_REF
@@ -65,13 +67,14 @@ TAG_VALUE, TAG_CONTROLLER = 0x40, 0x80
 FLOAT_TYPES = frozenset((0, 5, 6, 7, 11))  # float, angle, percent fraction, world, color channel
 INT_TYPES = frozenset((1, 4, 12, 13, 19))  # int, bool, time value, radio button index, index
 VECTOR_SIZES = {2: 3, 3: 3, 10: 3, 22: 4, 23: 4, 30: 2}  # rgba, point3, hsv, point4, frgba, point2: floats
-STRING, FILENAME, BITMAP = 8, 9, 16
+STRING, FILENAME, BITMAP, MATRIX3 = 8, 9, 16, 20
 REFERENCE_TYPES = frozenset((14, 15, 17, 18, 21))  # mtl, texmap, inode, reftarg, pblock2
 MATERIAL, TEXMAP = 14, 15
 
 _HEADER, _CLASS_HEADER, _OWNER_REFS = 0x0009, 0x000B, 0x0013
 _ENTRIES = (0x100E, 0x000E)
 _ASSET, _BITMAP_DATA, _ASSET_ID, _ASSET_HOLDER = 0x000F, 0x0003, 0x0002, 0x1260
+_MATRIX3 = struct.Struct("<12fI")  # rows 1 to 4, then the Matrix3 flags (not kept)
 _ENTRY_HEAD = struct.Struct("<HIII")  # id, type, flags, unknown: 14 bytes
 _HEAD = struct.Struct("<IHIHI")  # owner class (index; superclass after 0x000B's ClassID), block id, version, count, owner
 _OLD_COUNT, _OLD_PARAM, _OLD_INDEX, _OLD_VALUE, _OLD_CONTROLLER = 0x0001, 0x0002, 0x0003, 0x0100, 0x0200
@@ -151,6 +154,9 @@ def _element(buf, pos, tag, base, stored_ref, strings=chunks.WIDE):
         return _unpack(buf, pos, "<i")[0], pos + 4
     if base == BITMAP:
         return _unpack(buf, pos, "<B")[0], pos + 1
+    if base == MATRIX3:
+        v = _unpack(buf, pos, _MATRIX3.format)
+        return tuple(v[r * 3:r * 3 + 3] + (1.0 if r == 3 else 0.0,) for r in range(4)), pos + _MATRIX3.size
     raise _Damaged("type %d: element size unknown" % base)
 
 

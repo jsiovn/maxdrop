@@ -640,10 +640,11 @@ def check_ies_light():
     is, a NUL a space), its output into the Strength of the Emission on the active Light Output; its energy the
     description's watts x Light Strength (what EEVEE draws), the node's Strength input its power over its watts and
     4.x's layout gain (35/32 for one plane, 17/16 for planes 0 and 180), so that Cycles gets power x Light Strength over
-    that gain; its Vector the profile's lookup (IES_LOOKUP; a web of rotation (10, 20, 30) its web_lookup) times
-    Texture Coordinate > Normal, a dot product per row into a Combine XYZ; two lights of one file share its Text,
-    another file has its own (the web shares down.ies); each has EEVEE's custom distance of PROFILE_REACH; a light
-    without a profile is the wide spot without an IES node (4.x: no nodes) nor a custom distance."""
+    that gain; its Vector the profile's lookup (IES_LOOKUP; a VRayIES of own rotation (30, 45, 60) its ies_lookup, a
+    web of rotation (10, 20, 30) its web_lookup) times Texture Coordinate > Normal, a dot product per row into a
+    Combine XYZ; two lights of one file share its Text, another file has its own (the web and the turned VRayIES share
+    down.ies); each has EEVEE's custom distance of PROFILE_REACH; a light without a profile is the wide spot without
+    an IES node (4.x: no nodes) nor a custom distance."""
     from maxdrop import compat, options
     from maxdrop.build import lights as build_lights
     from maxdrop.convert import colors, ies
@@ -653,9 +654,10 @@ def check_ies_light():
              "two.ies": (b"IESNA:LM-63-2002\n[TEST] Max\x00Drop\nTILT=NONE\n1 500 1 3 2 1 2 0 0 0\n1 1 0\n0 90 180\n"
                          b"0 180\n100 100 100\n100 100 100\n", 2)}
 
-    def described(name, file):
+    def described(name, file, rotation=(0.0, 0.0, 0.0)):
         v = {L.CLASS: L.IES, "file": file or ""}
         v.update({n: default for n, (_b, _p, default) in L._IES_PARAMS.items()})
+        v.update(zip(("rotation_x", "rotation_y", "rotation_z"), rotation))
         v.update(power=1000.0, photometry=ies.parse(files[file][0]) if file else None, ies_name=file,
                  photometry_issue=None)
         return L.describe(1, name, v, 0.001, colors.GAMMA_ON)[0]
@@ -667,7 +669,8 @@ def check_ies_light():
     empty_scene()
     texts = {}
     lds = [described("IesDownA", "down.ies"), described("IesDownB", "down.ies"), described("IesTwo", "two.ies"),
-           described("IesNone", None), L.describe(1, "WebDown", web, 0.001, colors.GAMMA_ON)[0]]
+           described("IesNone", None), L.describe(1, "WebDown", web, 0.001, colors.GAMMA_ON)[0],
+           described("IesTurned", "down.ies", (30.0, 45.0, 60.0))]
     made = [build_lights.make_light(ld, options.LIGHT_STRENGTH, texts) for ld in lds]
     try:
         for light, ld in zip(made[:3], lds[:3]):
@@ -695,7 +698,8 @@ def check_ies_light():
                   light.use_custom_distance and abs(light.cutoff_distance - build_lights.PROFILE_REACH) <= 1e-6,
                   "%s %g" % (light.use_custom_distance, light.cutoff_distance))
             rows = _lookup_rows(_ies_nodes(light)[0])
-            want = L.IES_LOOKUP if ld.profile.rotation == (0.0, 0.0, 0.0) else L.web_lookup((10.0, 20.0, 30.0))
+            want = {"WebDown": L.web_lookup((10.0, 20.0, 30.0)),
+                    "IesTurned": L.ies_lookup((30.0, 45.0, 60.0))}.get(ld.name, L.IES_LOOKUP)
             check("ies light %s: its Vector the profile's lookup times Texture Coordinate > Normal" % ld.name,
                   rows is not None and ld.profile.lookup == want and
                   all(abs(a - b) <= 1e-6 for row, w in zip(rows, want) for a, b in zip(row, w)),
@@ -703,7 +707,7 @@ def check_ies_light():
         texts_of = [_ies_nodes(light)[0].ies for light in made[:3]]
         check("ies light: two lights of one file share its Text, another file has its own",
               texts_of[0] == texts_of[1] != texts_of[2] and len(texts) == 2 and
-              _ies_nodes(made[4])[0].ies == texts_of[0] and
+              _ies_nodes(made[4])[0].ies == texts_of[0] and _ies_nodes(made[5])[0].ies == texts_of[0] and
               texts_of[0].name == "down.ies" and "\r\n" in texts_of[0].as_string() and
               "Max Drop" in texts_of[2].as_string(), str([t.name for t in texts_of]))
         light = made[3]
