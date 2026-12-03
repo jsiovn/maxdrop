@@ -14,8 +14,8 @@ from mathutils.geometry import interpolate_bezier
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .nodes import _advance, _cancel_run, _state
 from .tables import (
-    BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EXTRUDE_EULER, EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS,
-    FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
+    BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EXTRUDE_BELOW_EDITS, EXTRUDE_EULER, EXTRUDE_SHARP_EDGES,
+    EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
 )
 
 
@@ -175,7 +175,7 @@ def check_extruded(label, ob, node, o, meters, plan):
     world = [mw @ v.co for v in mesh.vertices]
     lo = [min(p[k] for p in world) / meters for k in range(3)]
     hi = [max(p[k] for p in world) / meters for k in range(3)]
-    if not node.converted:
+    if not node.converted and o["name"] not in EXTRUDE_BELOW_EDITS:
         check(label + ": world bounding box", close(lo, o["bbox_min"], BBOX_TOLERANCE)
               and close(hi, o["bbox_max"], BBOX_TOLERANCE),
               "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"], o["bbox_max"]))

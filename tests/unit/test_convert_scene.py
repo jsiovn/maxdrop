@@ -104,6 +104,12 @@ UV_LAYERS = {
     "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
     "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
     "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are not applied: the base meshes are built
+    # per mesh: the boxes and the cylinder have channel 1; the folded grids and the extrusions none
+    "stack_bases": collections.defaultdict(lambda: ["UVMap"], {"FixtureBaseSmoothMesh": [],
+                                                               "FixtureBaseSmoothMeshIndirect": [],
+                                                               "FixtureBaseEMeshExtrudeVerts": [],
+                                                               "FixtureBaseEMeshExtrudeDelete": [],
+                                                               "FixtureBaseEMeshExtrudeMatID": []}),
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -136,7 +142,11 @@ SHARP_EDGES_EXTRUDE = {"FixtureExtRect": 4 * 2 + 8, "FixtureExtL": 6 + 12, "Fixt
                        "FixturePieRevExt": 46 + 6, "FixturePieRevWrapExt": 46 + 6, "FixturePieExt": 46 + 6,
                        "FixtureArcRevExt": 0, "FixtureClockwiseExt": 4 * 2 + 8, "FixtureHoleExt": 4 * 2 + 8 + 56,
                        # stack_shell: an open Line's two corner columns, the hardened rim but its ends on the plane
-                       "FixtureShellUnderSymExtrude": 2 + 6}
+                       "FixtureShellUnderSymExtrude": 2 + 6,
+                       # stack_bases: the Rectangle of one segment under an Edit Mesh not applied
+                       "FixtureBaseEMeshExtrudeVerts": 4 + 8,
+                       "FixtureBaseEMeshExtrudeDelete": 4 + 8,
+                       "FixtureBaseEMeshExtrudeMatID": 4 + 8}
 # uvwmap: boxes of 3 x 2 x 2 segments, a group per side: 28 edges; the cylinder's two rims; the sphere is smooth
 SHARP_EDGES_UVWMAP = {"FixtureUVWCyl": 32, "FixtureUVWSphere": 0, "FixtureUVWSharedB": SHARP_EDGES_POLY_BOX,
                       # uvwmap_oblique: smooth spheres, the rims of a 10-sided cylinder
@@ -247,7 +257,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_contexts: the UVW Maps above its shared Edit Mesh and Edit Poly (not evaluated yet); those above
           # its Edit Spline pair give no line (maxdrop-8gz.4.7)
           "stack_contexts": ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
-          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2}
+          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2,
+          # stack_bases: nothing above its Smooth, Edit Mesh and Edit Poly; they are left out without a line yet
+          "stack_bases": []}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -274,6 +286,18 @@ CURVES_UNDER_EXTRUDE = {"FixtureESplExtrude"}
 # shapes under a UVW Map, which 3ds Max fills into a mesh: curves too (stack_contexts' Edit Spline pair; the UVW
 # Map is not reported yet, maxdrop-8gz.4.7)
 CURVES_UNDER_EXTRUDE |= {"FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
+# stack_bases: a modifier not applied yet on a primitive, an extrusion or an Editable Poly with a dead vertex: the
+# mesh below it is built (MaxDrop's vertices and triangles; the oracle's are after the modifier, or count the
+# dead vertex and its faces)
+BUILT_BELOW = {"FixtureBaseSmoothBox": (26, 48), "FixtureBaseSmoothCyl": (20, 36),
+               "FixtureBaseEMeshBoxVerts": (26, 48), "FixtureBaseEMeshBoxDelete": (26, 48),
+               "FixtureBaseEMeshBoxMatID": (26, 48), "FixtureBaseEMeshExtrudeVerts": (8, 12),
+               "FixtureBaseEMeshExtrudeDelete": (8, 12), "FixtureBaseEMeshExtrudeMatID": (8, 12),
+               "FixtureBaseEPolyBox": (26, 48), "FixtureBaseEPolyDead": (25, 40)}
+# stack_bases: the folded grids (one group on every face, the Smooth not applied), the cylinder's two rims, the
+# box with a dead vertex (its four faces gone: 24 less the 6 edges at the hole); else boxes of 2 x 2 x 2 segments
+SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 0, "FixtureBaseSmoothMeshIndirect": 0, "FixtureBaseSmoothCyl": 12,
+                     "FixtureBaseEPolyDead": 18}
 
 
 def _run_py_table(name):
@@ -411,7 +435,10 @@ class Fixtures(unittest.TestCase):
                 self.assertEqual(node.emitter is not None, o["name"] in EMITTERS, "%s %s" % (name, node.name))
                 if node.kind == conv.MESH and node.emitter is None:
                     md = desc.meshes[node.mesh]
-                    if primitive and o["modifiers"]:  # 3ds Max's counts are after the TurboSmooth
+                    if o["name"] in BUILT_BELOW:
+                        self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
+                                         BUILT_BELOW[o["name"]], "%s %s" % (name, node.name))
+                    elif primitive and o["modifiers"]:  # 3ds Max's counts are after the TurboSmooth
                         self.assertTrue(node.converted, "%s %s" % (name, node.name))
                     elif extruded or primitive:  # 3ds Max's counts are of triangles, after converted modifiers
                         if not node.converted:
@@ -484,7 +511,8 @@ class Fixtures(unittest.TestCase):
                     "stack_shell": SHARP_EDGES_OPEN_BOX, "vray_mesh_light": 0,
                     "stack_deform": SHARP_EDGES_SEGMENTED_BOX,
                     "stack_edits": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "stack_contexts": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_contexts": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    "stack_bases": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
@@ -492,6 +520,8 @@ class Fixtures(unittest.TestCase):
                     md.name, SHARP_EDGES_UVWMAP.get(md.name, want)))
                 if name == "stack_shell":
                     want_here = SHARP_EDGES_SHELL.get(md.name, want_here)
+                if name == "stack_bases":
+                    want_here = SHARP_EDGES_BASES.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 # an unsmoothed GeoSphere has no smoothing group: every face flat
                 self.assertEqual(bool(md.sharp_faces.any()), md.name in FLAT_MESHES, "%s %s" % (name, md.name))

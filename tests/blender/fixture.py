@@ -12,8 +12,8 @@ from mathutils import Vector
 
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
-    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FLAT_SHADED, HOLLOW, INSIDE_OUT, MATRIX_TOLERANCE, PLANE_NORMALS,
-    PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
+    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
+    PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs
 from .checks_objects import (
@@ -124,7 +124,8 @@ def run_fixture(path, modules):
                       (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
         else:
             check(label + ": vertex and face counts", (len(mesh.vertices), len(mesh.polygons)) ==
-                  (o["base_verts"], o["base_faces"]), "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))
+                  LIVE_COUNTS.get(o["name"], (o["base_verts"], o["base_faces"])),
+                  "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))
         uv = [layer.name for layer in mesh.uv_layers]
         if listed:
             want = UV_LAYERS[name]

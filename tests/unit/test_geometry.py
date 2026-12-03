@@ -26,6 +26,9 @@ except ImportError:  # optional here: CI installs it, Blender ships it
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
+# live vertices and faces of a base with dead ones, which the oracle counts (stack_bases: a dead vertex and its
+# four faces)
+LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
 
 
 def _fixture(name):
@@ -492,8 +495,8 @@ class FixtureTest(unittest.TestCase):
                         self.assertIsNotNone(m)
                         self.assertEqual(m.stored_vertices, entry["base_verts"])
                         self.assertEqual(m.stored_faces, entry["base_faces"])
-                        self.assertEqual(len(m.positions), entry["base_verts"])
-                        self.assertEqual(len(m.loop_starts), entry["base_faces"])
+                        live = LIVE_COUNTS.get(entry["name"], (entry["base_verts"], entry["base_faces"]))
+                        self.assertEqual((len(m.positions), len(m.loop_starts)), live)
                         self.assertEqual(int(m.loop_totals.sum()), len(m.loop_vertices))
                         for channel in m.maps.values():
                             self.assertEqual(len(channel.indices), len(m.loop_vertices))
