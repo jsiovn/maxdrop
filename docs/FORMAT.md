@@ -218,6 +218,27 @@ the smoothing groups of every face, per polygon (a quad's two triangles share th
   indirect), 6 regions, and 0 hard edges and 1 region over the explicit bits; the sidecar's `probed` groups are
   the Smooth's as above.
 
+On other bases (stack_bases, `tools/fixtures/stack_bases.ms`; its sidecar `tests/fixtures/stack_bases.eval.jsonl`
+holds under `probed` the mesh the modifier under test receives, that modifier switched off): on a triangle mesh
+the regions are those of the **triangles'** normals. FixtureBaseSmoothMesh is an Editable Mesh grid of 6 x 6 quads,
+each two triangles with the split edge hidden, raised as a roof whose ridge folds the quads on it at 40 degrees
+from border to border, and at two bumps that fold seven more quads at 32.4 to 65.9 degrees; every edge between two
+quads stays under 30, so the 13 edges over the threshold are all split edges, and none lies within 2.3 degrees of
+30. A proof in plain Python on `maxdrop/reader` (not kept), auto smooth at 30
+degrees:
+
+| Node | 3ds Max's hard edges | by the triangles' normals | by the quads' normals (triangles joined across hidden edges) |
+|---|---|---|---|
+| FixtureBaseSmoothMesh | 9 (4 regions) | 9, the same edges (4 regions) | 0 (1 region) |
+| FixtureBaseSmoothMeshIndirect (prevent indirect) | 12 | 9 by region; 13 edges over the threshold | 0; 2 over the threshold |
+| FixtureBaseSmoothBox (Box, 2 x 2 x 2 segments) | 24 | 24 | 24 (every face planar: the rules tie) |
+| FixtureBaseSmoothCyl (Cylinder, 6 sides, 2 height segments) | 24 | 24 | 24 (every face planar) |
+
+So the edges the triangles' normals put between regions are 3ds Max's on the plain grid, every one; with
+prevent indirect smoothing 12 of the 13 edges over the threshold are hard (one of the four at 33.5 degrees stays
+smooth), as on the earlier probe: how it assigns the groups stays open. On the Box and the Cylinder MaxDrop's own
+primitive mesh (`convert/primitives`) gives the same hard edges, by position, by its polygons or its triangles.
+
 **FFD 2x2x2** `(0x21325596, 0x2CD10BD0)`, superclass `0x810`: references `[the lattice transform (a
 Position/Rotation/Scale), ParamBlock2, Master Point Controller]`; the first `u32` of its `0x2035` is 67, the Master
 Point Controller's 64. Animating the points (MAXScript's `animateAll`, not in the fixture) puts a Bezier Point3
@@ -372,6 +393,35 @@ The route: with one node of a pair selected, a second Modifier.Move on a shared 
 throw (or crash) whichever node comes second; the fixture moves both nodes' knots in one move with both nodes
 selected. Edit Mesh and Edit Poly take one node at a time. Without `node:`, `modPanel.setCurrentObject` of a
 shared modifier selects its first node.
+
+#### On other bases
+
+stack_bases (`tools/fixtures/stack_bases.ms`): an Edit Mesh (vertices 1 and 26, on the extrusion 1 and 8, moved
+`[2, 3, 4]`; face 5 deleted; face 5 given ID 7, one node each) on an Editable Poly box, a Box and an Extrude of a
+Rectangle; an Edit Poly (vertices 1 and 26 moved) on an Editable Mesh box, a Box and an Editable Poly box with a
+dead vertex (below); every box 20 with 2 x 2 x 2 segments, no modifier above. Its sidecar's `probed` is the mesh the
+edit modifier receives (that modifier switched off), and on the Edit Poly nodes `poly` is the modifier's own mesh
+(its vertices and polygons, through its interface). The records are those of stack_edits (Edit Mesh `0x0140`,
+`0x0270`, `0x0220`; Edit Poly one operation 53); on the extrusion the Edit Mesh keeps `0x0300` but not `0x0320` to
+`0x0328`. A proof in plain Python on `maxdrop/reader` (not kept) built MaxDrop's own base (the reader's Editable Mesh
+or Poly, `convert/primitives`, `convert/extrude`), compared it with `probed` and applied the edit:
+
+| Base, modifier | Stored count against `probed` | MaxDrop's base against `probed` | Order known | Edit applied |
+|---|---|---|---|---|
+| Editable Poly, Edit Mesh | `0x0100` 26, `0x0110` 48: equal | vertices equal in order; triangles equal in order when each polygon, in order, is cut along its stored diagonals (`0x011A` mask `0x20`: `[0, 2]` gives `(0, 1, 2)`, `(0, 2, 3)`), not by a fan of the polygon (the same triangles, the second turned) | yes, by the stored diagonals (the reader skips them now) | exact: vertices 0.0 off, the faces in order with face 4 removed, ID 7 on face 4 |
+| Box, Edit Mesh | 26, 48: equal | the same vertices in another order (3ds Max: the bottom grid row by row from `-x -y`, the top grid, then each side ring from `-x -y` counter-clockwise, level by level); 4 of 48 triangles in place | no | no (20 off) |
+| Extrude of a Rectangle, Edit Mesh | 8, 12: equal | vertices equal in order; the side triangles equal in order (side quad `(a, b, c, d)` gives `(a, b, c)`, `(a, c, d)`), then the bottom and top caps' triangles: the same count, another diagonal than a fan of MaxDrop's cap polygon (bottom `(3, 2, 1, 0)` gives `(2, 0, 3)`, `(2, 1, 0)`, top `(4, 5, 6, 7)` gives `(6, 7, 4)`, `(6, 4, 5)`) | vertices and side faces yes; cap triangles no | moves exact; the deleted face and the ID (a side triangle) exact; the caps' triangles differ |
+| Editable Mesh, Edit Poly | `0x12C3` 26: equal | vertices equal in order; the modifier's polygons are the triangles joined across their hidden edges (24 quads, quad k of triangles 2k and 2k + 1 here) | yes | exact (0.0) |
+| Box, Edit Poly | 26: equal | another vertex order (as above) | no | no (20 off) |
+| Editable Poly with a dead vertex, Edit Poly | 26: the stored count, the dead vertex included (25 live) | vertices equal in order once the dead one is left out | yes: the offsets by stored index, the dead one's dropped | exact (0.0) |
+
+The Cylinder under the Smooth (above) has MaxDrop's vertices in 3ds Max's order, its triangles in another (3ds Max
+ring by ring, MaxDrop side by side): the Smooth needs neither.
+
+The dead vertex: its four faces flagged and deleted through the SDK's `MNMesh.DeleteFlaggedFaces` (the .NET
+wrapper), which marks the vertex, the faces and four edges dead without collapsing them; 3ds Max saves them so (see
+[Geometry](#geometry)). `polyop.getNumVerts` and the Edit Poly's own lists count them (26 vertices, 24 faces), the
+evaluated TriMesh does not (25, 40) and numbers the vertices after the dead one one lower.
 
 ## Layers
 
@@ -735,6 +785,11 @@ this order:
 | `0x20` | `2 * (degree - 3)` x `u32`: the triangulation diagonals, as vertex positions within the face | every quad: `[0, 2]`, in multi_uv `[2, 0]` |
 
 A field whose value is zero is left out: the top of every box has mask `0x30`, the other faces `0x38`.
+
+Dead records (stack_bases' FixtureBaseEPolyDead, a box whose vertex 19 was killed with its four faces, nothing
+collapsed), the records the corpus has (below, Open): the dead vertex and its four dead edges are stored as their
+flags alone, `0x2`, 4 bytes each; each dead face has degree 0 and the face-flags field (mask `0x01`) holding `0x2`.
+The live faces keep the stored vertex indices, the dead vertex counted.
 
 ## Shapes
 
@@ -3674,8 +3729,9 @@ Not shown by any fixture yet, so not stated above:
   A, 3 of 46 in scene B: read with every switch on and the class name).
 - Of Smooth and FFD 2x2x2 ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)): how prevent indirect smoothing assigns
   the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
-  quads around a raised vertex folded found 2 of the 4 edges over the threshold hard); the normal of a non-planar
-  polygon for the threshold; an angle equal to the threshold; a Smooth over a face selection from below; FFD
+  quads around a raised vertex folded found 2 of the 4 edges over the threshold hard; stack_bases' folded grid 12 of
+  13); the normal of a non-planar polygon of an Editable Poly for the threshold (stack_bases shows triangle meshes
+  and planar primitives); an angle equal to the threshold; a Smooth over a face selection from below; FFD
   point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
   `0x2700`; an FFD whose context box was not stored; the box and cylinder FFDs and FFD 3x3x3 and 4x4x4.
 - Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
@@ -3685,7 +3741,10 @@ Not shown by any fixture yet, so not stated above:
   `0x0420`, a vertex delete, a face made in Create mode, the order between kinds of change in one edit (deletes
   against made faces, moves of cloned vertices, attribute changes of made faces), and the map channel records; Edit
   Poly's operations other than 53 (41 is shown, not replayed), its parameters 14, 71, 36, 120, `0x0440`, `0x0450` and
-  `0x0224`, `0x0228`, `0x0240`; several transforms in one record.
+  `0x0224`, `0x0228`, `0x0240`; several transforms in one record. On other bases
+  ([On other bases](#on-other-bases)): 3ds Max's vertex and triangle order of a Box other than 2 x 2 x 2 segments
+  and of the other primitives, the triangles of an extrusion's caps (shown for one Rectangle), an Edit Mesh on an
+  Editable Poly with dead elements, a base with a dead face but no dead vertex.
 - The meaning of bit `0x800` and the other flag bits in `0x0960`.
 - Of a node's `0x0A28`: the display mask (its first `u32`) and the bits of the render mask other than `0x8000`,
   `0x400` and `0x200`.
@@ -3697,7 +3756,8 @@ Not shown by any fixture yet, so not stated above:
 - Geometry seen only in the corpus (scenes A and B, every Editable Mesh and Poly decoded, vertex and face counts
   equal to the oracle on every node; `geometry.py` relies on them):
   - dead Editable Poly records: a vertex or edge whose flags have bit `0x2` is stored as its flags alone (4 bytes);
-    a dead face has degree 0 and the face-flags field (mask `0x01`) with bit `0x2`. polyop.getNumVerts and
+    a dead face has degree 0 and the face-flags field (mask `0x01`) with bit `0x2` (a fixture has them now:
+    stack_bases, [Geometry](#geometry)). polyop.getNumVerts and
     getNumFaces count them, so `MeshData.stored_vertices` / `stored_faces` do; the arrays leave them out. The map
     face of a dead face keeps its old degree;
   - mask bit `0x01`: a `u32` of face flags, the first field after the mask (before `0x08`). Values on live faces
