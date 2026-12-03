@@ -110,6 +110,7 @@ UV_LAYERS = {
                                                                "FixtureBaseEMeshExtrudeVerts": [],
                                                                "FixtureBaseEMeshExtrudeDelete": [],
                                                                "FixtureBaseEMeshExtrudeMatID": []}),
+    "stack_select": ["UVMap"],  # boxes; its FFD, Smooth, Edit Mesh and Edit Poly are not applied
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -259,7 +260,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_contexts": ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
           + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2,
           # stack_bases: nothing above its Smooth, Edit Mesh and Edit Poly; they are left out without a line yet
-          "stack_bases": []}
+          "stack_bases": [],
+          # stack_select: the UVW Maps above its Edit Mesh and Edit Poly (not evaluated yet)
+          "stack_select": ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
+          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -298,6 +302,9 @@ BUILT_BELOW = {"FixtureBaseSmoothBox": (26, 48), "FixtureBaseSmoothCyl": (20, 36
 # box with a dead vertex (its four faces gone: 24 less the 6 edges at the hole); else boxes of 2 x 2 x 2 segments
 SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 0, "FixtureBaseSmoothMeshIndirect": 0, "FixtureBaseSmoothCyl": 12,
                      "FixtureBaseEPolyDead": 18}
+# stack_select: the Smooth boxes, every face in group 20 (the Smooth not applied); else boxes of 2 x 2 x 2 segments
+SHARP_EDGES_SELECT = {"FixtureSelPolyFaceSmoothSub": 0, "FixtureSelPolyFaceSmoothObj": 0,
+                      "FixtureSelMeshFaceSmoothSub": 0, "FixtureSelMeshFaceSmoothObj": 0}
 
 
 def _run_py_table(name):
@@ -512,7 +519,8 @@ class Fixtures(unittest.TestCase):
                     "stack_deform": SHARP_EDGES_SEGMENTED_BOX,
                     "stack_edits": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_contexts": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "stack_bases": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_bases": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    "stack_select": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
@@ -522,6 +530,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_SHELL.get(md.name, want_here)
                 if name == "stack_bases":
                     want_here = SHARP_EDGES_BASES.get(md.name, want_here)
+                if name == "stack_select":
+                    want_here = SHARP_EDGES_SELECT.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 # an unsmoothed GeoSphere has no smoothing group: every face flat
                 self.assertEqual(bool(md.sharp_faces.any()), md.name in FLAT_MESHES, "%s %s" % (name, md.name))

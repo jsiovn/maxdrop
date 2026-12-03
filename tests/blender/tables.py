@@ -80,6 +80,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are not applied: the base meshes are built
     # else UVMap; the extrusions: EXTRUDE_UV_LAYERS
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
+    "stack_select": ["UVMap"],  # boxes; its FFD, Smooth, Edit Mesh and Edit Poly are not applied
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -129,7 +130,10 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # the folded grids (one group, the Smooth not applied), the cylinder's rims, the box with a dead
                # vertex; else boxes of 2 x 2 x 2 segments (their Smooth, Edit Mesh and Edit Poly are not applied)
                "stack_bases": {"FixtureBaseSmoothMesh": 0, "FixtureBaseSmoothMeshIndirect": 0,
-                               "FixtureBaseSmoothCyl": 12, "FixtureBaseEPolyDead": 18, None: 24}}
+                               "FixtureBaseSmoothCyl": 12, "FixtureBaseEPolyDead": 18, None: 24},
+               # the Smooth boxes, every face in group 20 (the Smooth not applied); else boxes of 2 x 2 x 2 segments
+               "stack_select": {"FixtureSelPolyFaceSmoothSub": 0, "FixtureSelPolyFaceSmoothObj": 0,
+                                "FixtureSelMeshFaceSmoothSub": 0, "FixtureSelMeshFaceSmoothObj": 0, None: 24}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target"}

@@ -84,7 +84,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_deform.max": 12,  # stack_deform: what sits above its Smooth and FFD modifiers
                   "stack_edits.max": 3,  # stack_edits: what sits above its Edit Spline, Edit Mesh and Edit Poly
                   "stack_contexts.max": 4,  # stack_contexts: the UVW Maps above its shared Edit Mesh and Edit Poly
-                  "stack_bases.max": 0}  # stack_bases: its Smooth, Edit Mesh and Edit Poly give no line yet
+                  "stack_bases.max": 0,  # stack_bases: its Smooth, Edit Mesh and Edit Poly give no line yet
+                  "stack_select.max": 4}  # stack_select: the UVW Maps above its Edit Mesh and Edit Poly
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point
