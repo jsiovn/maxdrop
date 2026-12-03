@@ -206,16 +206,16 @@ class Fixture(unittest.TestCase):
         """A converted modifier's issues are named on the first node whose Extrude is made: one whose Extrude
         fails is a curve, its modifiers not converted."""
         real_evaluated, real_read = conv._evaluated, extrude.read_params
-        shared = types.SimpleNamespace(index=None)
+        shared = types.SimpleNamespace(index=None, superclass=None, class_id=None)
         calls = []
 
         def evaluated(*args):
-            ext, maps, rest = real_evaluated(*args)
+            ext, run, rest = real_evaluated(*args)
             if ext is not None:
                 if shared.index is None:
                     shared.index = ext.index
                 rest = rest + (shared,)  # one modifier instanced on every extruded shape
-            return ext, maps, rest
+            return ext, run, rest
 
         def converting(_scene, m, _meters=1.0, _offset=None):
             md = rules.ModifierDescription(m.index, rules.SOLIDIFY, "Shell", "Shell", True, (), None, None)
@@ -247,15 +247,15 @@ class Fixture(unittest.TestCase):
         """A converted Shell above an Extrude: the mesh key ends with ("rim", True), the open edges of an extrusion
         without caps join its sharp edges (convert.scene._rim on the extruded path)."""
         real_evaluated = conv._evaluated
-        shared = types.SimpleNamespace(index=None)
+        shared = types.SimpleNamespace(index=None, superclass=None, class_id=None)
 
         def evaluated(*args):
-            ext, maps, rest = real_evaluated(*args)
+            ext, run, rest = real_evaluated(*args)
             if ext is not None:
                 if shared.index is None:
                     shared.index = ext.index  # one Shell instanced on every extruded shape
                 rest = rest + (shared,)
-            return ext, maps, rest
+            return ext, run, rest
 
         def converting(_scene, m, _meters=1.0, _offset=None):
             return rules.ModifierDescription(m.index, rules.SOLIDIFY, "Shell", "Shell", True, (), None, None,

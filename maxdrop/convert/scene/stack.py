@@ -2,9 +2,12 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""A node's modifier stack: evaluated modifiers, UVW Map, extrusions, and the layers."""
+"""A node's modifier stack: the evaluation run (UVW Map and the classes of convert.stackeval), extrusions, and the
+layers."""
+import collections
+
 from ...reader import controllers, shapes
-from .. import extrude, modifiers as rules, uvwmap
+from .. import extrude, modifiers as rules, stackeval, uvwmap
 from .descriptions import _SPENT, ChunkError, LayerDescription, MAX_BUILT_CORNERS, MeshError
 from .meshes import _merged_edges, _positions, mesh_description
 from .nodes import _shape
@@ -12,10 +15,10 @@ from .rims import _large, _rim_edges, _unit, lowered
 
 
 def _evaluated(scene, stacks, node, issues, i, shape):
-    """(Extrude, UVW Maps, rest): the bottom run of node i's modifiers that render and are evaluated here
-    (reader.modifiers Modifiers, bottom first), and the modifiers that render above it. On a shape the run starts
-    with an Extrude (None without one: no UVW Map either, no rest); an Extrude or a UVW Map above another modifier
-    is an issue."""
+    """(Extrude, run, rest) of node i's modifiers that render (reader.modifiers Modifiers, bottom first): the run is
+    the bottom run of UVW Maps and modifiers with an evaluator (convert.stackeval), in stack order, rest the
+    modifiers above it (the first that is neither ends the run). On a shape the run starts above an Extrude (None
+    without one: no run, no rest; an Extrude above another modifier is an issue)."""
     try:
         st = stacks.object_stack(node.object)
     except ChunkError as exc:
@@ -30,16 +33,26 @@ def _evaluated(scene, stacks, node, issues, i, shape):
                                (_class_name(scene, active[0].index) or "another modifier")))
             return None, (), ()
         ext, start = active[0], 1
-    maps = []
+    run = []
     for m in active[start:]:
-        if not uvwmap.is_uvwmap(m):
+        if not (uvwmap.is_uvwmap(m) or stackeval.entry(m) is not None):
             break
-        maps.append(m)
-    rest = active[start + len(maps):]
+        run.append(m)
+    return ext, tuple(run), tuple(active[start + len(run):])
+
+
+def _rest(run, ran, rest):
+    """The modifiers above what the run evaluated: from the one that ended it (_Ran.stop) upward."""
+    if ran is None or ran.stop is None:
+        return rest
+    return tuple(run[ran.stop:]) + tuple(rest)
+
+
+def _above(scene, rest, issues, node):
+    """The issue of the UVW Maps in rest (the modifiers above the run), which are not evaluated."""
     if any(uvwmap.is_uvwmap(m) for m in rest):
-        issues.append((i, "uvw map: a UVW Map above %s is not evaluated" %
+        issues.append((node, "uvw map: a UVW Map above %s is not evaluated" %
                        (_class_name(scene, rest[0].index) or "another modifier")))
-    return ext, tuple(maps), tuple(rest)
 
 
 def _offset(t, i):
@@ -111,44 +124,130 @@ def _mapping(scene, mapped, m, issues, node):
     return mapped[m.index]
 
 
-def _mapped_mesh(scene, desc, mapped, key, data, maps, node, name, offset, meters, shading=None, check=None,
-                 rim=False, mirrors=(), ranges=None, refusal="geometry: not built", above=()):
-    """(the key in desc.meshes of reader MeshData data under the UVW Maps maps, the maps applied), made on first use:
-    key extended by (modifier index, context matrix) per UVW Map evaluated, then by ("shading", shading) when a
-    converted smoother changes the shading (SMOOTH: no sharp edge or flat face; CREASE: the sharp edges creased),
-    then by ("rim", True) when a converted Shell's rim is hardened (_rim): the open edges join the sharp ones. Above
-    the Mirrors mirrors (_mirrors), ("rim", their settings and mirror matrices) instead, and the open edges they
-    weld shut stay smooth (_rim_edges): marked sharp, the weld would make them a hard seam. With Mirrors above right
-    above the Shell (_seam; mirrors then those below it), ("seam", the settings and matrices of mirrors, those of
-    above) before the shading entry; md.lowered and md.seam_issue say which of them go below the Shell (lowered()),
-    and the rim is that of mirrors and those. check goes to
-    mesh_description. (None, ()) when its positions do not fit single precision (MeshError: an issue), found before
-    any UVW Map is read (the maps, the shading and the rim leave the positions as they are); ranges caches per key
-    as given whether they fit, a refusal (its issue starts with refusal) then named on the first node only."""
+class _Ran(collections.namedtuple("_Ran", "key carrier done stop repeat fits")):
+    """A run evaluated on one base: key, the mesh key up to its last evaluated modifier; carrier, the
+    convert.stackeval Carrier it gives; done, the modifiers applied (bottom first); stop, the index in the run of
+    the modifier that refused (None: none did); repeat, the issues every node of the run gets; fits, whether its
+    positions fit single precision (checked again only when an evaluator moved them)."""
+    __slots__ = ()
+
+
+class _Runs:
+    """The runs evaluated in one scene, per base object index {run key: _Ran}, let go with the base's last node
+    (drop); noted: the modifiers whose evaluator's notes were named (once per modifier)."""
+
+    def __init__(self):
+        self.made = {}
+        self.noted = set()
+
+    def drop(self, base):
+        self.made.pop(base, None)
+
+
+def _part(m):
+    """What a modifier of a run adds to the run key: a UVW Map its index and context matrix (None without one), any
+    other its convert.stackeval key part."""
+    if uvwmap.is_uvwmap(m):
+        return m.index, None if m.context is None else m.context.tm
+    return stackeval.key_part(m)
+
+
+def _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges=None,
+                 refusal="geometry: not built"):
+    """The _Ran of the convert.stackeval Carrier carrier (base object index key[0], mesh key key) under the run (the
+    UVW Maps and evaluated modifiers above it, bottom first: _evaluated), evaluated on first use (runs caches it
+    per run key: every modifier's _part) and applied in order: a UVW Map as convert.uvwmap applies it (one not
+    evaluated keeps the stored channel; an issue), another class through its evaluator; a refusal ends the run (one
+    issue "modifiers: <Class> not applied: <reason>", named once per run key) and the rest of the run goes above it
+    (_rest). The mesh key is extended per modifier evaluated, by (modifier index, context matrix) per UVW Map or its
+    convert.stackeval key part. None when the positions do not fit single precision (MeshError: an issue), found
+    before any UVW Map is read (the maps leave the positions as they are) and again after the run when an evaluator
+    moved them; ranges caches per key as given and per run key whether they fit, a refusal (its issue starts with
+    refusal) then named on the first node only."""
     if ranges is not None and key in ranges:
         if not ranges[key]:
-            return None, ()
+            return None
     else:
-        fits = True
-        try:
-            _positions(data, offset, meters)  # checked before the maps so a refused mesh gets no UVW Map issue
-        except MeshError as exc:
-            desc.issues.append((node, "%s: %s" % (refusal, exc)))
-            fits = False
+        fits = _positions_fit(desc, carrier.data, offset, meters, node, refusal)
         if ranges is not None:
             ranges[key] = fits  # a flag: a kept MeshError's traceback would hold the refused mesh in memory
         if not fits:
-            return None, ()
-    usable = []
-    for m in maps:
-        found = _mapping(scene, mapped, m, desc.issues, node)
-        if found is None:
+            return None
+    made = runs.made.setdefault(key[0], {})
+    full = key + tuple(_part(m) for m in run)
+    ran = made.get(full)
+    if ran is None:
+        ran = made[full] = _ran(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges, refusal)
+    else:
+        desc.issues.extend((node, x) for x in ran.repeat)
+    return ran if ran.fits else None
+
+
+def _positions_fit(desc, data, offset, meters, node, refusal):
+    """Whether reader MeshData data's positions fit single precision (_positions); an issue when they do not."""
+    try:
+        _positions(data, offset, meters)
+    except MeshError as exc:
+        desc.issues.append((node, "%s: %s" % (refusal, exc)))
+        return False
+    return True
+
+
+def _ran(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges, refusal):
+    """The _Ran of _mapped_mesh, evaluated now."""
+    done, repeat, moved, stop = [], [], False, None
+    for k, m in enumerate(run):
+        if uvwmap.is_uvwmap(m):
+            found = _mapping(scene, mapped, m, desc.issues, node)
+            if found is None:
+                continue
+            if m.context is None:
+                repeat.append("uvw map: no modifier context: the stored channel stays")
+                desc.issues.append((node, repeat[-1]))
+                continue
+            params, tm = found
+            key = key + ((m.index, m.context.tm),)
+            try:
+                carrier = carrier._replace(data=uvwmap.apply(carrier.data, params, tm, m.context.tm))
+                done.append(m)
+            except uvwmap.UVWMapError as exc:
+                desc.issues.append((node, "uvw map: %s: the stored channel stays" % exc))
             continue
-        if m.context is None:
-            desc.issues.append((node, "uvw map: no modifier context: the stored channel stays"))
-            continue
-        usable.append((m, found))
-    key = key + tuple((m.index, m.context.tm) for m, _found in usable)
+        found = stackeval.entry(m)
+        cls = _class_name(scene, m.index) or "a modifier"
+        try:
+            carrier, notes = found.evaluate(scene, m, carrier)
+        except stackeval.Refused as exc:
+            desc.issues.append((node, "modifiers: %s not applied: %s" % (cls, exc)))
+            stop = k
+            break
+        if m.index not in runs.noted:
+            runs.noted.add(m.index)
+            desc.issues.extend((node, "modifiers: %s: %s" % (cls, x)) for x in notes)
+        key = key + (stackeval.key_part(m),)
+        done.append(m)
+        moved = moved or found.moves
+    fits = True
+    if moved:
+        if ranges is not None and key in ranges:
+            fits = ranges[key]
+        else:
+            fits = _positions_fit(desc, carrier.data, offset, meters, node, refusal)
+            if ranges is not None:
+                ranges[key] = fits
+    return _Ran(key, carrier, tuple(done), stop, tuple(repeat), fits)
+
+
+def _described(desc, ran, node, name, offset, meters, shading=None, check=None, rim=False, mirrors=(), above=()):
+    """The key in desc.meshes of _Ran ran's mesh on node, made on first use: ran.key extended by ("shading",
+    shading) when a converted smoother changes the shading (SMOOTH: no sharp edge or flat face; CREASE: the sharp
+    edges creased), then by ("rim", True) when a converted Shell's rim is hardened (_rim): the open edges join the
+    sharp ones. Above the Mirrors mirrors (_mirrors), ("rim", their settings and mirror matrices) instead, and the
+    open edges they weld shut stay smooth (_rim_edges): marked sharp, the weld would make them a hard seam. With
+    Mirrors above right above the Shell (_seam; mirrors then those below it), ("seam", the settings and matrices of
+    mirrors, those of above) before the shading entry; md.lowered and md.seam_issue say which of them go below the
+    Shell (lowered()), and the rim is that of mirrors and those. check goes to mesh_description."""
+    key = ran.key
     if above:
         key = key + (("seam", tuple((m.settings, m.mirror) for m in mirrors),
                       tuple((m.settings, m.mirror) for m in above)),)
@@ -158,15 +257,8 @@ def _mapped_mesh(scene, desc, mapped, key, data, maps, node, name, offset, meter
         key = key + (("rim", tuple((m.settings, m.mirror) for m in mirrors) or True),)
     md = desc.meshes.get(key)
     if md is None:
-        done = []
-        for m, (params, tm) in usable:
-            try:
-                data = uvwmap.apply(data, params, tm, m.context.tm)
-                done.append(m)
-            except uvwmap.UVWMapError as exc:
-                desc.issues.append((node, "uvw map: %s: the stored channel stays" % exc))
-        md = desc.meshes[key] = mesh_description(key, name, data, offset, meters, check)
-        md.applied = tuple(done)
+        md = desc.meshes[key] = mesh_description(key, name, ran.carrier.data, offset, meters, check)
+        md.applied = ran.done
         if shading == rules.SMOOTH:
             md.sharp_faces[:] = False
             md.sharp_edges = md.sharp_edges[:0]
@@ -181,7 +273,7 @@ def _mapped_mesh(scene, desc, mapped, key, data, maps, node, name, offset, meter
                                 % md.dropped_faces))
         _name_zeroed(desc, md, node)
     md.users.append(node)
-    return key, md.applied
+    return key
 
 
 def _name_zeroed(desc, md, node):
@@ -191,21 +283,21 @@ def _name_zeroed(desc, md, node):
         desc.issues.append((node, "geometry: %d UV coordinates that are not numbers set to 0" % md.zeroed_uvs))
 
 
-def _extruded(scene, desc, extrusions, mapped, base, ext, maps, node, name, offset, meters, shading=None, check=None,
-              rim=False, mirrors=(), ranges=None, above=()):
-    """(the key in desc.meshes of shape base under the Extrude ext and the UVW Maps maps, the maps applied), made on
-    first use; (None, ()) when the shape or the Extrude cannot be read or the scene's MAX_BUILT_CORNERS are spent (an
-    issue, once per base object and Extrude: _Extrusions), or when its positions do not fit single precision
-    (_mapped_mesh, which gets ranges; the shape is then drawn as a curve)."""
+def _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, node, offset, meters, ranges=None):
+    """The _Ran of shape base under the Extrude ext and the run above it (_mapped_mesh: its Carrier's kind
+    EXTRUSION, order None), mesh key (base, offset, Extrude index); None when the shape or the Extrude cannot be read
+    or the scene's MAX_BUILT_CORNERS are spent (an issue, once per base object and Extrude: _Extrusions), or when its
+    positions do not fit single precision (_mapped_mesh, which gets ranges; the shape is then drawn as a curve)."""
     data = extrusions.get(base, ext, node)
     if isinstance(data, tuple):
         kind, text = data
         if kind != _SHAPE_KIND and extrusions.tell(base, ext):  # a refused shape: _shape named it
             desc.issues.append((node, "extrude: " + ("not made: " + text if kind == _SPENT_KIND else text)))
-        return None, ()
+        return None
     offset = None if offset == controllers.IDENTITY else offset
-    return _mapped_mesh(scene, desc, mapped, (base, offset, ext.index), data, maps, node, name, offset, meters,
-                        shading, check, rim, mirrors, ranges, "extrude: not made", above)
+    carrier = stackeval.Carrier(data, None, True, stackeval.EXTRUSION)
+    return _mapped_mesh(scene, desc, runs, mapped, (base, offset, ext.index), carrier, run, node, offset, meters,
+                        ranges, "extrude: not made")
 
 
 _SHAPE_KIND, _SPENT_KIND, _EXTRUDE_KIND = "shape", "spent", "extrude"  # why _Extrusions did not make one

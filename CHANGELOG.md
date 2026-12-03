@@ -8,6 +8,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+### Added
+
+- Modifiers: the modifier stack is evaluated from the bottom up as a run, and Smooth is its first evaluated class:
+  auto smooth (regions under its threshold), explicit smoothing groups and Prevent Indirect Smoothing (every edge
+  over the threshold hard, a line in the report: 3ds Max may harden fewer) give the hard edges and flat faces 3ds Max
+  gives an Editable Poly; on an Editable Mesh or a primitive by the faces' own normals (not yet checked against 3ds
+  Max). A UVW Map above a Smooth is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a
+  Blender modifier. A Smooth above an Extrude, with an edge exactly at its threshold, a face of zero area or more
+  than 32 groups needed is not applied (a line in the report), and what sits above it follows as before. The report
+  names modifiers not applied as "the object arrives as evaluated below it".
+
 ### Fixed
 
 - Cameras: a VRayPhysicalCamera of the cinematic or video type gets the exposure V-Ray renders for it (the shutter

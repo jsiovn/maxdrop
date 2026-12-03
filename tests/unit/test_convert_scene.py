@@ -101,7 +101,7 @@ UV_LAYERS = {
     "layered": ["UVMap"],
     # per mesh: FixtureNoiseTurbulenceBox has a UVW Map on channel 2 collapsed into it
     "procedurals": collections.defaultdict(lambda: ["UVMap"], {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]}),
-    "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
+    "stack_deform": ["UVMap"],  # its FFDs are not applied (the base meshes are built), its Smooths are
     "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
@@ -234,11 +234,11 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # imported
           "exposure": ["camera: its vignetting (amount 0.5) is not imported",
                        "camera: its white balance (1, 0.890094, 0.755618) is not imported"],
-          # stack_deform: what sits above its Smooth and FFD modifiers (not evaluated yet)
-          "stack_deform": ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
-          + ["modifiers: TurboSmooth above Smooth is not converted"] * 3
-          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 4
-          + ["uvw map: a UVW Map above Smooth is not evaluated"] * 3,
+          # stack_deform: what sits above its FFD modifiers (not evaluated yet); its Smooths are applied, prevent
+          # indirect smoothing approximated (FixtureSmoothIndirectUVW and FixtureSmoothIndirectTurbo)
+          "stack_deform": ["modifiers: Smooth: prevent indirect smoothing is approximated"] * 2
+          + ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
+          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 4,
           # stack_edits: what sits above its Edit Spline, Edit Mesh and Edit Poly (not evaluated yet)
           "stack_edits": ["extrude: an Extrude above Edit Spline is not evaluated: the shape is a curve",
                           "modifiers: TurboSmooth above Edit Poly is not converted",
@@ -262,6 +262,9 @@ SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne"
                         "FixtureOrder": 0, "FixtureTurboSymHalf": 0}
 # stack_deform: boxes of 4 x 4 x 4 segments, a group per side: every edge of the box, 12 x 4
 SHARP_EDGES_SEGMENTED_BOX = 48
+# stack_deform's Smooth nodes (raised tops): auto smooth the box's edges, prevent indirect two more, the bits none
+SHARP_EDGES_DEFORM = {"FixtureSmoothAutoUVW": 48, "FixtureSmoothAutoTurbo": 48, "FixtureSmoothIndirectUVW": 50,
+                      "FixtureSmoothIndirectTurbo": 50, "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0}
 # stack_edits: boxes of 2 x 2 x 2 segments, a group per side: 12 x 2
 SHARP_EDGES_TWO_SEGMENT_BOX = 24
 # shapes under an Extrude that sits above a modifier not evaluated yet: curves (stack_edits' Edit Spline)
@@ -483,6 +486,8 @@ class Fixtures(unittest.TestCase):
                     md.name, SHARP_EDGES_UVWMAP.get(md.name, want)))
                 if name == "stack_shell":
                     want_here = SHARP_EDGES_SHELL.get(md.name, want_here)
+                if name == "stack_deform":
+                    want_here = SHARP_EDGES_DEFORM.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 # an unsmoothed GeoSphere has no smoothing group: every face flat
                 self.assertEqual(bool(md.sharp_faces.any()), md.name in FLAT_MESHES, "%s %s" % (name, md.name))

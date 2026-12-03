@@ -191,7 +191,7 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        self.assertEqual(compared, 1908)  # the triangles of the 30 nodes whose stack is evaluated
+        self.assertEqual(compared, 2484)  # the triangles of the 33 nodes whose stack is evaluated
 
     def test_the_corners_on_the_axis_equal_the_oracle(self):
         """uvwmap_pole: every corner, the poles included, under turned gizmos (the axis vertices a float residue off

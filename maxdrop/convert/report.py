@@ -14,8 +14,8 @@
     run_text([rep, ...], failed)        # a run of several files: every report, then the files not imported
 
 Modifiers have three outcomes, counted per class once per node whose stack holds one: applied (baked into the
-mesh), converted (to a Blender modifier) and ignored (the object arrives as its base object, a "not applied" left
-out). gather() counts each node's applied, converted and modifiers (not applied) under the three;
+mesh), converted (to a Blender modifier) and ignored (the object arrives as evaluated below it, a "not applied"
+left out). gather() counts each node's applied, converted and modifiers (not applied) under the three;
 rep.add_modifiers(outcome, class names) counts one node's modifiers under an outcome.
 
 desc is a convert.scene.SceneDescription. The counts of what build/ made default to the description's own. pack is
@@ -214,9 +214,8 @@ class Report:
         if self.placeholders:
             lines.append("  Placeholders (empties) by class: " + _counts(self.placeholders))
         if self.modifiers:
-            lines.append("  Modifiers not applied (ignored: the object arrives as its base object, or as its Extrude "
-                         "makes it), nodes by class: "
-                         + _counts(self.modifiers))
+            lines.append("  Modifiers not applied (ignored: the object arrives as evaluated below it), nodes by "
+                         "class: " + _counts(self.modifiers))
         if self.unknown_controllers:
             lines.append("  Unknown controllers by class (identity used): " + _counts(self.unknown_controllers))
         if self.dropped_uv_layers:

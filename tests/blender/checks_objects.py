@@ -306,8 +306,10 @@ def check_converted(label, ob, node, o, meters, desc):
     if md.creases:
         faces = collections.Counter(lp.edge_index for lp in ob.data.loops)
         flags = [d.value and faces[k] != 1 for k, d in enumerate(sharp.data)] if sharp else []
-        check(label + ": sharp edges creased", crease is not None and len(flags) == len(crease.data)
-              and all((c.value == 1.0) == f for c, f in zip(crease.data, flags)) and any(flags))
+        # a mesh without a sharp edge has nothing to crease (FixtureSmoothBitsTurbo: one group on every face)
+        check(label + ": sharp edges creased", not any(flags) and not len(md.sharp_edges) or crease is not None
+              and len(flags) == len(crease.data) and all((c.value == 1.0) == f for c, f in zip(crease.data, flags))
+              and any(flags))
     else:
         check(label + ": no crease", crease is None or not any(d.value for d in crease.data))
     mods = list(ob.modifiers)

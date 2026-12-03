@@ -75,7 +75,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "exposure": [],  # its box, without Generate Mapping Coords
     "layered": ["UVMap"],
     "procedurals": {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]},  # else UVMap
-    "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
+    "stack_deform": ["UVMap"],  # its FFDs are not applied (the base meshes are built), its Smooths are
     "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
@@ -117,8 +117,10 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                               "FixtureSphereSliceHemi": 29, "FixtureGeoHemi": 30, "FixtureGeoHemiTetra": 6,
                               "FixtureCylinderSlice": 30, "FixtureCylinderSliceDown": 19, "FixtureConeSlice": 26,
                               "FixtureTubeSlice": 36, "FixtureTorusSlice": 60, None: 0},
-               # boxes of 4 x 4 x 4 segments, a group per side (its Smooth and FFD are not applied)
-               "stack_deform": 48,
+               # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not applied); the Smooths' raised
+               # tops: auto smooth the box's edges, prevent indirect two more, the bits none
+               "stack_deform": {"FixtureSmoothIndirectUVW": 50, "FixtureSmoothIndirectTurbo": 50,
+                                "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0, None: 48},
                # boxes of 2 x 2 x 2 segments, a group per side (its Edit Mesh and Edit Poly are not applied)
                "stack_edits": 24}
 SHARP_EDGES_DEFAULT = 12
