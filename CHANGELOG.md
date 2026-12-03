@@ -32,6 +32,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   applied. Any other Edit Poly operation (its id in the report), more than one operation, an Edit Poly on
   another kind of mesh or under a modifier context that is not the identity are not applied (a line in the
   report).
+- Modifiers: an FFD 2x2x2 deforms the vertices inside its lattice as 3ds Max does (its control points, the
+  lattice's position, rotation and scale, each object's own box when one FFD is shared); a UVW Map above it is
+  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Deform All
+  Vertices, animated control points and a lattice that cannot be evaluated are not applied (a line in the
+  report).
 
 ### Fixed
 
