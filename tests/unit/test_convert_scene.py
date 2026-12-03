@@ -102,7 +102,7 @@ UV_LAYERS = {
     # per mesh: FixtureNoiseTurbulenceBox has a UVW Map on channel 2 collapsed into it
     "procedurals": collections.defaultdict(lambda: ["UVMap"], {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]}),
     "stack_deform": ["UVMap"],  # its FFDs are not applied (the base meshes are built), its Smooths are
-    "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
+    "stack_edits": ["UVMap"],  # its Edit Meshes are applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys not
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -239,10 +239,11 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_deform": ["modifiers: Smooth: prevent indirect smoothing is approximated"] * 2
           + ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
           + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 4,
-          # stack_edits: what sits above its Edit Spline, Edit Mesh and Edit Poly (not evaluated yet)
+          # stack_edits: what sits above its Edit Spline and Edit Poly (not evaluated yet); its Edit Meshes are applied
+          # but FixtureEMeshCreate's (a clone and a made face)
           "stack_edits": ["extrude: an Extrude above Edit Spline is not evaluated: the shape is a curve",
-                          "modifiers: TurboSmooth above Edit Poly is not converted",
-                          "uvw map: a UVW Map above Edit Mesh is not evaluated"]}
+                          "modifiers: Edit Mesh not applied: record 0x0130 is not evaluated",
+                          "modifiers: TurboSmooth above Edit Poly is not converted"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -267,6 +268,8 @@ SHARP_EDGES_DEFORM = {"FixtureSmoothAutoUVW": 48, "FixtureSmoothAutoTurbo": 48, 
                       "FixtureSmoothIndirectTurbo": 50, "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0}
 # stack_edits: boxes of 2 x 2 x 2 segments, a group per side: 12 x 2
 SHARP_EDGES_TWO_SEGMENT_BOX = 24
+# stack_edits' Edit Mesh nodes where the edit changes them: FixtureEMeshDelete's open face leaves two edges of one side
+SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22}
 # shapes under an Extrude that sits above a modifier not evaluated yet: curves (stack_edits' Edit Spline)
 CURVES_UNDER_EXTRUDE = {"FixtureESplExtrude"}
 
@@ -412,6 +415,9 @@ class Fixtures(unittest.TestCase):
                         if not node.converted:
                             self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                              (o["eval_verts"], o["eval_faces"]), "%s %s" % (name, node.name))
+                    elif "Edit Mesh" in node.applied and not node.modifiers:  # triangles, evaluated as 3ds Max does
+                        self.assertEqual((len(md.positions), len(md.loop_starts)), (o["eval_verts"], o["eval_faces"]),
+                                         "%s %s" % (name, node.name))
                     else:
                         self.assertEqual((len(md.positions), len(md.loop_starts)), (o["base_verts"], o["base_faces"]),
                                          "%s %s" % (name, node.name))
@@ -488,6 +494,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_SHELL.get(md.name, want_here)
                 if name == "stack_deform":
                     want_here = SHARP_EDGES_DEFORM.get(md.name, want_here)
+                if name == "stack_edits":
+                    want_here = SHARP_EDGES_EDITS.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 # an unsmoothed GeoSphere has no smoothing group: every face flat
                 self.assertEqual(bool(md.sharp_faces.any()), md.name in FLAT_MESHES, "%s %s" % (name, md.name))

@@ -122,6 +122,9 @@ def run_fixture(path, modules):
                 triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
                 check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
                       (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
+        elif "Edit Mesh" in node.applied and not node.modifiers:  # the edit evaluated: 3ds Max's triangles
+            check(label + ": vertex and face counts = 3ds Max's", (len(mesh.vertices), len(mesh.polygons)) ==
+                  (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))
         else:
             check(label + ": vertex and face counts", (len(mesh.vertices), len(mesh.polygons)) ==
                   (o["base_verts"], o["base_faces"]), "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))

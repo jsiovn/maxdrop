@@ -18,6 +18,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   Blender modifier. A Smooth above an Extrude, with an edge exactly at its threshold, a face of zero area or more
   than 32 groups needed is not applied (a line in the report), and what sits above it follows as before. The report
   names modifiers not applied as "the object arrives as evaluated below it".
+- Modifiers: an Edit Mesh on an Editable Mesh is applied as 3ds Max replays it: moved vertices, material IDs and
+  smoothing groups set per face, deleted faces (map channels follow); a UVW Map above it is applied. Cloned vertices,
+  made faces, other kinds of edit, an Edit Mesh on another kind of mesh or under a modifier context that is not the
+  identity, and an edit made on other counts than the mesh below are not applied (a line in the report).
 
 ### Fixed
 
