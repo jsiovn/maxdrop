@@ -10,8 +10,8 @@
 -- FixtureEPEdgeMove: at edge level, the edge from (-10, -10, 20) to (0, -10, 20) moved [0, 0, 3].
 -- FixtureEPFaceMove: at polygon level, the top polygon of centre (5, 5, 20) moved [1, 2, 3].
 -- FixtureEPRotate: at polygon level, the four top polygons turned 20 degrees about the axis [1, 2, 0] through the
---   object's origin.
--- FixtureEPScale: at polygon level, the four top polygons scaled [1.5, 0.5, 2] about the object's origin.
+--   world origin (the interface's default centre; the boxes stand side by side along x).
+-- FixtureEPScale: at polygon level, the four top polygons scaled [1.5, 0.5, 2] about the world origin.
 -- FixtureEPEmptyExtrude: an extrude of polygons (height 5) committed with no polygon selected.
 -- FixtureEPEmptyMat: material ID 7 set with no polygon selected.
 -- FixtureEPMatID: the bottom polygons of centre (-5, -5, 0) and (5, -5, 0) given material ID 7 (the panel's number;

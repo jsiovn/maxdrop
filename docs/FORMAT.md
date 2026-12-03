@@ -489,7 +489,7 @@ committed operation, in the order they were committed:
 | Chunk | Content |
 |---|---|
 | `0x0230` | `u32` operation id (the table below) |
-| `0x0234` | `0x0600`: `0x0400` the selection it was applied to (a `0x2700` sized to the mesh as it stood; empty, 0 bytes, for a transform), one `0x0410` per parameter (`u32` parameter id, a 4-byte value), an optional `0x0440` (op 53 and 38: `0x0500` one byte 1, `0x0510` one byte 0; not decoded), `0x0450` (`u32` 4) |
+| `0x0234` | `0x0600`: `0x0400` the selection it was applied to (a `0x2700` sized to the mesh as it stood; empty, 0 bytes, for a transform), one `0x0410` per parameter (`u32` parameter id, a 4-byte value), an optional `0x0440` (op 53 in stack_epoly, op 38 in a probe: `0x0500` one byte 1, `0x0510` one byte 0; not decoded), `0x0450` (`u32` 4) |
 | `0x0238` | optional: the operation's per-node data |
 
 Hiding is no operation: FixtureEPHide (two polygons hidden) and FixtureEPHideVert (a vertex) store no record, only
@@ -539,20 +539,24 @@ vertices, polygons, their material IDs (one-based) and groups, the hidden polygo
 - 53, a transform: parameters 14 and 71 (0 and 0); `0x0238` holds `0x12C3` (`u32` the vertex count of the mesh as
   it stands), `0x12C4` (that many 3 x `f32` offsets in object space, 0 on the vertices not moved) and `0x12C5` (the
   node's name, UTF-16). A move at vertex, edge (FixtureEPEdgeMove) or polygon level (FixtureEPFaceMove), a rotation
-  (FixtureEPRotate) and a scale (FixtureEPScale) are all stored so, as offsets per vertex. Two transforms committed
+  (FixtureEPRotate) and a scale (FixtureEPScale), both about the world origin, are all stored so, as offsets per
+  vertex (also stack_edits' FixtureEPolyVerts and FixtureEPolyTurbo). Two transforms committed
   one after the other (FixtureEPTwoMoves, a vertex shared) are two records whose offsets add. After a delete the
   count and the indices are those of the mesh the delete left (FixtureEPDeleteMove: 25).
 - 70, set material: parameter 58, the zero-based ID (the interface's `materialIDToSet` 6 is ID 7 on the panel and
   in the mesh), on the polygons of `0x0400`.
 - 69, set smoothing groups: parameter 56 the groups set, 57 the groups cleared; a polygon's groups become
   `(groups & ~cleared) | set` (FixtureEPSmooth: 4 set, FixtureEPClearSmooth: 2 cleared).
-- 30, flip: the polygon's corners reversed after its first, `[a, b, c, d]` to `[a, d, c, b]`.
+- 30, flip: the polygon's corners reversed after its first, `[a, b, c, d]` to `[a, d, c, b]`. FixtureEPFlip's edge
+  selection `0x0210` holds 52 bits where every other 24-polygon node holds 48 (not decoded; the sidecar holds no
+  edge list).
 - 11, delete faces: the polygons of `0x0400` (24 bits: the incoming count) removed, the others in order; parameter
   26 is Delete Isolated Vertices: 1 removes the vertices no polygon uses, the others renumbered in order
   (FixtureEPDelete, FixtureEPDeleteMove), 0 keeps them (FixtureEPDeleteKeep: 26 vertices, a later move counts 26).
 - 41 and 70 on an empty selection (FixtureEPEmptyExtrude, FixtureEPEmptyMat): recorded with an empty `0x0400` of
-  24 bits; the mesh is the incoming one (vertices, triangles, groups, IDs, map channel 1 equal).
-- 41, extrude polygons: FixtureEPExtrude of stack_edits (polygon 1 by 5): parameters 37 (5.0, the height), 36 (0)
+  24 bits; the mesh is the incoming one (vertices, triangles, groups, IDs, map channel 1 equal). Shown for these two
+  ids only: a probe's Slice (20) and Cut (35) record an empty `0x0400` too and change the mesh.
+- 41, extrude polygons: FixtureEPolyExtrude of stack_edits (polygon 1 by 5): parameters 37 (5.0, the height), 36 (0)
   and 120 (1.0), no `0x0238`; 3ds Max makes 30 vertices and 56 triangles of 26 and 48. Not replayed.
 - A probe (not in the fixtures): three empty extrudes before a real one gave four records 41.
 
@@ -4023,8 +4027,10 @@ Not shown by any fixture yet, so not stated above:
   Poly's operations that change the topology (the ids of the table but 53, 70, 69, 30 and 11: replayed by no proof;
   41 is shown), the ids read from the interface alone and the operations not read (Attach, Target Weld Edge, Turn
   Edge, Hinge From Edge, Extrude Along Spline: command and pick modes), a delete of edges or vertices (54, 10), its
-  parameters 14, 71, 36, 120, `0x0440`, `0x0450` and `0x0240`, map channels other than 1, a transform after a
-  topology operation, a hidden polygon deleted or flipped. On other bases
+  parameters 14, 71, 36, 120, `0x0440`, `0x0450` and `0x0240`, the 52 bits of FixtureEPFlip's `0x0210`, map
+  channels other than 1, several transforms before one commit (one record or several), an empty selection for an
+  operation other than 41 and 70, a transform after a topology operation other than 11, a hidden polygon deleted
+  or flipped, an Edit Poly under a context matrix other than stack_contexts' turned and moved ones. On other bases
   ([On other bases](#on-other-bases)): 3ds Max's vertex and triangle order of a Box other than 2 x 2 x 2 segments
   and of the other primitives, the triangles of an extrusion's caps (shown for one Rectangle), an Edit Mesh on an
   Editable Poly with dead elements, a base with a dead face but no dead vertex.
