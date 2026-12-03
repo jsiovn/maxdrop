@@ -141,7 +141,7 @@
     {"class_id": ["0x00000002", "0x00000000"], "class_name": "Standardmaterial", "index": 0, "name": "FixtureGrey", "sub_count": 0}
   ],
   "max_version": [22000, 2020],
-  "node_count": 18,
+  "node_count": 19,
   "nodes": [
     {
       "base_class_id": ["0xe44f10b3", "0x00000000"],
@@ -643,7 +643,7 @@
       "base_faces": 48,
       "base_superclass": 16,
       "base_verts": 26,
-      "bbox_max": [530, 10.625, 21.25],
+      "bbox_max": [530, 10, 21.25],
       "bbox_min": [510, -10, 0],
       "camera": null,
       "cast_shadows": true,
@@ -651,7 +651,7 @@
       "eval_maps": null,
       "eval_mesh": {
         "map_channel_1": {"corners": null, "count": 31, "max": [1, 1, 0], "min": [0, 0, 0]},
-        "material_ids": [[1, 13, 0, 0], [2, 0, 8, 0], [3, 0, 0, 8], [4, 0, 0, 8], [5, 0, 0, 8], [6, 0, 1, 8]],
+        "material_ids": [[1, 13, 0, 0], [2, 0, 8, 0], [3, 0, 0, 8], [4, 0, 0, 9], [5, 0, 0, 8], [6, 0, 0, 8]],
         "smoothing": {"flat": 0, "hard_edges": 25, "regions": 6}
       },
       "eval_verts": 29,
@@ -826,6 +826,44 @@
       "renderable": true,
       "shape": null,
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 680, 0, 0]
+    },
+    {
+      "base_class_id": ["0xe44f10b3", "0x00000000"],
+      "base_class_name": "Editable_mesh",
+      "base_faces": 48,
+      "base_superclass": 16,
+      "base_verts": 26,
+      "bbox_max": [731, 11, 26],
+      "bbox_min": [710, -10, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 49,
+      "eval_maps": null,
+      "eval_mesh": {
+        "map_channel_1": {"corners": null, "count": 33, "max": [1, 1, 0], "min": [0, 0, 0]},
+        "material_ids": [[1, 8, 0, 0], [2, 0, 8, 0], [3, 0, 0, 8], [4, 1, 0, 8], [5, 0, 0, 8], [6, 0, 0, 8]],
+        "smoothing": {"flat": 0, "hard_edges": 24, "regions": 7}
+      },
+      "eval_verts": 29,
+      "frozen": false,
+      "handle": 19,
+      "hidden": false,
+      "index": 18,
+      "instances": [19],
+      "layer": "0",
+      "material": 0,
+      "modifiers": [{"class_id": ["0x00000050", "0x00000000"], "class_name": "Edit_Mesh", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Edit Mesh"}],
+      "name": "FixtureEMMadeEdits",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 720, 0, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 720, 0, 0]
     }
   ],
   "oracle_version": 14,

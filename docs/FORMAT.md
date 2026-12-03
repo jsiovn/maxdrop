@@ -308,7 +308,7 @@ records of `-1`.
 
 **Edit Mesh**: `0x2512` holds `0x2740` (`u32`: 0 untouched, 4 or 5 edited; not decoded) and `0x4000`, its edit as
 a list of changes to the incoming mesh. stack_emesh (`tools/fixtures/stack_emesh.ms`) shows the records stack_edits
-lacks: eighteen Editable Mesh boxes of 20 with 2 x 2 x 2 segments and mapping coordinates under an Edit Mesh, one
+lacks: nineteen Editable Mesh boxes of 20 with 2 x 2 x 2 segments and mapping coordinates under an Edit Mesh, one
 per panel action or case (the script's header lists them); its sidecar `tests/fixtures/stack_emesh.eval.jsonl` adds
 to stack_edits' keys each face's edge visibility (a mask of 1, 2, 4), the hidden faces and vertices, the vertex
 weights (FixtureEMWeight) and every map channel (`maps`, `probed_maps`), and `probed` is the mesh the top Edit Mesh
@@ -318,14 +318,14 @@ receives:
 |---|---|---|
 | `0x0100`, `0x0110` | `u32` vertex and face count of the incoming mesh; both 0 when nothing was ever edited (the input passes unchanged) | every node; 0 on FixtureEMeshPlain |
 | `0x0130` | vertices made: count, then per vertex `i32` source vertex and 3 x `f32` offset; appended, each at its source's incoming position plus the offset, or, with source -1, at the offset | FixtureEMeshCreate (face 0 cloned to an element, moved `[0, 0, -5]`): 3; stack_emesh's FixtureEMDetach, FixtureEMExtrude, FixtureEMChamfer, FixtureEMBreak (vertex 13 five times, offset 0), FixtureEMTess (source -1: three vertices at the positions tessellation gives) |
-| `0x0140` | vertex moves: count, then `u32` vertex and 3 x `f32` offset; the index counts the incoming vertices, then the made ones, also after a vertex delete | FixtureEMeshVerts, FixtureEMeshUVW: vertices 0 and 25 by `[2, 3, 4]`; FixtureEMVertDeleteMove: vertex 17 (vertex 0 deleted before) |
+| `0x0140` | vertex moves: count, then `u32` vertex and 3 x `f32` offset; the index counts the incoming vertices, also after a vertex delete; a move of a made vertex is kept in its `0x0130` offset instead | FixtureEMeshVerts, FixtureEMeshUVW: vertices 0 and 25 by `[2, 3, 4]`; FixtureEMVertDeleteMove: vertex 17 (vertex 0 deleted before); FixtureEMWeld (vertex 0 by `[3.33333, 0, 0]`), FixtureEMCollapse (`[5, 0, 0]`), FixtureEMChamfer (`[0, 2, 0]`); FixtureEMMadeEdits: none (its made vertex moved `[1, 1, 1]` has the offset `[1, 1, 6]`) |
 | `0x0170` | vertices deleted: a `0x2700` BitArray of the incoming vertex count; removed after the faces, the others renumbered in order | FixtureEMVertDelete: vertex 13 (its six faces in `0x0270`); FixtureEMWeld, FixtureEMCollapse: vertex 1 |
-| `0x0208` | faces made: count, then per face `u32` the face it was made from, 3 x `u32` vertex, `u32` smoothing groups, `u32` flags (high 16 bits: the zero-based material ID; low bits the edge visibility `0x1`, `0x2`, `0x4`); appended. A later ID or group change of a made face is kept in its record | FixtureEMeshCreate: `[26, 27, 28]`, group 2, ID 2; FixtureEMMixedA and B: the made face with group 4 and ID 7 in its record |
-| `0x0210` | faces remapped: count, then per face `u32` face, `u32` corners (`0x1`, `0x2`, `0x4`: the corners that change), 3 x `u32` vertex (a corner not named holds anything) | FixtureEMFlip (face 15: corners 0 and 1 swapped), FixtureEMWeld, FixtureEMCollapse (the faces of vertex 1 to vertex 0), FixtureEMDetach, FixtureEMExtrude, FixtureEMChamfer, FixtureEMBreak, FixtureEMTess |
-| `0x0220` | face attribute changes: count, then `u32` face, `u32` what changes (`0x1`, `0x2`, `0x4` the visibility of edges 1, 2, 3, `0x8` hidden, `0x10` the material ID), `u32` value (the same bits; the zero-based ID shifted left by 5) | FixtureEMeshMatSG: faces 4 and 5, `0x10`, 192 (ID 7); FixtureEMEdges (`0x4`, `0x5`, `0x1`), FixtureEMFaceHide (faces 14 and 15, `0x8`, 8), FixtureEMFlip (`0x6`: the edges swapped with the corners) |
+| `0x0208` | faces made: count, then per face `u32` the face it was made from, 3 x `u32` vertex, `u32` smoothing groups, `u32` flags (high 16 bits: the zero-based material ID; low bits the edge visibility `0x1`, `0x2`, `0x4`); appended. A later ID or group change of a made face is kept in its record, and a made face deleted leaves no record (nor do its made vertices, deleted with it) | FixtureEMeshCreate: `[26, 27, 28]`, group 2, ID 2; FixtureEMMixedA and B: the made face with ID 7 in its record (group 3 it had already); FixtureEMMadeEdits: groups 3 and 5 (20) and ID 4 in its record, the second made face and its three vertices gone |
+| `0x0210` | faces remapped: count, then per face `u32` face, `u32` corners (`0x1`, `0x2`, `0x4`: the corners that change), 3 x `u32` vertex (a corner not named holds anything) | FixtureEMFlip (face 14: corners 0 and 1 swapped), FixtureEMWeld, FixtureEMCollapse (the faces of vertex 1 to vertex 0), FixtureEMDetach, FixtureEMExtrude, FixtureEMChamfer, FixtureEMBreak, FixtureEMTess |
+| `0x0220` | face attribute changes: count, then `u32` face, `u32` what changes (`0x1`, `0x2`, `0x4` the visibility of edges 1, 2, 3, `0x8` hidden, `0x10` the material ID), `u32` value (the same bits; the zero-based ID shifted left by 5) | FixtureEMeshMatSG: faces 4 and 5, `0x10`, 192 (ID 7); FixtureEMEdges (`0x1`, `0x5`, `0x4` on faces 11, 14, 15), FixtureEMFaceHide (faces 14 and 15, `0x8`, 8), FixtureEMFlip (`0x6`: the edges swapped with the corners) |
 | `0x0230` | smoothing changes: count, then `u32` face, `u32` mask, `u32` groups: the face's groups outside the mask stay | FixtureEMeshMatSG: faces 4 and 5, mask 4, groups 4 (group 3 on beside group 2) |
 | `0x0270` | faces deleted: a `0x2700` BitArray, `u32` bit count (the incoming face count), then the bits, 8 to a byte | FixtureEMeshDelete: face 4 |
-| `0x0300` | `u32` 2 on every edited node: the incoming mesh's number of map channels (0 and 1; the boxes support channel 1 only) | |
+| `0x0300` | `u32` 2 on every edited node (perhaps the incoming mesh's number of map channels, 0 and 1, as `meshop.getNumMaps` gives; the boxes support channel 1 only; not shown otherwise) | |
 | `0x0320`, `0x0324`, `0x0328` | map channel 1: `u32` 1, the incoming map vertex count (27) and map face count (48) | every edited node |
 | `0x0330` | channel 1's map vertices set: count, then `u32` map vertex and 3 x `f32` | FixtureEMChamfer: map vertex 20 |
 | `0x0334`, `0x0338` | channel 1's made map vertices (count, 3 x `f32` each; appended) and map faces (count, 3 x `u32` each, one per made face, in `0x0208`'s order; appended) | FixtureEMeshCreate, FixtureEMCloneUV (3 and 1), FixtureEMExtrude, FixtureEMChamfer, FixtureEMTess, FixtureEMBreak (`0x0334` only), FixtureEMDetach (`0x0334` only), FixtureEMMixedA and B, FixtureEMStacked |
@@ -333,15 +333,19 @@ receives:
 | `0x0340`, `0x0360` | vertex data: `0x0340` a `0x2700` BitArray of the channels kept (bit 1, the vertex weight), `0x0360` `u32` the channel (1), then one `f32` per incoming vertex | FixtureEMWeight: vertex 0 at 2, the others 1 |
 | `0x0430` | vertices hidden: a `0x2700` BitArray of the incoming vertex count | FixtureEMVertHide: vertex 17 |
 
-Applied in this order, the result equals 3ds Max's on every Edit Mesh node of stack_edits, stack_bases and
-stack_emesh: the made vertices appended (from the incoming positions), the moves added, the made faces appended,
+Applied in this order, the result equals 3ds Max's on every Edit Mesh node of stack_emesh and on the five of
+stack_edits without a modifier above (the same proof; stack_bases' by its own): the made vertices appended (from the incoming positions), the moves added, the made faces appended,
 the face remaps, the attribute and smoothing changes by face index; on map channel 1 the map vertices set, the made
 map vertices and map faces appended, the map face remaps; the hidden vertices and the vertex weights; then the
 deleted faces removed (the order of the faces left is 3ds Max's), then the deleted vertices, the others renumbered
 in order (the map vertices stay: channel 1 keeps its 27 after a vertex delete or a weld). An edit holds one record
-of each kind whatever order the panel's actions came in, its indices counting the incoming mesh and the made
-elements: FixtureEMMixedA (vertex 0 deleted, vertex 17 moved `[2, 3, 4]`, a face holding it cloned and moved `[0,
-0, 5]`, the made face and two faces after the deleted ones given ID 7 and group 3, two faces deleted) and
+of each kind whatever order the panel's actions came in, its indices counting the incoming mesh: an edit of a made
+element changes the record that made it (FixtureEMMadeEdits: a made vertex moved, a made face given an ID and a
+group, a second made face deleted, which drops its `0x0208` and its vertices' `0x0130` records but not its three
+made map vertices in `0x0334`), so in the fixture a made vertex or face is named only by the corners of `0x0208`,
+`0x0210` and `0x0338`, never by the index of a move, a remap, a change or a delete. FixtureEMMixedA (vertex 0
+deleted, vertex 17 moved `[2, 3, 4]`, a face holding it cloned and moved `[0, 0, 5]`, the made face and two faces
+after the deleted ones given ID 7 and group 3, two faces deleted) and
 FixtureEMMixedB (the clone, the ID and group, the face delete, the move, the vertex delete) store the same records
 but the clone's offset, `[2, 3, 9]` in A (the move made before it is folded in) and `[0, 0, 5]` in B, and both give
 3ds Max's result through the order above. An Edit Mesh above an Edit Mesh (FixtureEMStacked) counts the mesh the
@@ -349,13 +353,15 @@ lower one gives (`0x0100` 28, `0x0110` 44) and applies to it. A proof in plain P
 kept) applied every node's records so to the base Editable Mesh (the triangles' edge visibility read from its
 `0x0912` flags): vertices within 3.0e-6 file units (FixtureEMWeld; 0.0 on the others), map vertices within 4.8e-8,
 and the triangles in order, smoothing groups, material IDs, edge visibility, hidden faces and vertices, vertex
-weights and map faces equal on all 18 nodes, the `probed` mesh of FixtureEMStacked (the lower edit) too. Made
+weights and map faces equal on all 19 nodes, the `probed` mesh of FixtureEMStacked (the lower edit) too. Made
 vertices from the moved positions put FixtureEMChamfer 2.0 and the mixed twins 4.0 off; a move indexed over the mesh
 after the deletes puts FixtureEMVertDeleteMove and the twins 4.0 off. Seen in two local scenes (1661 Edit Mesh
 contexts): `0x0170` in 111 contexts, `0x0210`, `0x0340`, `0x0430`, the map records `0x0334`, `0x0338`, `0x033B`, and
 `0x0400`, `0x0410`, `0x0420`, each a `0x2700` BitArray (`0x0400` of the vertex count, `0x0420` of the face count: the
 selections, shown by stack_select in [A sub-object selection below](#a-sub-object-selection-below)); 121 contexts
-have the counts at 0 and 268 the counts but no change. Turn and Divide (an edge) and a face made in Create mode are
+have the counts at 0 and 268 the counts but no change. In stack_emesh `0x0400` is sized to the vertices with the
+made ones (FixtureEMDetach 30 bits, FixtureEMChamfer 28, saved with the vertices selected), not to the incoming
+count `0x0170` and `0x0430` use. Turn and Divide (an edge) and a face made in Create mode are
 command modes that need clicks in the viewport: not probed; the fixtures' made faces come from a clone and the
 panel's numeric actions.
 
@@ -3825,7 +3831,9 @@ Not shown by any fixture yet, so not stated above:
   edit (some records `-1`) evaluates; Edit Mesh's `0x2740` (beside the panel's state), the records of Turn,
   Divide and a face made in Create mode (command modes), the map records of a channel other than 1 (vertex colors,
   several texture channels: where their `0x0320` to `0x033B` go), vertex data other than the weight (bit 0 of
-  `0x0340`), a made vertex deleted in the same edit (`0x0170` counts the incoming vertices only); Edit
+  `0x0340`), a record whose index names a made vertex or face (every edit of a made element in stack_emesh changed
+  the record that made it), a made vertex deleted while its face stays (`0x0170` counts the incoming vertices only);
+  Edit
   Poly's operations other than 53 (41 is shown, not replayed), its parameters 14, 71, 36, 120, `0x0440`, `0x0450` and
   `0x0224`, `0x0228`, `0x0240`; several transforms in one record. On other bases
   ([On other bases](#on-other-bases)): 3ds Max's vertex and triangle order of a Box other than 2 x 2 x 2 segments

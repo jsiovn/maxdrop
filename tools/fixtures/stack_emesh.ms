@@ -9,8 +9,9 @@
 -- FixtureEMVertDeleteMove: the vertex (-10, -10, 0) deleted, then (10, 10, 20) moved [2, 3, 4].
 -- FixtureEMWeld: the vertices (-10, -10, 0) and (0, -10, 0) welded (Weld Selected, threshold 15).
 -- FixtureEMCollapse: the same two vertices collapsed.
--- FixtureEMFlip: the normal of the face whose centre is nearest (5, 5, 20) on the top flipped.
--- FixtureEMEdges: one visible edge of the top made invisible and one hidden diagonal of the top made visible.
+-- FixtureEMFlip: the normal of the top face whose centre is nearest (8, 4, 20) flipped.
+-- FixtureEMEdges: of the top face whose centre is nearest (8, 4, 20), one visible edge made invisible and its hidden
+--   diagonal made visible.
 -- FixtureEMFaceHide: the top's +x +y faces hidden.
 -- FixtureEMVertHide: the vertex (10, 10, 20) hidden.
 -- FixtureEMWeight: the vertex (-10, -10, 0) given the vertex weight 2.
@@ -18,17 +19,20 @@
 -- FixtureEMExtrude: the top's +x +y faces extruded by 5.
 -- FixtureEMChamfer: the vertex (-10, -10, 0) chamfered by 2.
 -- FixtureEMBreak: the vertex (0, 0, 20) broken.
--- FixtureEMTess: the top face nearest (5, 5, 20) tessellated (by edge).
+-- FixtureEMTess: the top face whose centre is nearest (8, 4, 20) tessellated (by edge).
 -- FixtureEMCloneUV: the top face holding (10, 10, 20) with its centre in +x +y cloned to an element and moved
 --   [0, 0, 5] (a shift-drag): its map vertices and map faces.
 -- FixtureEMMixedA: (-10, -10, 0) deleted; (10, 10, 20) moved [2, 3, 4]; the top face holding it cloned and moved
---   [0, 0, 5]; the made face and the +y side's upper +x faces given ID 7 and smoothing group 3; the bottom's -x +y
+--   [0, 0, 5]; the made face and the -y side's upper +x faces given ID 7 and smoothing group 3; the bottom's -x +y
 --   faces deleted.
 -- FixtureEMMixedB: the same changes in another order: the clone, the ID and the group, the face delete, the move, the
 --   vertex delete last.
 -- FixtureEMStacked: an Edit Mesh (the top face holding (10, 10, 20) cloned and moved [0, 0, 5], (-10, -10, 0)
 --   deleted) under a second Edit Mesh (the made face's vertex (10, 10, 25) moved [1, 1, 1], the made face given ID 5,
 --   the +y side's upper +x faces deleted).
+-- FixtureEMMadeEdits: edits of made elements in one Edit Mesh: the top face holding (10, 10, 20) cloned and moved
+--   [0, 0, 5]; its made vertex (10, 10, 25) moved [1, 1, 1]; the made face given ID 4 and smoothing group 5; the top
+--   face holding (-10, -10, 20) cloned and moved [0, 0, 5], then that made face deleted.
 -- The edits go through the panel's own code: vertex moves through the SDK's Modifier.Move (the .NET wrapper), the
 -- clone through CloneSelSubComponents (its "Clone Part of Mesh" dialog answered Clone To Element), Delete, Hide,
 -- Collapse, Break, Tessellate, Flip and the edge visibility through meshOps, the Weld, Detach, Extrude, Chamfer, Set
@@ -51,7 +55,12 @@
 
 	fn num x = (local s = formattedPrint (x as float) format:".7g"; if s == "-0" then "0" else s)
 	fn p3 p = "[" + num p.x + "," + num p.y + "," + num p.z + "]"
-	fn ints a = (local s = ""; for k = 1 to a.count do (if k > 1 do s += ","; s += (a[k] as integer) as string); "[" + s + "]")
+	fn ints a =
+	(
+		local s = ""
+		for k = 1 to a.count do (if k > 1 do s += ","; s += (a[k] as integer) as string)
+		"[" + s + "]"
+	)
 	fn meshJson o =
 	(
 		local ss = stringStream ""
@@ -148,7 +157,8 @@
 		local m = snapshotAsMesh o
 		local back = inverse o.objectTransform
 		for i = 1 to m.numverts do for q in pts where distance ((getVert m i) * back) q < 1e-3 do out[i] = true
-		if out.numberSet != pts.count do throw ("stack_emesh: " + o.name + " has no single vertex at each of " + pts as string)
+		if out.numberSet != pts.count do
+			throw ("stack_emesh: " + o.name + " has no single vertex at each of " + pts as string)
 		out
 	)
 	-- the faces of the mesh as it stands whose normal is n (any normal: undefined) and whose centre passes test
@@ -157,7 +167,8 @@
 		local out = #{}
 		local m = snapshotAsMesh o
 		local back = inverse o.objectTransform
-		for f = 1 to m.numfaces where (n == undefined or dot (getFaceNormal m f) n > 0.999) and 			test ((meshop.getFaceCenter m f) * back) do out[f] = true
+		for f = 1 to m.numfaces where (n == undefined or dot (getFaceNormal m f) n > 0.999) and \
+			test ((meshop.getFaceCenter m f) * back) do out[f] = true
 		if out.isEmpty do throw ("stack_emesh: no face of " + o.name + " found")
 		out
 	)
@@ -317,6 +328,8 @@
 		watched (fn f = meshOps.delete stackEmeshArgs)
 		subobjectLevel = 0
 	)
+	-- the clone runs inside the dialog watch: the function passed names the .NET wrapper itself, as it does not see
+	-- this script's locals
 	fn cloneFaces o m fs v =
 	(
 		current o m 3
@@ -389,7 +402,7 @@
 
 	a = nextBox "FixtureEMFlip" &x
 	current a[1] a[2] 3
-	setFaceSelection a[1] a[2] (faceNear a[1] [0, 0, 1] [5, 5, 20])
+	setFaceSelection a[1] a[2] (faceNear a[1] [0, 0, 1] [8, 4, 20])
 	meshOps.flipNormal a[2]
 	setFaceSelection a[1] a[2] #{}
 	subobjectLevel = 0
@@ -398,7 +411,7 @@
 	a = nextBox "FixtureEMEdges" &x
 	(
 		local m = snapshotAsMesh a[1]
-		local f = (faceNear a[1] [0, 0, 1] [5, 5, 20] as array)[1]
+		local f = (faceNear a[1] [0, 0, 1] [8, 4, 20] as array)[1]
 		local vis = for k = 1 to 3 where getEdgeVis m f k collect k
 		local inv = for k = 1 to 3 where not getEdgeVis m f k collect k
 		if vis.count == 0 or inv.count == 0 do throw "stack_emesh: FixtureEMEdges has no visible and hidden edge"
@@ -468,7 +481,7 @@
 
 	a = nextBox "FixtureEMTess" &x
 	current a[1] a[2] 3
-	setFaceSelection a[1] a[2] (faceNear a[1] [0, 0, 1] [5, 5, 20])
+	setFaceSelection a[1] a[2] (faceNear a[1] [0, 0, 1] [8, 4, 20])
 	meshOps.tessellate a[2]
 	setFaceSelection a[1] a[2] #{}
 	subobjectLevel = 0
@@ -505,6 +518,14 @@
 	setIDGroup a[1] up (facesWhere a[1] undefined madeFace) 5 undefined
 	deleteFaces a[1] up (facesWhere a[1] [0, 1, 0] upperSide)
 	append cases #(a[1], up)
+
+	a = nextBox "FixtureEMMadeEdits" &x
+	cloneFaces a[1] a[2] (topFaceWith a[1] [10, 10, 20]) [0, 0, 5]
+	moveVerts a[1] a[2] #([10, 10, 25]) [1, 1, 1]
+	setIDGroup a[1] a[2] (facesWhere a[1] undefined madeFace) 4 5
+	cloneFaces a[1] a[2] (faceNear a[1] [0, 0, 1] [-8, -4, 20]) [0, 0, 5]
+	deleteFaces a[1] a[2] (facesWhere a[1] [0, 0, 1] (fn lifted c = c.z > 24.9 and c.x < 0))
+	append cases a
 
 	clearSelection()
 	max create mode
