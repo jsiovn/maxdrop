@@ -25,6 +25,8 @@ ROOT_IDS = {19000: "0x2022", 20000: "0x2023", 21000: "0x2023", 22000: "0x2025"}
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
 # derived objects no node holds: vray_mesh_light's light keeps its own mesh under a Shell (Replace mesh with light)
 OWN_DERIVED = {"vray_mesh_light.max": 1}
+# nodes whose stack the reader names an issue in: stack_xform's Reset XForm context without a 0x2510
+NODES_WITH_ISSUES = {"stack_xform.max": 1}
 
 
 def _load_tool():
@@ -82,7 +84,8 @@ class TestFixtures(unittest.TestCase):
                 both = sum(1 for stack in stacks if len({m["context_tm"] is None for m in stack}) == 2)
                 own = OWN_DERIVED.get(os.path.basename(path), 0)
                 self.assertEqual((mods["stacks"], mods["stack_depths"], mods["derived_objects"], mods["unreadable"],
-                                  mods["nodes_with_issues"]), (len(stacks), depths, len(stacks) + both + own, 0, 0))
+                                  mods["nodes_with_issues"]), (len(stacks), depths, len(stacks) + both + own, 0,
+                                                       NODES_WITH_ISSUES.get(os.path.basename(path), 0)))
                 # nodes per modifier class, each class once per node
                 by_class = {}
                 for stack in stacks:

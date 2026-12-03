@@ -114,6 +114,7 @@ UV_LAYERS = {
     "stack_emesh": ["UVMap"],  # boxes; its Edit Mesh is not applied: the base meshes are built
     "stack_ffd": ["UVMap"],  # boxes; its FFDs are not applied: the base meshes are built
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are not applied: the base meshes are built
+    "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -276,7 +277,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           + ["uvw map: a UVW Map above FFD(box) is not evaluated"] * 5,
           # stack_ffd_b: the UVW Maps above its FFDs (not evaluated yet)
           "stack_ffd_b": ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 3
-          + ["uvw map: a UVW Map above FFD(box) is not evaluated", "uvw map: a UVW Map above FFD(cyl) is not evaluated"]}
+          + ["uvw map: a UVW Map above FFD(box) is not evaluated", "uvw map: a UVW Map above FFD(cyl) is not evaluated"],
+          # stack_xform: what sits above its XForms (not evaluated yet); the XForms are left out without a line
+          "stack_xform": ["modifiers: TurboSmooth above XForm is not converted",
+                          "uvw map: a UVW Map above XForm is not evaluated"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -538,7 +542,8 @@ class Fixtures(unittest.TestCase):
                     "stack_select": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_emesh": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_ffd": SHARP_EDGES_SEGMENTED_BOX,
-                    "stack_ffd_b": SHARP_EDGES_SEGMENTED_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_ffd_b": SHARP_EDGES_SEGMENTED_BOX,
+                    "stack_xform": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
