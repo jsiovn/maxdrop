@@ -210,12 +210,12 @@ class Fixture(unittest.TestCase):
         calls = []
 
         def evaluated(*args):
-            ext, run, rest = real_evaluated(*args)
+            stage, ext, run, rest = real_evaluated(*args)
             if ext is not None:
                 if shared.index is None:
                     shared.index = ext.index
                 rest = rest + (shared,)  # one modifier instanced on every extruded shape
-            return ext, run, rest
+            return stage, ext, run, rest
 
         def converting(_scene, m, _meters=1.0, _offset=None):
             md = rules.ModifierDescription(m.index, rules.SOLIDIFY, "Shell", "Shell", True, (), None, None)
@@ -250,12 +250,12 @@ class Fixture(unittest.TestCase):
         shared = types.SimpleNamespace(index=None, superclass=None, class_id=None)
 
         def evaluated(*args):
-            ext, run, rest = real_evaluated(*args)
+            stage, ext, run, rest = real_evaluated(*args)
             if ext is not None:
                 if shared.index is None:
                     shared.index = ext.index  # one Shell instanced on every extruded shape
                 rest = rest + (shared,)
-            return ext, run, rest
+            return stage, ext, run, rest
 
         def converting(_scene, m, _meters=1.0, _offset=None):
             return rules.ModifierDescription(m.index, rules.SOLIDIFY, "Shell", "Shell", True, (), None, None,

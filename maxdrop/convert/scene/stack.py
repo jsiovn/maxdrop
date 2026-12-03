@@ -15,30 +15,76 @@ from .rims import _large, _rim_edges, _unit, lowered
 
 
 def _evaluated(scene, stacks, node, issues, i, shape):
-    """(Extrude, run, rest) of node i's modifiers that render (reader.modifiers Modifiers, bottom first): the run is
-    the bottom run of UVW Maps and modifiers with an evaluator (convert.stackeval), in stack order, rest the
-    modifiers above it (the first that is neither ends the run). On a shape the run starts above an Extrude (None
-    without one: no run, no rest; an Extrude above another modifier is an issue)."""
+    """(stage, Extrude, run, rest) of node i's modifiers that render (reader.modifiers Modifiers, bottom first): the
+    run is the bottom run of UVW Maps and modifiers with an evaluator (convert.stackeval), in stack order, rest the
+    modifiers above it (the first that is neither ends the run). On a shape, stage is the bottom run of modifiers
+    with a shape evaluator (stackeval.shape_entry: Edit Spline; () elsewhere) and the run starts above the Extrude
+    right above it (None without one: no run, no rest; an Extrude above another modifier is an issue)."""
     try:
         st = stacks.object_stack(node.object)
     except ChunkError as exc:
         issues.append((i, "modifiers: the modifier stack cannot be read: %s" % exc))
-        return None, (), ()
+        return (), None, (), ()
     active = [m for m in st.modifiers if m.renders]  # bottom first
-    ext, start = None, 0
+    stage, ext, start = (), None, 0
     if shape:
-        if not (active and extrude.is_extrude(active[0])):
-            if any(extrude.is_extrude(m) for m in active):
-                issues.append((i, "extrude: an Extrude above %s is not evaluated: the shape is a curve" %
-                               (_class_name(scene, active[0].index) or "another modifier")))
-            return None, (), ()
-        ext, start = active[0], 1
+        n = 0
+        while n < len(active) and stackeval.shape_entry(active[n]) is not None:
+            n += 1
+        stage = tuple(active[:n])
+        if not (n < len(active) and extrude.is_extrude(active[n])):
+            if any(extrude.is_extrude(m) for m in active[n:]):
+                _not_extruded(scene, issues, i, active[n])
+            return stage, None, (), ()
+        ext, start = active[n], n + 1
     run = []
     for m in active[start:]:
         if not (uvwmap.is_uvwmap(m) or stackeval.entry(m) is not None):
             break
         run.append(m)
-    return ext, tuple(run), tuple(active[start + len(run):])
+    return stage, ext, tuple(run), tuple(active[start + len(run):])
+
+
+def _not_extruded(scene, issues, node, below):
+    """The issue of an Extrude that stays out: the modifier below (reader Modifier) is not evaluated."""
+    issues.append((node, "extrude: an Extrude above %s is not evaluated: the shape is a curve" %
+                   (_class_name(scene, below.index) or "another modifier")))
+
+
+class _Shaped(collections.namedtuple("_Shaped", "shape done stop key")):
+    """A shape stage evaluated on one base: shape, the reader Shape it gives (None: the base shape is refused);
+    done, the modifiers applied (bottom first); stop, the index in the stage of the modifier that refused (None:
+    none did); key, the stackeval.key_part of each one applied: what the curve and extrusion keys add."""
+    __slots__ = ()
+
+
+def _shaped(scene, desc, shape_of, runs, base, stage, node):
+    """The _Shaped of base's shape (_shape) under stage (_evaluated: the shape evaluators, bottom first), evaluated on
+    first use (runs caches it per base and stage key) in order; a refusal ends it, one issue "modifiers: <Class> not
+    applied: <reason>" named once per stage key; each evaluator's notes once per modifier."""
+    sh = _shape(scene, desc, shape_of, base, node)
+    if sh is None:
+        return _Shaped(None, (), None, ())
+    made = runs.shaped.setdefault(base, {})
+    full = tuple(stackeval.key_part(m) for m in stage)
+    found = made.get(full)
+    if found is None:
+        done, key, stop = [], [], None
+        for k, m in enumerate(stage):
+            cls = _class_name(scene, m.index) or "a modifier"
+            try:
+                sh, notes = stackeval.shape_entry(m)(scene, m, sh)
+            except stackeval.Refused as exc:
+                desc.issues.append((node, "modifiers: %s not applied: %s" % (cls, exc)))
+                stop = k
+                break
+            if m.index not in runs.noted:
+                runs.noted.add(m.index)
+                desc.issues.extend((node, "modifiers: %s: %s" % (cls, x)) for x in notes)
+            done.append(m)
+            key.append(full[k])
+        found = made[full] = _Shaped(sh, tuple(done), stop, tuple(key))
+    return found
 
 
 def _rest(run, ran, rest):
@@ -133,15 +179,18 @@ class _Ran(collections.namedtuple("_Ran", "key carrier done stop repeat fits")):
 
 
 class _Runs:
-    """The runs evaluated in one scene, per base object index {run key: _Ran}, let go with the base's last node
-    (drop); noted: the modifiers whose evaluator's notes were named (once per modifier)."""
+    """The runs evaluated in one scene, per base object index {run key: _Ran}, and the shape stages {stage key:
+    _Shaped} (_shaped), let go with the base's last node (drop); noted: the modifiers whose evaluator's notes were
+    named (once per modifier)."""
 
     def __init__(self):
         self.made = {}
+        self.shaped = {}
         self.noted = set()
 
     def drop(self, base):
         self.made.pop(base, None)
+        self.shaped.pop(base, None)
 
 
 def _part(m):
@@ -283,21 +332,29 @@ def _name_zeroed(desc, md, node):
         desc.issues.append((node, "geometry: %d UV coordinates that are not numbers set to 0" % md.zeroed_uvs))
 
 
-def _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, node, offset, meters, ranges=None):
+def _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, node, offset, meters, ranges=None, shaped=None):
     """The _Ran of shape base under the Extrude ext and the run above it (_mapped_mesh: its Carrier's kind
-    EXTRUSION, order None), mesh key (base, offset, Extrude index); None when the shape or the Extrude cannot be read
-    or the scene's MAX_BUILT_CORNERS are spent (an issue, once per base object and Extrude: _Extrusions), or when its
-    positions do not fit single precision (_mapped_mesh, which gets ranges; the shape is then drawn as a curve)."""
-    data = extrusions.get(base, ext, node)
+    EXTRUSION, order None), mesh key (base, offset, the stage's key parts, Extrude index); shaped, the _Shaped of the
+    shape stage below the Extrude (None: none, the base shape). None when the shape or the Extrude cannot be read or
+    the scene's MAX_BUILT_CORNERS are spent (an issue, once per base object, stage and Extrude: _Extrusions), or
+    when its positions do not fit single precision (_mapped_mesh, which gets ranges; the shape is then drawn as a
+    curve)."""
+    data = extrusions.get(base, ext, node, shaped=shaped)
     if isinstance(data, tuple):
         kind, text = data
-        if kind != _SHAPE_KIND and extrusions.tell(base, ext):  # a refused shape: _shape named it
+        if kind != _SHAPE_KIND and extrusions.tell(base, ext, shaped):  # a refused shape: _shape named it
             desc.issues.append((node, "extrude: " + ("not made: " + text if kind == _SPENT_KIND else text)))
         return None
     offset = None if offset == controllers.IDENTITY else offset
     carrier = stackeval.Carrier(data, None, True, stackeval.EXTRUSION)
-    return _mapped_mesh(scene, desc, runs, mapped, (base, offset, ext.index), carrier, run, node, offset, meters,
-                        ranges, "extrude: not made")
+    key = (base, offset) + (shaped.key if shaped is not None else ()) + (ext.index,)
+    return _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges,
+                        "extrude: not made")
+
+
+def _made_key(ext, shaped):
+    """What _Extrusions keys an extrusion by on its base: the Extrude's index, with the stage's key parts first."""
+    return ext.index if shaped is None or not shaped.key else (shaped.key, ext.index)
 
 
 _SHAPE_KIND, _SPENT_KIND, _EXTRUDE_KIND = "shape", "spent", "extrude"  # why _Extrusions did not make one
@@ -313,30 +370,36 @@ class _Extrusions:
     share its count as nodes of the shape at different offsets do (each still gets a mesh of its own in desc.meshes).
     A shape a mesh light reads first and the reader refuses is not kept in shape_of: the shape's own node reads it
     again and names the refusal (_shape), where a user looks for it. shape_of: the scene's reader Shapes (_shape);
-    built: [face corners made so far]."""
+    built: [face corners made so far]. A shape stage below the Extrude (shaped, a _Shaped: the shape's own nodes
+    only) is in the key: each edit gets an extrusion of its own, made from the edited shape."""
 
     def __init__(self, scene, desc, shape_of, built):
         self.scene, self.desc, self.shape_of, self.built = scene, desc, shape_of, built
-        self.made = {}  # base -> {Extrude index: MeshData, _DROPPED or (kind, text) why it is not made}
-        self.told = set()  # (base, Extrude index) whose refusal a shape's node named
+        self.made = {}  # base -> {_made_key: MeshData, _DROPPED or (kind, text) why it is not made}
+        self.told = set()  # (base, _made_key) whose refusal a shape's node named
 
-    def get(self, base, ext, node, light=False):
-        """The reader MeshData of shape base under the Extrude ext (a reader Modifier) for node (light: a mesh light's),
-        or (kind, text) why it is not made: _SHAPE_KIND (the shape is refused; text its reason), _SPENT_KIND
-        (MAX_BUILT_CORNERS; text says so) or _EXTRUDE_KIND (the Extrude cannot be read or made)."""
+    def get(self, base, ext, node, light=False, shaped=None):
+        """The reader MeshData of shape base (under the shape stage shaped: its _Shaped, None without one) under the
+        Extrude ext (a reader Modifier) for node (light: a mesh light's), or (kind, text) why it is not made:
+        _SHAPE_KIND (the shape is refused; text its reason), _SPENT_KIND (MAX_BUILT_CORNERS; text says so) or
+        _EXTRUDE_KIND (the Extrude cannot be read or made)."""
         cache = self.made.setdefault(base, {})
-        found = cache.get(ext.index)
+        key = _made_key(ext, shaped)
+        found = cache.get(key)
         if found is None:
-            found = cache[ext.index] = self._make(base, ext, node, light)
+            found = cache[key] = self._make(base, ext, node, light, shaped)
         elif found is _DROPPED:
+            sh = self.shape_of[base] if shaped is None else shaped.shape
             try:
-                found, _issues = extrude.extrude(self.shape_of[base], extrude.read_params(self.scene, ext)[0])
+                found, _issues = extrude.extrude(sh, extrude.read_params(self.scene, ext)[0])
             except ChunkError as exc:  # it did not fail the first time; a refusal all the same
                 found = (_EXTRUDE_KIND, str(exc))
         return found
 
-    def _make(self, base, ext, node, light):
-        if light and base not in self.shape_of:
+    def _make(self, base, ext, node, light, shaped):
+        if shaped is not None:
+            sh = shaped.shape
+        elif light and base not in self.shape_of:
             try:
                 sh = shapes.read_shape(self.scene, base)
             except ChunkError as exc:  # not kept: the shape's own node reads it again and names it
@@ -359,9 +422,10 @@ class _Extrusions:
         self.desc.issues.extend((node, "extrude: %s" % x) for x in issues + more)
         return data
 
-    def tell(self, base, ext):
-        """Whether a shape's node is the first to meet the refusal of base under ext (it names it then)."""
-        key = (base, ext.index)
+    def tell(self, base, ext, shaped=None):
+        """Whether a shape's node is the first to meet the refusal of base (under shaped) under ext (it names it
+        then)."""
+        key = (base, _made_key(ext, shaped))
         if key in self.told:
             return False
         self.told.add(key)

@@ -19,7 +19,7 @@ from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
 from .stack import (
     _above, _class_name, _converted, _described, _evaluated, _extruded, _Extrusions, _layer, _layer_descriptions,
-    _mapped_mesh, _name_zeroed, _offset, _rest, _Runs, _split,
+    _mapped_mesh, _name_zeroed, _not_extruded, _offset, _rest, _Runs, _shaped, _split,
 )
 from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors, _seam, _shading, _unit
 
@@ -89,11 +89,17 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 modifiers = tuple(_class_name(scene, m) for m in stack.modifiers)
             if base is not None and shapes.is_shape(scene, base):
                 class_name = _class_name(scene, base)
-                ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, True) if stack.modifiers else \
-                    (None, (), ())
+                stage, ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, True) if stack.modifiers \
+                    else ((), None, (), ())
+                shaped = _shaped(scene, desc, shape_of, runs, base, stage, i) if stage else None
+                done = shaped.done if shaped is not None else ()
+                if ext is not None and shaped is not None and shaped.stop is not None:
+                    _not_extruded(scene, desc.issues, i, stage[shaped.stop])
+                    ext = None
                 if ext is not None:
                     offset = _offset(t, i)
-                    ran = _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, i, offset, meters, ranges)
+                    ran = _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, i, offset, meters, ranges,
+                                    shaped)
                     rest = _rest(run, ran, rest)
                     _above(scene, rest, desc.issues, i)
                     if ran is not None:  # its modifiers' issues are named on a node whose Extrude is made
@@ -111,9 +117,11 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     _name_seam(desc, rims, above, key, i)
                     _name_rim(desc, rims, shell, key, i, check,
                               _rim_mirrors(desc.meshes[key], mirrors, above, _unit(_offset(t, i), meters)))
-                    applied, modifiers = _split(scene, stack.modifiers, (ext,) + ran.done, conv)
+                    applied, modifiers = _split(scene, stack.modifiers, done + (ext,) + ran.done, conv)
                 else:
-                    kind, curve = _curve(scene, desc, shape_of, unbuilt, base, i, name, t.offset(i), meters)
+                    kind, curve = _curve(scene, desc, shape_of, unbuilt, base, i, name, t.offset(i), meters, shaped)
+                    if curve is not None and done:
+                        applied, modifiers = _split(scene, stack.modifiers, done)
                 remaining[base] -= 1
                 if not remaining[base]:
                     extrusions.drop(base)
@@ -157,8 +165,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     data_of[base] = _base_mesh(scene, desc, base, i, built, check)
                 carrier = data_of[base]
                 if carrier is not None:
-                    _ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, False) if stack.modifiers \
-                        else (None, (), ())
+                    _stage, _ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, False) \
+                        if stack.modifiers else ((), None, (), ())
                     offset = _offset(t, i)
                     ran = _mapped_mesh(scene, desc, runs, mapped, (base, offset), carrier, run, i, offset, meters,
                                        ranges)

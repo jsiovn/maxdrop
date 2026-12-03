@@ -122,16 +122,17 @@ def _shape(scene, desc, shape_of, base, node):
     return None if isinstance(sh, str) else sh
 
 
-def _curve(scene, desc, shape_of, unbuilt, base, node, name, offset, meters):
+def _curve(scene, desc, shape_of, unbuilt, base, node, name, offset, meters, shaped=None):
     """(kind, curve key) of a node whose base object is a shape: CURVE and its key in desc.curves, made on first
     use; EMPTY and None when the reader refuses the shape or its curve does not fit single precision (an issue,
     named on the first node of the key: unbuilt holds the keys refused). shape_of caches the reader's Shapes
-    (small: knots, no arrays), whose issues are named once, on the first node."""
-    sh = _shape(scene, desc, shape_of, base, node)
+    (small: knots, no arrays), whose issues are named once, on the first node. shaped: the convert.scene.stack
+    _Shaped of the node's shape stage (None: none), whose shape is drawn, its key parts appended to the key."""
+    sh = _shape(scene, desc, shape_of, base, node) if shaped is None else shaped.shape
     if sh is None:
         return EMPTY, None
     offset = None if offset == controllers.IDENTITY else offset
-    key = (base, offset)
+    key = (base, offset) + (shaped.key if shaped is not None else ())
     if key in unbuilt:
         return EMPTY, None
     cd = desc.curves.get(key)

@@ -14,6 +14,7 @@ import os
 import sys
 import types
 import unittest
+from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
 if _TESTS not in sys.modules:
@@ -21,8 +22,8 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
-    cfb, edit_spline, edit_spline_data, edit_spline_modifier, EDITS, EDITS_SIDECAR, edits_spline_nodes, extrude,
-    IDENTITY, numpy, reader_scene, shapes, sidecar, spline_record, stackeval, stored_spline,
+    cfb, classids, conv, edit_spline, edit_spline_data, edit_spline_modifier, EDITS, EDITS_SIDECAR, edits_spline_nodes, extrude,
+    IDENTITY, numpy, reader_modifiers, reader_scene, ROOT, shapes, sidecar, spline_record, stackeval, stored_spline,
 )
 
 TOLERANCE = 1e-4
@@ -168,6 +169,91 @@ class Rules(unittest.TestCase):
         m = edit_spline_modifier(None)
         self.assertIs(stackeval.shape_entry(m), edit_spline.evaluate)
         self.assertIsNone(stackeval.entry(m))  # a mesh run ends at an Edit Spline
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+@unittest.skipUnless(os.path.exists(EDITS) and os.path.exists(EDITS_SIDECAR), "no stack_edits")
+class ShapeStage(unittest.TestCase):
+    """The shape stage of convert/scene/stack.py (_evaluated, _shaped) on stack_edits and extrude.max."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.desc = conv.read(EDITS)
+        cls.side = sidecar(EDITS_SIDECAR)
+
+    def by_name(self, desc=None):
+        return {n.name: n for n in (desc or self.desc).nodes}
+
+    def test_the_extrude_above_an_edit_spline_is_made(self):
+        node = self.by_name()["FixtureESplExtrude"]
+        self.assertEqual((node.kind, node.applied, node.modifiers), (conv.MESH, ("Edit Spline", "Extrude"), ()))
+        md = self.desc.meshes[node.mesh]
+        want = self.side["FixtureESplExtrude"]["eval"]
+        got = numpy.asarray(md.positions, dtype=numpy.float64) / self.desc.meters
+        self.assertEqual((len(got), int((md.loop_totals - 2).sum())), (len(want["verts"]), len(want["faces"])))
+        self.assertEqual(sorted(map(tuple, numpy.round(got, 4).tolist())),
+                         sorted(map(tuple, numpy.round(numpy.asarray(want["verts"], dtype=numpy.float64), 4)
+                                    .tolist())))
+
+    def test_the_curves_apply_their_edit_spline(self):
+        nodes = self.by_name()
+        for name in ("FixtureESplPlain", "FixtureESplKnot", "FixtureESplAdded", "FixtureESplKnotWide"):
+            node = nodes[name]
+            self.assertEqual((node.kind, node.applied, node.modifiers), (conv.CURVE, ("Edit Spline",), ()), name)
+            cd = self.desc.curves[node.curve]
+            want = self.side[name]["eval"]["splines"]
+            got = [p for sp in cd.splines for p in sp.points]
+            numpy.testing.assert_allclose(numpy.asarray(got) / self.desc.meters,
+                                          [k["pos"] for w in want for k in w["knots"]], atol=1e-4, err_msg=name)
+        self.assertFalse([r for _i, r in self.desc.issues if "Edit Spline" in r])
+
+    def test_a_refused_edit_spline_keeps_the_base_shape_a_curve(self):
+        """Refused: one issue, the shape below drawn as a curve, the Extrude above it not made (today's issue)."""
+        def refusing(_scene, _m, _shape):
+            raise stackeval.Refused("refused here")
+
+        with mock.patch.dict(stackeval.SHAPES, {(classids.SC_OSMODIFIER, classids.EDIT_SPLINE): refusing}):
+            desc = conv.read(EDITS)
+        nodes = self.by_name(desc)
+        node = nodes["FixtureESplExtrude"]
+        self.assertEqual((node.kind, node.applied, node.modifiers), (conv.CURVE, (), ("Extrude", "Edit Spline")))
+        mine = sorted(r for i, r in desc.issues if i == node.index)
+        self.assertEqual(mine, ["extrude: an Extrude above Edit Spline is not evaluated: the shape is a curve",
+                                "modifiers: Edit Spline not applied: refused here"])
+        knot = nodes["FixtureESplKnot"]
+        self.assertEqual((knot.kind, knot.applied), (conv.CURVE, ()))
+        self.assertEqual(desc.curves[knot.curve].splines[0].points[1][0] / desc.meters, -15.0)  # not moved
+
+    def test_each_edit_gets_its_own_curve_and_extrusion(self):
+        """Two nodes of one base under different edits: the caches keyed per base keep them apart; without an edit
+        the keys are those of a shape without a stage."""
+        path = os.path.join(ROOT, "tests", "fixtures", "extrude.max")
+        with cfb.CompoundFile(path) as cf:
+            sc = reader_scene.Scene.from_file(cf)
+            stacks = reader_modifiers.Modifiers(sc)
+            node = next(i for i in sc.walk() if sc.node(i).name == "FixtureExtRect")
+            obj = sc.node(node).object
+            base = sc.object_stack(obj).base
+            ext = [m for m in stacks.object_stack(obj).modifiers if m.renders][0]
+            desc = conv.SceneDescription(1.0)
+            shape_of = {}
+            sh = conv._shape(sc, desc, shape_of, base, node)
+            moved = sh._replace(splines=(sh.splines[0]._replace(knots=tuple(
+                k._replace(point=(k.point[0] + 1.0,) + k.point[1:]) for k in sh.splines[0].knots)),))
+            a = conv._Shaped(sh, ("a",), None, (("part a",),))
+            b = conv._Shaped(moved, ("b",), None, (("part b",),))
+            extrusions, runs = conv._Extrusions(sc, desc, shape_of, [0]), conv._Runs()
+            made = [conv._extruded(sc, desc, extrusions, runs, {}, base, ext, (), node, None, 1.0, None, s)
+                    for s in (None, a, b)]
+            curves = [conv._curve(sc, desc, shape_of, set(), base, node, "n", conv.controllers.IDENTITY, 1.0, s)[1]
+                      for s in (None, a, b)]
+        self.assertEqual([r.key for r in made], [(base, None, ext.index), (base, None, ("part a",), ext.index),
+                                                 (base, None, ("part b",), ext.index)])
+        self.assertEqual(curves, [(base, None), (base, None, ("part a",)), (base, None, ("part b",))])
+        self.assertFalse(numpy.array_equal(made[1].carrier.data.positions, made[2].carrier.data.positions))
+        numpy.testing.assert_array_equal(made[0].carrier.data.positions, made[1].carrier.data.positions)
+        self.assertEqual(desc.curves[curves[2]].splines[0].points[0][0] - desc.curves[curves[1]].splines[0].points[0][0],
+                         1.0)
 
 
 if __name__ == "__main__":

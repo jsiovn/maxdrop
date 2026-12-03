@@ -65,6 +65,8 @@ failures = []
 REPORTS = []  # (level, message) of each scene the operator imported, while record_reports() wraps it
 EXTRUDE = ("0x000000a0", "0x00000000")  # its ClassID as the oracle writes it
 UVW_MAP = ("0x000f72b1", "0x00000000")
+# the classes MaxDrop evaluates on a shape, below its Extrude (convert/stackeval/ SHAPES): Edit Spline
+SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
 # the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000")}
 # evaluated classes refused above an extrusion (not measured): Smooth; an edited Edit Mesh (not 3ds Max's own
@@ -90,8 +92,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "exposure.max": 2,  # exposure: FixtureExpTint's vignetting and white balance
                   # stack_deform: what sits above its FFD modifiers, two Smooths' prevent indirect approximated
                   "stack_deform.max": 8,
-                  # stack_edits: what sits above its Edit Spline and Edit Poly, FixtureEMeshCreate's Edit Mesh refused
-                  "stack_edits.max": 3}
+                  # stack_edits: what sits above its Edit Poly, FixtureEMeshCreate's Edit Mesh refused
+                  "stack_edits.max": 2}
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point
@@ -104,8 +106,9 @@ LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "light
 def oracle_modifiers(path):
     """How many modifiers the report of path names as not applied (each class once per node whose stack holds it),
     from path's oracle (tests/fixtures/<name>.oracle.json); 0 without one. The rule is gather() in
-    maxdrop/convert/report.py. A shape whose lowest modifier that renders is an Extrude has it applied
-    (convert/extrude/), and so are the UVW Maps that render right above it, or right above a mesh
+    maxdrop/convert/report.py. A shape has the run of SHAPE_EVALUATED classes at the bottom of its stack applied
+    (curve or not) and an Extrude right above them (convert/extrude/), and so are the UVW Maps that render right
+    above it, or right above a mesh
     (convert/uvwmap.py), and the run above them goes on through the EVALUATED classes (convert/stackeval/; a UVW
     Map in NOT_EVALUATED is left unapplied and the run goes on, a modifier in REFUSED or of REFUSED_ON_EXTRUSION
     above an Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is
@@ -119,9 +122,13 @@ def oracle_modifiers(path):
         mods = [m for m in reversed(n["modifiers"]) if m["enabled"] and m["enabled_in_renders"]]  # bottom first
         applied = []
         if n["shape"] is not None:
-            if not (mods and tuple(mods[0]["class_id"]) == EXTRUDE):
-                mods = []  # a shape without an Extrude at the bottom: a curve, nothing applied
-            applied, mods = mods[:1], mods[1:]
+            k = 0
+            while k < len(mods) and tuple(mods[k]["class_id"]) in SHAPE_EVALUATED:
+                k += 1
+            applied = mods[:k]
+            if not (k < len(mods) and tuple(mods[k]["class_id"]) == EXTRUDE):
+                mods = []  # no Extrude right above them: a curve, nothing else applied
+            applied, mods = applied + mods[k:k + 1], mods[k + 1:]
         k = 0
         while k < len(mods):
             cid = tuple(mods[k]["class_id"])

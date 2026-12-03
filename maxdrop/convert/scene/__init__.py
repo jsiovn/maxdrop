@@ -195,7 +195,7 @@ from .emitters import _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_
 from .stack import (
     _evaluated, _offset, _converted, _split, _mapping, _mapped_mesh, _name_zeroed, _extruded, _SHAPE_KIND, _SPENT_KIND,
     _EXTRUDE_KIND, _DROPPED, _Extrusions, _layer, _layer_descriptions, _class_name, _rest, _above, _Ran, _Runs, _part,
-    _positions_fit, _ran, _described,
+    _positions_fit, _ran, _described, _not_extruded, _Shaped, _shaped, _made_key,
 )
 from .rims import (
     _shading, _rim, _mirrors, _seam, _lowered, _unit, _reflection, welded, _rim_edges, _mirrored, _mirror_once,

@@ -11,6 +11,7 @@ groups), the shapes' curves against the oracle's knots and segment midpoints.
 """
 import ast
 import collections
+import json
 import math
 import os
 import sys
@@ -102,7 +103,8 @@ UV_LAYERS = {
     # per mesh: FixtureNoiseTurbulenceBox has a UVW Map on channel 2 collapsed into it
     "procedurals": collections.defaultdict(lambda: ["UVMap"], {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]}),
     "stack_deform": ["UVMap"],  # its FFDs are not applied (the base meshes are built), its Smooths are
-    "stack_edits": ["UVMap"],  # its Edit Meshes are applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys not
+    "stack_edits": collections.defaultdict(lambda: ["UVMap"], {"FixtureESplExtrude": []}),  # its Edit Meshes are
+    # applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys not; its Extrude makes no mapping
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -135,7 +137,9 @@ SHARP_EDGES_EXTRUDE = {"FixtureExtRect": 4 * 2 + 8, "FixtureExtL": 6 + 12, "Fixt
                        "FixturePieRevExt": 46 + 6, "FixturePieRevWrapExt": 46 + 6, "FixturePieExt": 46 + 6,
                        "FixtureArcRevExt": 0, "FixtureClockwiseExt": 4 * 2 + 8, "FixtureHoleExt": 4 * 2 + 8 + 56,
                        # stack_shell: an open Line's two corner columns, the hardened rim but its ends on the plane
-                       "FixtureShellUnderSymExtrude": 2 + 6}
+                       "FixtureShellUnderSymExtrude": 2 + 6,
+                       # stack_edits: a Rectangle under an Edit Spline, extruded: its corner columns and both rims
+                       "FixtureESplExtrude": 4 + 8}
 # uvwmap: boxes of 3 x 2 x 2 segments, a group per side: 28 edges; the cylinder's two rims; the sphere is smooth
 SHARP_EDGES_UVWMAP = {"FixtureUVWCyl": 32, "FixtureUVWSphere": 0, "FixtureUVWSharedB": SHARP_EDGES_POLY_BOX,
                       # uvwmap_oblique: smooth spheres, the rims of a 10-sided cylinder
@@ -239,10 +243,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_deform": ["modifiers: Smooth: prevent indirect smoothing is approximated"] * 2
           + ["modifiers: TurboSmooth above FFD 2x2x2 is not converted"] * 2
           + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 4,
-          # stack_edits: what sits above its Edit Spline and Edit Poly (not evaluated yet); its Edit Meshes are applied
-          # but FixtureEMeshCreate's (a clone and a made face)
-          "stack_edits": ["extrude: an Extrude above Edit Spline is not evaluated: the shape is a curve",
-                          "modifiers: Edit Mesh not applied: record 0x0130 is not evaluated",
+          # stack_edits: what sits above its Edit Poly (not evaluated yet); its Edit Splines and Edit Meshes are
+          # applied but FixtureEMeshCreate's (a clone and a made face)
+          "stack_edits": ["modifiers: Edit Mesh not applied: record 0x0130 is not evaluated",
                           "modifiers: TurboSmooth above Edit Poly is not converted"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
@@ -270,8 +273,6 @@ SHARP_EDGES_DEFORM = {"FixtureSmoothAutoUVW": 48, "FixtureSmoothAutoTurbo": 48, 
 SHARP_EDGES_TWO_SEGMENT_BOX = 24
 # stack_edits' Edit Mesh nodes where the edit changes them: FixtureEMeshDelete's hole opens two box edges (open: not sharp)
 SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22}
-# shapes under an Extrude that sits above a modifier not evaluated yet: curves (stack_edits' Edit Spline)
-CURVES_UNDER_EXTRUDE = {"FixtureESplExtrude"}
 
 
 def _run_py_table(name):
@@ -293,12 +294,26 @@ def _uv_layers(fixture, mesh):
     return want.get(mesh, []) if isinstance(want, dict) else want
 
 
+EDIT_SPLINE = ["0x00000060", "0x00000000"]  # its ClassID as the oracle writes it
+
+
+def _edited_splines(fixture, o):
+    """The splines 3ds Max evaluates for oracle node o of fixture when an Edit Spline that renders is in its stack
+    (the oracle's shape is the base shape without modifiers): its sidecar's (tests/fixtures/<fixture>.eval.jsonl:
+    per knot pos, in and out, no mid), None otherwise."""
+    if not any(m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
+        return None
+    with open(os.path.join(ROOT, "tests", "fixtures", fixture + ".eval.jsonl"), encoding="ascii") as f:
+        record = next(r for r in map(json.loads, f) if r and r["name"] == o["name"])
+    return record["eval"]["splines"]
+
+
 def _extruded_nodes():
     """(fixture, node name) of every oracle node check_extruded (tests/blender/checks_objects.py) runs on: a shape
     under an Extrude (an Extrude that is off leaves no eval_verts; test_counts_equal_the_oracle holds that rule to the
     node kinds). The tables are keyed by node name: an extruded object with instances would need its mesh's name."""
     return [(_name(p), o["name"]) for p in FIXTURES for o in _oracle(p)["nodes"]
-            if o["shape"] is not None and o["eval_verts"] is not None and o["name"] not in CURVES_UNDER_EXTRUDE]
+            if o["shape"] is not None and o["eval_verts"] is not None]
 
 
 class FixtureTables(unittest.TestCase):
@@ -398,8 +413,7 @@ class Fixtures(unittest.TestCase):
     def test_counts_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
             for node, o in zip(desc.nodes, oracle["nodes"]):
-                extruded = o["shape"] is not None and o["eval_verts"] is not None \
-                    and o["name"] not in CURVES_UNDER_EXTRUDE  # an Extrude on the shape
+                extruded = o["shape"] is not None and o["eval_verts"] is not None  # an Extrude on the shape
                 primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES
                 light = tuple(o["base_class_id"] or ()) in LIGHT_CLASSES and o["name"] not in UNBUILT_LIGHTS | EMITTERS
                 kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or o["name"] in EMITTERS else \
@@ -608,7 +622,7 @@ class Fixtures(unittest.TestCase):
                 cd = desc.curves[node.curve]
                 self.assertIn(node.index, cd.users, label)
                 self.assertIsNone(node.curve[1], label)  # no object offset in the fixtures: object space = curve's
-                want = o["shape"]["splines"]
+                want = _edited_splines(name, o) or o["shape"]["splines"]
                 self.assertEqual([(len(sp.points), sp.cyclic) for sp in cd.splines],
                                  [(len(w["knots"]), w["closed"]) for w in want], label)
                 for sp, w in zip(cd.splines, want):
@@ -616,6 +630,10 @@ class Fixtures(unittest.TestCase):
                     for k, knot in enumerate(w["knots"]):
                         numpy.testing.assert_allclose(numpy.asarray(sp.points[k]) / desc.meters, knot["pos"],
                                                       atol=1e-4, err_msg=label)
+                        if "mid" not in knot:  # the sidecar: curved segments, whose handles are the vectors
+                            numpy.testing.assert_allclose(numpy.asarray([sp.left[k], sp.right[k]]) / desc.meters,
+                                                          [knot["in"], knot["out"]], atol=1e-4, err_msg=label)
+                            continue
                         if knot["mid"] is None:
                             continue
                         j = (k + 1) % n

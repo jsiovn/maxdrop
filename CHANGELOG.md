@@ -22,6 +22,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   smoothing groups set per face, deleted faces (map channels follow); a UVW Map above it is applied. Cloned vertices,
   made faces, other kinds of edit, an Edit Mesh on another kind of mesh or under a modifier context that is not the
   identity, and an edit made on other counts than the mesh below are not applied (a line in the report).
+- Modifiers: an Edit Spline on a shape is applied as 3ds Max replays it: its moved knots and vectors follow a change
+  below it (a Rectangle widened after the edit), and after a topology edit the shape it stores is drawn; an Extrude
+  right above it is made from the edited shape (it stayed a curve before). An Edit Spline on more than one spline,
+  on another knot count than its edit was made on or under a modifier context that is not the identity is not applied
+  (a line in the report).
 
 ### Fixed
 
