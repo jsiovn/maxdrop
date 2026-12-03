@@ -334,6 +334,54 @@ the context box):
   the lattice move less than the spline extrapolated.
 - **FFD(cyl)** (FixtureFFDCyl): not decoded.
 
+### XForm
+
+stack_xform (`tools/fixtures/stack_xform.ms`): Editable Poly boxes of 20 with 2 x 2 x 2 segments under an XForm,
+nothing above it but on FixtureXFormUVW (a UVW Map) and FixtureXFormTurbo (a TurboSmooth); the script's header lists
+the cases. The gizmo and the center are edited as the modifier panel edits them (sub-object level Gizmo or Center,
+Modifier.Move, Rotate and Scale, a turn and a scale about the gizmo's origin), but on FixtureXFormDirect, whose
+controllers are set from MAXScript; FixtureXFormReset holds the XForm Reset XForm makes on a box turned by
+eulerangles 10 20 30 and scaled `[1.5, 1, 0.5]`. Its sidecar `tests/fixtures/stack_xform.eval.jsonl` holds per node,
+in object space, 3ds Max's evaluated mesh under `eval` and under `probed` the same with the modifier above the XForm
+switched off (the same mesh as `eval` where nothing sits above; the same bytes on a second run).
+
+**XForm** `(0x25215824, 0)`, superclass `0x810`: references `[gizmo Position/Rotation/Scale (Position XYZ, Euler
+XYZ, Bezier Scale), center Position XYZ, -1]`: no parameter block. It keeps an empty name in `0x39BF` (3ds Max shows
+"XForm"). Its own chunks: a `0x2150` as UVW Map's (three `0x0110` entries naming classes, not decoded) on the
+XForms edited in the panel, none on FixtureXFormDirect and FixtureXFormReset; no `0x2512` in its contexts. The
+values, as the reader reads them back from the file (G the gizmo's matrix, rows; c the center):
+
+| Node | G | c |
+|---|---|---|
+| FixtureXFormMove | identity, translation `[3, -2, 5]` | 0 |
+| FixtureXFormTurn | rows `[0.866025, 0.5, 0]`, `[-0.469846, 0.813798, 0.34202]`, `[0.17101, -0.296198, 0.939693]` | 0 |
+| FixtureXFormScale | diagonal `[1.5, 0.75, 1.25]` | 0 |
+| FixtureXFormCenterOnly | identity, translation `[4, 3, -5]` | `[-4, -3, 5]` |
+| FixtureXFormCenter | rows `[1.299038, 0.375, 0]`, `[-0.75, 0.649519, 0]`, `[0, 0, 1.25]`, translation `[4, 3, -5]` | `[-4, -3, 5]` |
+| FixtureXFormAll, FixtureXFormUVW, FixtureXFormTurbo | rows `[1.299038, 0.375, 0]`, `[-0.70477, 0.610348, 0.427525]`, `[0.256515, -0.222149, 1.174616]`, translation `[7, 1, 0]` | `[-4, -3, 5]` |
+| FixtureXFormDirect | rows `[0.866025, -0.5, 0]`, `[0.5, 0.866025, 0]`, `[0, 0, 1]`, translation `[1, 2, 3]` | `[4, 3, -5]` |
+| FixtureXFormSharedA and B (one XForm) | rows `[1.087569, 0, -0.46488]`, `[0.131258, 0.869333, 0.258027]`, `[0.489862, -0.232937, 0.962969]`, translation `[4, 2, -3]` | `[-2, -1, 0]` |
+| FixtureXFormReset | rows `[1.220696, -0.661455, 0.567783]`, `[0.469846, 0.882564, 0.018028]`, `[-0.17101, 0.081588, 0.462708]` (the box's turn and scale) | 0 |
+
+Moving the center in the panel moves the gizmo by the offset and the center by its opposite (FixtureXFormCenterOnly:
+no vertex moves): c is the object's offset in the gizmo's space, and the gizmo's origin is the point the panel shows
+as the center. The shared pair's contexts: A identity rotation, translation `[-16.4641, -7.19615, -10]`; B turned 30
+degrees about Z (rows `[0.866025, -0.5, 0]`, `[0.5, 0.866025, 0]`), translation `[13.5359, 2.80385, -5]`; one box
+`[-26.4641, -17.1962, -10] .. [26.4641, 17.1962, 10]`; every other context is the identity, its box
+`[-10, -10, 0] .. [10, 10, 20]`.
+
+What 3ds Max 2020 makes: with C the context matrix (`0x2510`) and T(c) the translation by c, a vertex p goes to
+p * C * T(c) * G * inverse(C) (row vectors). A proof in plain Python on `maxdrop/reader` (not kept) applied it to the
+base mesh and compared with `probed`: every vertex of every node within 2.1e-5 file units (FixtureXFormSharedB; the
+other nodes 1.3e-5 and less, the unturned ones exactly; FixtureXFormUVW and FixtureXFormTurbo as FixtureXFormAll,
+7.1e-6). The candidates it rules out: the center ignored (FixtureXFormCenter 6.2 off), the center as a pivot,
+T(-c) G T(c) (FixtureXFormCenter 7.5), the context left out and inverse(C) * T(c) * G * C (FixtureXFormSharedA 7.3
+and 15). The context's box plays no part.
+
+The context of the XForm Reset XForm makes holds no `0x2510` (only `0x2511` and `0x2513`; getModContextTM answers
+the identity): the reader names it ("modifier context 0: no matrix (0x2510)") and keeps no context; taken as the
+identity, the rule gives FixtureXFormReset within 9.2e-6.
+
 ### Edit Spline, Edit Mesh and Edit Poly
 
 stack_edits (`tools/fixtures/stack_edits.ms`): Rectangles of 20 x 30 under an Edit Spline, Editable Mesh and
@@ -3883,7 +3931,9 @@ Not shown by any fixture yet, so not stated above:
   Section, NURBS curves...), which stay placeholders.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
   classes than Edit Spline, Edit Mesh and Edit Poly; how the gizmo controller combines with the context matrix
-  (shown for FFD 2x2x2 only, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)); a modifier without `0x39BF` (4 of 74 modifier objects in scene
+  (shown for FFD 2x2x2, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2), and XForm, [XForm](#xform)); of XForm: one
+  above a sub-object selection passed up the stack or a soft selection, an animated gizmo or center, a context with
+  a scale, its `0x2150`, a context without `0x2510` made otherwise than by Reset XForm; a modifier without `0x39BF` (4 of 74 modifier objects in scene
   A, 3 of 46 in scene B: read with every switch on and the class name).
 - Of Smooth and FFD 2x2x2 ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)): how prevent indirect smoothing assigns
   the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
