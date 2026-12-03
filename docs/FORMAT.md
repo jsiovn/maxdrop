@@ -222,10 +222,9 @@ On other bases (stack_bases, `tools/fixtures/stack_bases.ms`; its sidecar `tests
 holds under `probed` the mesh the modifier under test receives, that modifier switched off): on a triangle mesh
 the regions are those of the **triangles'** normals. FixtureBaseSmoothMesh is an Editable Mesh grid of 6 x 6 quads,
 each two triangles with the split edge hidden, raised as a roof whose ridge folds the quads on it at 40 degrees
-from border to border, and at two bumps that fold seven more quads at 32.4 to 65.9 degrees; every edge between two
-quads stays under 30, so the 13 edges over the threshold are all split edges, and none lies within 2.3 degrees of
-30. A proof in plain Python on `maxdrop/reader` (not kept), auto smooth at 30
-degrees:
+from border to border, and at two bumps that fold seven more quads at 32.4 to 65.9 degrees; the triangles on either
+side of every edge between two quads meet under 30, so the 13 edges over the threshold are all split edges, and none
+lies within 2.3 degrees of 30. A proof in plain Python on `maxdrop/reader` (not kept), auto smooth at 30 degrees:
 
 | Node | 3ds Max's hard edges | by the triangles' normals | by the quads' normals (triangles joined across hidden edges) |
 |---|---|---|---|
@@ -3755,11 +3754,10 @@ Not shown by any fixture yet, so not stated above:
   file.
 - Geometry seen only in the corpus (scenes A and B, every Editable Mesh and Poly decoded, vertex and face counts
   equal to the oracle on every node; `geometry.py` relies on them):
-  - dead Editable Poly records: a vertex or edge whose flags have bit `0x2` is stored as its flags alone (4 bytes);
-    a dead face has degree 0 and the face-flags field (mask `0x01`) with bit `0x2` (a fixture has them now:
-    stack_bases, [Geometry](#geometry)). polyop.getNumVerts and
-    getNumFaces count them, so `MeshData.stored_vertices` / `stored_faces` do; the arrays leave them out. The map
-    face of a dead face keeps its old degree;
+  - dead Editable Poly records (their layout, a dead vertex with its edges and faces, is in a fixture now:
+    stack_bases, [Geometry](#geometry)): polyop.getNumVerts and getNumFaces count them, so
+    `MeshData.stored_vertices` / `stored_faces` do; the arrays leave them out. Seen only here: the map face of a
+    dead face keeps its old degree;
   - mask bit `0x01`: a `u32` of face flags, the first field after the mask (before `0x08`). Values on live faces
     `0x1`, `0x8`, `0x20`, `0x40000`, ...: not decoded, only bit `0x2` is used. No mask bit other than `0x01`,
     `0x08`, `0x10`, `0x20` occurs: `geometry.py` refuses one;

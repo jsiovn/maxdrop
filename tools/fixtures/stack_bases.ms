@@ -110,6 +110,7 @@
 		local hw = windows.getChildrenHWND #max
 		local lab = undefined
 		for h in hw where lab == undefined and h[5] == label do lab = h
+		if lab == undefined do throw ("stack_bases: no label " + label + " on the panel")
 		local lp = windows.getWindowPos lab[1]
 		local ce = undefined
 		for h in hw where ce == undefined and h[2] == lab[2] and h[4] == "CustEdit" do

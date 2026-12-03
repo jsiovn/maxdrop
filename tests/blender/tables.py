@@ -299,9 +299,9 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  "FixtureExtDownStart": None, "FixtureExtDownEndReal": None,  # one cap each
                  "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": 2,
                  "FixtureBaseEMeshExtrudeMatID": 2}  # stack_bases: the extrusion below the Edit Mesh
-# stack_bases: extrusions under an Edit Mesh not applied yet: the oracle's box and counts are after it
-EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts", "FixtureBaseEMeshExtrudeDelete",
-                       "FixtureBaseEMeshExtrudeMatID"}
+# stack_bases: extrusions under an Edit Mesh not applied yet, the oracle's values after it: the checks it changes
+# (the moved vertices the box, the deleted face the counts; a material ID neither)
+EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}, "FixtureBaseEMeshExtrudeDelete": {"counts"}}
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle counts them, the mesh not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
 VALUE_TOLERANCE = 1e-4

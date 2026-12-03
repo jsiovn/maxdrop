@@ -175,10 +175,12 @@ def check_extruded(label, ob, node, o, meters, plan):
     world = [mw @ v.co for v in mesh.vertices]
     lo = [min(p[k] for p in world) / meters for k in range(3)]
     hi = [max(p[k] for p in world) / meters for k in range(3)]
-    if not node.converted and o["name"] not in EXTRUDE_BELOW_EDITS:
+    below = EXTRUDE_BELOW_EDITS.get(o["name"], set())
+    if not node.converted and "box" not in below:
         check(label + ": world bounding box", close(lo, o["bbox_min"], BBOX_TOLERANCE)
               and close(hi, o["bbox_max"], BBOX_TOLERANCE),
               "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"], o["bbox_max"]))
+    if not node.converted and "counts" not in below:
         triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
         check(label + ": vertex and triangle counts", (len(mesh.vertices), triangles) ==
               (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
