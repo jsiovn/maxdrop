@@ -126,7 +126,7 @@
 	convertToPoly c
 	c.pos = [80, 0, 0]
 	local fc = FFD_2x2x2()
-	fc.deformType = 0  -- FixtureFFD2All's value would carry over
+	fc.deformType = 0  -- a precaution: a session may carry FixtureFFD2All's value over
 	addModifier c fc
 	movePoint c fc [1, 1, 1] [2, 0, 5]
 	movePoint c fc [0, 0, 0] [-3, -2, 0]

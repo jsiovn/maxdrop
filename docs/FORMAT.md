@@ -284,17 +284,19 @@ Point Controller]` and keep their points without controllers in their own chunks
 
 | Class | ClassID | Block 0 | Own chunks |
 |---|---|---|---|
-| FFD 3x3x3 | `(0x21325596, 0x2CD10BD9)` | as FFD 2x2x2: 0 display lattice, 1 display source volume, 2 deform (0 only in volume, 1 all vertices), 3, 4 the conform options inside and outside points, 5 their offset | `0x2150`, `0x2000` (`u32` 1), `0x0100` (a `0x2700`: `u32` the point count, then its bits, a byte per 8 points: the point selection), `0x0200` (n x 3 `f32`: the points in lattice coordinates, point (i, j, k) at index (i m + j) m + k, m points per axis: z fastest), `0x0400` (n x 3 `f32`, all 0), `0x0300` (`u32` 0) |
+| FFD 3x3x3 | `(0x21325596, 0x2CD10BD9)` | as FFD 2x2x2: 0 display lattice, 1 display source volume, 2 deform (0 only in volume, 1 all vertices), 3, 4 the conform options inside and outside points, 5 their offset | `0x2150`, `0x2000` (`u32` 1), `0x0100` (a `0x2700`: `u32` the point count, then a byte per 8 points, 0 in the fixtures: no point selected when saved), `0x0200` (n x 3 `f32`: the points in lattice coordinates, point (i, j, k) at index (i m + j) m + k, m points per axis: z fastest), `0x0400` (n x 3 `f32`, all 0), `0x0300` (`u32` 0) |
 | FFD 4x4x4 | `(0x21325596, 0x2CD10BD8)` | as FFD 3x3x3 | as FFD 3x3x3 |
 | FFD(box) | `(0x8AB36CC5, 0x82D7FE74)` | 0 display lattice, 1 display source volume, 2 deform, 3 falloff, 4 tension, 5 continuity, 9, 10 the conform options inside and outside points, 11 their offset | `0x2150`, `0x2000` (`u32` 1), `0x0300` (3 x `u32`: the points per axis, 4 x 4 x 4 by default; FixtureFFDBoxCounts 3 x 5 x 2), `0x0100` (a `0x2700` as above), `0x0200` (the points, point (i, j, k) at index i + nx (j + ny k): x fastest), `0x0500` (n x 3 `f32`, all 0), `0x0400` (`u32` 0) |
 | FFD(cyl) | `(0x98F37A63, 0x3FFE9BCA)` | as FFD(box) | as FFD(box); `0x0300` the points around, across and along the axis (6 x 4 x 4 by default); at rest point (i, j, k) lies at (0.5, 0.5, k / 3) + (j / 3) (sqrt(2) / 2) (cos 60 i degrees, sin 60 i degrees, 0): ring 0 is six points on the axis, the outer ring passes through the corners of the box |
 
 The first `u32` of `0x2035` is 67 on FFD 3x3x3 and 4x4x4 (64 point slots, as on FFD 2x2x2, whose Master Point
 Controller has 64), 3 + n on FFD(box) and FFD(cyl) and n on their Master Point Controller (n their point count:
-FixtureFFDBoxCounts 33 and 30, FixtureFFDCyl 99 and 96). FFD(box) and FFD(cyl) keep an empty `0x0100` name and 3ds
-Max shows the class name with the point counts (`FFD(box) 4x4x4`, the oracle's `name`). A MAXScript session carries
+FixtureFFDBoxCounts 33 and 30, FixtureFFDCyl 99 and 96). FFD(box) and FFD(cyl) keep an empty name in `0x39BF` and
+3ds Max shows the class name with the point counts, the second count first (the oracle's `name`: FixtureFFDBoxCounts'
+3 x 5 x 2 is `FFD(box) 5x3x2`, FixtureFFDCyl's 6 x 4 x 4 `FFD(cyl) 4x6x4`): the counts are read from `0x0300`. A MAXScript session carries
 the values last set on an FFD(box) or FFD(cyl) into new ones of the class (a script that set continuity 0 makes
-every later FFD(box) interpolate linearly while its block says 25), so the scripts set every parameter.
+every later FFD(box) interpolate linearly while its block says 25; seen with continuity and the conform options),
+so the scripts set every parameter, and the deform option of FFD 2x2x2 as a precaution.
 
 What 3ds Max 2020 makes, with q, s, min, max and the way back as for FFD 2x2x2 (the context, the lattice transform,
 the context box):
@@ -319,7 +321,8 @@ the context box):
   beyond each end a phantom point, the next-but-one point mirrored in the bisector plane of the end segment (so the
   end tangent is the neighbour's tangent reflected about the end chord; with two points per axis the line itself).
   The phantoms make the deformation non-linear in the points, but once they are built s' is the tensor product of
-  the 1-D weights over the 4 x 4 x 4 points around s. Deform only in volume with the tolerance 0.001. This gives
+  the 1-D weights over the 4 x 4 x 4 points around s. Deform only in volume, taken with FFD 2x2x2's tolerance
+  (0.001: no vertex of the fixtures lies near it). This gives
   3ds Max's vertices within 1.4e-5 on every vertex whose cell lies at the end of at most one axis
   (FixtureFFDBoxDefault, FixtureFFDBoxCounts, FixtureFFDBoxParams: tension 10 and continuity 40, FixtureFFDBoxSharedA
   and B); a cell at the end of two or three axes weighs phantoms beyond two or three ends, and how 3ds Max builds
@@ -3890,7 +3893,7 @@ Not shown by any fixture yet, so not stated above:
   point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
   `0x2700`. Of the FFD family ([The FFD family](#the-ffd-family)): FFD(box)'s phantom points beyond two or three
   ends (the cells at a corner or edge of the lattice), its falloff with all vertices, FFD(cyl)'s evaluation,
-  FFD 3x3x3, 4x4x4, FFD(box) and FFD(cyl) with all vertices but FFD 2x2x2, `0x0500` and the `0x0400` of
+  all vertices on FFD 3x3x3, 4x4x4, FFD(box) and FFD(cyl) (shown on FFD 2x2x2 only), `0x0500` and the `0x0400` of
   FFD(box) and FFD(cyl), an axis of no extent on the other classes, a box not stored under a context that is not
   the identity.
 - Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
