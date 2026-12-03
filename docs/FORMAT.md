@@ -333,8 +333,8 @@ order they were applied:
   64 and 74 are not in a fixture.
 
 Edit Poly's block keeps parameter 13 of type 20 (matrix3): 52 bytes, 12 x `f32` rows and a `u32` of flags, the
-layout of a context's `0x2510` (identity, flags 7, on every node). The block reader does not size type 20 yet
-(maxdrop-8gz.3): every Edit Poly stack is read with that issue.
+layout of a context's `0x2510` (identity, flags 7, on every node); the block reader reads it as a context's matrix
+(Parameter blocks).
 
 ## Layers
 
@@ -2509,6 +2509,7 @@ transient, `0x100` P_NO_REF, `0x200` P_OWNERS_REF), `u32` unknown, then:
 | 8 string | `u32` byte count, UTF-16LE with a terminating NUL; count `0xFFFFFFFF` = none | vray_wrappers `names`; Standard's `shaderByName` is stored as none (3ds Max reports it from the shader) |
 | 9 file name | `i32`: -1 none, -2 the asset follows as the next sibling `0x000F{0x0002: 16-byte asset id}` | vray_maps (the Bitmap's `fileName` is transient; its file is the bitmap's asset) |
 | 16 bitmap | `u8` (1: set), the data follows as the next sibling `0x0003{0x1201, 0x1260{0x0002: asset id}}` | vray_maps, standard_physical (Bitmap parameter 13) |
+| 20 matrix3 | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity), as a modifier context's `0x2510`; read as four rows of four without the flags | stack_edits (Edit Poly parameter 13, the identity) |
 | 14 material, 15 map, 17 node, 18 reference target, 21 ParamBlock2 | with P_OWNERS_REF or P_NO_REF an `i32` object index (-1: none); otherwise no value | below |
 
 Reference parameters, checked against the oracle's targets on every fixture:
@@ -3615,8 +3616,8 @@ Not shown by any fixture yet, so not stated above:
   - entries in `0x000E` instead of `0x100E`, same layout, in corpus scene A (saved as 3ds Max 2012); scenes A and
     B walk without an issue: 726 and 560 materials and maps, 33,543 and 41,274 stored parameters;
   - not known: the fourth `u32` of an entry, the third `u16` of a `0x0013` record,
-    `0x0005` and `0x0004` of the old ParamBlock, and the value layout of the types no file has shown (matrix3,
-    and the others the reader keeps as raw bytes).
+    `0x0005` and `0x0004` of the old ParamBlock, and the value layout of the types no file has shown (the reader
+    keeps them as raw bytes).
 - Other root container ids: `0x2014` (the 2012 format, corpus scene A) occurs in the corpus, and the 64-bit
   chunk header (size 0, then a `u64`) in large ones.
 - Files of 3ds Max 2012 and older: no such file has been read. Taken from the 3ds Max SDK of those versions and
