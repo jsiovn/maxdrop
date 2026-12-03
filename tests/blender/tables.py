@@ -77,6 +77,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "procedurals": {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]},  # else UVMap
     "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
     "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
+    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are not applied: the base meshes are built
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -120,7 +121,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 4 x 4 x 4 segments, a group per side (its Smooth and FFD are not applied)
                "stack_deform": 48,
                # boxes of 2 x 2 x 2 segments, a group per side (its Edit Mesh and Edit Poly are not applied)
-               "stack_edits": 24}
+               "stack_edits": 24,
+               # the same boxes under a shared Edit Mesh and Edit Poly (not applied)
+               "stack_contexts": 24}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target"}

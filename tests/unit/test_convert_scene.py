@@ -103,6 +103,7 @@ UV_LAYERS = {
     "procedurals": collections.defaultdict(lambda: ["UVMap"], {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]}),
     "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
     "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
+    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -242,7 +243,11 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_edits: what sits above its Edit Spline, Edit Mesh and Edit Poly (not evaluated yet)
           "stack_edits": ["extrude: an Extrude above Edit Spline is not evaluated: the shape is a curve",
                           "modifiers: TurboSmooth above Edit Poly is not converted",
-                          "uvw map: a UVW Map above Edit Mesh is not evaluated"]}
+                          "uvw map: a UVW Map above Edit Mesh is not evaluated"],
+          # stack_contexts: the UVW Maps above its shared Edit Mesh and Edit Poly (not evaluated yet); those above
+          # its Edit Spline pair give no line (maxdrop-8gz.4.7)
+          "stack_contexts": ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
+          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -266,6 +271,9 @@ SHARP_EDGES_SEGMENTED_BOX = 48
 SHARP_EDGES_TWO_SEGMENT_BOX = 24
 # shapes under an Extrude that sits above a modifier not evaluated yet: curves (stack_edits' Edit Spline)
 CURVES_UNDER_EXTRUDE = {"FixtureESplExtrude"}
+# shapes under a UVW Map, which 3ds Max fills into a mesh: curves too (stack_contexts' Edit Spline pair; the UVW
+# Map is not reported yet, maxdrop-8gz.4.7)
+CURVES_UNDER_EXTRUDE |= {"FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
 
 
 def _run_py_table(name):
@@ -475,7 +483,8 @@ class Fixtures(unittest.TestCase):
                     "modifier_pivot": SHARP_EDGES_TALL_BOX, "uvwmap": 28,
                     "stack_shell": SHARP_EDGES_OPEN_BOX, "vray_mesh_light": 0,
                     "stack_deform": SHARP_EDGES_SEGMENTED_BOX,
-                    "stack_edits": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_edits": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    "stack_contexts": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
