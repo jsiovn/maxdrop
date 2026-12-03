@@ -265,7 +265,71 @@ its 98 vertices lie outside it; FixtureFFDSharedA and B share one FFD and differ
 vertex whose s lies outside 0 .. 1 by more than a tolerance on any axis stays where it is, the others follow the
 weights, extrapolated: FixtureFFDSharedA's five vertices 0.0006 outside move, its vertices 0.035 and more outside
 stay (FixtureFFDLattice's 0.028 and more) (a probe, not in a fixture: 0.00099 outside moves, 0.00101 does not, so the tolerance is 0.001). All vertices
-(probed, not in a fixture): every vertex follows the trilinear weights, extrapolated.
+(probed, and shown by stack_ffd_b's FixtureFFD2All: [The FFD family](#the-ffd-family)): every vertex follows the
+trilinear weights, extrapolated.
+
+### The FFD family
+
+stack_ffd and stack_ffd_b (`tools/fixtures/stack_ffd.ms`, `stack_ffd_b.ms`): Editable Poly boxes of 4 x 4 x 4
+segments (and one plane) under FFD 3x3x3, FFD 4x4x4, FFD(box), FFD(cyl) and FFD 2x2x2, a UVW Map above each FFD
+but on FixtureFFD3Turbo (a TurboSmooth); the scripts' headers list the cases and the points moved, as the modifier
+panel moves them. Their sidecars `tests/fixtures/stack_ffd.eval.jsonl` and `stack_ffd_b.eval.jsonl` hold per node,
+in object space, 3ds Max's evaluated mesh under `eval` and under `probed` the same with the modifier above the FFD
+switched off (stack_ffd_b's taken after its save; the same bytes on a second run). A proof in plain Python on
+`maxdrop/reader` (not kept) applied the decoded points, lattice and context to the base mesh and compared with
+`probed` (deviations in file units below).
+
+All are superclass `0x810` with references `[the lattice transform (a Position/Rotation/Scale), ParamBlock2, Master
+Point Controller]` and keep their points without controllers in their own chunks, as FFD 2x2x2:
+
+| Class | ClassID | Block 0 | Own chunks |
+|---|---|---|---|
+| FFD 3x3x3 | `(0x21325596, 0x2CD10BD9)` | as FFD 2x2x2: 0 display lattice, 1 display source volume, 2 deform (0 only in volume, 1 all vertices), 3, 4 the conform options inside and outside points, 5 their offset | `0x2150`, `0x2000` (`u32` 1), `0x0100` (a `0x2700`: `u32` the point count, then its bits, a byte per 8 points: the point selection), `0x0200` (n x 3 `f32`: the points in lattice coordinates, point (i, j, k) at index (i m + j) m + k, m points per axis: z fastest), `0x0400` (n x 3 `f32`, all 0), `0x0300` (`u32` 0) |
+| FFD 4x4x4 | `(0x21325596, 0x2CD10BD8)` | as FFD 3x3x3 | as FFD 3x3x3 |
+| FFD(box) | `(0x8AB36CC5, 0x82D7FE74)` | 0 display lattice, 1 display source volume, 2 deform, 3 falloff, 4 tension, 5 continuity, 9, 10 the conform options inside and outside points, 11 their offset | `0x2150`, `0x2000` (`u32` 1), `0x0300` (3 x `u32`: the points per axis, 4 x 4 x 4 by default; FixtureFFDBoxCounts 3 x 5 x 2), `0x0100` (a `0x2700` as above), `0x0200` (the points, point (i, j, k) at index i + nx (j + ny k): x fastest), `0x0500` (n x 3 `f32`, all 0), `0x0400` (`u32` 0) |
+| FFD(cyl) | `(0x98F37A63, 0x3FFE9BCA)` | as FFD(box) | as FFD(box); `0x0300` the points around, across and along the axis (6 x 4 x 4 by default); at rest point (i, j, k) lies at (0.5, 0.5, k / 3) + (j / 3) (sqrt(2) / 2) (cos 60 i degrees, sin 60 i degrees, 0): ring 0 is six points on the axis, the outer ring passes through the corners of the box |
+
+The first `u32` of `0x2035` is 67 on FFD 3x3x3 and 4x4x4 (64 point slots, as on FFD 2x2x2, whose Master Point
+Controller has 64), 3 + n on FFD(box) and FFD(cyl) and n on their Master Point Controller (n their point count:
+FixtureFFDBoxCounts 33 and 30, FixtureFFDCyl 99 and 96). FFD(box) and FFD(cyl) keep an empty `0x0100` name and 3ds
+Max shows the class name with the point counts (`FFD(box) 4x4x4`, the oracle's `name`). A MAXScript session carries
+the values last set on an FFD(box) or FFD(cyl) into new ones of the class (a script that set continuity 0 makes
+every later FFD(box) interpolate linearly while its block says 25), so the scripts set every parameter.
+
+What 3ds Max 2020 makes, with q, s, min, max and the way back as for FFD 2x2x2 (the context, the lattice transform,
+the context box):
+
+- **FFD 3x3x3 and 4x4x4**: s' = the sum over the points of their Bernstein weights of degree m - 1 per axis at s
+  times the point (FFD 2x2x2's trilinear weights are degree 1); deform only in volume as FFD 2x2x2 (taken with
+  its tolerance, 0.001: no vertex of the fixtures lies near it). FixtureFFD3Points, FixtureFFD3Lattice (29 of 98 vertices inside), FixtureFFD3Turbo, FixtureFFD4Points,
+  FixtureFFD4Lattice: every vertex within 5.6e-6.
+- **FFD 2x2x2, all vertices** (FixtureFFD2All, its lattice turned so 69 vertices lie outside): every vertex follows
+  the trilinear weights, extrapolated: 5.8e-6.
+- **An axis of no extent** (FixtureFFDFlat, a plane under an FFD 2x2x2: its box `[-10, -10, 0] .. [10, 10, 0]`):
+  s is 0 on that axis, so only the points at index 0 along it weigh (the moved point (1, 1, 1) moves nothing,
+  (0, 0, 0) moves 16 of the 25 vertices): 1.2e-7.
+- **A box not stored** (FixtureFFDNoBox, a copy of FixtureFFD2All's FFD, `0x2511` +1e30 .. -1e30): 3ds Max takes the
+  box of the object below in context space, as it would have stored it: 9.9e-6; after reloading the file
+  `getModContextBBoxMin/Max` answer that box. An FFD computes its box when it is added, so a file 3ds Max 2020 saves
+  keeps one: the script sets it back to not computed (the SDK's Box3.Init) before the save; modifier_pivot shows the
+  state for a Bend and a TurboSmooth.
+- **FFD(box)**: along each axis an interpolating cubic spline through the points on the knots 0, 1 / (m - 1), .. 1:
+  Hermite segments with Kochanek-Bartels tangents of tension t = (tension - 25) / 25 and continuity c = (continuity
+  - 25) / 25, bias 0 (the defaults 25 give Catmull-Rom, continuity 0 linear segments, tension 50 flat tangents);
+  beyond each end a phantom point, the next-but-one point mirrored in the bisector plane of the end segment (so the
+  end tangent is the neighbour's tangent reflected about the end chord; with two points per axis the line itself).
+  The phantoms make the deformation non-linear in the points, but once they are built s' is the tensor product of
+  the 1-D weights over the 4 x 4 x 4 points around s. Deform only in volume with the tolerance 0.001. This gives
+  3ds Max's vertices within 1.4e-5 on every vertex whose cell lies at the end of at most one axis
+  (FixtureFFDBoxDefault, FixtureFFDBoxCounts, FixtureFFDBoxParams: tension 10 and continuity 40, FixtureFFDBoxSharedA
+  and B); a cell at the end of two or three axes weighs phantoms beyond two or three ends, and how 3ds Max builds
+  those is open: building them along the axes one after the other leaves, in the best of the six orders,
+  FixtureFFDBoxDefault 1.7e-3, FixtureFFDBoxSharedA and B 7.7e-4 and 1.9e-4, FixtureFFDBoxParams 1.1e-2 and
+  FixtureFFDBoxCounts 1.7e-2 off. Solved from a probe of 226 vertices in three corner cells (not in a fixture), 3ds
+  Max's corner phantoms are single points (residual 1.2e-7), none of the constructions tried.
+- **FFD(box), all vertices with a falloff** (FixtureFFDBoxFalloff, falloff 0.5): not decoded; the vertices outside
+  the lattice move less than the spline extrapolated.
+- **FFD(cyl)** (FixtureFFDCyl): not decoded.
 
 ### Edit Spline, Edit Mesh and Edit Poly
 
@@ -3824,7 +3888,11 @@ Not shown by any fixture yet, so not stated above:
   13); the normal of a non-planar polygon of an Editable Poly for the threshold (stack_bases shows triangle meshes
   and planar primitives); an angle equal to the threshold; FFD
   point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
-  `0x2700`; an FFD whose context box was not stored; the box and cylinder FFDs and FFD 3x3x3 and 4x4x4.
+  `0x2700`. Of the FFD family ([The FFD family](#the-ffd-family)): FFD(box)'s phantom points beyond two or three
+  ends (the cells at a corner or edge of the lattice), its falloff with all vertices, FFD(cyl)'s evaluation,
+  FFD 3x3x3, 4x4x4, FFD(box) and FFD(cyl) with all vertices but FFD 2x2x2, `0x0500` and the `0x0400` of
+  FFD(box) and FFD(cyl), an axis of no extent on the other classes, a box not stored under a context that is not
+  the identity.
 - Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
   a context matrix with a scale (stack_contexts: rotation and translation); Edit Spline's `0x1020` values, the last
   `u32` of its records, a record whose output is not its own vertex, several input splines and how a partly mapped
