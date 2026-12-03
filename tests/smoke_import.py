@@ -67,7 +67,8 @@ EXTRUDE = ("0x000000a0", "0x00000000")  # its ClassID as the oracle writes it
 UVW_MAP = ("0x000f72b1", "0x00000000")
 # the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000")}
-# evaluated classes refused above an extrusion (not measured): Smooth; Edit Mesh (not 3ds Max's own triangles)
+# evaluated classes refused above an extrusion (not measured): Smooth; an edited Edit Mesh (not 3ds Max's own
+# triangles; one that changes nothing passes: no fixture has it, nor an edited one on an Editable Poly)
 REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000")}
 # TurboSmooth, MeshSmooth, Shell, Symmetry: kept as Blender modifiers (convert/modifiers.py)
 CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3b9b1a16", "0x6d84e8d0"),

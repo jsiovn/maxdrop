@@ -6,7 +6,7 @@
 incoming triangles, for the records the probe proved (maxdrop-8gz.2).
 
 The edit is the context's per-node data (0x2512, reader.edits.read_edit_mesh): the incoming mesh's counts and its
-records. Counts 0 (never edited), or no record that changes anything: the input passes as it is. Applied, in this
+records. No record that changes anything (counts 0: never edited): the input passes as it is. Applied, in this
 order: the moves (0x0140, the offset added to the vertex), the attribute changes (0x0220, only what 0x10: the
 zero-based material ID is the value shifted right by 5), the smoothing changes (0x0230: the groups inside the mask
 become the new ones, those outside stay), the deleted faces (0x0270: removed, the faces left keep their order, every
@@ -86,7 +86,7 @@ def _identity(tm):
 def evaluate(_scene, modifier, carrier):
     """(the Carrier with the edit replayed, no notes); Refused when it is not applied."""
     changes, em = read(modifier)
-    if (em.vertex_count == 0 and em.face_count == 0) or not _changes_anything(changes):
+    if not _changes_anything(changes):  # counts 0 with a change: refused by the counts below
         return carrier._replace(order=carrier.order if carrier.order == TRIANGLES else None), ()
     import numpy
     data = carrier.data

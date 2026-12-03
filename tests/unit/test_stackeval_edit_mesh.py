@@ -150,6 +150,9 @@ class Refused(unittest.TestCase):
         self.refused("made on 5 vertices and 2 faces, the mesh below has 4 and 2",
                      counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), counts=(5, 2))
 
+    def test_changes_on_counts_of_never_edited(self):
+        self.refused("made on 0 vertices and 0 faces", counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), counts=(0, 0))
+
     def test_a_context_matrix_not_the_identity(self):
         tm = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 1.0, 1.0))
         self.refused("context matrix is not the identity", counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), tm=tm)
