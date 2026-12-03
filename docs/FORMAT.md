@@ -481,31 +481,95 @@ count `0x0170` and `0x0430` use. Turn and Divide (an edge) and a face made in Cr
 command modes that need clicks in the viewport: not probed; the fixtures' made faces come from a clone and the
 panel's numeric actions.
 
-**Edit Poly**: `0x2512` holds its selections, `0x0200` (vertices), `0x0210` (edges), `0x0220` (faces), `0x0224`,
-`0x0228`, each a container of a `0x2700` BitArray, an empty `0x0240`, then one record per operation, in the
-order they were applied:
+**Edit Poly**: `0x2512` holds the vertex, edge and face selections `0x0200`, `0x0210`, `0x0220`, the hidden
+vertices `0x0224` and the hidden faces `0x0228`, each a container of a `0x2700` BitArray sized to the modifier's
+output mesh (FixtureEPDeleteMove: 25 vertices, 45 edges, 21 faces), an empty `0x0240`, then one record per
+committed operation, in the order they were committed:
 
 | Chunk | Content |
 |---|---|
-| `0x0230` | `u32` operation id |
-| `0x0234` | `0x0600`: `0x0400` the selection it was applied to (a `0x2700`; empty for a transform), one `0x0410` per parameter (`u32` parameter id, a 4-byte value), `0x0440`, `0x0450` (`u32` 4) |
+| `0x0230` | `u32` operation id (the table below) |
+| `0x0234` | `0x0600`: `0x0400` the selection it was applied to (a `0x2700` sized to the mesh as it stood; empty, 0 bytes, for a transform), one `0x0410` per parameter (`u32` parameter id, a 4-byte value), an optional `0x0440` (op 53 and 38: `0x0500` one byte 1, `0x0510` one byte 0; not decoded), `0x0450` (`u32` 4) |
 | `0x0238` | optional: the operation's per-node data |
 
-- 53, a transform: FixtureEPolyVerts, FixtureEPolyTurbo (vertices 0 and 25 moved by `[2, 3, 4]`); parameters 14 and
-  71 (0 and 0); `0x0238` holds `0x12C3` (`u32` the vertex count, 26), `0x12C4` (that many 3 x `f32` offsets, 0 on
-  the vertices not moved) and `0x12C5` (the node's name, UTF-16). 3ds Max adds the offsets to the incoming
-  vertices: equal.
-- 41, extrude polygons: FixtureEPolyExtrude (polygon 1 by 5): parameters 37 (5.0, the height), 36 (0) and 120 (1.0),
-  its `0x0400` the polygons extruded, no `0x0238`; 3ds Max makes 30 vertices and 56 triangles of 26 and 48. Not
-  replayed by the proof.
-- A probe (not in the fixture): an operation committed without a selection is recorded all the same (three empty
-  extrudes before the real one gave four records 41).
-- In two local scenes (21 Edit Poly contexts): 53 (always with `0x0238`), 64, 34, 28, 38, 41, 74; ids 28, 34, 38,
-  64 and 74 are not in a fixture.
+Hiding is no operation: FixtureEPHide (two polygons hidden) and FixtureEPHideVert (a vertex) store no record, only
+the bits of `0x0228` and `0x0224`; 3ds Max hides the triangles of a hidden polygon. The selection actions (grow,
+loop, ring, select by ID or group) have no operation id (`PolyOperationID` 0).
 
-Edit Poly's block keeps parameter 13 of type 20 (matrix3): 52 bytes, 12 x `f32` rows and a `u32` of flags, the
-layout of a context's `0x2510` (identity, flags 7, on every node); the block reader reads it as a context's matrix
-(Parameter blocks).
+The operation ids are 3ds Max's own numbering of Edit Poly's operations: the interface's `PolyOperationID` (the
+.NET wrapper's EPolyMod, interface `0x405e217d, 0x49c2abc`) after `SetOperation` of each name of its operation
+enumeration. Every id seen in the local scenes and the corpus (11, 13, 16, 20, 22, 28, 34, 35, 38, 41, 43, 44, 49,
+50, 53, 64, 66, 70, 74) was confirmed by a saved record (a probe scene, one Editable Poly box per operation, not
+kept), and so were the others marked "file"; "interface" ids come from `PolyOperationID` alone:
+
+| Id | Operation | Source | Id | Operation | Source |
+|---|---|---|---|---|---|
+| 9 | Cap | file | 38 | Inset | file |
+| 10 | Delete Vertex | file | 39, 40 | Extrude Vertex, Extrude Edge | interface |
+| 11 | Delete Face (parameter 26: delete isolated vertices) | file, stack_epoly | 41 | Extrude Face (37 height, 36, 120) | file, stack_edits, stack_epoly |
+| 12 | Detach Vertex | interface | 43 | Connect Edges | file |
+| 13 | Detach Face (to an object: 13, then 11) | file | 44 | Connect Vertices | file |
+| 14 | Split Edges | file | 48 | Remove Isolated Map Vertices | interface |
+| 15 | Break Vertex | file | 49 | Remove Vertex | file |
+| 16 | Collapse Vertex | file | 50 | Remove Edge | file |
+| 17, 18 | Collapse Edge, Collapse Face | interface | 51 | Outline | interface |
+| 20 | Slice | file | 53 | Transform | file, stack_edits, stack_epoly |
+| 21 | Slice Selected Faces | interface | 54 | Delete Edge | file |
+| 22 | Weld Vertex (27: threshold) | file | 56 | Create (a vertex) | file |
+| 23 | Weld Edge | interface | 57 | Align | interface |
+| 25 | Make Planar | file | 59 | Target Weld Vertex | file |
+| 26 | Remove Isolated Vertices | file | 61 | Edit Triangulation (a diagonal set) | file |
+| 27 | MeshSmooth | interface | 62 | Create Edge | file |
+| 28 | Tessellate | file | 63, 64, 65 | Clone Vertex, Clone Edge, Clone Face | file |
+| 29 | Retriangulate | file | 66, 67 | Insert Vertex in Edge, in Face | file |
+| 30 | Flip Face | file, stack_epoly | 68 | Autosmooth | file |
+| 31 | Flip Element | interface | 69 | Set Smooth (56 set, 57 clear) | file, stack_epoly |
+| 32 | Bevel | interface | 70 | Set Material (58) | file, stack_epoly |
+| 33 | Chamfer Vertex | interface | 74, 75 | Bridge Border, Bridge Polygon | file, interface |
+| 34 | Chamfer Edge | file | 76, 77, 78 | Make Planar in X, Y, Z | interface |
+| 35 | Cut | file | 80, 82, 84 | Relax, Bridge Edge, Remove Edge Remove Vertices | interface |
+| | | | 87, 88 | Make Hard Edges, Make Smooth Edges | file, interface |
+
+stack_epoly (`tools/fixtures/stack_epoly.ms`): seventeen Editable Poly boxes of 20 with 2 x 2 x 2 segments and
+mapping coordinates under an Edit Poly, one per case (the script's header lists them), edited through Edit Poly's
+own interface. Its sidecar `tests/fixtures/stack_epoly.eval.jsonl` holds stack_emesh's keys but the edge
+visibility and weights (`probed` is the mesh the Edit Poly receives) and `poly`, the modifier's own mesh: its
+vertices, polygons, their material IDs (one-based) and groups, the hidden polygons and vertices. The records:
+
+- 53, a transform: parameters 14 and 71 (0 and 0); `0x0238` holds `0x12C3` (`u32` the vertex count of the mesh as
+  it stands), `0x12C4` (that many 3 x `f32` offsets in object space, 0 on the vertices not moved) and `0x12C5` (the
+  node's name, UTF-16). A move at vertex, edge (FixtureEPEdgeMove) or polygon level (FixtureEPFaceMove), a rotation
+  (FixtureEPRotate) and a scale (FixtureEPScale) are all stored so, as offsets per vertex. Two transforms committed
+  one after the other (FixtureEPTwoMoves, a vertex shared) are two records whose offsets add. After a delete the
+  count and the indices are those of the mesh the delete left (FixtureEPDeleteMove: 25).
+- 70, set material: parameter 58, the zero-based ID (the interface's `materialIDToSet` 6 is ID 7 on the panel and
+  in the mesh), on the polygons of `0x0400`.
+- 69, set smoothing groups: parameter 56 the groups set, 57 the groups cleared; a polygon's groups become
+  `(groups & ~cleared) | set` (FixtureEPSmooth: 4 set, FixtureEPClearSmooth: 2 cleared).
+- 30, flip: the polygon's corners reversed after its first, `[a, b, c, d]` to `[a, d, c, b]`.
+- 11, delete faces: the polygons of `0x0400` (24 bits: the incoming count) removed, the others in order; parameter
+  26 is Delete Isolated Vertices: 1 removes the vertices no polygon uses, the others renumbered in order
+  (FixtureEPDelete, FixtureEPDeleteMove), 0 keeps them (FixtureEPDeleteKeep: 26 vertices, a later move counts 26).
+- 41 and 70 on an empty selection (FixtureEPEmptyExtrude, FixtureEPEmptyMat): recorded with an empty `0x0400` of
+  24 bits; the mesh is the incoming one (vertices, triangles, groups, IDs, map channel 1 equal).
+- 41, extrude polygons: FixtureEPExtrude of stack_edits (polygon 1 by 5): parameters 37 (5.0, the height), 36 (0)
+  and 120 (1.0), no `0x0238`; 3ds Max makes 30 vertices and 56 triangles of 26 and 48. Not replayed.
+- A probe (not in the fixtures): three empty extrudes before a real one gave four records 41.
+
+A proof in plain Python on `maxdrop/reader` (not kept) applied every node's records in order to the base Editable
+Poly (`geometry.read_mesh`) and the hidden bits to the result: the polygons, their groups and IDs, the hidden
+polygons and vertices equal the sidecar's `poly` on all 17 nodes, the vertices within 4.6e-6 file units
+(FixtureEPRotate; 0.0 on the others). 3ds Max keeps the vertex order (`eval` and `poly` hold the same vertices)
+and cuts each polygon as the incoming mesh had it cut, the same corner pairs on the polygon's corners as they stand
+(a flipped polygon so too), in polygon order: so made, the triangles, their groups, IDs and hidden flags equal
+`eval` on all 17 nodes. Map channel 1 follows: a transform, an ID, a group change and a hide keep it; a flipped
+polygon's map corners follow its corners; a delete drops the deleted polygons' map faces and the map vertices
+no map face uses, the others renumbered in order (51 of 54 on the three delete nodes, Delete Isolated Vertices
+off too). Edit Poly's block keeps parameter 13 of type 20 (matrix3): 52 bytes, 12 x `f32` rows and a `u32` of
+flags, the layout of a context's `0x2510` (identity on every node of stack_edits and stack_epoly); the block
+reader reads it as a context's matrix (Parameter blocks). In two local scenes (21 Edit Poly contexts) the
+operations are 53 (always with `0x0238`), 64, 34, 28, 38, 41 and 74; the corpus adds 11, 13, 16, 20, 22, 35, 43,
+44, 49, 50, 66 and 70.
 
 #### Under another context matrix
 
@@ -3956,8 +4020,11 @@ Not shown by any fixture yet, so not stated above:
   `0x0340`), a record whose index names a made vertex or face (every edit of a made element in stack_emesh changed
   the record that made it), a made vertex deleted while its face stays (`0x0170` counts the incoming vertices only);
   Edit
-  Poly's operations other than 53 (41 is shown, not replayed), its parameters 14, 71, 36, 120, `0x0440`, `0x0450` and
-  `0x0224`, `0x0228`, `0x0240`; several transforms in one record. On other bases
+  Poly's operations that change the topology (the ids of the table but 53, 70, 69, 30 and 11: replayed by no proof;
+  41 is shown), the ids read from the interface alone and the operations not read (Attach, Target Weld Edge, Turn
+  Edge, Hinge From Edge, Extrude Along Spline: command and pick modes), a delete of edges or vertices (54, 10), its
+  parameters 14, 71, 36, 120, `0x0440`, `0x0450` and `0x0240`, map channels other than 1, a transform after a
+  topology operation, a hidden polygon deleted or flipped. On other bases
   ([On other bases](#on-other-bases)): 3ds Max's vertex and triangle order of a Box other than 2 x 2 x 2 segments
   and of the other primitives, the triangles of an extrusion's caps (shown for one Rectangle), an Edit Mesh on an
   Editable Poly with dead elements, a base with a dead face but no dead vertex.
