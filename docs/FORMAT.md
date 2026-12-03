@@ -327,7 +327,8 @@ order of the faces left is 3ds Max's); every node has one kind of change but
 FixtureEMeshCreate (a clone and its face), so the order between kinds is not shown. Seen only in two local scenes (1661 Edit Mesh contexts): `0x0170`, a
 `0x2700` BitArray of the incoming vertex count (111 contexts, deleted vertices by its place beside `0x0270`; not
 applied by a proof), and `0x0400`, `0x0410`, `0x0420`, each a `0x2700` BitArray (`0x0400` of the vertex count,
-`0x0420` of the face count: the selections, probably; no fixture has them, its script clears the selections);
+`0x0420` of the face count: the selections, shown by stack_select in
+[A sub-object selection below](#a-sub-object-selection-below));
 121 contexts have the counts at 0 and 268 the counts but no change. The Edit Mesh face made in Create mode was not
 probed (it needs clicks in the viewport): the fixture's face is a clone.
 
@@ -421,6 +422,62 @@ The dead vertex: its four faces flagged and deleted through the SDK's `MNMesh.De
 wrapper), which marks the vertex, the faces and four edges dead without collapsing them; 3ds Max saves them so (see
 [Geometry](#geometry)). `polyop.getNumVerts` and the Edit Poly's own lists count them (26 vertices, 24 faces), the
 evaluated TriMesh does not (25, 40) and numbers the vertices after the dead one one lower.
+
+### A sub-object selection below
+
+stack_select (`tools/fixtures/stack_select.ms`): ten cases, each twice: `...Sub` left in a sub-object level with a
+selection, `...Obj` the twin with the same selection stored and left at object level (the script's header lists
+them). Every base is a box of 20 with 2 x 2 x 2 segments; the level and the selection are set as the modify panel
+sets them, before the modifier under test is added, soft selection off. Its sidecar
+`tests/fixtures/stack_select.eval.jsonl` is written as stack_bases' (`probed` = the modifier under test switched off)
+and on the UVW Map nodes adds map channel 1 (map vertices and map faces) of both meshes, `maps` and `probed_maps`;
+the saved file, loaded again, gives the same evaluated meshes and channels, so the level is in the file. Probe files
+of one node each, saved twice at object level and once in a sub-object level (tools/maxdiff.py), and the twins
+show where each object keeps its level and its selection:
+
+| Object | Level | Selection |
+|---|---|---|
+| Editable Poly | `0x08FE`'s `0x0130`: `u32` 0 object, 1 vertex, 3 face (polygon level) | bit `0x1` of the flags of a vertex (`0x0100`), of a face (the mask `0x01` field of `0x011A`) and of an edge (`0x010A`; no edge selected in the fixture) |
+| Editable Mesh | `0x08FE`'s `0x092A`: `u32` 1 object, 2 vertex, 4 face | `0x092C` vertices, `0x092D` faces (`0x092E` edges, none in the fixture): each a container of a `0x2700` BitArray, left out when nothing is selected |
+| Edit Mesh | the modifier's own `0x2800`: `u16` 0 object, 1 vertex, 3 face | per context, in `0x2512`'s `0x4000`: `0x0400` vertices, `0x0420` faces (`0x0410` edges), each a container of a `0x2700`, left out when empty |
+| Edit Poly | the modifier's own `0x0100`: `u32` 0 object, 1 vertex, 4 polygon | per context, in `0x2512`: `0x0200` vertices, `0x0220` faces (`0x0210` edges), each a container of a `0x2700` |
+
+The level of an Edit Mesh or an Edit Poly is kept on the modifier object, so one for every node it is on (no
+shared one at a sub-object level in the fixture); the selections are per context. Beside the level the files hold the panel's state, not needed to evaluate: an Editable Poly's `0x08FE`
+`0x0140` (3 vertex, 4 face) and an Editable Mesh's `0x0928` (`0x401`, `0x800`); the object's `0x4038` (the panel's
+level: Editable Poly 1 vertex, 4 polygon; Editable Mesh 1 vertex, 3 face); two entries of the object's or the
+modifier's `0x2150`, whose `0x0120` names `(0x5B3B25FC, 0x35AF6260)` and `(0x1CEF158C, 0x1DA8486F)`, holding the
+panel's level in their `0x0130`; Edit Mesh's context `0x2740` is 5 when the file was saved with the modifier open
+in the panel at a sub-object level, else 4 (the fixture's 4 on every node, either level).
+
+A modifier added above a selection gets a context of the selection: its `0x2511` box is the box of the selected
+vertices (or of the selected faces' vertices) around their centre, its `0x2510` a translation by minus that centre
+(the FFD nodes `[-5, -5, -15]` and a box of `[-5, -5, -5] .. [5, 5, 5]`; the UVW Map nodes `[-5, -5, -20]` and
+`[-5, -5, 0] .. [5, 5, 0]`; the Smooth nodes, whose selection spans the box, `[0, 0, -10]`); at object level the object's box and the identity. The
+FFD's lattice and the UVW Map's gizmo (length and width 10, height 1 over the flat selection) are fitted to it. A
+proof in plain Python on `maxdrop/reader` (not kept) decoded the level and the selection of the object right below
+the modifier (the Edit Mesh or Edit Poly where there is one, else the base) and applied the modifier to "the
+selection only" and to "everything", with the stored context:
+
+| Modifier above | Level below | 3ds Max acts on | Nodes | Largest deviation: selection only / everything |
+|---|---|---|---|---|
+| FFD 2x2x2 (points 7, 6, 1 moved) | vertex | the selected vertices only; the unselected stay, also the three inside the lattice | FixtureSel{Poly,Mesh,EMesh,EPoly}VertFFDSub | 4.8e-7 / 3.0 |
+| FFD 2x2x2 | object | every vertex ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)) | the four ...Obj | 4.0 / 4.8e-7 |
+| Smooth, auto smooth at 30 degrees | face | the selected faces: they get groups by the auto smooth rule among themselves, the others keep theirs (group 20 on all 32 unselected triangles); 14 hard edges, those between two sides of the selection and around it | FixtureSel{Poly,Mesh}FaceSmoothSub | equal (groups kept, 14 = 14 hard edges) / 24 hard edges |
+| Smooth | object | every face | the two ...Obj | 14 hard edges / equal (24) |
+| UVW Map, planar, U tile 2, V tile 3 | face | the selected faces' corners; the others keep the stored channel (map vertices 54 to 57 on a poly, 27 to 31 on a mesh: the selected faces get map vertices of their own) | FixtureSel{Poly,Mesh,EMesh,EPoly}FaceUVWSub | U, V 5.6e-7 / 4.0 |
+| UVW Map | object | every face | the four ...Obj | 3.0 / 4.9e-7 |
+
+Go / no-go: the reader can tell from the file when a modifier acts on a selection only, exactly for the pairs above:
+when the object right below it that keeps a selection (an Edit Mesh or an Edit Poly, else the base) is in a level
+other than object, the modifier acts on that level's selection (vertex: the selected vertices; face: the selected
+faces), and its context, stored, is the selection's. The fixture's bases below an Edit Mesh or an Edit Poly are at
+object level. MaxDrop 1.1.0 evaluates a UVW Map right above an Editable Poly or Mesh whatever its level, so on
+FixtureSelPolyFaceUVWSub and FixtureSelMeshFaceUVWSub it maps every face with the gizmo fitted to the one selected
+polygon: that polygon's two triangles equal 3ds Max's, the other 46 differ (`tests/unit/test_uvwmap.py` pins them).
+
+The route: the Create panel takes an Editable Poly back to object level (its `GetEPolySelLevel` answers `#object`
+after `max create mode`); selecting another node in the Modify panel does not, so the fixture script stays there.
 
 ## Layers
 
@@ -789,6 +846,8 @@ Dead records (stack_bases' FixtureBaseEPolyDead, a box whose vertex 19 was kille
 collapsed), the records the corpus has (below, Open): the dead vertex and its four dead edges are stored as their
 flags alone, `0x2`, 4 bytes each; each dead face has degree 0 and the face-flags field (mask `0x01`) holding `0x2`.
 The live faces keep the stored vertex indices, the dead vertex counted.
+
+Both classes also keep a sub-object level and a selection: [A sub-object selection below](#a-sub-object-selection-below).
 
 ## Shapes
 
@@ -3730,20 +3789,26 @@ Not shown by any fixture yet, so not stated above:
   the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
   quads around a raised vertex folded found 2 of the 4 edges over the threshold hard; stack_bases' folded grid 12 of
   13); the normal of a non-planar polygon of an Editable Poly for the threshold (stack_bases shows triangle meshes
-  and planar primitives); an angle equal to the threshold; a Smooth over a face selection from below; FFD
+  and planar primitives); an angle equal to the threshold; FFD
   point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
   `0x2700`; an FFD whose context box was not stored; the box and cylinder FFDs and FFD 3x3x3 and 4x4x4.
 - Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
   a context matrix with a scale (stack_contexts: rotation and translation); Edit Spline's `0x1020` values, the last
   `u32` of its records, a record whose output is not its own vertex, several input splines and how a partly mapped
-  edit (some records `-1`) evaluates; Edit Mesh's `0x2740`, `0x0300` to `0x0328`, `0x0170` (not applied), `0x0400` to
-  `0x0420`, a vertex delete, a face made in Create mode, the order between kinds of change in one edit (deletes
+  edit (some records `-1`) evaluates; Edit Mesh's `0x2740` (beside the panel's state), `0x0300` to `0x0328`,
+  `0x0170` (not applied), a vertex delete, a face made in Create mode, the order between kinds of change in one edit (deletes
   against made faces, moves of cloned vertices, attribute changes of made faces), and the map channel records; Edit
   Poly's operations other than 53 (41 is shown, not replayed), its parameters 14, 71, 36, 120, `0x0440`, `0x0450` and
   `0x0224`, `0x0228`, `0x0240`; several transforms in one record. On other bases
   ([On other bases](#on-other-bases)): 3ds Max's vertex and triangle order of a Box other than 2 x 2 x 2 segments
   and of the other primitives, the triangles of an extrusion's caps (shown for one Rectangle), an Edit Mesh on an
   Editable Poly with dead elements, a base with a dead face but no dead vertex.
+- Of a sub-object selection ([A sub-object selection below](#a-sub-object-selection-below)): the pairs stack_select
+  does not show (an FFD over a face selection, a Smooth or a UVW Map over a vertex selection, the edge, border and
+  element levels, the other modifier classes); soft selection (its weights and where they are kept); an Edit Mesh
+  or Edit Poly at object level above a base left in a sub-object level (does it pass the base's selection on); a
+  modifier added at object level whose object is put in a sub-object level afterwards (its context stays the
+  object's box); the flags `0x4` on every face of stack_select's two Editable Poly Smooth bases (not decoded).
 - The meaning of bit `0x800` and the other flag bits in `0x0960`.
 - Of a node's `0x0A28`: the display mask (its first `u32`) and the bits of the render mask other than `0x8000`,
   `0x400` and `0x200`.
@@ -3759,13 +3824,14 @@ Not shown by any fixture yet, so not stated above:
     `MeshData.stored_vertices` / `stored_faces` do; the arrays leave them out. Seen only here: the map face of a
     dead face keeps its old degree;
   - mask bit `0x01`: a `u32` of face flags, the first field after the mask (before `0x08`). Values on live faces
-    `0x1`, `0x8`, `0x20`, `0x40000`, ...: not decoded, only bit `0x2` is used. No mask bit other than `0x01`,
+    `0x1` (selected: [A sub-object selection below](#a-sub-object-selection-below)), `0x8`, `0x20`, `0x40000`, ...:
+    not decoded, only bit `0x2` is used. No mask bit other than `0x01`,
     `0x08`, `0x10`, `0x20` occurs: `geometry.py` refuses one;
   - Editable Mesh map channels `-2`, `-1`, `0` (alpha, illumination, vertex color) besides `1` and up, `0x0956`
     before several channels and `0x23A0` after them (not map data), and triangle flags `0x0`-`0x7` and `0x40`-`0x47`
     in the low bits (edge visibility 1/2/4; not decoded);
-  - other Editable Poly chunks (`0x0200`, `0x0210`, `0x0300`) and Editable Mesh selection chunks (`0x092C`-`0x092E`):
-    not read.
+  - other Editable Poly chunks (`0x0200`, `0x0210`, `0x0300`): not read; the selection chunks and bits are in
+    [A sub-object selection below](#a-sub-object-selection-below) (not read yet).
 - Controllers seen only in the corpus (scenes A and B, compared with their oracle; `reader/controllers/` relies on
   them):
   - a Bezier Float with its `0x2501` directly in the object, not in `0x7127` (under ScaleXYZ, list weights);
