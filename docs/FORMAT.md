@@ -154,7 +154,7 @@ A modifier context `0x2500`:
 
 | Chunk | Content | Shown by |
 |---|---|---|
-| `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only, 4 = turned and translated: stack_contexts) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6) |
+| `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only, 4 = turned and translated: stack_contexts) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6); absent in the context Reset XForm makes ([XForm](#xform)) |
 | `0x2511` | 6 x `f32`: the context's box, min then max; `+1e30` x 3, `-1e30` x 3 = not computed when saved | `getModContextBBoxMin/Max` where stored; FixtureSharedA/B `[-15, -5, -10]..[15, 5, 10]` |
 | `0x2513` | 4 bytes: `00 01 04 00` on most, `00 00 04 04` and `00 00 04 00` on the shared contexts | not decoded |
 | `0x2512` | the modifier's per-node data: empty in stack_basic (FixtureTurbo's TurboSmooth); in 29 of 126 contexts of scene A, 80 of 121 of scene B | Edit Spline, Edit Mesh and Edit Poly: [their section](#edit-spline-edit-mesh-and-edit-poly); other classes not decoded |
@@ -365,10 +365,11 @@ values, as the reader reads them back from the file (G the gizmo's matrix, rows;
 
 Moving the center in the panel moves the gizmo by the offset and the center by its opposite (FixtureXFormCenterOnly:
 no vertex moves): c is the object's offset in the gizmo's space, and the gizmo's origin is the point the panel shows
-as the center. The shared pair's contexts: A identity rotation, translation `[-16.4641, -7.19615, -10]`; B turned 30
-degrees about Z (rows `[0.866025, -0.5, 0]`, `[0.5, 0.866025, 0]`), translation `[13.5359, 2.80385, -5]`; one box
-`[-26.4641, -17.1962, -10] .. [26.4641, 17.1962, 10]`; every other context is the identity, its box
-`[-10, -10, 0] .. [10, 10, 20]`.
+as the center. A rotation controller set to eulerangles e (FixtureXFormDirect) holds the inverse of the panel's turn
+by e (FixtureXFormCenter): the rows of each are given. The shared pair's contexts: A identity rotation, translation
+`[-16.4641, -7.19615, -10]`; B turned 30 degrees about Z (rows `[0.866025, -0.5, 0]`, `[0.5, 0.866025, 0]`),
+translation `[13.5359, 2.80385, -5]`; one box `[-26.4641, -17.1962, -10] .. [26.4641, 17.1962, 10]`; every other
+context is the identity, its box `[-10, -10, 0] .. [10, 10, 20]`.
 
 What 3ds Max 2020 makes: with C the context matrix (`0x2510`) and T(c) the translation by c, a vertex p goes to
 p * C * T(c) * G * inverse(C) (row vectors). A proof in plain Python on `maxdrop/reader` (not kept) applied it to the

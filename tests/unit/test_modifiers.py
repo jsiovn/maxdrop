@@ -29,7 +29,7 @@ COUNTS_IN_SHOWN_NAME = {(0x8AB36CC5, 0x82D7FE74), (0x98F37A63, 0x3FFE9BCA)}
 SHOWN_COUNTS = re.compile(r" \d+x\d+x\d+$")
 # stack_xform: the context of the XForm Reset XForm makes holds no 0x2510 (3ds Max's context: the identity); the
 # reader keeps no context and names it in the stack's issues
-NO_CONTEXT_TM = {"FixtureXFormReset": ["modifier context 0: no matrix (0x2510)"]}
+CONTEXT_ISSUES = {"FixtureXFormReset": ["modifier context 0: no matrix (0x2510)"]}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -87,7 +87,7 @@ class TestFixtures(unittest.TestCase):
                 for n in oracle["nodes"]:
                     st, plain = stacks[n["name"]]
                     label = n["name"]
-                    self.assertEqual([why for _i, why in st.issues], NO_CONTEXT_TM.get(label, []), label)
+                    self.assertEqual([why for _i, why in st.issues], CONTEXT_ISSUES.get(label, []), label)
                     self.assertEqual(st.base, plain.base if plain is not None else None, label)
                     want = list(reversed(n["modifiers"]))
                     self.assertEqual([m.class_id for m in st.modifiers], [_cid(m["class_id"]) for m in want], label)
@@ -103,7 +103,7 @@ class TestFixtures(unittest.TestCase):
                                      [(m["enabled"], m["enabled_in_views"], m["enabled_in_renders"]) for m in want],
                                      label)
                     for m, w in zip(st.modifiers, want):
-                        if label in NO_CONTEXT_TM:
+                        if label in CONTEXT_ISSUES:
                             self.assertIsNone(m.context, label)
                             continue
                         self.assertIsNotNone(m.context, label)
