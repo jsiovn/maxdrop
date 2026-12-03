@@ -8,6 +8,7 @@
     c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind)
     c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated
     part = key_part(modifier)           # what decides its result, for the mesh key (found.key's when it gives one)
+    evaluate = shape_entry(modifier)    # on a shape: evaluate(scene, modifier, shape) -> (reader Shape, notes)
 
 The registry is keyed by (superclass, ClassID), never by a class name: an entry's evaluate(scene, modifier,
 carrier) returns (a new Carrier, notes: short lines about the result, each named once per modifier) or raises
@@ -21,12 +22,16 @@ alone; an evaluator that keeps the vertices and faces keeps it. groups_native sa
 3ds Max's own numbers (False once a rule such as Smooth assigned bits of its own that only give the right hard
 edges). kind is the base: EDITABLE_POLY, EDITABLE_MESH, PRIMITIVE, EXTRUSION, or None for a class read beside
 them that no rule knows.
+
+A shape's modifiers have a registry of their own (SHAPES, by (superclass, ClassID) as well): their evaluate(scene,
+modifier, shape) takes and returns a reader Shape (convert/scene/stack.py runs them below an Extrude); a class in it
+is never in REGISTRY, so a mesh run ends at it. Their key part is key_part's default.
 No bpy; numpy is imported by the rules when a mesh is evaluated.
 """
 import collections
 
 from ...reader import classids
-from . import edit_mesh, smooth
+from . import edit_mesh, edit_spline, smooth
 from .base import (  # noqa: F401  (the package's names)
     Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, of_base, order_of, POLYGONS, PRIMITIVE, Refused, TRIANGLES,
 )
@@ -41,6 +46,11 @@ class Entry(collections.namedtuple("Entry", "evaluate moves key", defaults=(Fals
 def entry(modifier):
     """The Entry of reader Modifier modifier's class, None when it has none."""
     return REGISTRY.get((modifier.superclass, modifier.class_id))
+
+
+def shape_entry(modifier):
+    """The evaluate(scene, modifier, shape) of reader Modifier modifier's class on a shape, None when it has none."""
+    return SHAPES.get((modifier.superclass, modifier.class_id))
 
 
 def key_part(modifier):
@@ -58,4 +68,8 @@ def key_part(modifier):
 REGISTRY = {
     (classids.SC_OSMODIFIER, classids.SMOOTH): Entry(smooth.evaluate),
     (classids.SC_OSMODIFIER, classids.EDIT_MESH): Entry(edit_mesh.evaluate, moves=True),
+}
+
+SHAPES = {
+    (classids.SC_OSMODIFIER, classids.EDIT_SPLINE): edit_spline.evaluate,
 }

@@ -5,7 +5,8 @@
 """What the tests of maxdrop/convert/stackeval/ share: numpy when present, the package loaded without Blender, the
 stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
 groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
-its sidecar, synthetic Edit Mesh data (0x2512 chunks)."""
+its sidecar, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and synthetic Edit Spline
+data."""
 import importlib
 import importlib.util
 import json
@@ -34,6 +35,9 @@ conv = importlib.import_module(_PKG + ".convert.scene")
 stackeval = importlib.import_module(_PKG + ".convert.stackeval")
 smooth = importlib.import_module(_PKG + ".convert.stackeval.smooth")
 edit_mesh = importlib.import_module(_PKG + ".convert.stackeval.edit_mesh")
+edit_spline = importlib.import_module(_PKG + ".convert.stackeval.edit_spline")
+shapes = importlib.import_module(_PKG + ".reader.shapes")
+extrude = importlib.import_module(_PKG + ".convert.extrude")
 chunks = importlib.import_module(_PKG + ".reader.chunks")
 geometry = importlib.import_module(_PKG + ".reader.geometry")
 cfb = importlib.import_module(_PKG + ".reader.cfb")
@@ -164,3 +168,51 @@ def edit_mesh_modifier(data, tm=IDENTITY, index=11):
     """A reader Modifier of class Edit Mesh whose context holds data (a 0x2512 Chunk, or None)."""
     return reader_modifiers.Modifier(index, classids.EDIT_MESH, classids.SC_OSMODIFIER, "Edit Mesh", True, True, True,
                                      reader_modifiers.Context(tm, None, data), {}, {}, {}, None, 100, False, 0)
+
+
+def edits_spline_nodes():
+    """[(node name, the Edit Spline's reader Modifier, the base's reader Shape, the reader Modifiers that render
+    above it, bottom first)] of stack_edits, in walk order (detached: usable once the file is closed)."""
+    out = []
+    with cfb.CompoundFile(EDITS) as cf:
+        sc = reader_scene.Scene.from_file(cf)
+        stacks = reader_modifiers.Modifiers(sc)
+        for i in sc.walk():
+            node = sc.node(i)
+            st = stacks.stack(node)
+            if st.modifiers and st.modifiers[0].class_id == classids.EDIT_SPLINE:
+                out.append((node.name, st.modifiers[0], shapes.read_shape(sc, st.base),
+                            tuple(m for m in st.modifiers[1:] if m.renders)))
+    return out
+
+
+def spline_record(spline, vertex, offset=(0.0, 0.0, 0.0), last=0):
+    return struct.pack("<ii3fI", spline, vertex, *offset, last)
+
+
+def stored_spline(knots, closed=True):
+    """An Editable Spline's 0x1010 spline chunk of reader Knots."""
+    raw = b"".join(struct.pack("<iif9fI", k.kind, k.segment, 0.0, *k.point, *k.in_vec, *k.out_vec, k.material << 16)
+                   for k in knots)
+    return node(0x1010, leaf(0x2900, u32(len(knots))), leaf(0x290A, raw), leaf(0x290D, u32(int(closed))))
+
+
+def edit_spline_data(records=None, state=4, inputs=1, lists=None, stored=None):
+    """An Edit Spline's per-node data (a 0x2512 Chunk): state (None: no 0x1020), the input spline count and the record
+    lists (lists, each a list of spline_record bytes; records: one list; neither: no 0x1030), stored (a list of
+    stored_spline chunks; None: no 0x1040)."""
+    parts = [] if state is None else [leaf(0x1020, u32(state))]
+    if lists is None and records is not None:
+        lists = [records]
+    if lists is not None:
+        parts.append(node(0x1030, leaf(0x1000, u32(inputs)),
+                          *(node(0x1010, leaf(0x1010, u32(len(rs)) + b"".join(rs))) for rs in lists)))
+    if stored is not None:
+        parts.append(node(0x1040, *stored))
+    return chunks.index(node(0x2512, node(0x1000, *parts)))[0]
+
+
+def edit_spline_modifier(data, tm=IDENTITY, index=13):
+    """A reader Modifier of class Edit Spline whose context holds data (a 0x2512 Chunk, or None)."""
+    return reader_modifiers.Modifier(index, classids.EDIT_SPLINE, classids.SC_OSMODIFIER, "Edit Spline", True, True,
+                                     True, reader_modifiers.Context(tm, None, data), {}, {}, {}, None, 100, False, 0)

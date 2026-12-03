@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""What the evaluators and the stack share: the orders, the base kinds, the carrier and the refusal
-(the package's docstring says what each means). No bpy."""
+"""What the evaluators and the stack share: the orders, the base kinds, the carrier, the refusal (the package's
+docstring says what each means) and the identity test of a context matrix. No bpy."""
 import collections
 
 TRIANGLES, POLYGONS = "triangles", "polygons"
@@ -17,6 +17,11 @@ class Refused(Exception):
 class Carrier(collections.namedtuple("Carrier", "data order groups_native kind")):
     """A reader MeshData (data) and what is known of it (the package docstring)."""
     __slots__ = ()
+
+
+def is_identity(tm):
+    """Whether a context matrix (reader.modifiers Context.tm, 4 x 4) is exactly the identity."""
+    return all(tm[r][c] == (1.0 if r == c else 0.0) for r in range(4) for c in range(4))
 
 
 def order_of(kind, data):

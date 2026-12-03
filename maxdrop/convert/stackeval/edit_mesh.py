@@ -22,7 +22,7 @@ a material ID past 0xFFFF, a smoothing change over groups that are not 3ds Max's
 imported when a mesh is evaluated.
 """
 from ...reader import edits, geometry
-from .base import Refused, TRIANGLES
+from .base import is_identity, Refused, TRIANGLES
 
 _MOVES, _ATTRIBUTES, _SMOOTHING, _DELETED = 0x0140, 0x0220, 0x0230, 0x0270
 _SKIPPED = frozenset((0x0300, 0x0320, 0x0324, 0x0328, 0x0400, 0x0410, 0x0420))
@@ -79,10 +79,6 @@ def _indices(numpy, items, count, what):
     return idx
 
 
-def _identity(tm):
-    return all(tm[r][c] == (1.0 if r == c else 0.0) for r in range(4) for c in range(4))
-
-
 def evaluate(_scene, modifier, carrier):
     """(the Carrier with the edit replayed, no notes); Refused when it is not applied."""
     changes, em = read(modifier)
@@ -92,7 +88,7 @@ def evaluate(_scene, modifier, carrier):
     data = carrier.data
     if carrier.order != TRIANGLES:
         raise Refused("the mesh below is not 3ds Max's own triangles")
-    if not _identity(modifier.context.tm):
+    if not is_identity(modifier.context.tm):
         raise Refused("its context matrix is not the identity")
     nv, nf = len(data.positions), len(data.loop_starts)
     if (em.vertex_count, em.face_count) != (nv, nf):
