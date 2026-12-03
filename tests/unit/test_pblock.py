@@ -31,6 +31,7 @@ Reference, Animated, Asset = pblock.Reference, pblock.Animated, pblock.Asset
 
 FLOAT, INT, RGBA, POINT3, BOOL, ANGLE, STRING, FILENAME, MTL, TEXMAP, BITMAP, POINT4, FRGBA, POINT2, MATRIX3 = (
     0, 1, 2, 3, 4, 5, 8, 9, 14, 15, 16, 22, 23, 30, 20)
+UNSIZED = 31  # the SDK's bitarray: no file has shown its layout
 TAB = 0x800
 ANIM, TRANSIENT, NO_REF, OWNERS = 0x1, 0x2, 0x100, 0x200
 
@@ -147,6 +148,24 @@ class Values(unittest.TestCase):
         self.assertEqual(pb.value(4), [])
         self.assertTrue(pb.param(1).table)
 
+    def test_matrix3(self):
+        """12 x f32, rows 1 to 4 (row 4 the translation), then a u32 of Matrix3 flags: rows of four floats, the
+        fourth column (0, 0, 0, 1) as a modifier context's matrix; the flags are not kept."""
+        pb = parse(block(scalar(13, MATRIX3, 0, 0x40, f32(*range(1, 13)) + i32(6)),
+                         table(14, MATRIX3, 0, (0x40, f32(*range(12)) + i32(0)), (0x40, f32(*[1, 0, 0] * 4) + i32(7))),
+                         scalar(15, INT, 0, 0x40, i32(5))))
+        self.assertEqual(pb.get(13), ((1.0, 2.0, 3.0, 0.0), (4.0, 5.0, 6.0, 0.0), (7.0, 8.0, 9.0, 0.0),
+                                      (10.0, 11.0, 12.0, 1.0)))
+        self.assertEqual(pb.value(14), [((0.0, 1.0, 2.0, 0.0), (3.0, 4.0, 5.0, 0.0), (6.0, 7.0, 8.0, 0.0),
+                                         (9.0, 10.0, 11.0, 1.0)), ((1.0, 0.0, 0.0, 0.0),) * 3 + ((1.0, 0.0, 0.0, 1.0),)])
+        self.assertEqual((pb.get(15), pb.issues), (5, ()))
+
+    def test_matrix3_cut_short(self):
+        pb = parse(block(scalar(13, MATRIX3, 0, 0x40, f32(*range(12))), scalar(14, INT, 0, 0x40, i32(5))))
+        self.assertIsNone(pb.get(13))
+        self.assertIn("do not fit", pb.param(13).error)
+        self.assertEqual(pb.get(14), 5)
+
     def test_transient_flag_is_reported(self):
         pb = parse(block(scalar(56, BOOL, TRANSIENT, 0x40, i32(0))))
         self.assertTrue(pb.param(56).transient)
@@ -214,7 +233,7 @@ class Damaged(unittest.TestCase):
 
     def test_bad_entry_poisons_only_itself(self):
         pb = parse(block(scalar(1, FLOAT, 0, 0x40, f32(1)), scalar(2, FLOAT, 0, 0x40, b"\x00\x00"),
-                         scalar(3, MATRIX3, 0, 0x40, f32(*range(12))), leaf(0x100E, b"\x05\x00"),
+                         scalar(3, UNSIZED, 0, 0x40, f32(*range(12))), leaf(0x100E, b"\x05\x00"),
                          scalar(4, INT, 0, 0x40, i32(9))))
         self.assertEqual((pb.get(1), pb.get(4)), (1.0, 9))
         self.assertIsNone(pb.get(2))

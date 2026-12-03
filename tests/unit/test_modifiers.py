@@ -21,10 +21,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
-# the issues a stack is read with: stack_edits' Edit Poly keeps a matrix3 parameter the block reader does not
-# size yet (maxdrop-8gz.3)
-STACK_ISSUES = dict.fromkeys(("FixtureEPolyPlain", "FixtureEPolyVerts", "FixtureEPolyExtrude", "FixtureEPolyTurbo"),
-                             ["block at slot 0: parameter 13: type 20: element size unknown"])
+STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -82,7 +79,7 @@ class TestFixtures(unittest.TestCase):
                 for n in oracle["nodes"]:
                     st, plain = stacks[n["name"]]
                     label = n["name"]
-                    self.assertEqual([r for _i, r in st.issues], STACK_ISSUES.get(label, []), label)
+                    self.assertEqual(st.issues, (), label)
                     self.assertEqual(st.base, plain.base if plain is not None else None, label)
                     want = list(reversed(n["modifiers"]))
                     self.assertEqual([m.class_id for m in st.modifiers], [_cid(m["class_id"]) for m in want], label)
@@ -146,6 +143,14 @@ class TestFixtures(unittest.TestCase):
         self.assertEqual(ref.derived[1], nested.derived[0])
         self.assertEqual(ref.modifiers[0].derived, nested.derived[0])  # the derived object holding each one
         self.assertEqual(ref.modifiers[1].derived, ref.derived[0])
+
+    @unittest.skipUnless(os.path.exists(STACK_EDITS), "no stack_edits")
+    def test_edit_poly_block(self):
+        """Edit Poly's block keeps parameter 13 as a matrix3 (type 20): the identity on FixtureEPolyPlain."""
+        (edit_poly,) = _stacks(STACK_EDITS)["FixtureEPolyPlain"][0].modifiers
+        (block,) = edit_poly.blocks.values()
+        self.assertEqual((block.param(13).base_type, block.issues), (20, ()))
+        self.assertEqual(block.get(13), IDENTITY_4)
 
     def test_stack_wsm(self):
         """A Map Scaler binding: node slot 1 is a 0x2033 derived object over the 0x2032 one (FixtureWSM) or over
