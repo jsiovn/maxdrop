@@ -99,14 +99,16 @@
 		format "}" to:ss
 		ss as string
 	)
-	-- the Edit Poly's own mesh (object space: called outside the Modify panel), zero-based: vertices, polygons, their material IDs (one-based, as the
-	-- panel shows them) and smoothing groups, the hidden polygons and vertices (the flag MN_HIDDEN)
+	-- the Edit Poly's own mesh (object space: called outside the Modify panel), zero-based: vertices, polygons, their
+	-- material IDs (one-based, as the panel shows them) and smoothing groups, the hidden polygons and vertices (the
+	-- flag MN_HIDDEN)
 	fn polyJson o m =
 	(
 		local ss = stringStream ""
 		local nf = m.GetNumFaces node:o
 		format "{\"verts\":[" to:ss
-		for i = 1 to m.GetNumVertices node:o do (if i > 1 do format "," to:ss; format "%" (p3 (m.GetVertex i node:o)) to:ss)
+		for i = 1 to m.GetNumVertices node:o do
+			(if i > 1 do format "," to:ss; format "%" (p3 (m.GetVertex i node:o)) to:ss)
 		format "],\"faces\":[" to:ss
 		for f = 1 to nf do
 		(
@@ -168,9 +170,11 @@
 		(
 			local p = (m.GetVertex (m.GetEdgeVertex e 1 node:o) node:o) * back
 			local q = (m.GetVertex (m.GetEdgeVertex e 2 node:o) node:o) * back
-			if (distance p a < 1e-3 and distance q b < 1e-3) or (distance p b < 1e-3 and distance q a < 1e-3) do out[e] = true
+			if (distance p a < 1e-3 and distance q b < 1e-3) or (distance p b < 1e-3 and distance q a < 1e-3) do
+				out[e] = true
 		)
-		if out.numberSet != 1 do throw ("stack_epoly: " + o.name + " has no single edge " + a as string + " " + b as string)
+		if out.numberSet != 1 do
+			throw ("stack_epoly: " + o.name + " has no single edge " + a as string + " " + b as string)
 		out
 	)
 	fn clearSel o m =
