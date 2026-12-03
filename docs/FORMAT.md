@@ -439,8 +439,8 @@ show where each object keeps its level and its selection:
 |---|---|---|
 | Editable Poly | `0x08FE`'s `0x0130`: `u32` 0 object, 1 vertex, 3 face (polygon level) | bit `0x1` of the flags of a vertex (`0x0100`), of a face (the mask `0x01` field of `0x011A`) and of an edge (`0x010A`; no edge selected in the fixture) |
 | Editable Mesh | `0x08FE`'s `0x092A`: `u32` 1 object, 2 vertex, 4 face | `0x092C` vertices, `0x092D` faces (`0x092E` edges, none in the fixture): each a container of a `0x2700` BitArray, left out when nothing is selected |
-| Edit Mesh | the modifier's own `0x2800`: `u16` 0 object, 1 vertex, 3 face | per context, in `0x2512`'s `0x4000`: `0x0400` vertices, `0x0420` faces (`0x0410` edges), each a container of a `0x2700`, left out when empty |
-| Edit Poly | the modifier's own `0x0100`: `u32` 0 object, 1 vertex, 4 polygon | per context, in `0x2512`: `0x0200` vertices, `0x0220` faces (`0x0210` edges), each a container of a `0x2700` |
+| Edit Mesh | the modifier's own `0x2800`: `u16` 0 object, 1 vertex, 3 face | per context, in `0x2512`'s `0x4000`: `0x0400` vertices, `0x0420` faces (`0x0410` edges, none in the fixture), each a container of a `0x2700`, left out when empty |
+| Edit Poly | the modifier's own `0x0100`: `u32` 0 object, 1 vertex, 4 polygon | per context, in `0x2512`: `0x0200` vertices, `0x0220` faces (`0x0210` edges, none in the fixture), each a container of a `0x2700` |
 
 The level of an Edit Mesh or an Edit Poly is kept on the modifier object, so one for every node it is on (no
 shared one at a sub-object level in the fixture); the selections are per context. Beside the level the files hold the panel's state, not needed to evaluate: an Editable Poly's `0x08FE`
@@ -465,7 +465,7 @@ selection only" and to "everything", with the stored context:
 | FFD 2x2x2 | object | every vertex ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)) | the four ...Obj | 4.0 / 4.8e-7 |
 | Smooth, auto smooth at 30 degrees | face | the selected faces: they get groups by the auto smooth rule among themselves, the others keep theirs (group 20 on all 32 unselected triangles); 14 hard edges, those between two sides of the selection and around it | FixtureSel{Poly,Mesh}FaceSmoothSub | equal (groups kept, 14 = 14 hard edges) / 24 hard edges |
 | Smooth | object | every face | the two ...Obj | 14 hard edges / equal (24) |
-| UVW Map, planar, U tile 2, V tile 3 | face | the selected faces' corners; the others keep the stored channel (map vertices 54 to 57 on a poly, 27 to 31 on a mesh: the selected faces get map vertices of their own) | FixtureSel{Poly,Mesh,EMesh,EPoly}FaceUVWSub | U, V 5.6e-7 / 4.0 |
+| UVW Map, planar, U tile 2, V tile 3 | face | the selected faces' corners; the others keep the stored channel (map vertices 54 to 57 on a poly, 27 to 31 on a mesh: the selected faces get four map vertices of their own; on the poly a stored one only they used is dropped) | FixtureSel{Poly,Mesh,EMesh,EPoly}FaceUVWSub | U, V 5.6e-7 / 4.0 |
 | UVW Map | object | every face | the four ...Obj | 3.0 / 4.9e-7 |
 
 Go / no-go: the reader can tell from the file when a modifier acts on a selection only, exactly for the pairs above:
@@ -3808,7 +3808,7 @@ Not shown by any fixture yet, so not stated above:
   element levels, the other modifier classes); soft selection (its weights and where they are kept); an Edit Mesh
   or Edit Poly at object level above a base left in a sub-object level (does it pass the base's selection on); a
   modifier added at object level whose object is put in a sub-object level afterwards (its context stays the
-  object's box); the flags `0x4` on every face of stack_select's two Editable Poly Smooth bases (not decoded).
+  object's box); another modifier between the object that keeps the selection and the one under test; the flags `0x4` on every face of stack_select's two Editable Poly Smooth bases (not decoded).
 - The meaning of bit `0x800` and the other flag bits in `0x0960`.
 - Of a node's `0x0A28`: the display mask (its first `u32`) and the bits of the render mask other than `0x8000`,
   `0x400` and `0x200`.

@@ -9,7 +9,7 @@
 --   (10, 10, 20) and (0, 0, 20) selected (not coplanar; their box holds the unselected (10, 10, 10), (0, 10, 20),
 --   (10, 0, 20)), under an FFD 2x2x2 whose points 7, 6 and 1 are moved [2, 0, 5], [0, -2, 3], [-1, 1, 2].
 -- FixtureSelMeshVertFFD{Sub,Obj}: the same on an Editable Mesh.
--- FixtureSelPolyFaceSmooth{Sub,Obj}: an Editable Poly, every face in smoothing group 20 (one auto smooth does not
+-- FixtureSelPolyFaceSmooth{Sub,Obj}: an Editable Poly, every face in smoothing group 20 (a group auto smooth does not
 --   hand out here), in polygon level with the top's 4 polygons and the +x side's 4 selected, under a Smooth (auto
 --   smooth at 30 degrees).
 -- FixtureSelMeshFaceSmooth{Sub,Obj}: the same on an Editable Mesh in face level (the same faces' triangles).
@@ -215,7 +215,9 @@
 	local mat = StandardMaterial name:"FixtureGrey" diffuse:(color 128 128 128)
 	for o in objects do o.material = mat
 
-	-- an Editable Poly's and an Edit Poly's level read back (the two classes that answer it)
+	-- an Editable Poly's and an Edit Poly's level read back (the two classes that answer it, in their own numbering:
+	-- 4 is #face); an Editable Mesh and an Edit Mesh have no such getter: their levels are checked in the saved file
+	-- (docs/FORMAT.md, "A sub-object selection below")
 	for k in cases do
 	(
 		local want = #(#object, #vertex, #edge, #border, #face)[k[5] + 1]
