@@ -415,9 +415,9 @@ class Fixtures(unittest.TestCase):
                         if not node.converted:
                             self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                              (o["eval_verts"], o["eval_faces"]), "%s %s" % (name, node.name))
-                    elif "Edit Mesh" in node.applied and not node.modifiers:  # triangles, evaluated as 3ds Max does
-                        self.assertEqual((len(md.positions), len(md.loop_starts)), (o["eval_verts"], o["eval_faces"]),
-                                         "%s %s" % (name, node.name))
+                    elif "Edit Mesh" in node.applied and not node.modifiers:  # 3ds Max's counts are of triangles
+                        self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
+                                         (o["eval_verts"], o["eval_faces"]), "%s %s" % (name, node.name))
                     else:
                         self.assertEqual((len(md.positions), len(md.loop_starts)), (o["base_verts"], o["base_faces"]),
                                          "%s %s" % (name, node.name))
