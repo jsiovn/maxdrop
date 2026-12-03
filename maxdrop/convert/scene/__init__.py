@@ -132,7 +132,8 @@ are evaluated into their map channel (convert.uvwmap) in stack order; each appli
 context matrix) to the mesh key and its name to node.applied. A UVW Map of a type evaluated nowhere here
 (shrink-wrap, face, XYZ to UVW), one writing the vertex color channel (no UV layer) or whose parameters cannot be
 read keeps the stored channel and stays in node.modifiers (an issue), and the run goes on; one above the run is not
-evaluated (an issue).
+evaluated (an issue), and neither is one above a shape that stays a curve (no Extrude right above its Edit Splines:
+3ds Max fills the shape into a mesh; an issue, unless an Extrude above another modifier names it).
 
 Blender modifiers: right above what is evaluated here (the run; a UVW Map left unapplied changes no geometry), the
 run of TurboSmooth, MeshSmooth, Shell and Symmetry that render becomes node.converted (convert.modifiers

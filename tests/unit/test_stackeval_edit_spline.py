@@ -297,5 +297,43 @@ class ShapeStage(unittest.TestCase):
                          1.0)
 
 
+class CurveUnderUVWMap(unittest.TestCase):
+    """_evaluated on a shape with no Extrude right above its shape stage: a UVW Map above it is one issue line (3ds
+    Max fills the shape into a mesh, MaxDrop draws the curve); an Extrude above another modifier keeps its own line."""
+
+    LINE = "uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"
+    NAMES = {21: "UVW Map", 22: "Extrude", 23: "Bend"}
+
+    def modifier(self, index, class_id, renders=True):
+        return reader_modifiers.Modifier(index, class_id, classids.SC_OSMODIFIER, self.NAMES.get(index, ""), True,
+                                         True, renders, None, {}, {}, {}, None, 100, False, 0)
+
+    def evaluated(self, *mods):
+        scene = types.SimpleNamespace(entry=lambda i: types.SimpleNamespace(name=self.NAMES.get(i, "Edit Spline")))
+        stacks = types.SimpleNamespace(object_stack=lambda _obj: types.SimpleNamespace(modifiers=mods))
+        issues = []
+        got = conv._evaluated(scene, stacks, types.SimpleNamespace(object=7), issues, 3, True)
+        return got, issues
+
+    def test_a_uvw_map_above_a_curve_is_named(self):
+        uvw, bend = self.modifier(21, classids.UVW_MAP), self.modifier(23, classids.ClassId(0x42, 0))
+        espl = edit_spline_modifier(None)
+        for mods, stage in (((uvw,), ()), ((espl, uvw), (espl,)), ((bend, uvw), ()), ((espl, bend, uvw), (espl,))):
+            got, issues = self.evaluated(*mods)
+            self.assertEqual(got, (stage, None, (), ()), mods)
+            self.assertEqual(issues, [(3, self.LINE)], mods)
+
+    def test_no_line_without_a_uvw_map_or_with_an_extrude(self):
+        uvw, ext = self.modifier(21, classids.UVW_MAP), self.modifier(22, classids.EXTRUDE)
+        espl = edit_spline_modifier(None)
+        for mods in ((espl,), (self.modifier(23, classids.ClassId(0x42, 0)),), (self.modifier(21, classids.UVW_MAP,
+                                                                                               False),)):
+            self.assertEqual(self.evaluated(*mods)[1], [], mods)
+        self.assertEqual(self.evaluated(uvw, ext)[1],
+                         [(3, "extrude: an Extrude above UVW Map is not evaluated: the shape is a curve")])
+        got, issues = self.evaluated(espl, ext, uvw)
+        self.assertEqual((got, issues), (((espl,), ext, (uvw,), ()), []))
+
+
 if __name__ == "__main__":
     unittest.main()

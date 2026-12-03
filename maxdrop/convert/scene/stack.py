@@ -19,7 +19,8 @@ def _evaluated(scene, stacks, node, issues, i, shape):
     run is the bottom run of UVW Maps and modifiers with an evaluator (convert.stackeval), in stack order, rest the
     modifiers above it (the first that is neither ends the run). On a shape, stage is the bottom run of modifiers
     with a shape evaluator (stackeval.shape_entry: Edit Spline; () elsewhere) and the run starts above the Extrude
-    right above it (None without one: no run, no rest; an Extrude above another modifier is an issue)."""
+    right above it (None without one: no run, no rest; an Extrude above another modifier is an issue, else a UVW Map
+    above the stage is one)."""
     try:
         st = stacks.object_stack(node.object)
     except ChunkError as exc:
@@ -35,6 +36,8 @@ def _evaluated(scene, stacks, node, issues, i, shape):
         if not (n < len(active) and extrude.is_extrude(active[n])):
             if any(extrude.is_extrude(m) for m in active[n:]):
                 _not_extruded(scene, issues, i, active[n])
+            elif any(uvwmap.is_uvwmap(m) for m in active[n:]):  # 3ds Max fills the shape into a mesh
+                issues.append((i, "uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"))
             return stage, None, (), ()
         ext, start = active[n], n + 1
     run = []
