@@ -31,14 +31,12 @@ _ID_SHIFT = 5
 _MAX_ID = 0xFFFF
 _KINDS = {edits.Moves: _MOVES, edits.AttributeChanges: _ATTRIBUTES, edits.SmoothingChanges: _SMOOTHING,
           edits.DeletedFaces: _DELETED}
+_IDS = {**_KINDS, edits.Clones: 0x0130, edits.MadeFaces: 0x0208, edits.MapVertices: 0x0334, edits.MapFaces: 0x0338}
 
 
 def _record_id(r):
     """The chunk id of a reader.edits record."""
-    if isinstance(r, (edits.Constant, edits.Selection, edits.Unknown)):
-        return r.id
-    return _KINDS.get(type(r), {edits.Clones: 0x0130, edits.MadeFaces: 0x0208, edits.MapVertices: 0x0334,
-                                edits.MapFaces: 0x0338}.get(type(r)))
+    return r.id if isinstance(r, (edits.Constant, edits.Selection, edits.Unknown)) else _IDS[type(r)]
 
 
 def read(modifier):

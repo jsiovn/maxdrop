@@ -122,7 +122,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "stack_deform": {"FixtureSmoothIndirectUVW": 50, "FixtureSmoothIndirectTurbo": 50,
                                 "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0, None: 48},
                # boxes of 2 x 2 x 2 segments, a group per side (its Edit Polys are not applied); its Edit Meshes are:
-               # FixtureEMeshDelete's open face leaves two edges of one side
+               # FixtureEMeshDelete's hole opens two box edges (open: not sharp)
                "stack_edits": {"FixtureEMeshDelete": 22, None: 24}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)

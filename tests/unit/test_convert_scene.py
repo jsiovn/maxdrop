@@ -268,7 +268,7 @@ SHARP_EDGES_DEFORM = {"FixtureSmoothAutoUVW": 48, "FixtureSmoothAutoTurbo": 48, 
                       "FixtureSmoothIndirectTurbo": 50, "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0}
 # stack_edits: boxes of 2 x 2 x 2 segments, a group per side: 12 x 2
 SHARP_EDGES_TWO_SEGMENT_BOX = 24
-# stack_edits' Edit Mesh nodes where the edit changes them: FixtureEMeshDelete's open face leaves two edges of one side
+# stack_edits' Edit Mesh nodes where the edit changes them: FixtureEMeshDelete's hole opens two box edges (open: not sharp)
 SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22}
 # shapes under an Extrude that sits above a modifier not evaluated yet: curves (stack_edits' Edit Spline)
 CURVES_UNDER_EXTRUDE = {"FixtureESplExtrude"}
