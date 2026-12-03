@@ -152,8 +152,8 @@ class Fixtures(unittest.TestCase):
     def test_the_fixtures_with_a_uvw_map(self):
         self.assertEqual(sorted(os.path.basename(p) for p, _o, _d in self.cases),
                          ["modifier_pivot.max", "stack_basic.max", "stack_contexts.max", "stack_deform.max",
-                          "stack_edits.max", "stack_select.max", "stack_wsm.max", "uvwmap.max", "uvwmap_oblique.max",
-                          "uvwmap_pole.max"])
+                          "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_select.max", "stack_wsm.max",
+                          "uvwmap.max", "uvwmap_oblique.max", "uvwmap_pole.max"])
 
     def triangles(self, selection_only=False):
         """(path, node name, kind, (u tile, v tile), label, tri, ours, face_u) per triangle of 3ds Max's evaluated

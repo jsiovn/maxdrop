@@ -22,6 +22,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
 STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
+# FFD(box) and FFD(cyl) keep an empty name, and 3ds Max shows the class name with the point counts appended
+# (FFD(box) 4x4x4, stack_ffd): MaxDrop names them by the class directory
+COUNTS_IN_SHOWN_NAME = {(0x8AB36CC5, 0x82D7FE74), (0x98F37A63, 0x3FFE9BCA)}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -89,7 +92,8 @@ class TestFixtures(unittest.TestCase):
                     # a binding keeps an empty name: the class directory's (MapScaler), not the one 3ds Max shows
                     # (Map Scaler Binding)
                     self.assertEqual([m.name for m in st.modifiers if not m.world_space],
-                                     [w["name"] for w in want if w["context_tm"] is not None], label)
+                                     [w["name"].rsplit(" ", 1)[0] if _cid(w["class_id"]) in COUNTS_IN_SHOWN_NAME
+                                      else w["name"] for w in want if w["context_tm"] is not None], label)
                     self.assertEqual([(m.enabled, m.enabled_in_views, m.enabled_in_renders) for m in st.modifiers],
                                      [(m["enabled"], m["enabled_in_views"], m["enabled_in_renders"]) for m in want],
                                      label)
