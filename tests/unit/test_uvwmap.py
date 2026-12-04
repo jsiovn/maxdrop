@@ -72,10 +72,12 @@ PARAMS = {
     "FixtureUVWAboveBend": [("cylindrical", (1, 1, 1), (0, 0, 0), 0, (20, 34.835, 11.696), 2, 1, 0)],
 }
 NOT_EVALUATED = ("FixtureUVWShrink", "FixtureUVWOff", "FixtureUVWAboveBend")
-# stack_select: a UVW Map right above an Editable Poly or Mesh left in face level with one polygon selected. 3ds Max
-# maps that polygon alone (the others keep the stored channel); MaxDrop maps every face (docs/FORMAT.md, "A
-# sub-object selection below"): compared on their own (test_a_uvw_map_over_a_face_selection_maps_every_face)
-SELECTION_ONLY = ("FixtureSelPolyFaceUVWSub", "FixtureSelMeshFaceUVWSub")
+# stack_select: a UVW Map right above an Editable Poly or Mesh, or an Edit Mesh or Edit Poly, left in face level with
+# one polygon selected. 3ds Max maps that polygon alone (the others keep the stored channel); MaxDrop maps every face
+# (docs/FORMAT.md, "A sub-object selection below"; maxdrop-8gz.6.3): compared on their own
+# (test_a_uvw_map_over_a_face_selection_maps_every_face)
+SELECTION_ONLY = ("FixtureSelPolyFaceUVWSub", "FixtureSelMeshFaceUVWSub", "FixtureSelEMeshFaceUVWSub",
+                  "FixtureSelEPolyFaceUVWSub")
 
 
 def _fixtures():
@@ -193,7 +195,8 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        self.assertEqual(compared, 3300)  # the triangles of the 38 nodes whose stack is evaluated
+        # the triangles of the 42 nodes whose stack is evaluated (stack_select's four object-level twins: 4 x 48)
+        self.assertEqual(compared, 3300 + 4 * 48)
 
     def test_a_uvw_map_over_a_face_selection_maps_every_face(self):
         """stack_select: 3ds Max maps the selected polygon (the top's +x +y quarter) alone; MaxDrop, which reads no
@@ -206,7 +209,7 @@ class Fixtures(unittest.TestCase):
             else:
                 other += 1
         self.assertEqual(sorted(same), [(n, True) for n in sorted(SELECTION_ONLY) for _k in range(2)])
-        self.assertEqual(other, 2 * 46)
+        self.assertEqual(other, len(SELECTION_ONLY) * 46)
 
     def test_the_corners_on_the_axis_equal_the_oracle(self):
         """uvwmap_pole: every corner, the poles included, under turned gizmos (the axis vertices a float residue off

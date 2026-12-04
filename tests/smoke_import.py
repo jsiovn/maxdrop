@@ -83,9 +83,31 @@ FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
 # fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
 NOT_EVALUATED = {"FixtureUVWShrink"}
+EDIT_SPLINE = ("0x00000060", "0x00000000")
+EDIT_MESH = ("0x00000050", "0x00000000")
+EDIT_POLY = ("0x79aa6e1d", "0x71a075b7")
+FFD_2 = ("0x21325596", "0x2cd10bd0")
 # node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
-REFUSED = {"FixtureEMeshCreate": ("0x00000050", "0x00000000"),  # stack_edits: a clone and a made face
-           "FixtureEPolyExtrude": ("0x79aa6e1d", "0x71a075b7")}  # stack_edits: an extrude
+REFUSED = {"FixtureEMeshCreate": EDIT_MESH,  # stack_edits: a clone and a made face
+           "FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
+# stack_contexts: every edit modifier, its context matrix not the identity
+REFUSED.update({"FixtureCtx%s%s" % (k, s): cid for k, cid in (("ESpl", EDIT_SPLINE), ("EMesh", EDIT_MESH),
+                                                              ("EPoly", EDIT_POLY)) for s in ("A", "B", "UVWA", "UVWB")})
+# stack_bases: an Edit Mesh on an Editable Poly or a Box (not 3ds Max's own triangles; its extrusions are refused
+# above an Extrude), an Edit Poly on an Editable Mesh, a Box or an Editable Poly with a dead vertex
+REFUSED.update({"FixtureBaseEMesh%s%s" % (b, k): EDIT_MESH for b in ("Poly", "Box") for k in ("Verts", "Delete", "MatID")})
+REFUSED.update({"FixtureBaseEPoly%s" % b: EDIT_POLY for b in ("Mesh", "Box", "Dead")})
+# stack_emesh: every Edit Mesh, at a record MaxDrop does not evaluate
+REFUSED.update({"FixtureEM%s" % k: EDIT_MESH for k in ("VertDelete", "VertDeleteMove", "Weld", "Collapse", "Flip",
+                                                        "Edges", "FaceHide", "VertHide", "Weight", "Detach", "Extrude",
+                                                        "Chamfer", "Break", "Tess", "CloneUV", "MixedA", "MixedB",
+                                                        "Stacked", "MadeEdits")})
+# stack_epoly: an Edit Poly with an operation MaxDrop does not evaluate, or two transforms
+REFUSED.update({"FixtureEP%s" % k: EDIT_POLY for k in ("TwoMoves", "EmptyExtrude", "EmptyMat", "MatID", "Smooth",
+                                                        "ClearSmooth", "Flip", "Delete", "DeleteMove", "DeleteKeep",
+                                                        "MatMove")})
+# stack_ffd_b: FFD 2x2x2 deforming all vertices (FixtureFFDNoBox's is a copy of FixtureFFD2All's), and over a plane
+REFUSED.update({"FixtureFFD2All": FFD_2, "FixtureFFDNoBox": FFD_2, "FixtureFFDFlat": FFD_2})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -98,14 +120,19 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_deform.max": 2,
                   # stack_edits: FixtureEMeshCreate's Edit Mesh and FixtureEPolyExtrude's Edit Poly refused
                   "stack_edits.max": 2,
-                  "stack_contexts.max": 4,  # stack_contexts: the UVW Maps above its shared Edit Mesh and Edit Poly
-                  "stack_bases.max": 0,  # stack_bases: its Smooth, Edit Mesh and Edit Poly give no line yet
-                  "stack_select.max": 4,  # stack_select: the UVW Maps above its Edit Mesh and Edit Poly
-                  "stack_emesh.max": 0,  # stack_emesh: its Edit Mesh gives no line yet
+                  # stack_contexts: its Edit Splines, Edit Meshes and Edit Polys refused (their context matrices),
+                  # the UVW Maps above them
+                  "stack_contexts.max": 18,
+                  # stack_bases: FixtureBaseSmoothMeshIndirect's prevent indirect approximated, nine Edit Meshes and
+                  # three Edit Polys refused on bases other than their own
+                  "stack_bases.max": 13,
+                  "stack_select.max": 0,  # stack_select: its modifiers applied (the selections are not read)
+                  "stack_emesh.max": 19,  # stack_emesh: every Edit Mesh refused
                   "stack_ffd.max": 10,  # stack_ffd: what sits above its FFDs
-                  "stack_ffd_b.max": 5,  # stack_ffd_b: the UVW Maps above its FFDs
+                  # stack_ffd_b: three FFD 2x2x2 refused, the UVW Maps above its FFDs
+                  "stack_ffd_b.max": 8,
                   "stack_xform.max": 2,  # stack_xform: what sits above its XForms
-                  "stack_epoly.max": 0,  # stack_epoly: its Edit Poly gives no line yet
+                  "stack_epoly.max": 11,  # stack_epoly: eleven Edit Polys refused
                   "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers
                   "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
@@ -121,7 +148,7 @@ def oracle_modifiers(path):
     """How many modifiers the report of path names as not applied (each class once per node whose stack holds it),
     from path's oracle (tests/fixtures/<name>.oracle.json); 0 without one. The rule is gather() in
     maxdrop/convert/report.py. A shape has the run of SHAPE_EVALUATED classes at the bottom of its stack applied
-    (curve or not) and an Extrude right above them (convert/extrude/), and so are the UVW Maps that render right
+    (curve or not; a modifier in REFUSED ends it) and an Extrude right above them (convert/extrude/), and so are the UVW Maps that render right
     above it, or right above a mesh
     (convert/uvwmap.py), and the run above them goes on through the EVALUATED classes (convert/stackeval/; a UVW
     Map in NOT_EVALUATED is left unapplied and the run goes on, a modifier in REFUSED or of REFUSED_ON_EXTRUSION
@@ -137,7 +164,7 @@ def oracle_modifiers(path):
         applied = []
         if n["shape"] is not None:
             k = 0
-            while k < len(mods) and tuple(mods[k]["class_id"]) in SHAPE_EVALUATED:
+            while k < len(mods) and tuple(mods[k]["class_id"]) in SHAPE_EVALUATED                     and REFUSED.get(n["name"]) != tuple(mods[k]["class_id"]):
                 k += 1
             applied = mods[:k]
             if not (k < len(mods) and tuple(mods[k]["class_id"]) == EXTRUDE):

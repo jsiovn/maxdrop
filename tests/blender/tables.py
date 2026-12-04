@@ -77,15 +77,15 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "procedurals": {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]},  # else UVMap
     "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
     "stack_edits": ["UVMap"],  # its Edit Meshes are applied (FixtureEMeshUVW's UVW Map above too), Edit Polys but one
-    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are not applied: the base meshes are built
+    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are refused: the base meshes are built
     # else UVMap; the extrusions: EXTRUDE_UV_LAYERS
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
-    "stack_select": ["UVMap"],  # boxes; its FFD, Smooth, Edit Mesh and Edit Poly are not applied
-    "stack_emesh": ["UVMap"],  # boxes; its Edit Mesh is not applied: the base meshes are built
-    "stack_ffd": ["UVMap"],  # boxes; its FFDs are not applied: the base meshes are built
-    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are not applied: the base meshes are built
+    "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
+    "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are refused: the base meshes are built
+    "stack_ffd": ["UVMap"],  # boxes; its FFDs are not evaluated: the base meshes are built
+    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are refused or not evaluated: the base meshes are built
     "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
-    "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are not applied: the base meshes are built
+    "stack_epoly": ["UVMap"],  # boxes; its Edit Polys move, hide or are refused: the mapping stays
     "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
     "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
 }
@@ -137,24 +137,25 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # are: FixtureEMeshDelete's hole opens two box edges (open: not sharp); FixtureEPolyTurbo's TurboSmooth
                # (Smooth Result) is converted above its Edit Poly and smooths every edge
                "stack_edits": {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0, None: 24},
-               # the same boxes under a shared Edit Mesh and Edit Poly (not applied)
+               # the same boxes under a shared Edit Mesh and Edit Poly (refused)
                "stack_contexts": 24,
-               # the folded grids (one group, the Smooth not applied), the cylinder's rims, the box with a dead
-               # vertex; else boxes of 2 x 2 x 2 segments (their Smooth, Edit Mesh and Edit Poly are not applied)
-               "stack_bases": {"FixtureBaseSmoothMesh": 0, "FixtureBaseSmoothMeshIndirect": 0,
-                               "FixtureBaseSmoothCyl": 12, "FixtureBaseEPolyDead": 18, None: 24},
-               # the Smooth boxes, every face in group 20 (the Smooth not applied); else boxes of 2 x 2 x 2 segments
-               "stack_select": {"FixtureSelPolyFaceSmoothSub": 0, "FixtureSelPolyFaceSmoothObj": 0,
-                                "FixtureSelMeshFaceSmoothSub": 0, "FixtureSelMeshFaceSmoothObj": 0, None: 24},
-               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Mesh is not applied)
+               # the folded grids under their Smooth (3ds Max's 9; every edge over the threshold where 3ds Max keeps
+               # one smooth, 12: prevent indirect approximated), the box with a dead vertex (its Edit Poly refused);
+               # else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24 too)
+               "stack_bases": {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 13,
+                               "FixtureBaseEPolyDead": 18, None: 24},
+               # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes too: MaxDrop's Smooth acts on every face where
+               # 3ds Max's acts on the selected ones (14 hard edges; maxdrop-8gz.6.3)
+               "stack_select": 24,
+               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Meshes are refused)
                "stack_emesh": 24,
-               # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not applied)
+               # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not evaluated)
                "stack_ffd": 48,
                # the same boxes; the plane: one group, no edge between two faces of different groups
                "stack_ffd_b": {"FixtureFFDFlat": 0, None: 48},
                # boxes of 2 x 2 x 2 segments, a group per side (its XForms are not applied)
                "stack_xform": 24,
-               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Polys are not applied)
+               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Polys move, hide or are refused)
                "stack_epoly": 24,
                # boxes of 2 x 2 x 2 segments, a group per side (its rest-pose modifiers are not applied)
                "stack_rest": 24,
@@ -296,11 +297,12 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
                      ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10")}
 # closed meshes checked by their volume: tubes and tori have no inside point, a Slice's cut planes run through the
-# axis (beside the box center), a chopped hemisphere has a ring of flat faces
+# axis (beside the box center), a chopped hemisphere has a ring of flat faces; stack_epoly's FixtureEPScale leans (its
+# Edit Poly scales the top about the world origin: four +x sides face the box center, as in 3ds Max's mesh)
 HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "FixtureTorusOdd", "FixtureSphereHemi",
           "FixtureSphereSquash", "FixtureSphereSlice", "FixtureSphereSliceHemi", "FixtureGeoHemi",
           "FixtureGeoHemiTetra", "FixtureCylinderSlice", "FixtureCylinderSliceDown", "FixtureConeSlice",
-          "FixtureTubeSlice", "FixtureTorusSlice"}
+          "FixtureTubeSlice", "FixtureTorusSlice", "FixtureEPScale"}
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],
@@ -333,9 +335,11 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  "FixtureESplExtrude": 2,
                  "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": 2,
                  "FixtureBaseEMeshExtrudeMatID": 2}  # stack_bases: the extrusion below the Edit Mesh
-# stack_bases: extrusions under an Edit Mesh not applied yet, the oracle's values after it: the checks it changes
-# (the moved vertices the box, the deleted face the counts; a material ID neither)
+# stack_bases: extrusions under an Edit Mesh refused (not 3ds Max's own triangles), the oracle's values after it: the
+# checks it changes (the moved vertices the box, the deleted face the counts; a material ID neither)
 EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}, "FixtureBaseEMeshExtrudeDelete": {"counts"}}
+# stack_contexts: Edit Splines refused, their context matrix not the identity (maxdrop-8gz.6.1): the base shape is built
+EDIT_SPLINE_REFUSED = {"FixtureCtxESplA", "FixtureCtxESplB", "FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle counts them, the mesh not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
 VALUE_TOLERANCE = 1e-4

@@ -105,19 +105,19 @@ UV_LAYERS = {
     "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
     "stack_edits": collections.defaultdict(lambda: ["UVMap"], {"FixtureESplExtrude": []}),  # its Edit Meshes are
     # applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys but the extrude; its Extrude makes no mapping
-    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are not applied: the base meshes are built
+    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are refused: the base meshes are built
     # per mesh: the boxes and the cylinder have channel 1; the folded grids and the extrusions none
     "stack_bases": collections.defaultdict(lambda: ["UVMap"], {"FixtureBaseSmoothMesh": [],
                                                                "FixtureBaseSmoothMeshIndirect": [],
                                                                "FixtureBaseEMeshExtrudeVerts": [],
                                                                "FixtureBaseEMeshExtrudeDelete": [],
                                                                "FixtureBaseEMeshExtrudeMatID": []}),
-    "stack_select": ["UVMap"],  # boxes; its FFD, Smooth, Edit Mesh and Edit Poly are not applied
-    "stack_emesh": ["UVMap"],  # boxes; its Edit Mesh is not applied: the base meshes are built
-    "stack_ffd": ["UVMap"],  # boxes; its FFDs are not applied: the base meshes are built
-    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are not applied: the base meshes are built
+    "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
+    "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are refused: the base meshes are built
+    "stack_ffd": ["UVMap"],  # boxes; its FFDs are not evaluated: the base meshes are built
+    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are refused or not evaluated: the base meshes are built
     "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
-    "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are not applied: the base meshes are built
+    "stack_epoly": ["UVMap"],  # boxes; its Edit Polys move, hide or are refused: the mapping stays
     "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
     "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
 }
@@ -265,30 +265,53 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # and a made face) and FixtureEPolyExtrude's (an extrude)
           "stack_edits": ["modifiers: Edit Mesh not applied: record 0x0130 is not evaluated",
                           "modifiers: Edit Poly not applied: operation 41 is not evaluated"],
-          # stack_contexts: the UVW Maps above its shared Edit Mesh and Edit Poly (not evaluated yet); those above
-          # its Edit Spline pair give no line (maxdrop-8gz.4.7)
-          "stack_contexts": ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
-          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2,
-          # stack_bases: nothing above its Smooth, Edit Mesh and Edit Poly; they are left out without a line yet
-          "stack_bases": [],
-          # stack_select: the UVW Maps above its Edit Mesh and Edit Poly (not evaluated yet)
-          "stack_select": ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
-          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2,
-          # stack_emesh: nothing above its Edit Mesh; it is left out without a line yet
-          "stack_emesh": [],
-          # stack_ffd: what sits above its FFDs (not evaluated yet)
+          # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is refused, its context matrix not the identity
+          # (maxdrop-8gz.6.1 lifts it), and so are the UVW Maps above them; the Edit Spline pair's stays a curve
+          "stack_contexts": ["modifiers: Edit Mesh not applied: its context matrix is not the identity"] * 4
+          + ["modifiers: Edit Poly not applied: its context matrix is not the identity"] * 4
+          + ["modifiers: Edit Spline not applied: its context matrix is not the identity"] * 4
+          + ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
+          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2
+          + ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
+          # stack_bases: its Smooths are applied (FixtureBaseSmoothMeshIndirect's prevent indirect approximated); the
+          # Edit Meshes on an Editable Poly, a Box or an extrusion and the Edit Polys on an Editable Mesh, a Box or an
+          # Editable Poly with a dead vertex are refused (maxdrop-8gz.6.2)
+          "stack_bases": ["modifiers: Edit Mesh not applied: the mesh below is not 3ds Max's own triangles"] * 9
+          + ["modifiers: Edit Poly not applied: the mesh below is not 3ds Max's own polygons"] * 3
+          + ["modifiers: Smooth: prevent indirect smoothing is approximated"],
+          # stack_select: its FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys are applied, on every vertex or face
+          # (the selection below is not read: maxdrop-8gz.6.3)
+          "stack_select": [],
+          # stack_emesh: every Edit Mesh is refused at its first record MaxDrop does not evaluate (maxdrop-8gz.6.4)
+          "stack_emesh": ["modifiers: Edit Mesh not applied: attribute change 0x1 is not evaluated",
+                          "modifiers: Edit Mesh not applied: attribute change 0x8 is not evaluated"]
+          + ["modifiers: Edit Mesh not applied: record 0x0130 is not evaluated"] * 10
+          + ["modifiers: Edit Mesh not applied: record 0x0170 is not evaluated"] * 4
+          + ["modifiers: Edit Mesh not applied: record 0x0210 is not evaluated",
+             "modifiers: Edit Mesh not applied: record 0x0340 is not evaluated",
+             "modifiers: Edit Mesh not applied: record 0x0430 is not evaluated"],
+          # stack_ffd: what sits above its FFDs (3x3x3, 4x4x4 and FFD(box) are not evaluated: maxdrop-8gz.6.6)
           "stack_ffd": ["modifiers: TurboSmooth above FFD 3x3x3 is not converted"]
           + ["uvw map: a UVW Map above FFD 3x3x3 is not evaluated"] * 2
           + ["uvw map: a UVW Map above FFD 4x4x4 is not evaluated"] * 2
           + ["uvw map: a UVW Map above FFD(box) is not evaluated"] * 5,
-          # stack_ffd_b: the UVW Maps above its FFDs (not evaluated yet)
-          "stack_ffd_b": ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 3
+          # stack_ffd_b: its FFD 2x2x2s are refused (FixtureFFD2All's and FixtureFFDNoBox's deform all vertices, the
+          # plane's box is flat) and the UVW Maps above every FFD are not evaluated (maxdrop-8gz.6.6)
+          "stack_ffd_b": ["modifiers: FFD 2x2x2 not applied: deform all vertices is not evaluated"] * 2
+          + ["modifiers: FFD 2x2x2 not applied: its context box has an axis of no extent"]
+          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 3
           + ["uvw map: a UVW Map above FFD(box) is not evaluated", "uvw map: a UVW Map above FFD(cyl) is not evaluated"],
           # stack_xform: what sits above its XForms (not evaluated yet); the XForms are left out without a line
           "stack_xform": ["modifiers: TurboSmooth above XForm is not converted",
                           "uvw map: a UVW Map above XForm is not evaluated"],
-          # stack_epoly: nothing above its Edit Polys; they are left out without a line yet
-          "stack_epoly": [],
+          # stack_epoly: its Edit Polys that only move or hide are applied; the others are refused at their first
+          # operation MaxDrop does not evaluate, FixtureEPTwoMoves at its second transform (maxdrop-8gz.6.5)
+          "stack_epoly": ["modifiers: Edit Poly not applied: 2 operations: several transforms are not evaluated"]
+          + ["modifiers: Edit Poly not applied: operation 11 is not evaluated"] * 3
+          + ["modifiers: Edit Poly not applied: operation 30 is not evaluated",
+             "modifiers: Edit Poly not applied: operation 41 is not evaluated"]
+          + ["modifiers: Edit Poly not applied: operation 69 is not evaluated"] * 2
+          + ["modifiers: Edit Poly not applied: operation 70 is not evaluated"] * 3,
           # stack_rest: what sits above its Attribute Holders, Skins, Morphers and Physique (not evaluated yet)
           "stack_rest": ["modifiers: TurboSmooth above Skin is not converted"]
           + ["uvw map: a UVW Map above Attribute Holder is not evaluated"] * 2
@@ -326,24 +349,25 @@ SHARP_EDGES_TWO_SEGMENT_BOX = 24
 # stack_edits' Edit Mesh nodes where the edit changes them: FixtureEMeshDelete's hole opens two box edges (open: not sharp)
 # FixtureEPolyTurbo: its TurboSmooth (Smooth Result) is converted above the Edit Poly and smooths every edge
 SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0}
-# shapes under a UVW Map, which 3ds Max fills into a mesh: curves (stack_contexts' Edit Spline pair; the UVW
-# Map is not reported yet, maxdrop-8gz.4.7)
+# shapes under a UVW Map, which 3ds Max fills into a mesh: curves, the UVW Map not evaluated (stack_contexts' Edit
+# Spline pair)
 CURVES_UNDER_EXTRUDE = {"FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
-# stack_bases: a modifier not applied yet on a primitive, an extrusion or an Editable Poly with a dead vertex: the
-# mesh below it is built (MaxDrop's vertices and triangles; the oracle's are after the modifier, or count the
-# dead vertex and its faces)
+# stack_bases: MaxDrop's vertices and triangles where the oracle's base counts do not apply: a Smooth applied on a
+# primitive (the counts 3ds Max gives); an Edit Mesh or Edit Poly refused on a primitive, an extrusion or an
+# Editable Poly with a dead vertex, the mesh below built (the oracle's are after the modifier, or count the dead
+# vertex and its faces)
 BUILT_BELOW = {"FixtureBaseSmoothBox": (26, 48), "FixtureBaseSmoothCyl": (20, 36),
                "FixtureBaseEMeshBoxVerts": (26, 48), "FixtureBaseEMeshBoxDelete": (26, 48),
                "FixtureBaseEMeshBoxMatID": (26, 48), "FixtureBaseEMeshExtrudeVerts": (8, 12),
                "FixtureBaseEMeshExtrudeDelete": (8, 12), "FixtureBaseEMeshExtrudeMatID": (8, 12),
                "FixtureBaseEPolyBox": (26, 48), "FixtureBaseEPolyDead": (25, 40)}
-# stack_bases: the folded grids (one group on every face, the Smooth not applied), the cylinder's two rims, the
-# box with a dead vertex (its four faces gone: 24 less the 6 edges at the hole); else boxes of 2 x 2 x 2 segments
-SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 0, "FixtureBaseSmoothMeshIndirect": 0, "FixtureBaseSmoothCyl": 12,
-                     "FixtureBaseEPolyDead": 18}
-# stack_select: the Smooth boxes, every face in group 20 (the Smooth not applied); else boxes of 2 x 2 x 2 segments
-SHARP_EDGES_SELECT = {"FixtureSelPolyFaceSmoothSub": 0, "FixtureSelPolyFaceSmoothObj": 0,
-                      "FixtureSelMeshFaceSmoothSub": 0, "FixtureSelMeshFaceSmoothObj": 0}
+# stack_bases: the folded grids under their applied Smooth (FixtureBaseSmoothMesh: 3ds Max's 9 edges;
+# FixtureBaseSmoothMeshIndirect: every edge over the threshold, 13, where 3ds Max keeps one of them smooth, 12:
+# prevent indirect smoothing approximated), the box with a dead vertex (its Edit Poly refused, its four faces gone: 24
+# less the 6 edges at the hole); else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24 too)
+SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 13, "FixtureBaseEPolyDead": 18}
+# stack_select: the boxes of 2 x 2 x 2 segments keep 24, the Smooth Sub nodes too: MaxDrop's Smooth acts on every face
+# where 3ds Max's acts on the selected ones (14 hard edges; maxdrop-8gz.6.3)
 # stack_ffd_b: the plane, one group (no edge between two faces of different groups); else boxes of 4 x 4 x 4 segments
 SHARP_EDGES_FFD_B = {"FixtureFFDFlat": 0}
 
@@ -373,8 +397,9 @@ EDIT_SPLINE = ["0x00000060", "0x00000000"]  # its ClassID as the oracle writes i
 def _edited_splines(fixture, o):
     """The splines 3ds Max evaluates for oracle node o of fixture when an Edit Spline that renders is in its stack
     (the oracle's shape is the base shape without modifiers): its sidecar's (tests/fixtures/<fixture>.eval.jsonl:
-    per knot pos, in and out, no mid), None otherwise."""
-    if not any(m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
+    per knot pos, in and out, no mid), None otherwise (and under one refused: EDIT_SPLINE_REFUSED of
+    tests/blender/tables.py)."""
+    if o["name"] in _run_py_table("EDIT_SPLINE_REFUSED") or not any(m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
         return None
     with open(os.path.join(ROOT, "tests", "fixtures", fixture + ".eval.jsonl"), encoding="ascii") as f:
         record = next(r for r in map(json.loads, f) if r and r["name"] == o["name"])
@@ -599,8 +624,6 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_EDITS.get(md.name, want_here)
                 if name == "stack_bases":
                     want_here = SHARP_EDGES_BASES.get(md.name, want_here)
-                if name == "stack_select":
-                    want_here = SHARP_EDGES_SELECT.get(md.name, want_here)
                 if name == "stack_ffd_b":
                     want_here = SHARP_EDGES_FFD_B.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
