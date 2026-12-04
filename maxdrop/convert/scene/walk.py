@@ -9,7 +9,7 @@ import math
 from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
-from .. import cameras, colors, ies, lights, modifiers as rules, primitives
+from .. import cameras, colors, ies, lights, modifiers as rules, primitives, stackeval
 from .descriptions import (
     _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
     MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription,
@@ -18,8 +18,8 @@ from .curves import sheared
 from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
 from .stack import (
-    _class_name, _converted, _evaluated, _extruded, _Extrusions, _layer, _layer_descriptions, _mapped_mesh,
-    _name_zeroed, _offset, _split,
+    _above, _class_name, _converted, _described, _evaluated, _extruded, _Extrusions, _layer, _layer_descriptions,
+    _mapped_mesh, _name_zeroed, _not_extruded, _offset, _rest, _Runs, _shaped, _split,
 )
 from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors, _seam, _shading, _unit
 
@@ -54,13 +54,14 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 remaining[stack.base] += 1
         except ChunkError as exc:
             found[i] = exc
-    data_of = {}  # base object index -> MeshData, or None when the reader refused or does not read it
+    data_of = {}  # base object index -> its convert.stackeval Carrier, or None when there is no mesh (_base_mesh)
+    runs = _Runs()  # the runs evaluated per base object, until its last node (_mapped_mesh)
     built = [0]  # face corners the primitives and extrusions made so far
     extrusions = _Extrusions(scene, desc, shape_of, built)  # shared by the shapes' nodes and the mesh lights
     mapped = {}  # UVW Map modifier index -> (Params, gizmo matrix), or None when it is not evaluated
     told = set()  # modifier indices whose conversion issues were named (on the first node only)
     rims = set()  # (Shell modifier index, mesh key) whose rim issues were named
-    ranges = {}  # mesh key before its maps -> whether its positions fit single precision (_mapped_mesh)
+    ranges = {}  # mesh key before its run, and run key -> whether its positions fit single precision (_mapped_mesh)
     layers = {}  # layer object index -> reader Layer, or None when its record cannot be read
     unlit = {}  # light base object index -> why it is not built
     light_params = {}  # light base object index -> its values (convert.lights.read_params)
@@ -88,17 +89,25 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 modifiers = tuple(_class_name(scene, m) for m in stack.modifiers)
             if base is not None and shapes.is_shape(scene, base):
                 class_name = _class_name(scene, base)
-                ext, maps, rest = _evaluated(scene, stacks, node, desc.issues, i, True) if stack.modifiers else \
-                    (None, (), ())
+                stage, ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, True) if stack.modifiers \
+                    else ((), None, (), ())
+                shaped = _shaped(scene, desc, shape_of, runs, base, stage, i) if stage else None
+                done = shaped.done if shaped is not None else ()
+                if ext is not None and shaped is not None and shaped.stop is not None:
+                    _not_extruded(scene, desc.issues, i, stage[shaped.stop])
+                    ext = None
                 if ext is not None:
-                    fresh = {m.index for m in rest} - told  # named on this node only if its Extrude is made
-                    conv, conv_issues = _converted(scene, rest, meters, _offset(t, i), told, convert_modifiers)
-                    shell, (seam, above) = _rim(conv), _seam(conv)
-                    mirrors = _mirrors(conv, seam if shell is None else shell)
-                    key, done = _extruded(scene, desc, extrusions, mapped, base, ext, maps, i, name, t.offset(i),
-                                          meters, _shading(conv), check, shell is not None, mirrors, ranges, above)
-                    if key is None:
-                        told.difference_update(fresh)
+                    offset = _offset(t, i)
+                    ran = _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, i, offset, meters, ranges,
+                                    shaped)
+                    rest = _rest(run, ran, rest)
+                    _above(scene, rest, desc.issues, i)
+                    if ran is not None:  # its modifiers' issues are named on a node whose Extrude is made
+                        conv, conv_issues = _converted(scene, rest, meters, offset, told, convert_modifiers)
+                        shell, (seam, above) = _rim(conv), _seam(conv)
+                        mirrors = _mirrors(conv, seam if shell is None else shell)
+                        key = _described(desc, ran, i, name, offset, meters, _shading(conv), check,
+                                         shell is not None, mirrors, above)
                 if key is not None:
                     kind = MESH
                     moved = above[:desc.meshes[key].lowered]
@@ -108,12 +117,15 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     _name_seam(desc, rims, above, key, i)
                     _name_rim(desc, rims, shell, key, i, check,
                               _rim_mirrors(desc.meshes[key], mirrors, above, _unit(_offset(t, i), meters)))
-                    applied, modifiers = _split(scene, stack.modifiers, (ext,) + done, conv)
+                    applied, modifiers = _split(scene, stack.modifiers, done + (ext,) + ran.done, conv)
                 else:
-                    kind, curve = _curve(scene, desc, shape_of, unbuilt, base, i, name, t.offset(i), meters)
+                    kind, curve = _curve(scene, desc, shape_of, unbuilt, base, i, name, t.offset(i), meters, shaped)
+                    if curve is not None and done:
+                        applied, modifiers = _split(scene, stack.modifiers, done)
                 remaining[base] -= 1
                 if not remaining[base]:
                     extrusions.drop(base)
+                    runs.drop(base)
             elif base is not None and lights.light_class(scene, base) is not None:
                 class_name = _class_name(scene, base)
                 if swatches is None:
@@ -150,30 +162,22 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
             elif base is not None:
                 class_name = _class_name(scene, base)
                 if base not in data_of:
-                    try:
-                        data_of[base] = geometry.read_mesh(scene, base, check)
-                    except geometry.GeometryError as exc:
-                        data_of[base] = None
-                        desc.issues.append((i, "geometry: %s" % exc))
-                    else:
-                        if data_of[base] is None and primitives.is_primitive(scene, base):
-                            data_of[base] = _primitive(scene, base, desc.issues, i, built)
-                data = data_of[base]
-                if data is not None:
-                    _ext, maps, rest = _evaluated(scene, stacks, node, desc.issues, i, False) if stack.modifiers \
-                        else (None, (), ())
+                    data_of[base] = _base_mesh(scene, desc, base, i, built, check)
+                carrier = data_of[base]
+                if carrier is not None:
+                    _stage, _ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, False) \
+                        if stack.modifiers else ((), None, (), ())
                     offset = _offset(t, i)
-                    fresh = {m.index for m in rest} - told  # named on this node only if its mesh is made
-                    converted, conv_issues = _converted(scene, rest, meters, offset, told, convert_modifiers)
-                    shell, (seam, above) = _rim(converted), _seam(converted)
-                    mirrors = _mirrors(converted, seam if shell is None else shell)
-                    key, done = _mapped_mesh(scene, desc, mapped, (base, offset), data, maps, i, name, offset,
-                                             meters, _shading(converted), check, shell is not None, mirrors, ranges,
-                                             above=above)
-                    if key is None:  # its positions do not fit single precision: a placeholder
-                        told.difference_update(fresh)
-                        converted = ()
-                    else:
+                    ran = _mapped_mesh(scene, desc, runs, mapped, (base, offset), carrier, run, i, offset, meters,
+                                       ranges)
+                    rest = _rest(run, ran, rest)
+                    _above(scene, rest, desc.issues, i)
+                    if ran is not None:  # else its positions do not fit single precision: a placeholder
+                        converted, conv_issues = _converted(scene, rest, meters, offset, told, convert_modifiers)
+                        shell, (seam, above) = _rim(converted), _seam(converted)
+                        mirrors = _mirrors(converted, seam if shell is None else shell)
+                        key = _described(desc, ran, i, name, offset, meters, _shading(converted), check,
+                                         shell is not None, mirrors, above)
                         desc.issues.extend((i, x) for x in conv_issues)
                         moved = above[:desc.meshes[key].lowered]
                         converted = _lowered(converted, seam, moved)
@@ -182,12 +186,13 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                         _name_seam(desc, rims, above, key, i)
                         _name_rim(desc, rims, shell, key, i, check,
                                   _rim_mirrors(desc.meshes[key], mirrors, above, _unit(offset, meters)))
-                        if done or converted:
-                            applied, modifiers = _split(scene, stack.modifiers, done, converted)
+                        if ran.done or converted:
+                            applied, modifiers = _split(scene, stack.modifiers, ran.done, converted)
                         kind = MESH
                 remaining[base] -= 1
                 if not remaining[base]:
                     del data_of[base]
+                    runs.drop(base)
         if kind == EMPTY and not (base is not None and (scene.is_a(base, classids.SC_HELPER, classids.DUMMY) or
                                                         scene.is_a(base, classids.SC_GEOMOBJECT,
                                                                    classids.TARGET_OBJECT) or base in unlit
@@ -223,6 +228,26 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         for issue in t.issues if issue.reason == controllers.UNKNOWN_CLASS)
     desc.layers = _layer_descriptions(scene, layers)
     return desc
+
+
+def _base_mesh(scene, desc, base, node, built, check):
+    """The convert.stackeval Carrier of base object base's mesh (an Editable Mesh, an Editable Poly or a primitive:
+    its kind from the class, its order from it: stackeval.order_of), None when the reader refuses it (an issue on
+    node) or reads no mesh of its class."""
+    try:
+        data = geometry.read_mesh(scene, base, check)
+    except geometry.GeometryError as exc:
+        desc.issues.append((node, "geometry: %s" % exc))
+        return None
+    if data is not None:  # a class read_mesh reads beside these two: no kind (its order not known, None)
+        kind = next((k for cid, k in ((classids.EDITABLE_MESH, stackeval.EDITABLE_MESH),
+                                      (classids.EDITABLE_POLY, stackeval.EDITABLE_POLY))
+                     if scene.is_a(base, classids.SC_GEOMOBJECT, cid)), None)
+        return stackeval.of_base(data, kind)
+    if primitives.is_primitive(scene, base):
+        data = _primitive(scene, base, desc.issues, node, built)
+        return None if data is None else stackeval.of_base(data, stackeval.PRIMITIVE)
+    return None
 
 
 def read(path, meters=None, convert_modifiers=True, files=None):

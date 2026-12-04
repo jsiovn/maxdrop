@@ -246,7 +246,7 @@ class MeshLightFixture(unittest.TestCase):
                 found = key = None
                 for step in order.split(", "):
                     if step == "mesh":
-                        key, _done = conv._extruded(sc, desc, ex, {}, base, ext, (), node, "FixtureExtRect", None, MM)
+                        key = conv._extruded(sc, desc, ex, conv._Runs(), {}, base, ext, (), node, None, MM)
                     elif step == "drop":
                         ex.drop(base)
                     else:
@@ -285,7 +285,7 @@ class MeshLightFixture(unittest.TestCase):
                 ex = conv._Extrusions(sc, desc, {}, built)
                 for step in order.split(", "):
                     if step == "mesh":
-                        key, _done = conv._extruded(sc, desc, ex, {}, base, ext, (), node, "FixtureExtRect", None, MM)
+                        key = conv._extruded(sc, desc, ex, conv._Runs(), {}, base, ext, (), node, None, MM)
                         self.assertIsNone(key, order)
                     else:
                         found = conv._emitter_mesh(sc, desc, v, "light", MM, built, None, stacks, ex)
@@ -319,8 +319,7 @@ class MeshLightFixture(unittest.TestCase):
                     with patch:
                         for step in order:
                             if step == "mesh":
-                                key, _done = conv._extruded(sc, desc, ex, {}, base, ext, (), node, "FixtureExtRect",
-                                                            None, MM)
+                                key = conv._extruded(sc, desc, ex, conv._Runs(), {}, base, ext, (), node, None, MM)
                                 self.assertIsNone(key)
                                 conv._curve(sc, desc, shape_of, set(), base, node, "FixtureExtRect", None, MM)
                             else:
@@ -347,7 +346,7 @@ class MeshLightFixture(unittest.TestCase):
             ex = conv._Extrusions(sc, desc, {}, built)
             spent = conv._emitter_mesh(sc, desc, v, "light", MM, built, None, stacks, ex)
             for _ in range(2):
-                key, _done = conv._extruded(sc, desc, ex, {}, base, ext, (), node, "FixtureExtRect", None, MM)
+                key = conv._extruded(sc, desc, ex, conv._Runs(), {}, base, ext, (), node, None, MM)
                 self.assertIsNone(key)
             self.assertTrue(isinstance(spent, str) and "Extrude is not made" in spent, spent)
             lines = [(i, r) for i, r in desc.issues if r.startswith("extrude: ")]

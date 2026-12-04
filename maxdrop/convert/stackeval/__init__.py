@@ -1,0 +1,77 @@
+# SPDX-FileCopyrightText: 2026 jsiovn
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Modifiers evaluated on a mesh, one after the other: the registry, the carrier and the refusal.
+
+    found = entry(modifier)             # Entry(evaluate, moves, key) of a reader Modifier's class, None without one
+    c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind)
+    c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated
+    part = key_part(modifier)           # what decides its result, for the mesh key (found.key's when it gives one)
+    evaluate = shape_entry(modifier)    # on a shape: evaluate(scene, modifier, shape) -> (reader Shape, notes)
+
+The registry is keyed by (superclass, ClassID), never by a class name: an entry's evaluate(scene, modifier,
+carrier) returns (a new Carrier, notes: short lines about the result, each named once per modifier) or raises
+Refused; moves says whether it can move positions (the caller then checks them against single precision again);
+key, when given, is a callable(modifier) -> its own key part, else key_part's default is used.
+
+order says whether the vertices and faces are 3ds Max's own, in kind and order: TRIANGLES (an Editable Mesh),
+POLYGONS (an Editable Poly without dead vertices or faces: order_of) or None (anything else: a primitive, an
+extrusion, an Editable Poly the reader renumbered). It is set from the base object's class, never from stored counts
+alone; an evaluator that keeps the vertices and faces keeps it. groups_native says whether the smoothing groups are
+3ds Max's own numbers (False once a rule such as Smooth assigned bits of its own that only give the right hard
+edges). kind is the base: EDITABLE_POLY, EDITABLE_MESH, PRIMITIVE, EXTRUSION, or None for a class read beside
+them that no rule knows.
+
+A shape's modifiers have a registry of their own (SHAPES, by (superclass, ClassID) as well): their evaluate(scene,
+modifier, shape) takes and returns a reader Shape (convert/scene/stack.py runs them below an Extrude); a class in it
+is never in REGISTRY, so a mesh run ends at it. Their key part is key_part's default.
+No bpy; numpy is imported by the rules when a mesh is evaluated.
+"""
+import collections
+
+from ...reader import classids
+from . import edit_mesh, edit_poly, edit_spline, ffd, smooth
+from .base import (  # noqa: F401  (the package's names)
+    Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, of_base, order_of, POLYGONS, PRIMITIVE, Refused, TRIANGLES,
+)
+
+
+class Entry(collections.namedtuple("Entry", "evaluate moves key", defaults=(False, None))):
+    """A registered class: evaluate(scene, modifier, carrier) -> (Carrier, notes); moves: it can move positions;
+    key: None, or a callable(modifier) -> the key part it gives for itself."""
+    __slots__ = ()
+
+
+def entry(modifier):
+    """The Entry of reader Modifier modifier's class, None when it has none."""
+    return REGISTRY.get((modifier.superclass, modifier.class_id))
+
+
+def shape_entry(modifier):
+    """The evaluate(scene, modifier, shape) of reader Modifier modifier's class on a shape, None when it has none."""
+    return SHAPES.get((modifier.superclass, modifier.class_id))
+
+
+def key_part(modifier):
+    """What decides modifier's result on a mesh: (its index, (context matrix, box) or None when its context cannot
+    be read, (derived object, reference slot) when the context holds per-node data, else None), or the part its
+    entry gives for itself. The Context itself is never in a key: its data compares by identity."""
+    found = entry(modifier)
+    if found is not None and found.key is not None:
+        return found.key(modifier)
+    c = modifier.context
+    return (modifier.index, None if c is None else (c.tm, c.box),
+            (modifier.derived, modifier.slot) if c is not None and c.data is not None else None)
+
+
+REGISTRY = {
+    (classids.SC_OSMODIFIER, classids.SMOOTH): Entry(smooth.evaluate),
+    (classids.SC_OSMODIFIER, classids.EDIT_MESH): Entry(edit_mesh.evaluate, moves=True),
+    (classids.SC_OSMODIFIER, classids.EDIT_POLY): Entry(edit_poly.evaluate, moves=True),
+    (classids.SC_OSMODIFIER, classids.FFD_2X2X2): Entry(ffd.evaluate, moves=True),
+}
+
+SHAPES = {
+    (classids.SC_OSMODIFIER, classids.EDIT_SPLINE): edit_spline.evaluate,
+}

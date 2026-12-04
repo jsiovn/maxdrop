@@ -75,9 +75,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "exposure": [],  # its box, without Generate Mapping Coords
     "layered": ["UVMap"],
     "procedurals": {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]},  # else UVMap
-    "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
-    "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
-    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are not applied: the base meshes are built
+    "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
+    "stack_edits": ["UVMap"],  # its Edit Meshes are applied (FixtureEMeshUVW's UVW Map above too), Edit Polys but one
     # else UVMap; the extrusions: EXTRUDE_UV_LAYERS
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
     "stack_select": ["UVMap"],  # boxes; its FFD, Smooth, Edit Mesh and Edit Poly are not applied
@@ -128,10 +127,15 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                               "FixtureSphereSliceHemi": 29, "FixtureGeoHemi": 30, "FixtureGeoHemiTetra": 6,
                               "FixtureCylinderSlice": 30, "FixtureCylinderSliceDown": 19, "FixtureConeSlice": 26,
                               "FixtureTubeSlice": 36, "FixtureTorusSlice": 60, None: 0},
-               # boxes of 4 x 4 x 4 segments, a group per side (its Smooth and FFD are not applied)
-               "stack_deform": 48,
-               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Mesh and Edit Poly are not applied)
-               "stack_edits": 24,
+               # boxes of 4 x 4 x 4 segments, a group per side; the Smooths' raised tops: auto smooth the box's
+               # edges, prevent indirect two more, the bits none; the FFD nodes' TurboSmooth (Smooth Result) none
+               "stack_deform": {"FixtureSmoothIndirectUVW": 50, "FixtureSmoothIndirectTurbo": 50,
+                                "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0,
+                                "FixtureFFDPointsTurbo": 0, "FixtureFFDLatticeTurbo": 0, None: 48},
+               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Polys only move vertices); its Edit Meshes
+               # are: FixtureEMeshDelete's hole opens two box edges (open: not sharp); FixtureEPolyTurbo's TurboSmooth
+               # (Smooth Result) is converted above its Edit Poly and smooths every edge
+               "stack_edits": {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0, None: 24},
                # the same boxes under a shared Edit Mesh and Edit Poly (not applied)
                "stack_contexts": 24,
                # the folded grids (one group, the Smooth not applied), the cylinder's rims, the box with a dead
@@ -314,6 +318,7 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        # bottom, not the ends on the Symmetry's plane, which its Mirror welds below the Shell)
                        "FixtureShellUnderSymExtrude": 8,
                        "FixtureExtDownStart": 16, "FixtureExtDownEndReal": 12,
+                       "FixtureESplExtrude": 12,  # stack_edits: a Rectangle under an Edit Spline
                        # stack_bases: the Rectangle of one segment under an Edit Mesh not applied
                        "FixtureBaseEMeshExtrudeVerts": 12, "FixtureBaseEMeshExtrudeDelete": 12,
                        "FixtureBaseEMeshExtrudeMatID": 12}
@@ -324,6 +329,7 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  "FixturePieRevWrapExt": 2, "FixturePieExt": 2, "FixtureArcRevExt": None, "FixtureClockwiseExt": 2,
                  "FixtureHoleExt": 0, "FixtureShellUnderSymExtrude": None,
                  "FixtureExtDownStart": None, "FixtureExtDownEndReal": None,  # one cap each
+                 "FixtureESplExtrude": 2,
                  "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": 2,
                  "FixtureBaseEMeshExtrudeMatID": 2}  # stack_bases: the extrusion below the Edit Mesh
 # stack_bases: extrusions under an Edit Mesh not applied yet, the oracle's values after it: the checks it changes

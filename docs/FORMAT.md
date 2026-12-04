@@ -219,6 +219,12 @@ the smoothing groups of every face, per polygon (a quad's two triangles share th
   indirect), 6 regions, and 0 hard edges and 1 region over the explicit bits; the sidecar's `probed` groups are
   the Smooth's as above.
 
+MaxDrop's rule (`maxdrop/convert/stackeval/smooth.py`) gives these hard edges and flat faces, not 3ds Max's group
+numbers. Provisional (P1, settled by maxdrop-8gz.6.2): a triangle mesh (an Editable Mesh) or a primitive below a
+Smooth is evaluated the same way, by the normals of the faces the data has; no fixture shows it. An edge whose angle
+lies within 1e-6 radians of the threshold is refused (the side 3ds Max takes is open, below), and so is a Smooth
+above an Extrude (not measured).
+
 On other bases (stack_bases, `tools/fixtures/stack_bases.ms`; its sidecar `tests/fixtures/stack_bases.eval.jsonl`
 holds under `probed` the mesh the modifier under test receives, that modifier switched off): on a triangle mesh
 the regions are those of the **triangles'** normals. FixtureBaseSmoothMesh is an Editable Mesh grid of 6 x 6 quads,
