@@ -8,6 +8,36 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+### Added
+
+- Modifiers: the modifier stack is evaluated from the bottom up as a run, and Smooth is its first evaluated class:
+  auto smooth (regions under its threshold), explicit smoothing groups and Prevent Indirect Smoothing (every edge
+  over the threshold hard, a line in the report: 3ds Max may harden fewer) give the hard edges and flat faces 3ds Max
+  gives an Editable Poly; on an Editable Mesh or a primitive by the faces' own normals (not yet checked against 3ds
+  Max). A UVW Map above a Smooth is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a
+  Blender modifier. A Smooth above an Extrude, with an edge exactly at its threshold, a face of zero area or more
+  than 32 groups needed is not applied (a line in the report), and what sits above it follows as before. The report
+  names modifiers not applied as "the object arrives as evaluated below it".
+- Modifiers: an Edit Mesh on an Editable Mesh is applied as 3ds Max replays it: moved vertices, material IDs and
+  smoothing groups set per face, deleted faces (map channels follow); a UVW Map above it is applied. Cloned vertices,
+  made faces, other kinds of edit, an Edit Mesh on another kind of mesh or under a modifier context that is not the
+  identity, and an edit made on other counts than the mesh below are not applied (a line in the report).
+- Modifiers: an Edit Spline on a shape is applied as 3ds Max replays it: its moved knots and vectors follow a change
+  below it (a Rectangle widened after the edit), and after a topology edit the shape it stores is drawn; an Extrude
+  right above it is made from the edited shape (it stayed a curve before). An Edit Spline on more than one spline,
+  on another knot count than its edit was made on or under a modifier context that is not the identity is not applied
+  (a line in the report).
+- Modifiers: an Edit Poly on an Editable Poly that only moved vertices is applied as 3ds Max replays it; a
+  TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier and a UVW Map above it is
+  applied. Any other Edit Poly operation (its id in the report), more than one operation, an Edit Poly on
+  another kind of mesh or under a modifier context that is not the identity are not applied (a line in the
+  report).
+- Modifiers: an FFD 2x2x2 deforms the vertices inside its lattice as 3ds Max does (its control points, the
+  lattice's position, rotation and scale, each object's own box when one FFD is shared); a UVW Map above it is
+  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Deform All
+  Vertices, animated control points and a lattice that cannot be evaluated are not applied (a line in the
+  report).
+
 ### Fixed
 
 - Cameras: a VRayPhysicalCamera of the cinematic or video type gets the exposure V-Ray renders for it (the shutter
@@ -15,6 +45,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   camera type gives no exposure and a line in the report.
 - Lights: a VRayIES's own rotation (rotation X, Y and Z) turns its IES file's distribution in Cycles as V-Ray 5.2
   turns it (measured), instead of being left out with a line in the report.
+- Modifiers: a UVW Map on a shape without an Extrude (3ds Max makes a closed shape a filled mesh, MaxDrop draws the
+  curve) is a line in the report saying why, instead of only being counted under the modifiers not applied.
 
 ## [1.1.0] - 2026-11-30
 

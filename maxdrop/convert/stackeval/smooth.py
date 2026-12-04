@@ -1,0 +1,237 @@
+# SPDX-FileCopyrightText: 2026 jsiovn
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""The Smooth modifier (docs/FORMAT.md "Smooth and FFD 2x2x2"): new smoothing groups on every face, no vertex moved.
+
+Block 0 (reference slot 0): 0 auto smooth, 1 threshold (radians), 2 the smoothing bits, 3 prevent indirect
+smoothing. Auto smooth off: every face gets the bits (0: every face flat). Auto smooth on: a polygon's normal is
+Newell's; the faces joined through edges (of two faces) whose normals meet at less than the threshold form a region,
+an edge inside a region is smooth, one between two regions hard, an edge of more than two faces hard (its first
+two faces share no group, which mesh_description reads as hard). Prevent indirect
+smoothing: every edge over the threshold is hard: an approximation (the probe found a folded case where 3ds Max
+hardens fewer), named in the notes.
+
+The groups 3ds Max assigns are not reproduced, only its hard edges and flat faces, which is what mesh_description
+reads: auto smooth gives one bit per region, adjacent regions different bits (a greedy colouring); prevent indirect,
+or a hard edge of more than two faces inside one region, a greedy assignment whose bits give exactly the hard-edge
+set (_assigned). The carrier then says its groups are not 3ds Max's (groups_native False).
+
+Refused: a block that cannot be read (missing, animated, not a number), a threshold that is not finite, an edge whose
+angle lies within ON_THRESHOLD of the threshold (which side 3ds Max takes is open), a face with no normal (zero area)
+under auto smooth, more than 32 groups needed, a mesh below that is an extrusion (not measured). No bpy; numpy is
+imported when a mesh is evaluated.
+"""
+import math
+
+from ...reader import geometry, pblock
+from .base import EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, PRIMITIVE, Refused
+
+SLOT_BLOCK = 0
+P_AUTO, P_THRESHOLD, P_BITS, P_INDIRECT = 0, 1, 2, 3
+ON_THRESHOLD = 1e-6  # radians: about the noise of single-precision normals; nearer than this the side is open
+MAX_GROUPS = 32
+INDIRECT = "prevent indirect smoothing is approximated"
+# P1, provisional (settled by maxdrop-8gz.6.2): a triangle mesh or a primitive below a Smooth is evaluated as an
+# Editable Poly is, by the normals of the faces the data has (no fixture shows it). 8gz.6.2 empties this or refuses.
+PROVISIONAL_P1 = (EDITABLE_MESH, PRIMITIVE)
+
+
+def _value(block, pid):
+    v = block.get(pid)
+    if v is None:
+        raise Refused("parameter %d is not stored" % pid)
+    if isinstance(v, pblock.Animated):
+        raise Refused("parameter %d is animated (a controller)" % pid)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise Refused("parameter %d is not a number: %r" % (pid, v))
+    return v
+
+
+def read_params(modifier):
+    """(auto smooth, threshold in radians, bits as uint32, prevent indirect) of a Smooth; Refused when they cannot be
+    read."""
+    block = modifier.blocks.get(SLOT_BLOCK)
+    if block is None:
+        raise Refused("no parameter block (reference slot 0)")
+    auto, threshold = _value(block, P_AUTO), _value(block, P_THRESHOLD)
+    bits, indirect = _value(block, P_BITS), _value(block, P_INDIRECT)
+    if not math.isfinite(threshold):
+        raise Refused("its threshold is not a number")
+    if not math.isfinite(bits):
+        raise Refused("its smoothing bits are not a number")
+    return bool(auto), float(threshold), int(bits) & 0xFFFFFFFF, bool(indirect)
+
+
+def evaluate(_scene, modifier, carrier):
+    """(the Carrier with Smooth's groups, notes); Refused when it is not evaluated."""
+    import numpy
+    auto, threshold, bits, indirect = read_params(modifier)
+    if carrier.kind != EDITABLE_POLY and carrier.kind not in PROVISIONAL_P1:
+        raise Refused("the mesh below is %s (not measured)" % ("an extrusion" if carrier.kind == EXTRUSION else
+                                                                "of another kind"))
+    # P2, provisional (maxdrop-8gz.6.3): a selection passed up from below is not considered; every face is smoothed
+    data = carrier.data
+    if auto:
+        groups = _auto_groups(data, threshold, indirect)
+    else:
+        groups = numpy.full(len(data.loop_starts), bits, dtype=numpy.uint32)
+    out = geometry.MeshData(data.positions, data.loop_vertices, data.loop_starts, groups, data.material_ids,
+                            data.maps, data.stored_vertices, data.stored_faces)
+    return carrier._replace(data=out, groups_native=False), (INDIRECT,) if auto and indirect else ()
+
+
+def _following(numpy, lv, starts, totals):
+    """The next loop of each loop's face, int32 (the last loop of a face closes it)."""
+    following = numpy.arange(1, len(lv) + 1, dtype=numpy.int32)
+    following[starts + totals - 1] = starts
+    return following
+
+
+def _normals(numpy, p, lv, starts, totals, face):
+    """Unit Newell normals per face (float64), summed one component at a time (the arrays per loop are the peak of
+    a mesh's conversion); Refused for a face whose normal has no length."""
+    following = _following(numpy, lv, starts, totals)
+    p = numpy.asarray(p, dtype=numpy.float64)
+    n = numpy.zeros((len(starts), 3))
+    for k, (a, b) in enumerate(((1, 2), (2, 0), (0, 1))):  # (q x q')_k = q_a q'_b - q_b q'_a
+        qa, qb = p[lv, a], p[lv, b]
+        n[:, k] = numpy.bincount(face, weights=qa * qb[following] - qb * qa[following], minlength=len(starts))
+        del qa, qb
+    length = numpy.sqrt((n * n).sum(axis=1))
+    if not (length > 0).all():
+        raise Refused("a face has no normal (zero area)")
+    return n / length[:, None]
+
+
+def _edges(numpy, lv, starts, totals, face):
+    """(f, g, more): the two faces of each edge of exactly two faces (index arrays, in edge order), and per edge of
+    more than two faces its first two distinct faces (an (M, 2) array): the pair a hard edge there separates."""
+    b = lv[_following(numpy, lv, starts, totals)]
+    key = numpy.minimum(lv, b).astype(numpy.int64)
+    key *= int(lv.max()) + 1
+    key += numpy.maximum(lv, b)
+    del b
+    order = numpy.argsort(key, kind="stable")
+    key, owner = key[order], face[order]
+    first = numpy.flatnonzero(numpy.concatenate(([True], key[1:] != key[:-1])))
+    counts = numpy.diff(numpy.append(first, len(key)))
+    two = first[counts == 2]
+    f, g = owner[two], owner[two + 1]
+    keep = f != g  # a face meeting itself on an edge (left out by mesh_description anyway) decides nothing
+    more = []
+    for start, n in zip(first[counts > 2].tolist(), counts[counts > 2].tolist()):
+        faces = list(dict.fromkeys(owner[start:start + n].tolist()))
+        if len(faces) > 1:
+            more.append(faces[:2])
+    return f[keep], g[keep], numpy.asarray(more, dtype=numpy.int64).reshape(-1, 2)
+
+
+def _regions(numpy, n, f, g):
+    """The region (a face index) of each of n faces joined through the pairs f, g: hook and compress."""
+    label = numpy.arange(n)
+    while True:
+        lf, lg = label[f], label[g]
+        moved = lf != lg
+        if not moved.any():
+            return label
+        numpy.minimum.at(label, numpy.maximum(lf, lg)[moved], numpy.minimum(lf, lg)[moved])
+        while True:
+            nxt = label[label]
+            if (nxt == label).all():
+                break
+            label = nxt
+
+
+def _auto_groups(data, threshold, indirect):
+    """uint32 groups per face for auto smooth (the module's docstring)."""
+    import numpy
+    # int32 per loop (indices are int32 in reader.geometry), int64 only for the edge key
+    lv = numpy.asarray(data.loop_vertices, dtype=numpy.int32)
+    starts = numpy.asarray(data.loop_starts, dtype=numpy.int32)
+    totals = numpy.asarray(data.loop_totals, dtype=numpy.int32)
+    n = len(starts)
+    if not len(lv):
+        return numpy.ones(n, dtype=numpy.uint32)
+    face = numpy.repeat(numpy.arange(n, dtype=numpy.int32), totals)
+    normals = _normals(numpy, data.positions, lv, starts, totals, face)
+    f, g, more = _edges(numpy, lv, starts, totals, face)
+    a, b = normals[f], normals[g]
+    angle = numpy.arctan2(numpy.sqrt((numpy.cross(a, b) ** 2).sum(axis=1)), (a * b).sum(axis=1))
+    if (numpy.abs(angle - threshold) <= ON_THRESHOLD).any():
+        raise Refused("an edge meets at its threshold (within %g radians)" % ON_THRESHOLD)
+    under = angle < threshold
+    region = _regions(numpy, n, f[under], g[under])
+    if indirect:
+        smooth = under
+    else:
+        smooth = region[f] == region[g]
+        if not (region[more[:, 0]] == region[more[:, 1]]).any():
+            return _coloured(numpy, region, f[~smooth], g[~smooth], more)
+    groups = _assigned(n, f[smooth].tolist(), g[smooth].tolist(),
+                       numpy.concatenate((numpy.stack((f[~smooth], g[~smooth]), axis=1), more)).tolist())
+    out = numpy.asarray(groups, dtype=numpy.uint32)
+    _check(numpy, out, f[smooth], g[smooth], f[~smooth], g[~smooth], more)
+    return out
+
+
+def _coloured(numpy, region, f, g, more):
+    """One bit per region, adjacent regions (through the hard pairs) different bits, lowest first."""
+    roots, of_face = numpy.unique(region, return_inverse=True)
+    pairs = numpy.concatenate((numpy.stack((f, g), axis=1), more))
+    ra, rb = of_face[pairs[:, 0]], of_face[pairs[:, 1]]
+    links = numpy.unique(numpy.concatenate((numpy.stack((ra, rb), axis=1), numpy.stack((rb, ra), axis=1))), axis=0)
+    starts = numpy.searchsorted(links[:, 0], numpy.arange(len(roots) + 1))
+    colour = [-1] * len(roots)
+    others = links[:, 1].tolist()
+    for r in range(len(roots)):
+        used = {colour[o] for o in others[starts[r]:starts[r + 1]]}
+        c = next((k for k in range(MAX_GROUPS) if k not in used), None)
+        if c is None:
+            raise Refused("more than %d smoothing groups needed" % MAX_GROUPS)
+        colour[r] = c
+    return (numpy.uint32(1) << numpy.asarray(colour, dtype=numpy.uint32))[of_face]
+
+
+def _assigned(n, f, g, hard):
+    """Bit masks (Python ints) per face: the faces of each smooth pair (f[k], g[k]) share a bit, those of each hard
+    pair share none, a face left without a bit gets one its hard neighbours lack. Greedy: a smooth pair takes a bit
+    of either face where the other's hard neighbours allow it, else the lowest one neither's allows."""
+    mask, ban = [0] * n, [0] * n  # ban: the bits of a face's hard neighbours, kept as they gain bits
+    near = [[] for _ in range(n)]
+    for x, y in hard:
+        near[x].append(y)
+        near[y].append(x)
+
+    def gain(x, bit):
+        # a face gains each of at most MAX_GROUPS bits once: linear in the hard pairs, whatever a file's face sizes
+        if not mask[x] & bit:
+            mask[x] |= bit
+            for y in near[x]:
+                ban[y] |= bit
+
+    every = (1 << MAX_GROUPS) - 1
+    for x, y in zip(f, g):
+        if mask[x] & mask[y]:
+            continue
+        free = (mask[x] & ~ban[y]) or (mask[y] & ~ban[x]) or (every & ~(ban[x] | ban[y]))
+        if not free:
+            raise Refused("more than %d smoothing groups needed" % MAX_GROUPS)
+        bit = free & -free
+        gain(x, bit)
+        gain(y, bit)
+    for x in range(n):
+        if not mask[x]:
+            free = every & ~ban[x]
+            if not free:
+                raise Refused("more than %d smoothing groups needed" % MAX_GROUPS)
+            gain(x, free & -free)
+    return mask
+
+
+def _check(numpy, groups, sf, sg, hf, hg, more):
+    """Refused unless groups give exactly the hard edges: every smooth pair shares a bit, every hard pair none (a
+    pair that must be both cannot be given)."""
+    if ((groups[sf] & groups[sg]) == 0).any() or ((groups[hf] & groups[hg]) != 0).any() or \
+            ((groups[more[:, 0]] & groups[more[:, 1]]) != 0).any():
+        raise Refused("its hard edges cannot be given by smoothing groups")

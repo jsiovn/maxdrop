@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
 STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
+STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -151,6 +152,34 @@ class TestFixtures(unittest.TestCase):
         (block,) = edit_poly.blocks.values()
         self.assertEqual((block.param(13).base_type, block.issues), (20, ()))
         self.assertEqual(block.get(13), IDENTITY_4)
+
+    @unittest.skipUnless(os.path.exists(STACK_EDITS) and os.path.exists(STACK_DEFORM), "no stack_edits")
+    def test_context_data_and_slot(self):
+        """The per-node data (0x2512) of a context, kept detached from the file: Edit Spline, Edit Mesh and Edit
+        Poly have a container, TurboSmooth an empty leaf, UVW Map, Smooth and FFD none; slot is the reference slot
+        of the derived object the context belongs to (the top of the stack is slot 0)."""
+        edits, deform = _stacks(STACK_EDITS), _stacks(STACK_DEFORM)  # read with the compound file closed after
+        kinds = set()
+        for name, (st, _plain) in edits.items():
+            for m in st.modifiers:
+                data = m.context.data
+                if m.name in ("Edit Spline", "Edit Mesh", "Edit Poly"):
+                    self.assertEqual((data.id, data.container), (0x2512, True), name)
+                    self.assertGreater(len(data.children), 0, name)  # readable after the file is closed
+                    kinds.add(m.name)
+                elif m.name == "TurboSmooth":
+                    self.assertEqual((data.id, data.container, data.payload_size), (0x2512, False, 0), name)
+                else:
+                    self.assertIsNone(data, "%s %s" % (name, m.name))
+        self.assertEqual(kinds, {"Edit Spline", "Edit Mesh", "Edit Poly"})
+        for name, (st, _plain) in deform.items():
+            for m in st.modifiers:
+                if m.name != "TurboSmooth":
+                    self.assertIsNone(m.context.data, "%s %s" % (name, m.name))
+        uvw, ffd = deform["FixtureFFDPointsUVW"][0].modifiers[::-1]  # bottom first: FFD, then the UVW Map
+        self.assertEqual((uvw.name, uvw.slot, ffd.name, ffd.slot), ("UVW Map", 0, "FFD 2x2x2", 1))
+        turbo, epoly = edits["FixtureEPolyTurbo"][0].modifiers[::-1]
+        self.assertEqual((turbo.slot, epoly.slot), (0, 1))
 
     def test_stack_wsm(self):
         """A Map Scaler binding: node slot 1 is a 0x2033 derived object over the 0x2032 one (FixtureWSM) or over
@@ -337,6 +366,33 @@ class TestSynthetic(unittest.TestCase):
     def test_odd_name_chunk_keeps_the_class_name(self):
         s = _scene(node(0), _modifier(1, leaf(0x0100, b"x")), _derived(0x2032, (1, 0), [_context()]))
         self.assertEqual(modifiers.Modifiers(s).object_stack(2).modifiers[0].name, "Bend")
+
+    def test_context_data(self):
+        """A context's 0x2512 is kept as a copy of its own; a context without one has none; the slot is the
+        modifier's reference slot in its derived object."""
+        data = node(0x2512, leaf(0x2740, struct.pack("<I", 4)))
+        s = _scene(node(0), _modifier(1), _modifier(1),
+                   _derived(0x2032, (1, 2, 0), [_context(), node(0x2500, leaf(0x2510, IDENTITY), data)]))
+        top, bottom = modifiers.Modifiers(s).object_stack(3).modifiers[::-1]
+        self.assertEqual((top.index, top.slot, bottom.index, bottom.slot), (1, 0, 2, 1))
+        self.assertIsNone(top.context.data)
+        kept = bottom.context.data
+        self.assertEqual((kept.id, kept.container, [c.id for c in kept.children]), (0x2512, True, [0x2740]))
+        self.assertEqual(kept.first(0x2740).unpack("<I"), (4,))
+        self.assertEqual(modifiers.Context(IDENTITY_4, None).data, None)
+
+    def test_context_data_read_once_and_not_without_a_matrix(self):
+        """A derived object's context data is copied once per reader (two nodes of one instance share it); a context
+        whose matrix cannot be read keeps no data and names no issue for it."""
+        data = node(0x2512, leaf(0x2740, struct.pack("<I", 4)))
+        s = _scene(node(0), _modifier(1), _derived(0x2032, (1, 0), [node(0x2500, leaf(0x2510, IDENTITY), data)]),
+                   _derived(0x2032, (1, 0), [node(0x2500, leaf(0x2510, IDENTITY[:20]), data)]))
+        reader = modifiers.Modifiers(s)
+        first, again = (reader.object_stack(2).modifiers[0] for _k in range(2))
+        self.assertIs(first.context.data, again.context.data)
+        bad = reader.object_stack(3)
+        self.assertIsNone(bad.modifiers[0].context)
+        self.assertEqual(len(bad.issues), 1)  # the matrix only
 
     def test_shared_modifier_read_once(self):
         s = _scene(node(0), _modifier(1), _derived(0x2032, (1, 0), [_context()]),

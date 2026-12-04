@@ -18,7 +18,7 @@ from .tables import (
 from .nodes import _irs
 from .checks_objects import (
     check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_render,
-    check_shapes_more,
+    check_shapes_more, edited_shape,
 )
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
@@ -95,7 +95,7 @@ def run_fixture(path, modules):
                 check_converted(label, ob, node, o, meters, desc)
             continue
         if o["shape"] is not None:
-            check_curve(label, ob, o["shape"], meters)
+            check_curve(label, ob, edited_shape(path, o), meters)
             continue
         primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES  # built from its parameters
         if o["base_verts"] is None and not primitive:
@@ -122,6 +122,10 @@ def run_fixture(path, modules):
                 triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
                 check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
                       (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
+        elif "Edit Mesh" in node.applied and not node.modifiers:  # 3ds Max's counts are of triangles
+            triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
+            check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
+                  (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
         else:
             check(label + ": vertex and face counts", (len(mesh.vertices), len(mesh.polygons)) ==
                   (o["base_verts"], o["base_faces"]), "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))

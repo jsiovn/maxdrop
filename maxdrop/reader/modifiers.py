@@ -11,17 +11,21 @@
     m.class_id, m.superclass, m.name    # name: the one the user gave, else the class directory's
     m.enabled, m.enabled_in_views, m.enabled_in_renders, m.active, m.renders
     m.context.tm, m.context.box         # the modifier context on this node: 4x4 rows, ((min), (max)) or None
+    m.context.data, m.slot              # its per-node data (0x2512, a chunk of its own) or None; its reference slot
     m.blocks, m.legacy, m.gizmo         # {slot: ParamBlock2}, {slot: ParamBlock}, the gizmo controller's index
     stack(scene, node)                  # one-off, without the cache
 
 A derived object (special id 0x2032, past the class directory) references [modifier, ..., object], the top of the
 stack first; the object can be another derived object (a reference: the modifiers above the reference line wrap
 the shared ones). Its k-th 0x2500 is the modifier context of reference slot k: 0x2510 = a Matrix3 (12 x f32, rows
-1 to 4, then u32 flags) and 0x2511 = the context's box (min, max), +1e30 .. -1e30 when Max had not computed it
-before saving. A world-space modifier sits in a 0x2033 derived object, [world-space modifiers, the object's derived
-object or its base object], so it comes above every object-space modifier. A modifier keeps 0x39BF{0x0100: UTF-16 name, empty = the
-class name; 0x0110 present: off; 0x0120: off in the viewport; 0x0130: off in the renderer}. Its parameter blocks
-and gizmo controller (superclass 0x9008) are among its references. docs/FORMAT.md says which fixture shows what.
+1 to 4, then u32 flags), 0x2511 = the context's box (min, max), +1e30 .. -1e30 when Max had not computed it
+before saving, and 0x2512 = the modifier's data for this node (reader/edits.py reads it), kept as a copy indexed
+on its own: a Modifier may outlive the compound file (convert keeps the UVW Maps it applied), and a chunk of the
+stream would keep the file mapped. A world-space modifier sits in a 0x2033 derived object, [world-space modifiers, the
+object's derived object or its base object], so it comes above every object-space modifier. A modifier keeps
+0x39BF{0x0100: UTF-16 name, empty = the class name; 0x0110 present: off; 0x0120: off in the viewport; 0x0130: off in the
+renderer}. Its parameter blocks and gizmo controller (superclass 0x9008) are among its references. docs/FORMAT.md says
+which fixture shows what.
 
 The stack is read, never evaluated: the file holds no result of it. The file comes from anywhere: a derived-object
 cycle or a damaged derived object raises ChunkError (as Scene.object_stack does); a missing or damaged context
@@ -40,26 +44,29 @@ from .scene import DERIVED_IDS, DERIVED_OBJECT, WSM_DERIVED_OBJECT  # noqa: F401
 
 ChunkError = chunks.ChunkError
 
-_CONTEXT, _CONTEXT_TM, _CONTEXT_BOX = 0x2500, 0x2510, 0x2511
+_CONTEXT, _CONTEXT_TM, _CONTEXT_BOX, _CONTEXT_DATA = 0x2500, 0x2510, 0x2511, 0x2512
 _INFO, _NAME, _OFF, _OFF_IN_VIEWS, _OFF_IN_RENDERS = 0x39BF, 0x0100, 0x0110, 0x0120, 0x0130
 MODIFIER_SUPERCLASSES = (classids.SC_OSMODIFIER, classids.SC_WSMODIFIER)
 _TM = struct.Struct("<12f")
 _BOX = struct.Struct("<6f")
 
 
-class Context(collections.namedtuple("Context", "tm box")):
+class Context(collections.namedtuple("Context", "tm box data", defaults=(None,))):
     """A modifier's context on one node: tm, a 4x4 tuple of row tuples (row-vector convention, row 4 = the
-    translation), and box ((min x, y, z), (max x, y, z)) in the space of tm, None when the file holds none."""
+    translation), box ((min x, y, z), (max x, y, z)) in the space of tm, None when the file holds none, and data
+    the 0x2512 chunk (a copy of its own, as stored: a container, or a leaf), None when the context has none. A
+    Chunk compares by identity: two Contexts holding data are equal only when they come from one read."""
     __slots__ = ()
 
 
 class Modifier(collections.namedtuple("Modifier", "index class_id superclass name enabled enabled_in_views "
                                                   "enabled_in_renders context blocks legacy refs gizmo derived "
-                                                  "world_space")):
+                                                  "world_space slot")):
     """One modifier of a stack. index is the modifier object's (the same in every stack it is instanced in),
     refs its references {slot: object index}, gizmo the object index of its gizmo's transform controller (None
-    without one), derived the derived object holding it here, world_space whether it is a world-space modifier;
-    context is None when its matrix could not be read."""
+    without one), derived the derived object holding it here, slot its reference slot there (the one its context
+    belongs to), world_space whether it is a world-space modifier; context is None when its matrix could not be
+    read."""
     __slots__ = ()
 
     @property
@@ -94,6 +101,16 @@ def _matrix(chunk):
     return tuple(tuple(float(x) for x in v[r * 3:r * 3 + 3]) + (1.0 if r == 3 else 0.0,) for r in range(4))
 
 
+def _detached(chunk):
+    """chunk with its payload copied, once, into a stream of its own (the stream's string codec kept)."""
+    size = 6 + chunk.payload_size
+    if size > 0x7FFFFFFF:  # past a 32-bit chunk header
+        raise ChunkError("0x%04X of %d bytes" % (chunk.id, chunk.payload_size))
+    buf = bytearray(struct.pack("<HI", chunk.id, size | (0x80000000 if chunk.container else 0)))
+    buf += chunk.view()
+    return chunks.index(buf, strings=chunk.strings)[0]
+
+
 def _box(chunk):
     if chunk is None:
         return None
@@ -114,6 +131,7 @@ class Modifiers:
     def __init__(self, scene):
         self.scene = scene
         self._info = {}
+        self._data = {}  # (derived object, slot) -> (its context's detached 0x2512 or None, why it is None or None)
 
     def _derived_kind(self, i):
         """0x2032 or 0x2033 when object i is a derived object (a special id no class claims), else None."""
@@ -174,13 +192,12 @@ class Modifiers:
         self._info[i] = info
         return info
 
-    @staticmethod
-    def _context(d, k, contexts, issues):
+    def _context(self, d, k, contexts, issues):
         if k >= len(contexts) or not contexts[k].container:
             issues.append((d, "no modifier context for reference slot %d" % k))
             return None
         c = contexts[k]
-        tm = box = None
+        tm = box = data = None
         try:
             tm = _matrix(c.first(_CONTEXT_TM))
         except ChunkError as e:
@@ -189,7 +206,19 @@ class Modifiers:
             box = _box(c.first(_CONTEXT_BOX))
         except ChunkError as e:
             issues.append((d, "modifier context %d: %s" % (k, e)))
-        return None if tm is None else Context(tm, box)
+        if tm is not None:
+            kept = self._data.get((d, k))
+            if kept is None:
+                held, why = c.first(_CONTEXT_DATA), None
+                try:
+                    data = None if held is None else _detached(held)
+                except (ChunkError, MemoryError) as e:
+                    why = "modifier context %d: its data (0x2512): %s" % (k, e or type(e).__name__)
+                kept = self._data[d, k] = (data, why)
+            data, why = kept
+            if why is not None:
+                issues.append((d, why))
+        return None if tm is None else Context(tm, box, data)
 
     def object_stack(self, i):
         """The ModifierStack behind object reference i (None: no object); IndexError outside the objects."""
@@ -217,7 +246,7 @@ class Modifiers:
                 level.append(Modifier(m, info.class_id, info.superclass, info.name, _OFF not in info.flags,
                                       _OFF_IN_VIEWS not in info.flags, _OFF_IN_RENDERS not in info.flags,
                                       self._context(i, k, contexts, issues), info.blocks, info.legacy, info.refs,
-                                      info.gizmo, i, kind == WSM_DERIVED_OBJECT))
+                                      info.gizmo, i, kind == WSM_DERIVED_OBJECT, k))
             levels.append(level)
             i = refs[-1] if refs else None
         mods = [m for level in levels for m in level]  # top first: an outer derived object's modifiers are on top

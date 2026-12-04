@@ -5,6 +5,7 @@
 """Checks of cameras, render settings, extrusions, converted modifiers, curves, sections, modifier pivots and
 Look At."""
 import collections
+import json
 import math
 
 import bpy
@@ -306,7 +307,10 @@ def check_converted(label, ob, node, o, meters, desc):
     if md.creases:
         faces = collections.Counter(lp.edge_index for lp in ob.data.loops)
         flags = [d.value and faces[k] != 1 for k, d in enumerate(sharp.data)] if sharp else []
-        check(label + ": sharp edges creased", crease is not None and len(flags) == len(crease.data)
+        # a mesh without a sharp edge has nothing to crease (FixtureSmoothBitsTurbo: one group on every face)
+        nothing = not any(flags) and not len(md.sharp_edges) and (crease is None or not any(
+            d.value for d in crease.data))
+        check(label + ": sharp edges creased", nothing or crease is not None and len(flags) == len(crease.data)
               and all((c.value == 1.0) == f for c, f in zip(crease.data, flags)) and any(flags))
     else:
         check(label + ": no crease", crease is None or not any(d.value for d in crease.data))
@@ -386,9 +390,24 @@ def check_ignore_option(path, modules):
           and "converted to a Blender modifier" not in text.as_string())
 
 
+EDIT_SPLINE = ["0x00000060", "0x00000000"]  # its ClassID as the oracle writes it
+
+
+def edited_shape(path, o):
+    """Oracle node o's shape (fixture path) as 3ds Max evaluates it: under an Edit Spline that renders, the oracle's
+    shape (the base shape, without modifiers) with the splines of the fixture's sidecar (<name>.eval.jsonl: per
+    knot pos, in and out, no mid); else the oracle's."""
+    if not any(m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
+        return o["shape"]
+    with open(path[:-4] + ".eval.jsonl", encoding="ascii") as f:
+        record = next(r for r in map(json.loads, f) if r and r["name"] == o["name"])
+    return dict(o["shape"], splines=record["eval"]["splines"])
+
+
 def check_curve(label, ob, shape, meters):
     """A shape node's curve object against the oracle's knots (object space: no fixture shape has an object
-    offset): splines, points, cyclic flags, each segment's middle, resolution and bevel."""
+    offset), or a sidecar's (edited_shape: its handles are its curved segments' vectors): splines, points, cyclic
+    flags, each segment's middle, resolution and bevel."""
     check(label + ": curve object", ob.type == 'CURVE', ob.type)
     if ob.type != 'CURVE':
         return
@@ -418,9 +437,13 @@ def check_curve(label, ob, shape, meters):
               close([c for p in knots for c in p], [c for x in w["knots"] for c in x["pos"]], MATRIX_TOLERANCE))
         check("%s spline %d: FREE handles" % (label, k),
               all(p.handle_left_type == p.handle_right_type == 'FREE' for p in pts))
+        if any("mid" not in x for x in w["knots"]):
+            handles = [c for p in pts for c in list(p.handle_left / meters) + list(p.handle_right / meters)]
+            check("%s spline %d: handles at the vectors" % (label, k),
+                  close(handles, [c for x in w["knots"] for c in x["in"] + x["out"]], MATRIX_TOLERANCE))
         mids, expected = [], []
         for j, x in enumerate(w["knots"]):
-            if x["mid"] is None:
+            if x.get("mid") is None:
                 continue
             a, b = pts[j], pts[(j + 1) % n]
             mid = interpolate_bezier(a.co, a.handle_right, b.handle_left, b.co, 3)[1]

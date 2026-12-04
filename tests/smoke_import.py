@@ -65,6 +65,16 @@ failures = []
 REPORTS = []  # (level, message) of each scene the operator imported, while record_reports() wraps it
 EXTRUDE = ("0x000000a0", "0x00000000")  # its ClassID as the oracle writes it
 UVW_MAP = ("0x000f72b1", "0x00000000")
+# the classes MaxDrop evaluates on a shape, below its Extrude (convert/stackeval/ SHAPES): Edit Spline
+SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
+# the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh, Edit Poly,
+# FFD 2x2x2
+EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
+             ("0x21325596", "0x2cd10bd0")}
+# evaluated classes refused above an extrusion (not measured): Smooth; an edited Edit Mesh (not 3ds Max's own
+# triangles; one that changes nothing passes: no fixture has it, nor an edited one on an Editable Poly); an Edit Poly
+# with an operation (not 3ds Max's own polygons; one without passes: no fixture has it)
+REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7")}
 # TurboSmooth, MeshSmooth, Shell, Symmetry: kept as Blender modifiers (convert/modifiers.py)
 CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3b9b1a16", "0x6d84e8d0"),
                ("0x2d7e702b", "0x0be41a6e")}
@@ -73,6 +83,9 @@ FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
 # fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
 NOT_EVALUATED = {"FixtureUVWShrink"}
+# node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
+REFUSED = {"FixtureEMeshCreate": ("0x00000050", "0x00000000"),  # stack_edits: a clone and a made face
+           "FixtureEPolyExtrude": ("0x79aa6e1d", "0x71a075b7")}  # stack_edits: an extrude
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -81,8 +94,10 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "layers_render.max": 1,  # layers_render: FixtureByLayerNoReceive (its layer)
                   "vray_mesh_light.max": 1,  # vray_mesh_light: a mesh light without a mesh
                   "exposure.max": 2,  # exposure: FixtureExpTint's vignetting and white balance
-                  "stack_deform.max": 12,  # stack_deform: what sits above its Smooth and FFD modifiers
-                  "stack_edits.max": 3}  # stack_edits: what sits above its Edit Spline, Edit Mesh and Edit Poly
+                  # stack_deform: two Smooths' prevent indirect approximated
+                  "stack_deform.max": 2,
+                  # stack_edits: FixtureEMeshCreate's Edit Mesh and FixtureEPolyExtrude's Edit Poly refused
+                  "stack_edits.max": 2}
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point
@@ -95,10 +110,13 @@ LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "light
 def oracle_modifiers(path):
     """How many modifiers the report of path names as not applied (each class once per node whose stack holds it),
     from path's oracle (tests/fixtures/<name>.oracle.json); 0 without one. The rule is gather() in
-    maxdrop/convert/report.py. A shape whose lowest modifier that renders is an Extrude has it applied
-    (convert/extrude/), and so are the UVW Maps that render right above it, or right above a mesh
-    (convert/uvwmap.py), and the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above those is converted
-    to Blender modifiers (convert/modifiers.py): those are not counted."""
+    maxdrop/convert/report.py. A shape has the run of SHAPE_EVALUATED classes at the bottom of its stack applied
+    (curve or not) and an Extrude right above them (convert/extrude/), and so are the UVW Maps that render right
+    above it, or right above a mesh
+    (convert/uvwmap.py), and the run above them goes on through the EVALUATED classes (convert/stackeval/; a UVW
+    Map in NOT_EVALUATED is left unapplied and the run goes on, a modifier in REFUSED or of REFUSED_ON_EXTRUSION
+    above an Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is
+    converted to Blender modifiers (convert/modifiers.py): those are not counted."""
     try:
         with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
             nodes = json.load(f)["nodes"]
@@ -108,12 +126,23 @@ def oracle_modifiers(path):
         mods = [m for m in reversed(n["modifiers"]) if m["enabled"] and m["enabled_in_renders"]]  # bottom first
         applied = []
         if n["shape"] is not None:
-            if not (mods and tuple(mods[0]["class_id"]) == EXTRUDE):
-                mods = []  # a shape without an Extrude at the bottom: a curve, nothing applied
-            applied, mods = mods[:1], mods[1:]
+            k = 0
+            while k < len(mods) and tuple(mods[k]["class_id"]) in SHAPE_EVALUATED:
+                k += 1
+            applied = mods[:k]
+            if not (k < len(mods) and tuple(mods[k]["class_id"]) == EXTRUDE):
+                mods = []  # no Extrude right above them: a curve, nothing else applied
+            applied, mods = applied + mods[k:k + 1], mods[k + 1:]
         k = 0
-        while k < len(mods) and tuple(mods[k]["class_id"]) == UVW_MAP:
-            if n["name"] not in NOT_EVALUATED:
+        while k < len(mods):
+            cid = tuple(mods[k]["class_id"])
+            if cid == UVW_MAP:
+                if n["name"] not in NOT_EVALUATED:
+                    applied.append(mods[k])
+            elif cid not in EVALUATED or REFUSED.get(n["name"]) == cid or (
+                    n["shape"] is not None and cid in REFUSED_ON_EXTRUSION):
+                break
+            else:
                 applied.append(mods[k])
             k += 1
         while k < len(mods) and tuple(mods[k]["class_id"]) in CONVERTIBLE:

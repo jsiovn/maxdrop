@@ -109,24 +109,36 @@ Look At: the matrices of a node aimed by a Look At controller or a LookAt Constr
 at frame 0 (reader.controllers), baked. A node with a Look At controller aimed at a node also gets node.look_at, a
 LookAtDescription: the Track To constraint that keeps it aimed in Blender (built only on request, build.objects),
 or why none can (a roll, the Y axis: Track To has no roll and no downward up axis).
-Modifiers are listed, not evaluated: the base mesh is built, but for an Extrude on a shape and UVW Maps, and the
-modifiers converted to Blender modifiers.
+Modifiers are evaluated as a run from the bottom of the stack (stack.py): an Extrude on a shape, then the UVW Maps
+and the modifiers of a class convert.stackeval has an evaluator for (Smooth), in stack order; the first modifier
+that is neither ends the run, and what is above it is converted to Blender modifiers (below) or listed in
+node.modifiers, not applied. Per node: the run first (cached per run key and let go with the base's last node),
+then the Blender modifiers on what is above where it stopped, then the mesh description. The base mesh rides in a
+convert.stackeval Carrier (its kind and order from the base object's class); an evaluator gets it and returns a new
+one, or refuses: one issue "modifiers: <Class> not applied: <reason>" per run key, the mesh as it was below that
+modifier, the modifier and those above it then follow the rules of what is above the run. Each evaluated modifier
+adds its key part (stackeval.key_part: its index, its context's matrix and box, (derived object, slot) for per-node
+data, or the part its entry gives) to the mesh key, so instances share a mesh; the run key is the mesh key up to
+the last evaluated modifier. The positions are checked against single precision on the base, and again on the
+run's result when an evaluator moved them. Smooth: convert/stackeval/smooth.py.
 
 Extrude: a shape whose lowest modifier that renders is an Extrude becomes a MESH (convert.extrude), keyed (base
 object index, offset, Extrude modifier index), its offset baked like any mesh's; node.applied names the Extrude and
-node.modifiers the rest of the stack, which is not evaluated. A shape with another modifier below its Extrude, or
-whose Extrude cannot be evaluated, stays a curve (an issue).
+what the run above it applied, node.modifiers the rest of the stack. A shape with another modifier below its
+Extrude, or whose Extrude cannot be evaluated, stays a curve (an issue).
 
-UVW Map: the UVW Maps that render and sit right above the base mesh, or right above an applied Extrude, are evaluated
-into their map channel (convert.uvwmap), bottom first; each applied one adds (modifier index, its context matrix)
-to the mesh key and its name to node.applied. A UVW Map of a type evaluated nowhere here (shrink-wrap, face, XYZ to
-UVW), one writing the vertex color channel (no UV layer) or whose parameters cannot be read keeps the stored channel
-and stays in node.modifiers (an issue); so does one above any other modifier, which is not evaluated.
+UVW Map: the UVW Maps of the run (above the base mesh, an applied Extrude and the modifiers evaluated below them)
+are evaluated into their map channel (convert.uvwmap) in stack order; each applied one adds (modifier index, its
+context matrix) to the mesh key and its name to node.applied. A UVW Map of a type evaluated nowhere here
+(shrink-wrap, face, XYZ to UVW), one writing the vertex color channel (no UV layer) or whose parameters cannot be
+read keeps the stored channel and stays in node.modifiers (an issue), and the run goes on; one above the run is not
+evaluated (an issue), and neither is one above a shape that stays a curve (no Extrude right above its Edit Splines:
+3ds Max makes a closed shape a filled mesh; an issue, unless an Extrude above another modifier names it).
 
-Blender modifiers: right above what is evaluated here (the base mesh, an applied Extrude, the UVW Maps above them;
-one left unapplied changes no geometry), the run of TurboSmooth, MeshSmooth, Shell and Symmetry that render becomes
-node.converted (convert.modifiers ModifierDescriptions, bottom first), built as Subdivision Surface, Solidify and
-Mirror; the first other modifier, or one the rules refuse, ends the run, and each of the four above it is an issue.
+Blender modifiers: right above what is evaluated here (the run; a UVW Map left unapplied changes no geometry), the
+run of TurboSmooth, MeshSmooth, Shell and Symmetry that render becomes node.converted (convert.modifiers
+ModifierDescriptions, bottom first), built as Subdivision Surface, Solidify and Mirror; the first other modifier,
+or one the rules refuse, ends the run, and each of the four above it is an issue.
 The lowest converted smoother that changes the shading sets the mesh's, which adds ("shading", SMOOTH or CREASE) to the mesh key: SMOOTH
 leaves no sharp edge or flat face, CREASE keeps them and sets md.creases. A converted Shell gives its rim smoothing
 groups of its own in 3ds Max, hard against both surfaces: unless a smoother with Smooth Result is above it, the
@@ -183,10 +195,11 @@ from .nodes import _dome, _light, _camera, _primitive, _shape, _curve
 from .emitters import _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_shape, _source_object, _mesh_of
 from .stack import (
     _evaluated, _offset, _converted, _split, _mapping, _mapped_mesh, _name_zeroed, _extruded, _SHAPE_KIND, _SPENT_KIND,
-    _EXTRUDE_KIND, _DROPPED, _Extrusions, _layer, _layer_descriptions, _class_name,
+    _EXTRUDE_KIND, _DROPPED, _Extrusions, _layer, _layer_descriptions, _class_name, _rest, _above, _Ran, _Runs, _part,
+    _positions_fit, _ran, _described, _not_extruded, _Shaped, _shaped, _made_key,
 )
 from .rims import (
     _shading, _rim, _mirrors, _seam, _lowered, _unit, _reflection, welded, _rim_edges, _mirrored, _mirror_once,
     _face_normals, lowered, rim_issues, _name_rim, _rim_mirrors, _name_seam, _large,
 )
-from .walk import describe, read
+from .walk import describe, read, _base_mesh

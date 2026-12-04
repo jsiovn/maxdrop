@@ -75,8 +75,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "exposure": [],  # its box, without Generate Mapping Coords
     "layered": ["UVMap"],
     "procedurals": {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]},  # else UVMap
-    "stack_deform": ["UVMap"],  # its Smooth and FFD are not applied: the base meshes are built
-    "stack_edits": ["UVMap"],  # its Edit Mesh and Edit Poly are not applied: the base meshes are built
+    "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
+    "stack_edits": ["UVMap"],  # its Edit Meshes are applied (FixtureEMeshUVW's UVW Map above too), Edit Polys but one
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -117,10 +117,15 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                               "FixtureSphereSliceHemi": 29, "FixtureGeoHemi": 30, "FixtureGeoHemiTetra": 6,
                               "FixtureCylinderSlice": 30, "FixtureCylinderSliceDown": 19, "FixtureConeSlice": 26,
                               "FixtureTubeSlice": 36, "FixtureTorusSlice": 60, None: 0},
-               # boxes of 4 x 4 x 4 segments, a group per side (its Smooth and FFD are not applied)
-               "stack_deform": 48,
-               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Mesh and Edit Poly are not applied)
-               "stack_edits": 24}
+               # boxes of 4 x 4 x 4 segments, a group per side; the Smooths' raised tops: auto smooth the box's
+               # edges, prevent indirect two more, the bits none; the FFD nodes' TurboSmooth (Smooth Result) none
+               "stack_deform": {"FixtureSmoothIndirectUVW": 50, "FixtureSmoothIndirectTurbo": 50,
+                                "FixtureSmoothBitsUVW": 0, "FixtureSmoothBitsTurbo": 0,
+                                "FixtureFFDPointsTurbo": 0, "FixtureFFDLatticeTurbo": 0, None: 48},
+               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Polys only move vertices); its Edit Meshes
+               # are: FixtureEMeshDelete's hole opens two box edges (open: not sharp); FixtureEPolyTurbo's TurboSmooth
+               # (Smooth Result) is converted above its Edit Poly and smooths every edge
+               "stack_edits": {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0, None: 24}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target"}
@@ -276,14 +281,16 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        # stack_shell: an open Line's two corner columns and the rim the Shell above hardens (top and
                        # bottom, not the ends on the Symmetry's plane, which its Mirror welds below the Shell)
                        "FixtureShellUnderSymExtrude": 8,
-                       "FixtureExtDownStart": 16, "FixtureExtDownEndReal": 12}
+                       "FixtureExtDownStart": 16, "FixtureExtDownEndReal": 12,
+                       "FixtureESplExtrude": 12}  # stack_edits: a Rectangle under an Edit Spline
 EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "FixtureExtIsland": 2,
                  "FixtureExtOpen": None, "FixtureExtMirror": 2, "FixtureExtAdaptive": 2, "FixtureExtShapeIDs": 0,
                  "FixtureExtShapeIDsRect": 2, "FixtureUVWExtrude": 2, "FixturePieRevExt": 2,
                  "FixtureExtGrid": 0, "FixtureExtGridCircle": None,  # grid caps: a holed solid; one cap
                  "FixturePieRevWrapExt": 2, "FixturePieExt": 2, "FixtureArcRevExt": None, "FixtureClockwiseExt": 2,
                  "FixtureHoleExt": 0, "FixtureShellUnderSymExtrude": None,
-                 "FixtureExtDownStart": None, "FixtureExtDownEndReal": None}  # one cap each
+                 "FixtureExtDownStart": None, "FixtureExtDownEndReal": None,  # one cap each
+                 "FixtureESplExtrude": 2}
 VALUE_TOLERANCE = 1e-4
 SPECULAR_LEVEL = 0.5  # the IR's specular is a reflection weight: 1 is Blender's Specular IOR Level 0.5
 TWIN_LABEL, WEIGHT_LABEL = "Without reflection", "Reflection weight"  # a weight between 0 and 1 (maxdrop-em3.119)

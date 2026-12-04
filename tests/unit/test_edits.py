@@ -1,0 +1,392 @@
+# SPDX-FileCopyrightText: 2026 jsiovn
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Tests of maxdrop/reader/edits.py, the edits of Edit Mesh, Edit Poly, Edit Spline and FFD 2x2x2: no Blender. Every
+node of stack_edits and the FFD nodes of stack_deform against the values docs/FORMAT.md names, and synthetic
+chunks: cut short, a count past the chunk, an oversized record, a BitArray longer than its chunk, a NaN, a leaf
+where a container belongs give EditError; a record not read here is kept.
+
+    python -I -m unittest discover tests
+"""
+import importlib
+import math
+import os
+import struct
+import sys
+import types
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
+STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
+
+_PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
+if _PKG not in sys.modules:
+    _pkg = types.ModuleType(_PKG)
+    _pkg.__path__ = [os.path.join(ROOT, "maxdrop")]
+    sys.modules[_PKG] = _pkg
+cfb = importlib.import_module(_PKG + ".reader.cfb")
+chunks = importlib.import_module(_PKG + ".reader.chunks")
+classids = importlib.import_module(_PKG + ".reader.classids")
+scene = importlib.import_module(_PKG + ".reader.scene")
+modifiers = importlib.import_module(_PKG + ".reader.modifiers")
+edits = importlib.import_module(_PKG + ".reader.edits")
+EditError = edits.EditError
+MOD = classids.SC_OSMODIFIER
+EDIT_CLASSES = {classids.EDIT_MESH: "Edit Mesh", classids.EDIT_POLY: "Edit Poly",
+                classids.EDIT_SPLINE: "Edit Spline"}
+CONSTANTS = (edits.Constant(0x0300, 2), edits.Constant(0x0320, 1), edits.Constant(0x0324, 27),
+             edits.Constant(0x0328, 48))
+ZERO = (0.0, 0.0, 0.0)
+
+
+def _read(path):
+    """{node name: [(class name, what the reader made)]} of every edit modifier and FFD 2x2x2 of a fixture, read
+    while the file is open: the results are plain data."""
+    out = {}
+    with cfb.CompoundFile(path) as cf:
+        s = scene.Scene.from_file(cf)
+        reader = modifiers.Modifiers(s)
+        for n in s.nodes():
+            for m in reader.stack(n).modifiers:
+                read = edits.CONTEXT_READERS.get((m.superclass, m.class_id))
+                if read is not None:
+                    out.setdefault(n.name, []).append((EDIT_CLASSES[m.class_id], read(m.context.data)))
+                elif (m.superclass, m.class_id) == (MOD, classids.FFD_2X2X2):
+                    out.setdefault(n.name, []).append(("FFD 2x2x2", edits.read_ffd(s.chunk(m.index))))
+    return out
+
+
+@unittest.skipUnless(os.path.exists(STACK_EDITS), "no stack_edits")
+class TestStackEdits(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.read = _read(STACK_EDITS)
+
+    def one(self, name, cls):
+        (got,) = self.read[name]
+        self.assertEqual(got[0], cls, name)
+        return got[1]
+
+    def test_every_node_parses(self):
+        self.assertEqual(sorted(self.read), sorted(
+            ["FixtureESplPlain", "FixtureESplKnot", "FixtureESplAdded", "FixtureESplKnotWide", "FixtureESplExtrude",
+             "FixtureEMeshPlain", "FixtureEMeshVerts", "FixtureEMeshDelete", "FixtureEMeshCreate",
+             "FixtureEMeshMatSG", "FixtureEMeshUVW", "FixtureEPolyPlain", "FixtureEPolyVerts", "FixtureEPolyExtrude",
+             "FixtureEPolyTurbo"]))
+
+    def test_edit_mesh_plain(self):
+        self.assertEqual(self.one("FixtureEMeshPlain", "Edit Mesh"), edits.EditMesh(0, 0, 0, ()))
+
+    def test_edit_mesh_moves(self):
+        for name in ("FixtureEMeshVerts", "FixtureEMeshUVW"):
+            em = self.one(name, "Edit Mesh")
+            self.assertEqual((em.state, em.vertex_count, em.face_count), (4, 26, 48), name)
+            moved = edits.Moves((edits.Move(0, (2.0, 3.0, 4.0)), edits.Move(25, (2.0, 3.0, 4.0))))
+            self.assertEqual(em.records, (moved,) + CONSTANTS, name)
+
+    def test_edit_mesh_delete(self):
+        em = self.one("FixtureEMeshDelete", "Edit Mesh")
+        self.assertEqual(em.records, (edits.DeletedFaces(edits.Bits(48, (4,))),) + CONSTANTS)
+
+    def test_edit_mesh_material_and_smoothing(self):
+        em = self.one("FixtureEMeshMatSG", "Edit Mesh")
+        self.assertEqual(em.records[:2], (
+            edits.AttributeChanges((edits.AttributeChange(4, 0x10, 192), edits.AttributeChange(5, 0x10, 192))),
+            edits.SmoothingChanges((edits.SmoothingChange(4, 4, 4), edits.SmoothingChange(5, 4, 4)))))
+        self.assertEqual(em.records[2:], CONSTANTS)  # value 192: the zero-based ID 6 (3ds Max's 7) shifted by 5
+
+    def test_edit_mesh_create(self):
+        em = self.one("FixtureEMeshCreate", "Edit Mesh")
+        clones, faces = em.records[:2]
+        self.assertEqual(clones, edits.Clones(tuple(edits.Clone(v, (0.0, 0.0, -5.0)) for v in (0, 3, 4))))
+        (face,) = faces.items
+        self.assertEqual((face.lead, face.vertices, face.smoothing, face.material, face.flags & 0xFFFF),
+                         (0, (26, 27, 28), 2, 1, 3))  # group 2, ID 2 (zero-based 1)
+        self.assertEqual(em.records[2:6], CONSTANTS)
+        self.assertEqual(em.records[6:], (edits.MapVertices(((1.0, 0.0, 0.0), (1.0, 0.5, 0.0), (0.5, 0.5, 0.0))),
+                                          edits.MapFaces(((27, 28, 29),))))
+
+    def test_edit_poly_plain(self):
+        self.assertEqual(self.one("FixtureEPolyPlain", "Edit Poly"), edits.EditPoly(()))
+
+    def test_edit_poly_transform(self):
+        for name in ("FixtureEPolyVerts", "FixtureEPolyTurbo"):
+            (op,) = self.one(name, "Edit Poly").operations
+            self.assertEqual((op.op, op.selection, op.unknown), (53, None, ()), name)
+            self.assertEqual([(p.id, p.i32) for p in op.parameters], [(14, 0), (71, 0)], name)
+            self.assertEqual(op.data.name, name)
+            self.assertEqual(len(op.data.offsets), 26, name)
+            moved = {k: v for k, v in enumerate(op.data.offsets) if v != ZERO}
+            self.assertEqual(moved, {0: (2.0, 3.0, 4.0), 25: (2.0, 3.0, 4.0)}, name)
+
+    def test_edit_poly_extrude(self):
+        (op,) = self.one("FixtureEPolyExtrude", "Edit Poly").operations
+        self.assertEqual((op.op, op.selection, op.data, op.unknown), (41, edits.Bits(24, (1,)), None, ()))
+        p = {x.id: x for x in op.parameters}
+        self.assertEqual(list(p), [37, 36, 120])
+        self.assertEqual((p[37].f32, p[36].i32, p[120].f32), (5.0, 0, 1.0))
+
+    def test_edit_spline_records(self):
+        plain = self.one("FixtureESplPlain", "Edit Spline")
+        self.assertEqual((plain.state, plain.inputs, len(plain.maps)), (0, 1, 1))
+        self.assertEqual(plain.maps[0], tuple(edits.SplineRecord(0, k, ZERO, 0) for k in range(12)))
+        for name in ("FixtureESplKnot", "FixtureESplKnotWide", "FixtureESplExtrude"):
+            es = self.one(name, "Edit Spline")
+            self.assertEqual((es.state, es.inputs, len(es.maps)), (4, 1, 1), name)
+            self.assertEqual(es.maps[0], tuple(edits.SplineRecord(0, k, (3.0, 4.0, 0.0) if k in (3, 4, 5) else ZERO, 0)
+                                               for k in range(12)), name)
+            (spline,) = es.stored  # the moved knot, as of the edit
+            self.assertEqual(spline.knots[1].point, (-12.0, 14.0, 0.0), name)
+
+    def test_edit_spline_topology(self):
+        es = self.one("FixtureESplAdded", "Edit Spline")
+        self.assertEqual(es.maps, (tuple(edits.SplineRecord(-1, -1, ZERO, 0) for _k in range(12)),))
+        self.assertEqual([(len(sp.knots), sp.closed) for sp in es.stored], [(4, True), (4, True)])
+        self.assertEqual(es.stored[0].knots[0].point, (15.0, 10.0, 0.0))  # width 30, as when it was outlined
+        self.assertTrue(math.isclose(es.stored[1].knots[0].point[0], 12.0, abs_tol=1e-4))
+
+
+@unittest.skipUnless(os.path.exists(STACK_DEFORM), "no stack_deform")
+class TestStackDeform(unittest.TestCase):
+    def test_ffd_points(self):
+        read = _read(STACK_DEFORM)
+        ffd = {name: got[0][1] for name, got in read.items()}
+        self.assertEqual(sorted(ffd), sorted(["FixtureFFDPointsUVW", "FixtureFFDPointsTurbo", "FixtureFFDLatticeUVW",
+                                              "FixtureFFDLatticeTurbo", "FixtureFFDSharedA", "FixtureFFDSharedB"]))
+        rest = [(float(i >> 2 & 1), float(i >> 1 & 1), float(i & 1)) for i in range(8)]
+        for name, points in ffd.items():
+            self.assertEqual(len(points), 8, name)
+        points = ffd["FixtureFFDPointsUVW"]
+        self.assertEqual(points[1:7], tuple(rest[1:7]))
+        for got, want in ((points[0], (-0.15, -0.1, 0.0)), (points[7], (1.1, 1.0, 1.25))):
+            self.assertTrue(all(math.isclose(g, w, abs_tol=1e-6) for g, w in zip(got, want)), got)
+        self.assertEqual(ffd["FixtureFFDPointsTurbo"], points)
+        self.assertEqual(ffd["FixtureFFDSharedA"], ffd["FixtureFFDSharedB"])  # one modifier
+        moved = [i for i, p in enumerate(ffd["FixtureFFDLatticeUVW"]) if p != rest[i]]
+        self.assertEqual(moved, [5])
+
+
+def leaf(cid, payload=b""):
+    return struct.pack("<HI", cid, 6 + len(payload)) + payload
+
+
+def node(cid, *children):
+    body = b"".join(children)
+    return struct.pack("<HI", cid, (6 + len(body)) | 0x80000000) + body
+
+
+def chunk(data):
+    return chunks.index(data)[0]
+
+
+def u32(v):
+    return struct.pack("<I", v)
+
+
+def bitarray(count, payload):
+    return leaf(0x2700, u32(count) + payload)
+
+
+def mesh(*records, counts=(26, 48)):
+    return chunk(node(0x2512, leaf(0x2740, u32(4)), node(0x4000, leaf(0x0100, u32(counts[0])),
+                                                         leaf(0x0110, u32(counts[1])), *records)))
+
+
+def moves(*items, count=None):
+    body = b"".join(struct.pack("<I3f", v, *xyz) for v, xyz in items)
+    return leaf(0x0140, u32(len(items) if count is None else count) + body)
+
+
+def poly(*records):
+    return chunk(node(0x2512, node(0x0200, bitarray(26, bytes(4))), leaf(0x0240), *records))
+
+
+def operation(op, *params, selection=leaf(0x0400), data=None):
+    parts = [leaf(0x0230, u32(op)), node(0x0234, node(0x0600, selection, *(leaf(0x0410, u32(i) + raw)
+                                                                            for i, raw in params)))]
+    if data is not None:
+        parts.append(data)
+    return b"".join(parts)
+
+
+def spline_knots(n):
+    return node(0x1010, leaf(0x2900, u32(n)), leaf(0x2904, u32(0)),
+                leaf(0x290A, b"".join(struct.pack("<iif9fI", 3, 0, 0.25, *([float(k)] * 9), 0) for k in range(n))),
+                leaf(0x290D, u32(1)))
+
+
+def spline(records, stored=(4,)):
+    body = b"".join(struct.pack("<ii3fI", s, v, *xyz, 0) for s, v, xyz in records)
+    mapped = node(0x1030, leaf(0x1000, u32(1)), node(0x1010, leaf(0x1010, u32(len(records)) + body)))
+    return chunk(node(0x2512, node(0x1000, leaf(0x1020, u32(4)), mapped,
+                                   node(0x1040, *(spline_knots(n) for n in stored), leaf(0x1050, u32(6))))))
+
+
+def ffd(payload):
+    return chunk(node(0x0018, leaf(0x2000, u32(1)), leaf(0x0200, payload)))
+
+
+NAN = float("nan")
+
+
+class TestSynthetic(unittest.TestCase):
+    def test_mesh_records_round_trip(self):
+        em = edits.read_edit_mesh(mesh(moves((1, (1.0, 2.0, 3.0))), node(0x0270, bitarray(48, b"\x01" + bytes(5))),
+                                       leaf(0x0170, b"\x01\x02"), node(0x0400, bitarray(26, b"\x03" + bytes(3))),
+                                       node(0x0410, leaf(0x0001))))
+        self.assertEqual(em.records, (edits.Moves((edits.Move(1, (1.0, 2.0, 3.0)),)),
+                                      edits.DeletedFaces(edits.Bits(48, (0,))), edits.Unknown(0x0170, 2),
+                                      edits.Selection(0x0400, edits.Bits(26, (0, 1))), edits.Unknown(0x0410, 6)))
+
+    def test_bits_past_the_count_are_ignored_and_trailing_bytes_allowed(self):
+        em = edits.read_edit_mesh(mesh(node(0x0270, bitarray(3, b"\xff\xff"))))
+        self.assertEqual(em.records, (edits.DeletedFaces(edits.Bits(3, (0, 1, 2))),))
+
+    def test_mesh_damage(self):
+        good = struct.pack("<I3f", 0, 1.0, 2.0, 3.0)
+        cases = {
+            "cut short": mesh(leaf(0x0140, u32(2) + good)),
+            "count past the chunk": mesh(moves((0, (1.0, 2.0, 3.0)), count=1000000)),
+            "oversized": mesh(leaf(0x0140, u32(1) + good + b"\x00")),
+            "no count": mesh(leaf(0x0140, b"\x01\x00")),
+            "nan": mesh(moves((0, (NAN, 0.0, 0.0)))),
+            "nan map vertex": mesh(leaf(0x0334, u32(1) + struct.pack("<3f", 0.0, NAN, 0.0))),
+            "bits past the chunk": mesh(node(0x0270, bitarray(48, bytes(5)))),
+            "bits without a count": mesh(node(0x0270, leaf(0x2700, b"\x01"))),
+            "deleted faces as a leaf": mesh(leaf(0x0270, bytes(10))),
+            "deleted faces without bits": mesh(node(0x0270, leaf(0x0001))),
+            "record as a container": mesh(node(0x0140, leaf(0x0001))),
+            "constant of 5 bytes": mesh(leaf(0x0300, bytes(5))),
+            "no counts": chunk(node(0x2512, node(0x4000, leaf(0x0100, u32(1))))),
+            "no edit": chunk(node(0x2512, leaf(0x2740, u32(4)))),
+            "a leaf": chunk(leaf(0x2512)),
+            "a damaged tree": chunk(node(0x2512, struct.pack("<HI", 0x4000, 400) + b"ab")),
+        }
+        for why, data in cases.items():
+            with self.subTest(why), self.assertRaises(EditError):
+                edits.read_edit_mesh(data)
+        with self.assertRaises(EditError):
+            edits.read_edit_mesh(None)
+
+    def test_edit_error_is_a_chunk_error(self):
+        self.assertTrue(issubclass(EditError, chunks.ChunkError))
+
+    def test_poly_operations(self):
+        offsets = struct.pack("<6f", 1.0, 2.0, 3.0, 0.0, 0.0, 0.0)
+        data = node(0x0238, leaf(0x12C3, u32(2)), leaf(0x12C4, offsets), leaf(0x12C5, "Box".encode("utf-16-le")))
+        ep = edits.read_edit_poly(poly(operation(53, (14, u32(0)), data=data), leaf(0x0999, b"z"),
+                                       operation(41, (37, struct.pack("<f", 2.5)),
+                                                 selection=node(0x0400, bitarray(6, b"\x05")))))
+        first, second = ep.operations
+        self.assertEqual((first.op, first.data, first.unknown), (53, edits.NodeData(((1.0, 2.0, 3.0), ZERO), "Box"),
+                                                                  (edits.Unknown(0x0999, 1),)))
+        self.assertEqual((second.op, second.selection, second.parameters[0].f32), (41, edits.Bits(6, (0, 2)), 2.5))
+        self.assertIsNone(second.data)
+
+    def test_poly_parameter_values(self):
+        p = edits.Parameter(7, struct.pack("<f", NAN))
+        with self.assertRaises(EditError):
+            p.f32
+        with self.assertRaises(EditError):
+            edits.Parameter(7, b"\x00\x00").i32
+        self.assertEqual(edits.Parameter(7, struct.pack("<i", -3)).i32, -3)
+
+    def test_poly_damage(self):
+        offsets = struct.pack("<3f", 1.0, 2.0, 3.0)
+        cases = {
+            "offsets past the chunk": operation(53, data=node(0x0238, leaf(0x12C3, u32(1000)), leaf(0x12C4, offsets))),
+            "offsets oversized": operation(53, data=node(0x0238, leaf(0x12C3, u32(1)), leaf(0x12C4, offsets * 2))),
+            "nan offset": operation(53, data=node(0x0238, leaf(0x12C3, u32(1)),
+                                                  leaf(0x12C4, struct.pack("<3f", 0.0, 0.0, NAN)))),
+            "offsets without a count": operation(53, data=node(0x0238, leaf(0x12C4, offsets))),
+            "node data as a leaf": operation(53, data=leaf(0x0238, bytes(4))),
+            "parameter cut short": leaf(0x0230, u32(53)) + node(0x0234, node(0x0600, leaf(0x0400),
+                                                                              leaf(0x0410, b"\x0e\x00"))),
+            "parameters as a leaf": leaf(0x0230, u32(53)) + leaf(0x0234, bytes(8)),
+            "no parameter list": leaf(0x0230, u32(53)) + node(0x0234, leaf(0x0001)),
+            "operation id of 2 bytes": leaf(0x0230, b"\x35\x00"),
+            "selection past the chunk": operation(41, selection=node(0x0400, bitarray(64, b"\x01"))),
+            "two parameter records": operation(53, (14, u32(0))) + node(0x0234, node(0x0600, leaf(0x0400))),
+        }
+        for why, records in cases.items():
+            with self.subTest(why), self.assertRaises(EditError):
+                edits.read_edit_poly(poly(records))
+
+    def test_spline(self):
+        es = edits.read_edit_spline(spline([(0, 0, (1.0, 2.0, 3.0)), (-1, -1, ZERO)], stored=(4, 2)))
+        self.assertEqual((es.state, es.inputs), (4, 1))
+        self.assertEqual(es.maps, ((edits.SplineRecord(0, 0, (1.0, 2.0, 3.0), 0),
+                                    edits.SplineRecord(-1, -1, ZERO, 0)),))
+        self.assertEqual([len(sp.knots) for sp in es.stored], [4, 2])
+        bare = edits.read_edit_spline(chunk(node(0x2512, node(0x1000, leaf(0x1020, u32(0))))))
+        self.assertEqual(bare, edits.EditSpline(0, None, (), None))
+
+    def test_spline_damage(self):
+        record = struct.pack("<ii3fI", 0, 0, 0.0, 0.0, 0.0, 0)
+        def with_map(payload):
+            return chunk(node(0x2512, node(0x1000, node(0x1030, leaf(0x1000, u32(1)),
+                                                             node(0x1010, leaf(0x1010, payload))))))
+        bad_knot = node(0x1010, leaf(0x2900, u32(1)), leaf(0x290A, struct.pack("<iif9fI", 9, 0, 0.0, *([0.0] * 9), 0)))
+        cases = {
+            "count past the chunk": with_map(u32(1000) + record),
+            "cut short": with_map(u32(2) + record),
+            "nan offset": with_map(u32(1) + struct.pack("<ii3fI", 0, 0, NAN, 0.0, 0.0, 0)),
+            "no input count": chunk(node(0x2512, node(0x1000, node(0x1030, node(0x1010))))),
+            "map list as a leaf": chunk(node(0x2512, node(0x1000, node(0x1030, leaf(0x1000, u32(1)),
+                                                                        leaf(0x1010, u32(0)))))),
+            "a bad stored spline": chunk(node(0x2512, node(0x1000, node(0x1040, spline_knots(4), bad_knot)))),
+            "stored knots past the chunk": chunk(node(0x2512, node(0x1000, node(0x1040, node(
+                0x1010, leaf(0x2900, u32(100000)), leaf(0x290A, bytes(52)), leaf(0x290D, u32(1))))))),
+            "no edit": chunk(node(0x2512, leaf(0x1020, u32(0)))),
+        }
+        for why, data in cases.items():
+            with self.subTest(why), self.assertRaises(EditError):
+                edits.read_edit_spline(data)
+
+    def test_ffd(self):
+        rest = [(float(i >> 2 & 1), float(i >> 1 & 1), float(i & 1)) for i in range(8)]
+        self.assertEqual(edits.read_ffd(ffd(b"".join(struct.pack("<3f", *p) for p in rest))), tuple(rest))
+        for why, data in {"cut short": ffd(bytes(95)), "oversized": ffd(bytes(108)),
+                          "nan": ffd(struct.pack("<3f", NAN, 0.0, 0.0) + bytes(84)),
+                          "no points": chunk(node(0x0018, leaf(0x2000, u32(1)))),
+                          "a leaf": chunk(leaf(0x0018, bytes(96)))}.items():
+            with self.subTest(why), self.assertRaises(EditError):
+                edits.read_ffd(data)
+
+    def test_item_cap(self):
+        """One read makes at most MAX_ITEMS records, items, set bits and offsets; the budget is per read."""
+        saved = edits.MAX_ITEMS
+        edits.MAX_ITEMS = 8  # every chunk of a list, the two counts included, is one
+        try:
+            five = moves(*((k, (0.0, 0.0, 0.0)) for k in range(5)))
+            self.assertEqual(len(edits.read_edit_mesh(mesh(five)).records[0].items), 5)  # 2 counts, 1 record, 5 items
+            self.assertEqual(len(edits.read_edit_mesh(mesh(five)).records[0].items), 5)  # a fresh budget
+            cases = {
+                "items": (edits.read_edit_mesh, mesh(moves(*((k, ZERO) for k in range(6))))),
+                "records": (edits.read_edit_mesh, mesh(*(leaf(0x0999) for _k in range(7)))),
+                "set bits": (edits.read_edit_mesh, mesh(node(0x0270, bitarray(8, bytes([0xFF]))))),
+                "offsets": (edits.read_edit_poly, poly(operation(53, data=node(
+                    0x0238, leaf(0x12C3, u32(6)), leaf(0x12C4, bytes(72)))))),
+                "parameters": (edits.read_edit_poly, poly(operation(53, *((k, u32(0)) for k in range(6))))),
+                "spline records": (edits.read_edit_spline, spline([(0, k, ZERO) for k in range(9)], stored=())),
+            }
+            for why, (read, data) in cases.items():
+                with self.subTest(why), self.assertRaises(EditError):
+                    read(data)
+            self.assertEqual(edits.read_edit_mesh(mesh(node(0x0270, bitarray(8, bytes([0x0F]))))).records[0].bits,
+                             edits.Bits(8, (0, 1, 2, 3)))
+        finally:
+            edits.MAX_ITEMS = saved
+
+    def test_poly_unknown_parameter_chunks(self):
+        """In 0x0600, 0x0440 and 0x0450 are known and skipped; any other chunk is kept on the operation."""
+        params = node(0x0234, node(0x0600, leaf(0x0400), leaf(0x0410, u32(14) + u32(0)), node(0x0440, leaf(0x0500)),
+                                   leaf(0x0450, u32(4)), leaf(0x0460, b"ab")))
+        (op,) = edits.read_edit_poly(poly(leaf(0x0230, u32(53)) + params)).operations
+        self.assertEqual(([p.id for p in op.parameters], op.unknown), ([14], (edits.Unknown(0x0460, 2),)))
+
+
+if __name__ == "__main__":
+    unittest.main()
