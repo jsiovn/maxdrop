@@ -337,18 +337,17 @@ def _name_zeroed(desc, md, node):
 
 def _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, node, offset, meters, ranges=None, shaped=None):
     """The _Ran of shape base under the Extrude ext and the run above it (_mapped_mesh: its Carrier's kind
-    EXTRUSION, order None), mesh key (base, offset, the stage's key parts, Extrude index); shaped, the _Shaped of the
-    shape stage below the Extrude (None: none, the base shape). None when the shape or the Extrude cannot be read or
-    the scene's MAX_BUILT_CORNERS are spent (an issue, once per base object, stage and Extrude: _Extrusions), or
-    when its positions do not fit single precision (_mapped_mesh, which gets ranges; the shape is then drawn as a
-    curve)."""
+    EXTRUSION, order None), mesh key (base, offset (_offset's: None for the identity), the stage's key parts, Extrude
+    index); shaped, the _Shaped of the shape stage below the Extrude (None: none, the base shape). None when the shape
+    or the Extrude cannot be read or the scene's MAX_BUILT_CORNERS are spent (an issue, once per base object, stage
+    and Extrude: _Extrusions), or when its positions do not fit single precision (_mapped_mesh, which gets ranges; the
+    shape is then drawn as a curve)."""
     data = extrusions.get(base, ext, node, shaped=shaped)
     if isinstance(data, tuple):
         kind, text = data
         if kind != _SHAPE_KIND and extrusions.tell(base, ext, shaped):  # a refused shape: _shape named it
             desc.issues.append((node, "extrude: " + ("not made: " + text if kind == _SPENT_KIND else text)))
         return None
-    offset = None if offset == controllers.IDENTITY else offset
     carrier = stackeval.Carrier(data, None, True, stackeval.EXTRUSION)
     key = (base, offset) + (shaped.key if shaped is not None else ()) + (ext.index,)
     return _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges,

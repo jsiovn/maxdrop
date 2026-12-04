@@ -15,7 +15,7 @@ Refused (not applied, the reason the report gives): data that cannot be read (an
 it); some records -1 and others not; a record that names another vertex or spline; an edit of more than one input
 spline or record list; an input of other than one spline or whose Bezier vertex count is not the records'; a context
 matrix other than the identity (the space of the offsets is open: maxdrop-8gz.6.1); records -1 without a stored
-shape. No bpy.
+shape, or with one that holds no spline. No bpy.
 """
 from ...reader import edits
 from .base import is_identity, Refused
@@ -72,6 +72,8 @@ def evaluate(_scene, modifier, shape):
     if all(unmapped):
         if es.stored is None:
             raise Refused("its records are -1 and it holds no stored shape (0x1040)")
+        if not es.stored:
+            raise Refused("its stored shape holds no spline")
         return shape._replace(splines=es.stored, issues=()), ()
     spline = shape.splines[0]
     knots = tuple(k._replace(in_vec=_add(k.in_vec, records[_PER_KNOT * j].offset),

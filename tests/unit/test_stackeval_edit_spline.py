@@ -157,6 +157,8 @@ class Rules(unittest.TestCase):
         turned = tuple(tuple(r) for r in IDENTITY[:3]) + ((1.0, 0.0, 0.0, 1.0),)
         self.assert_refused(edit_spline_data(mapped()), "context matrix", tm=turned)
         self.assert_refused(edit_spline_data([spline_record(-1, -1)] * 12), "no stored shape")
+        self.assert_refused(edit_spline_data([spline_record(-1, -1)] * 12, stored=[]),
+                            "its stored shape holds no spline")
         self.assert_refused(edit_spline_data(mapped(moved={4: (math.inf, 0.0, 0.0)})), "cannot be read")
         self.assert_refused(None, "no per-node data")
 
