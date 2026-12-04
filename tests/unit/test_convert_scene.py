@@ -116,6 +116,7 @@ UV_LAYERS = {
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are not applied: the base meshes are built
     "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are not applied: the base meshes are built
+    "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -189,7 +190,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
                      ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10")}
 # placeholders the fixtures hold: lookat's Point helper
-PLACEHOLDERS = {"lookat": {"Point": 1}}
+PLACEHOLDERS = {"lookat": {"Point": 1},
+                "stack_rest": {"Bone": 2}}  # stack_rest: the bones of its Skins
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -283,7 +285,13 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_xform": ["modifiers: TurboSmooth above XForm is not converted",
                           "uvw map: a UVW Map above XForm is not evaluated"],
           # stack_epoly: nothing above its Edit Polys; they are left out without a line yet
-          "stack_epoly": []}
+          "stack_epoly": [],
+          # stack_rest: what sits above its Attribute Holders, Skins, Morphers and Physique (not evaluated yet)
+          "stack_rest": ["modifiers: TurboSmooth above Skin is not converted"]
+          + ["uvw map: a UVW Map above Attribute Holder is not evaluated"] * 2
+          + ["uvw map: a UVW Map above Morpher is not evaluated"] * 2
+          + ["uvw map: a UVW Map above Physique is not evaluated"]
+          + ["uvw map: a UVW Map above Skin is not evaluated"] * 2}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -547,7 +555,8 @@ class Fixtures(unittest.TestCase):
                     "stack_ffd": SHARP_EDGES_SEGMENTED_BOX,
                     "stack_ffd_b": SHARP_EDGES_SEGMENTED_BOX,
                     "stack_xform": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "stack_epoly": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_epoly": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    "stack_rest": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
