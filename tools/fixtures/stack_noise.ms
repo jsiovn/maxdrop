@@ -3,7 +3,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Noise modifiers on Editable Poly boxes (20 x 20 x 20, 4 x 4 x 4 segments, mapping coordinates on), Animate Noise
--- off; a scale of 7 unless said (no vertex then sits on a whole noise coordinate, where the noise is 0):
+-- off; a scale of 7 unless said (no vertex then sits on a whole noise coordinate in the first octave, where the
+-- noise is 0):
 -- FixtureNoiseZ: strength on one axis, [0, 0, 5], seed 0.
 -- FixtureNoiseXYZ: strength on three axes, [4, 3, 5], seed 0.
 -- FixtureNoiseSeed: as FixtureNoiseXYZ with seed 7.

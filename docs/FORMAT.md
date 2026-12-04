@@ -743,7 +743,8 @@ no MAXScript route: the panel's pick only), so its rest is not shown.
 ### Noise
 
 stack_noise (`tools/fixtures/stack_noise.ms`): Editable Poly boxes of 20 with 4 x 4 x 4 segments, each with a Noise
-(Animate Noise off, scale 7 unless said, so that no vertex sits on a whole noise coordinate, where the noise is 0):
+(Animate Noise off, scale 7 unless said, so that no vertex sits on a whole noise coordinate in the first octave,
+where the noise is 0):
 strength on one axis (FixtureNoiseZ), on three (FixtureNoiseXYZ, `[4, 3, 5]`), seed 7, scale 13, fractal (roughness
 0.3, iterations 4), the gizmo moved by `[3, -2, 4]`, the center moved to `[2, 1, -3]`, and FixtureNoiseUVW under a
 UVW Map. Its sidecar `tests/fixtures/stack_noise.eval.jsonl` holds per node `eval`, `probed` (the UVW Map off) and
@@ -778,8 +779,8 @@ moves by `strength * d`, axis by axis, where `q = p - gizmo position - center` (
 - Fractal: N replaced by `sum over i < iterations of N(2^i s.a, 2^i s.b, 2^i w) * 2^(-i H)`, `H = 1 - roughness`
   (Musgrave's fBm, lacunarity 2; the third input is scaled too).
 
-Every vertex of every case lies within 7.8e-6 file units of the sidecar (its seven digits and 3ds Max's float
-arithmetic), the fractal case included; the UVW Map above moves nothing.
+With N sampled from 3ds Max (below), every vertex of every case lies within 7.8e-6 file units of the sidecar (its
+seven digits and 3ds Max's float arithmetic), the fractal case included; the UVW Map above moves nothing.
 
 N itself, sampled through MAXScript: Perlin's gradient noise of 1985 (the reference `noise3`) over a lattice of period
 512 on each axis: 0 at every lattice point, the cubic `3t^2 - 2t^3` between them, one unit gradient per table entry. The
@@ -792,7 +793,7 @@ within 3e-7. The permutation of 512 that picks a lattice point's entry (`P[P[x] 
 the samples fix only together with the table) is not reproduced: no shuffle of the same `rand()` stream gives it
 (Fisher-Yates down or up, `% 512` or `% (i + 1)`, starting up to 1,500 draws after the table or before it, under any
 rotation and value offset; the two `% 512` shuffles up to 20,000 draws after it). With the permutation sampled out of
-3ds Max, `noise3` matches 3ds Max within 1.3e-7, and the rule above gives the sidecar within 7.8e-6; MaxDrop does not
+3ds Max, `noise3` matches 3ds Max within 1.3e-7 (the rule's 7.8e-6 above); MaxDrop does not
 commit such a table, so it does not evaluate Noise.
 
 ## Layers
@@ -3043,7 +3044,8 @@ Transient parameters are mostly not stored (VRayMtl: 25 of the 80 parameters of 
 (VRayMtl's alias 56 in block 5, VRayBlendMtl `blend_0`...): the parity test does not compare transient
 parameters. A block may store no entry at all (Standard's dynamics block, 4).
 
-The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 2, 3 or 6), then per
+The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 1, 2, 3 or 6; 1 on every
+Noise, Taper and Twist block of stack_basic and stack_noise), then per
 parameter a `0x0002` container: `0x0003` `u32` index, an empty `0x0004` on some (unknown), and the value chunk
 `0x0100` + ParamType: `0x0100` float, `0x0101` int, `0x0104` bool (fixtures: the Bitmap's Placement and Output,
 the Standard material's sampler), `0x0103` point3 (3 `f32`: stack_noise's Noise strength, [Noise](#noise));
