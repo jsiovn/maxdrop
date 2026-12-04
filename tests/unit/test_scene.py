@@ -738,7 +738,7 @@ class TestFixtures(unittest.TestCase):
                  # Controller
                  "FFD 2x2x2": 67, "Master Point Controller": 64,
                  "FFD 3x3x3": 67, "FFD 4x4x4": 67,  # stack_ffd: 64 point slots too, as FFD 2x2x2
-                 "Morpher": 3001, "Bezier Point3": 2}  # stack_rest: its Morphers, a bone's controller
+                 "Morpher": 3001, "Bezier Point3": 2}  # stack_rest: its Morphers, its Skins' point controllers
         # stack_ffd: FFD(box) and FFD(cyl) have 3 + n slots and their Master Point Controller n, n their point count
         # (0x0300: the counts per axis)
         by_count = {(0x8AB36CC5, 0x82D7FE74), (0x98F37A63, 0x3FFE9BCA)}
