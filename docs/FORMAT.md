@@ -221,8 +221,10 @@ the smoothing groups of every face, per polygon (a quad's two triangles share th
 
 MaxDrop's rule (`maxdrop/convert/stackeval/smooth.py`) gives these hard edges and flat faces, not 3ds Max's group
 numbers. Provisional (P1, settled by maxdrop-8gz.6.2): a triangle mesh (an Editable Mesh) or a primitive below a
-Smooth is evaluated the same way, by the normals of the faces the data has; no fixture shows it. An edge whose angle
-lies within 1e-6 radians of the threshold is refused (the side 3ds Max takes is open, below), and so is a Smooth
+Smooth is evaluated the same way, by the normals of the faces the data has; stack_bases (below) shows it: 3ds Max's 9
+hard edges on FixtureBaseSmoothMesh and 24 on the Box and the Cylinder, but 13 where 3ds Max gives 12 with prevent
+indirect smoothing (FixtureBaseSmoothMeshIndirect: every edge over the threshold, a line in the report). An edge whose
+angle lies within 1e-6 radians of the threshold is refused (the side 3ds Max takes is open, below), and so is a Smooth
 above an Extrude (not measured).
 
 On other bases (stack_bases, `tools/fixtures/stack_bases.ms`; its sidecar `tests/fixtures/stack_bases.eval.jsonl`
@@ -696,9 +698,12 @@ Go / no-go: the reader can tell from the file when a modifier acts on a selectio
 when the object right below it that keeps a selection (an Edit Mesh or an Edit Poly, else the base) is in a level
 other than object, the modifier acts on that level's selection (vertex: the selected vertices; face: the selected
 faces), and its context, stored, is the selection's. The fixture's bases below an Edit Mesh or an Edit Poly are at
-object level. MaxDrop 1.1.0 evaluates a UVW Map right above an Editable Poly or Mesh whatever its level, so on
-FixtureSelPolyFaceUVWSub and FixtureSelMeshFaceUVWSub it maps every face with the gizmo fitted to the one selected
-polygon: that polygon's two triangles equal 3ds Max's, the other 46 differ (`tests/unit/test_uvwmap.py` pins them).
+object level. MaxDrop reads no selection yet (provisional P2, settled by maxdrop-8gz.6.3): it applies every modifier
+of the table, whatever the level below, to everything, with the stored context. So the four ...VertFFDSub nodes
+deform every vertex inside the lattice (the "everything" column, 3.0 off), the two ...FaceSmoothSub nodes get 24 hard
+edges where 3ds Max gives 14, and the four ...FaceUVWSub nodes map every face with the gizmo fitted to the one
+selected polygon: that polygon's two triangles equal 3ds Max's, the other 46 differ (`tests/unit/test_uvwmap.py`
+pins them); the ...Obj nodes equal 3ds Max's.
 
 The route: the Create panel takes an Editable Poly back to object level (its `GetEPolySelLevel` answers `#object`
 after `max create mode`); selecting another node in the Modify panel does not, so the fixture script stays there.
