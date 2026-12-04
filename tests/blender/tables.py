@@ -154,7 +154,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "stack_rest": 24}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
-CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target"}
+CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
+               "BoneGeometry": "Bone"}  # stack_rest: its bones
 FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group, every face flat
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in

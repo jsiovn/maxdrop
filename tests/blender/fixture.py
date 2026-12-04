@@ -258,16 +258,19 @@ def run_fixture(path, modules):
     check("%s: the report counts each converted modifier" % name,
           sum(rep.modifiers_converted.values()) == converted, str(dict(rep.modifiers_converted)))
 
+    held = sum(desc.placeholders.values())
     if modified:
-        check("%s: report published, nothing left out but the %d modifiers and %d issues" % (name, modified, issues),
+        check("%s: report published, nothing left out but the %d modifiers, %d placeholders and %d issues" % (
+            name, modified, held, issues),
               level == "WARNING" and published and not rep.approximated
-              and rep.left_out == sum(rep.modifiers.values()) + issues and sum(rep.modifiers.values()) == modified
-              and line.endswith("; %d modifier%s not applied%s. See the text %s." % (
+              and rep.left_out == sum(rep.modifiers.values()) + held + issues
+              and sum(rep.modifiers.values()) == modified
+              and line.endswith("; %s%d modifier%s not applied%s. See the text %s." % (
+                  "%d placeholder%s, " % (held, "" if held == 1 else "s") if held else "",
                   modified, "" if modified == 1 else "s", ", %d issue%s" % (issues, "" if issues == 1 else "s")
                   if issues else "", build_report.TEXT_NAME)),
               line)
-    elif desc.placeholders:
-        held = sum(desc.placeholders.values())
+    elif held:
         check("%s: report published, nothing left out but the %d placeholders and %d issues" % (name, held, issues),
               level == "WARNING" and published and rep.left_out == held + issues, line)
     elif issues:
