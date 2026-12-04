@@ -90,25 +90,26 @@ FFD_2 = ("0x21325596", "0x2cd10bd0")
 # node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
 REFUSED = {"FixtureEMeshCreate": EDIT_MESH,  # stack_edits: a clone and a made face
            "FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
-# stack_contexts: every edit modifier, its context matrix not the identity
+# stack_contexts: every edit modifier, its context matrix not the identity (maxdrop-8gz.6.1)
 REFUSED.update({"FixtureCtx%s%s" % (k, s): cid
                 for k, cid in (("ESpl", EDIT_SPLINE), ("EMesh", EDIT_MESH), ("EPoly", EDIT_POLY))
                 for s in ("A", "B", "UVWA", "UVWB")})
 # stack_bases: an Edit Mesh on an Editable Poly or a Box (not 3ds Max's own triangles; its extrusions are refused
-# above an Extrude), an Edit Poly on an Editable Mesh, a Box or an Editable Poly with a dead vertex
+# above an Extrude), an Edit Poly on an Editable Mesh, a Box or an Editable Poly with a dead vertex (maxdrop-8gz.6.2)
 REFUSED.update({"FixtureBaseEMesh%s%s" % (b, k): EDIT_MESH
                 for b in ("Poly", "Box") for k in ("Verts", "Delete", "MatID")})
 REFUSED.update({"FixtureBaseEPoly%s" % b: EDIT_POLY for b in ("Mesh", "Box", "Dead")})
-# stack_emesh: every Edit Mesh, at a record MaxDrop does not evaluate
+# stack_emesh: every Edit Mesh, at a record MaxDrop does not evaluate (maxdrop-8gz.6.4)
 REFUSED.update({"FixtureEM%s" % k: EDIT_MESH for k in ("VertDelete", "VertDeleteMove", "Weld", "Collapse", "Flip",
                                                         "Edges", "FaceHide", "VertHide", "Weight", "Detach", "Extrude",
                                                         "Chamfer", "Break", "Tess", "CloneUV", "MixedA", "MixedB",
                                                         "Stacked", "MadeEdits")})
-# stack_epoly: an Edit Poly with an operation MaxDrop does not evaluate, or two transforms
+# stack_epoly: an Edit Poly with an operation MaxDrop does not evaluate, or two transforms (maxdrop-8gz.6.5)
 REFUSED.update({"FixtureEP%s" % k: EDIT_POLY for k in ("TwoMoves", "EmptyExtrude", "EmptyMat", "MatID", "Smooth",
                                                         "ClearSmooth", "Flip", "Delete", "DeleteMove", "DeleteKeep",
                                                         "MatMove")})
 # stack_ffd_b: FFD 2x2x2 deforming all vertices (FixtureFFDNoBox's is a copy of FixtureFFD2All's), and over a plane
+# (maxdrop-8gz.6.6)
 REFUSED.update({"FixtureFFD2All": FFD_2, "FixtureFFDNoBox": FFD_2, "FixtureFFDFlat": FFD_2})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
@@ -123,20 +124,20 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # stack_edits: FixtureEMeshCreate's Edit Mesh and FixtureEPolyExtrude's Edit Poly refused
                   "stack_edits.max": 2,
                   # stack_contexts: its Edit Splines, Edit Meshes and Edit Polys refused (their context matrices),
-                  # the UVW Maps above them
+                  # the UVW Maps above them (maxdrop-8gz.6.1)
                   "stack_contexts.max": 18,
                   # stack_bases: FixtureBaseSmoothMeshIndirect's prevent indirect approximated, nine Edit Meshes and
-                  # three Edit Polys refused on bases other than their own
+                  # three Edit Polys refused on bases other than their own (maxdrop-8gz.6.2)
                   "stack_bases.max": 13,
-                  "stack_select.max": 0,  # stack_select: its modifiers applied (the selections are not read)
-                  "stack_emesh.max": 19,  # stack_emesh: every Edit Mesh refused
-                  "stack_ffd.max": 10,  # stack_ffd: what sits above its FFDs
-                  # stack_ffd_b: three FFD 2x2x2 refused, the UVW Maps above its FFDs
+                  "stack_select.max": 0,  # stack_select: its modifiers applied (selections not read: maxdrop-8gz.6.3)
+                  "stack_emesh.max": 19,  # stack_emesh: every Edit Mesh refused (maxdrop-8gz.6.4)
+                  "stack_ffd.max": 10,  # stack_ffd: what sits above its FFDs (maxdrop-8gz.6.6)
+                  # stack_ffd_b: three FFD 2x2x2 refused, the UVW Maps above its FFDs (maxdrop-8gz.6.6)
                   "stack_ffd_b.max": 8,
-                  "stack_xform.max": 2,  # stack_xform: what sits above its XForms
-                  "stack_epoly.max": 11,  # stack_epoly: eleven Edit Polys refused
-                  "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers
-                  "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise
+                  "stack_xform.max": 2,  # stack_xform: what sits above its XForms (maxdrop-8gz.6.7)
+                  "stack_epoly.max": 11,  # stack_epoly: eleven Edit Polys refused (maxdrop-8gz.6.5)
+                  "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers (maxdrop-8gz.6.8)
+                  "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (maxdrop-8gz.6.9)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's bones

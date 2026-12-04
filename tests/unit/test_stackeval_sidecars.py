@@ -24,7 +24,8 @@ from maxdrop_unit_tests.convert_scene_support import conv, numpy, ROOT  # noqa: 
 
 FIXTURES = ("stack_bases", "stack_epoly", "stack_select")
 TOLERANCE = 1e-4  # file units: the sidecar's single-precision positions
-# MaxDrop's Box has another vertex order than 3ds Max's (docs/FORMAT.md, stack_bases): the same points, sorted
+# MaxDrop's Box has another vertex order than 3ds Max's (docs/FORMAT.md, stack_bases; maxdrop-8gz.6.2): the same
+# points, sorted
 OTHER_ORDER = {"FixtureBaseSmoothBox"}
 # stack_select: an FFD above a vertex selection deforms every vertex inside the lattice, where 3ds Max moves the
 # selected ones (provisional P2, maxdrop-8gz.6.3): 3.0 off, the "everything" column of docs/FORMAT.md

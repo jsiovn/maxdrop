@@ -155,7 +155,7 @@ SHARP_EDGES_EXTRUDE = {"FixtureExtRect": 4 * 2 + 8, "FixtureExtL": 6 + 12, "Fixt
                        "FixtureShellUnderSymExtrude": 2 + 6,
                        # stack_edits: a Rectangle under an Edit Spline, extruded: its corner columns and both rims
                        "FixtureESplExtrude": 4 + 8,
-                       # stack_bases: the Rectangle of one segment under an Edit Mesh not applied
+                       # stack_bases: the Rectangle of one segment under an Edit Mesh not applied (maxdrop-8gz.6.2)
                        "FixtureBaseEMeshExtrudeVerts": 4 + 8,
                        "FixtureBaseEMeshExtrudeDelete": 4 + 8,
                        "FixtureBaseEMeshExtrudeMatID": 4 + 8}
@@ -302,7 +302,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 3
           + ["uvw map: a UVW Map above FFD(box) is not evaluated",
              "uvw map: a UVW Map above FFD(cyl) is not evaluated"],
-          # stack_xform: what sits above its XForms (not evaluated yet); the XForms are left out without a line
+          # stack_xform: what sits above its XForms (not evaluated yet: maxdrop-8gz.6.7); the XForms are left out
+          # without a line
           "stack_xform": ["modifiers: TurboSmooth above XForm is not converted",
                           "uvw map: a UVW Map above XForm is not evaluated"],
           # stack_epoly: its Edit Polys that only move or hide are applied; the others are refused at their first
@@ -313,13 +314,14 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
              "modifiers: Edit Poly not applied: operation 41 is not evaluated"]
           + ["modifiers: Edit Poly not applied: operation 69 is not evaluated"] * 2
           + ["modifiers: Edit Poly not applied: operation 70 is not evaluated"] * 3,
-          # stack_rest: what sits above its Attribute Holders, Skins, Morphers and Physique (not evaluated yet)
+          # stack_rest: what sits above its Attribute Holders, Skins, Morphers and Physique (not evaluated yet:
+          # maxdrop-8gz.6.8)
           "stack_rest": ["modifiers: TurboSmooth above Skin is not converted"]
           + ["uvw map: a UVW Map above Attribute Holder is not evaluated"] * 2
           + ["uvw map: a UVW Map above Morpher is not evaluated"] * 2
           + ["uvw map: a UVW Map above Physique is not evaluated"]
           + ["uvw map: a UVW Map above Skin is not evaluated"] * 2,
-          # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (not evaluated yet)
+          # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (not evaluated yet: maxdrop-8gz.6.9)
           "stack_noise": ["uvw map: a UVW Map above Noise is not evaluated"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
@@ -351,12 +353,12 @@ SHARP_EDGES_TWO_SEGMENT_BOX = 24
 # FixtureEPolyTurbo: its TurboSmooth (Smooth Result) is converted above the Edit Poly and smooths every edge
 SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0}
 # shapes under a UVW Map, which 3ds Max fills into a mesh: curves, the UVW Map not evaluated (stack_contexts' Edit
-# Spline pair)
+# Spline pair, refused: maxdrop-8gz.6.1)
 CURVES_UNDER_EXTRUDE = {"FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
 # stack_bases: MaxDrop's vertices and triangles where the oracle's base counts do not apply: a Smooth applied on a
 # primitive (the counts 3ds Max gives); an Edit Mesh or Edit Poly refused on a primitive, an extrusion or an
 # Editable Poly with a dead vertex, the mesh below built (the oracle's are after the modifier, or count the dead
-# vertex and its faces)
+# vertex and its faces). maxdrop-8gz.6.2 settles them
 BUILT_BELOW = {"FixtureBaseSmoothBox": (26, 48), "FixtureBaseSmoothCyl": (20, 36),
                "FixtureBaseEMeshBoxVerts": (26, 48), "FixtureBaseEMeshBoxDelete": (26, 48),
                "FixtureBaseEMeshBoxMatID": (26, 48), "FixtureBaseEMeshExtrudeVerts": (8, 12),
@@ -366,7 +368,8 @@ BUILT_BELOW = {"FixtureBaseSmoothBox": (26, 48), "FixtureBaseSmoothCyl": (20, 36
 # FixtureBaseSmoothMeshIndirect: every edge over the threshold, 13, where 3ds Max keeps one of them smooth, 12:
 # prevent indirect smoothing approximated, how 3ds Max picks them is open: docs/FORMAT.md), the box with a dead
 # vertex (its Edit Poly refused, its four faces gone: 24 less the 6 edges at the hole); else boxes of 2 x 2 x 2
-# segments, and the Smooth's cylinder (3ds Max's 24 too)
+# segments, and the Smooth's cylinder (3ds Max's 24 too). 13 and the refused Edit Poly follow the code where 3ds Max
+# differs: maxdrop-8gz.6.2 settles them
 SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 13, "FixtureBaseEPolyDead": 18}
 # stack_ffd_b: the plane, one group (no edge between two faces of different groups); else boxes of 4 x 4 x 4 segments
 SHARP_EDGES_FFD_B = {"FixtureFFDFlat": 0}

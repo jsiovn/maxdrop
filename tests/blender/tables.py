@@ -141,7 +141,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "stack_contexts": 24,
                # the folded grids under their Smooth (3ds Max's 9; every edge over the threshold where 3ds Max keeps
                # one smooth, 12: prevent indirect approximated, open in docs/FORMAT.md), the box with a dead vertex
-               # (its Edit Poly refused); else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24)
+               # (its Edit Poly refused); else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24).
+               # 13 and the refused Edit Poly follow the code where 3ds Max differs: maxdrop-8gz.6.2 settles them
                "stack_bases": {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 13,
                                "FixtureBaseEPolyDead": 18, None: 24},
                # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes too: MaxDrop's Smooth acts on every face where
@@ -322,7 +323,7 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        "FixtureShellUnderSymExtrude": 8,
                        "FixtureExtDownStart": 16, "FixtureExtDownEndReal": 12,
                        "FixtureESplExtrude": 12,  # stack_edits: a Rectangle under an Edit Spline
-                       # stack_bases: the Rectangle of one segment under an Edit Mesh not applied
+                       # stack_bases: the Rectangle of one segment under an Edit Mesh not applied (maxdrop-8gz.6.2)
                        "FixtureBaseEMeshExtrudeVerts": 12, "FixtureBaseEMeshExtrudeDelete": 12,
                        "FixtureBaseEMeshExtrudeMatID": 12}
 EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "FixtureExtIsland": 2,
@@ -334,13 +335,14 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  "FixtureExtDownStart": None, "FixtureExtDownEndReal": None,  # one cap each
                  "FixtureESplExtrude": 2,
                  "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": 2,
-                 "FixtureBaseEMeshExtrudeMatID": 2}  # stack_bases: the extrusion below the Edit Mesh
+                 "FixtureBaseEMeshExtrudeMatID": 2}  # stack_bases: the extrusion below the Edit Mesh (maxdrop-8gz.6.2)
 # stack_bases: extrusions under an Edit Mesh refused (not 3ds Max's own triangles), the oracle's values after it: the
-# checks it changes (the moved vertices the box, the deleted face the counts; a material ID neither)
+# checks it changes (the moved vertices the box, the deleted face the counts; a material ID neither). maxdrop-8gz.6.2
 EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}, "FixtureBaseEMeshExtrudeDelete": {"counts"}}
 # stack_contexts: Edit Splines refused, their context matrix not the identity (maxdrop-8gz.6.1): the base shape is built
 EDIT_SPLINE_REFUSED = {"FixtureCtxESplA", "FixtureCtxESplB", "FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
-# stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle counts them, the mesh not
+# stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle counts them, the mesh not (its Edit
+# Poly refused: maxdrop-8gz.6.2)
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
 VALUE_TOLERANCE = 1e-4
 SPECULAR_LEVEL = 0.5  # the IR's specular is a reflection weight: 1 is Blender's Specular IOR Level 0.5

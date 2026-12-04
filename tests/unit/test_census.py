@@ -26,6 +26,7 @@ STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
 # derived objects no node holds: vray_mesh_light's light keeps its own mesh under a Shell (Replace mesh with light)
 OWN_DERIVED = {"vray_mesh_light.max": 1}
 # nodes whose stack the reader names an issue in: stack_xform's Reset XForm context without a 0x2510
+# (maxdrop-8gz.4.11)
 NODES_WITH_ISSUES = {"stack_xform.max": 1}
 
 

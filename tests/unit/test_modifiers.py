@@ -29,7 +29,7 @@ STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 COUNTS_IN_SHOWN_NAME = {(0x8AB36CC5, 0x82D7FE74), (0x98F37A63, 0x3FFE9BCA)}
 SHOWN_COUNTS = re.compile(r" \d+x\d+x\d+$")
 # stack_xform: the context of the XForm Reset XForm makes holds no 0x2510 (3ds Max's context: the identity); the
-# reader keeps no context and names it in the stack's issues
+# reader keeps no context and names it in the stack's issues (maxdrop-8gz.4.11 reads it as the identity)
 CONTEXT_ISSUES = {"FixtureXFormReset": ["modifier context 0: no matrix (0x2510)"]}
 
 
