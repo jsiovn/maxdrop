@@ -105,6 +105,7 @@ UV_LAYERS = {
     "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
     "stack_edits": collections.defaultdict(lambda: ["UVMap"], {"FixtureESplExtrude": []}),  # its Edit Meshes are
     # applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys but the extrude; its Extrude makes no mapping
+    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are not applied: the base meshes are built
     # per mesh: the boxes and the cylinder have channel 1; the folded grids and the extrusions none
     "stack_bases": collections.defaultdict(lambda: ["UVMap"], {"FixtureBaseSmoothMesh": [],
                                                                "FixtureBaseSmoothMeshIndirect": [],
