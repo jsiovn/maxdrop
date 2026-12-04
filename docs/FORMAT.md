@@ -740,6 +740,61 @@ matrix at frame 0 equals the matrix of `0x0480` and the skinned node's equals `0
 shows one bone; the layout with several is not known). Physique could not be attached by script (3ds Max 2020 has
 no MAXScript route: the panel's pick only), so its rest is not shown.
 
+### Noise
+
+stack_noise (`tools/fixtures/stack_noise.ms`): Editable Poly boxes of 20 with 4 x 4 x 4 segments, each with a Noise
+(Animate Noise off, scale 7 unless said, so that no vertex sits on a whole noise coordinate, where the noise is 0):
+strength on one axis (FixtureNoiseZ), on three (FixtureNoiseXYZ, `[4, 3, 5]`), seed 7, scale 13, fractal (roughness
+0.3, iterations 4), the gizmo moved by `[3, -2, 4]`, the center moved to `[2, 1, -3]`, and FixtureNoiseUVW under a
+UVW Map. Its sidecar `tests/fixtures/stack_noise.eval.jsonl` holds per node `eval`, `probed` (the UVW Map off) and
+`below` (the Noise off too), as stack_rest's.
+
+**Noise** `(0xF997B124, 0)`, superclass `0x810` (MAXScript `NoiseModifier`): references `[gizmo
+Position/Rotation/Scale (Position XYZ, Euler XYZ, Bezier Scale), center Position XYZ, old ParamBlock]`; the gizmo's
+and the center's position are the values of their three Bezier Floats (`0x7127` / `0x2501`): FixtureNoiseGizmo
+`[3, -2, 4]`, FixtureNoiseCenter `[2, 1, -3]`, `[0, 0, 0]` on the others. Its context: `0x2510` identity, `0x2511` the
+box, `0x2513` `00 01 04 00`; no `0x2512`. The old ParamBlock (`0x0001` 9, `0x0005` 1):
+
+| Index | Parameter | Value chunk | stack_noise |
+|---|---|---|---|
+| 0 | seed | `0x0101` int | 0; FixtureNoiseSeed 7 |
+| 1 | scale | `0x0100` float | 7; FixtureNoiseScale 13 |
+| 2 | fractal | `0x0101` int (0 / 1) | 0; FixtureNoiseFractal 1 |
+| 3 | roughness | `0x0100` float | 0; FixtureNoiseFractal 0.3 |
+| 4 | iterations | `0x0100` float | 6 as created; FixtureNoiseFractal 4 |
+| 5 | animate (Animate Noise) | `0x0101` int (0 / 1) | 0 |
+| 6 | frequency | `0x0100` float | 0.25 as created |
+| 7 | phase | `0x0201` (held by a controller: the block's one reference, a Bezier Float with two keys, 0 at tick 0 and 16000 at tick 16000, frame 100) | not used with Animate Noise off |
+| 8 | strength | `0x0103` point3 (3 `f32`) | `[0, 0, 5]`; `[4, 3, 5]` |
+
+What the sidecar shows (a proof in plain Python on `maxdrop/reader`, not kept, with 3ds Max's `noise3` sampled in
+the session): with Animate Noise off, a vertex p in object space (the context's matrix is the identity on every node)
+moves by `strength * d`, axis by axis, where `q = p - gizmo position - center` (each tried alone), `s = q / scale +
+(0.5, 0.5, 0.5)` and
+
+- `d.x = N(s.y, s.z, w)`, `d.y = N(s.x, s.z, w)`, `d.z = N(s.x, s.y, w)`: each axis reads the two other coordinates. N
+  is MAXScript's `noise3`, unscaled. w is a whole number the seed picks: a lookup of the seed modulo 512 in N's own
+  permutation (one offset fits the 21 seeds sampled: 0 to 16, 100, 1000, 12345, 65535).
+- Fractal: N replaced by `sum over i < iterations of N(2^i s.a, 2^i s.b, 2^i w) * 2^(-i H)`, `H = 1 - roughness`
+  (Musgrave's fBm, lacunarity 2; the third input is scaled too).
+
+Every vertex of every case lies within 7.8e-6 file units of the sidecar (its seven digits and 3ds Max's float
+arithmetic), the fractal case included; the UVW Map above moves nothing.
+
+N itself, sampled through MAXScript: Perlin's gradient noise of 1985 (the reference `noise3`) over a lattice of period
+512 on each axis: 0 at every lattice point, the cubic `3t^2 - 2t^3` between them, one unit gradient per table entry. The
+gradient table is reproduced from a published algorithm: the C runtime's `rand()` of Microsoft's compiler (`x = x *
+214013 + 2531011`, 15 bits from bit 16), from a state whose low 26 bits are `0x85E85` (only those bits reach the table),
+512 entries in turn, each a 1D, a 2D, a 3D and a 4D gradient: one `rand() % 1024 - 512`, then 2, 3 and 4 such values
+drawn again until their length is at most 512 (no equality seen), normalized; `noise3` uses the 3D ones. Every lattice
+gradient sampled (1,649 lattice points: the 512 of each axis through the origin and a corner of 7 x 7) is one of these,
+within 3e-7. The permutation of 512 that picks a lattice point's entry (`P[P[x] + y] + z`, with offsets per axis that
+the samples fix only together with the table) is not reproduced: no shuffle of the same `rand()` stream gives it
+(Fisher-Yates down or up, `% 512` or `% (i + 1)`, starting up to 1,500 draws after the table or before it, under any
+rotation and value offset; the two `% 512` shuffles up to 20,000 draws after it). With the permutation sampled out of
+3ds Max, `noise3` matches 3ds Max within 1.3e-7, and the rule above gives the sidecar within 7.8e-6; MaxDrop does not
+commit such a table, so it does not evaluate Noise.
+
 ## Layers
 
 A layer is an object of class Base Layer `(0x7E9858FE, 0x1DBA1DF0)`, superclass `0x10F0`; a node's slot 6 points
@@ -2991,8 +3046,8 @@ parameters. A block may store no entry at all (Standard's dynamics block, 4).
 The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 2, 3 or 6), then per
 parameter a `0x0002` container: `0x0003` `u32` index, an empty `0x0004` on some (unknown), and the value chunk
 `0x0100` + ParamType: `0x0100` float, `0x0101` int, `0x0104` bool (fixtures: the Bitmap's Placement and Output,
-the Standard material's sampler); `0x0102` color and `0x0103` point3 follow the SDK's ParamType, no fixture has
-them.
+the Standard material's sampler), `0x0103` point3 (3 `f32`: stack_noise's Noise strength, [Noise](#noise));
+`0x0102` color follows the SDK's ParamType, no fixture has it.
 A parameter a controller holds has an empty `0x0200` + ParamType instead (no value), and the block's own
 references (`0x2034`) hold the controllers, one per such parameter in index order: stack_basic's Noise block
 animates entry 7 alone, a Bezier Float at slot 0; the Standard shader blocks of standard_physical and
@@ -4056,6 +4111,11 @@ Not shown by any fixture yet, so not stated above:
   object; a Morpher with several channels or targets (progressive morph), limits, an animated channel, `0x0150`,
   the rest of `0x0130`, `0x0180` to `0x0195` and its slot 0 block; the Attribute Holder's `0x0010`; the custom
   attribute's own data.
+- Of Noise ([Noise](#noise)): the permutation of 512 its `noise3` reads (the gradient table and the rule are
+  reproduced; the permutation only by copying it out of 3ds Max, which MaxDrop does not do); Animate Noise on
+  (phase and frequency); a fractional iteration count; the gizmo turned or scaled, gizmo and center moved
+  together; a context other than the identity (a Noise shared by several nodes, as stack_basic's); a Noise above a
+  sub-object selection; a Noise on a shape.
 - Of Smooth and FFD 2x2x2 ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)): how prevent indirect smoothing assigns
   the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
   quads around a raised vertex folded found 2 of the 4 edges over the threshold hard; stack_bases' folded grid 12 of
@@ -4123,7 +4183,9 @@ Not shown by any fixture yet, so not stated above:
     forever with one key). Three Bezier Scales, interval `(0, 0)`, have a key at time 0 whose value differs from the
     saved value (by under 2 %): the oracle agrees with the saved value, which the interval rule picks. One Bezier
     Float with the empty interval `(-2^31, -2^31)` and its one key at 16000 is a Noise modifier's, not a
-    transform's: what 3ds Max makes of it is not known;
+    transform's: its phase ([Noise](#noise): stack_noise's phase controllers hold two keys, 0 at tick 0 and 16000
+    at tick 16000, and Animate Noise off leaves the phase unused); what one key does with Animate Noise on is not
+    known;
   - Look At `(0x2006, 0)` on a camera and a light of each scene: evaluated as [Look At](#look-at) says, their
     world matrices equal the oracle's (all 662 nodes without modifiers of scene A, all 2,042 of scene B).
 - Controllers no file shows yet (`reader/controllers/` assumes them): a controller without `0x2500` (none in the corpus
