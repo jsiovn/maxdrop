@@ -90,9 +90,9 @@ Reference slots of a node, checked on every node of every fixture (`test_scene.p
 Flags in `0x0960` seen so far: `0x800` on most nodes, `0` on the three instances and the copy in instances (the
 source has `0x800`) and on the two references in modifier_pivot, `0x100800` on the hidden node of layers_flags
 and on FixtureHiddenParent of layers_more, `0x200800` on FixtureFrozen of layers_more, `0x40` on the group head of
-layers_flags, `0x900` on the two group members and `0x4800` on the six nodes of lookat a Look At controller aims at
-(`test_scene.py`, `test_flags_and_pair_heads`, which also checks the first `0x2035` values above). Decoded from
-layers_flags, layers_more and lookat:
+layers_flags, `0x900` on the two group members, `0x4800` on the six nodes of lookat a Look At controller aims at
+and `0x804` on the two bones of stack_rest (`test_scene.py`, `test_flags_and_pair_heads`, which also checks the first
+`0x2035` values above). Decoded from layers_flags, layers_more, lookat and stack_rest:
 
 | Bit | Meaning |
 |---|---|
@@ -101,6 +101,7 @@ layers_flags, layers_more and lookat:
 | `0x40` | group head (FixtureGroup, a Dummy whose children are the members) |
 | `0x100` | group member (FixtureGroupA and FixtureGroupB) |
 | `0x4000` | the target of a Look At controller (the five Target objects and FixtureAim; not on a node only a LookAt Constraint aims at). Not read: the controller names its target |
+| `0x4` | Bone On (`boneEnable`): stack_rest's two bones; in a probe (not committed) a Box with Bone On also had `0x804` and a bone with it off `0x800`. Not read |
 
 `0x800` is not decoded. Renderable is not in `0x0960` (FixtureNoRender has `0x800`) but in `0x099C`, a `u32` on
 every node of every fixture: `0x0F00D600` on each node, `0x0F005600` on FixtureNoRender (and the two shadow
@@ -157,7 +158,7 @@ A modifier context `0x2500`:
 | `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only, 4 = turned and translated: stack_contexts) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6); absent in the context Reset XForm makes ([XForm](#xform)) |
 | `0x2511` | 6 x `f32`: the context's box, min then max; `+1e30` x 3, `-1e30` x 3 = not computed when saved | `getModContextBBoxMin/Max` where stored; FixtureSharedA/B `[-15, -5, -10]..[15, 5, 10]` |
 | `0x2513` | 4 bytes: `00 01 04 00` on most, `00 00 04 04` and `00 00 04 00` on the shared contexts | not decoded |
-| `0x2512` | the modifier's per-node data: empty in stack_basic (FixtureTurbo's TurboSmooth); in 29 of 126 contexts of scene A, 80 of 121 of scene B | Edit Spline, Edit Mesh and Edit Poly: [their section](#edit-spline-edit-mesh-and-edit-poly); other classes not decoded |
+| `0x2512` | the modifier's per-node data: empty in stack_basic (FixtureTurbo's TurboSmooth); in 29 of 126 contexts of scene A, 80 of 121 of scene B | Edit Spline, Edit Mesh and Edit Poly: [their section](#edit-spline-edit-mesh-and-edit-poly); Skin's in part: [its section](#attribute-holder-skin-morpher-and-physique-at-rest); other classes not decoded |
 
 Max computes a context's box when the modifier first needs it: modifier_pivot, built by script and saved before
 anything evaluated its stacks, holds empty boxes for its Bend and its TurboSmooth, while the oracle, dumped after
@@ -695,6 +696,48 @@ polygon: that polygon's two triangles equal 3ds Max's, the other 46 differ (`tes
 
 The route: the Create panel takes an Editable Poly back to object level (its `GetEPolySelLevel` answers `#object`
 after `max create mode`); selecting another node in the Modify panel does not, so the fixture script stays there.
+
+### Attribute Holder, Skin, Morpher and Physique at rest
+
+stack_rest (`tools/fixtures/stack_rest.ms`): Editable Poly boxes of 20 with 2 x 2 x 2 segments, each with the
+modifier under test and a UVW Map above it (FixtureRestSkin also a TurboSmooth above that); the script's header lists
+the cases. Its sidecar `tests/fixtures/stack_rest.eval.jsonl` holds per node, in object space, 3ds Max's evaluated
+mesh under `eval`, under `probed` the same with the modifiers above the one under test switched off (its output) and
+under `below` with the modifier under test switched off too (the mesh it receives); a bone's three are the same.
+
+| Class | ClassID, superclass | References | Its own data |
+|---|---|---|---|
+| Attribute Holder (MAXScript `EmptyModifier`) | `(0x6335C722, 0x86DAB700)`, `0x810` | none | `0x0010`, 8 bytes `01 00 00 00 00 00 00 00` (not decoded); no `0x2512` in its context |
+| Skin | `(0x0095C723, 0x00015666)`, `0x810` | 17 slots with one bone: 0 ParamBlock2, 1 Bezier Point3, 2 to 6 ParamBlock2, 7 to 9 empty, 10 the bone's node, 11 and 12 Bezier Point3, 13 to 16 Bezier Float | `0x0480` the bone's node matrix when it was bound (`0x03E8`: 12 `f32`, rows 1 to 4, then `0x03F2`), `0x0025` its inverse; per context, in `0x2512`: `0x0010` the skinned node's matrix when it was bound, `0x0040` the vertex count (26), `0x0490` 52 bytes per vertex (the weights: not decoded), `0x0510` the skinned node's index; the rest (`0x0020` 1, `0x0520`, `0x0030`, `0x0160`, `0x0540`, `0x0560`...) not decoded |
+| Morpher | `(0x17BB6854, 0xA5CBA2A3)`, `0x810` | `0x2035` announces 3001 slots, 0 to 100 hold old ParamBlocks: slot 0 the modifier's own, slot k channel k's, whose one parameter is held by a controller (a Bezier Float: the channel's value in percent, `0x2501`) | channel k in `0x0200` + k - 1 (100 containers): `0x0101` the point count (0: an empty channel), `0x0140` the target's points (3 `f32` each, object space), `0x0150` one `f64` per point (1.0: not decoded), `0x0160` per point the offset of one percent (3 `f32`: (target - base) / 100), `0x0110` a `0x2700` BitArray of the points, `0x0120` the UTF-16 channel name (the target's name, kept after the target is deleted; `- empty -` on an empty channel), `0x0130` 7 values (the first 1 on a channel in use; the sixth `f32` 100, the upper limit) |
+| Physique | `(0x00000100, 0)`, `0x810` | none | one container `0x2703` (not decoded); no `0x39BF` (no name, read with every switch on) |
+
+The bones are Bone objects `(0x28BF6E8D, 0x2ECCA840)`, superclass `0x10`, references `[ParamBlock2]`: MaxDrop builds
+them as placeholders ("Bone"); their nodes have the flag `0x4` ([Nodes](#nodes)). A custom attribute on the Attribute
+Holder (FixtureRestAttrCA) is kept as on any object that has one (the fixture's Standard materials and two TVNodes
+have the same chunk): `0x21B0` holds a `0x1020` `u32`, the index of a CustAttribContainer `(0x5DDB3626,
+0x23B708DB)`, superclass `0x100`, whose references are the attributes (FixtureRestCA: its ClassID is the attribID of
+its definition, `(0x5A3C1E01, 0x2B7D4F02)`, superclass `0x1160`, references `[ParamBlock2]`) and whose `0x1030` names
+its owner.
+
+A proof in plain Python on `maxdrop/reader` (not kept) compared the base mesh (`geometry.read_mesh`) with `below`,
+and `below` with `probed`, per node (largest deviation, file units):
+
+| Node | base / `below` | `below` / `probed` | Rule from the file / `probed` |
+|---|---|---|---|
+| FixtureRestAttr, FixtureRestAttrCA | 0 | 0 | |
+| FixtureRestSkin (bone where it was bound; a TurboSmooth above) | 0 | 0 | the bone's node matrix equals `0x0480` within 1.6e-8 |
+| FixtureRestSkinPosed (the bone moved by `[4, -3, 6]` after the binding) | 0 | 6 | p * S * inverse(B) * N * inverse(S'), with S the skinned node's bound matrix (`0x2512`'s `0x0010`), B the bone's (`0x0480`), N the bone's node matrix at frame 0 and S' the skinned node's: 1.6e-7 |
+| FixtureRestMorph (channel 1 at 0 %) | 0 | 0 | |
+| FixtureRestMorphHalf (channel 1 at 50 %) | 0 | 5 | p + v * `0x0160`, v the channel's value (50): 7.5e-8 |
+| FixtureRestPhysique (attached to nothing) | 0 | 0 | |
+
+So at rest each passes the mesh it receives unchanged, exactly; the UVW Map and the TurboSmooth above act on it as
+on the base. What tells rest from posed in the file, without evaluating the modifier: a Morpher is at rest when
+every channel's controller reads 0 at frame 0 (or the channel is empty); a Skin is at rest when its bone's node
+matrix at frame 0 equals the matrix of `0x0480` and the skinned node's equals `0x2512`'s `0x0010` (the fixture
+shows one bone; the layout with several is not known). Physique could not be attached by script (3ds Max 2020 has
+no MAXScript route: the panel's pick only), so its rest is not shown.
 
 ## Layers
 
@@ -3999,11 +4042,19 @@ Not shown by any fixture yet, so not stated above:
   BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes (Star, Text, Helix, Donut,
   Section, NURBS curves...), which stay placeholders.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
-  classes than Edit Spline, Edit Mesh and Edit Poly; how the gizmo controller combines with the context matrix
+  classes than Edit Spline, Edit Mesh, Edit Poly and Skin; how the gizmo controller combines with the context matrix
   (shown for FFD 2x2x2, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2), and XForm, [XForm](#xform)); of XForm: one
   above a sub-object selection passed up the stack or a soft selection, an animated gizmo or center, a context with
   a scale, its `0x2150`, a context without `0x2510` made otherwise than by Reset XForm; a modifier without `0x39BF` (4 of 74 modifier objects in scene
-  A, 3 of 46 in scene B: read with every switch on and the class name).
+  A, 3 of 46 in scene B, stack_rest's Physique: read with every switch on and the class name; where such a
+  modifier keeps its switches).
+- Of the rest-pose modifiers ([Attribute Holder, Skin, Morpher and Physique at
+  rest](#attribute-holder-skin-morpher-and-physique-at-rest)): a Physique attached to bones (no script route in 3ds
+  Max 2020) and its `0x2703`; a Skin with several bones (which reference slots and chunks repeat per bone), its
+  weights (`0x0490`), its blocks and other chunks, a skinned node moved after the binding, a bone that is not a Bone
+  object; a Morpher with several channels or targets (progressive morph), limits, an animated channel, `0x0150`,
+  the rest of `0x0130`, `0x0191`, `0x0195` and its slot 0 block; the Attribute Holder's `0x0010`; the custom
+  attribute's own data.
 - Of Smooth and FFD 2x2x2 ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)): how prevent indirect smoothing assigns
   the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
   quads around a raised vertex folded found 2 of the 4 edges over the threshold hard; stack_bases' folded grid 12 of
