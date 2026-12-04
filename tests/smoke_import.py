@@ -91,7 +91,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_ffd_b.max": 5,  # stack_ffd_b: the UVW Maps above its FFDs
                   "stack_xform.max": 2,  # stack_xform: what sits above its XForms
                   "stack_epoly.max": 0,  # stack_epoly: its Edit Poly gives no line yet
-                  "stack_rest.max": 8}  # stack_rest: what sits above its rest-pose modifiers
+                  "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers
+                  "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's bones

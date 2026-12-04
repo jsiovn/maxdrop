@@ -117,6 +117,7 @@ UV_LAYERS = {
     "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are not applied: the base meshes are built
     "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
+    "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -291,7 +292,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           + ["uvw map: a UVW Map above Attribute Holder is not evaluated"] * 2
           + ["uvw map: a UVW Map above Morpher is not evaluated"] * 2
           + ["uvw map: a UVW Map above Physique is not evaluated"]
-          + ["uvw map: a UVW Map above Skin is not evaluated"] * 2}
+          + ["uvw map: a UVW Map above Skin is not evaluated"] * 2,
+          # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (not evaluated yet)
+          "stack_noise": ["uvw map: a UVW Map above Noise is not evaluated"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -556,7 +559,8 @@ class Fixtures(unittest.TestCase):
                     "stack_ffd_b": SHARP_EDGES_SEGMENTED_BOX,
                     "stack_xform": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_epoly": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "stack_rest": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_rest": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    "stack_noise": SHARP_EDGES_SEGMENTED_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
