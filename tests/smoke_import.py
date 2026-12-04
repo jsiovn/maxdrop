@@ -91,11 +91,13 @@ FFD_2 = ("0x21325596", "0x2cd10bd0")
 REFUSED = {"FixtureEMeshCreate": EDIT_MESH,  # stack_edits: a clone and a made face
            "FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
 # stack_contexts: every edit modifier, its context matrix not the identity
-REFUSED.update({"FixtureCtx%s%s" % (k, s): cid for k, cid in (("ESpl", EDIT_SPLINE), ("EMesh", EDIT_MESH),
-                                                              ("EPoly", EDIT_POLY)) for s in ("A", "B", "UVWA", "UVWB")})
+REFUSED.update({"FixtureCtx%s%s" % (k, s): cid
+                for k, cid in (("ESpl", EDIT_SPLINE), ("EMesh", EDIT_MESH), ("EPoly", EDIT_POLY))
+                for s in ("A", "B", "UVWA", "UVWB")})
 # stack_bases: an Edit Mesh on an Editable Poly or a Box (not 3ds Max's own triangles; its extrusions are refused
 # above an Extrude), an Edit Poly on an Editable Mesh, a Box or an Editable Poly with a dead vertex
-REFUSED.update({"FixtureBaseEMesh%s%s" % (b, k): EDIT_MESH for b in ("Poly", "Box") for k in ("Verts", "Delete", "MatID")})
+REFUSED.update({"FixtureBaseEMesh%s%s" % (b, k): EDIT_MESH
+                for b in ("Poly", "Box") for k in ("Verts", "Delete", "MatID")})
 REFUSED.update({"FixtureBaseEPoly%s" % b: EDIT_POLY for b in ("Mesh", "Box", "Dead")})
 # stack_emesh: every Edit Mesh, at a record MaxDrop does not evaluate
 REFUSED.update({"FixtureEM%s" % k: EDIT_MESH for k in ("VertDelete", "VertDeleteMove", "Weld", "Collapse", "Flip",
@@ -148,12 +150,12 @@ def oracle_modifiers(path):
     """How many modifiers the report of path names as not applied (each class once per node whose stack holds it),
     from path's oracle (tests/fixtures/<name>.oracle.json); 0 without one. The rule is gather() in
     maxdrop/convert/report.py. A shape has the run of SHAPE_EVALUATED classes at the bottom of its stack applied
-    (curve or not; a modifier in REFUSED ends it) and an Extrude right above them (convert/extrude/), and so are the UVW Maps that render right
-    above it, or right above a mesh
-    (convert/uvwmap.py), and the run above them goes on through the EVALUATED classes (convert/stackeval/; a UVW
-    Map in NOT_EVALUATED is left unapplied and the run goes on, a modifier in REFUSED or of REFUSED_ON_EXTRUSION
-    above an Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is
-    converted to Blender modifiers (convert/modifiers.py): those are not counted."""
+    (curve or not; a modifier in REFUSED ends it) and an Extrude right above them (convert/extrude/), and so are the
+    UVW Maps that render right above it, or right above a mesh (convert/uvwmap.py), and the run above them goes on
+    through the EVALUATED classes (convert/stackeval/; a UVW Map in NOT_EVALUATED is left unapplied and the run goes
+    on, a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an Extrude ends it); the run of TurboSmooth,
+    MeshSmooth, Shell and Symmetry right above the run is converted to Blender modifiers (convert/modifiers.py): those
+    are not counted."""
     try:
         with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
             nodes = json.load(f)["nodes"]
@@ -164,7 +166,8 @@ def oracle_modifiers(path):
         applied = []
         if n["shape"] is not None:
             k = 0
-            while k < len(mods) and tuple(mods[k]["class_id"]) in SHAPE_EVALUATED                     and REFUSED.get(n["name"]) != tuple(mods[k]["class_id"]):
+            while (k < len(mods) and tuple(mods[k]["class_id"]) in SHAPE_EVALUATED
+                   and REFUSED.get(n["name"]) != tuple(mods[k]["class_id"])):
                 k += 1
             applied = mods[:k]
             if not (k < len(mods) and tuple(mods[k]["class_id"]) == EXTRUDE):

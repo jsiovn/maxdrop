@@ -300,7 +300,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_ffd_b": ["modifiers: FFD 2x2x2 not applied: deform all vertices is not evaluated"] * 2
           + ["modifiers: FFD 2x2x2 not applied: its context box has an axis of no extent"]
           + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 3
-          + ["uvw map: a UVW Map above FFD(box) is not evaluated", "uvw map: a UVW Map above FFD(cyl) is not evaluated"],
+          + ["uvw map: a UVW Map above FFD(box) is not evaluated",
+             "uvw map: a UVW Map above FFD(cyl) is not evaluated"],
           # stack_xform: what sits above its XForms (not evaluated yet); the XForms are left out without a line
           "stack_xform": ["modifiers: TurboSmooth above XForm is not converted",
                           "uvw map: a UVW Map above XForm is not evaluated"],
@@ -363,11 +364,10 @@ BUILT_BELOW = {"FixtureBaseSmoothBox": (26, 48), "FixtureBaseSmoothCyl": (20, 36
                "FixtureBaseEPolyBox": (26, 48), "FixtureBaseEPolyDead": (25, 40)}
 # stack_bases: the folded grids under their applied Smooth (FixtureBaseSmoothMesh: 3ds Max's 9 edges;
 # FixtureBaseSmoothMeshIndirect: every edge over the threshold, 13, where 3ds Max keeps one of them smooth, 12:
-# prevent indirect smoothing approximated), the box with a dead vertex (its Edit Poly refused, its four faces gone: 24
-# less the 6 edges at the hole); else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24 too)
+# prevent indirect smoothing approximated, how 3ds Max picks them is open: docs/FORMAT.md), the box with a dead
+# vertex (its Edit Poly refused, its four faces gone: 24 less the 6 edges at the hole); else boxes of 2 x 2 x 2
+# segments, and the Smooth's cylinder (3ds Max's 24 too)
 SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 13, "FixtureBaseEPolyDead": 18}
-# stack_select: the boxes of 2 x 2 x 2 segments keep 24, the Smooth Sub nodes too: MaxDrop's Smooth acts on every face
-# where 3ds Max's acts on the selected ones (14 hard edges; maxdrop-8gz.6.3)
 # stack_ffd_b: the plane, one group (no edge between two faces of different groups); else boxes of 4 x 4 x 4 segments
 SHARP_EDGES_FFD_B = {"FixtureFFDFlat": 0}
 
@@ -392,14 +392,15 @@ def _uv_layers(fixture, mesh):
 
 
 EDIT_SPLINE = ["0x00000060", "0x00000000"]  # its ClassID as the oracle writes it
+EDIT_SPLINE_REFUSED = _run_py_table("EDIT_SPLINE_REFUSED")  # stack_contexts: the base shape is built
 
 
 def _edited_splines(fixture, o):
     """The splines 3ds Max evaluates for oracle node o of fixture when an Edit Spline that renders is in its stack
     (the oracle's shape is the base shape without modifiers): its sidecar's (tests/fixtures/<fixture>.eval.jsonl:
-    per knot pos, in and out, no mid), None otherwise (and under one refused: EDIT_SPLINE_REFUSED of
-    tests/blender/tables.py)."""
-    if o["name"] in _run_py_table("EDIT_SPLINE_REFUSED") or not any(m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
+    per knot pos, in and out, no mid), None otherwise and under one refused (EDIT_SPLINE_REFUSED)."""
+    if o["name"] in EDIT_SPLINE_REFUSED or not any(
+            m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
         return None
     with open(os.path.join(ROOT, "tests", "fixtures", fixture + ".eval.jsonl"), encoding="ascii") as f:
         record = next(r for r in map(json.loads, f) if r and r["name"] == o["name"])
@@ -603,6 +604,8 @@ class Fixtures(unittest.TestCase):
                     "stack_edits": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_contexts": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_bases": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    # the Smooth Sub nodes too: MaxDrop's Smooth acts on every face where 3ds Max's acts on the
+                    # selected ones (14 hard edges; maxdrop-8gz.6.3)
                     "stack_select": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_emesh": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_ffd": SHARP_EDGES_SEGMENTED_BOX,

@@ -140,8 +140,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # the same boxes under a shared Edit Mesh and Edit Poly (refused)
                "stack_contexts": 24,
                # the folded grids under their Smooth (3ds Max's 9; every edge over the threshold where 3ds Max keeps
-               # one smooth, 12: prevent indirect approximated), the box with a dead vertex (its Edit Poly refused);
-               # else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24 too)
+               # one smooth, 12: prevent indirect approximated, open in docs/FORMAT.md), the box with a dead vertex
+               # (its Edit Poly refused); else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24)
                "stack_bases": {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 13,
                                "FixtureBaseEPolyDead": 18, None: 24},
                # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes too: MaxDrop's Smooth acts on every face where

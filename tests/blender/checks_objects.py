@@ -16,8 +16,7 @@ from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .nodes import _advance, _cancel_run, _state
 from .tables import (
     BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EDIT_SPLINE_REFUSED, EXTRUDE_BELOW_EDITS, EXTRUDE_EULER,
-    EXTRUDE_SHARP_EDGES,
-    EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
+    EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
 )
 
 
@@ -400,7 +399,8 @@ def edited_shape(path, o):
     """Oracle node o's shape (fixture path) as 3ds Max evaluates it: under an Edit Spline that renders, the oracle's
     shape (the base shape, without modifiers) with the splines of the fixture's sidecar (<name>.eval.jsonl: per
     knot pos, in and out, no mid); else the oracle's (also under an Edit Spline in EDIT_SPLINE_REFUSED)."""
-    if o["name"] in EDIT_SPLINE_REFUSED or not any(m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
+    if o["name"] in EDIT_SPLINE_REFUSED or not any(
+            m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
         return o["shape"]
     with open(path[:-4] + ".eval.jsonl", encoding="ascii") as f:
         record = next(r for r in map(json.loads, f) if r and r["name"] == o["name"])
