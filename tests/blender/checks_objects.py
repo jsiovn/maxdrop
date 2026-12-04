@@ -15,8 +15,8 @@ from mathutils.geometry import interpolate_bezier
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .nodes import _advance, _cancel_run, _state
 from .tables import (
-    BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EXTRUDE_EULER, EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS,
-    FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
+    BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EDIT_SPLINE_REFUSED, EXTRUDE_BELOW_EDITS, EXTRUDE_EULER,
+    EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
 )
 
 
@@ -176,10 +176,12 @@ def check_extruded(label, ob, node, o, meters, plan):
     world = [mw @ v.co for v in mesh.vertices]
     lo = [min(p[k] for p in world) / meters for k in range(3)]
     hi = [max(p[k] for p in world) / meters for k in range(3)]
-    if not node.converted:
+    below = EXTRUDE_BELOW_EDITS.get(o["name"], set())
+    if not node.converted and "box" not in below:
         check(label + ": world bounding box", close(lo, o["bbox_min"], BBOX_TOLERANCE)
               and close(hi, o["bbox_max"], BBOX_TOLERANCE),
               "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"], o["bbox_max"]))
+    if not node.converted and "counts" not in below:
         triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
         check(label + ": vertex and triangle counts", (len(mesh.vertices), triangles) ==
               (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
@@ -396,8 +398,9 @@ EDIT_SPLINE = ["0x00000060", "0x00000000"]  # its ClassID as the oracle writes i
 def edited_shape(path, o):
     """Oracle node o's shape (fixture path) as 3ds Max evaluates it: under an Edit Spline that renders, the oracle's
     shape (the base shape, without modifiers) with the splines of the fixture's sidecar (<name>.eval.jsonl: per
-    knot pos, in and out, no mid); else the oracle's."""
-    if not any(m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
+    knot pos, in and out, no mid); else the oracle's (also under an Edit Spline in EDIT_SPLINE_REFUSED)."""
+    if o["name"] in EDIT_SPLINE_REFUSED or not any(
+            m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
         return o["shape"]
     with open(path[:-4] + ".eval.jsonl", encoding="ascii") as f:
         record = next(r for r in map(json.loads, f) if r and r["name"] == o["name"])

@@ -11,6 +11,7 @@ records, the hierarchy, derived objects and damaged input; every committed fixtu
 import glob
 import importlib
 import json
+import math
 import os
 import struct
 import sys
@@ -727,14 +728,20 @@ class TestFixtures(unittest.TestCase):
                  # cameras: the targets of the targeted cameras
                  "CamTarget.Target": 0x4800, "CamTargetOrtho.Target": 0x4800, "CamPhysShift.Target": 0x4800,
                  "CamVRayShift.Target": 0x4800, "CamVRayTarget.Target": 0x4800,
-                 "FixtureExpPhysical.Target": 0x4800}  # exposure: its targeted camera's target
+                 "FixtureExpPhysical.Target": 0x4800,  # exposure: its targeted camera's target
+                 "FixtureRestBone": 0x804, "FixtureRestBonePosed": 0x804}  # stack_rest: its bones (Bone On)
         heads = {"Node": 16, "RootNode": 16, "Texmaps": 48, "Bezier Float": 2, "Bezier Scale": 2, "Bezier Color": 2,
                  "Bezier Position": 2, "Smooth Rotation": 2, "Linear Float": 2, "Linear Position": 2,
                  "Linear Rotation": 2, "Linear Scale": 2, "TCB Float": 2, "TCB Position": 2, "TCB Rotation": 2,
                  "TCB Scale": 2, "Boolean Controller": 2, "Grid Reference": 2, "VRayMtl": 34, "MtlBaseLib": 2,
                  # stack_deform: FFD 2x2x2 (point controllers, when animated, in slots 3 to 10) and its Master Point
                  # Controller
-                 "FFD 2x2x2": 67, "Master Point Controller": 64}
+                 "FFD 2x2x2": 67, "Master Point Controller": 64,
+                 "FFD 3x3x3": 67, "FFD 4x4x4": 67,  # stack_ffd: 64 point slots too, as FFD 2x2x2
+                 "Morpher": 3001, "Bezier Point3": 2}  # stack_rest: its Morphers, its Skins' point controllers
+        # stack_ffd: FFD(box) and FFD(cyl) have 3 + n slots and their Master Point Controller n, n their point count
+        # (0x0300: the counts per axis)
+        by_count = {(0x8AB36CC5, 0x82D7FE74), (0x98F37A63, 0x3FFE9BCA)}
         # ParamBlock2: the number of reference slots of its descriptor, 25 and 37 in the fixtures; the curve of a
         # Custom Curve Control (nameless in the class directory): its point count, 2 by default (falloff_curve: 3, 4)
         varies = {"ParamBlock2", ""}
@@ -743,6 +750,12 @@ class TestFixtures(unittest.TestCase):
                 s = _scene(cf)
                 for n in s.nodes():
                     self.assertEqual(n.flags, flags.get(n.name, 0x800), n.name)
+                counted = {}  # object index: its head, for the FFDs of by_count and their Master Point Controllers
+                for i in range(len(s)):
+                    if s.entry(i) is not None and s.entry(i).class_id in by_count:
+                        count = math.prod(s.chunk(i).first(0x0300).unpack("<3I"))
+                        refs = dict(struct.iter_unpack("<Ii", s.chunk(i).first(0x2035).tobytes()[4:]))
+                        counted.update({i: 3 + count, refs[2]: count})
                 seen = {}
                 for i in range(len(s)):
                     chunk = s.chunk(i)
@@ -751,7 +764,9 @@ class TestFixtures(unittest.TestCase):
                         head = pairs.unpack("<I")[0]
                         slots = [slot for slot, _v in struct.iter_unpack("<Ii", pairs.tobytes()[4:])]
                         self.assertTrue(all(slot < head for slot in slots), (s.entry(i).name, head, slots))
-                        if s.entry(i).name not in varies:
+                        if i in counted:
+                            self.assertEqual(head, counted[i], s.entry(i).name)
+                        elif s.entry(i).name not in varies:
                             seen.setdefault(s.entry(i).name, set()).add(head)
                         elif s.entry(i).class_id == classids.CURVE:
                             self.assertEqual(head, chunk.first(0x1000).unpack("<I")[0], "a curve's point count")

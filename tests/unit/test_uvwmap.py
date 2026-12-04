@@ -72,6 +72,12 @@ PARAMS = {
     "FixtureUVWAboveBend": [("cylindrical", (1, 1, 1), (0, 0, 0), 0, (20, 34.835, 11.696), 2, 1, 0)],
 }
 NOT_EVALUATED = ("FixtureUVWShrink", "FixtureUVWOff", "FixtureUVWAboveBend")
+# stack_select: a UVW Map right above an Editable Poly or Mesh, or an Edit Mesh or Edit Poly, left in face level with
+# one polygon selected. 3ds Max maps that polygon alone (the others keep the stored channel); MaxDrop maps every face
+# (docs/FORMAT.md, "A sub-object selection below"; maxdrop-8gz.6.3): compared on their own
+# (test_a_uvw_map_over_a_face_selection_maps_every_face)
+SELECTION_ONLY = ("FixtureSelPolyFaceUVWSub", "FixtureSelMeshFaceUVWSub", "FixtureSelEMeshFaceUVWSub",
+                  "FixtureSelEPolyFaceUVWSub")
 
 
 def _fixtures():
@@ -141,18 +147,23 @@ class Fixtures(unittest.TestCase):
 
     def test_the_fixtures_with_a_uvw_map(self):
         self.assertEqual(sorted(os.path.basename(p) for p, _o, _d in self.cases),
-                         ["modifier_pivot.max", "stack_basic.max", "stack_deform.max", "stack_edits.max", "stack_wsm.max",
-                          "uvwmap.max", "uvwmap_oblique.max", "uvwmap_pole.max"])
+                         ["modifier_pivot.max", "stack_basic.max", "stack_contexts.max", "stack_deform.max",
+                          "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_noise.max", "stack_rest.max",
+                          "stack_select.max",
+                          "stack_wsm.max", "stack_xform.max", "uvwmap.max", "uvwmap_oblique.max", "uvwmap_pole.max"])
 
-    def triangles(self):
+    def triangles(self, selection_only=False):
         """(path, node name, kind, (u tile, v tile), label, tri, ours, face_u) per triangle of 3ds Max's evaluated
         mesh of every node whose whole stack MaxDrop evaluates: tri its (3, 9) oracle corners, ours the (3, 2) UV of
-        the built mesh there, face_u the U of every corner of the built face they lie on."""
+        the built mesh there, face_u the U of every corner of the built face they lie on. selection_only: the nodes of
+        SELECTION_ONLY instead of the others."""
         for path, oracle, desc in self.cases:
             kinds = self.kinds(path)
             for node, o in zip(desc.nodes, oracle["nodes"]):
                 # a converted modifier changes the mesh in Blender, after the UVs MaxDrop makes
                 if not o["eval_maps"] or node.kind != conv.MESH or node.modifiers or node.converted:
+                    continue
+                if (o["name"] in SELECTION_ONLY) != selection_only:
                     continue
                 md = desc.meshes[node.mesh]
                 m = numpy.asarray(node.world, dtype=numpy.float64)
@@ -184,7 +195,21 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        self.assertEqual(compared, 3300)  # the triangles of the 38 nodes whose stack is evaluated
+        # the triangles of the 42 nodes whose stack is evaluated (stack_select's four object-level twins: 4 x 48)
+        self.assertEqual(compared, 3300 + 4 * 48)
+
+    def test_a_uvw_map_over_a_face_selection_maps_every_face(self):
+        """stack_select: 3ds Max maps the selected polygon (the top's +x +y quarter) alone; MaxDrop, which reads no
+        selection yet, maps every face with the gizmo fitted to that polygon: the selected triangles equal the
+        oracle, every other differs."""
+        same, other = [], 0
+        for _path, name, _kind, _tile, _label, tri, ours, _face_u in self.triangles(selection_only=True):
+            if numpy.abs(ours - tri[:, 6:8]).max() <= TOLERANCE["planar"]:
+                same.append((name, bool((tri[:, 5] > 0.999).all())))  # on the top
+            else:
+                other += 1
+        self.assertEqual(sorted(same), [(n, True) for n in sorted(SELECTION_ONLY) for _k in range(2)])
+        self.assertEqual(other, len(SELECTION_ONLY) * 46)
 
     def test_the_corners_on_the_axis_equal_the_oracle(self):
         """uvwmap_pole: every corner, the poles included, under turned gizmos (the axis vertices a float residue off

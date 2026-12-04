@@ -109,6 +109,11 @@ over every committed fixture. Keep each file under 1 MB and give every object an
 tools know how 3ds Max 2020 stores the two names; a file from another version that they cannot read is refused
 (`identity slots not found`) and needs the tools taught first.
 
+A committed `.max` is the file its script saved then. A later change to the script that leaves the scene as it was
+(a guard, a comment) is committed without saving the file again, once a run of the changed script gives the same
+oracle and sidecar (`<name>.eval.jsonl`) as the committed ones: the script is the recipe of the scene, not a
+byte-for-byte source of the file.
+
 ## Conventions
 
 - **Blender 4.2 LTS to 5.2 LTS, one zip.** Write Python 3.11 syntax (4.2 and 4.5 ship 3.11). Reach node sockets

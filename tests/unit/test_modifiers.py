@@ -13,6 +13,7 @@ import importlib
 import json
 import math
 import os
+import re
 import struct
 import sys
 import types
@@ -23,6 +24,13 @@ FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
 STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
+# FFD(box) and FFD(cyl) keep an empty name, and 3ds Max shows the class name with the point counts appended
+# (FFD(box) 4x4x4, stack_ffd): MaxDrop names them by the class directory
+COUNTS_IN_SHOWN_NAME = {(0x8AB36CC5, 0x82D7FE74), (0x98F37A63, 0x3FFE9BCA)}
+SHOWN_COUNTS = re.compile(r" \d+x\d+x\d+$")
+# stack_xform: the context of the XForm Reset XForm makes holds no 0x2510 (3ds Max's context: the identity); the
+# reader keeps no context and names it in the stack's issues (maxdrop-8gz.4.11 reads it as the identity)
+CONTEXT_ISSUES = {"FixtureXFormReset": ["modifier context 0: no matrix (0x2510)"]}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -80,7 +88,7 @@ class TestFixtures(unittest.TestCase):
                 for n in oracle["nodes"]:
                     st, plain = stacks[n["name"]]
                     label = n["name"]
-                    self.assertEqual(st.issues, (), label)
+                    self.assertEqual([why for _i, why in st.issues], CONTEXT_ISSUES.get(label, []), label)
                     self.assertEqual(st.base, plain.base if plain is not None else None, label)
                     want = list(reversed(n["modifiers"]))
                     self.assertEqual([m.class_id for m in st.modifiers], [_cid(m["class_id"]) for m in want], label)
@@ -90,11 +98,15 @@ class TestFixtures(unittest.TestCase):
                     # a binding keeps an empty name: the class directory's (MapScaler), not the one 3ds Max shows
                     # (Map Scaler Binding)
                     self.assertEqual([m.name for m in st.modifiers if not m.world_space],
-                                     [w["name"] for w in want if w["context_tm"] is not None], label)
+                                     [SHOWN_COUNTS.sub("", w["name"]) if _cid(w["class_id"]) in COUNTS_IN_SHOWN_NAME
+                                      else w["name"] for w in want if w["context_tm"] is not None], label)
                     self.assertEqual([(m.enabled, m.enabled_in_views, m.enabled_in_renders) for m in st.modifiers],
                                      [(m["enabled"], m["enabled_in_views"], m["enabled_in_renders"]) for m in want],
                                      label)
                     for m, w in zip(st.modifiers, want):
+                        if label in CONTEXT_ISSUES:
+                            self.assertIsNone(m.context, label)
+                            continue
                         self.assertIsNotNone(m.context, label)
                         if m.world_space:  # its context in the file: identity, the box of the stack below
                             self.assertEqual(m.context.tm, IDENTITY_4, label)
@@ -214,6 +226,12 @@ class TestFixtures(unittest.TestCase):
         uvw, bend = stacks["FixtureBent"][0].modifiers
         self.assertEqual((uvw.context.box, bend.context.box), (((-5.0, -5.0, 0.0), (5.0, 5.0, 40.0)), None))
         self.assertIsNone(stacks["FixtureSmooth"][0].modifiers[0].context.box)
+        # stack_ffd_b: FixtureFFDNoBox's FFD (a copy of FixtureFFD2All's) saved with its box set back to not computed,
+        # the UVW Map above it never evaluated; FixtureFFD2All's FFD keeps the box of the object below
+        stacks = _stacks(os.path.join(ROOT, "tests", "fixtures", "stack_ffd_b.max"))
+        self.assertEqual([m.context.box for m in stacks["FixtureFFDNoBox"][0].modifiers], [None, None])
+        self.assertEqual(stacks["FixtureFFD2All"][0].modifiers[0].context.box,
+                         ((-10.0, -10.0, 0.0), (10.0, 10.0, 20.0)))
 
     def test_module_function(self):
         with cfb.CompoundFile(STACK_BASIC) as cf:
