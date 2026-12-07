@@ -736,6 +736,33 @@ the selected regions groups 1 and 2; the faces around keep 20.
 The route: the Create panel takes an Editable Poly back to object level (its `GetEPolySelLevel` answers `#object`
 after `max create mode`); selecting another node in the Modify panel does not, so the fixture script stays there.
 
+#### A soft selection
+
+stack_soft (`tools/fixtures/stack_soft.ms`): stack_select's four vertex FFD cases (an Editable Poly, an Editable
+Mesh, an Edit Mesh on an Editable Mesh, an Edit Poly on an Editable Poly, each in vertex level with the same four
+vertices selected under the same FFD 2x2x2), each twice, both left in vertex level: `...Soft` with Use Soft Selection
+on (falloff 15, pinch 0, bubble 0, distance in space), `...Hard` with it off. Its sidecar
+`tests/fixtures/stack_soft.eval.jsonl` is written as stack_select's (`eval`, `probed`). Probe files of one node per
+holder, saved twice with soft selection off and once on (tools/maxdiff.py, scratch, not kept), show where the switch
+is kept, 0 off and 1 on:
+
+| Object | Soft selection switch |
+|---|---|
+| Editable Poly | its ParamBlock2 of block id 0 (reference slot 0): parameter 4, a bool (9 falloff, 10 pinch, 11 bubble beside it); on, the `0x08FE` also gets `0x0200` (`u32` 1) and `0x0210` (a weight per vertex), not decoded |
+| Editable Mesh | the object's own `u32` `0x4020`, beside `0x08FE` |
+| Edit Mesh | the modifier's own `u32` `0x2820`, beside its level `0x2800` |
+| Edit Poly | its ParamBlock2 of block id 0: parameter 5, a bool |
+
+Every other committed fixture stores the switch, off, on every Editable Poly, Editable Mesh, Edit Mesh and Edit Poly
+(saved_as_2017 to 2019 included). With it on 3ds Max moves the vertices around the selection too: on every Soft node
+16 of the 26 vertices move (2 on a Hard node), the selected ones by other amounts than on the Hard twin, as the FFD's
+context is not the selection's: its `0x2511` box is the object's whole box, `[-10, -10, -10] .. [10, 10, 10]`
+around `[0, 0, 10]` (the box of the vertices within the falloff is the same here: the two are not told apart). The
+Hard nodes equal stack_select's FFD Sub nodes. MaxDrop reads the switch (`reader.geometry` SubObject.soft,
+`reader.edits` read_edit_mesh_soft and edit_poly_soft) and, at a sub-object level, passes no selection up when it is
+on or not read (`convert/stackeval`: "a soft selection"): a modifier above that acts on a selection is not applied,
+a line in the report; stack_soft's Hard nodes equal 3ds Max's.
+
 ### Attribute Holder, Skin, Morpher and Physique at rest
 
 stack_rest (`tools/fixtures/stack_rest.ms`): Editable Poly boxes of 20 with 2 x 2 x 2 segments, each with the
@@ -4195,7 +4222,10 @@ Not shown by any fixture yet, so not stated above:
   corners below an Edit Mesh.
 - Of a sub-object selection ([A sub-object selection below](#a-sub-object-selection-below)): the pairs stack_select
   does not show (an FFD over a face selection, a Smooth or a UVW Map over a vertex selection, the edge, border and
-  element levels, the other modifier classes); soft selection (its weights and where they are kept); an Edit Mesh
+  element levels, the other modifier classes); of a soft selection ([A soft selection](#a-soft-selection)): its
+  weights (falloff, pinch, bubble, distance along edges, affect backfacing; the Editable Poly's `0x0200` and `0x0210`),
+  how a modifier weighs them and how its context is fitted, the switch at object level (read, not used: everything
+  is passed up), a Smooth or a UVW Map over a face selection with it on (refused as any other); an Edit Mesh
   or Edit Poly at object level above a base left in a sub-object level (does it pass the base's selection on); a
   modifier added at object level whose object is put in a sub-object level afterwards (its context stays the
   object's box); another modifier between the object that keeps the selection and the one under test; the flags `0x4` on every face of stack_select's two Editable Poly Smooth bases (not decoded).

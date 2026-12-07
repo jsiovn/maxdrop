@@ -6,14 +6,17 @@
 what a base passes up (stackeval.of_mesh), what each modifier of the run passes on (stackeval.passed), the hook of
 the modifiers that act on a selection (stackeval.selected) and FFD 2x2x2, Smooth and the stack's UVW Map on it; no
 Blender. stack_select's own results against 3ds Max are in test_stackeval_sidecars.py and test_uvwmap.py; here
-synthetic carriers and modifiers, and stack_select read with a level remapped (each consumer refused with its line).
+synthetic carriers and modifiers, stack_select read with a level remapped (each consumer refused with its line) and
+stack_soft's soft selections (refused) beside their hard twins.
 
     python -I -m unittest discover tests
 """
 import os
+import re
 import sys
 import types
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
@@ -28,6 +31,8 @@ from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the load
 )
 
 SELECT = os.path.join(ROOT, "tests", "fixtures", "stack_select.max")
+SOFT = os.path.join(ROOT, "tests", "fixtures", "stack_soft.max")
+SOFT_LINE = "a sub-object selection below: a soft selection (not measured)"
 VERTEX, FACE, OBJECT = stackeval.VERTEX, stackeval.FACE, geometry.OBJECT
 # three quads in a row on the plane z = 0, and a fourth folded up along the last one's far edge
 STRIP = [(0, 0, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0), (0, 1, 0), (1, 1, 0), (2, 1, 0), (3, 1, 0), (3, 0, 1), (3, 1, 1)]
@@ -41,16 +46,20 @@ def bits(cid, count, *on):
     return node(cid, leaf(0x2700, u32(count) + bytes(raw)))
 
 
-def own(level=None, cid=0x2800, fmt="<H"):
-    """A modifier's own chunk holding its level (None: not stored)."""
+def own(level=None, cid=0x2800, fmt="<H", soft=0):
+    """A modifier's own chunk holding its level and an Edit Mesh's soft selection switch 0x2820 (None: not stored)."""
     import struct
     held = [] if level is None else [leaf(cid, struct.pack(fmt, level))]
+    held += [] if soft is None else [leaf(0x2820, u32(soft))]
     return chunks.index(node(0x2500, leaf(0x2000, u32(1)), *held))[0]
 
 
-def edit_poly_modifier(data, index=12):
+def edit_poly_modifier(data, index=12, soft=0):
+    """An Edit Poly reader Modifier whose context holds data, its block 0 storing soft (None: a block without it)."""
+    blocks = {0: SimpleNamespace(block_id=0, get={}.get if soft is None else {5: soft}.get)}
     return reader_modifiers.Modifier(index, classids.EDIT_POLY, classids.SC_OSMODIFIER, "Edit Poly", True, True, True,
-                                     reader_modifiers.Context(IDENTITY, None, data), {}, {}, {}, None, 100, False, 0)
+                                     reader_modifiers.Context(IDENTITY, None, data), blocks, {}, {}, None, 100, False,
+                                     0)
 
 
 def carrier(data, selection=None, order=stackeval.TRIANGLES, kind=stackeval.EDITABLE_MESH, native=True):
@@ -83,7 +92,7 @@ class Base(unittest.TestCase):
 
     def of(self, **kw):
         data = mesh(STRIP, QUADS)
-        so = dict(level=OBJECT, raw=0, vertices=mask(10), faces=mask(4), error=None)
+        so = dict(level=OBJECT, raw=0, vertices=mask(10), faces=mask(4), error=None, soft=False)
         so.update(kw)
         data.subobject = geometry.SubObject(**so)
         return stackeval.of_base(data, stackeval.EDITABLE_POLY).selection
@@ -109,6 +118,20 @@ class Base(unittest.TestCase):
                 self.assertIsInstance(got, stackeval.Unknown)
                 self.assertIn(reason, got.reason)
 
+    def test_a_soft_selection_is_unknown(self):
+        """Soft selection on (stack_soft) or not read, at a sub-object level: Unknown; at object level it does not
+        count."""
+        for level, raw in ((VERTEX, 1), (FACE, 3)):
+            sel = dict(level=level, raw=raw, vertices=mask(10, 2), faces=mask(4, 1))
+            self.assertEqual(self.of(soft=True, **sel), stackeval.Unknown("a soft selection"))
+            self.assertEqual(self.of(soft=None, **sel),
+                             stackeval.Unknown("its soft selection is not stored or cannot be read"))
+        self.assertIsNone(self.of(soft=True))
+        self.assertIsNone(self.of(soft=None))
+        # the reader's default: an Editable Poly read without its scene (read_editable_poly) has none
+        so = geometry.SubObject(VERTEX, 1, mask(10, 2), mask(4), None)
+        self.assertIsNone(so.soft)
+
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Hook(unittest.TestCase):
@@ -131,6 +154,19 @@ class Hook(unittest.TestCase):
             with self.subTest(text=text), self.assertRaisesRegex(stackeval.Refused, "^a sub-object selection below.*"
                                                                  + text):
                 stackeval.selected(carrier(data, sel), level, ctx)
+
+    def test_a_soft_selection_fitted_as_a_plain_one_is_refused(self):
+        """A soft selection whose context is the plain selection's (a falloff that reaches no vertex outside its box):
+        not applied to the plain selection, 3ds Max weighs the vertices around it."""
+        data = mesh(STRIP, QUADS)
+        v = mask(10, 2, 9)
+        data.subobject = geometry.SubObject(VERTEX, 1, v, mask(4), None, True)
+        c = stackeval.of_base(data, stackeval.EDITABLE_POLY)
+        with self.assertRaisesRegex(stackeval.Refused, "^%s$" % re.escape(SOFT_LINE)):
+            stackeval.selected(c, VERTEX, fitted(data, VERTEX, v))
+        data.subobject = data.subobject._replace(soft=False)
+        got = stackeval.selected(stackeval.of_base(data, stackeval.EDITABLE_POLY), VERTEX, fitted(data, VERTEX, v))
+        self.assertEqual(got.tolist(), v.tolist())
 
     def test_the_context_is_the_selections(self):
         """A modifier added before the object was put in its level keeps the object's context (open): refused."""
@@ -221,6 +257,28 @@ class Passed(unittest.TestCase):
                 got = self.em(kw.pop("level"), *records, **kw)
                 self.assertIsInstance(got, stackeval.Unknown)
                 self.assertIn(reason, got.reason)
+
+    def test_a_soft_edit_mesh_or_edit_poly(self):
+        """An Edit Mesh or Edit Poly left at a sub-object level with soft selection on (stack_soft) or its switch not
+        read passes up Unknown; at object level it passes everything."""
+        not_read = stackeval.Unknown("its soft selection is not stored or cannot be read")
+        for soft, want in ((1, stackeval.Unknown("a soft selection")), (None, not_read), (2, not_read)):
+            with self.subTest(soft=soft):
+                self.assertEqual(self.em(1, bits(0x0400, 4, 1), held=own(1, soft=soft)), want)
+                self.assertIsNone(self.em(0, bits(0x0400, 4, 1), held=own(0, soft=soft)))
+        # its switch of one byte, not a u32
+        broken = chunks.index(node(0x2500, leaf(0x2800, (1).to_bytes(2, "little")), leaf(0x2820, bytes(1))))[0]
+        self.assertEqual(self.em(1, bits(0x0400, 4, 1), held=broken), not_read)
+        data = chunks.index(node(0x2512, bits(0x0200, 4, 2), leaf(0x0240)))[0]
+        before = carrier(self.DATA, order=stackeval.POLYGONS, kind=stackeval.EDITABLE_POLY)
+        for soft, want in ((1, stackeval.Unknown("a soft selection")), (None, not_read), (2, not_read)):
+            with self.subTest(edit_poly=soft):
+                m = edit_poly_modifier(data, soft=soft)
+                got = stackeval.passed(FakeScene({m.index: own(1, 0x0100, "<I")}), m, "Edit Poly", None, before, before)
+                self.assertEqual(got, want)
+        m = edit_poly_modifier(data)._replace(blocks={})
+        got = stackeval.passed(FakeScene({m.index: own(1, 0x0100, "<I")}), m, "Edit Poly", None, before, before)
+        self.assertEqual(got, not_read)
 
     def test_edit_poly(self):
         data = chunks.index(node(0x2512, bits(0x0200, 4, 2), bits(0x0220, 2), leaf(0x0240)))[0]
@@ -370,6 +428,29 @@ class StackSelectRemapped(unittest.TestCase):
             ("FixtureSelMeshVertFFDSub", "modifiers: FFD 2x2x2 not applied: " + why % "face"),
             ("FixtureSelMeshFaceSmoothSub", "modifiers: Smooth not applied: " + why % "vertex"),
             ("FixtureSelMeshFaceUVWSub", "uvw map: %s: the stored channel stays" % (why % "vertex"))])
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class StackSoft(unittest.TestCase):
+    """stack_soft: an FFD 2x2x2 above a vertex selection with soft selection on (falloff 15, its sidecar moves 16
+    vertices) refused with its line, its hard twin applied (test_stackeval_sidecars compares it with 3ds Max)."""
+
+    def test_soft_refused_hard_applied(self):
+        desc = conv.read(SOFT)
+        lines = {n.index: [] for n in desc.nodes}
+        for i, x in desc.issues:
+            lines[i].append(x)
+        got = {n.name: (n.applied, n.modifiers, lines[n.index]) for n in desc.nodes}
+        refused = ["modifiers: FFD 2x2x2 not applied: " + SOFT_LINE]
+        self.assertEqual(got, {
+            "FixtureSoftPolyVertFFDSoft": ((), ("FFD 2x2x2",), refused),
+            "FixtureSoftPolyVertFFDHard": (("FFD 2x2x2",), (), []),
+            "FixtureSoftMeshVertFFDSoft": ((), ("FFD 2x2x2",), refused),
+            "FixtureSoftMeshVertFFDHard": (("FFD 2x2x2",), (), []),
+            "FixtureSoftEMeshVertFFDSoft": (("Edit Mesh",), ("FFD 2x2x2",), refused),
+            "FixtureSoftEMeshVertFFDHard": (("Edit Mesh", "FFD 2x2x2"), (), []),
+            "FixtureSoftEPolyVertFFDSoft": (("Edit Poly",), ("FFD 2x2x2",), refused),
+            "FixtureSoftEPolyVertFFDHard": (("Edit Poly", "FFD 2x2x2"), (), [])})
 
 
 if __name__ == "__main__":

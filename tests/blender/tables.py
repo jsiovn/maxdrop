@@ -88,6 +88,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises applied (approximated), FixtureNoiseUVW's UVW Map above too
+    "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -171,7 +172,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # FixtureRestSkin's TurboSmooth (Smooth Result) above the Skin passed none
                "stack_rest": {"FixtureRestSkin": 0, None: 24},
                # boxes of 4 x 4 x 4 segments, a group per side (its Noises move positions alone)
-               "stack_noise": 48}
+               "stack_noise": 48,
+               # boxes of 2 x 2 x 2 segments, a group per side (its FFDs move vertices alone)
+               "stack_soft": 24}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",

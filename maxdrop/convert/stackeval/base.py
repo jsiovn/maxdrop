@@ -39,6 +39,10 @@ class Unknown(collections.namedtuple("Unknown", "reason")):
 
 
 SUB_OBJECT = "a sub-object selection below"  # in every refusal of selected(): the report's fixed words
+# Soft selection on (docs/FORMAT.md "A soft selection"): 3ds Max weighs the vertices around the selection and fits the
+# modifier's context to them; neither is measured, so the selection is not passed as a plain one
+SOFT = "a soft selection"
+SOFT_NOT_READ = "its soft selection is not stored or cannot be read"
 
 
 def selected(carrier, level, context):
@@ -98,7 +102,7 @@ def _fitted(data, sel, context):
 def of_mesh(data):
     """What a base mesh passes up (reader.geometry MeshData.subobject): None at object level or with no level known
     to the reader's class (a primitive's), Selected at vertex or face level, Unknown for a level not stored or not
-    listed, a selection that cannot be read or an empty one."""
+    listed, a soft selection on or not read (SOFT, SOFT_NOT_READ), a selection that cannot be read or an empty one."""
     so = data.subobject
     if so is None or so.level == OBJECT:
         return None
@@ -108,6 +112,8 @@ def of_mesh(data):
         if so.raw is None:
             return Unknown("the level of the object below is not stored")
         return Unknown("the object below is at sub-object level %d" % so.raw)
+    if so.soft is not False:
+        return Unknown(SOFT if so.soft else SOFT_NOT_READ)
     mask = so.vertices if so.level == VERTEX else so.faces
     if mask is None:
         return Unknown("its selection cannot be read: %s" % so.error)

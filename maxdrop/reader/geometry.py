@@ -11,7 +11,8 @@
     mesh.material_ids                   # uint16 per face, zero-based (3ds Max shows 1 for 0)
     mesh.maps[1].uvw, mesh.maps[1].indices                    # per channel: float32 (M, 3), int32 per loop
     mesh.diagonals, mesh.vertex_remap   # Editable Poly: its triangulation diagonals, stored -> live vertex (or None)
-    mesh.subobject                      # SubObject: the level it was left in, its selected vertices and faces
+    mesh.subobject                      # SubObject: the level it was left in, its selected vertices and faces,
+                                        # whether soft selection is on
 
 Both classes keep their mesh in a 0x08FE container. docs/FORMAT.md says which fixture shows what.
 
@@ -32,9 +33,11 @@ live faces are kept as stored (diagonals), unchecked: a rule that uses them chec
 The sub-object level the object was left in and its selection (docs/FORMAT.md "A sub-object selection below"):
 Editable Poly 0x0130 (u32: POLY_LEVELS), the selection bit 0x1 of a vertex's and a live face's flags; Editable Mesh
 0x092A (u32: MESH_LEVELS), 0x092C the selected vertices and 0x092D the selected faces, each a container of a 0x2700
-BitArray (u32 bit count, then the bits, 8 to a byte), left out when nothing is selected. A level not stored, a
-value not listed or a selection that cannot be read is kept as such (SubObject): never a GeometryError, the mesh is
-read all the same.
+BitArray (u32 bit count, then the bits, 8 to a byte), left out when nothing is selected. Soft selection (Use Soft
+Selection, docs/FORMAT.md "A soft selection"): an Editable Mesh's u32 0x4020 in its own chunk (beside 0x08FE), an
+Editable Poly's parameter 4 of its ParamBlock2 of block id 0 (read_mesh only: the block is another object), 0 off
+and 1 on (SOFT). A level not stored, a value not listed or a selection that cannot be read is kept as such
+(SubObject): never a GeometryError, the mesh is read all the same.
 
 Channel numbers are kept as stored: 0 = vertex color, 1 and up = texture coordinates, -1 and -2 = illumination and
 alpha. Fixed-size records are read as numpy views (no Python loop); the variable-length Poly records take one loop
@@ -52,7 +55,7 @@ import array
 import collections
 import struct
 
-from . import chunks, classids
+from . import chunks, classids, pblock
 from .errors import MaxFileError
 
 ChunkError = chunks.ChunkError
@@ -73,10 +76,12 @@ OBJECT, VERTEX, FACE = "object", "vertex", "face"
 POLY_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}  # 3: polygon level
 MESH_LEVELS = {1: OBJECT, 2: VERTEX, 4: FACE}
 SELECTED = 0x1  # vertex and face flag of Editable Poly records that are selected
+SOFT = {0: False, 1: True}  # the stored soft selection switch (SubObject.soft); Edit Mesh and Edit Poly's too
 
 # Editable Poly
 _P_VERTS, _P_FACES, _P_LEVEL = 0x0100, 0x011A, 0x0130
 _P_MAP_CHANNEL, _P_MAP_VERTS, _P_MAP_FACES = 0x0124, 0x0128, 0x012B
+_P_SOFT_BLOCK, _P_SOFT = 0, 4  # its ParamBlock2's block id, useSoftSel's parameter id
 FACE_FLAGS, FACE_MATERIAL, FACE_SMOOTHING, FACE_DIAGONALS = 0x01, 0x08, 0x10, 0x20
 _FACE_FIELDS = FACE_FLAGS | FACE_MATERIAL | FACE_SMOOTHING | FACE_DIAGONALS
 
@@ -84,6 +89,7 @@ _FACE_FIELDS = FACE_FLAGS | FACE_MATERIAL | FACE_SMOOTHING | FACE_DIAGONALS
 _M_VERTS, _M_FACES = 0x0914, 0x0912
 _M_MAP_CHANNEL, _M_MAP_VERTS, _M_MAP_FACES = 0x0959, 0x2394, 0x2396
 _M_LEVEL, _M_SELECTED_VERTS, _M_SELECTED_FACES = 0x092A, 0x092C, 0x092D
+_M_SOFT = 0x4020  # in the object's own chunk, not in 0x08FE
 _BITS = 0x2700
 
 _U16 = struct.Struct("<H")
@@ -101,10 +107,11 @@ class MapChannel(collections.namedtuple("MapChannel", "channel uvw indices")):
     __slots__ = ()
 
 
-class SubObject(collections.namedtuple("SubObject", "level raw vertices faces error")):
+class SubObject(collections.namedtuple("SubObject", "level raw vertices faces error soft", defaults=(None,))):
     """The sub-object level an Editable Poly or Editable Mesh was left in, and its selection: level OBJECT, VERTEX or
     FACE, None when raw (the stored value) is not listed or None (not stored); vertices and faces, bool per live
-    vertex and live face (selected), None when they cannot be read; error, why not (else None)."""
+    vertex and live face (selected), None when they cannot be read; error, why not (else None); soft, whether soft
+    selection is on, None when it is not stored, not listed or cannot be read."""
     __slots__ = ()
 
 
@@ -253,14 +260,31 @@ def _bit_mask(geo, cid, n):
     return numpy.unpackbits(raw, bitorder="little")[:n].astype(bool)
 
 
-def _mesh_subobject(geo, nv, nf):
-    """The SubObject of an Editable Mesh's 0x08FE (nv vertices, nf faces)."""
+def _mesh_subobject(chunk, geo, nv, nf):
+    """The SubObject of an Editable Mesh's chunk and its 0x08FE geo (nv vertices, nf faces)."""
     level, raw, error = _level(geo, _M_LEVEL, MESH_LEVELS)
+    soft = _level(chunk, _M_SOFT, SOFT)[0]
     try:
         return SubObject(level, raw, _bit_mask(geo, _M_SELECTED_VERTS, nv), _bit_mask(geo, _M_SELECTED_FACES, nf),
-                         error)
+                         error, soft)
     except GeometryError as exc:
-        return SubObject(level, raw, None, None, error or str(exc))
+        return SubObject(level, raw, None, None, error or str(exc), soft)
+
+
+def _poly_soft(scene, i):
+    """SubObject.soft of Editable Poly object i: its ParamBlock2 of block id _P_SOFT_BLOCK, parameter _P_SOFT."""
+    for _slot, t in sorted(scene.refs(i).items()):
+        entry = scene.entry(t)
+        if entry is None or entry.superclass != classids.SC_PARAMETER_BLOCK2:
+            continue
+        try:
+            block = pblock.ParamBlock2.from_chunk(scene.chunk(t))
+        except ChunkError:
+            return None
+        if block.block_id == _P_SOFT_BLOCK:
+            value = block.get(_P_SOFT)
+            return SOFT.get(value) if type(value) is int else None
+    return None
 
 
 def read_editable_mesh(chunk, check=None):
@@ -286,7 +310,7 @@ def read_editable_mesh(chunk, check=None):
 
     maps = _channels(geo, _M_MAP_CHANNEL, _M_MAP_VERTS, _M_MAP_FACES, map_faces, check)
     return MeshData(positions, loop_vertices, loop_starts, smoothing, materials, maps,
-                    subobject=_mesh_subobject(geo, len(positions), nf))
+                    subobject=_mesh_subobject(chunk, geo, len(positions), nf))
 
 
 def _poly_positions(chunk, check=None):
@@ -494,6 +518,9 @@ def read_mesh(scene, i, check=None):
     if reader is None:
         return None
     try:
-        return reader(scene.chunk(i), check)
+        data = reader(scene.chunk(i), check)
+        if entry.class_id == classids.EDITABLE_POLY:
+            data.subobject = data.subobject._replace(soft=_poly_soft(scene, i))
+        return data
     except (MaxFileError, MemoryError, OverflowError) as exc:
         raise GeometryError("object %d (%s): %s" % (i, entry.name, exc or type(exc).__name__)) from None

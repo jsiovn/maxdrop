@@ -10,7 +10,8 @@ rule P2 settled from stack_select, docs/FORMAT.md "A sub-object selection below"
 The base's own is of_mesh's (base.py); convert/scene/stack.py hands each modifier's result over to the next one here,
 after every modifier of the run. An Edit Mesh or Edit Poly left at vertex or face level passes its own selection up
 (its level from its own chunk, its selection from its context: reader.edits) when the fixture shows that: nothing
-selected below it (the object below at object level), 3ds Max's own triangles below an Edit Mesh (order TRIANGLES) or
+selected below it (the object below at object level), soft selection off (on, or not read: Unknown, base.SOFT),
+3ds Max's own triangles below an Edit Mesh (order TRIANGLES) or
 polygons below an Edit Poly (order POLYGONS), the selection's bit count that of the mesh it gives, not empty, no
 face deleted by an Edit Mesh left at face level, no vertex or face made or vertex deleted by an Edit Mesh at either
 level, and no record but transforms in an Edit Poly (stack_select shows none). At object level it passes everything
@@ -24,13 +25,14 @@ import collections
 
 from ...reader import classids, edits
 from ...reader.geometry import FACE, OBJECT, VERTEX
-from .base import POLYGONS, Selected, TRIANGLES, Unknown
+from .base import POLYGONS, Selected, SOFT, SOFT_NOT_READ, TRIANGLES, Unknown
 from .edit_poly import TRANSFORM
 
 
-class _Edit(collections.namedtuple("_Edit", "read_level order ids")):
-    """An edit modifier that keeps a selection: its level reader, the order below it that the fixture shows, the
-    record id of its selection per level."""
+class _Edit(collections.namedtuple("_Edit", "read_level read_soft order ids")):
+    """An edit modifier that keeps a selection: its level reader, its soft selection reader (of the scene and the
+    reader Modifier: True, False or None), the order below it that the fixture shows, the record id of its selection
+    per level."""
     __slots__ = ()
 
 
@@ -54,10 +56,12 @@ def _poly_selection(data, cid, _level):
 
 
 _EDITS = {
-    (classids.SC_OSMODIFIER, classids.EDIT_MESH): _Edit(edits.read_edit_mesh_level, TRIANGLES,
-                                                       {VERTEX: 0x0400, FACE: 0x0420}),
-    (classids.SC_OSMODIFIER, classids.EDIT_POLY): _Edit(edits.read_edit_poly_level, POLYGONS,
-                                                       {VERTEX: 0x0200, FACE: 0x0220}),
+    (classids.SC_OSMODIFIER, classids.EDIT_MESH): _Edit(
+        edits.read_edit_mesh_level, lambda scene, m: edits.read_edit_mesh_soft(scene.chunk(m.index))[0], TRIANGLES,
+        {VERTEX: 0x0400, FACE: 0x0420}),
+    (classids.SC_OSMODIFIER, classids.EDIT_POLY): _Edit(
+        edits.read_edit_poly_level, lambda _scene, m: edits.edit_poly_soft(m.blocks), POLYGONS,
+        {VERTEX: 0x0200, FACE: 0x0220}),
 }
 _READERS = {TRIANGLES: _mesh_selection, POLYGONS: _poly_selection}
 
@@ -80,6 +84,12 @@ def passed(scene, modifier, cls, incoming, before, after):
     if level is None:
         return Unknown("the level of %s is not stored" % cls if raw is None else
                        "%s at sub-object level %d" % (cls, raw))
+    try:
+        soft = edit.read_soft(scene, modifier)
+    except edits.EditError:
+        soft = None
+    if soft is not False:
+        return Unknown(SOFT if soft else SOFT_NOT_READ)
     if before.order != edit.order:
         return Unknown("%s at %s level on another mesh than the fixture's" % (cls, level))
     c = modifier.context

@@ -121,6 +121,7 @@ UV_LAYERS = {
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises are applied (approximated), FixtureNoiseUVW's UVW Map above too
+    "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -312,6 +313,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                          "uvw map: a UVW Map above Physique is not evaluated"],
           # stack_noise: every Noise applied, approximated (a line each), FixtureNoiseUVW's UVW Map above it too
           "stack_noise": ["modifiers: Noise: approximated: Blender-side noise, not 3ds Max's pattern"] * 8,
+          # stack_soft: an FFD above a soft selection is refused (its weights are not measured), above a hard one
+          # applied
+          "stack_soft": ["modifiers: FFD 2x2x2 not applied: a sub-object selection below: a soft selection (not "
+                         "measured)"] * 4,
           # stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
           "stack_basic": ["modifiers: Noise not applied: its modifier context is not the identity (not measured)"]
           * 2}
@@ -629,7 +634,8 @@ class Fixtures(unittest.TestCase):
                     "stack_xform": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_epoly": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_rest": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "stack_noise": SHARP_EDGES_SEGMENTED_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_noise": SHARP_EDGES_SEGMENTED_BOX,
+                    "stack_soft": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]

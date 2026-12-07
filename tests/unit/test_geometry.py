@@ -630,6 +630,45 @@ class SubObjectTest(unittest.TestCase):
                 self.assertIn(reason, m.subobject.error)
                 self.assertEqual(len(m.loop_starts), 2)
 
+    def test_editable_mesh_soft_switch(self):
+        """0x4020 in the object's own chunk, beside 0x08FE: 0 off, 1 on; not stored, not listed or not a u32: None."""
+        faces = mesh_faces((0, 1, 2, 1, 0), (1, 3, 2, 1, 0))
+        for held, soft in (([leaf(0x4020, struct.pack("<I", 0))], False), ([leaf(0x4020, struct.pack("<I", 1))], True),
+                           ([], None), ([leaf(0x4020, struct.pack("<I", 2))], None), ([leaf(0x4020, bytes(2))], None)):
+            with self.subTest(soft=soft, held=len(held)):
+                c = chunk_of(node(0x0014, node(geometry.GEOMETRY, mesh_verts(TRI), faces), *held))
+                m = geometry.read_editable_mesh(c)
+                self.assertIs(m.subobject.soft, soft)
+                self.assertEqual(len(m.loop_starts), 2)
+        # inside 0x08FE it is not the switch
+        m = geometry.read_editable_mesh(mesh(mesh_verts(TRI), faces, leaf(0x4020, struct.pack("<I", 1))))
+        self.assertIsNone(m.subobject.soft)
+
+    def test_editable_poly_soft_needs_its_scene(self):
+        m = geometry.read_editable_poly(poly(poly_verts(TRI), poly_faces(poly_face([0, 1, 2]))))
+        self.assertIsNone(m.subobject.soft)  # its parameter block is another object: read_mesh reads it
+
+    def test_stack_soft(self):
+        """stack_soft's bases: the Soft twins of the Editable Poly and Mesh with soft selection on, every other base
+        off (below an Edit Mesh or Edit Poly the switch is the modifier's)."""
+        got = {entry["name"]: (m.subobject.level, m.subobject.soft) for entry, m in _meshes(_fixture("stack_soft"))}
+        soft = {"FixtureSoftPolyVertFFDSoft", "FixtureSoftMeshVertFFDSoft"}
+        below = {"FixtureSoftEMeshVertFFDSoft", "FixtureSoftEMeshVertFFDHard", "FixtureSoftEPolyVertFFDSoft",
+                 "FixtureSoftEPolyVertFFDHard"}
+        self.assertEqual(len(got), 8)
+        for name, (level, on) in got.items():
+            self.assertEqual(level, geometry.OBJECT if name in below else geometry.VERTEX, name)
+            self.assertIs(on, name in soft, name)
+
+    def test_every_fixture_stores_the_soft_switch_off(self):
+        """Every other fixture's Editable Poly and Editable Mesh stores soft selection, off (3ds Max 2017 to 2020)."""
+        for path in FIXTURES:
+            if os.path.basename(path) == "stack_soft.max":
+                continue
+            for entry, m in _meshes(path):
+                if m is not None:
+                    self.assertIs(m.subobject.soft, False, "%s %s" % (os.path.basename(path), entry["name"]))
+
     def test_stack_select(self):
         """Each base as the fixture script left it: the Sub nodes in a sub-object level, their Obj twins at object
         level with the same selection stored; below an Edit Mesh or Edit Poly, object level, nothing selected."""
@@ -662,7 +701,7 @@ class SubObjectTest(unittest.TestCase):
 
     def test_every_other_fixture_at_object_level(self):
         for path in FIXTURES:
-            if os.path.basename(path) == "stack_select.max":
+            if os.path.basename(path) in ("stack_select.max", "stack_soft.max"):
                 continue
             for entry, m in _meshes(path):
                 if m is not None:

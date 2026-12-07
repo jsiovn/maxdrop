@@ -12,6 +12,8 @@ replay).
     es = read_edit_spline(data)                 # EditSpline(state, inputs, maps, stored)
     pts = read_ffd(scene.chunk(modifier.index), 27)  # an FFD's n control points (8, 27, 64), lattice coordinates
     level, raw = read_edit_mesh_level(scene.chunk(modifier.index))   # its sub-object level (also read_edit_poly_level)
+    soft, raw = read_edit_mesh_soft(scene.chunk(modifier.index))     # its soft selection switch
+    soft = edit_poly_soft(modifier.blocks)      # an Edit Poly's, from its parameter blocks
     bits = read_edit_poly_selection(data, 0x0200)   # an Edit Poly's selection (vertices), None when not stored
     CONTEXT_READERS[(superclass, class_id)]     # the reader of a class whose data is in its context
 
@@ -25,7 +27,9 @@ is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per ope
 0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238 (0x12C3 u32
 count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name); the selections before them: 0x0200 vertices, 0x0210
 edges, 0x0220 faces, each a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit
-Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS). Edit Spline: 0x2512{0x1000{0x1020 u32 state,
+Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS); its soft selection switch (0 off, 1 on:
+geometry.SOFT): Edit Mesh u32 0x2820 in the same chunk, Edit Poly parameter 5 of its ParamBlock2 of block id 0.
+Edit Spline: 0x2512{0x1000{0x1020 u32 state,
 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32
 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then
 the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2", "The FFD
@@ -44,7 +48,7 @@ import math
 import struct
 
 from . import chunks, classids, shapes
-from .geometry import FACE, OBJECT, VERTEX
+from .geometry import FACE, OBJECT, SOFT, VERTEX
 
 ChunkError = chunks.ChunkError
 
@@ -77,6 +81,8 @@ _FFD_POINTS = 0x0200
 _MESH_LEVEL, _POLY_LEVEL = 0x2800, 0x0100
 EDIT_MESH_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}
 EDIT_POLY_LEVELS = {0: OBJECT, 1: VERTEX, 4: FACE}  # 4: polygon level
+# Soft selection (docs/FORMAT.md "A soft selection"): Edit Mesh's chunk; Edit Poly's block id and parameter id
+_MESH_SOFT, _POLY_SOFT_BLOCK, _POLY_SOFT = 0x2820, 0, 5
 # An Edit Poly record's operation id (0x0230) -> the operation's name: docs/FORMAT.md's table (3ds Max's own
 # numbering, the interface's PolyOperationID)
 EDIT_POLY_OPERATIONS = {
@@ -617,6 +623,23 @@ def read_edit_poly_level(chunk):
     """(level, raw) an Edit Poly was left in, from its own chunk's u32 0x0100 (EDIT_POLY_LEVELS), as
     read_edit_mesh_level."""
     return _level(chunk, _POLY_LEVEL, "<I", EDIT_POLY_LEVELS)
+
+
+@_refusing
+def read_edit_mesh_soft(chunk):
+    """(soft, raw) of an Edit Mesh, from its own chunk's u32 0x2820: soft True or False (SOFT), None when raw is not
+    listed; (None, None) when it is not stored. EditError when it cannot be read."""
+    return _level(chunk, _MESH_SOFT, "<I", SOFT)
+
+
+def edit_poly_soft(blocks):
+    """Whether an Edit Poly's soft selection is on, from its parameter blocks (reader Modifier.blocks): True or
+    False, None when not stored or not listed."""
+    for _slot, block in sorted(blocks.items()):
+        if block.block_id == _POLY_SOFT_BLOCK:
+            value = block.get(_POLY_SOFT)
+            return SOFT.get(value) if type(value) is int else None
+    return None
 
 
 CONTEXT_READERS = {

@@ -104,6 +104,8 @@ REFUSED.update({"FixtureBaseEPolyBox": EDIT_POLY, "FixtureBaseEMeshExtrudeVerts"
                 "FixtureBaseSmoothMeshIndirect": SMOOTH})
 # stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
 REFUSED.update({"FixtureSharedA": NOISE, "FixtureSharedB": NOISE})
+# stack_soft: an FFD 2x2x2 above a soft selection (its weights are not measured)
+REFUSED.update({"FixtureSoft%sVertFFDSoft" % k: ("0x21325596", "0x2cd10bd0") for k in ("Poly", "Mesh", "EMesh", "EPoly")})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -133,6 +135,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # stack_rest: its Skins and Morphers passed (a line each), the UVW Map above its Physique
                   "stack_rest.max": 5,
                   "stack_noise.max": 8,  # stack_noise: every Noise approximated (a line each)
+                  "stack_soft.max": 4,  # stack_soft: the FFDs above a soft selection refused (a line each)
                   "stack_basic.max": 2}  # stack_basic: the shared Noise refused on each node (its context)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}

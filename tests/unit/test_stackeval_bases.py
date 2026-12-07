@@ -123,7 +123,8 @@ class StackBases(unittest.TestCase):
 # another triangle count, its topology edited above, is not compared). The FFDs', Noises', XForms' and Edit Polys'
 # probed meshes are cut so after their vertices moved: the diagonals stay
 CUT_NODES = {"stack_bases": 3, "stack_contexts": 4, "stack_deform": 12, "stack_edits": 3, "stack_epoly": 17,
-             "stack_ffd": 10, "stack_ffd_b": 5, "stack_noise": 8, "stack_rest": 7, "stack_select": 10, "stack_xform": 12}
+             "stack_ffd": 10, "stack_ffd_b": 5, "stack_noise": 8, "stack_rest": 7, "stack_select": 10, "stack_soft": 4,
+             "stack_xform": 12}
 _KEYS = ("probed", "below", "eval", "mesh")
 
 
