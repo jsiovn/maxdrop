@@ -608,7 +608,7 @@ class SubObjectTest(unittest.TestCase):
     def test_editable_mesh_bit_arrays(self):
         faces = mesh_faces((0, 1, 2, 1, 0), (1, 3, 2, 1, 0))
         m = geometry.read_editable_mesh(mesh(mesh_verts(TRI), faces, leaf(0x092A, struct.pack("<I", 2)),
-                                             bit_container(0x092C, 4, b"	")))
+                                             bit_container(0x092C, 4, b"\x09")))
         self.assertEqual(m.subobject.level, geometry.VERTEX)
         self.assertEqual(m.subobject.vertices.tolist(), [True, False, False, True])
         self.assertEqual(m.subobject.faces.tolist(), [False, False])  # left out: nothing selected
