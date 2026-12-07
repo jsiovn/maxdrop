@@ -650,24 +650,75 @@ class SubObjectTest(unittest.TestCase):
 
     def test_stack_soft(self):
         """stack_soft's bases: the Soft twins of the Editable Poly and Mesh with soft selection on, every other base
-        off (below an Edit Mesh or Edit Poly the switch is the modifier's)."""
+        off (below an Edit Mesh or Edit Poly the switch is the modifier's; the Editable Poly's at object level is not
+        read)."""
         got = {entry["name"]: (m.subobject.level, m.subobject.soft) for entry, m in _meshes(_fixture("stack_soft"))}
-        soft = {"FixtureSoftPolyVertFFDSoft", "FixtureSoftMeshVertFFDSoft"}
-        below = {"FixtureSoftEMeshVertFFDSoft", "FixtureSoftEMeshVertFFDHard", "FixtureSoftEPolyVertFFDSoft",
-                 "FixtureSoftEPolyVertFFDHard"}
-        self.assertEqual(len(got), 8)
-        for name, (level, on) in got.items():
-            self.assertEqual(level, geometry.OBJECT if name in below else geometry.VERTEX, name)
-            self.assertIs(on, name in soft, name)
+        self.assertEqual(got, {
+            "FixtureSoftPolyVertFFDSoft": (geometry.VERTEX, True), "FixtureSoftPolyVertFFDHard": (geometry.VERTEX, False),
+            "FixtureSoftMeshVertFFDSoft": (geometry.VERTEX, True), "FixtureSoftMeshVertFFDHard": (geometry.VERTEX, False),
+            "FixtureSoftEMeshVertFFDSoft": (geometry.OBJECT, False), "FixtureSoftEMeshVertFFDHard": (geometry.OBJECT, False),
+            "FixtureSoftEPolyVertFFDSoft": (geometry.OBJECT, None), "FixtureSoftEPolyVertFFDHard": (geometry.OBJECT, None)})
 
     def test_every_fixture_stores_the_soft_switch_off(self):
-        """Every other fixture's Editable Poly and Editable Mesh stores soft selection, off (3ds Max 2017 to 2020)."""
+        """Every other fixture's Editable Poly and Editable Mesh stores soft selection, off (3ds Max 2017 to 2020);
+        read_mesh reads an Editable Poly's at a sub-object level only (stack_select's Sub nodes)."""
+        polys = 0
         for path in FIXTURES:
             if os.path.basename(path) == "stack_soft.max":
                 continue
-            for entry, m in _meshes(path):
-                if m is not None:
-                    self.assertIs(m.subobject.soft, False, "%s %s" % (os.path.basename(path), entry["name"]))
+            with cfb.CompoundFile(path) as cf:
+                sc = scene.Scene.from_file(cf)
+                for i in sc.walk():
+                    n = sc.node(i)
+                    base = sc.object_stack(n.object).base if n.object is not None else None
+                    m = None if base is None else geometry.read_mesh(sc, base)
+                    if m is None:
+                        continue
+                    where = "%s %s" % (os.path.basename(path), n.name)
+                    if sc.entry(base).class_id == classids.EDITABLE_POLY:
+                        polys += 1
+                        self.assertIs(geometry._poly_soft(sc, base), False, where)
+                        if m.subobject.level == geometry.OBJECT:
+                            self.assertIsNone(m.subobject.soft, where)
+                            continue
+                    self.assertIs(m.subobject.soft, False, where)
+        self.assertGreater(polys, 400)
+
+    def test_read_mesh_editable_poly_soft(self):
+        """An Editable Poly's switch: its ParamBlock2 of block id 0, parameter 4 (a bool), read at a sub-object level
+        only; not stored, not listed or damaged (its references, its blocks): None, the mesh read all the same."""
+
+        def block(block_id, *entries):
+            return node(0x0082, leaf(0x0009, struct.pack("<IHIHI", 0, block_id, 1, len(entries), 0)), *entries)
+
+        def switch(pid, value):
+            return leaf(0x100E, struct.pack("<HIIIB", pid, 4, 0, 0, 0x40) + struct.pack("<i", value))
+
+        level = leaf(0x0130, struct.pack("<I", 1))
+        ok = types.SimpleNamespace(superclass=classids.SC_PARAMETER_BLOCK2, class_id=None, name="ParamBlock2")
+        cases = (("on", [block(0, switch(4, 1))], True), ("off", [block(0, switch(4, 0))], False),
+                 ("not listed", [block(0, switch(4, 2))], None), ("not stored", [block(0, switch(9, 1))], None),
+                 ("another block", [block(1, switch(4, 1))], None), ("no block", [], None),
+                 ("a damaged block first", [leaf(0x0082, b"\x01"), block(0, switch(4, 1))], True),
+                 ("damaged references", None, None))
+        for what, blocks, want in cases:
+            for lvl in (level, None):
+                with self.subTest(what=what, level=lvl is not None):
+                    held = {0: poly(poly_verts(TRI), *([lvl] if lvl else []), poly_faces(poly_face([0, 1, 2])))}
+                    held.update({k + 1: chunk_of(b) for k, b in enumerate(blocks or [])})
+                    entries = {0: types.SimpleNamespace(superclass=classids.SC_GEOMOBJECT, class_id=classids.EDITABLE_POLY,
+                                                  name="Editable Poly")}
+                    entries.update({k: ok for k in held if k})
+
+                    def refs(i, n=len(held)):
+                        if blocks is None:
+                            raise chunks.ChunkError("object 0: 0x2034 of 3 bytes")
+                        return {k - 1: k for k in range(1, n)}
+
+                    sc = types.SimpleNamespace(entry=entries.get, chunk=held.__getitem__, refs=refs)
+                    m = geometry.read_mesh(sc, 0)
+                    self.assertEqual(len(m.loop_starts), 1)
+                    self.assertIs(m.subobject.soft, want if lvl else None)
 
     def test_stack_select(self):
         """Each base as the fixture script left it: the Sub nodes in a sub-object level, their Obj twins at object

@@ -35,8 +35,8 @@ Editable Poly 0x0130 (u32: POLY_LEVELS), the selection bit 0x1 of a vertex's and
 0x092A (u32: MESH_LEVELS), 0x092C the selected vertices and 0x092D the selected faces, each a container of a 0x2700
 BitArray (u32 bit count, then the bits, 8 to a byte), left out when nothing is selected. Soft selection (Use Soft
 Selection, docs/FORMAT.md "A soft selection"): an Editable Mesh's u32 0x4020 in its own chunk (beside 0x08FE), an
-Editable Poly's parameter 4 of its ParamBlock2 of block id 0 (read_mesh only: the block is another object), 0 off
-and 1 on (SOFT). A level not stored, a value not listed or a selection that cannot be read is kept as such
+Editable Poly's parameter 4 of its ParamBlock2 of block id 0 (read_mesh only, at a sub-object level: the block is
+another object), 0 off and 1 on (SOFT_SWITCH). A level not stored, a value not listed or a selection that cannot be read is kept as such
 (SubObject): never a GeometryError, the mesh is read all the same.
 
 Channel numbers are kept as stored: 0 = vertex color, 1 and up = texture coordinates, -1 and -2 = illumination and
@@ -76,7 +76,7 @@ OBJECT, VERTEX, FACE = "object", "vertex", "face"
 POLY_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}  # 3: polygon level
 MESH_LEVELS = {1: OBJECT, 2: VERTEX, 4: FACE}
 SELECTED = 0x1  # vertex and face flag of Editable Poly records that are selected
-SOFT = {0: False, 1: True}  # the stored soft selection switch (SubObject.soft); Edit Mesh and Edit Poly's too
+SOFT_SWITCH = {0: False, 1: True}  # the stored soft selection switch (SubObject.soft); Edit Mesh's and Edit Poly's too
 
 # Editable Poly
 _P_VERTS, _P_FACES, _P_LEVEL = 0x0100, 0x011A, 0x0130
@@ -111,7 +111,8 @@ class SubObject(collections.namedtuple("SubObject", "level raw vertices faces er
     """The sub-object level an Editable Poly or Editable Mesh was left in, and its selection: level OBJECT, VERTEX or
     FACE, None when raw (the stored value) is not listed or None (not stored); vertices and faces, bool per live
     vertex and live face (selected), None when they cannot be read; error, why not (else None); soft, whether soft
-    selection is on, None when it is not stored, not listed or cannot be read."""
+    selection is on, None when it is not stored, not listed or cannot be read (an Editable Poly's is read at a
+    sub-object level only)."""
     __slots__ = ()
 
 
@@ -263,7 +264,7 @@ def _bit_mask(geo, cid, n):
 def _mesh_subobject(chunk, geo, nv, nf):
     """The SubObject of an Editable Mesh's chunk and its 0x08FE geo (nv vertices, nf faces)."""
     level, raw, error = _level(geo, _M_LEVEL, MESH_LEVELS)
-    soft = _level(chunk, _M_SOFT, SOFT)[0]
+    soft = _level(chunk, _M_SOFT, SOFT_SWITCH)[0]
     try:
         return SubObject(level, raw, _bit_mask(geo, _M_SELECTED_VERTS, nv), _bit_mask(geo, _M_SELECTED_FACES, nf),
                          error, soft)
@@ -272,18 +273,23 @@ def _mesh_subobject(chunk, geo, nv, nf):
 
 
 def _poly_soft(scene, i):
-    """SubObject.soft of Editable Poly object i: its ParamBlock2 of block id _P_SOFT_BLOCK, parameter _P_SOFT."""
-    for _slot, t in sorted(scene.refs(i).items()):
-        entry = scene.entry(t)
-        if entry is None or entry.superclass != classids.SC_PARAMETER_BLOCK2:
-            continue
+    """SubObject.soft of Editable Poly object i: its ParamBlock2 of block id _P_SOFT_BLOCK, parameter _P_SOFT. None
+    when it is not stored or cannot be read (damaged references or blocks are skipped: never a GeometryError)."""
+    try:
+        refs = sorted(scene.refs(i).items())
+    except ChunkError:
+        return None
+    for _slot, t in refs:
         try:
+            entry = scene.entry(t)
+            if entry is None or entry.superclass != classids.SC_PARAMETER_BLOCK2:
+                continue
             block = pblock.ParamBlock2.from_chunk(scene.chunk(t))
         except ChunkError:
-            return None
+            continue
         if block.block_id == _P_SOFT_BLOCK:
             value = block.get(_P_SOFT)
-            return SOFT.get(value) if type(value) is int else None
+            return SOFT_SWITCH.get(value) if type(value) is int else None
     return None
 
 
@@ -519,8 +525,8 @@ def read_mesh(scene, i, check=None):
         return None
     try:
         data = reader(scene.chunk(i), check)
-        if entry.class_id == classids.EDITABLE_POLY:
-            data.subobject = data.subobject._replace(soft=_poly_soft(scene, i))
-        return data
     except (MaxFileError, MemoryError, OverflowError) as exc:
         raise GeometryError("object %d (%s): %s" % (i, entry.name, exc or type(exc).__name__)) from None
+    if entry.class_id == classids.EDITABLE_POLY and data.subobject.level in (VERTEX, FACE):
+        data.subobject = data.subobject._replace(soft=_poly_soft(scene, i))
+    return data

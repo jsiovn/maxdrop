@@ -28,8 +28,8 @@ is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per ope
 count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name); the selections before them: 0x0200 vertices, 0x0210
 edges, 0x0220 faces, each a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit
 Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS); its soft selection switch (0 off, 1 on:
-geometry.SOFT): Edit Mesh u32 0x2820 in the same chunk, Edit Poly parameter 5 of its ParamBlock2 of block id 0. Edit
-Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output
+geometry.SOFT_SWITCH): Edit Mesh u32 0x2820 in the same chunk, Edit Poly parameter 5 of its ParamBlock2 of block id
+0. Edit Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output
 spline, i32 output vertex, 3 x f32 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A
 BitArray 0x2700: u32 bit count, then the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly",
 "Smooth and FFD 2x2x2", "The FFD family") says which fixture shows what.
@@ -47,7 +47,7 @@ import math
 import struct
 
 from . import chunks, classids, shapes
-from .geometry import FACE, OBJECT, SOFT, VERTEX
+from .geometry import FACE, OBJECT, SOFT_SWITCH, VERTEX
 
 ChunkError = chunks.ChunkError
 
@@ -626,9 +626,9 @@ def read_edit_poly_level(chunk):
 
 @_refusing
 def read_edit_mesh_soft(chunk):
-    """(soft, raw) of an Edit Mesh, from its own chunk's u32 0x2820: soft True or False (SOFT), None when raw is not
+    """(soft, raw) of an Edit Mesh, from its own chunk's u32 0x2820: soft True or False (SOFT_SWITCH), None when raw is not
     listed; (None, None) when it is not stored. EditError when it cannot be read."""
-    return _level(chunk, _MESH_SOFT, "<I", SOFT)
+    return _level(chunk, _MESH_SOFT, "<I", SOFT_SWITCH)
 
 
 def edit_poly_soft(blocks):
@@ -637,7 +637,7 @@ def edit_poly_soft(blocks):
     for _slot, block in sorted(blocks.items()):
         if block.block_id == _POLY_SOFT_BLOCK:
             value = block.get(_POLY_SOFT)
-            return SOFT.get(value) if type(value) is int else None
+            return SOFT_SWITCH.get(value) if type(value) is int else None
     return None
 
 

@@ -105,7 +105,8 @@ REFUSED.update({"FixtureBaseEPolyBox": EDIT_POLY, "FixtureBaseEMeshExtrudeVerts"
 # stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
 REFUSED.update({"FixtureSharedA": NOISE, "FixtureSharedB": NOISE})
 # stack_soft: an FFD 2x2x2 above a soft selection (its weights are not measured)
-REFUSED.update({"FixtureSoft%sVertFFDSoft" % k: ("0x21325596", "0x2cd10bd0") for k in ("Poly", "Mesh", "EMesh", "EPoly")})
+FFD_2X2X2 = ("0x21325596", "0x2cd10bd0")
+REFUSED.update({"FixtureSoft%sVertFFDSoft" % k: FFD_2X2X2 for k in ("Poly", "Mesh", "EMesh", "EPoly")})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match

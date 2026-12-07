@@ -4224,8 +4224,10 @@ Not shown by any fixture yet, so not stated above:
   does not show (an FFD over a face selection, a Smooth or a UVW Map over a vertex selection, the edge, border and
   element levels, the other modifier classes); of a soft selection ([A soft selection](#a-soft-selection)): its
   weights (falloff, pinch, bubble, distance along edges, affect backfacing; the Editable Poly's `0x0200` and `0x0210`),
-  how a modifier weighs them and how its context is fitted, the switch at object level (read, not used: everything
-  is passed up), a Smooth or a UVW Map over a face selection with it on (refused as any other); an Edit Mesh
+  how a modifier weighs them and how its context is fitted, the switch at object level (not used: everything
+  is passed up), a Smooth or a UVW Map over a face selection with it on (refused as any other), where Editable Mesh,
+  Edit Mesh and Edit Poly keep falloff, pinch and bubble, a file saved by a 3ds Max before 2017 (does it store the
+  switch: one that does not is refused); an Edit Mesh
   or Edit Poly at object level above a base left in a sub-object level (does it pass the base's selection on); a
   modifier added at object level whose object is put in a sub-object level afterwards (its context stays the
   object's box); another modifier between the object that keeps the selection and the one under test; the flags `0x4` on every face of stack_select's two Editable Poly Smooth bases (not decoded).

@@ -87,7 +87,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   selection below"; a UVW Map there keeps the stored coordinates. An Edit Mesh or Edit Poly replays its edits as
   before. A TurboSmooth, MeshSmooth, Shell or Symmetry above a selection is still applied to the whole object (not
   measured). A selection with soft selection on (or its switch not read) is not passed up: the FFD, Smooth or UVW Map
-  above it is not applied, with a line in the report naming "a soft selection".
+  above it is not applied, with a line in the report naming its soft selection.
 
 ### Fixed
 

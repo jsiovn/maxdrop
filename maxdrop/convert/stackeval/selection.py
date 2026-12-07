@@ -24,7 +24,7 @@ import collections
 
 from ...reader import classids, edits
 from ...reader.geometry import FACE, OBJECT, VERTEX
-from .base import POLYGONS, Selected, SOFT, SOFT_NOT_READ, TRIANGLES, Unknown
+from .base import POLYGONS, Selected, soft_unknown, TRIANGLES, Unknown
 from .edit_poly import TRANSFORM
 
 
@@ -88,7 +88,7 @@ def passed(scene, modifier, cls, incoming, before, after):
     except edits.EditError:
         soft = None
     if soft is not False:
-        return Unknown(SOFT if soft else SOFT_NOT_READ)
+        return soft_unknown(soft)
     if before.order != edit.order:
         return Unknown("%s at %s level on another mesh than the fixture's" % (cls, level))
     c = modifier.context

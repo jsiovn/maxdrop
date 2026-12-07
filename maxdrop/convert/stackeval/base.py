@@ -45,6 +45,11 @@ SOFT = "a soft selection"
 SOFT_NOT_READ = "its soft selection is not stored or cannot be read"
 
 
+def soft_unknown(soft):
+    """None when soft selection is off (False), else the Unknown that refuses it: on (True) or not read (None)."""
+    return None if soft is False else Unknown(SOFT if soft else SOFT_NOT_READ)
+
+
 def selected(carrier, level, context):
     """The hook of a modifier that acts on a selection of level (VERTEX or FACE) as 3ds Max does: None when the
     object below passes everything up (object level), else the bool mask of the vertices or faces it acts on.
@@ -113,7 +118,7 @@ def of_mesh(data):
             return Unknown("the level of the object below is not stored")
         return Unknown("the object below is at sub-object level %d" % so.raw)
     if so.soft is not False:
-        return Unknown(SOFT if so.soft else SOFT_NOT_READ)
+        return soft_unknown(so.soft)
     mask = so.vertices if so.level == VERTEX else so.faces
     if mask is None:
         return Unknown("its selection cannot be read: %s" % so.error)
