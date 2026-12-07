@@ -71,6 +71,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   a line in the report per object that says the mesh is the bind shape or the base shape, and where the file shows a
   pose at frame 0 (a Morpher channel not at 0 %, a Skin with one bone that moved against its object since the
   binding) says so too. Physique still stops the modifiers above it.
+- Modifiers: the Noise modifier is approximated: evaluated with 3ds Max's strength, scale, seed, fractal, gizmo and
+  center on a gradient noise of MaxDrop's own, so the surface has 3ds Max's size and character but not the same
+  spots (a line in the report on each object); the modifiers above it are applied or converted. Animate Noise, a
+  parameter held by a controller (but the phase), a turned or scaled gizmo, a gizmo and a center both moved, a
+  Noise shared by several objects (its modifier context), a fractal iteration count that is not a whole number
+  from 1 to 10 and a Noise above a sub-object selection are not applied (a line in the report).
 
 ### Changed
 

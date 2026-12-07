@@ -833,7 +833,11 @@ the samples fix only together with the table) is not reproduced: no shuffle of t
 (Fisher-Yates down or up, `% 512` or `% (i + 1)`, starting up to 1,500 draws after the table or before it, under any
 rotation and value offset; the two `% 512` shuffles up to 20,000 draws after it). With the permutation sampled out of
 3ds Max, `noise3` matches 3ds Max within 1.3e-7 (the rule's 7.8e-6 above); MaxDrop does not
-commit such a table, so it does not evaluate Noise.
+commit such a table. It approximates the Noise instead (`maxdrop/convert/stackeval/noise.py`): the rule above on
+Perlin's reference `noise3` with tables of its own (512 unit gradients drawn inside the unit ball and a Fisher-Yates
+permutation, both from SplitMix64 started from a constant of MaxDrop's, their hash pinned by a test; the seed picks
+w from that permutation), compared with the sidecar by statistics of `d` over the seeds 0 to 511 (mean, RMS, largest
+magnitude, roughness along the triangles' edges), never vertex by vertex (`tests/unit/test_stackeval_noise.py`).
 
 ## Layers
 
