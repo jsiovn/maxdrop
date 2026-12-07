@@ -28,12 +28,11 @@ is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per ope
 count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name); the selections before them: 0x0200 vertices, 0x0210
 edges, 0x0220 faces, each a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit
 Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS); its soft selection switch (0 off, 1 on:
-geometry.SOFT): Edit Mesh u32 0x2820 in the same chunk, Edit Poly parameter 5 of its ParamBlock2 of block id 0.
-Edit Spline: 0x2512{0x1000{0x1020 u32 state,
-0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32
-offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then
-the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2", "The FFD
-family") says which fixture shows what.
+geometry.SOFT): Edit Mesh u32 0x2820 in the same chunk, Edit Poly parameter 5 of its ParamBlock2 of block id 0. Edit
+Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output
+spline, i32 output vertex, 3 x f32 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A
+BitArray 0x2700: u32 bit count, then the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly",
+"Smooth and FFD 2x2x2", "The FFD family") says which fixture shows what.
 
 The file comes from anywhere: a count is checked against its chunk's size before anything is made; a record cut
 short or longer than its items, a BitArray longer than its chunk, a float that is not finite, a leaf where a

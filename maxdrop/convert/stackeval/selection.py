@@ -8,14 +8,13 @@ rule P2 settled from stack_select, docs/FORMAT.md "A sub-object selection below"
     sel = passed(scene, modifier, cls, incoming, before, after)    # what goes on above modifier
 
 The base's own is of_mesh's (base.py); convert/scene/stack.py hands each modifier's result over to the next one here,
-after every modifier of the run. An Edit Mesh or Edit Poly left at vertex or face level passes its own selection up
-(its level from its own chunk, its selection from its context: reader.edits) when the fixture shows that: nothing
-selected below it (the object below at object level), soft selection off (on, or not read: Unknown, base.SOFT),
-3ds Max's own triangles below an Edit Mesh (order TRIANGLES) or
-polygons below an Edit Poly (order POLYGONS), the selection's bit count that of the mesh it gives, not empty, no
-face deleted by an Edit Mesh left at face level, no vertex or face made or vertex deleted by an Edit Mesh at either
-level, and no record but transforms in an Edit Poly (stack_select shows none). At object level it passes everything
-up when the object below does.
+after every modifier of the run. An Edit Mesh or Edit Poly left at vertex or face level passes its own selection up (its
+level from its own chunk, its selection from its context: reader.edits) when the fixture shows that: nothing selected
+below it (the object below at object level), soft selection off (on, or not read: Unknown, base.SOFT), 3ds Max's own
+triangles below an Edit Mesh (order TRIANGLES) or polygons below an Edit Poly (order POLYGONS), the selection's bit
+count that of the mesh it gives, not empty, no face deleted by an Edit Mesh left at face level, no vertex or face made
+or vertex deleted by an Edit Mesh at either level, and no record but transforms in an Edit Poly (stack_select shows
+none). At object level it passes everything up when the object below does.
 Every other modifier passes everything up when the object below does. Anything else is not shown (the Open list):
 an Edit Mesh or Edit Poly at object level above a sub-object selection, or at a sub-object level above one, a level
 not stored or not listed, an empty selection, a selection passed up through any other modifier: Unknown, so that a

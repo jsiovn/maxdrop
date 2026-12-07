@@ -16,7 +16,6 @@ import re
 import sys
 import types
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
@@ -56,7 +55,7 @@ def own(level=None, cid=0x2800, fmt="<H", soft=0):
 
 def edit_poly_modifier(data, index=12, soft=0):
     """An Edit Poly reader Modifier whose context holds data, its block 0 storing soft (None: a block without it)."""
-    blocks = {0: SimpleNamespace(block_id=0, get={}.get if soft is None else {5: soft}.get)}
+    blocks = {0: types.SimpleNamespace(block_id=0, get={}.get if soft is None else {5: soft}.get)}
     return reader_modifiers.Modifier(index, classids.EDIT_POLY, classids.SC_OSMODIFIER, "Edit Poly", True, True, True,
                                      reader_modifiers.Context(IDENTITY, None, data), blocks, {}, {}, None, 100, False,
                                      0)
