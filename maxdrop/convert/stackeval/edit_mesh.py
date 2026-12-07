@@ -6,8 +6,12 @@
 incoming triangles, for the records the probe proved (maxdrop-8gz.2).
 
 The edit is the context's per-node data (0x2512, reader.edits.read_edit_mesh): the incoming mesh's counts and its
-records. No record that changes anything (counts 0: never edited): the input passes as it is. Applied, in this
-order: the moves (0x0140, the offset added to the vertex), the attribute changes (0x0220, only what 0x10: the
+records. No record that changes anything (counts 0: never edited): the input passes as it is (3ds Max now holds
+triangles of it: an Editable Poly's polygons become kind TRIANGULATED). The incoming triangles are 3ds Max's own
+(order TRIANGLES), or 3ds Max's own polygons (order POLYGONS) cut along their stored diagonals, polygon after
+polygon, as every sidecar with an Editable Poly below shows (docs/FORMAT.md "On other bases"): a triangle is
+itself, a quad of diagonal (a, a + 2) gives (a, a + 1, a + 2), (a + 2, a + 3, a), its corners counted mod 4 (a 0 and
+1 shown). Applied, in this order: the moves (0x0140, the offset added to the vertex), the attribute changes (0x0220, only what 0x10: the
 zero-based material ID is the value shifted right by 5), the smoothing changes (0x0230: the groups inside the mask
 become the new ones, those outside stay), the deleted faces (0x0270: removed, the faces left keep their order, every
 map channel loses the same faces, the vertices stay). Skipped without effect: 0x0300 to 0x0328 and the selections
@@ -15,15 +19,19 @@ map channel loses the same faces, the vertices stay). Skipped without effect: 0x
 
 Refused (not applied, the reason the report gives): any other record (clones 0x0130, made faces 0x0208 and their map
 records 0x0334, 0x0338 are not proven: maxdrop-8gz.6.4), an attribute change other than 0x10, data that cannot be
-read; then, for an edit that changes something: a mesh below that is not 3ds Max's own triangles (order TRIANGLES),
-a context matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and moved
+read; then, for an edit that changes something: a mesh below that is neither 3ds Max's own triangles nor polygons
+whose diagonals are stored (a primitive: its order is not 3ds Max's; an extrusion: its caps' triangles are not
+known; an Editable Poly with dead vertices or faces: not measured), a polygon of more than 4 corners or a quad of
+another diagonal (not shown), a context matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and moved
 context, stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"), stored counts
 other than the incoming mesh's, an index past its count, a vertex or face changed twice by one kind of change (not
 shown), a material ID past 0xFFFF, a smoothing change over groups that are not 3ds Max's (a Smooth below). No bpy;
 numpy is imported when a mesh is evaluated.
 """
 from ...reader import edits, geometry
-from .base import is_rigid, NOT_RIGID, Refused, TRIANGLES
+from .base import (
+    EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, is_rigid, NOT_RIGID, POLYGONS, PRIMITIVE, Refused, TRIANGLES, TRIANGULATED,
+)
 
 _MOVES, _ATTRIBUTES, _SMOOTHING, _DELETED = 0x0140, 0x0220, 0x0230, 0x0270
 _SKIPPED = frozenset((0x0300, 0x0320, 0x0324, 0x0328, 0x0400, 0x0410, 0x0420))
@@ -80,15 +88,63 @@ def _indices(numpy, items, count, what):
     return idx
 
 
+def _not_triangles(carrier):
+    """The reason an edit is not replayed on carrier, whose triangles are not 3ds Max's."""
+    if carrier.kind == PRIMITIVE:
+        return "the mesh below is a primitive: 3ds Max's order of its vertices and faces is not known"
+    if carrier.kind == EXTRUSION:
+        return "the mesh below is an extrusion: 3ds Max's triangles of its caps are not known"
+    if carrier.kind == EDITABLE_POLY and carrier.order is None:
+        return "the mesh below is an Editable Poly with dead vertices or faces (not measured)"
+    if carrier.order == POLYGONS:
+        return "the mesh below is an Editable Poly whose diagonals are not stored"
+    return "the mesh below is not 3ds Max's own triangles"
+
+
+def _triangles(numpy, data, diagonals):
+    """MeshData data's polygons (3ds Max's own, in its order) cut along their stored diagonals (the module's
+    docstring): its faces, map channels, groups and IDs per triangle, the vertices kept; Refused when a polygon is not
+    cut so in a fixture."""
+    starts = numpy.asarray(data.loop_starts, dtype=numpy.int64)
+    totals = numpy.asarray(data.loop_totals, dtype=numpy.int64)
+    nf = len(starts)
+    if (totals > 4).any():
+        raise Refused("a polygon of %d corners below: 3ds Max's triangles of it are not evaluated" % int(totals.max()))
+    if (totals < 3).any():
+        raise Refused("a polygon of fewer than 3 corners below")
+    if len(diagonals) != 2 * (len(data.loop_vertices) - 3 * nf):
+        raise Refused("the stored diagonals below do not match its polygons")
+    quad = totals == 4
+    at = 2 * (starts - 3 * numpy.arange(nf, dtype=numpy.int64))[quad]
+    diagonals = numpy.asarray(diagonals, dtype=numpy.int64)
+    first = numpy.zeros(nf, dtype=numpy.int64)
+    first[quad] = diagonals[at]
+    if not ((first[quad] <= 1) & (diagonals[at + 1] == first[quad] + 2)).all():
+        raise Refused("a quad below is cut along a diagonal other than (0, 2) or (1, 3): its triangles are not "
+                      "evaluated")
+    counts = totals - 2
+    face = numpy.repeat(numpy.arange(nf, dtype=numpy.int64), counts)
+    rank = numpy.arange(len(face), dtype=numpy.int64) - numpy.repeat(numpy.cumsum(counts) - counts, counts)
+    corner = (first[face, None] + 2 * rank[:, None] + numpy.arange(3)) % totals[face, None]
+    pick = (starts[face, None] + corner).reshape(-1)
+    maps = {ch: m._replace(indices=m.indices[pick]) for ch, m in data.maps.items()}
+    return geometry.MeshData(data.positions, data.loop_vertices[pick],
+                             numpy.arange(0, 3 * len(face), 3, dtype=numpy.int32), data.smoothing_groups[face],
+                             data.material_ids[face], maps)
+
+
 def evaluate(_scene, modifier, carrier):
     """(the Carrier with the edit replayed, no notes); Refused when it is not applied."""
     changes, em = read(modifier)
     if not _changes_anything(changes):  # counts 0 with a change: refused by the counts below
-        return carrier._replace(order=carrier.order if carrier.order == TRIANGLES else None), ()
+        return carrier._replace(order=carrier.order if carrier.order == TRIANGLES else None, diagonals=None,
+                                remap=None, kind=TRIANGULATED if carrier.kind == EDITABLE_POLY else carrier.kind), ()
     import numpy
     data = carrier.data
-    if carrier.order != TRIANGLES:
-        raise Refused("the mesh below is not 3ds Max's own triangles")
+    if carrier.order == POLYGONS and carrier.diagonals is not None:
+        data = _triangles(numpy, data, carrier.diagonals)
+    elif carrier.order != TRIANGLES:
+        raise Refused(_not_triangles(carrier))
     if not is_rigid(modifier.context.tm):
         raise Refused(NOT_RIGID)
     nv, nf = len(data.positions), len(data.loop_starts)
@@ -123,7 +179,7 @@ def evaluate(_scene, modifier, carrier):
             if r.bits.count != nf:
                 raise Refused("its deleted faces count %d faces, the mesh below has %d" % (r.bits.count, nf))
         out = _without(numpy, out, numpy.unique(numpy.asarray(deleted, dtype=numpy.int64)))
-    return carrier._replace(data=out), ()
+    return carrier._replace(data=out, order=TRIANGLES, kind=EDITABLE_MESH, diagonals=None, remap=None), ()
 
 
 def _without(numpy, data, deleted):

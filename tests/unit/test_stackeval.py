@@ -4,8 +4,8 @@
 
 """Tests of maxdrop/convert/stackeval/, the modifiers evaluated on a mesh: no Blender. The carrier's order, the
 registry and the key part; Smooth on stack_deform's six Smooth nodes against 3ds Max's own hard edges (the sidecar's
-probed triangles and groups); its rules on small meshes: the provisional rule P1 on triangles, auto smooth off, the
-refusals.
+probed triangles and groups); its rules on small meshes: triangles by their own normals (P1, settled by
+stack_bases), a primitive's flat polygons, auto smooth off, the refusals.
 
     python -I -m unittest discover tests
 """
@@ -112,15 +112,55 @@ class SmoothRules(unittest.TestCase):
     def evaluate(self, m, data, kind=stackeval.EDITABLE_POLY):
         return smooth.evaluate(None, m, stackeval.of_base(data, kind))
 
-    def test_p1_triangles_by_their_own_normals(self):
-        """P1: a triangle mesh is evaluated by its triangles' normals: folded over the threshold, the edge between
-        them is hard; flat, it is smooth."""
-        for kind in (stackeval.EDITABLE_MESH, stackeval.PRIMITIVE):
+    def test_triangles_by_their_own_normals(self):
+        """P1, settled (stack_bases): a triangle mesh is evaluated by its triangles' normals: folded over the
+        threshold, the edge between them is hard; flat, it is smooth."""
+        for kind in (stackeval.EDITABLE_MESH, stackeval.PRIMITIVE, stackeval.TRIANGULATED):
             out, _notes = self.evaluate(smooth_modifier(), mesh(FOLDED, TRIANGLES), kind)
             self.assertEqual(hard_edges(out.data), {(1, 2)}, kind)
             flat = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)]
             out, _notes = self.evaluate(smooth_modifier(), mesh(flat, TRIANGLES), kind)
             self.assertEqual(hard_edges(out.data), set(), kind)
+
+    def test_prevent_indirect_on_triangles_is_refused(self):
+        """How 3ds Max groups a triangle mesh under prevent indirect smoothing is open (stack_bases keeps one of 13
+        edges over the threshold smooth): refused there, approximated on an Editable Poly."""
+        for kind in (stackeval.EDITABLE_MESH, stackeval.PRIMITIVE, stackeval.TRIANGULATED):
+            with self.assertRaisesRegex(stackeval.Refused, "^prevent indirect smoothing on a triangle mesh is not "
+                                                           "evaluated$", msg=kind):
+                self.evaluate(smooth_modifier(indirect=1), mesh(FOLDED, TRIANGLES), kind)
+            out, notes = self.evaluate(smooth_modifier(auto=0, bits=3, indirect=1), mesh(FOLDED, TRIANGLES), kind)
+            self.assertEqual((out.data.smoothing_groups.tolist(), notes), ([3, 3], ()), kind)
+        _out, notes = self.evaluate(smooth_modifier(indirect=1), mesh(FOLDED, TRIANGLES))
+        self.assertEqual(notes, (smooth.INDIRECT,))
+
+    def test_a_cut_polygon_must_be_flat(self):
+        """A primitive's polygon (or one an Edit Mesh passed on) stands for 3ds Max's triangles of it only when flat:
+        a quad folded by 1e-4 radians is refused there, applied on an Editable Poly (whose polygons 3ds Max keeps);
+        flat it is applied, and its triangles do not count."""
+        flat = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (2, 0, 1), (2, 1, 1)]
+        quads = [[0, 1, 2, 3], [1, 4, 5, 2]]
+        for kind in (stackeval.PRIMITIVE, stackeval.TRIANGULATED):
+            out, _notes = self.evaluate(smooth_modifier(), mesh(flat, quads), kind)
+            self.assertEqual(hard_edges(out.data), {(1, 2)}, kind)  # 45 degrees
+        folded = [list(q) for q in flat]
+        folded[3][2] = 1e-4
+        for kind in (stackeval.PRIMITIVE, stackeval.TRIANGULATED):
+            with self.assertRaisesRegex(stackeval.Refused, "^a polygon of the mesh below is not flat: 3ds Max's "
+                                                           "triangles of it are not known$", msg=kind):
+                self.evaluate(smooth_modifier(), mesh(folded, quads), kind)
+        for kind in (stackeval.EDITABLE_POLY, stackeval.EDITABLE_MESH):
+            out, _notes = self.evaluate(smooth_modifier(), mesh(folded, quads), kind)
+            self.assertEqual(hard_edges(out.data), {(1, 2)}, kind)
+        # within PLANAR of flat: applied; the threshold band 2 PLANAR wider than on an Editable Poly
+        folded[3][2] = 1e-6
+        out, _notes = self.evaluate(smooth_modifier(), mesh(folded, quads), stackeval.PRIMITIVE)
+        self.assertEqual(hard_edges(out.data), {(1, 2)})
+        near = math.pi / 4 + 1.5 * smooth.PLANAR
+        with self.assertRaisesRegex(stackeval.Refused, "an edge meets at its threshold"):
+            self.evaluate(smooth_modifier(threshold=near), mesh(flat, quads), stackeval.PRIMITIVE)
+        out, _notes = self.evaluate(smooth_modifier(threshold=near), mesh(flat, quads), stackeval.EDITABLE_POLY)
+        self.assertEqual(hard_edges(out.data), set())
 
     def test_auto_smooth_off_gives_the_bits(self):
         out, notes = self.evaluate(smooth_modifier(auto=0, bits=5, indirect=1), mesh(FOLDED, TRIANGLES))

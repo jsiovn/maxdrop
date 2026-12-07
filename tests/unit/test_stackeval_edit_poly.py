@@ -199,11 +199,44 @@ class Refused(unittest.TestCase):
         self.refused("^its block's parameter 13 is not a matrix$", op, block=FakeBlock({13: ((1.0,) * 3,) * 4}))
 
     def test_not_polygons_in_3ds_max_order(self):
-        for kind in (stackeval.EDITABLE_MESH, stackeval.PRIMITIVE, stackeval.EXTRUSION):
-            self.refused("^the mesh below is not 3ds Max's own polygons$", poly_operation(53, offsets=MOVED),
-                         carrier=polygons(kind))
-        dead = stackeval.of_base(mesh(QUAD, POLYGONS, stored_vertices=6), stackeval.EDITABLE_POLY)
-        self.refused("not 3ds Max's own polygons", poly_operation(53, offsets=MOVED), carrier=dead)
+        move = poly_operation(53, offsets=MOVED)
+        for kind, text in ((stackeval.PRIMITIVE, "a primitive: 3ds Max's order of its vertices is not known"),
+                           (stackeval.EXTRUSION, "an extrusion \(not measured\)"),
+                           (stackeval.TRIANGULATED, "not 3ds Max's own polygons"),
+                           (None, "not 3ds Max's own polygons")):
+            self.refused("^the mesh below is %s$" % text, move, carrier=polygons()._replace(kind=kind, order=None))
+        # an Editable Poly the reader renumbered without a dead vertex (dead faces only): not measured
+        dead = stackeval.of_base(mesh(QUAD, POLYGONS, stored_faces=3), stackeval.EDITABLE_POLY)
+        self.refused("^the mesh below is an Editable Poly with dead faces \(not measured\)$", move, carrier=dead)
+
+    def test_a_dead_vertex_s_offset_is_dropped(self):
+        """stack_bases' FixtureBaseEPolyDead: the offsets count the stored vertices, a dead one included; each goes to
+        its live vertex, the dead one's is dropped. A remap that does not fit the offsets is refused."""
+        data = mesh(QUAD, POLYGONS, stored_vertices=6, stored_faces=3)
+        data.vertex_remap = numpy.asarray([0, 1, -1, 2, 3, 4], dtype=numpy.int64)
+        c = stackeval.of_base(data, stackeval.EDITABLE_POLY)
+        stored = MOVED[:2] + [(9.0, 9.0, 9.0)] + MOVED[2:]
+        out, _ = run(poly_operation(53, offsets=stored), carrier=c)
+        self.assertEqual(out.data.positions.tolist(), (numpy.asarray(QUAD) + numpy.asarray(MOVED)).tolist())
+        self.assertEqual((out.order, out.kind, out.remap), (None, stackeval.EDITABLE_POLY, None))
+        self.refused("^its offsets are of 5 vertices, the mesh below stores 6$", poly_operation(53, offsets=MOVED),
+                     carrier=c)
+        data.vertex_remap = numpy.asarray([0, 1, -1, 2, 3, 5], dtype=numpy.int64)  # past the live vertices
+        self.refused("^its offsets are of 6 vertices, the mesh below stores 6$", poly_operation(53, offsets=stored),
+                     carrier=stackeval.of_base(data, stackeval.EDITABLE_POLY))
+
+    def test_an_editable_mesh_s_vertices(self):
+        """stack_bases' FixtureBaseEPolyMesh: on an Editable Mesh the modifier's vertices are the mesh's, in order;
+        its polygons the triangles joined across their hidden edges, which the data does not have: after it no
+        order and no kind a rule knows (a Smooth or an Edit Mesh above refuses)."""
+        tris = stackeval.of_base(mesh(QUAD, [[0, 1, 2], [0, 2, 3], [0, 1, 4]]), stackeval.EDITABLE_MESH)
+        out, _ = run(poly_operation(53, offsets=MOVED), carrier=tris)
+        self.assertEqual(out.data.positions.tolist(), (numpy.asarray(QUAD) + numpy.asarray(MOVED)).tolist())
+        self.assertEqual(out.data.loop_vertices.tolist(), tris.data.loop_vertices.tolist())
+        self.assertEqual((out.order, out.kind), (None, None))
+        # never edited: the same, for the same reason
+        out, _ = run(carrier=tris)
+        self.assertEqual((out.order, out.kind), (None, None))
 
     def test_a_context_matrix_that_is_not_a_rotation_and_a_translation(self):
         for what, tm in NOT_RIGID_CONTEXTS.items():

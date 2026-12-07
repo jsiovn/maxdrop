@@ -8,9 +8,12 @@ Block 0 (reference slot 0): 0 auto smooth, 1 threshold (radians), 2 the smoothin
 smoothing. Auto smooth off: every face gets the bits (0: every face flat). Auto smooth on: a polygon's normal is
 Newell's; the faces joined through edges (of two faces) whose normals meet at less than the threshold form a region,
 an edge inside a region is smooth, one between two regions hard, an edge of more than two faces hard (its first
-two faces share no group, which mesh_description reads as hard). Prevent indirect
-smoothing: every edge over the threshold is hard: an approximation (the probe found a folded case where 3ds Max
-hardens fewer), named in the notes.
+two faces share no group, which mesh_description reads as hard). The faces are those 3ds Max smooths: an Editable
+Poly's polygons, a triangle mesh's triangles (stack_bases: 3ds Max's regions are the triangles', not the quads'
+its hidden edges would make). A primitive's polygons (or polygons an Edit Mesh passed on: kind TRIANGULATED) stand
+for 3ds Max's triangles only when flat: then any cut of them gives the same normals, within PLANAR. Prevent
+indirect smoothing on an Editable Poly: every edge over the threshold is hard: an approximation (the probe found a
+folded case where 3ds Max hardens fewer), named in the notes.
 
 The groups 3ds Max assigns are not reproduced, only its hard edges and flat faces, which is what mesh_description
 reads: auto smooth gives one bit per region, adjacent regions different bits (a greedy colouring); prevent indirect,
@@ -18,23 +21,28 @@ or a hard edge of more than two faces inside one region, a greedy assignment who
 set (_assigned). The carrier then says its groups are not 3ds Max's (groups_native False).
 
 Refused: a block that cannot be read (missing, animated, not a number), a threshold that is not finite, an edge whose
-angle lies within ON_THRESHOLD of the threshold (which side 3ds Max takes is open), a face with no normal (zero area)
-under auto smooth, more than 32 groups needed, a mesh below that is an extrusion (not measured). No bpy; numpy is
-imported when a mesh is evaluated.
+angle lies within ON_THRESHOLD of the threshold (which side 3ds Max takes is open; a primitive's band 2 PLANAR wider),
+a face with no normal (zero area) under auto smooth, more than 32 groups needed, a mesh below that is an extrusion or
+of no kind a rule knows (not measured); on triangles (an Editable Mesh, a primitive, polygons below an Edit Mesh)
+prevent indirect smoothing (3ds Max's choice is open: stack_bases' folded grid keeps one of 13 edges over the
+threshold smooth) and, but on an Editable Mesh, a polygon that is not flat (its triangles are not known). No bpy;
+numpy is imported when a mesh is evaluated.
 """
 import math
 
 from ...reader import geometry, pblock
-from .base import EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, PRIMITIVE, Refused
+from .base import EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, PRIMITIVE, Refused, TRIANGULATED
 
 SLOT_BLOCK = 0
 P_AUTO, P_THRESHOLD, P_BITS, P_INDIRECT = 0, 1, 2, 3
 ON_THRESHOLD = 1e-6  # radians: about the noise of single-precision normals; nearer than this the side is open
 MAX_GROUPS = 32
 INDIRECT = "prevent indirect smoothing is approximated"
-# P1, provisional (settled by maxdrop-8gz.6.2): a triangle mesh or a primitive below a Smooth is evaluated as an
-# Editable Poly is, by the normals of the faces the data has (no fixture shows it). 8gz.6.2 empties this or refuses.
-PROVISIONAL_P1 = (EDITABLE_MESH, PRIMITIVE)
+CUT = (PRIMITIVE, TRIANGULATED)  # 3ds Max holds triangles of the data's polygons, cut along diagonals not kept
+TRIANGULAR = (EDITABLE_MESH,) + CUT  # 3ds Max holds triangles
+# radians: a cut polygon's fan triangles stray from its normal by at most this (float noise on a flat polygon is
+# far below it, a fold that could move a hard edge far above)
+PLANAR = 1e-5
 
 
 def _value(block, pid):
@@ -67,13 +75,15 @@ def evaluate(_scene, modifier, carrier):
     """(the Carrier with Smooth's groups, notes); Refused when it is not evaluated."""
     import numpy
     auto, threshold, bits, indirect = read_params(modifier)
-    if carrier.kind != EDITABLE_POLY and carrier.kind not in PROVISIONAL_P1:
+    if carrier.kind != EDITABLE_POLY and carrier.kind not in TRIANGULAR:
         raise Refused("the mesh below is %s (not measured)" % ("an extrusion" if carrier.kind == EXTRUSION else
                                                                 "of another kind"))
+    if auto and indirect and carrier.kind in TRIANGULAR:
+        raise Refused("prevent indirect smoothing on a triangle mesh is not evaluated")
     # P2, provisional (maxdrop-8gz.6.3): a selection passed up from below is not considered; every face is smoothed
     data = carrier.data
     if auto:
-        groups = _auto_groups(data, threshold, indirect)
+        groups = _auto_groups(data, threshold, indirect, carrier.kind in CUT)
     else:
         groups = numpy.full(len(data.loop_starts), bits, dtype=numpy.uint32)
     out = geometry.MeshData(data.positions, data.loop_vertices, data.loop_starts, groups, data.material_ids,
@@ -143,8 +153,30 @@ def _regions(numpy, n, f, g):
             label = nxt
 
 
-def _auto_groups(data, threshold, indirect):
-    """uint32 groups per face for auto smooth (the module's docstring)."""
+def _flat(numpy, p, lv, starts, totals, normals):
+    """Refused unless each polygon of more than 3 corners is flat: the normal of every triangle of its fan from its
+    first corner within PLANAR of its own (a triangle of no area says nothing)."""
+    many = totals > 3
+    if not many.any():
+        return
+    face = numpy.repeat(numpy.arange(len(starts), dtype=numpy.int32), totals)
+    at = numpy.arange(len(lv), dtype=numpy.int32) - starts[face]
+    fan = numpy.flatnonzero(many[face] & (at >= 1) & (at <= totals[face] - 2))
+    p = numpy.asarray(p, dtype=numpy.float64)
+    a = p[lv[starts[face[fan]]]]
+    n = numpy.cross(p[lv[fan]] - a, p[lv[fan + 1]] - a)
+    del a
+    length = numpy.sqrt((n * n).sum(axis=1))
+    some = length > 0
+    n, f = n[some] / length[some, None], normals[face[fan[some]]]
+    stray = numpy.arctan2(numpy.sqrt((numpy.cross(n, f) ** 2).sum(axis=1)), (n * f).sum(axis=1))
+    if len(stray) and float(stray.max()) > PLANAR:
+        raise Refused("a polygon of the mesh below is not flat: 3ds Max's triangles of it are not known")
+
+
+def _auto_groups(data, threshold, indirect, cut=False):
+    """uint32 groups per face for auto smooth (the module's docstring); cut: the faces stand for triangles of them
+    (_flat, the band 2 PLANAR wider)."""
     import numpy
     # int32 per loop (indices are int32 in reader.geometry), int64 only for the edge key
     lv = numpy.asarray(data.loop_vertices, dtype=numpy.int32)
@@ -155,11 +187,14 @@ def _auto_groups(data, threshold, indirect):
         return numpy.ones(n, dtype=numpy.uint32)
     face = numpy.repeat(numpy.arange(n, dtype=numpy.int32), totals)
     normals = _normals(numpy, data.positions, lv, starts, totals, face)
+    if cut:
+        _flat(numpy, data.positions, lv, starts, totals, normals)
     f, g, more = _edges(numpy, lv, starts, totals, face)
     a, b = normals[f], normals[g]
     angle = numpy.arctan2(numpy.sqrt((numpy.cross(a, b) ** 2).sum(axis=1)), (a * b).sum(axis=1))
-    if (numpy.abs(angle - threshold) <= ON_THRESHOLD).any():
-        raise Refused("an edge meets at its threshold (within %g radians)" % ON_THRESHOLD)
+    band = ON_THRESHOLD + (2 * PLANAR if cut else 0.0)
+    if (numpy.abs(angle - threshold) <= band).any():
+        raise Refused("an edge meets at its threshold (within %g radians)" % band)
     under = angle < threshold
     region = _regions(numpy, n, f[under], g[under])
     if indirect:

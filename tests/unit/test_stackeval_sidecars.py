@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Part 2's fixtures whose stack MaxDrop evaluates whole, against 3ds Max's evaluated mesh in their sidecars
-(tests/fixtures/<name>.eval.jsonl: per node, object space): no Blender. stack_bases' Smooths, stack_epoly's moves and
+(tests/fixtures/<name>.eval.jsonl: per node, object space): no Blender. stack_bases' Smooths and edits (their faces
+and refusals in test_stackeval_bases.py), stack_epoly's moves and
 hides, stack_select's FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys, stack_contexts' shared Edit Meshes, Edit
 Polys and Edit Splines (each node under its own turned and moved context): the vertices in 3ds Max's order, the
 knots with their vectors, but where the provisional rules (docs/FORMAT.md) leave 3ds Max's result.
@@ -25,8 +26,8 @@ from maxdrop_unit_tests.convert_scene_support import conv, numpy, ROOT  # noqa: 
 
 FIXTURES = ("stack_bases", "stack_epoly", "stack_select", "stack_contexts")
 TOLERANCE = 1e-4  # file units: the sidecar's single-precision positions
-# MaxDrop's Box has another vertex order than 3ds Max's (docs/FORMAT.md, stack_bases; maxdrop-8gz.6.2): the same
-# points, sorted
+# MaxDrop's Box has another vertex order than 3ds Max's (docs/FORMAT.md, stack_bases): a Smooth needs none, so the
+# same points, sorted
 OTHER_ORDER = {"FixtureBaseSmoothBox"}
 # stack_select: an FFD above a vertex selection deforms every vertex inside the lattice, where 3ds Max moves the
 # selected ones (provisional P2, maxdrop-8gz.6.3): 3.0 off, the "everything" column of docs/FORMAT.md
@@ -59,9 +60,10 @@ class Sidecars(unittest.TestCase):
                     shared.add(node.mesh)
         # one shared modifier, two contexts: a mesh of each node's own
         self.assertEqual(len(shared), 8)
-        # stack_bases' four Smooths, stack_epoly's two moves, a rotation, a scale and two hides, stack_select's 20,
-        # stack_contexts' four Edit Meshes and four Edit Polys (two under a UVW Map)
-        self.assertEqual(len(compared), 4 + 6 + 20 + 8)
+        # stack_bases' three Smooths, three Edit Meshes and two Edit Polys, stack_epoly's two moves, a rotation, a
+        # scale and two hides, stack_select's 20, stack_contexts' four Edit Meshes and four Edit Polys (two under a
+        # UVW Map)
+        self.assertEqual(len(compared), 8 + 6 + 20 + 8)
 
     def test_edited_knots_equal_3ds_max(self):
         """stack_contexts' Edit Splines: each node's knots, in and out vectors (object space) as 3ds Max evaluates

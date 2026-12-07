@@ -37,6 +37,12 @@ def triangles(groups=1):
     return stackeval.of_base(data, stackeval.EDITABLE_MESH)
 
 
+def poly_carrier(data, diagonals):
+    """The Carrier of an Editable Poly without dead elements whose quads store diagonals."""
+    data.diagonals = numpy.asarray(diagonals, dtype=numpy.uint32)
+    return stackeval.of_base(data, stackeval.EDITABLE_POLY)
+
+
 def run(*records, carrier=None, counts=(4, 2), **kw):
     return edit_mesh.evaluate(None, edit_mesh_modifier(edit_mesh_data(*records, counts=counts), **kw),
                               carrier or triangles())
@@ -144,6 +150,44 @@ class Applied(unittest.TestCase):
             self.assertEqual(out.data.material_ids.tolist(), [6])
             self.assertEqual(out.data.loop_vertices.tolist(), [1, 3, 2])
 
+    def test_an_editable_poly_cut_along_its_stored_diagonals(self):
+        """3ds Max's triangles of an Editable Poly (every sidecar with one below): polygon after polygon, a triangle
+        itself, a quad of diagonal (a, a + 2) (a + 0, a + 1, a + 2), (a + 2, a + 3, a + 0); maps, groups and IDs
+        per triangle; then the edit, by those triangles' indices. Out: 3ds Max's own triangles."""
+        p = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (2, 0, 0), (2, 1, 0), (3, 0, 0)]
+        data = mesh(p, [[0, 1, 2, 3], [1, 4, 5, 2], [4, 6, 5]])
+        data.smoothing_groups[:] = [1, 2, 4]
+        data.material_ids[:] = [0, 1, 2]
+        data.maps[1] = geometry.MapChannel(1, numpy.zeros((11, 3), dtype=numpy.float32),
+                                           numpy.arange(11, dtype=numpy.int32))
+        c = poly_carrier(data, [0, 2, 1, 3])
+        out, notes = run(counted(0x0140, MOVE, (6, 0.0, 0.0, 1.0)), counted(0x0220, ATTRIBUTE, (3, 0x10, 7 << 5)),
+                         carrier=c, counts=(7, 5))
+        self.assertEqual(notes, ())
+        tris = out.data.loop_vertices.reshape(-1, 3).tolist()
+        self.assertEqual(tris, [[0, 1, 2], [2, 3, 0], [4, 5, 2], [2, 1, 4], [4, 6, 5]])
+        self.assertEqual(out.data.loop_starts.tolist(), [0, 3, 6, 9, 12])
+        self.assertEqual(out.data.maps[1].indices.reshape(-1, 3).tolist(),
+                         [[0, 1, 2], [2, 3, 0], [5, 6, 7], [7, 4, 5], [8, 9, 10]])
+        self.assertEqual(out.data.smoothing_groups.tolist(), [1, 1, 2, 2, 4])
+        self.assertEqual(out.data.material_ids.tolist(), [0, 0, 1, 7, 2])
+        self.assertEqual(out.data.positions[6].tolist(), [3.0, 0.0, 1.0])
+        self.assertEqual((out.order, out.kind, out.diagonals, out.remap),
+                         (stackeval.TRIANGLES, stackeval.EDITABLE_MESH, None, None))
+        # the counts are the triangles'
+        with self.assertRaisesRegex(stackeval.Refused, "made on 7 vertices and 3 faces, the mesh below has 7 and 5"):
+            run(counted(0x0140, MOVE, (6, 0.0, 0.0, 1.0)), carrier=c, counts=(7, 3))
+
+    def test_a_never_edited_one_passes_polygons_on(self):
+        """No change: the polygons pass as they are; 3ds Max holds triangles of them now (kind TRIANGULATED), not
+        its own polygons."""
+        c = poly_carrier(mesh(QUAD, [[0, 1, 3, 2]]), [0, 2])
+        out, _ = run(counts=(0, 0), carrier=c)
+        self.assertIs(out.data, c.data)
+        self.assertEqual((out.order, out.kind, out.diagonals), (None, stackeval.TRIANGULATED, None))
+        out, _ = run(counts=(0, 0))
+        self.assertEqual((out.order, out.kind), (stackeval.TRIANGLES, stackeval.EDITABLE_MESH))
+
     def test_selections_are_skipped(self):
         sel = node(0x0400, leaf(0x2700, u32(4) + b"\x01"))
         out, _ = run(sel, counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)))
@@ -193,9 +237,33 @@ class Refused(unittest.TestCase):
         self.refused("material ID 65537 past 65536", counted(0x0220, ATTRIBUTE, (0, 0x10, 0x10000 << 5)))
 
     def test_not_triangles_in_3ds_max_order(self):
-        for kind in (stackeval.EDITABLE_POLY, stackeval.PRIMITIVE, stackeval.EXTRUSION):
-            c = stackeval.of_base(triangles().data, kind)
-            self.refused("not 3ds Max's own triangles", counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), carrier=c)
+        move = counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0))
+        for kind, text in ((stackeval.PRIMITIVE, "a primitive: 3ds Max's order of its vertices and faces is not "
+                                                 "known"),
+                           (stackeval.EXTRUSION, "an extrusion: 3ds Max's triangles of its caps are not known"),
+                           (stackeval.TRIANGULATED, "not 3ds Max's own triangles"), (None, "not 3ds Max's own "
+                                                                                          "triangles")):
+            self.refused("^the mesh below is %s$" % text, move, carrier=stackeval.of_base(triangles().data, kind))
+        # an Editable Poly: with a dead vertex or face (the reader renumbered it), without its diagonals
+        dead = mesh(QUAD, [[0, 1, 3, 2]], stored_vertices=5)
+        self.refused("^the mesh below is an Editable Poly with dead vertices or faces \(not measured\)$", move,
+                     carrier=stackeval.of_base(dead, stackeval.EDITABLE_POLY))
+        self.refused("^the mesh below is an Editable Poly whose diagonals are not stored$", move, counts=(4, 2),
+                     carrier=stackeval.of_base(mesh(QUAD, [[0, 1, 3, 2]]), stackeval.EDITABLE_POLY))
+
+    def test_a_polygon_not_cut_as_shown(self):
+        """Only triangles and quads cut along (0, 2) or (1, 3) are shown (every sidecar with an Editable Poly
+        below): another diagonal, a polygon of 5 corners or diagonals that do not fit the polygons are refused."""
+        move = counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0))
+        for faces, diagonals, text in (
+                ([[0, 1, 3, 2]], [2, 0], "a quad below is cut along a diagonal other than \(0, 2\) or "
+                                          "\(1, 3\)"),
+                ([[0, 1, 3, 2]], [0, 3], "a quad below is cut along a diagonal other than"),
+                ([[0, 1, 3, 2]], [0, 2, 1, 3], "the stored diagonals below do not match its polygons"),
+                ([[0, 1, 4, 3, 2]], [0, 2, 0, 3], "a polygon of 5 corners below")):
+            positions = QUAD + [(2, 0, 0)]
+            self.refused(text, move, counts=(5, len(faces[0]) - 2),
+                         carrier=poly_carrier(mesh(positions, faces), diagonals))
 
     def test_smoothing_over_groups_that_are_not_3ds_max_s(self):
         smoothed, _ = stackeval.entry(smooth_modifier()).evaluate(None, smooth_modifier(auto=0, bits=1), triangles())

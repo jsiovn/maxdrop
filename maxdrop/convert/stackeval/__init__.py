@@ -5,7 +5,7 @@
 """Modifiers evaluated on a mesh, one after the other: the registry, the carrier and the refusal.
 
     found = entry(modifier)             # Entry(evaluate, moves, key) of a reader Modifier's class, None without one
-    c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind)
+    c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind, diagonals, remap)
     c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated
     part = key_part(modifier)           # what decides its result, for the mesh key (found.key's when it gives one)
     evaluate = shape_entry(modifier)    # on a shape: evaluate(scene, modifier, shape) -> (reader Shape, notes)
@@ -15,13 +15,18 @@ carrier) returns (a new Carrier, notes: short lines about the result, each named
 Refused; moves says whether it can move positions (the caller then checks them against single precision again);
 key, when given, is a callable(modifier) -> its own key part, else key_part's default is used.
 
-order says whether the vertices and faces are 3ds Max's own, in kind and order: TRIANGLES (an Editable Mesh),
-POLYGONS (an Editable Poly without dead vertices or faces: order_of) or None (anything else: a primitive, an
-extrusion, an Editable Poly the reader renumbered). It is set from the base object's class, never from stored counts
-alone; an evaluator that keeps the vertices and faces keeps it. groups_native says whether the smoothing groups are
-3ds Max's own numbers (False once a rule such as Smooth assigned bits of its own that only give the right hard
-edges). kind is the base: EDITABLE_POLY, EDITABLE_MESH, PRIMITIVE, EXTRUSION, or None for a class read beside
-them that no rule knows.
+order says whether the vertices and faces are 3ds Max's own, in kind and order: TRIANGLES (an Editable Mesh, or
+what an Edit Mesh made of 3ds Max's own polygons), POLYGONS (an Editable Poly without dead vertices or faces:
+order_of) or None (anything else: a primitive, an extrusion, an Editable Poly the reader renumbered). It is set from
+the base object's class, never from stored counts alone; an evaluator that keeps the vertices and faces keeps it.
+groups_native says whether the smoothing groups are 3ds Max's own numbers (False once a rule such as Smooth assigned
+bits of its own that only give the right hard edges). kind says what 3ds Max's object is at this point, against
+the data: EDITABLE_POLY (its polygons are the data's), EDITABLE_MESH (its triangles are the data's), PRIMITIVE and
+TRIANGULATED (it holds triangles that cut the data's polygons along diagonals the data does not keep: a primitive,
+or polygons an Edit Mesh passed on), EXTRUSION, or None for anything no rule knows (a class read beside them, what
+an Edit Poly made of triangles). diagonals and remap are an Editable Poly's stored triangulation diagonals and
+stored-to-live vertex index (reader.geometry MeshData), None when not known: an evaluator that changes the faces
+clears them; the others carry them (Carrier._replace keeps them).
 
 A shape's modifiers have a registry of their own (SHAPES, by (superclass, ClassID) as well): their evaluate(scene,
 modifier, shape) takes and returns a reader Shape (convert/scene/stack.py runs them below an Extrude); a class in it
@@ -34,6 +39,7 @@ from ...reader import classids
 from . import edit_mesh, edit_poly, edit_spline, ffd, smooth
 from .base import (  # noqa: F401  (the package's names)
     Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, of_base, order_of, POLYGONS, PRIMITIVE, Refused, TRIANGLES,
+    TRIANGULATED,
 )
 
 

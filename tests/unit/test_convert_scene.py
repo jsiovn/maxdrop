@@ -155,7 +155,7 @@ SHARP_EDGES_EXTRUDE = {"FixtureExtRect": 4 * 2 + 8, "FixtureExtL": 6 + 12, "Fixt
                        "FixtureShellUnderSymExtrude": 2 + 6,
                        # stack_edits: a Rectangle under an Edit Spline, extruded: its corner columns and both rims
                        "FixtureESplExtrude": 4 + 8,
-                       # stack_bases: the Rectangle of one segment under an Edit Mesh not applied (maxdrop-8gz.6.2)
+                       # stack_bases: the Rectangle of one segment under an Edit Mesh refused (its caps' triangles)
                        "FixtureBaseEMeshExtrudeVerts": 4 + 8,
                        "FixtureBaseEMeshExtrudeDelete": 4 + 8,
                        "FixtureBaseEMeshExtrudeMatID": 4 + 8}
@@ -268,12 +268,17 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is applied under its turned and moved context,
           # and so are the UVW Maps above the meshes; the Edit Spline pair's stays a curve
           "stack_contexts": ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
-          # stack_bases: its Smooths are applied (FixtureBaseSmoothMeshIndirect's prevent indirect approximated); the
-          # Edit Meshes on an Editable Poly, a Box or an extrusion and the Edit Polys on an Editable Mesh, a Box or an
-          # Editable Poly with a dead vertex are refused (maxdrop-8gz.6.2)
-          "stack_bases": ["modifiers: Edit Mesh not applied: the mesh below is not 3ds Max's own triangles"] * 9
-          + ["modifiers: Edit Poly not applied: the mesh below is not 3ds Max's own polygons"] * 3
-          + ["modifiers: Smooth: prevent indirect smoothing is approximated"],
+          # stack_bases: its Smooths are applied but FixtureBaseSmoothMeshIndirect's (prevent indirect smoothing on a
+          # triangle mesh is open), its Edit Meshes on an Editable Poly and its Edit Polys on an Editable Mesh or an
+          # Editable Poly with a dead vertex too; those on a Box (3ds Max's order is not MaxDrop's) or an extrusion
+          # (its caps' triangles are not known) are refused
+          "stack_bases": ["modifiers: Edit Mesh not applied: the mesh below is a primitive: 3ds Max's order of its "
+                          "vertices and faces is not known"] * 3
+          + ["modifiers: Edit Mesh not applied: the mesh below is an extrusion: 3ds Max's triangles of its caps are "
+             "not known"] * 3
+          + ["modifiers: Edit Poly not applied: the mesh below is a primitive: 3ds Max's order of its vertices is not "
+             "known",
+             "modifiers: Smooth not applied: prevent indirect smoothing on a triangle mesh is not evaluated"],
           # stack_select: its FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys are applied, on every vertex or face
           # (the selection below is not read: maxdrop-8gz.6.3)
           "stack_select": [],
@@ -353,21 +358,20 @@ SHARP_EDGES_CONTEXTS = {"FixtureCtxEMeshA": 22}
 # Spline pair, its Edit Spline applied)
 CURVES_UNDER_EXTRUDE = {"FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
 # stack_bases: MaxDrop's vertices and triangles where the oracle's base counts do not apply: a Smooth applied on a
-# primitive (the counts 3ds Max gives); an Edit Mesh or Edit Poly refused on a primitive, an extrusion or an
-# Editable Poly with a dead vertex, the mesh below built (the oracle's are after the modifier, or count the dead
-# vertex and its faces). maxdrop-8gz.6.2 settles them
+# primitive and an Edit Poly on an Editable Poly with a dead vertex (the counts 3ds Max gives; the oracle's base
+# counts count the dead vertex and its faces); an Edit Mesh or Edit Poly refused on a primitive or an extrusion, the
+# mesh below built (the oracle's are after the modifier)
 BUILT_BELOW = {"FixtureBaseSmoothBox": (26, 48), "FixtureBaseSmoothCyl": (20, 36),
                "FixtureBaseEMeshBoxVerts": (26, 48), "FixtureBaseEMeshBoxDelete": (26, 48),
                "FixtureBaseEMeshBoxMatID": (26, 48), "FixtureBaseEMeshExtrudeVerts": (8, 12),
                "FixtureBaseEMeshExtrudeDelete": (8, 12), "FixtureBaseEMeshExtrudeMatID": (8, 12),
                "FixtureBaseEPolyBox": (26, 48), "FixtureBaseEPolyDead": (25, 40)}
-# stack_bases: the folded grids under their applied Smooth (FixtureBaseSmoothMesh: 3ds Max's 9 edges;
-# FixtureBaseSmoothMeshIndirect: every edge over the threshold, 13, where 3ds Max keeps one of them smooth, 12:
-# prevent indirect smoothing approximated, how 3ds Max picks them is open: docs/FORMAT.md), the box with a dead
-# vertex (its Edit Poly refused, its four faces gone: 24 less the 6 edges at the hole); else boxes of 2 x 2 x 2
-# segments, and the Smooth's cylinder (3ds Max's 24 too). 13 and the refused Edit Poly follow the code where 3ds Max
-# differs: maxdrop-8gz.6.2 settles them
-SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 13, "FixtureBaseEPolyDead": 18}
+# stack_bases: the folded grid under its applied Smooth (3ds Max's 9 edges) and, its Smooth refused (prevent indirect
+# smoothing on a triangle mesh: how 3ds Max picks them is open, docs/FORMAT.md), in one group; the box with a dead
+# vertex (its four faces gone: 24 less the 6 edges at the hole) and the box with a deleted face (two box edges open),
+# as in 3ds Max; else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24 too)
+SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 0, "FixtureBaseEPolyDead": 18,
+                     "FixtureBaseEMeshPolyDelete": 22}
 # stack_ffd_b: the plane, one group (no edge between two faces of different groups); else boxes of 4 x 4 x 4 segments
 SHARP_EDGES_FFD_B = {"FixtureFFDFlat": 0}
 

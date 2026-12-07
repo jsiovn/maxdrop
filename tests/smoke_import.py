@@ -71,9 +71,9 @@ SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
 # FFD 2x2x2
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
              ("0x21325596", "0x2cd10bd0")}
-# evaluated classes refused above an extrusion (not measured): Smooth; an edited Edit Mesh (not 3ds Max's own
-# triangles; one that changes nothing passes: no fixture has it, nor an edited one on an Editable Poly); an Edit Poly
-# with an operation (not 3ds Max's own polygons; one without passes: no fixture has it)
+# evaluated classes refused above an extrusion (not measured): Smooth; an edited Edit Mesh (its caps' triangles are not
+# known; one that changes nothing passes: no fixture has it); an Edit Poly with an operation (not measured; one
+# without passes: no fixture has it)
 REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7")}
 # TurboSmooth, MeshSmooth, Shell, Symmetry: kept as Blender modifiers (convert/modifiers.py)
 CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3b9b1a16", "0x6d84e8d0"),
@@ -83,17 +83,17 @@ FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
 # fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
 NOT_EVALUATED = {"FixtureUVWShrink"}
+SMOOTH = ("0x000f8613", "0x00000000")
 EDIT_MESH = ("0x00000050", "0x00000000")
 EDIT_POLY = ("0x79aa6e1d", "0x71a075b7")
 FFD_2 = ("0x21325596", "0x2cd10bd0")
 # node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
 REFUSED = {"FixtureEMeshCreate": EDIT_MESH,  # stack_edits: a clone and a made face
            "FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
-# stack_bases: an Edit Mesh on an Editable Poly or a Box (not 3ds Max's own triangles; its extrusions are refused
-# above an Extrude), an Edit Poly on an Editable Mesh, a Box or an Editable Poly with a dead vertex (maxdrop-8gz.6.2)
-REFUSED.update({"FixtureBaseEMesh%s%s" % (b, k): EDIT_MESH
-                for b in ("Poly", "Box") for k in ("Verts", "Delete", "MatID")})
-REFUSED.update({"FixtureBaseEPoly%s" % b: EDIT_POLY for b in ("Mesh", "Box", "Dead")})
+# stack_bases: an Edit Mesh or an Edit Poly on a Box (3ds Max's order of its vertices and faces is not known; the
+# Edit Meshes above an Extrude are refused there), a Smooth with prevent indirect smoothing on a triangle mesh
+REFUSED.update({"FixtureBaseEMeshBox%s" % k: EDIT_MESH for k in ("Verts", "Delete", "MatID")})
+REFUSED.update({"FixtureBaseEPolyBox": EDIT_POLY, "FixtureBaseSmoothMeshIndirect": SMOOTH})
 # stack_emesh: every Edit Mesh, at a record MaxDrop does not evaluate (maxdrop-8gz.6.4)
 REFUSED.update({"FixtureEM%s" % k: EDIT_MESH for k in ("VertDelete", "VertDeleteMove", "Weld", "Collapse", "Flip",
                                                         "Edges", "FaceHide", "VertHide", "Weight", "Detach", "Extrude",
@@ -120,9 +120,9 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_edits.max": 2,
                   # stack_contexts: the UVW Maps above its Edit Spline pair (the shape stays a curve)
                   "stack_contexts.max": 2,
-                  # stack_bases: FixtureBaseSmoothMeshIndirect's prevent indirect approximated, nine Edit Meshes and
-                  # three Edit Polys refused on bases other than their own (maxdrop-8gz.6.2)
-                  "stack_bases.max": 13,
+                  # stack_bases: FixtureBaseSmoothMeshIndirect's Smooth (prevent indirect smoothing on a triangle
+                  # mesh), the Edit Meshes on a Box or an extrusion and the Edit Poly on a Box refused
+                  "stack_bases.max": 8,
                   "stack_select.max": 0,  # stack_select: its modifiers applied (selections not read: maxdrop-8gz.6.3)
                   "stack_emesh.max": 19,  # stack_emesh: every Edit Mesh refused (maxdrop-8gz.6.4)
                   "stack_ffd.max": 10,  # stack_ffd: what sits above its FFDs (maxdrop-8gz.6.6)

@@ -9,13 +9,15 @@ import math
 
 TRIANGLES, POLYGONS = "triangles", "polygons"
 EDITABLE_POLY, EDITABLE_MESH, PRIMITIVE, EXTRUSION = "editable_poly", "editable_mesh", "primitive", "extrusion"
+TRIANGULATED = "triangulated"
 
 
 class Refused(Exception):
     """A modifier not evaluated on this mesh; str() is the short reason the report gives."""
 
 
-class Carrier(collections.namedtuple("Carrier", "data order groups_native kind")):
+class Carrier(collections.namedtuple("Carrier", "data order groups_native kind diagonals remap",
+                                     defaults=(None, None))):
     """A reader MeshData (data) and what is known of it (the package docstring)."""
     __slots__ = ()
 
@@ -63,5 +65,8 @@ def order_of(kind, data):
 
 
 def of_base(data, kind):
-    """The Carrier of a base mesh: its order (order_of), its own smoothing groups."""
+    """The Carrier of a base mesh: its order (order_of), its own smoothing groups; an Editable Poly's stored diagonals
+    and vertex remap (reader.geometry MeshData)."""
+    if kind == EDITABLE_POLY:
+        return Carrier(data, order_of(kind, data), True, kind, data.diagonals, data.vertex_remap)
     return Carrier(data, order_of(kind, data), True, kind)
