@@ -123,6 +123,7 @@ UV_LAYERS = {
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises are applied (approximated), FixtureNoiseUVW's UVW Map above too
     "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
+    "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -205,7 +206,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
                      ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10")}
 # placeholders the fixtures hold: lookat's Point helper
 PLACEHOLDERS = {"lookat": {"Point": 1},
-                "stack_rest": {"Bone": 2}}  # stack_rest: the bones of its Skins
+                "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
+                "stack_rest_b": {"Bone": 5}}  # stack_rest_b: the bones of its Skins
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -320,7 +322,17 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                          "measured)"] * 4,
           # stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
           "stack_basic": ["modifiers: Noise not applied: its modifier context is not the identity (not measured)"]
-          * 2}
+          * 2,
+          # stack_rest_b: its Skins and Morphers passed, not applied (a line each)
+          "stack_rest_b": ["modifiers: Morpher is not applied: channel 1 is at -40 %, channel 2 is at 50 %, the mesh "
+                           "is its base shape",
+                           "modifiers: Morpher is not applied: channel 1 is at 150 %, channel 2 is at -40 %, channel "
+                           "3 is at 50 %, 1 more channel is not at 0, the mesh is its base shape",
+                           "modifiers: Morpher is not applied: channel 1 is at 150 %, channel 2 is at 50 %, channel "
+                           "3 is at -40 %, 1 more channel is not at 0, the mesh is its base shape",
+                           "modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its "
+                           "bind shape"]
+          + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 4}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -639,7 +651,8 @@ class Fixtures(unittest.TestCase):
                     "stack_epoly": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_rest": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_noise": SHARP_EDGES_SEGMENTED_BOX,
-                    "stack_soft": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_soft": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    "stack_rest_b": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]

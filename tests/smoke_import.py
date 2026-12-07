@@ -137,11 +137,12 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_rest.max": 5,
                   "stack_noise.max": 8,  # stack_noise: every Noise approximated (a line each)
                   "stack_soft.max": 4,  # stack_soft: the FFDs above a soft selection refused (a line each)
+                  "stack_rest_b.max": 8,  # stack_rest_b: its Skins and Morphers passed (a line each)
                   "stack_basic.max": 2}  # stack_basic: the shared Noise refused on each node (its context)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
-# placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's bones
-FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2}
+# placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
+FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}

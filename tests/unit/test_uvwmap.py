@@ -158,7 +158,7 @@ class Fixtures(unittest.TestCase):
         self.assertEqual(sorted(os.path.basename(p) for p, _o, _d in self.cases),
                          ["modifier_pivot.max", "stack_basic.max", "stack_contexts.max", "stack_deform.max",
                           "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_ffd_c.max", "stack_noise.max",
-                          "stack_rest.max", "stack_select.max",
+                          "stack_rest.max", "stack_rest_b.max", "stack_select.max",
                           "stack_wsm.max", "stack_xform.max", "uvwmap.max", "uvwmap_oblique.max", "uvwmap_pole.max"])
 
     def triangles(self):
