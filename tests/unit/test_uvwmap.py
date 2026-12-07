@@ -172,7 +172,8 @@ class Fixtures(unittest.TestCase):
                 # a converted modifier changes the mesh in Blender, after the UVs MaxDrop makes
                 if not o["eval_maps"] or node.kind != conv.MESH or node.converted                         or node.modifiers != AT_REST.get(o["name"], ()):
                     continue
-                if o["name"] in NOISE_REACH:  # its positions are approximated: test_under_an_approximated_noise
+                if os.path.basename(path) == "stack_noise.max" and o["name"] in NOISE_REACH:
+                    # its positions are approximated: test_under_an_approximated_noise
                     continue
                 md = desc.meshes[node.mesh]
                 m = numpy.asarray(node.world, dtype=numpy.float64)

@@ -518,7 +518,8 @@ class Fixtures(unittest.TestCase):
                     continue
                 p = _world_points(node, desc.meshes[node.mesh]) / desc.meters
                 # under an approximated Noise: each side within the Noise's reach (its pattern is not 3ds Max's)
-                tolerance = numpy.asarray(NOISE_REACH.get(node.name, (0.0, 0.0, 0.0))) + BBOX_TOLERANCE
+                reach = NOISE_REACH.get(node.name) if name == "stack_noise" else None
+                tolerance = numpy.asarray(reach or (0.0, 0.0, 0.0)) + BBOX_TOLERANCE
                 for got, want in ((p.min(axis=0), o["bbox_min"]), (p.max(axis=0), o["bbox_max"])):
                     self.assertTrue((numpy.abs(got - numpy.asarray(want)) <= tolerance).all(),
                                     "%s %s: %s vs %s" % (name, node.name, got.tolist(), want))

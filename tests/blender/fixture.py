@@ -117,7 +117,8 @@ def run_fixture(path, modules):
                   and close(hi, o["bbox_max"], BBOX_TOLERANCE),
                   "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"],
                                         o["bbox_max"]))
-        elif o["name"] in NOISE_REACH and not node.modifiers:  # approximated: each side within the Noise's reach
+        elif name == "stack_noise" and o["name"] in NOISE_REACH and not node.modifiers:  # approximated: each side
+            # within the Noise's reach
             reach = [r + BBOX_TOLERANCE for r in NOISE_REACH[o["name"]]]
             check(label + ": world bounding box within the approximated Noise's reach",
                   all(abs(a - b) <= r for a, b, r in zip(lo + hi, o["bbox_min"] + o["bbox_max"], reach + reach)),

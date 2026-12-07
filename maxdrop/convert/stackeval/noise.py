@@ -245,7 +245,7 @@ def evaluate(scene, modifier, carrier):
     if tuple(map(tuple, modifier.context.tm)) != _IDENTITY:
         raise Refused("its modifier context is not the identity (not measured)")
     g, notes = gizmo(scene, modifier)
-    if any(abs(g[r][c] - _IDENTITY[r][c]) > GIZMO_TOLERANCE for r in range(3) for c in range(3)):
+    if any(abs(g[r][k] - _IDENTITY[r][k]) > GIZMO_TOLERANCE for r in range(3) for k in range(3)):
         raise Refused("its gizmo is turned or scaled (not measured)")
     c, more = center(scene, modifier)
     moved = tuple(g[3][:3])

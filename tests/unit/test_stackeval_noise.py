@@ -346,6 +346,19 @@ class StackNoise(unittest.TestCase):
             self.assertLess(float(numpy.abs(numpy.asarray(data.positions, dtype=numpy.float64) - below).max()), 1e-4,
                             name)
 
+    def test_the_file_s_gizmo_and_center_reach_the_rule(self):
+        """Each node equals the rule with its own parameters and the offset its gizmo or center holds in the file
+        (FixtureNoiseGizmo [3, -2, 4], FixtureNoiseCenter [2, 1, -3]), and differs from the rule without it."""
+        for name, (_m, data, (out, _notes)) in self.nodes.items():
+            st, scale, seed, fractal, offset = CASES[name]
+            if fractal is not None:
+                fractal = (noise.params(_m)[3][0], fractal[1])  # the stored single-precision roughness
+            self.assertEqual(out.data.positions.tobytes(),
+                             noise.displace(data.positions, st, scale, seed, fractal, offset).tobytes(), name)
+            if any(offset):
+                self.assertNotEqual(out.data.positions.tobytes(),
+                                    noise.displace(data.positions, st, scale, seed, fractal).tobytes(), name)
+
     def test_approximated(self):
         for name, (_m, _data, (_carrier, notes)) in self.nodes.items():
             self.assertEqual(notes, (noise.APPROXIMATED,), name)
