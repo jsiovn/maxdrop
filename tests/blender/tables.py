@@ -87,7 +87,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
-    "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
+    "stack_noise": ["UVMap"],  # boxes; its Noises applied (approximated), FixtureNoiseUVW's UVW Map above too
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -170,7 +170,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 2 x 2 x 2 segments, a group per side (its rest-pose modifiers change nothing at rest);
                # FixtureRestSkin's TurboSmooth (Smooth Result) above the Skin passed none
                "stack_rest": {"FixtureRestSkin": 0, None: 24},
-               # boxes of 4 x 4 x 4 segments, a group per side (its Noises are not applied)
+               # boxes of 4 x 4 x 4 segments, a group per side (its Noises move positions alone)
                "stack_noise": 48}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
@@ -368,6 +368,15 @@ EDIT_SPLINE_REFUSED = set()
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle's base counts count them, the mesh
 # and 3ds Max's evaluated one not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
+# the nodes under an approximated Noise (convert/stackeval/noise.py), from tools/fixtures/stack_noise.ms: the Noise's
+# reach per axis in file units, its strength (|N| < 1), with fractal times the sum of the octave weights 2^(-i H).
+# MaxDrop's pattern is not 3ds Max's: such a node's counts and layout are compared exactly, each side of its world
+# box within this reach, never a vertex (tests/unit/stackeval_support.py holds the same table)
+_XYZ = (4.0, 3.0, 5.0)
+NOISE_REACH = {name: _XYZ for name in ("FixtureNoiseXYZ", "FixtureNoiseSeed", "FixtureNoiseScale", "FixtureNoiseGizmo",
+                                       "FixtureNoiseCenter", "FixtureNoiseUVW")}
+NOISE_REACH["FixtureNoiseZ"] = (0.0, 0.0, 5.0)
+NOISE_REACH["FixtureNoiseFractal"] = tuple(v * sum(2.0 ** (-i * (1.0 - 0.3)) for i in range(4)) for v in _XYZ)
 VALUE_TOLERANCE = 1e-4
 SPECULAR_LEVEL = 0.5  # the IR's specular is a reflection weight: 1 is Blender's Specular IOR Level 0.5
 TWIN_LABEL, WEIGHT_LABEL = "Without reflection", "Reflection weight"  # a weight between 0 and 1 (maxdrop-em3.119)

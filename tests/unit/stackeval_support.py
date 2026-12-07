@@ -7,7 +7,8 @@ stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as 
 groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
 stack_emesh and their sidecars, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and
 synthetic Edit Spline data; the Edit Poly nodes of stack_edits and stack_epoly and synthetic Edit Poly data; the FFD
-nodes of stack_deform evaluated in their open file and synthetic FFD modifiers."""
+nodes of stack_deform evaluated in their open file and synthetic FFD modifiers; the reach of the approximated Noises of
+stack_noise."""
 import importlib
 import importlib.util
 import json
@@ -355,3 +356,14 @@ def ffd_modifier(deform=0, refs=None, tm=IDENTITY, box=UNIT_BOX, blocks=None, co
     ctx = reader_modifiers.Context(tm, box) if context else None
     return reader_modifiers.Modifier(index, cls, classids.SC_OSMODIFIER, classids.CLASSES[classids.SC_OSMODIFIER, cls],
                                      True, True, True, ctx, blocks, {}, refs, refs.get(0), 100, False, 1)
+
+
+# the nodes under an approximated Noise (convert/stackeval/noise.py) by name, from tools/fixtures/stack_noise.ms: the
+# Noise's reach per axis in file units, its strength (|N| < 1), with fractal times the sum of the octave weights
+# 2^(-i H). MaxDrop's pattern is not 3ds Max's: a test that compares such a node with 3ds Max takes its counts and
+# layout exactly, a side of its box or a coordinate within this reach, never a vertex equal to 3ds Max's
+_XYZ = (4.0, 3.0, 5.0)
+NOISE_REACH = {name: _XYZ for name in ("FixtureNoiseXYZ", "FixtureNoiseSeed", "FixtureNoiseScale", "FixtureNoiseGizmo",
+                                       "FixtureNoiseCenter", "FixtureNoiseUVW")}
+NOISE_REACH["FixtureNoiseZ"] = (0.0, 0.0, 5.0)
+NOISE_REACH["FixtureNoiseFractal"] = tuple(v * sum(2.0 ** (-i * (1.0 - 0.3)) for i in range(4)) for v in _XYZ)

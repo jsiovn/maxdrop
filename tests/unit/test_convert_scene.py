@@ -27,6 +27,7 @@ from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the 
     _name, _oracle, _shading, _world_points, BBOX_TOLERANCE, conv, FIXTURES, MATRIX_TOLERANCE, numpy,
     ROOT,
 )
+from maxdrop_unit_tests.stackeval_support import NOISE_REACH  # noqa: E402
 
 
 # From the fixture scripts (tools/fixtures/*.ms: mapcoords:true gives channel 1); the oracle has no map channels or
@@ -119,7 +120,7 @@ UV_LAYERS = {
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
-    "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
+    "stack_noise": ["UVMap"],  # boxes; its Noises are applied (approximated), FixtureNoiseUVW's UVW Map above too
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -309,8 +310,11 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                          "shape",
                          "modifiers: Skin is not applied: the mesh is in its bind shape",
                          "uvw map: a UVW Map above Physique is not evaluated"],
-          # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (not evaluated yet: maxdrop-8gz.6.9)
-          "stack_noise": ["uvw map: a UVW Map above Noise is not evaluated"]}
+          # stack_noise: every Noise applied, approximated (a line each), FixtureNoiseUVW's UVW Map above it too
+          "stack_noise": ["modifiers: Noise: approximated: Blender-side noise, not 3ds Max's pattern"] * 8,
+          # stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
+          "stack_basic": ["modifiers: Noise not applied: its modifier context is not the identity (not measured)"]
+          * 2}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -513,10 +517,11 @@ class Fixtures(unittest.TestCase):
                         (o["modifiers"] and not node.applied) or node.emitter is not None:
                     continue
                 p = _world_points(node, desc.meshes[node.mesh]) / desc.meters
-                numpy.testing.assert_allclose(p.min(axis=0), o["bbox_min"], atol=BBOX_TOLERANCE,
-                                              err_msg="%s %s" % (name, node.name))
-                numpy.testing.assert_allclose(p.max(axis=0), o["bbox_max"], atol=BBOX_TOLERANCE,
-                                              err_msg="%s %s" % (name, node.name))
+                # under an approximated Noise: each side within the Noise's reach (its pattern is not 3ds Max's)
+                tolerance = numpy.asarray(NOISE_REACH.get(node.name, (0.0, 0.0, 0.0))) + BBOX_TOLERANCE
+                for got, want in ((p.min(axis=0), o["bbox_min"]), (p.max(axis=0), o["bbox_max"])):
+                    self.assertTrue((numpy.abs(got - numpy.asarray(want)) <= tolerance).all(),
+                                    "%s %s: %s vs %s" % (name, node.name, got.tolist(), want))
 
     def test_counts_equal_the_oracle(self):
         for name, desc, oracle in self.cases:

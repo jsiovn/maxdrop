@@ -128,6 +128,7 @@ XFORM = ClassId(0x25215824, 0)
 ATTRIBUTE_HOLDER = ClassId(0x6335C722, 0x86DAB700)
 SKIN = ClassId(0x0095C723, 0x00015666)
 MORPHER = ClassId(0x17BB6854, 0xA5CBA2A3)
+NOISE_MODIFIER = ClassId(0xF997B124, 0)  # NOISE is the Noise map
 
 # Materials, maps and their parts.
 STANDARD_MTL = ClassId(0x00000002, 0)
@@ -293,6 +294,7 @@ CLASSES = {
     (SC_OSMODIFIER, ATTRIBUTE_HOLDER): "Attribute Holder",
     (SC_OSMODIFIER, SKIN): "Skin",
     (SC_OSMODIFIER, MORPHER): "Morpher",
+    (SC_OSMODIFIER, NOISE_MODIFIER): "Noise",
     (SC_MATERIAL, STANDARD_MTL): "Standard",
     (SC_TEXMAP_CONTAINER, STD_TEXMAPS): "Texmaps",
     (SC_MATERIAL, MULTI_SUB_MTL): "Multi/Sub-Object",

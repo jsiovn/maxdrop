@@ -50,6 +50,12 @@ geometry = importlib.import_module(_PKG + ".reader.geometry")
 pblock = importlib.import_module(_PKG + ".reader.pblock")
 reader_modifiers = importlib.import_module(_PKG + ".reader.modifiers")
 reader_scene = importlib.import_module(_PKG + ".reader.scene")
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests.stackeval_support import NOISE_REACH  # noqa: E402 (after the loader)
 
 # From tools/fixtures/uvwmap.ms: (type, U V W tile, U V W flip, cap, length width height, alignment, channel,
 # real-world) of each node's UVW Maps, bottom first.
@@ -166,6 +172,8 @@ class Fixtures(unittest.TestCase):
                 # a converted modifier changes the mesh in Blender, after the UVs MaxDrop makes
                 if not o["eval_maps"] or node.kind != conv.MESH or node.converted                         or node.modifiers != AT_REST.get(o["name"], ()):
                     continue
+                if o["name"] in NOISE_REACH:  # its positions are approximated: test_under_an_approximated_noise
+                    continue
                 md = desc.meshes[node.mesh]
                 m = numpy.asarray(node.world, dtype=numpy.float64)
                 p = (numpy.asarray(md.positions, dtype=numpy.float64) @ m[:3, :3].T + m[:3, 3]) / desc.meters
@@ -202,6 +210,34 @@ class Fixtures(unittest.TestCase):
         # FixtureFFDFlat: 32; stack_xform's FixtureXFormUVW: 48; stack_rest's two Attribute Holders and the Morpher at
         # rest: 3 x 48)
         self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 3 * 48)
+
+    def test_under_an_approximated_noise(self):
+        """stack_noise's FixtureNoiseUVW: a planar UVW Map above an approximated Noise (NOISE_REACH), never compared
+        corner by corner: the triangles as many as 3ds Max's, and the range of U and of V within the reach carried
+        through the map (fitted to 3ds Max's corners: planar, a linear function of the position)."""
+        path, oracle, desc = next(c for c in self.cases if os.path.basename(c[0]) == "stack_noise.max")
+        compared = 0
+        for node, o in zip(desc.nodes, oracle["nodes"]):
+            if not o["eval_maps"]:
+                continue
+            self.assertIn(o["name"], NOISE_REACH)
+            self.assertEqual((node.applied, node.modifiers), (("Noise", "UVW Map"), ()))
+            md = desc.meshes[node.mesh]
+            layers = dict(md.uv_layers)
+            for channel in o["eval_maps"]:
+                c = numpy.asarray(channel["corners"], dtype=numpy.float64)
+                self.assertEqual(int((md.loop_totals - 2).sum()), len(c) // 3)
+                fit, residual = numpy.linalg.lstsq(numpy.hstack((c[:, :3], numpy.ones((len(c), 1)))), c[:, 6:8],
+                                                   rcond=None)[:2]
+                self.assertLess(float(numpy.sqrt(residual.max() / len(c))), 1e-4)  # planar
+                reach = numpy.abs(fit[:3]).T @ numpy.asarray(NOISE_REACH[o["name"]]) + 1e-4
+                ours = layers[conv.UV_FIRST if channel["channel"] == 1 else conv.UV_NAME % channel["channel"]]
+                ours = numpy.asarray(ours, dtype=numpy.float64)
+                for got, want in ((ours.min(axis=0), c[:, 6:8].min(axis=0)), (ours.max(axis=0), c[:, 6:8].max(axis=0))):
+                    self.assertTrue((numpy.abs(got - want) <= reach).all(), "%s: %s vs %s within %s" % (
+                        o["name"], got.tolist(), want.tolist(), reach.tolist()))
+                compared += 1
+        self.assertEqual(compared, 1)
 
     def test_a_uvw_map_over_a_face_selection_maps_those_faces(self):
         """stack_select: 3ds Max maps the selected polygon alone (the top's +x +y quarter, with the gizmo fitted to

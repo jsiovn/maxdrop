@@ -13,7 +13,7 @@ from mathutils import Vector
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
-    PARTLY_FLAT, PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
+    NOISE_REACH, PARTLY_FLAT, PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs
 from .checks_objects import (
@@ -117,6 +117,15 @@ def run_fixture(path, modules):
                   and close(hi, o["bbox_max"], BBOX_TOLERANCE),
                   "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"],
                                         o["bbox_max"]))
+        elif o["name"] in NOISE_REACH and not node.modifiers:  # approximated: each side within the Noise's reach
+            reach = [r + BBOX_TOLERANCE for r in NOISE_REACH[o["name"]]]
+            check(label + ": world bounding box within the approximated Noise's reach",
+                  all(abs(a - b) <= r for a, b, r in zip(lo + hi, o["bbox_min"] + o["bbox_max"], reach + reach)),
+                  "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"],
+                                        o["bbox_max"]))
+            triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
+            check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
+                  (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
         if primitive:  # the oracle counts the triangles of the TriMesh 3ds Max builds, after the modifiers
             if not o["modifiers"]:
                 triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)

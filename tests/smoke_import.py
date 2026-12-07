@@ -74,6 +74,8 @@ EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79a
              ("0x25215824", "0x00000000")}
 # Attribute Holder: it changes nothing, applied (convert/stackeval/rest.py)
 EVALUATED.add(("0x6335c722", "0x86dab700"))
+NOISE = ("0xf997b124", "0x00000000")
+EVALUATED.add(NOISE)  # Noise: applied, approximated (convert/stackeval/noise.py)
 # Skin, Morpher: passed (the run goes on above them), not applied (convert/stackeval/rest.py)
 PASSED = {("0x0095c723", "0x00015666"), ("0x17bb6854", "0xa5cba2a3")}
 # evaluated classes refused above an extrusion (not measured): Smooth; an Edit Poly with an operation (not measured;
@@ -100,6 +102,8 @@ REFUSED = {"FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
 REFUSED.update({"FixtureBaseEMeshBox%s" % k: EDIT_MESH for k in ("Verts", "Delete", "MatID")})
 REFUSED.update({"FixtureBaseEPolyBox": EDIT_POLY, "FixtureBaseEMeshExtrudeVerts": EDIT_MESH,
                 "FixtureBaseSmoothMeshIndirect": SMOOTH})
+# stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
+REFUSED.update({"FixtureSharedA": NOISE, "FixtureSharedB": NOISE})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -128,7 +132,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_epoly.max": 0,  # stack_epoly: every Edit Poly applied
                   # stack_rest: its Skins and Morphers passed (a line each), the UVW Map above its Physique
                   "stack_rest.max": 5,
-                  "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (maxdrop-8gz.6.9)
+                  "stack_noise.max": 8,  # stack_noise: every Noise approximated (a line each)
+                  "stack_basic.max": 2}  # stack_basic: the shared Noise refused on each node (its context)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's bones
