@@ -72,6 +72,10 @@ SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
              ("0x21325596", "0x2cd10bd0"), ("0x21325596", "0x2cd10bd9"), ("0x21325596", "0x2cd10bd8"),
              ("0x25215824", "0x00000000")}
+# Attribute Holder: it changes nothing, applied (convert/stackeval/rest.py)
+EVALUATED.add(("0x6335c722", "0x86dab700"))
+# Skin, Morpher: passed (the run goes on above them), not applied (convert/stackeval/rest.py)
+PASSED = {("0x0095c723", "0x00015666"), ("0x17bb6854", "0xa5cba2a3")}
 # evaluated classes refused above an extrusion (not measured): Smooth; an Edit Poly with an operation (not measured;
 # one without passes: no fixture has it). An Edit Mesh there is applied on the side faces of one closed spline's
 # extrusion (stack_bases), its moves refused: REFUSED names them
@@ -122,7 +126,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_ffd_b.max": 3,
                   "stack_xform.max": 0,  # stack_xform: every XForm applied, and what sits above them
                   "stack_epoly.max": 0,  # stack_epoly: every Edit Poly applied
-                  "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers (maxdrop-8gz.6.8)
+                  # stack_rest: its Skins and Morphers passed (a line each), the UVW Map above its Physique
+                  "stack_rest.max": 5,
                   "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (maxdrop-8gz.6.9)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
@@ -140,7 +145,7 @@ def oracle_modifiers(path):
     (curve or not; a modifier in REFUSED ends it) and an Extrude right above them (convert/extrude/), and so are the
     UVW Maps that render right above it, or right above a mesh (convert/uvwmap.py), and the run above them goes on
     through the EVALUATED classes (convert/stackeval/; a UVW Map in NOT_EVALUATED is left unapplied and the run goes
-    on, a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an Extrude ends it); the run of TurboSmooth,
+    on, and so does a class of PASSED, not applied, a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an Extrude ends it); the run of TurboSmooth,
     MeshSmooth, Shell and Symmetry right above the run is converted to Blender modifiers (convert/modifiers.py): those
     are not counted."""
     try:
@@ -166,6 +171,8 @@ def oracle_modifiers(path):
             if cid == UVW_MAP:
                 if n["name"] not in NOT_EVALUATED:
                     applied.append(mods[k])
+            elif cid in PASSED:
+                pass
             elif cid not in EVALUATED or REFUSED.get(n["name"]) == cid or (
                     n["shape"] is not None and cid in REFUSED_ON_EXTRUSION):
                 break

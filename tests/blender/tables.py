@@ -86,7 +86,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s applied, FFD(box) and FFD(cyl) not
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
-    "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
+    "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
@@ -167,8 +167,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # groups): FixtureEPClearSmooth's two flat polygons harden three edges more, the deletes open a corner
                "stack_epoly": {"FixtureEPClearSmooth": 27, "FixtureEPDelete": 21, "FixtureEPDeleteMove": 21,
                                "FixtureEPDeleteKeep": 21, None: 24},
-               # boxes of 2 x 2 x 2 segments, a group per side (its rest-pose modifiers are not applied)
-               "stack_rest": 24,
+               # boxes of 2 x 2 x 2 segments, a group per side (its rest-pose modifiers change nothing at rest);
+               # FixtureRestSkin's TurboSmooth (Smooth Result) above the Skin passed none
+               "stack_rest": {"FixtureRestSkin": 0, None: 24},
                # boxes of 4 x 4 x 4 segments, a group per side (its Noises are not applied)
                "stack_noise": 48}
 SHARP_EDGES_DEFAULT = 12

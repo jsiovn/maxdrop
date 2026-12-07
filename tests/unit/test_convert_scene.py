@@ -118,7 +118,7 @@ UV_LAYERS = {
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s applied, FFD(box) and FFD(cyl) not
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
-    "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
+    "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
@@ -301,13 +301,14 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_xform": [],
           # stack_epoly: every Edit Poly is applied, as 3ds Max (its sidecar)
           "stack_epoly": [],
-          # stack_rest: what sits above its Attribute Holders, Skins, Morphers and Physique (not evaluated yet:
-          # maxdrop-8gz.6.8)
-          "stack_rest": ["modifiers: TurboSmooth above Skin is not converted"]
-          + ["uvw map: a UVW Map above Attribute Holder is not evaluated"] * 2
-          + ["uvw map: a UVW Map above Morpher is not evaluated"] * 2
-          + ["uvw map: a UVW Map above Physique is not evaluated"]
-          + ["uvw map: a UVW Map above Skin is not evaluated"] * 2,
+          # stack_rest: its Skins and Morphers passed, not applied (a line each; the twins' pose and channel told from
+          # the file), its Attribute Holders applied; the UVW Map above the Physique (a guard) is not evaluated
+          "stack_rest": ["modifiers: Morpher is not applied: channel 1 is at 50 %, the mesh is its base shape",
+                         "modifiers: Morpher is not applied: the mesh is its base shape",
+                         "modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its bind "
+                         "shape",
+                         "modifiers: Skin is not applied: the mesh is in its bind shape",
+                         "uvw map: a UVW Map above Physique is not evaluated"],
           # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (not evaluated yet: maxdrop-8gz.6.9)
           "stack_noise": ["uvw map: a UVW Map above Noise is not evaluated"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
@@ -375,6 +376,8 @@ SHARP_EDGES_SELECT = {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoo
 # edges more, the three deletes leave an open corner (six open edges, three box edges gone)
 SHARP_EDGES_EPOLY = {"FixtureEPClearSmooth": 27, "FixtureEPDelete": 21, "FixtureEPDeleteMove": 21,
                      "FixtureEPDeleteKeep": 21}
+# stack_rest: FixtureRestSkin's TurboSmooth (Smooth Result) is converted above the Skin passed and smooths every edge
+SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 
 
 def _run_py_table(name):
@@ -648,6 +651,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_XFORM.get(md.name, want_here)
                 if name == "stack_epoly":
                     want_here = SHARP_EDGES_EPOLY.get(md.name, want_here)
+                if name == "stack_rest":
+                    want_here = SHARP_EDGES_REST.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 if md.name in PARTLY_FLAT:
                     self.assertEqual(int(md.sharp_faces.sum()), PARTLY_FLAT[md.name], md.name)

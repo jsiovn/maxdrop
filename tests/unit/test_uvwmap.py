@@ -77,6 +77,10 @@ NOT_EVALUATED = ("FixtureUVWShrink", "FixtureUVWOff", "FixtureUVWAboveBend")
 # "A sub-object selection below")
 SELECTION_ONLY = ("FixtureSelPolyFaceUVWSub", "FixtureSelMeshFaceUVWSub", "FixtureSelEMeshFaceUVWSub",
                   "FixtureSelEPolyFaceUVWSub")
+# stack_rest: nodes whose modifiers not applied are passed at rest (the mesh below is 3ds Max's own there): their UVW
+# Map is compared. Not the posed twins: their gizmo fits the posed mesh (docs/FORMAT.md, "Attribute Holder, Skin,
+# Morpher and Physique at rest")
+AT_REST = {"FixtureRestMorph": ("Morpher",)}
 
 
 def _fixtures():
@@ -153,13 +157,13 @@ class Fixtures(unittest.TestCase):
 
     def triangles(self):
         """(path, node name, kind, (u tile, v tile), label, tri, ours, face_u) per triangle of 3ds Max's evaluated
-        mesh of every node whose whole stack MaxDrop evaluates: tri its (3, 9) oracle corners, ours the (3, 2) UV of
+        mesh of every node whose whole stack MaxDrop evaluates (or passes at rest: AT_REST): tri its (3, 9) oracle corners, ours the (3, 2) UV of
         the built mesh there, face_u the U of every corner of the built face they lie on."""
         for path, oracle, desc in self.cases:
             kinds = self.kinds(path)
             for node, o in zip(desc.nodes, oracle["nodes"]):
                 # a converted modifier changes the mesh in Blender, after the UVs MaxDrop makes
-                if not o["eval_maps"] or node.kind != conv.MESH or node.modifiers or node.converted:
+                if not o["eval_maps"] or node.kind != conv.MESH or node.converted or                         node.modifiers != AT_REST.get(o["name"], ()):
                     continue
                 md = desc.meshes[node.mesh]
                 m = numpy.asarray(node.world, dtype=numpy.float64)
@@ -194,8 +198,9 @@ class Fixtures(unittest.TestCase):
         # the triangles of the 57 nodes whose stack is evaluated (stack_select's four object-level twins and four
         # nodes over a face selection: 8 x 48; stack_contexts' Edit Mesh and Edit Poly pairs under a UVW Map: 4 x 48;
         # the boxes under stack_ffd's FFD 3x3x3s and 4x4x4s and stack_ffd_b's FixtureFFD2All: 5 x 192, its
-        # FixtureFFDFlat: 32; stack_xform's FixtureXFormUVW: 48)
-        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48)
+        # FixtureFFDFlat: 32; stack_xform's FixtureXFormUVW: 48; stack_rest's two Attribute Holders and the Morpher at
+        # rest: 3 x 48)
+        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 3 * 48)
 
     def test_a_uvw_map_over_a_face_selection_maps_those_faces(self):
         """stack_select: 3ds Max maps the selected polygon alone (the top's +x +y quarter, with the gizmo fitted to

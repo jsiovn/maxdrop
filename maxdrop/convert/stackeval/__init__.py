@@ -4,12 +4,14 @@
 
 """Modifiers evaluated on a mesh, one after the other: the registry, the carrier and the refusal.
 
-    found = entry(modifier)             # Entry(evaluate, moves, key) of a reader Modifier's class, None without one
+    found = entry(modifier)             # Entry(evaluate, moves, key, passes) of a reader Modifier's class, None without
+                                        # one
     c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind, diagonals, remap,
                                         # selection)
     mask = selected(c, VERTEX, modifier.context)    # an evaluator's hook: None (everything) or what it acts on
     sel = passed(scene, modifier, cls, incoming, before, after)    # what goes on above a modifier of the run
     c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated
+    reason = found.passes(scene, modifier)            # a class passed, not applied: why (the report's words)
     part = key_part(modifier)           # what decides its result, for the mesh key (found.key's when it gives one)
     evaluate = shape_entry(modifier)    # on a shape: evaluate(scene, modifier, shape) -> (reader Shape, notes)
 
@@ -17,6 +19,12 @@ The registry is keyed by (superclass, ClassID), never by a class name: an entry'
 carrier) returns (a new Carrier, notes: short lines about the result, each named once per modifier) or raises
 Refused; moves says whether it can move positions (the caller then checks them against single precision again);
 key, when given, is a callable(modifier) -> its own key part, else key_part's default is used.
+
+A class that changes nothing at rest but is not applied (Skin, Morpher: rest.py) has passes instead of evaluate: a
+callable(scene, modifier) -> the reason the report gives after "<Class> is not applied: " (never raises). The run
+goes on above it with the carrier as it received it (convert/scene/stack.py): it is not in the modifiers applied,
+the mesh key gets its key part, and every node of the run gets its line. An Attribute Holder, which changes nothing
+in any state, is an ordinary entry (applied).
 
 order says whether the vertices and faces are 3ds Max's own, in kind and order: TRIANGLES (an Editable Mesh, or
 what an Edit Mesh made of 3ds Max's own polygons), POLYGONS (an Editable Poly without dead vertices or faces:
@@ -44,7 +52,7 @@ No bpy; numpy is imported by the rules when a mesh is evaluated.
 import collections
 
 from ...reader import classids
-from . import edit_mesh, edit_poly, edit_spline, ffd, smooth, xform
+from . import edit_mesh, edit_poly, edit_spline, ffd, rest, smooth, xform
 from .base import (  # noqa: F401  (the package's names)
     Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, FACE, of_base, of_mesh, order_of, POLYGONS, PRIMITIVE, Refused,
     selected, Selected, SUB_OBJECT, TRIANGLES, TRIANGULATED, Unknown, VERTEX,
@@ -52,9 +60,10 @@ from .base import (  # noqa: F401  (the package's names)
 from .selection import passed  # noqa: F401
 
 
-class Entry(collections.namedtuple("Entry", "evaluate moves key", defaults=(False, None))):
+class Entry(collections.namedtuple("Entry", "evaluate moves key passes", defaults=(False, None, None))):
     """A registered class: evaluate(scene, modifier, carrier) -> (Carrier, notes); moves: it can move positions;
-    key: None, or a callable(modifier) -> the key part it gives for itself."""
+    key: None, or a callable(modifier) -> the key part it gives for itself; passes: None, or (evaluate None) a
+    callable(scene, modifier) -> the reason a class passed is not applied."""
     __slots__ = ()
 
 
@@ -88,6 +97,9 @@ REGISTRY = {
     (classids.SC_OSMODIFIER, classids.FFD_3X3X3): Entry(ffd.evaluate, moves=True),
     (classids.SC_OSMODIFIER, classids.FFD_4X4X4): Entry(ffd.evaluate, moves=True),
     (classids.SC_OSMODIFIER, classids.XFORM): Entry(xform.evaluate, moves=True),
+    (classids.SC_OSMODIFIER, classids.ATTRIBUTE_HOLDER): Entry(rest.attribute_holder),
+    (classids.SC_OSMODIFIER, classids.SKIN): Entry(None, passes=rest.skin),
+    (classids.SC_OSMODIFIER, classids.MORPHER): Entry(None, passes=rest.morpher),
 }
 
 SHAPES = {
