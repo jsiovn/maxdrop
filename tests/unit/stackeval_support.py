@@ -5,9 +5,9 @@
 """What the tests of maxdrop/convert/stackeval/ share: numpy when present, the package loaded without Blender, the
 stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
 groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
-stack_emesh and their sidecars, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and synthetic Edit Spline
-data; the Edit Poly nodes of stack_edits and synthetic Edit Poly data; the FFD nodes of stack_deform evaluated
-in their open file and synthetic FFD modifiers."""
+stack_emesh and their sidecars, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and
+synthetic Edit Spline data; the Edit Poly nodes of stack_edits and synthetic Edit Poly data; the FFD nodes of
+stack_deform evaluated in their open file and synthetic FFD modifiers."""
 import importlib
 import importlib.util
 import json

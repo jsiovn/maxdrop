@@ -153,8 +153,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # sidecar's) where an edit changes them
                "stack_emesh": {"FixtureEMVertDelete": 20, "FixtureEMVertDeleteMove": 21, "FixtureEMWeld": 23,
                                "FixtureEMCollapse": 23, "FixtureEMDetach": 22, "FixtureEMExtrude": 38,
-                               "FixtureEMChamfer": 27, "FixtureEMTess": 25, "FixtureEMMixedA": 18, "FixtureEMMixedB": 18,
-                               "FixtureEMStacked": 19, None: 24},
+                               "FixtureEMChamfer": 27, "FixtureEMTess": 25, "FixtureEMMixedA": 18,
+                               "FixtureEMMixedB": 18, "FixtureEMStacked": 19, None: 24},
                # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not evaluated)
                "stack_ffd": 48,
                # the same boxes; the plane: one group, no edge between two faces of different groups

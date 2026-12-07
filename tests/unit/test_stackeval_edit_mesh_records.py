@@ -108,8 +108,9 @@ class StackEMesh(unittest.TestCase):
         names = [n for n, ems, _alone, _data in self.nodes if len(ems) == 2]
         self.assertEqual(names, ["FixtureEMStacked"])
         # FixtureEMMadeEdits: the made face deleted leaves its three made map vertices (33 = 27 + 6)
-        (data,) = [d for n, _ems, _alone, d in self.nodes if n == "FixtureEMMadeEdits"]
-        self.assertEqual(len(self.side["FixtureEMMadeEdits"]["maps"]["1"]["verts"]), 33)
+        (ems, data), = [(e, d) for n, e, _alone, d in self.nodes if n == "FixtureEMMadeEdits"]
+        out, _ = edit_mesh.evaluate(None, ems[0], stackeval.of_base(data, stackeval.EDITABLE_MESH))
+        self.assertEqual((len(out.data.maps[1].uvw), len(out.data.loop_starts)), (33, 49))
 
     def test_the_base_is_left_as_it_was(self):
         (ems, data) = [(e, d) for n, e, _alone, d in self.nodes if n == "FixtureEMChamfer"][0]
@@ -182,7 +183,8 @@ class Applied(unittest.TestCase):
         self.assertEqual(out.data.loop_vertices.tolist(), [0, 1, 2, 1, 3, 2])
 
     def test_hidden_vertices_and_weights_change_nothing(self):
-        out, _ = run(bitarray(0x0430, 4, 2), bitarray(0x0340, 2, 1), leaf(0x0360, u32(1) + struct.pack("<4f", 2, 1, 1, 1)))
+        out, _ = run(bitarray(0x0430, 4, 2), bitarray(0x0340, 2, 1),
+                     leaf(0x0360, u32(1) + struct.pack("<4f", 2, 1, 1, 1)))
         self.assertEqual(out.data.positions.tolist(), [list(map(float, p)) for p in QUAD])
         self.assertEqual(out.order, stackeval.TRIANGLES)
 
@@ -193,6 +195,18 @@ class Applied(unittest.TestCase):
         self.assertEqual(d.loop_vertices.tolist(), [0, 2, 1])
         self.assertEqual(d.maps[1].indices.tolist(), [1, 3, 2])  # the map vertices stay
         self.assertEqual(len(d.maps[1].uvw), 4)
+
+    def test_a_selection_without_its_bitarray_is_skipped(self):
+        out, _ = run(node(0x0410, leaf(0x0001)), counted(0x0140, "<I3f", (0, 1.0, 0.0, 0.0)))
+        self.assertEqual(out.data.positions[0].tolist(), [1.0, 0.0, 0.0])
+
+    def test_a_repeated_map_header_matters_only_to_map_work(self):
+        """0x0300 to 0x0328 twice (perhaps one triple per channel: not shown): a move still applies; an edit that
+        makes a face is refused."""
+        out, _ = run(*HEADER, *HEADER, counted(0x0140, "<I3f", (0, 1.0, 0.0, 0.0)))
+        self.assertEqual(out.data.positions[0].tolist(), [1.0, 0.0, 0.0])
+        with self.assertRaisesRegex(stackeval.Refused, "header \\(0x0300 to 0x0328\\) is not the mesh below's"):
+            run(counted(0x0208, MADE, made_face(0, 3, 2)), *HEADER, *HEADER, counted(0x0338, MAP_FACE, (0, 3, 2)))
 
     def test_without_a_map_channel_made_faces_need_no_map_record(self):
         out, _ = run(counted(0x0208, MADE, made_face(0, 3, 2)), carrier=triangles(maps=False))

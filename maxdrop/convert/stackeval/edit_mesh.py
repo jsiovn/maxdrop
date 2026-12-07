@@ -56,8 +56,9 @@ _MAP_SET, _MAP_VERTICES, _MAP_FACES, _MAP_REMAPS = 0x0330, 0x0334, 0x0338, 0x033
 _CHANNELS, _VALUES, _HIDDEN_VERTICES = 0x0340, 0x0360, 0x0430
 _MAP_COUNT, _MAP_CHANNEL, _MAP_VERTEX_COUNT, _MAP_FACE_COUNT = 0x0300, 0x0320, 0x0324, 0x0328
 _SKIPPED = frozenset((0x0400, 0x0410, 0x0420))
-_ONCE = frozenset((_CLONES, _MADE_FACES, _REMAPS, _DELETED_VERTICES, _MAP_SET, _MAP_VERTICES, _MAP_FACES, _MAP_REMAPS, _CHANNELS, _VALUES,
-                   _HIDDEN_VERTICES, _MAP_COUNT, _MAP_CHANNEL, _MAP_VERTEX_COUNT, _MAP_FACE_COUNT))
+_ONCE = frozenset((_CLONES, _MADE_FACES, _REMAPS, _DELETED_VERTICES, _MAP_SET, _MAP_VERTICES, _MAP_FACES,
+                   _MAP_REMAPS, _CHANNELS, _VALUES, _HIDDEN_VERTICES))
+_HEADER_IDS = (_MAP_COUNT, _MAP_CHANNEL, _MAP_VERTEX_COUNT, _MAP_FACE_COUNT)
 _MAP_RECORDS = (_MAP_SET, _MAP_VERTICES, _MAP_FACES, _MAP_REMAPS)
 _MATERIAL_ID = 0x10
 _ATTRIBUTE_BITS = 0x1F  # 0x1, 0x2, 0x4 edge visibility, 0x8 hidden, 0x10 the material ID
@@ -91,11 +92,11 @@ def read(modifier):
         raise Refused("its edit cannot be read: %s" % exc) from None
     changes = {}
     for r in em.records:
+        rid = _record_id(r)
+        if rid in _SKIPPED:  # a selection, also one that holds no BitArray
+            continue
         if isinstance(r, edits.Unknown):
             raise Refused("record 0x%04X is not evaluated" % r.id)
-        rid = _record_id(r)
-        if rid in _SKIPPED:
-            continue
         if rid in _ONCE and rid in changes:
             raise Refused("record 0x%04X given twice (not shown)" % rid)
         if rid == _ATTRIBUTES:
@@ -364,10 +365,9 @@ def _maps(numpy, maps, changes, items, nf):
         if any(items.get(rid) for rid in _MAP_RECORDS):
             raise Refused("its map records without map channel %d below" % _MAP)
         return maps
-    header = {rid: rs[0].value for rid, rs in changes.items() if rid in (_MAP_COUNT, _MAP_CHANNEL, _MAP_VERTEX_COUNT,
-                                                                         _MAP_FACE_COUNT)}
-    want = {**_HEADER, _MAP_VERTEX_COUNT: len(ch.uvw), _MAP_FACE_COUNT: nf}
-    if header != want:
+    header = {rid: [r.value for r in rs] for rid, rs in changes.items() if rid in _HEADER_IDS}
+    want = {rid: [v] for rid, v in {**_HEADER, _MAP_VERTEX_COUNT: len(ch.uvw), _MAP_FACE_COUNT: nf}.items()}
+    if header != want:  # one channel 1 triple (several, perhaps one per channel: not shown)
         raise Refused("its map channel %d header (0x0300 to 0x0328) is not the mesh below's" % _MAP)
     faces = items.get(_MAP_FACES, ())
     if len(faces) != len(made):

@@ -644,10 +644,10 @@ class Fixtures(unittest.TestCase):
                 if name == "stack_emesh":
                     want_here = SHARP_EDGES_EMESH.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
-                # an unsmoothed GeoSphere has no smoothing group: every face flat
                 if md.name in PARTLY_FLAT:
                     self.assertEqual(int(md.sharp_faces.sum()), PARTLY_FLAT[md.name], md.name)
                     continue
+                # an unsmoothed GeoSphere has no smoothing group: every face flat
                 self.assertEqual(bool(md.sharp_faces.any()), md.name in FLAT_MESHES, "%s %s" % (name, md.name))
                 if md.name in FLAT_MESHES:
                     self.assertTrue(md.sharp_faces.all(), name)

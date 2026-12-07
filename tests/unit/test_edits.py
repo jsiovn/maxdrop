@@ -4,9 +4,8 @@
 
 """Tests of maxdrop/reader/edits.py, the edits of Edit Mesh, Edit Poly, Edit Spline and FFD 2x2x2: no Blender. Every
 node of stack_edits, the records of stack_emesh and the FFD nodes of stack_deform against the values docs/FORMAT.md
-names, and synthetic
-chunks: cut short, a count past the chunk, an oversized record, a BitArray longer than its chunk, a NaN, a leaf
-where a container belongs give EditError; a record not read here is kept.
+names, and synthetic chunks: cut short, a count past the chunk, an oversized record, a BitArray longer than its
+chunk, a NaN, a leaf where a container belongs give EditError; a record not read here is kept.
 
     python -I -m unittest discover tests
 """
@@ -311,7 +310,8 @@ class TestSynthetic(unittest.TestCase):
                                        leaf(0x0210, u32(1) + remap), leaf(0x033B, u32(1) + remap),
                                        leaf(0x0330, u32(1) + struct.pack("<I3f", 4, 0.5, 0.25, 0.0)),
                                        node(0x0170, bitarray(26, b"\x04" + bytes(3))),
-                                       node(0x0340, bitarray(2, b"\x02")), leaf(0x0360, u32(1) + struct.pack("<2f", 1, 2)),
+                                       node(0x0340, bitarray(2, b"\x02")),
+                                       leaf(0x0360, u32(1) + struct.pack("<2f", 1, 2)),
                                        node(0x0430, bitarray(26, b"\x00\x01" + bytes(2)))))
         self.assertEqual(em.records, (
             edits.Clones((edits.Clone(-1, (1.0, 2.0, 3.0)),)),
