@@ -13,7 +13,7 @@ from mathutils import Vector
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
-    PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
+    PARTLY_FLAT, PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs
 from .checks_objects import (
@@ -147,6 +147,9 @@ def run_fixture(path, modules):
         flat = mesh.attributes.get("sharp_face")
         if o["name"] in FLAT_SHADED:
             check(label + ": every face flat", flat is not None and all(d.value for d in flat.data))
+        elif o["name"] in PARTLY_FLAT:
+            count = 0 if flat is None else sum(1 for d in flat.data if d.value)
+            check(label + ": its flat faces", count == PARTLY_FLAT[o["name"]], str(count))
         else:
             check(label + ": every face smooth", flat is None or not any(d.value for d in flat.data))
         indices = [p.material_index for p in mesh.polygons]

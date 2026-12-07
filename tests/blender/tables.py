@@ -172,6 +172,9 @@ SHARP_EDGES_DEFAULT = 12
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
                "BoneGeometry": "Bone"}  # stack_rest: its bones
 FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group, every face flat
+# meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
+# chamfer face (group 0)
+PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,
@@ -312,6 +315,9 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
+# stack_emesh (its sidecar's mesh gives the same): FixtureEMFlip's flipped face, FixtureEMExtrude's two extruded sides
+# toward the box's axis (four triangles)
+FACING_IN.update({"FixtureEMFlip": 1, "FixtureEMExtrude": 4})
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],
