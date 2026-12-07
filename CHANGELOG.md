@@ -40,10 +40,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   (a line in the report).
 - Modifiers: an Edit Poly that only moved vertices, on an Editable Poly (also one with deleted vertices) or an
   Editable Mesh, is applied as 3ds Max replays it; a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a
-  Blender modifier and a UVW Map above it is applied, also when one Edit Poly is shared by several objects. Any other
-  Edit Poly operation (its id in the report), more than one operation, an Edit Poly on a primitive, an extrusion or an
-  Editable Poly with deleted faces only, or under a modifier context with a scale, a shear or a mirror are not
-  applied (a line in the report).
+  Blender modifier and a UVW Map above it is applied, also when one Edit Poly is shared by several objects. An Edit
+  Poly on a primitive, an extrusion or an Editable Poly with deleted faces only, or under a modifier context with a
+  scale, a shear or a mirror is not applied (a line in the report).
+- Modifiers: an Edit Poly on an Editable Poly also applies several moves, set material ID, set and clear smoothing
+  groups, flipped polygons and deleted polygons (with or without their isolated vertices; map channel 1 follows), in
+  the order they were made, and an extrude or a material ID on nothing selected. An Edit Poly with any other operation
+  is not applied, and the line in the report names the operation ("Extrude Face is not evaluated"), as it does for a
+  flip or a delete above a map channel other than 1 or a smoothing change on nothing selected.
 - Modifiers: an FFD 2x2x2 deforms the vertices inside its lattice as 3ds Max does (its control points, the
   lattice's position, rotation and scale, each object's own box when one FFD is shared); a UVW Map above it is
   applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Animated control

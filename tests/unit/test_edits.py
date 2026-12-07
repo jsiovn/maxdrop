@@ -10,6 +10,7 @@ longer than its chunk, a NaN, a leaf where a container belongs give EditError; a
     python -I -m unittest discover tests
 """
 import importlib
+import itertools
 import math
 import os
 import struct
@@ -526,6 +527,25 @@ class TestSynthetic(unittest.TestCase):
                                    leaf(0x0450, u32(4)), leaf(0x0460, b"ab")))
         (op,) = edits.read_edit_poly(poly(leaf(0x0230, u32(53)) + params)).operations
         self.assertEqual(([p.id for p in op.parameters], op.unknown), ([14], (edits.Unknown(0x0460, 2),)))
+
+
+class TestEditPolyOperations(unittest.TestCase):
+
+    def test_the_ids_of_docs_format(self):
+        """EDIT_POLY_OPERATIONS holds every id of docs/FORMAT.md's Edit Poly table and no other."""
+        with open(os.path.join(ROOT, "docs", "FORMAT.md"), encoding="utf-8") as f:
+            lines = f.read().split("| Id | Operation | Source | Id | Operation | Source |", 1)[1].splitlines()[2:]
+        ids = set()
+        for line in itertools.takewhile(lambda s: s.startswith("|"), lines):
+            for cell in line.split("|")[1::3]:
+                ids.update(int(v) for v in cell.split(",") if v.strip())
+        self.assertEqual(sorted(edits.EDIT_POLY_OPERATIONS), sorted(ids))
+        self.assertEqual(len(set(edits.EDIT_POLY_OPERATIONS.values())), len(ids))
+
+    def test_names(self):
+        names = edits.EDIT_POLY_OPERATIONS
+        self.assertEqual([names[k] for k in (11, 30, 41, 53, 69, 70)],
+                         ["Delete Face", "Flip Face", "Extrude Face", "Transform", "Set Smooth", "Set Material"])
 
 
 if __name__ == "__main__":

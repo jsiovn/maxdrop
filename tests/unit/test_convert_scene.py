@@ -117,7 +117,7 @@ UV_LAYERS = {
     "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s and 4x4x4s applied (the UVW Maps above too), FFD(box) not
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s applied, FFD(box) and FFD(cyl) not
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
-    "stack_epoly": ["UVMap"],  # boxes; its Edit Polys move, hide or are refused: the mapping stays
+    "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
     "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
 }
@@ -195,6 +195,7 @@ FLAT_MESHES = {"FixtureGeoOcta"}
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
+PARTLY_FLAT.update({"FixtureEPClearSmooth": 2})  # stack_epoly: its two polygons whose group was cleared
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
@@ -268,7 +269,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_deform": ["modifiers: Smooth: prevent indirect smoothing is approximated"] * 2,
           # stack_edits: its Edit Splines, Edit Meshes and Edit Polys are applied but FixtureEPolyExtrude's (an
           # extrude)
-          "stack_edits": ["modifiers: Edit Poly not applied: operation 41 is not evaluated"],
+          "stack_edits": ["modifiers: Edit Poly not applied: Extrude Face is not evaluated"],
           # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is applied under its turned and moved context,
           # and so are the UVW Maps above the meshes; the Edit Spline pair's stays a curve
           "stack_contexts": ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
@@ -298,14 +299,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                           "uvw map: no gizmo (reference slot 0): the stored channel stays"],
           # stack_xform: every XForm is applied, as 3ds Max (its sidecar), the UVW Map and the TurboSmooth above too
           "stack_xform": [],
-          # stack_epoly: its Edit Polys that only move or hide are applied; the others are refused at their first
-          # operation MaxDrop does not evaluate, FixtureEPTwoMoves at its second transform (maxdrop-8gz.6.5)
-          "stack_epoly": ["modifiers: Edit Poly not applied: 2 operations: several transforms are not evaluated"]
-          + ["modifiers: Edit Poly not applied: operation 11 is not evaluated"] * 3
-          + ["modifiers: Edit Poly not applied: operation 30 is not evaluated",
-             "modifiers: Edit Poly not applied: operation 41 is not evaluated"]
-          + ["modifiers: Edit Poly not applied: operation 69 is not evaluated"] * 2
-          + ["modifiers: Edit Poly not applied: operation 70 is not evaluated"] * 3,
+          # stack_epoly: every Edit Poly is applied, as 3ds Max (its sidecar)
+          "stack_epoly": [],
           # stack_rest: what sits above its Attribute Holders, Skins, Morphers and Physique (not evaluated yet:
           # maxdrop-8gz.6.8)
           "stack_rest": ["modifiers: TurboSmooth above Skin is not converted"]
@@ -376,6 +371,10 @@ SHARP_EDGES_XFORM = {"FixtureXFormTurbo": 0}
 # stack_select: a Smooth over a face selection smooths the selected faces alone, as 3ds Max: 14 hard edges (between the
 # selection's two sides and around it), the faces around keep their group
 SHARP_EDGES_SELECT = {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14}
+# stack_epoly, as its sidecar's polygons and groups give them: FixtureEPClearSmooth's two flat polygons harden three
+# edges more, the three deletes leave an open corner (six open edges, three box edges gone)
+SHARP_EDGES_EPOLY = {"FixtureEPClearSmooth": 27, "FixtureEPDelete": 21, "FixtureEPDeleteMove": 21,
+                     "FixtureEPDeleteKeep": 21}
 
 
 def _run_py_table(name):
@@ -539,7 +538,9 @@ class Fixtures(unittest.TestCase):
                         if not node.converted:
                             self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                              (o["eval_verts"], o["eval_faces"]), "%s %s" % (name, node.name))
-                    elif "Edit Mesh" in node.applied and not node.modifiers:  # 3ds Max's counts are of triangles
+                    elif not node.modifiers and ("Edit Mesh" in node.applied
+                                                 or "Edit Poly" in node.applied and not node.converted):
+                        # 3ds Max's counts are of triangles, as the edit left them (an Edit Poly's delete)
                         self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                          (o["eval_verts"], o["eval_faces"]), "%s %s" % (name, node.name))
                     else:
@@ -645,6 +646,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_FFD.get(md.name, want_here)
                 if name == "stack_xform":
                     want_here = SHARP_EDGES_XFORM.get(md.name, want_here)
+                if name == "stack_epoly":
+                    want_here = SHARP_EDGES_EPOLY.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 if md.name in PARTLY_FLAT:
                     self.assertEqual(int(md.sharp_faces.sum()), PARTLY_FLAT[md.name], md.name)

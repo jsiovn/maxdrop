@@ -6,8 +6,8 @@
 stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
 groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
 stack_emesh and their sidecars, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and
-synthetic Edit Spline data; the Edit Poly nodes of stack_edits and synthetic Edit Poly data; the FFD nodes of
-stack_deform evaluated in their open file and synthetic FFD modifiers."""
+synthetic Edit Spline data; the Edit Poly nodes of stack_edits and stack_epoly and synthetic Edit Poly data; the FFD
+nodes of stack_deform evaluated in their open file and synthetic FFD modifiers."""
 import importlib
 import importlib.util
 import json
@@ -28,6 +28,8 @@ EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 EDITS_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_edits.eval.jsonl")
 EMESH = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.max")
 EMESH_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.eval.jsonl")
+EPOLY = os.path.join(ROOT, "tests", "fixtures", "stack_epoly.max")
+EPOLY_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_epoly.eval.jsonl")
 
 _PKG = "maxdrop_convert_test"  # the same package as test_convert_scene: the add-on's __init__ never runs
 if _PKG not in sys.modules:
@@ -177,10 +179,7 @@ def counted(cid, fmt, *items):
 
 def deleted(count, *faces):
     """A deleted faces record (0x0270): a BitArray of count bits, faces set."""
-    raw = bytearray((count + 7) // 8)
-    for f in faces:
-        raw[f // 8] |= 1 << f % 8
-    return node(0x0270, leaf(0x2700, u32(count) + bytes(raw)))
+    return node(0x0270, bit_array(count, *faces))
 
 
 IDENTITY = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
@@ -253,11 +252,11 @@ def edit_spline_modifier(data, tm=IDENTITY, index=13):
                                      True, reader_modifiers.Context(tm, None, data), {}, {}, {}, None, 100, False, 0)
 
 
-def edits_poly_nodes():
-    """[(node name, the Edit Poly's reader Modifier, the base's reader MeshData)] of stack_edits, in walk order
-    (detached: usable once the file is closed)."""
+def edits_poly_nodes(path=EDITS):
+    """[(node name, the Edit Poly's reader Modifier, the base's reader MeshData)] of stack_edits (or the file at
+    path: stack_epoly), in walk order (detached: usable once the file is closed)."""
     out = []
-    with cfb.CompoundFile(EDITS) as cf:
+    with cfb.CompoundFile(path) as cf:
         sc = reader_scene.Scene.from_file(cf)
         stacks = reader_modifiers.Modifiers(sc)
         for i in sc.walk():
@@ -268,10 +267,20 @@ def edits_poly_nodes():
     return out
 
 
-def poly_operation(op, params=((14, u32(0)), (71, u32(0))), offsets=None, count=None, data=True):
-    """The chunks of one Edit Poly operation: its id, its parameters ((id, raw value) pairs) and, when data, its
-    per-node data with offsets (a list of 3-tuples; None: no 0x12C3 / 0x12C4) and their count (default: theirs)."""
-    plist = node(0x0600, *(leaf(0x0410, u32(pid) + raw) for pid, raw in params), leaf(0x0440, u32(4)),
+def bit_array(count, *indices):
+    """A BitArray (0x2700) of count bits, indices set."""
+    raw = bytearray((count + 7) // 8)
+    for i in indices:
+        raw[i // 8] |= 1 << i % 8
+    return leaf(0x2700, u32(count) + bytes(raw))
+
+
+def poly_operation(op, params=((14, u32(0)), (71, u32(0))), offsets=None, count=None, data=True, selection=None):
+    """The chunks of one Edit Poly operation: its id, its parameters ((id, raw value) pairs), the selection it was
+    applied to (None: an empty 0x0400, as a transform's; else (bit count, *indices set)) and, when data, its per-node
+    data with offsets (a list of 3-tuples; None: no 0x12C3 / 0x12C4) and their count (default: theirs)."""
+    sel = leaf(0x0400) if selection is None else node(0x0400, bit_array(*selection))
+    plist = node(0x0600, sel, *(leaf(0x0410, u32(pid) + raw) for pid, raw in params), leaf(0x0440, u32(4)),
                  leaf(0x0450, u32(4)))
     parts = [leaf(0x0230, u32(op)), node(0x0234, plist)]
     if data:

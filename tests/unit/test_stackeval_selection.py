@@ -23,8 +23,8 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
     chunks, classids, controllers, conv, edit_mesh_data, edit_mesh_modifier, FakeScene, ffd, ffd_modifier, ffd_points,
-    geometry, hard_edges, IDENTITY, leaf, mesh, node, numpy, reader_modifiers, REST, ROOT, smooth, smooth_modifier,
-    stackeval, u32, UNIT_BOX,
+    geometry, hard_edges, IDENTITY, leaf, mesh, node, numpy, poly_operation, reader_modifiers, REST, ROOT, smooth,
+    smooth_modifier, stackeval, u32, UNIT_BOX,
 )
 
 SELECT = os.path.join(ROOT, "tests", "fixtures", "stack_select.max")
@@ -237,6 +237,23 @@ class Passed(unittest.TestCase):
         got = stackeval.passed(FakeScene({no_data.index: own(1, 0x0100, "<I")}), no_data, "Edit Poly", None, before,
                                before)
         self.assertIn("without per-node data", got.reason)
+
+    def test_edit_poly_records(self):
+        """stack_select's Edit Polys pass a selection up above transforms alone: one that replays another record (a
+        delete, a flip, a material) passes up what is not shown."""
+        level = FakeScene({12: own(1, 0x0100, "<I")})
+        before = carrier(self.DATA, order=stackeval.POLYGONS, kind=stackeval.EDITABLE_POLY)
+        for ops, passes in (((poly_operation(53, offsets=[(0.0, 0.0, 0.0)] * 4),), True),
+                            ((poly_operation(70, ((58, u32(1)),), data=False, selection=(2, 0)),), False),
+                            ((poly_operation(53, offsets=[(0.0, 0.0, 0.0)] * 4),
+                              poly_operation(30, (), data=False, selection=(2, 1))), False)):
+            data = chunks.index(node(0x2512, bits(0x0200, 4, 2), leaf(0x0240), *ops))[0]
+            got = stackeval.passed(level, edit_poly_modifier(data), "Edit Poly", None, before, before)
+            if passes:
+                self.assertEqual((got.level, got.mask.tolist()), (VERTEX, [False, False, True, False]))
+            else:
+                self.assertEqual(got, stackeval.Unknown("Edit Poly at vertex level replays a record other than a "
+                                                        "transform"))
 
 
 @unittest.skipIf(numpy is None, "numpy missing")

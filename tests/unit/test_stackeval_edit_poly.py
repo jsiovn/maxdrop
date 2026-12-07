@@ -85,7 +85,7 @@ class StackEdits(unittest.TestCase):
 
     def test_extrude_is_refused_by_its_operation(self):
         m, data = self.nodes["FixtureEPolyExtrude"]
-        with self.assertRaisesRegex(stackeval.Refused, "^operation 41 is not evaluated$"):
+        with self.assertRaisesRegex(stackeval.Refused, "^Extrude Face is not evaluated$"):
             edit_poly.evaluate(None, m, stackeval.of_base(data, stackeval.EDITABLE_POLY))
 
     def test_registered_and_keyed_per_node(self):
@@ -159,14 +159,21 @@ class Refused(unittest.TestCase):
             run(*operations, **kw)
 
     def test_another_operation(self):
-        self.refused("^operation 41 is not evaluated$", poly_operation(41, data=False))
-        # named also among several, before their count: an extrude after a transform, four extrudes
-        self.refused("^operation 41 is not evaluated$", poly_operation(53, offsets=MOVED), poly_operation(41))
-        self.refused("^operation 41 is not evaluated$", *[poly_operation(41, data=False)] * 4)
+        # named by docs/FORMAT.md's table, by its id when the table does not have it
+        self.refused("^Extrude Face is not evaluated$", poly_operation(41, data=False))
+        self.refused("^Bridge Border is not evaluated$", poly_operation(74, data=False))
+        self.refused("^operation 99 is not evaluated$", poly_operation(99, data=False))
+        # named also among several, before any other guard: an extrude after a transform, four extrudes
+        self.refused("^Extrude Face is not evaluated$", poly_operation(53, offsets=MOVED), poly_operation(41))
+        self.refused("^Extrude Face is not evaluated$", *[poly_operation(41, data=False)] * 4)
+        self.refused("^Chamfer Edge is not evaluated$", poly_operation(53, offsets=MOVED[:2]),
+                     poly_operation(34, data=False), block=None)
 
-    def test_several_transforms(self):
-        self.refused("^2 operations: several transforms are not evaluated$", poly_operation(53, offsets=MOVED),
-                     poly_operation(53, offsets=MOVED))
+    def test_several_transforms_add(self):
+        # FixtureEPTwoMoves: two records, their offsets add
+        out, _ = run(poly_operation(53, offsets=MOVED), poly_operation(53, offsets=MOVED))
+        self.assertEqual(out.data.positions[0].tolist(), [2.0, 4.0, 6.0])
+        self.assertEqual(out.data.positions[4].tolist(), [0.0, 0.0, -1.0])
 
     def test_a_count_that_differs(self):
         self.refused("^its offsets are of 4 vertices, the mesh below has 5$", poly_operation(53, offsets=MOVED[:4]))

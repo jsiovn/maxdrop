@@ -96,10 +96,6 @@ REFUSED = {"FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
 REFUSED.update({"FixtureBaseEMeshBox%s" % k: EDIT_MESH for k in ("Verts", "Delete", "MatID")})
 REFUSED.update({"FixtureBaseEPolyBox": EDIT_POLY, "FixtureBaseEMeshExtrudeVerts": EDIT_MESH,
                 "FixtureBaseSmoothMeshIndirect": SMOOTH})
-# stack_epoly: an Edit Poly with an operation MaxDrop does not evaluate, or two transforms (maxdrop-8gz.6.5)
-REFUSED.update({"FixtureEP%s" % k: EDIT_POLY for k in ("TwoMoves", "EmptyExtrude", "EmptyMat", "MatID", "Smooth",
-                                                        "ClearSmooth", "Flip", "Delete", "DeleteMove", "DeleteKeep",
-                                                        "MatMove")})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -125,7 +121,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # (no gizmo)
                   "stack_ffd_b.max": 3,
                   "stack_xform.max": 0,  # stack_xform: every XForm applied, and what sits above them
-                  "stack_epoly.max": 11,  # stack_epoly: eleven Edit Polys refused (maxdrop-8gz.6.5)
+                  "stack_epoly.max": 0,  # stack_epoly: every Edit Poly applied
                   "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers (maxdrop-8gz.6.8)
                   "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (maxdrop-8gz.6.9)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found

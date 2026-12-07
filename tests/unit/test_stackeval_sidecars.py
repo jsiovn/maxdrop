@@ -4,8 +4,8 @@
 
 """Part 2's fixtures whose stack MaxDrop evaluates whole, against 3ds Max's evaluated mesh in their sidecars
 (tests/fixtures/<name>.eval.jsonl: per node, object space): no Blender. stack_bases' Smooths and edits (their faces
-and refusals in test_stackeval_bases.py), stack_epoly's moves and
-hides, stack_select's FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys, stack_contexts' shared Edit Meshes, Edit
+and refusals in test_stackeval_bases.py), stack_epoly's Edit
+Polys, stack_select's FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys, stack_contexts' shared Edit Meshes, Edit
 Polys and Edit Splines (each node under its own turned and moved context): the vertices in 3ds Max's order, the
 knots with their vectors; stack_select's Smooths also their hard edges (3ds Max's acts on the selected faces of a
 Sub node alone).
@@ -58,10 +58,10 @@ class Sidecars(unittest.TestCase):
                     shared.add(node.mesh)
         # one shared modifier, two contexts: a mesh of each node's own
         self.assertEqual(len(shared), 8)
-        # stack_bases' three Smooths, five Edit Meshes and two Edit Polys, stack_epoly's two moves, a rotation, a
-        # scale and two hides, stack_select's 20, stack_contexts' four Edit Meshes and four Edit Polys (two under a
-        # UVW Map)
-        self.assertEqual(len(compared), 10 + 6 + 20 + 8)
+        # stack_bases' three Smooths, five Edit Meshes and two Edit Polys, stack_epoly's 17 (every Edit Poly:
+        # maxdrop-8gz.6.5), stack_select's 20, stack_contexts' four Edit Meshes and four Edit Polys (two under a UVW
+        # Map)
+        self.assertEqual(len(compared), 10 + 17 + 20 + 8)
 
     def test_smooth_over_a_face_selection_gives_3ds_max_hard_edges(self):
         """stack_select's Smooths: on a Sub node the selected faces alone (14 hard edges: between the selection's two

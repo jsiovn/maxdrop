@@ -77,6 +77,22 @@ _FFD_POINTS = 0x0200
 _MESH_LEVEL, _POLY_LEVEL = 0x2800, 0x0100
 EDIT_MESH_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}
 EDIT_POLY_LEVELS = {0: OBJECT, 1: VERTEX, 4: FACE}  # 4: polygon level
+# An Edit Poly record's operation id (0x0230) -> the operation's name: docs/FORMAT.md's table (3ds Max's own
+# numbering, the interface's PolyOperationID)
+EDIT_POLY_OPERATIONS = {
+    9: "Cap", 10: "Delete Vertex", 11: "Delete Face", 12: "Detach Vertex", 13: "Detach Face", 14: "Split Edges",
+    15: "Break Vertex", 16: "Collapse Vertex", 17: "Collapse Edge", 18: "Collapse Face", 20: "Slice",
+    21: "Slice Selected Faces", 22: "Weld Vertex", 23: "Weld Edge", 25: "Make Planar", 26: "Remove Isolated Vertices",
+    27: "MeshSmooth", 28: "Tessellate", 29: "Retriangulate", 30: "Flip Face", 31: "Flip Element", 32: "Bevel",
+    33: "Chamfer Vertex", 34: "Chamfer Edge", 35: "Cut", 38: "Inset", 39: "Extrude Vertex", 40: "Extrude Edge",
+    41: "Extrude Face", 43: "Connect Edges", 44: "Connect Vertices", 48: "Remove Isolated Map Vertices",
+    49: "Remove Vertex", 50: "Remove Edge", 51: "Outline", 53: "Transform", 54: "Delete Edge", 56: "Create",
+    57: "Align", 59: "Target Weld Vertex", 61: "Edit Triangulation", 62: "Create Edge", 63: "Clone Vertex",
+    64: "Clone Edge", 65: "Clone Face", 66: "Insert Vertex in Edge", 67: "Insert Vertex in Face", 68: "Autosmooth",
+    69: "Set Smooth", 70: "Set Material", 74: "Bridge Border", 75: "Bridge Polygon", 76: "Make Planar in X",
+    77: "Make Planar in Y", 78: "Make Planar in Z", 80: "Relax", 82: "Bridge Edge", 84: "Remove Edge Remove Vertices",
+    87: "Make Hard Edges", 88: "Make Smooth Edges",
+}
 
 _VECTOR = struct.Struct("<3f")
 _CLONE = struct.Struct("<i3f")  # source -1: a vertex made at its offset (FixtureEMTess)
