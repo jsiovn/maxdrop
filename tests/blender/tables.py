@@ -77,7 +77,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "procedurals": {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]},  # else UVMap
     "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
     "stack_edits": ["UVMap"],  # its Edit Meshes are applied (FixtureEMeshUVW's UVW Map above too), Edit Polys but one
-    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are refused: the base meshes are built
+    "stack_contexts": ["UVMap"],  # its shared Edit Meshes and Edit Polys are applied (the UVW Maps above too)
     # else UVMap; the extrusions: EXTRUDE_UV_LAYERS
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
@@ -137,8 +137,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # are: FixtureEMeshDelete's hole opens two box edges (open: not sharp); FixtureEPolyTurbo's TurboSmooth
                # (Smooth Result) is converted above its Edit Poly and smooths every edge
                "stack_edits": {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0, None: 24},
-               # the same boxes under a shared Edit Mesh and Edit Poly (refused)
-               "stack_contexts": 24,
+               # the same boxes under a shared Edit Mesh and Edit Poly (applied): FixtureCtxEMeshA's deleted face
+               # opens two box edges
+               "stack_contexts": {"FixtureCtxEMeshA": 22, None: 24},
                # the folded grids under their Smooth (3ds Max's 9; every edge over the threshold where 3ds Max keeps
                # one smooth, 12: prevent indirect approximated, open in docs/FORMAT.md), the box with a dead vertex
                # (its Edit Poly refused); else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24).
@@ -304,6 +305,9 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
           "FixtureSphereSquash", "FixtureSphereSlice", "FixtureSphereSliceHemi", "FixtureGeoHemi",
           "FixtureGeoHemiTetra", "FixtureCylinderSlice", "FixtureCylinderSliceDown", "FixtureConeSlice",
           "FixtureTubeSlice", "FixtureTorusSlice", "FixtureEPScale"}
+# stack_contexts: node B's Edit Mesh moves a bottom corner by [3.23205, 1.59808, 4] (its object space): one triangle
+# beside it faces the box center, as in 3ds Max's mesh (the sidecar's vertices within 1e-4)
+HOLLOW |= {"FixtureCtxEMeshB", "FixtureCtxEMeshUVWB"}
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],
@@ -339,8 +343,8 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
 # stack_bases: extrusions under an Edit Mesh refused (not 3ds Max's own triangles), the oracle's values after it: the
 # checks it changes (the moved vertices the box, the deleted face the counts; a material ID neither). maxdrop-8gz.6.2
 EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}, "FixtureBaseEMeshExtrudeDelete": {"counts"}}
-# stack_contexts: Edit Splines refused, their context matrix not the identity (maxdrop-8gz.6.1): the base shape is built
-EDIT_SPLINE_REFUSED = {"FixtureCtxESplA", "FixtureCtxESplB", "FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
+# Edit Splines refused: the base shape is built (none since stack_contexts' are applied under their turned contexts)
+EDIT_SPLINE_REFUSED = set()
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle counts them, the mesh not (its Edit
 # Poly refused: maxdrop-8gz.6.2)
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}

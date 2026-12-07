@@ -19,19 +19,21 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   than 32 groups needed is not applied (a line in the report), and what sits above it follows as before. The report
   names modifiers not applied as "the object arrives as evaluated below it".
 - Modifiers: an Edit Mesh on an Editable Mesh is applied as 3ds Max replays it: moved vertices, material IDs and
-  smoothing groups set per face, deleted faces (map channels follow); a UVW Map above it is applied. Cloned vertices,
-  made faces, other kinds of edit, an Edit Mesh on another kind of mesh or under a modifier context that is not the
-  identity, and an edit made on other counts than the mesh below are not applied (a line in the report).
+  smoothing groups set per face, deleted faces (map channels follow), also when one Edit Mesh is shared by several
+  objects; a UVW Map above it is applied. Cloned vertices, made faces, other kinds of edit, an Edit Mesh on another
+  kind of mesh or under a modifier context with a scale, a shear or a mirror, and an edit made on other counts than
+  the mesh below are not applied (a line in the report).
 - Modifiers: an Edit Spline on a shape is applied as 3ds Max replays it: its moved knots and vectors follow a change
   below it (a Rectangle widened after the edit), and after a topology edit the shape it stores is drawn; an Extrude
-  right above it is made from the edited shape (it stayed a curve before). An Edit Spline on more than one spline,
-  on another knot count than its edit was made on or under a modifier context that is not the identity is not applied
+  right above it is made from the edited shape (it stayed a curve before); one Edit Spline shared by several shapes
+  moves each one's knots. An Edit Spline on more than one spline, on another knot count than its edit was made on,
+  under a modifier context with a scale, a shear or a mirror, or a shared one after a topology edit is not applied
   (a line in the report).
 - Modifiers: an Edit Poly on an Editable Poly that only moved vertices is applied as 3ds Max replays it; a
   TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier and a UVW Map above it is
-  applied. Any other Edit Poly operation (its id in the report), more than one operation, an Edit Poly on
-  another kind of mesh or under a modifier context that is not the identity are not applied (a line in the
-  report).
+  applied, also when one Edit Poly is shared by several objects. Any other Edit Poly operation (its id in the
+  report), more than one operation, an Edit Poly on another kind of mesh or under a modifier context with a scale,
+  a shear or a mirror are not applied (a line in the report).
 - Modifiers: an FFD 2x2x2 deforms the vertices inside its lattice as 3ds Max does (its control points, the
   lattice's position, rotation and scale, each object's own box when one FFD is shared); a UVW Map above it is
   applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Deform All

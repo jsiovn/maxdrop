@@ -16,13 +16,14 @@ map channel loses the same faces, the vertices stay). Skipped without effect: 0x
 Refused (not applied, the reason the report gives): any other record (clones 0x0130, made faces 0x0208 and their map
 records 0x0334, 0x0338 are not proven: maxdrop-8gz.6.4), an attribute change other than 0x10, data that cannot be
 read; then, for an edit that changes something: a mesh below that is not 3ds Max's own triangles (order TRIANGLES),
-a context matrix other than the identity (the space of the offsets is open: maxdrop-8gz.6.1), stored counts other
+a context matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and moved
+context, stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"), stored counts other
 than the incoming mesh's, an index past its count, a vertex or face changed twice by one kind of change (not shown),
 a material ID past 0xFFFF, a smoothing change over groups that are not 3ds Max's (a Smooth below). No bpy; numpy is
 imported when a mesh is evaluated.
 """
 from ...reader import edits, geometry
-from .base import is_identity, Refused, TRIANGLES
+from .base import is_rigid, NOT_RIGID, Refused, TRIANGLES
 
 _MOVES, _ATTRIBUTES, _SMOOTHING, _DELETED = 0x0140, 0x0220, 0x0230, 0x0270
 _SKIPPED = frozenset((0x0300, 0x0320, 0x0324, 0x0328, 0x0400, 0x0410, 0x0420))
@@ -88,8 +89,8 @@ def evaluate(_scene, modifier, carrier):
     data = carrier.data
     if carrier.order != TRIANGLES:
         raise Refused("the mesh below is not 3ds Max's own triangles")
-    if not is_identity(modifier.context.tm):
-        raise Refused("its context matrix is not the identity")
+    if not is_rigid(modifier.context.tm):
+        raise Refused(NOT_RIGID)
     nv, nf = len(data.positions), len(data.loop_starts)
     if (em.vertex_count, em.face_count) != (nv, nf):
         raise Refused("its edit was made on %d vertices and %d faces, the mesh below has %d and %d" %

@@ -20,7 +20,8 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
     counted, deleted, edit_mesh, edit_mesh_data, edit_mesh_modifier, EDITS, EDITS_SIDECAR,
-    edits_mesh_nodes, geometry, leaf, mesh, node, numpy, sidecar, smooth_modifier, stackeval, u32,
+    edits_mesh_nodes, geometry, leaf, mesh, MOVED_CONTEXT, node, NOT_RIGID_CONTEXTS, numpy, sidecar, smooth_modifier,
+    stackeval, TURNED_CONTEXT, u32,
 )
 
 QUAD = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)]
@@ -133,6 +134,15 @@ class Applied(unittest.TestCase):
         out, _ = run(deleted(2, 0, 1))
         self.assertEqual((len(out.data.loop_starts), len(out.data.loop_vertices)), (0, 0))
 
+    def test_under_a_turned_and_moved_context_the_offsets_stay_in_object_space(self):
+        # stack_contexts: a shared Edit Mesh's offsets are stored in each node's object space; the context is not applied
+        for tm in (MOVED_CONTEXT, TURNED_CONTEXT):
+            out, _ = run(counted(0x0140, MOVE, (3, 2.0, 3.0, 4.0)), counted(0x0220, ATTRIBUTE, (1, 0x10, 6 << 5)),
+                         deleted(2, 0), tm=tm)
+            self.assertEqual(out.data.positions[3].tolist(), [3.0, 4.0, 4.0])
+            self.assertEqual(out.data.material_ids.tolist(), [6])
+            self.assertEqual(out.data.loop_vertices.tolist(), [1, 3, 2])
+
     def test_selections_are_skipped(self):
         sel = node(0x0400, leaf(0x2700, u32(4) + b"\x01"))
         out, _ = run(sel, counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)))
@@ -153,9 +163,11 @@ class Refused(unittest.TestCase):
     def test_changes_on_counts_of_never_edited(self):
         self.refused("made on 0 vertices and 0 faces", counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), counts=(0, 0))
 
-    def test_a_context_matrix_not_the_identity(self):
-        tm = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 1.0, 1.0))
-        self.refused("context matrix is not the identity", counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), tm=tm)
+    def test_a_context_matrix_that_is_not_a_rotation_and_a_translation(self):
+        for what, tm in NOT_RIGID_CONTEXTS.items():
+            with self.subTest(what):
+                self.refused("^its context matrix is not a rotation and a translation$",
+                             counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), tm=tm)
 
     def test_an_unknown_record(self):
         # a never-edited Edit Mesh with a record not read is refused too, named by its id

@@ -195,8 +195,9 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        # the triangles of the 42 nodes whose stack is evaluated (stack_select's four object-level twins: 4 x 48)
-        self.assertEqual(compared, 3300 + 4 * 48)
+        # the triangles of the 46 nodes whose stack is evaluated (stack_select's four object-level twins: 4 x 48;
+        # stack_contexts' Edit Mesh and Edit Poly pairs under a UVW Map: 4 x 48)
+        self.assertEqual(compared, 3300 + 4 * 48 + 4 * 48)
 
     def test_a_uvw_map_over_a_face_selection_maps_every_face(self):
         """stack_select: 3ds Max maps the selected polygon (the top's +x +y quarter) alone; MaxDrop, which reads no

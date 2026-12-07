@@ -166,6 +166,18 @@ def deleted(count, *faces):
 
 
 IDENTITY = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
+# context matrices that only turn and move (an edit modifier's offsets stay in object space under them:
+# stack_contexts): moved; turned 30 degrees about Z and moved, its rows as 0x2510 stores them (single precision)
+MOVED_CONTEXT = IDENTITY[:3] + ((-22.1962, -6.4641, -10.0, 1.0),)
+TURNED_CONTEXT = ((0.866025, 0.5, 0.0, 0.0), (-0.5, 0.866025, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0),
+                  (17.8038, 3.5359, -5.0, 1.0))
+# and those no fixture shows: a scale, a shear, a mirror, a value that is not finite
+NOT_RIGID_CONTEXTS = {"scale": ((1.5, 0.0, 0.0, 0.0),) + IDENTITY[1:],
+                      "slight scale": ((1.001, 0.0, 0.0, 0.0),) + IDENTITY[1:],
+                      "shear": (IDENTITY[0], (0.5, 1.0, 0.0, 0.0)) + IDENTITY[2:],
+                      "mirror": ((-1.0, 0.0, 0.0, 0.0),) + IDENTITY[1:],
+                      "nan": ((float("nan"), 0.0, 0.0, 0.0),) + IDENTITY[1:],
+                      "inf": IDENTITY[:3] + ((float("inf"), 0.0, 0.0, 1.0),)}
 
 
 def edit_mesh_modifier(data, tm=IDENTITY, index=11):

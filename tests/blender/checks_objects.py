@@ -398,13 +398,14 @@ EDIT_SPLINE = ["0x00000060", "0x00000000"]  # its ClassID as the oracle writes i
 def edited_shape(path, o):
     """Oracle node o's shape (fixture path) as 3ds Max evaluates it: under an Edit Spline that renders, the oracle's
     shape (the base shape, without modifiers) with the splines of the fixture's sidecar (<name>.eval.jsonl: per
-    knot pos, in and out, no mid); else the oracle's (also under an Edit Spline in EDIT_SPLINE_REFUSED)."""
+    knot pos, in and out, no mid; under a UVW Map, which 3ds Max fills into a mesh, its probed splines); else the
+    oracle's (also under an Edit Spline in EDIT_SPLINE_REFUSED)."""
     if o["name"] in EDIT_SPLINE_REFUSED or not any(
             m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
         return o["shape"]
     with open(path[:-4] + ".eval.jsonl", encoding="ascii") as f:
         record = next(r for r in map(json.loads, f) if r and r["name"] == o["name"])
-    return dict(o["shape"], splines=record["eval"]["splines"])
+    return dict(o["shape"], splines=(record["eval"] if "splines" in record["eval"] else record["probed"])["splines"])
 
 
 def check_curve(label, ob, shape, meters):

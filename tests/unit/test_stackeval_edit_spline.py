@@ -23,7 +23,8 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
     cfb, classids, conv, edit_spline, edit_spline_data, edit_spline_modifier, EDITS, EDITS_SIDECAR, edits_spline_nodes, extrude,
-    IDENTITY, numpy, reader_modifiers, reader_scene, ROOT, shapes, sidecar, spline_record, stackeval, stored_spline,
+    MOVED_CONTEXT, NOT_RIGID_CONTEXTS, numpy, reader_modifiers, reader_scene, ROOT, shapes, sidecar,
+    spline_record, stackeval, stored_spline, TURNED_CONTEXT,
 )
 
 TOLERANCE = 1e-4
@@ -131,6 +132,13 @@ class Rules(unittest.TestCase):
         self.assertEqual((k.kind, k.segment, k.material), (SQUARE[1].kind, SQUARE[1].segment, SQUARE[1].material))
         self.assertEqual(got.issues, ())
 
+    def test_under_a_turned_and_moved_context_the_offsets_stay_in_object_space(self):
+        # stack_contexts: a shared Edit Spline's offsets are stored in each node's object space; the context is not
+        # applied
+        for tm in (MOVED_CONTEXT, TURNED_CONTEXT):
+            got, _notes = run(edit_spline_data(mapped(moved={4: (0.0, 2.0, 0.0)})), tm=tm)
+            self.assertEqual(got.splines[0].knots[1].point, (-1.0, 3.0, 0.0))
+
     def test_unmapped_records_take_the_stored_shape(self):
         other = [knot(5, 5), knot(-5, 5), knot(-5, -5)]
         got, _notes = run(edit_spline_data([spline_record(-1, -1)] * 12, stored=[stored_spline(other, False)]))
@@ -154,8 +162,16 @@ class Rules(unittest.TestCase):
         self.assert_refused(edit_spline_data(lists=[mapped(), mapped()]), "2 record lists")
         self.assert_refused(edit_spline_data(mapped(n=9)), "made on 9 Bezier vertices")
         self.assert_refused(edit_spline_data(mapped(n=12)), "2 splines", base=shape(SQUARE, SQUARE))
-        turned = tuple(tuple(r) for r in IDENTITY[:3]) + ((1.0, 0.0, 0.0, 1.0),)
-        self.assert_refused(edit_spline_data(mapped()), "context matrix", tm=turned)
+        for what, tm in NOT_RIGID_CONTEXTS.items():
+            with self.subTest(what):
+                self.assert_refused(edit_spline_data(mapped()), "its context matrix is not a rotation and a translation",
+                                    tm=tm)
+        # the stored shape (records -1) under another context than the identity: stack_contexts holds mapped records only
+        other = [stored_spline([knot(5, 5), knot(-5, 5), knot(-5, -5)], False)]
+        for tm in (MOVED_CONTEXT, TURNED_CONTEXT):
+            self.assert_refused(edit_spline_data([spline_record(-1, -1)] * 12, stored=other),
+                                "its stored shape under a context matrix other than the identity is not evaluated",
+                                tm=tm)
         self.assert_refused(edit_spline_data([spline_record(-1, -1)] * 12), "no stored shape")
         self.assert_refused(edit_spline_data([spline_record(-1, -1)] * 12, stored=[]),
                             "its stored shape holds no spline")

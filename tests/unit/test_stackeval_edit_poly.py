@@ -21,7 +21,8 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
     conv, edit_poly, edit_poly_data, edit_poly_modifier, EDITS, EDITS_SIDECAR, edits_poly_nodes, FakeBlock, geometry,
-    IDENTITY, mesh, numpy, pblock, poly_operation, sidecar, stackeval, u32,
+    IDENTITY, mesh, MOVED_CONTEXT, NOT_RIGID_CONTEXTS, numpy, pblock, poly_operation, sidecar, stackeval,
+    TURNED_CONTEXT, u32,
 )
 
 QUAD = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1)]
@@ -120,6 +121,13 @@ class Applied(unittest.TestCase):
             self.assertIs(out.data, other.data)
             self.assertIsNone(out.order)
 
+    def test_under_a_turned_and_moved_context_the_offsets_stay_in_object_space(self):
+        # stack_contexts: a shared Edit Poly's offsets are stored in each node's object space; the context is not applied
+        for tm in (SHIFTED, MOVED_CONTEXT, TURNED_CONTEXT):
+            out, _ = run(poly_operation(53, offsets=MOVED), tm=tm)
+            self.assertEqual(out.data.positions[0].tolist(), [1.0, 2.0, 3.0])
+            self.assertEqual(out.data.positions[4].tolist(), [0.0, 0.0, 0.0])
+
     def test_a_transform_adds_its_offsets(self):
         c = polygons()
         out, notes = run(poly_operation(53, offsets=MOVED), carrier=c)
@@ -196,10 +204,11 @@ class Refused(unittest.TestCase):
         dead = stackeval.of_base(mesh(QUAD, POLYGONS, stored_vertices=6), stackeval.EDITABLE_POLY)
         self.refused("not 3ds Max's own polygons", poly_operation(53, offsets=MOVED), carrier=dead)
 
-    def test_a_context_matrix_not_the_identity(self):
-        self.refused("^its context matrix is not the identity$", poly_operation(53, offsets=MOVED), tm=SHIFTED)
-        nan = ((float("nan"), 0.0, 0.0, 0.0),) + IDENTITY[1:]
-        self.refused("^its context matrix is not the identity$", poly_operation(53, offsets=MOVED), tm=nan)
+    def test_a_context_matrix_that_is_not_a_rotation_and_a_translation(self):
+        for what, tm in NOT_RIGID_CONTEXTS.items():
+            with self.subTest(what):
+                self.refused("^its context matrix is not a rotation and a translation$",
+                             poly_operation(53, offsets=MOVED), tm=tm)
 
     def test_a_transform_without_its_offsets(self):
         self.refused("^operation 53 has no per-node data \\(0x0238\\)$", poly_operation(53, data=False))

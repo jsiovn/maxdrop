@@ -83,17 +83,12 @@ FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
 # fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
 NOT_EVALUATED = {"FixtureUVWShrink"}
-EDIT_SPLINE = ("0x00000060", "0x00000000")
 EDIT_MESH = ("0x00000050", "0x00000000")
 EDIT_POLY = ("0x79aa6e1d", "0x71a075b7")
 FFD_2 = ("0x21325596", "0x2cd10bd0")
 # node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
 REFUSED = {"FixtureEMeshCreate": EDIT_MESH,  # stack_edits: a clone and a made face
            "FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
-# stack_contexts: every edit modifier, its context matrix not the identity (maxdrop-8gz.6.1)
-REFUSED.update({"FixtureCtx%s%s" % (k, s): cid
-                for k, cid in (("ESpl", EDIT_SPLINE), ("EMesh", EDIT_MESH), ("EPoly", EDIT_POLY))
-                for s in ("A", "B", "UVWA", "UVWB")})
 # stack_bases: an Edit Mesh on an Editable Poly or a Box (not 3ds Max's own triangles; its extrusions are refused
 # above an Extrude), an Edit Poly on an Editable Mesh, a Box or an Editable Poly with a dead vertex (maxdrop-8gz.6.2)
 REFUSED.update({"FixtureBaseEMesh%s%s" % (b, k): EDIT_MESH
@@ -123,9 +118,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_deform.max": 2,
                   # stack_edits: FixtureEMeshCreate's Edit Mesh and FixtureEPolyExtrude's Edit Poly refused
                   "stack_edits.max": 2,
-                  # stack_contexts: its Edit Splines, Edit Meshes and Edit Polys refused (their context matrices),
-                  # the UVW Maps above them (maxdrop-8gz.6.1)
-                  "stack_contexts.max": 18,
+                  # stack_contexts: the UVW Maps above its Edit Spline pair (the shape stays a curve)
+                  "stack_contexts.max": 2,
                   # stack_bases: FixtureBaseSmoothMeshIndirect's prevent indirect approximated, nine Edit Meshes and
                   # three Edit Polys refused on bases other than their own (maxdrop-8gz.6.2)
                   "stack_bases.max": 13,

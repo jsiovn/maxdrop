@@ -14,14 +14,15 @@ Refused (not applied, the reason the report gives): data that cannot be read (an
 it); any other operation (named by its id: maxdrop-8gz.6.5); more than one operation (several transforms are not
 shown); parameter 14 or 71 of the transform other than 0; the block's parameter 13 (a matrix3) missing, animated, not
 finite or other than the identity; a mesh below that is not 3ds Max's own polygons (order POLYGONS: an Editable Poly
-without dead elements, through modifiers that keep the order); a context matrix other than the identity (the space of
-the offsets is open: maxdrop-8gz.6.1); a transform without its offsets, or with offsets of another vertex count than
+without dead elements, through modifiers that keep the order); a context matrix with a scale, a shear or a mirror (the
+offsets are in object space also under a turned and moved context, stack_contexts; no fixture shows the others:
+docs/FORMAT.md "Under another context matrix"); a transform without its offsets, or with offsets of another vertex count than
 the mesh below. No bpy; numpy is imported when a mesh is evaluated.
 """
 import math
 
 from ...reader import edits, geometry, pblock
-from .base import is_identity, POLYGONS, Refused
+from .base import is_identity, is_rigid, NOT_RIGID, POLYGONS, Refused
 
 TRANSFORM = 53
 P_ZERO = (14, 71)  # 0 in every fixture: what else they hold is not shown
@@ -90,8 +91,8 @@ def evaluate(_scene, modifier, carrier):
     _block_matrix(modifier)
     if carrier.order != POLYGONS:
         raise Refused("the mesh below is not 3ds Max's own polygons")
-    if not is_identity(modifier.context.tm):
-        raise Refused("its context matrix is not the identity")
+    if not is_rigid(modifier.context.tm):
+        raise Refused(NOT_RIGID)
     data = carrier.data
     if len(offsets) != len(data.positions):
         raise Refused("its offsets are of %d vertices, the mesh below has %d" % (len(offsets), len(data.positions)))

@@ -105,7 +105,7 @@ UV_LAYERS = {
     "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
     "stack_edits": collections.defaultdict(lambda: ["UVMap"], {"FixtureESplExtrude": []}),  # its Edit Meshes are
     # applied (FixtureEMeshUVW's UVW Map above too), its Edit Polys but the extrude; its Extrude makes no mapping
-    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are refused: the base meshes are built
+    "stack_contexts": ["UVMap"],  # its shared Edit Meshes and Edit Polys are applied (the UVW Maps above too)
     # per mesh: the boxes and the cylinder have channel 1; the folded grids and the extrusions none
     "stack_bases": collections.defaultdict(lambda: ["UVMap"], {"FixtureBaseSmoothMesh": [],
                                                                "FixtureBaseSmoothMeshIndirect": [],
@@ -265,14 +265,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # and a made face) and FixtureEPolyExtrude's (an extrude)
           "stack_edits": ["modifiers: Edit Mesh not applied: record 0x0130 is not evaluated",
                           "modifiers: Edit Poly not applied: operation 41 is not evaluated"],
-          # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is refused, its context matrix not the identity
-          # (maxdrop-8gz.6.1 lifts it), and so are the UVW Maps above them; the Edit Spline pair's stays a curve
-          "stack_contexts": ["modifiers: Edit Mesh not applied: its context matrix is not the identity"] * 4
-          + ["modifiers: Edit Poly not applied: its context matrix is not the identity"] * 4
-          + ["modifiers: Edit Spline not applied: its context matrix is not the identity"] * 4
-          + ["uvw map: a UVW Map above Edit Mesh is not evaluated"] * 2
-          + ["uvw map: a UVW Map above Edit Poly is not evaluated"] * 2
-          + ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
+          # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is applied under its turned and moved context,
+          # and so are the UVW Maps above the meshes; the Edit Spline pair's stays a curve
+          "stack_contexts": ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
           # stack_bases: its Smooths are applied (FixtureBaseSmoothMeshIndirect's prevent indirect approximated); the
           # Edit Meshes on an Editable Poly, a Box or an extrusion and the Edit Polys on an Editable Mesh, a Box or an
           # Editable Poly with a dead vertex are refused (maxdrop-8gz.6.2)
@@ -352,8 +347,10 @@ SHARP_EDGES_TWO_SEGMENT_BOX = 24
 # stack_edits' Edit Mesh nodes where the edit changes them: FixtureEMeshDelete's hole opens two box edges (open: not sharp)
 # FixtureEPolyTurbo: its TurboSmooth (Smooth Result) is converted above the Edit Poly and smooths every edge
 SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0}
+# stack_contexts: FixtureCtxEMeshA's deleted face opens two box edges, as FixtureEMeshDelete's
+SHARP_EDGES_CONTEXTS = {"FixtureCtxEMeshA": 22}
 # shapes under a UVW Map, which 3ds Max fills into a mesh: curves, the UVW Map not evaluated (stack_contexts' Edit
-# Spline pair, refused: maxdrop-8gz.6.1)
+# Spline pair, its Edit Spline applied)
 CURVES_UNDER_EXTRUDE = {"FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
 # stack_bases: MaxDrop's vertices and triangles where the oracle's base counts do not apply: a Smooth applied on a
 # primitive (the counts 3ds Max gives); an Edit Mesh or Edit Poly refused on a primitive, an extrusion or an
@@ -395,19 +392,20 @@ def _uv_layers(fixture, mesh):
 
 
 EDIT_SPLINE = ["0x00000060", "0x00000000"]  # its ClassID as the oracle writes it
-EDIT_SPLINE_REFUSED = _run_py_table("EDIT_SPLINE_REFUSED")  # stack_contexts: the base shape is built
+EDIT_SPLINE_REFUSED = _run_py_table("EDIT_SPLINE_REFUSED")  # the base shape is built
 
 
 def _edited_splines(fixture, o):
     """The splines 3ds Max evaluates for oracle node o of fixture when an Edit Spline that renders is in its stack
     (the oracle's shape is the base shape without modifiers): its sidecar's (tests/fixtures/<fixture>.eval.jsonl:
-    per knot pos, in and out, no mid), None otherwise and under one refused (EDIT_SPLINE_REFUSED)."""
+    per knot pos, in and out, no mid; under a UVW Map, which 3ds Max fills into a mesh, its probed splines), None
+    otherwise and under one refused (EDIT_SPLINE_REFUSED)."""
     if o["name"] in EDIT_SPLINE_REFUSED or not any(
             m["class_id"] == EDIT_SPLINE and m["enabled"] and m["enabled_in_renders"] for m in o["modifiers"]):
         return None
     with open(os.path.join(ROOT, "tests", "fixtures", fixture + ".eval.jsonl"), encoding="ascii") as f:
         record = next(r for r in map(json.loads, f) if r and r["name"] == o["name"])
-    return record["eval"]["splines"]
+    return (record["eval"] if "splines" in record["eval"] else record["probed"])["splines"]
 
 
 def _extruded_nodes():
@@ -630,6 +628,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_EDITS.get(md.name, want_here)
                 if name == "stack_bases":
                     want_here = SHARP_EDGES_BASES.get(md.name, want_here)
+                if name == "stack_contexts":
+                    want_here = SHARP_EDGES_CONTEXTS.get(md.name, want_here)
                 if name == "stack_ffd_b":
                     want_here = SHARP_EDGES_FFD_B.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
