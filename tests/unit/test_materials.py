@@ -59,6 +59,7 @@ FLOORS = {"vray_lights": 0, "vray_dome": 0, "lights_standard": 0, "lights_photom
           "stack_emesh": 120,
           "stack_ffd": 120,
           "stack_ffd_b": 120,
+          "stack_ffd_c": 120,
           "stack_xform": 120,
           "stack_epoly": 120,
           "stack_rest": 120,

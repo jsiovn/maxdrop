@@ -220,10 +220,6 @@ def evaluate(scene, modifier, carrier):
     """(the Carrier with the vertices moved, notes); Refused when it is not applied."""
     cylinder = modifier.class_id == classids.FFD_CYL
     everything, falloff, t, k = parameters(modifier)
-    if everything and cylinder:
-        raise Refused("deform all vertices is not evaluated on FFD(cyl) (not in a test file)")
-    if everything and falloff == 0.0:
-        raise Refused("deform all vertices without a falloff is not evaluated (not in a test file)")
     if selected(carrier, VERTEX, modifier.context) is not None:
         raise Refused("above a sub-object selection (not measured)")
     animated = sorted(s for s in modifier.refs if s >= ffd.SLOT_FIRST_POINT)

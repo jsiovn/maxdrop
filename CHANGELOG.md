@@ -79,10 +79,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   from 1 to 10, a roughness outside 0 to 1, a scale of 0 or below and a Noise above a sub-object selection are
   not applied (a line in the report).
 - Modifiers: FFD(box) and FFD(cyl) deform as 3ds Max does: any number of points per axis, Tension and Continuity, the
-  cells at the lattice's corners and edges, FFD(box)'s Deform All Vertices with a Falloff; a UVW Map above them is
-  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above them is kept as a Blender modifier. Deform All
-  Vertices on FFD(cyl) or without a Falloff, a flat object, a box not saved, animated points and either class above a
-  sub-object selection are not applied (a line in the report).
+  cells at the lattice's corners and edges, Deform All Vertices with or without a Falloff; a UVW Map above them is
+  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above them is kept as a Blender modifier. A flat object, a
+  box not saved, animated points and either class above a sub-object selection are not applied (a line in the
+  report).
 
 ### Changed
 

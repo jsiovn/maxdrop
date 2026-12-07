@@ -157,8 +157,8 @@ class Fixtures(unittest.TestCase):
     def test_the_fixtures_with_a_uvw_map(self):
         self.assertEqual(sorted(os.path.basename(p) for p, _o, _d in self.cases),
                          ["modifier_pivot.max", "stack_basic.max", "stack_contexts.max", "stack_deform.max",
-                          "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_noise.max", "stack_rest.max",
-                          "stack_select.max",
+                          "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_ffd_c.max", "stack_noise.max",
+                          "stack_rest.max", "stack_select.max",
                           "stack_wsm.max", "stack_xform.max", "uvwmap.max", "uvwmap_oblique.max", "uvwmap_pole.max"])
 
     def triangles(self):
@@ -205,12 +205,13 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        # the triangles of the 57 nodes whose stack is evaluated (stack_select's four object-level twins and four
+        # the triangles of the 68 nodes whose stack is evaluated (stack_select's four object-level twins and four
         # nodes over a face selection: 8 x 48; stack_contexts' Edit Mesh and Edit Poly pairs under a UVW Map: 4 x 48;
         # the boxes under stack_ffd's FFD 3x3x3s and 4x4x4s and stack_ffd_b's FixtureFFD2All: 5 x 192, its
         # FixtureFFDFlat: 32; stack_xform's FixtureXFormUVW: 48; stack_rest's two Attribute Holders and the Morpher at
-        # rest: 3 x 48; stack_ffd's five FFD(box) nodes and stack_ffd_b's FFD(box) and FFD(cyl): 7 x 192)
-        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 3 * 48 + 7 * 192)
+        # rest: 3 x 48; stack_ffd's five FFD(box) nodes and stack_ffd_b's FFD(box) and FFD(cyl): 7 x 192; stack_ffd_c's
+        # FixtureFFDBoxCorners (6 x 6 x 6 segments): 432, its other three: 3 x 192)
+        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 3 * 48 + 7 * 192 + 432 + 3 * 192)
 
     def test_under_an_approximated_noise(self):
         """stack_noise's FixtureNoiseUVW: a planar UVW Map above an approximated Noise (NOISE_REACH), never compared

@@ -84,6 +84,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s, FFD(box) and FFD(cyl) applied
+    "stack_ffd_c": ["UVMap"],  # boxes; its FFD(box)s and FFD(cyl)s applied (the UVW Maps above too)
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
@@ -161,6 +162,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "stack_ffd": {"FixtureFFD3Turbo": 0, None: 48},
                # the same boxes; the plane: one group, no edge between two faces of different groups
                "stack_ffd_b": {"FixtureFFDFlat": 0, None: 48},
+               # the same boxes; FixtureFFDBoxCorners of 6 x 6 x 6 segments
+               "stack_ffd_c": {"FixtureFFDBoxCorners": 72, None: 48},
                # boxes of 2 x 2 x 2 segments, a group per side (its XForms move vertices alone); FixtureXFormTurbo's
                # TurboSmooth (Smooth Result) none
                "stack_xform": {"FixtureXFormTurbo": 0, None: 24},
@@ -331,6 +334,9 @@ FACING_IN.update({"FixtureEPFlip": 1})  # stack_epoly: its flipped polygon (the 
 # stack_ffd_b: FixtureFFDBoxFalloff's lattice turned and all vertices deformed bend four faces toward the box's
 # centre (3ds Max's mesh in its sidecar: seven of its triangles)
 FACING_IN.update({"FixtureFFDBoxFalloff": 4})
+# stack_ffd_c: all vertices deformed bend faces of FixtureFFDBoxAll (nine) and FixtureFFDCylAll (seven) toward the
+# box's centre (3ds Max's mesh in its sidecar: 20 and 10 of its triangles)
+FACING_IN.update({"FixtureFFDBoxAll": 9, "FixtureFFDCylAll": 7})
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],

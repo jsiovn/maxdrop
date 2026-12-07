@@ -284,12 +284,13 @@ trilinear weights, extrapolated.
 
 ### The FFD family
 
-stack_ffd and stack_ffd_b (`tools/fixtures/stack_ffd.ms`, `stack_ffd_b.ms`): Editable Poly boxes of 4 x 4 x 4
-segments (and one plane) under FFD 3x3x3, FFD 4x4x4, FFD(box), FFD(cyl) and FFD 2x2x2, a UVW Map above each FFD
-but on FixtureFFD3Turbo (a TurboSmooth); the scripts' headers list the cases and the points moved, as the modifier
-panel moves them. Their sidecars `tests/fixtures/stack_ffd.eval.jsonl` and `stack_ffd_b.eval.jsonl` hold per node,
-in object space, 3ds Max's evaluated mesh under `eval` and under `probed` the same with the modifier above the FFD
-switched off (stack_ffd_b's taken after its save; the same bytes on a second run). A proof in plain Python on
+stack_ffd, stack_ffd_b and stack_ffd_c (`tools/fixtures/stack_ffd.ms`, `stack_ffd_b.ms`, `stack_ffd_c.ms`):
+Editable Poly boxes of 4 x 4 x 4 segments (one of 6 x 6 x 6, and one plane) under FFD 3x3x3, FFD 4x4x4, FFD(box),
+FFD(cyl) and FFD 2x2x2, a UVW Map above each FFD but on FixtureFFD3Turbo (a TurboSmooth); the scripts' headers list
+the cases and the points moved, as the modifier panel moves them. Their sidecars `tests/fixtures/stack_ffd.eval.jsonl`,
+`stack_ffd_b.eval.jsonl` and `stack_ffd_c.eval.jsonl` hold per node, in object space, 3ds Max's evaluated mesh under
+`eval` and under `probed` the same with the modifier above the FFD switched off (stack_ffd_b's taken after its save,
+stack_ffd_c's before it; the same bytes on a second run). A proof in plain Python on
 `maxdrop/reader` (not kept) applied the decoded points, lattice and context to the base mesh and compared with
 `probed` (deviations in file units below).
 
@@ -346,7 +347,9 @@ the context box):
   around s (cell c = the knot below s, the first or last cell beyond the ends). Deform only in volume as FFD 2x2x2,
   its tolerance probed for FFD(box) too (0.00099 outside deforms, 0.00101 does not). FixtureFFDBoxDefault 9.0e-6,
   FixtureFFDBoxCounts 8.7e-6 (3 x 5 x 2: an axis of two points), FixtureFFDBoxParams 6.2e-6 (tension 10,
-  continuity 40, the conform options off: they change nothing), FixtureFFDBoxSharedA and B 1.3e-5 and 1.6e-5.
+  continuity 40, the conform options off: they change nothing), FixtureFFDBoxSharedA and B 1.3e-5 and 1.6e-5;
+  stack_ffd_c's FixtureFFDBoxCorners (its lattice scaled 1.3 and turned, four corner and edge points moved: 102
+  vertices beyond two ends, 37 beyond three) 7.8e-6, where one order of mirroring alone leaves 0.17.
   Found by a probe (maxdrop-8gz.6.12, not a fixture: vertices-only meshes, the points set in lattice coordinates):
   the phantoms beyond two ends solved from vertices in their cells (single points, residual 2.5e-7), their
   derivative at rest measured point by point (the rule above, linearized) and the rule checked on random lattices
@@ -355,7 +358,8 @@ the context box):
   every vertex follows the spline extrapolated (u outside 0 .. 1 in the end cells), its move s' - s scaled by 1 - (3
   u^2 - 2 u^3), u = min(1, d / falloff), d the largest distance outside 0 .. 1 over the three axes of s (0 inside:
   those follow in full; beyond the falloff a vertex stays): 1.2e-5. Falloff 0 scales nothing (every vertex follows in
-  full; the probe: a falloff of 1e-4 leaves every vertex outside where it is); not in a fixture yet.
+  full; the probe: a falloff of 1e-4 leaves every vertex outside where it is): stack_ffd_c's FixtureFFDBoxAll (3 x
+  4 x 5 points, 65 of its 98 vertices outside) 1.3e-5.
 - **FFD(cyl)** (FixtureFFDCyl, 6 x 4 x 4 points): in s, around the axis through (0.5, 0.5) along z: the angle
   atan2(s_y - 0.5, s_x - 0.5) over 2 pi times the points around (periodic: no phantom, the spline closes), the
   distance rho from the axis over sqrt(1/2) (the outer ring through the box's corners) times the points across less
@@ -365,8 +369,10 @@ the context box):
   Deform only in volume: rho within 1 and s_z within 0 .. 1, each with the tolerance 0.001 (a vertex outside the
   box but inside the cylinder deforms). 9.6e-6. The probe: random lattices of 6 to 12 points around, 2 to 5 across
   and along, tension and continuity off 25, within 6.5e-7; all vertices with a falloff as FFD(box), d = the larger
-  of rho - 1 and the distance outside 0 .. 1 along z (not in a fixture yet); a box that is not a cube: everything in
-  s. 3ds Max sets fewer than 6 points around to 6.
+  of rho - 1 and the distance outside 0 .. 1 along z: stack_ffd_c's FixtureFFDCylAll (8 x 3 x 5 points, tension 10,
+  continuity 40, falloff 0.5, 59 of its 98 vertices outside) 1.3e-5; a box that is not a cube: everything in s
+  (FixtureFFDCylWide, a box of 30 x 20 x 10 under a lattice turned 45 degrees, 20 vertices outside the cylinder
+  that stay: 1.1e-5). 3ds Max sets fewer than 6 points around to 6.
 
 ### XForm
 
@@ -667,12 +673,13 @@ or Poly, `convert/primitives`, `convert/extrude`), compared it with `probed` and
 | Editable Poly with a dead vertex, Edit Poly | 26: the stored count, the dead vertex included (25 live) | vertices equal in order once the dead one is left out | yes: the offsets by stored index, the dead one's dropped | exact (0.0) |
 
 Which triangles 3ds Max makes of an Editable Poly, checked on every sidecar whose base is one (stack_bases,
-stack_contexts, stack_deform, stack_edits, stack_epoly, stack_ffd, stack_ffd_b, stack_noise, stack_rest, stack_select,
+stack_contexts, stack_deform, stack_edits, stack_epoly, stack_ffd, stack_ffd_b, stack_ffd_c, stack_noise, stack_rest,
+stack_select, stack_soft,
 stack_xform: 3ds Max's TriMesh of the polygons under `probed` or `eval`, every node whose polygons all have a rule):
 polygon after polygon, a quad whose stored diagonal is `(a, a + 2)` gives `(a, a + 1, a + 2)`, `(a + 2, a + 3, a)`,
 its corners counted mod 4, exact in order on 6,746 quads of `(0, 2)` and stack_ffd_b's of `(1, 3)`, also after an FFD,
 a Noise, an XForm or an Edit Poly moved the vertices (their `probed`): the diagonals stay; a triangle stores none.
-`tests/unit/test_stackeval_bases.py` compares them, 91 nodes. The fixtures hold `(2, 0)` quads (multi_uv, uvwmap_oblique) and polygons of 10 and 16 corners (uvwmap,
+`tests/unit/test_stackeval_bases.py` compares them, 99 nodes. The fixtures hold `(2, 0)` quads (multi_uv, uvwmap_oblique) and polygons of 10 and 16 corners (uvwmap,
 uvwmap_oblique) under no modifier that shows their triangles.
 
 MaxDrop applies the "go" rows (`maxdrop/convert/stackeval/`, `tests/unit/test_stackeval_bases.py` against the
@@ -4215,7 +4222,7 @@ Not shown by any fixture yet, so not stated above:
   and planar primitives); an angle equal to the threshold; FFD
   point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
   `0x2700`. Of the FFD family ([The FFD family](#the-ffd-family)): all vertices on FFD 3x3x3 and 4x4x4 (shown on FFD
-  2x2x2 only), all vertices on FFD(cyl) and FFD(box) without a falloff (probed, not in a fixture), `0x0500` and the
+  2x2x2 only), `0x0500` and the
   `0x0400` of FFD(box) and FFD(cyl), an axis of no extent and a box not stored on the classes but FFD 2x2x2, a box not
   stored under a context that is not the identity, coincident points on an end segment of FFD(box) or FFD(cyl) (the
   mirror has no plane), FFD(box) and FFD(cyl) above a sub-object selection.

@@ -124,7 +124,7 @@ class StackDeform(unittest.TestCase):
         self.assertNotEqual(nodes["FixtureFFDSharedA"].mesh, nodes["FixtureFFDSharedB"].mesh)
 
 
-# stack_ffd and stack_ffd_b (docs/FORMAT.md "The FFD family"): per node the class applied, or None where the class is
+# stack_ffd, stack_ffd_b and stack_ffd_c (docs/FORMAT.md "The FFD family"): per node the class applied, or None where the class is
 # not evaluated (FFD(box) and FFD(cyl): ffd_spline.py, tests in test_stackeval_ffd_spline.py)
 FAMILY = {
     "stack_ffd": {"FixtureFFD3Points": "FFD 3x3x3", "FixtureFFD3Lattice": "FFD 3x3x3", "FixtureFFD3Turbo": "FFD 3x3x3",
@@ -134,6 +134,8 @@ FAMILY = {
                   "FixtureFFDBoxSharedB": "FFD(box)"},
     "stack_ffd_b": {"FixtureFFD2All": "FFD 2x2x2", "FixtureFFDFlat": "FFD 2x2x2", "FixtureFFDNoBox": "FFD 2x2x2",
                     "FixtureFFDBoxFalloff": "FFD(box)", "FixtureFFDCyl": "FFD(cyl)"},
+    "stack_ffd_c": {"FixtureFFDBoxCorners": "FFD(box)", "FixtureFFDBoxAll": "FFD(box)",
+                    "FixtureFFDCylAll": "FFD(cyl)", "FixtureFFDCylWide": "FFD(cyl)"},
 }
 LEFT = {"FixtureFFDNoBox": ("UVW Map",)}  # its UVW Map has no gizmo either: its own line, the stored channel stays
 

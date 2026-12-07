@@ -241,12 +241,22 @@ class Evaluate(unittest.TestCase):
         self.refused(r"^a falloff below 0 \(-0.5\)$", modifier({3: -0.5}))
 
     def test_all_vertices(self):
-        self.run_it(modifier({2: 1, 3: 0.5}))
-        self.refused(r"^deform all vertices without a falloff is not evaluated \(not in a test file\)$",
-                     modifier({2: 1}))
-        self.scene = FakeScene({19: own((6, 4, 4), rest((6, 4, 4), True))})
-        self.refused(r"^deform all vertices is not evaluated on FFD\(cyl\) \(not in a test file\)$",
-                     modifier({2: 1, 3: 0.5}, cls=classids.FFD_CYL))
+        # FFD(box) without a falloff (stack_ffd_c's FixtureFFDBoxAll) and FFD(cyl) (FixtureFFDCylAll) as well
+        far = (2.0, 0.5, 0.5)  # outside the lattice: stays in volume, moves with all vertices
+        self.carrier = stackeval.of_base(mesh([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), far], [[0, 1, 2]]),
+                                         stackeval.EDITABLE_POLY)
+        self.scene = FakeScene({19: own((2, 2, 2), [(x + 1.0, y, z) for x, y, z in rest((2, 2, 2))])})
+        for values, want in (({2: 0}, far), ({2: 1}, (3.0, 0.5, 0.5)), ({2: 1, 3: 0.5}, far)):
+            out, _notes = self.run_it(modifier(values))
+            self.assertLessEqual(float(numpy.abs(out.data.positions[2] - want).max()), 1e-6, values)
+        near = (1.3, 0.5, 0.5)  # 0.131 outside the cylinder's radius: moved within a falloff of 0.5, not in volume
+        self.carrier = stackeval.of_base(mesh([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), near], [[0, 1, 2]]),
+                                         stackeval.EDITABLE_POLY)
+        self.scene = FakeScene({19: own((6, 4, 4), [(x + 1.0, y, z) for x, y, z in rest((6, 4, 4), True)])})
+        out, _notes = self.run_it(modifier({2: 0}, cls=classids.FFD_CYL))
+        self.assertLessEqual(float(numpy.abs(out.data.positions[2] - near).max()), 1e-6)
+        out, _notes = self.run_it(modifier({2: 1, 3: 0.5}, cls=classids.FFD_CYL))
+        self.assertGreater(float(out.data.positions[2][0]) - near[0], 0.1)
 
     def test_above_a_selection(self):
         picked = numpy.asarray([True, False, True, False])

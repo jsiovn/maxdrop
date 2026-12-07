@@ -117,6 +117,7 @@ UV_LAYERS = {
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s, FFD(box) and FFD(cyl) applied
+    "stack_ffd_c": ["UVMap"],  # boxes; its FFD(box)s and FFD(cyl)s applied (the UVW Maps above too)
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
@@ -296,6 +297,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_ffd_b: its FFD 2x2x2s (all vertices, the plane's flat box, the box not stored), FFD(box) (all
           # vertices with a falloff) and FFD(cyl) are applied; FixtureFFDNoBox's UVW Map has no gizmo
           "stack_ffd_b": ["uvw map: no gizmo (reference slot 0): the stored channel stays"],
+          # stack_ffd_c: its FFD(box)s (corner cells, all vertices without a falloff) and FFD(cyl)s (all vertices with
+          # a falloff, a box wider than the cylinder) are applied, the UVW Maps above too
+          "stack_ffd_c": [],
           # stack_xform: every XForm is applied, as 3ds Max (its sidecar), the UVW Map and the TurboSmooth above too
           "stack_xform": [],
           # stack_epoly: every Edit Poly is applied, as 3ds Max (its sidecar)
@@ -371,6 +375,8 @@ SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect"
                      "FixtureBaseEMeshPolyDelete": 22}
 # stack_ffd_b: the plane, one group (no edge between two faces of different groups); else boxes of 4 x 4 x 4 segments
 SHARP_EDGES_FFD_B = {"FixtureFFDFlat": 0}
+# stack_ffd_c: FixtureFFDBoxCorners, a box of 6 x 6 x 6 segments; else boxes of 4 x 4 x 4 segments
+SHARP_EDGES_FFD_C = {"FixtureFFDBoxCorners": 72}
 # stack_ffd: FixtureFFD3Turbo's TurboSmooth (Smooth Result, not by smoothing groups) smooths every edge
 SHARP_EDGES_FFD = {"FixtureFFD3Turbo": 0}
 # stack_xform: FixtureXFormTurbo's TurboSmooth (Smooth Result) is converted above the XForm and smooths every edge
@@ -628,6 +634,7 @@ class Fixtures(unittest.TestCase):
                     "stack_emesh": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_ffd": SHARP_EDGES_SEGMENTED_BOX,
                     "stack_ffd_b": SHARP_EDGES_SEGMENTED_BOX,
+                    "stack_ffd_c": SHARP_EDGES_SEGMENTED_BOX,
                     "stack_xform": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_epoly": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_rest": SHARP_EDGES_TWO_SEGMENT_BOX,
@@ -650,6 +657,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_CONTEXTS.get(md.name, want_here)
                 if name == "stack_ffd_b":
                     want_here = SHARP_EDGES_FFD_B.get(md.name, want_here)
+                if name == "stack_ffd_c":
+                    want_here = SHARP_EDGES_FFD_C.get(md.name, want_here)
                 if name == "stack_select":
                     want_here = SHARP_EDGES_SELECT.get(md.name, want_here)
                 if name == "stack_emesh":
