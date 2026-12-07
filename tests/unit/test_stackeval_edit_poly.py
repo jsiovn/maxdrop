@@ -122,7 +122,8 @@ class Applied(unittest.TestCase):
             self.assertIsNone(out.order)
 
     def test_under_a_turned_and_moved_context_the_offsets_stay_in_object_space(self):
-        # stack_contexts: a shared Edit Poly's offsets are stored in each node's object space; the context is not applied
+        # stack_contexts: a shared Edit Poly's offsets are stored in each node's object space; the context is not
+        # applied
         for tm in (SHIFTED, MOVED_CONTEXT, TURNED_CONTEXT):
             out, _ = run(poly_operation(53, offsets=MOVED), tm=tm)
             self.assertEqual(out.data.positions[0].tolist(), [1.0, 2.0, 3.0])

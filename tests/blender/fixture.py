@@ -12,7 +12,7 @@ from mathutils import Vector
 
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
-    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
+    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
     PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs
@@ -179,8 +179,9 @@ def run_fixture(path, modules):
                 check(label + ": normals inward as 3ds Max makes them", not any(outward),
                       "%d of %d out" % (sum(outward), len(outward)))
             else:
-                check(label + ": normals outward as rendered", all(outward), "%d of %d" % (sum(outward),
-                                                                                          len(outward)))
+                pointing_out = len(outward) - FACING_IN.get(o["name"], 0)
+                check(label + ": normals outward as rendered", sum(outward) == pointing_out,
+                      "%d of %d" % (sum(outward), len(outward)))
     if name == "instances":
         users = sorted(m.users for m in bpy.data.meshes)
         check("instances: four objects share one mesh, the copy has its own", users == [1, 4], str(users))

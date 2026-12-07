@@ -305,9 +305,9 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
           "FixtureSphereSquash", "FixtureSphereSlice", "FixtureSphereSliceHemi", "FixtureGeoHemi",
           "FixtureGeoHemiTetra", "FixtureCylinderSlice", "FixtureCylinderSliceDown", "FixtureConeSlice",
           "FixtureTubeSlice", "FixtureTorusSlice", "FixtureEPScale"}
-# stack_contexts: node B's Edit Mesh moves a bottom corner by [3.23205, 1.59808, 4] (its object space): one triangle
-# beside it faces the box center, as in 3ds Max's mesh (the sidecar's vertices within 1e-4)
-HOLLOW |= {"FixtureCtxEMeshB", "FixtureCtxEMeshUVWB"}
+# faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
+# Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
+FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],

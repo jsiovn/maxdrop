@@ -135,7 +135,8 @@ class Applied(unittest.TestCase):
         self.assertEqual((len(out.data.loop_starts), len(out.data.loop_vertices)), (0, 0))
 
     def test_under_a_turned_and_moved_context_the_offsets_stay_in_object_space(self):
-        # stack_contexts: a shared Edit Mesh's offsets are stored in each node's object space; the context is not applied
+        # stack_contexts: a shared Edit Mesh's offsets are stored in each node's object space; the context is not
+        # applied
         for tm in (MOVED_CONTEXT, TURNED_CONTEXT):
             out, _ = run(counted(0x0140, MOVE, (3, 2.0, 3.0, 4.0)), counted(0x0220, ATTRIBUTE, (1, 0x10, 6 << 5)),
                          deleted(2, 0), tm=tm)

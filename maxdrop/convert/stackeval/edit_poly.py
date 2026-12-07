@@ -12,12 +12,12 @@ so does the order.
 
 Refused (not applied, the reason the report gives): data that cannot be read (an offset that is not finite among
 it); any other operation (named by its id: maxdrop-8gz.6.5); more than one operation (several transforms are not
-shown); parameter 14 or 71 of the transform other than 0; the block's parameter 13 (a matrix3) missing, animated, not
-finite or other than the identity; a mesh below that is not 3ds Max's own polygons (order POLYGONS: an Editable Poly
-without dead elements, through modifiers that keep the order); a context matrix with a scale, a shear or a mirror (the
-offsets are in object space also under a turned and moved context, stack_contexts; no fixture shows the others:
-docs/FORMAT.md "Under another context matrix"); a transform without its offsets, or with offsets of another vertex count than
-the mesh below. No bpy; numpy is imported when a mesh is evaluated.
+shown); parameter 14 or 71 of the transform other than 0; the block's parameter 13 (a matrix3) missing, animated,
+not finite or other than the identity; a mesh below that is not 3ds Max's own polygons (order POLYGONS: an Editable
+Poly without dead elements, through modifiers that keep the order); a context matrix with a scale, a shear or a
+mirror (the offsets are in object space also under a turned and moved context, stack_contexts; no fixture shows the
+others: docs/FORMAT.md "Under another context matrix"); a transform without its offsets, or with offsets of another
+vertex count than the mesh below. No bpy; numpy is imported when a mesh is evaluated.
 """
 import math
 

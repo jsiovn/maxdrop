@@ -177,7 +177,8 @@ NOT_RIGID_CONTEXTS = {"scale": ((1.5, 0.0, 0.0, 0.0),) + IDENTITY[1:],
                       "shear": (IDENTITY[0], (0.5, 1.0, 0.0, 0.0)) + IDENTITY[2:],
                       "mirror": ((-1.0, 0.0, 0.0, 0.0),) + IDENTITY[1:],
                       "nan": ((float("nan"), 0.0, 0.0, 0.0),) + IDENTITY[1:],
-                      "inf": IDENTITY[:3] + ((float("inf"), 0.0, 0.0, 1.0),)}
+                      "inf": IDENTITY[:3] + ((float("inf"), 0.0, 0.0, 1.0),),
+                      "last column": ((1.0, 0.0, 0.0, 0.5),) + IDENTITY[1:]}
 
 
 def edit_mesh_modifier(data, tm=IDENTITY, index=11):

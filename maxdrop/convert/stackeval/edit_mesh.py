@@ -17,10 +17,10 @@ Refused (not applied, the reason the report gives): any other record (clones 0x0
 records 0x0334, 0x0338 are not proven: maxdrop-8gz.6.4), an attribute change other than 0x10, data that cannot be
 read; then, for an edit that changes something: a mesh below that is not 3ds Max's own triangles (order TRIANGLES),
 a context matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and moved
-context, stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"), stored counts other
-than the incoming mesh's, an index past its count, a vertex or face changed twice by one kind of change (not shown),
-a material ID past 0xFFFF, a smoothing change over groups that are not 3ds Max's (a Smooth below). No bpy; numpy is
-imported when a mesh is evaluated.
+context, stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"), stored counts
+other than the incoming mesh's, an index past its count, a vertex or face changed twice by one kind of change (not
+shown), a material ID past 0xFFFF, a smoothing change over groups that are not 3ds Max's (a Smooth below). No bpy;
+numpy is imported when a mesh is evaluated.
 """
 from ...reader import edits, geometry
 from .base import is_rigid, NOT_RIGID, Refused, TRIANGLES

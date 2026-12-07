@@ -164,9 +164,10 @@ class Rules(unittest.TestCase):
         self.assert_refused(edit_spline_data(mapped(n=12)), "2 splines", base=shape(SQUARE, SQUARE))
         for what, tm in NOT_RIGID_CONTEXTS.items():
             with self.subTest(what):
-                self.assert_refused(edit_spline_data(mapped()), "its context matrix is not a rotation and a translation",
-                                    tm=tm)
-        # the stored shape (records -1) under another context than the identity: stack_contexts holds mapped records only
+                self.assert_refused(edit_spline_data(mapped()),
+                                    "its context matrix is not a rotation and a translation", tm=tm)
+        # the stored shape (records -1) under another context than the identity: stack_contexts holds mapped records
+        # only
         other = [stored_spline([knot(5, 5), knot(-5, 5), knot(-5, -5)], False)]
         for tm in (MOVED_CONTEXT, TURNED_CONTEXT):
             self.assert_refused(edit_spline_data([spline_record(-1, -1)] * 12, stored=other),
