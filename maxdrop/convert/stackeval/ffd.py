@@ -27,7 +27,7 @@ Refused (not applied, the reason the report gives): a deform mode that cannot be
 on FFD 3x3x3 or 4x4x4 or above a sub-object selection; a point controller in slots 3 to 2 + m^3 (animated points are
 not decoded); no context; no stored context box on FFD 3x3x3 or 4x4x4, under a context matrix that is not the
 identity or above a sub-object selection (base.selected); a box with an axis of no extent on FFD 3x3x3 or 4x4x4,
-or a vertex off that axis on FFD 2x2x2 (not measured); control points that cannot be read; a lattice controller that
+and on FFD 2x2x2 one with more than one, one above a sub-object selection or a vertex off it (not measured); control points that cannot be read; a lattice controller that
 is missing or cannot be evaluated; a matrix that cannot be inverted; a value that is not finite; a sub-object
 selection below other than vertices (a face selection, one no fixture shows: base.selected). FFD(box) and FFD(cyl)
 are not registered: FFD(box)'s cells at the end of two or three axes and its falloff, and FFD(cyl), are open.
@@ -71,7 +71,8 @@ def _deform_mode(modifier, m):
 
 def _box(modifier, m, positions, mask):
     """The context box (min, max): the stored one, or on FFD 2x2x2 under the identity context the box of positions
-    (above a selection base.selected has refused already: a selection's context is stored)."""
+    (above a selection base.selected has refused already: a selection's context is stored). An axis of no extent
+    only on FFD 2x2x2, one axis, above no selection (FixtureFFDFlat)."""
     box = modifier.context.box
     if box is None:
         if m != 2:
@@ -86,8 +87,13 @@ def _box(modifier, m, positions, mask):
     lo, hi = box
     if not all(math.isfinite(v) for v in lo + hi):
         raise Refused("its context box is not finite")
-    if not all(b >= a for a, b in zip(lo, hi)) or (m != 2 and not all(b > a for a, b in zip(lo, hi))):
+    flat = sum(b == a for a, b in zip(lo, hi))
+    if not all(b >= a for a, b in zip(lo, hi)) or (m != 2 and flat):
         raise Refused("its context box has an axis of no extent")
+    if flat > 1:
+        raise Refused("its context box has %d axes of no extent (not measured)" % flat)
+    if flat and mask is not None:
+        raise Refused("its context box has an axis of no extent above a sub-object selection (not measured)")
     return lo, hi
 
 
@@ -129,6 +135,8 @@ def deform(positions, points, context_tm, box, lattice_tm, mask=None, everything
     no extent or a result that is not finite. box is (min, max), max >= min on every axis (_box)."""
     import numpy
     m = round(len(points) ** (1.0 / 3.0))
+    if m not in (2, 3, 4) or m ** 3 != len(points):
+        raise ValueError("%d control points: not 8, 27 or 64" % len(points))
     c = numpy.asarray(context_tm, dtype=numpy.float64)
     g = numpy.asarray(lattice_tm, dtype=numpy.float64)
     to_lattice = c @ _inverse(numpy, g, "lattice")

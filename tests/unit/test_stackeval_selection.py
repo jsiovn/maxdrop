@@ -263,6 +263,13 @@ class FFDOnASelection(unittest.TestCase):
                     ffd.evaluate(scene, m, carrier(data, sel))
             with self.assertRaisesRegex(stackeval.Refused, "is not the selection's"):  # the object's box
                 ffd.evaluate(scene, ffd_modifier(), carrier(data, stackeval.Selected(VERTEX, mask(3, 1, 2))))
+            # FFD 3x3x3 the same: its corner (2, 2, 2) moved as FFD 2x2x2's (1, 1, 1), so a vertex at s = 1 follows
+            rest3 = [tuple(c / 2 for c in (i, j, k)) for i in range(3) for j in range(3) for k in range(3)]
+            rest3[26] = (2.0, 1.0, 1.0)
+            out, _notes = ffd.evaluate(FakeScene({19: ffd_points(rest3)}), ffd_modifier(tm=ctx.tm, box=ctx.box,
+                                                                                         cls=classids.FFD_3X3X3),
+                                       carrier(data, stackeval.Selected(VERTEX, mask(3, 1, 2))))
+            self.assertEqual(out.data.positions[:, 0].tolist(), [0.5, 1.0, 0.0])
 
 
 @unittest.skipIf(numpy is None, "numpy missing")

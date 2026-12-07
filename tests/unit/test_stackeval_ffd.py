@@ -272,13 +272,21 @@ class Evaluate(unittest.TestCase):
         self.assertEqual(out.data.positions[:5].tolist(), inside.data.positions[:5].tolist())
 
     def test_all_vertices_above_a_selection(self):
-        picked = numpy.asarray([True, True, False, False, False])
+        picked = numpy.asarray([True, False, True, False, True])  # (0, 0, 0), (1, 1, 0), (0.5, 0.5, 1)
         self.carrier = self.carrier._replace(selection=stackeval.Selected(stackeval.VERTEX, picked))
-        fitted = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (-0.5, 0.0, 0.0, 1.0))
-        box = ((-0.5, 0.0, 0.0), (0.5, 0.0, 0.0))  # the selected vertices' around their centre: flat in y and z
+        fitted = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (-0.5, -0.5, -0.5, 1.0))
+        box = ((-0.5, -0.5, -0.5), (0.5, 0.5, 0.5))  # the selected vertices' around their centre
         self.run_ffd(ffd_modifier(deform=0, tm=fitted, box=box))
         self.refused(r"^deform all vertices above a sub-object selection is not evaluated \(not measured\)$",
                      ffd_modifier(deform=1, tm=fitted, box=box))
+
+    def test_a_flat_box_above_a_selection(self):
+        # the selected vertices coplanar (CUBE's bottom): their fitted box is flat in z; not shown by a fixture
+        picked = numpy.asarray([True, True, True, True, False])
+        self.carrier = self.carrier._replace(selection=stackeval.Selected(stackeval.VERTEX, picked))
+        fitted = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (-0.5, -0.5, 0.0, 1.0))
+        self.refused(r"^its context box has an axis of no extent above a sub-object selection \(not measured\)$",
+                     ffd_modifier(tm=fitted, box=((-0.5, -0.5, 0.0), (0.5, 0.5, 0.0))))
 
     def test_a_point_controller(self):
         for slot in (3, 10):
@@ -315,6 +323,8 @@ class Evaluate(unittest.TestCase):
         self.scene = FakeScene({19: ffd_points()})
         self.carrier = stackeval.of_base(mesh(CUBE, FACES), stackeval.EDITABLE_POLY)  # (0.5, 0.5, 1) off the plane
         self.refused(r"^a vertex off its context box's axis of no extent \(not measured\)$", ffd_modifier(box=flat))
+        self.refused(r"^its context box has 2 axes of no extent \(not measured\)$",
+                     ffd_modifier(box=((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))))
         self.scene = FakeScene({19: ffd_points(REST_3)})
         self.refused("^its context box has an axis of no extent$", ffd_modifier(box=flat, cls=classids.FFD_3X3X3))
 
@@ -335,8 +345,8 @@ class Evaluate(unittest.TestCase):
         self.refused("^no stored context box$", ffd_modifier(box=None))
 
     def test_bernstein_weights(self):
-        # FFD 3x3x3: the centre point (1, 1, 1), index 13, pulls by 2 s (1 - s) per axis
-        p = numpy.asarray(CUBE, dtype=numpy.float32)
+        # FFD 3x3x3: the centre point (1, 1, 1), index 13, pulls by 2 s (1 - s) per axis (the last vertex inside)
+        p = numpy.asarray(CUBE + [(0.25, 0.5, 0.75)], dtype=numpy.float32)
         got = ffd.deform(p, REST_3, IDENTITY, UNIT_BOX, IDENTITY)
         self.assertLessEqual(float(numpy.abs(got - p).max()), 1e-6)
         points = list(REST_3)
@@ -346,7 +356,10 @@ class Evaluate(unittest.TestCase):
         want = s.copy()
         want[:, 2] += (2 * s * (1 - s)).prod(axis=1)
         self.assertLessEqual(float(numpy.abs(got - want).max()), 1e-6)
+        self.assertAlmostEqual(float(got[5, 2] - p[5, 2]), (2 * 0.25 * 0.75) * 0.5 * (2 * 0.75 * 0.25), places=6)
         self.assertEqual(stackeval.entry(ffd_modifier(cls=classids.FFD_4X4X4)).evaluate, ffd.evaluate)
+        with self.assertRaisesRegex(ValueError, "^9 control points"):
+            ffd.deform(p, REST + REST[:1], IDENTITY, UNIT_BOX, IDENTITY)
 
     def test_the_control_points(self):
         self.refused(r"^its control points cannot be read: no control points \(0x0200\)$",
