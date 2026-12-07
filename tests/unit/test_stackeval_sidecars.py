@@ -58,9 +58,8 @@ class Sidecars(unittest.TestCase):
                     shared.add(node.mesh)
         # one shared modifier, two contexts: a mesh of each node's own
         self.assertEqual(len(shared), 8)
-        # stack_bases' three Smooths, five Edit Meshes and two Edit Polys, stack_epoly's 17 (every Edit Poly:
-        # maxdrop-8gz.6.5), stack_select's 20, stack_contexts' four Edit Meshes and four Edit Polys (two under a UVW
-        # Map)
+        # stack_bases' three Smooths, five Edit Meshes and two Edit Polys, stack_epoly's 17 Edit Polys, stack_select's
+        # 20, stack_contexts' four Edit Meshes and four Edit Polys (two under a UVW Map)
         self.assertEqual(len(compared), 10 + 17 + 20 + 8)
 
     def test_smooth_over_a_face_selection_gives_3ds_max_hard_edges(self):
