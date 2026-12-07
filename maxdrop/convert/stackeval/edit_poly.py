@@ -208,7 +208,7 @@ def _transform(numpy, op, data, remap):
     return _mesh(data, positions=data.positions + offsets)
 
 
-def _set_material(numpy, op, data, faces):
+def _set_material(op, data, faces):
     mid = _parameters(op)[58]
     if not 0 <= mid <= 0xFFFF:
         raise Refused("%s: parameter 58 is not a material ID (%d)" % (name(op.op), mid))
@@ -290,10 +290,10 @@ def _replay(numpy, ops, carrier, dead):
             if op.op not in EMPTY_KEEPS:
                 raise Refused("%s on an empty selection (not measured)" % name(op.op))
             if op.op == SET_MATERIAL:
-                _set_material(numpy, op, data, faces)  # its parameters checked; nothing changes
+                _set_material(op, data, faces)  # its parameters checked; nothing changes
             continue
         if op.op == SET_MATERIAL:
-            data = _set_material(numpy, op, data, faces)
+            data = _set_material(op, data, faces)
         elif op.op == SET_SMOOTH:
             data = _set_smooth(numpy, op, data, faces, carrier.groups_native)
         elif op.op == FLIP:
