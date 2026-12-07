@@ -19,13 +19,14 @@ the same faces, the vertices stay). Skipped without effect: 0x0300 to 0x0328 and
 Refused (not applied, the reason the report gives): any other record (clones 0x0130, made faces 0x0208 and their map
 records 0x0334, 0x0338 are not proven: maxdrop-8gz.6.4), an attribute change other than 0x10, data that cannot be read;
 then, for an edit that changes something: a mesh below that is neither 3ds Max's own triangles nor polygons whose
-diagonals are stored (a primitive: its order is not 3ds Max's; an extrusion: its caps' triangles are not known; an
-Editable Poly with dead vertices or faces: not measured), a polygon of more than 4 corners or a quad of another diagonal
-(not shown), a context matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and
-moved context, stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"), stored
-counts other than the incoming mesh's, an index past its count, a vertex or face changed twice by one kind of change
-(not shown), a material ID past 0xFFFF, a smoothing change over groups that are not 3ds Max's (a Smooth below). No bpy;
-numpy is imported when a mesh is evaluated.
+diagonals are stored (a primitive: its order is not 3ds Max's; an Editable Poly with dead vertices or faces: not
+measured), an extrusion other than one closed spline in one segment with both caps flat, or a move or a change of a cap
+face on it (3ds Max's triangles of its caps are not known; its side quads are cut as stack_bases shows, _extrusion), a
+polygon of more than 4 corners or a quad of another diagonal (not shown), a context matrix with a scale, a shear or a
+mirror (the offsets are in object space also under a turned and moved context, stack_contexts; no fixture shows the
+others: docs/FORMAT.md "Under another context matrix"), stored counts other than the incoming mesh's, an index past its
+count, a vertex or face changed twice by one kind of change (not shown), a material ID past 0xFFFF, a smoothing change
+over groups that are not 3ds Max's (a Smooth below). No bpy; numpy is imported when a mesh is evaluated.
 """
 from ...reader import edits, geometry
 from .base import (
@@ -91,8 +92,6 @@ def _not_triangles(carrier):
     """The reason an edit is not replayed on carrier, whose triangles are not 3ds Max's."""
     if carrier.kind == PRIMITIVE:
         return "the mesh below is a primitive: 3ds Max's order of its vertices and faces is not known"
-    if carrier.kind == EXTRUSION:
-        return "the mesh below is an extrusion: 3ds Max's triangles of its caps are not known"
     if carrier.kind == EDITABLE_POLY and carrier.order is None:
         return "the mesh below is an Editable Poly with dead vertices or faces (not measured)"
     if carrier.order == POLYGONS:
@@ -132,6 +131,34 @@ def _triangles(numpy, data, diagonals):
                              data.material_ids[face], maps)
 
 
+def _extrusion(numpy, data):
+    """(MeshData data, an extrusion of one closed polyline in one segment with both caps, its side quads cut into 3ds
+    Max's triangles and its caps kept whole, its count of side triangles); Refused for another extrusion. The shape
+    stack_bases proves (docs/FORMAT.md "On other bases"): side quad i is (i, i + 1, k + i + 1, k + i) of the k
+    outline points, cut into (a, b, c), (a, c, d), the bottom cap (k - 1 .. 0) and the top cap (k .. 2k - 1) last."""
+    nv = len(data.positions)
+    k = nv // 2
+    totals = numpy.asarray(data.loop_totals, dtype=numpy.int64)
+    i = numpy.arange(k, dtype=numpy.int64)
+    sides = numpy.stack((i, (i + 1) % k, k + (i + 1) % k, k + i), axis=1).reshape(-1)
+    shaped = numpy.concatenate((sides, i[::-1], k + i))
+    if (k < 3 or nv != 2 * k or totals.tolist() != [4] * k + [k, k]
+            or not numpy.array_equal(numpy.asarray(data.loop_vertices, dtype=numpy.int64), shaped)):
+        raise Refused("the mesh below is an extrusion other than one closed spline in one segment with both caps: 3ds "
+                      "Max's triangles of it are not known")
+    z = numpy.asarray(data.positions, dtype=numpy.float64)[:, 2]
+    if max(float(numpy.ptp(z[:k])), float(numpy.ptp(z[k:]))) > 1e-5 * max(1.0, float(numpy.abs(z).max())):
+        raise Refused("a cap of the extrusion below is not flat: 3ds Max's triangles of it are not known")
+    starts = numpy.asarray(data.loop_starts, dtype=numpy.int64)
+    face = numpy.concatenate((numpy.repeat(i, 2), [k, k + 1]))
+    cut = (4 * i[:, None, None] + numpy.array([[0, 1, 2], [0, 2, 3]])).reshape(-1)
+    pick = numpy.concatenate((cut, numpy.arange(starts[k], starts[k] + 2 * k)))
+    tri_starts = numpy.concatenate((numpy.arange(0, 6 * k, 3), [6 * k, 7 * k])).astype(numpy.int32)
+    maps = {ch: m._replace(indices=m.indices[pick]) for ch, m in data.maps.items()}
+    return geometry.MeshData(data.positions, data.loop_vertices[pick], tri_starts, data.smoothing_groups[face],
+                             data.material_ids[face], maps), 2 * k
+
+
 def evaluate(_scene, modifier, carrier):
     """(the Carrier with the edit replayed, no notes); Refused when it is not applied."""
     changes, em = read(modifier)
@@ -139,19 +166,31 @@ def evaluate(_scene, modifier, carrier):
         return carrier._replace(order=carrier.order if carrier.order == TRIANGLES else None, diagonals=None,
                                 remap=None, kind=TRIANGULATED if carrier.kind == EDITABLE_POLY else carrier.kind), ()
     import numpy
-    data = carrier.data
+    data, sides = carrier.data, None
     if carrier.order == POLYGONS and carrier.diagonals is not None:
         data = _triangles(numpy, data, carrier.diagonals)
+    elif carrier.kind == EXTRUSION:
+        data, sides = _extrusion(numpy, data)
     elif carrier.order != TRIANGLES:
         raise Refused(_not_triangles(carrier))
     if not is_rigid(modifier.context.tm):
         raise Refused(NOT_RIGID)
     nv, nf = len(data.positions), len(data.loop_starts)
-    if (em.vertex_count, em.face_count) != (nv, nf):
+    max_faces = nf if sides is None else sides + 2 * (nv // 2 - 2)  # 3ds Max's: each cap of k points, k - 2 triangles
+    if (em.vertex_count, em.face_count) != (nv, max_faces):
         raise Refused("its edit was made on %d vertices and %d faces, the mesh below has %d and %d" %
-                      (em.vertex_count, em.face_count, nv, nf))
+                      (em.vertex_count, em.face_count, nv, max_faces))
     positions, groups, materials = data.positions, data.smoothing_groups, data.material_ids
     items = {rid: [it for r in rs for it in r.items] for rid, rs in changes.items() if rid != _DELETED}
+    deleted = [i for r in changes.get(_DELETED, ()) for i in r.bits.indices]
+    if sides is not None:
+        if items.get(_MOVES):
+            raise Refused("its moves on the extrusion below are not evaluated: 3ds Max's triangles of its caps are "
+                          "not known")
+        if max([it[0] for rid in (_ATTRIBUTES, _SMOOTHING) for it in items.get(rid, ())] + deleted,
+               default=-1) >= sides:
+            raise Refused("it changes a cap face of the extrusion below: 3ds Max's triangles of its caps are not "
+                          "known")
     if items.get(_MOVES):
         idx = _indices(numpy, items[_MOVES], nv, "vertex")
         positions = positions.copy()
@@ -172,12 +211,13 @@ def evaluate(_scene, modifier, carrier):
         groups = groups.copy()
         groups[idx] = (groups[idx] & ~mask) | (new & mask)
     out = geometry.MeshData(positions, data.loop_vertices, data.loop_starts, groups, materials, data.maps)
-    deleted = [i for r in changes.get(_DELETED, ()) for i in r.bits.indices]
     if deleted:
         for r in changes[_DELETED]:
-            if r.bits.count != nf:
-                raise Refused("its deleted faces count %d faces, the mesh below has %d" % (r.bits.count, nf))
+            if r.bits.count != max_faces:
+                raise Refused("its deleted faces count %d faces, the mesh below has %d" % (r.bits.count, max_faces))
         out = _without(numpy, out, numpy.unique(numpy.asarray(deleted, dtype=numpy.int64)))
+    if sides is not None:  # the caps whole: 3ds Max's triangles of them, flat
+        return carrier._replace(data=out, order=None, kind=TRIANGULATED, diagonals=None, remap=None), ()
     return carrier._replace(data=out, order=TRIANGLES, kind=EDITABLE_MESH, diagonals=None, remap=None), ()
 
 

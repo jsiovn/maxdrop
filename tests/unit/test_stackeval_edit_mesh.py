@@ -43,6 +43,16 @@ def poly_carrier(data, diagonals):
     return stackeval.of_base(data, stackeval.EDITABLE_POLY)
 
 
+def extrusion(top=10.0):
+    """The Carrier of stack_bases' extrusion: a Rectangle of one segment, both caps (top: the top cap's height at its
+    first point)."""
+    ring = [(15, 10), (-15, 10), (-15, -10), (15, -10)]
+    positions = [(x, y, 0) for x, y in ring] + [(x, y, 10) for x, y in ring]
+    positions[4] = (15, 10, top)
+    faces = [[i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i] for i in range(4)] + [[3, 2, 1, 0], [4, 5, 6, 7]]
+    return stackeval.Carrier(mesh(positions, faces), None, True, stackeval.EXTRUSION)
+
+
 def run(*records, carrier=None, counts=(4, 2), **kw):
     return edit_mesh.evaluate(None, edit_mesh_modifier(edit_mesh_data(*records, counts=counts), **kw),
                               carrier or triangles())
@@ -188,6 +198,18 @@ class Applied(unittest.TestCase):
         out, _ = run(counts=(0, 0))
         self.assertEqual((out.order, out.kind), (stackeval.TRIANGLES, stackeval.EDITABLE_MESH))
 
+    def test_an_extrusion_s_side_faces(self):
+        """stack_bases: an extrusion's side quad (a, b, c, d) is 3ds Max's (a, b, c), (a, c, d), the caps after them
+        (their triangles not known: kept whole, flat)."""
+        out, _ = run(deleted(12, 4), counted(0x0220, ATTRIBUTE, (2, 0x10, 6 << 5)), counts=(8, 12),
+                     carrier=extrusion())
+        d = out.data
+        self.assertEqual((out.order, out.kind), (None, stackeval.TRIANGULATED))
+        self.assertEqual(d.loop_vertices.tolist(), [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 7, 6, 3, 0, 4, 3, 4, 7,
+                                                    3, 2, 1, 0, 4, 5, 6, 7])
+        self.assertEqual(d.loop_totals.tolist(), [3] * 7 + [4, 4])
+        self.assertEqual(d.material_ids.tolist(), [0, 0, 6, 0, 0, 0, 0, 0, 0])
+
     def test_selections_are_skipped(self):
         sel = node(0x0400, leaf(0x2700, u32(4) + b"\x01"))
         out, _ = run(sel, counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)))
@@ -240,7 +262,8 @@ class Refused(unittest.TestCase):
         move = counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0))
         for kind, text in ((stackeval.PRIMITIVE, "a primitive: 3ds Max's order of its vertices and faces is not "
                                                  "known"),
-                           (stackeval.EXTRUSION, "an extrusion: 3ds Max's triangles of its caps are not known"),
+                           (stackeval.EXTRUSION, "an extrusion other than one closed spline in one segment with "
+                                                 "both caps: 3ds Max's triangles of it are not known"),
                            (stackeval.TRIANGULATED, "not 3ds Max's own triangles"), (None, "not 3ds Max's own "
                                                                                           "triangles")):
             self.refused("^the mesh below is %s$" % text, move, carrier=stackeval.of_base(triangles().data, kind))
@@ -264,6 +287,17 @@ class Refused(unittest.TestCase):
             positions = QUAD + [(2, 0, 0)]
             self.refused(text, move, counts=(5, len(faces[0]) - 2),
                          carrier=poly_carrier(mesh(positions, faces), diagonals))
+
+    def test_on_an_extrusion_a_move_a_cap_face_or_a_cap_not_flat(self):
+        self.refused("^its moves on the extrusion below are not evaluated: 3ds Max's triangles of its caps are not "
+                     "known$", counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0)), counts=(8, 12), carrier=extrusion())
+        for record in (deleted(12, 8), counted(0x0220, ATTRIBUTE, (11, 0x10, 32)),
+                       counted(0x0230, SMOOTHING, (9, 1, 1))):
+            self.refused("^it changes a cap face of the extrusion below", record, counts=(8, 12), carrier=extrusion())
+        self.refused("^a cap of the extrusion below is not flat", deleted(12, 0), counts=(8, 12),
+                     carrier=extrusion(top=11.0))
+        self.refused("made on 8 vertices and 10 faces, the mesh below has 8 and 12", deleted(10, 0), counts=(8, 10),
+                     carrier=extrusion())
 
     def test_smoothing_over_groups_that_are_not_3ds_max_s(self):
         smoothed, _ = stackeval.entry(smooth_modifier()).evaluate(None, smooth_modifier(auto=0, bits=1), triangles())

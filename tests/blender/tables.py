@@ -327,8 +327,10 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        "FixtureShellUnderSymExtrude": 8,
                        "FixtureExtDownStart": 16, "FixtureExtDownEndReal": 12,
                        "FixtureESplExtrude": 12,  # stack_edits: a Rectangle under an Edit Spline
-                       # stack_bases: the Rectangle of one segment under an Edit Mesh refused (its caps' triangles)
-                       "FixtureBaseEMeshExtrudeVerts": 12, "FixtureBaseEMeshExtrudeDelete": 12,
+                       # stack_bases: the Rectangle of one segment under an Edit Mesh: its moves refused (its caps'
+                       # triangles), a side face deleted (a corner column and a rim edge open, as in 3ds Max) or
+                       # given an ID
+                       "FixtureBaseEMeshExtrudeVerts": 12, "FixtureBaseEMeshExtrudeDelete": 10,
                        "FixtureBaseEMeshExtrudeMatID": 12}
 EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "FixtureExtIsland": 2,
                  "FixtureExtOpen": None, "FixtureExtMirror": 2, "FixtureExtAdaptive": 2, "FixtureExtShapeIDs": 0,
@@ -338,12 +340,12 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  "FixtureHoleExt": 0, "FixtureShellUnderSymExtrude": None,
                  "FixtureExtDownStart": None, "FixtureExtDownEndReal": None,  # one cap each
                  "FixtureESplExtrude": 2,
-                 "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": 2,
-                 "FixtureBaseEMeshExtrudeMatID": 2}  # stack_bases: the extrusion below the Edit Mesh
-# stack_bases: extrusions under an Edit Mesh refused (3ds Max's triangles of the caps are not known), the oracle's
-# values after it: the checks it changes (the moved vertices the box, the deleted face the counts; a material ID
-# neither)
-EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}, "FixtureBaseEMeshExtrudeDelete": {"counts"}}
+                 # stack_bases: the extrusion below the Edit Mesh, its side quads cut in two; a side face deleted
+                 "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": None,
+                 "FixtureBaseEMeshExtrudeMatID": 2}
+# stack_bases: the extrusion under an Edit Mesh whose moves are refused (3ds Max's triangles of the caps are not
+# known), the oracle's values after it: the checks it changes (the moved vertices the box)
+EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}}
 # Edit Splines refused: the base shape is built (none since stack_contexts' are applied under their turned contexts)
 EDIT_SPLINE_REFUSED = set()
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle's base counts count them, the mesh

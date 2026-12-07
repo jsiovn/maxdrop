@@ -661,9 +661,13 @@ corners, missing diagonals or dead elements: refused); an Edit Poly on an Editab
 the mesh is no kind a Smooth or an Edit Mesh evaluates: 3ds Max's polygons there are the triangles joined across
 hidden edges), on an Editable Poly with dead vertices it drops their offsets (dead faces without a dead vertex:
 refused). An Edit Poly above an Edit Mesh meets triangles as on an Editable Mesh (3ds Max's object there is a triangle
-mesh too): no fixture holds that pair. On a Box, and on every other primitive, both stay refused (3ds Max's order is not MaxDrop's), and so does
-an Edit Mesh above an extrusion: its moved vertices take the caps out of their plane, so 3ds Max's result depends on
-the caps' triangles, which one Rectangle does not show. An Edit Mesh that changes nothing passes the polygons on; 3ds
+mesh too): no fixture holds that pair. On a Box, and on every other primitive, both stay refused (3ds Max's order is
+not MaxDrop's). An Edit Mesh above the extrusion of one closed spline in one segment with both caps (the shape of the
+proof, any count of points) cuts each side quad `(a, b, c, d)` into `(a, b, c)`, `(a, c, d)` and keeps the caps whole,
+counted as 3ds Max's `k - 2` triangles each: a deleted side face or one given an ID is exact. Its moves stay refused
+(they take the caps out of their plane, so 3ds Max's result depends on the caps' triangles, which one Rectangle does
+not show), and so does a change to a cap face, a cap that is not flat or any other extrusion (several segments,
+splines or holes). An Edit Mesh that changes nothing passes the polygons on; 3ds
 Max then holds triangles of them, which a Smooth above evaluates as a primitive's (flat polygons only).
 
 The Cylinder under the Smooth (above) has MaxDrop's vertices in 3ds Max's order, its triangles in another (3ds Max
@@ -4182,9 +4186,10 @@ Not shown by any fixture yet, so not stated above:
   operation other than 41 and 70, a transform after a topology operation other than 11, a hidden polygon deleted
   or flipped, an Edit Poly under a context matrix other than stack_contexts' turned and moved ones. On other bases
   ([On other bases](#on-other-bases)): 3ds Max's vertex and triangle order of a Box other than 2 x 2 x 2 segments
-  and of the other primitives, the triangles of an extrusion's caps (shown for one Rectangle), an Edit Mesh on an
-  Editable Poly with dead elements, a base with a dead face but no dead vertex, a quad cut along `(2, 0)` or `(3, 1)`
-  and a polygon of more than 4 corners below an Edit Mesh.
+  and of the other primitives, the triangles of an extrusion's caps (shown for one Rectangle) and the side faces of
+  another extrusion than one closed spline in one segment, an Edit Mesh on an Editable Poly with dead elements, a
+  base with a dead face but no dead vertex, a quad cut along `(2, 0)` or `(3, 1)` and a polygon of more than 4
+  corners below an Edit Mesh.
 - Of a sub-object selection ([A sub-object selection below](#a-sub-object-selection-below)): the pairs stack_select
   does not show (an FFD over a face selection, a Smooth or a UVW Map over a vertex selection, the edge, border and
   element levels, the other modifier classes); soft selection (its weights and where they are kept); an Edit Mesh

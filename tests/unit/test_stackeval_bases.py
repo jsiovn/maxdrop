@@ -32,8 +32,8 @@ BASES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOLERANCE = 1e-4  # file units: the sidecar's single-precision positions
 _PRIMITIVE_EM = "modifiers: Edit Mesh not applied: the mesh below is a primitive: 3ds Max's order of its vertices " \
                 "and faces is not known"
-_EXTRUSION_EM = "modifiers: Edit Mesh not applied: the mesh below is an extrusion: 3ds Max's triangles of its caps " \
-                "are not known"
+_EXTRUSION_EM = "modifiers: Edit Mesh not applied: its moves on the extrusion below are not evaluated: 3ds Max's " \
+                "triangles of its caps are not known"
 # the class applied, or the line of the refusal
 EXPECTED = {
     # P1, settled: 3ds Max's regions on a triangle mesh are its triangles'; prevent indirect smoothing there is open
@@ -49,9 +49,10 @@ EXPECTED = {
     "FixtureBaseEMeshBoxVerts": _PRIMITIVE_EM,
     "FixtureBaseEMeshBoxDelete": _PRIMITIVE_EM,
     "FixtureBaseEMeshBoxMatID": _PRIMITIVE_EM,
+    # an extrusion: its side quads cut so, its caps whole (a move takes them out of their plane)
     "FixtureBaseEMeshExtrudeVerts": _EXTRUSION_EM,
-    "FixtureBaseEMeshExtrudeDelete": _EXTRUSION_EM,
-    "FixtureBaseEMeshExtrudeMatID": _EXTRUSION_EM,
+    "FixtureBaseEMeshExtrudeDelete": "Edit Mesh",
+    "FixtureBaseEMeshExtrudeMatID": "Edit Mesh",
     "FixtureBaseEPolyMesh": "Edit Poly",
     "FixtureBaseEPolyBox": "modifiers: Edit Poly not applied: the mesh below is a primitive: 3ds Max's order of its "
                            "vertices is not known",
@@ -90,7 +91,7 @@ class StackBases(unittest.TestCase):
                     self.assertIn(cls, node.modifiers)
                     self.assertIn(want, issues[node.index])
                     continue
-                self.assertEqual((node.applied, node.modifiers), ((want,), ()))
+                self.assertEqual((node.applied[-1:], node.modifiers), ((want,), ()))
                 self.assertEqual([x for x in issues[node.index] if x.startswith("modifiers:")], [])
                 self.assertEqual_3ds_max(self.desc.meshes[node.mesh], self.side[name]["eval"], name)
 

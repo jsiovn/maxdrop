@@ -60,10 +60,10 @@ class Sidecars(unittest.TestCase):
                     shared.add(node.mesh)
         # one shared modifier, two contexts: a mesh of each node's own
         self.assertEqual(len(shared), 8)
-        # stack_bases' three Smooths, three Edit Meshes and two Edit Polys, stack_epoly's two moves, a rotation, a
+        # stack_bases' three Smooths, five Edit Meshes and two Edit Polys, stack_epoly's two moves, a rotation, a
         # scale and two hides, stack_select's 20, stack_contexts' four Edit Meshes and four Edit Polys (two under a
         # UVW Map)
-        self.assertEqual(len(compared), 8 + 6 + 20 + 8)
+        self.assertEqual(len(compared), 10 + 6 + 20 + 8)
 
     def test_edited_knots_equal_3ds_max(self):
         """stack_contexts' Edit Splines: each node's knots, in and out vectors (object space) as 3ds Max evaluates

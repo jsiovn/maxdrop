@@ -22,9 +22,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Modifiers: an Edit Mesh on an Editable Mesh, or on an Editable Poly cut into 3ds Max's triangles along the
   diagonals it stores, is applied as 3ds Max replays it: moved vertices, material IDs and smoothing groups set per
   face, deleted faces (map channels follow), also when one Edit Mesh is shared by several objects; a UVW Map above it
-  is applied. Cloned vertices, made faces, other kinds of edit, an Edit Mesh on a primitive, an extrusion, an
-  Editable Poly with deleted vertices or faces or one cut otherwise, or under a modifier context with a scale, a shear
-  or a mirror, and an edit made on other counts than the mesh below are not applied (a line in the report).
+  is applied. On the extrusion of one closed spline in one segment its changes to side faces are applied too.
+  Cloned vertices, made faces, other kinds of edit, an Edit Mesh on a primitive, moving an extrusion's vertices or
+  changing its caps, on an Editable Poly with deleted vertices or faces or one cut otherwise, or under a modifier
+  context with a scale, a shear or a mirror, and an edit made on other counts than the mesh below are not applied (a
+  line in the report).
 - Modifiers: an Edit Spline on a shape is applied as 3ds Max replays it: its moved knots and vectors follow a change
   below it (a Rectangle widened after the edit), and after a topology edit the shape it stores is drawn; an Extrude
   right above it is made from the edited shape (it stayed a curve before); one Edit Spline shared by several shapes
