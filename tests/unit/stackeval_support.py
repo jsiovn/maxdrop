@@ -317,11 +317,12 @@ def deform_ffd_nodes():
 
 
 REST = tuple(((i >> 2) & 1, (i >> 1) & 1, i & 1) for i in range(8))  # the FFD 2x2x2 points at rest
+REST_3 = tuple((i / 2, j / 2, k / 2) for i in range(3) for j in range(3) for k in range(3))  # FFD 3x3x3's, z fastest
 UNIT_BOX = ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
 
 
 def ffd_points(points=REST):
-    """An FFD 2x2x2's own chunk (a container holding 0x0200) of the points (8 3-tuples)."""
+    """An FFD's own chunk (a container holding 0x0200) of the points (3-tuples: 8 by default)."""
     return chunks.index(node(0x2500, leaf(0x0200, b"".join(struct.pack("<3f", *p) for p in points))))[0]
 
 
@@ -335,12 +336,13 @@ class FakeScene:
         return self.held[i]
 
 
-def ffd_modifier(deform=0, refs=None, tm=IDENTITY, box=UNIT_BOX, blocks=None, context=True, index=19):
-    """A reader Modifier of class FFD 2x2x2: block (slot 1) id 2 = deform (FakeBlock values when blocks is None),
-    references refs (default: the lattice in slot 0, the block, the Master Point Controller), the context tm and
-    box (context False: none)."""
+def ffd_modifier(deform=0, refs=None, tm=IDENTITY, box=UNIT_BOX, blocks=None, context=True, index=19,
+                 cls=classids.FFD_2X2X2):
+    """A reader Modifier of class cls (FFD 2x2x2 by default): block (slot 1) id 2 = deform (FakeBlock values when
+    blocks is None), references refs (default: the lattice in slot 0, the block, the Master Point Controller), the
+    context tm and box (context False: none)."""
     blocks = {1: FakeBlock({} if deform is None else {2: deform})} if blocks is None else blocks
     refs = {0: 3, 1: 4, 2: 5} if refs is None else refs
     ctx = reader_modifiers.Context(tm, box) if context else None
-    return reader_modifiers.Modifier(index, classids.FFD_2X2X2, classids.SC_OSMODIFIER, "FFD 2x2x2", True, True, True,
-                                     ctx, blocks, {}, refs, refs.get(0), 100, False, 1)
+    return reader_modifiers.Modifier(index, cls, classids.SC_OSMODIFIER, classids.CLASSES[classids.SC_OSMODIFIER, cls],
+                                     True, True, True, ctx, blocks, {}, refs, refs.get(0), 100, False, 1)

@@ -22,6 +22,7 @@ STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 STACK_SELECT = os.path.join(ROOT, "tests", "fixtures", "stack_select.max")
 STACK_EMESH = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.max")
+STACK_FFD = os.path.join(ROOT, "tests", "fixtures", "stack_ffd.max")
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
 if _PKG not in sys.modules:
@@ -232,6 +233,38 @@ class TestStackDeform(unittest.TestCase):
         self.assertEqual(ffd["FixtureFFDSharedA"], ffd["FixtureFFDSharedB"])  # one modifier
         moved = [i for i, p in enumerate(ffd["FixtureFFDLatticeUVW"]) if p != rest[i]]
         self.assertEqual(moved, [5])
+
+
+@unittest.skipUnless(os.path.exists(STACK_FFD), "no stack_ffd")
+class TestStackFFD(unittest.TestCase):
+    """FFD 3x3x3's 27 and 4x4x4's 64 points, z fastest (docs/FORMAT.md "The FFD family"); the moves of
+    tools/fixtures/stack_ffd.ms in lattice coordinates (its box 20 on every axis)."""
+
+    def test_ffd_points(self):
+        counts = {classids.FFD_3X3X3: 3, classids.FFD_4X4X4: 4}
+        read = {}
+        with cfb.CompoundFile(STACK_FFD) as cf:
+            s = scene.Scene.from_file(cf)
+            reader = modifiers.Modifiers(s)
+            for n in s.nodes():
+                for m in reader.stack(n).modifiers:
+                    if m.superclass == MOD and m.class_id in counts:
+                        read[n.name] = counts[m.class_id], edits.read_ffd(s.chunk(m.index), counts[m.class_id] ** 3)
+        self.assertEqual(sorted(read), ["FixtureFFD3Lattice", "FixtureFFD3Points", "FixtureFFD3Turbo",
+                                        "FixtureFFD4Lattice", "FixtureFFD4Points"])
+        for name, moves in {"FixtureFFD3Points": {26: (0.1, 0.05, 0.2), 13: (0.0, 0.15, -0.1)},
+                            "FixtureFFD4Points": {63: (0.1, 0.05, 0.2), 25: (0.0, 0.15, -0.1)}}.items():
+            m, points = read[name]
+            self.assertEqual(len(points), m ** 3)
+            for k, p in enumerate(points):
+                i, j, kk = k // (m * m), k // m % m, k % m
+                want = tuple(r / (m - 1) + d for r, d in zip((i, j, kk), moves.get(k, (0.0, 0.0, 0.0))))
+                self.assertTrue(all(math.isclose(g, w, abs_tol=1e-6) for g, w in zip(p, want)), (name, k, p))
+        with cfb.CompoundFile(STACK_FFD) as cf:
+            s = scene.Scene.from_file(cf)
+            n = next(n for n in s.nodes() if n.name == "FixtureFFD3Points")
+            with self.assertRaisesRegex(EditError, "^0x0200 of 324 bytes for 8 points$"):
+                edits.read_ffd(s.chunk(modifiers.Modifiers(s).stack(n).modifiers[0].index))  # bottom first
 
 
 def leaf(cid, payload=b""):
@@ -450,6 +483,10 @@ class TestSynthetic(unittest.TestCase):
     def test_ffd(self):
         rest = [(float(i >> 2 & 1), float(i >> 1 & 1), float(i & 1)) for i in range(8)]
         self.assertEqual(edits.read_ffd(ffd(b"".join(struct.pack("<3f", *p) for p in rest))), tuple(rest))
+        self.assertEqual(len(edits.read_ffd(ffd(bytes(27 * 12)), 27)), 27)
+        self.assertEqual(len(edits.read_ffd(ffd(bytes(64 * 12)), 64)), 64)
+        with self.assertRaisesRegex(EditError, "^0x0200 of 96 bytes for 27 points$"):
+            edits.read_ffd(ffd(bytes(96)), 27)
         for why, data in {"cut short": ffd(bytes(95)), "oversized": ffd(bytes(108)),
                           "nan": ffd(struct.pack("<3f", NAN, 0.0, 0.0) + bytes(84)),
                           "no points": chunk(node(0x0018, leaf(0x2000, u32(1)))),

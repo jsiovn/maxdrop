@@ -46,9 +46,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   applied (a line in the report).
 - Modifiers: an FFD 2x2x2 deforms the vertices inside its lattice as 3ds Max does (its control points, the
   lattice's position, rotation and scale, each object's own box when one FFD is shared); a UVW Map above it is
-  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Deform All
-  Vertices, animated control points and a lattice that cannot be evaluated are not applied (a line in the
-  report).
+  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Animated control
+  points and a lattice that cannot be evaluated are not applied (a line in the report).
+- Modifiers: an FFD 3x3x3 or 4x4x4 deforms as 3ds Max does (its 27 or 64 control points), as an FFD 2x2x2 does; an
+  FFD 2x2x2 also with Deform All Vertices, over a flat object (a plane) and in a file saved before 3ds Max computed
+  its box. Deform All Vertices, a flat object or a box not saved on FFD 3x3x3 and 4x4x4, and FFD(box) and FFD(cyl)
+  are not applied yet (a line in the report).
 - Modifiers: an object left in a sub-object level with a selection (an Editable Poly or Editable Mesh, an Edit Mesh
   or an Edit Poly) passes it up the stack as in 3ds Max: an FFD 2x2x2 above a vertex selection moves the selected
   vertices alone and a Smooth above a face selection smooths the selected faces alone (the others keep their

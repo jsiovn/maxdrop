@@ -2,12 +2,14 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Tests of maxdrop/convert/stackeval/ffd.py, the FFD 2x2x2 modifier: no Blender. The FFD nodes of stack_deform
-against 3ds Max's own evaluated meshes (tests/fixtures/stack_deform.eval.jsonl: probed, the modifier above switched
-off); the deform alone and each guard on synthetic modifiers.
+"""Tests of maxdrop/convert/stackeval/ffd.py, the FFD 2x2x2, 3x3x3 and 4x4x4 modifiers: no Blender. The FFD nodes of
+stack_deform, stack_ffd and stack_ffd_b against 3ds Max's own evaluated meshes (tests/fixtures/<name>.eval.jsonl:
+probed, the modifier above switched off); the deform alone and each guard on synthetic modifiers.
 
     python -I -m unittest discover tests
 """
+import collections
+import json
 import os
 import sys
 import types
@@ -21,8 +23,9 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
     chunks, controllers, conv, DEFORM, DEFORM_SIDECAR, deform_ffd_nodes, FakeBlock, FakeScene, ffd, ffd_modifier,
-    ffd_points, IDENTITY, leaf, mesh, node, numpy, pblock, REST, sidecar, stackeval, u32, UNIT_BOX,
+    ffd_points, IDENTITY, leaf, mesh, node, numpy, pblock, REST, REST_3, ROOT, sidecar, stackeval, u32, UNIT_BOX,
 )
+classids = stackeval.classids
 
 NODES = ("FixtureFFDPointsUVW", "FixtureFFDLatticeUVW", "FixtureFFDPointsTurbo", "FixtureFFDLatticeTurbo",
          "FixtureFFDSharedA", "FixtureFFDSharedB")
@@ -121,6 +124,50 @@ class StackDeform(unittest.TestCase):
         self.assertNotEqual(nodes["FixtureFFDSharedA"].mesh, nodes["FixtureFFDSharedB"].mesh)
 
 
+# stack_ffd and stack_ffd_b (docs/FORMAT.md "The FFD family"): per node the class applied, or None where the class is
+# not evaluated (FFD(box): its corner cells are open; its falloff and FFD(cyl) are not decoded)
+FAMILY = {
+    "stack_ffd": {"FixtureFFD3Points": "FFD 3x3x3", "FixtureFFD3Lattice": "FFD 3x3x3", "FixtureFFD3Turbo": "FFD 3x3x3",
+                  "FixtureFFD4Points": "FFD 4x4x4", "FixtureFFD4Lattice": "FFD 4x4x4",
+                  "FixtureFFDBoxDefault": None, "FixtureFFDBoxCounts": None, "FixtureFFDBoxParams": None,
+                  "FixtureFFDBoxSharedA": None, "FixtureFFDBoxSharedB": None},
+    "stack_ffd_b": {"FixtureFFD2All": "FFD 2x2x2", "FixtureFFDFlat": "FFD 2x2x2", "FixtureFFDNoBox": "FFD 2x2x2",
+                    "FixtureFFDBoxFalloff": None, "FixtureFFDCyl": None},
+}
+LEFT = {"FixtureFFDNoBox": ("UVW Map",)}  # its UVW Map has no gizmo either: its own line, the stored channel stays
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class StackFFD(unittest.TestCase):
+
+    def test_equal_to_3ds_max(self):
+        for name, expected in FAMILY.items():
+            path = os.path.join(ROOT, "tests", "fixtures", name + ".max")
+            with open(path[:-4] + ".eval.jsonl", encoding="ascii") as f:
+                side = {r["name"]: r for r in map(json.loads, f) if r}
+            desc = conv.read(path)
+            issues = collections.defaultdict(list)
+            for i, text in desc.issues:
+                issues[i].append(text)
+            nodes = {n.name: n for n in desc.nodes if n.name in expected}
+            self.assertEqual(sorted(nodes), sorted(expected), name)
+            for node_name, cls in expected.items():
+                node = nodes[node_name]
+                with self.subTest(node_name):
+                    self.assertEqual([x for x in issues[node.index] if x.startswith("modifiers:")], [])
+                    self.assertEqual(len(issues[node.index]), 1 if cls is None or node_name in LEFT else 0)
+                    if cls is None:
+                        self.assertEqual(node.applied, ())
+                        self.assertTrue(node.modifiers[-1].startswith(("FFD(box)", "FFD(cyl)")), node.modifiers)  # top first
+                        continue
+                    self.assertEqual(node.applied[0], cls)
+                    self.assertEqual(node.modifiers, LEFT.get(node_name, ()))
+                    ours = numpy.asarray(desc.meshes[node.mesh].positions, dtype=numpy.float64) / desc.meters
+                    theirs = numpy.asarray(side[node_name]["probed"]["verts"], dtype=numpy.float64)
+                    self.assertEqual(ours.shape, theirs.shape)
+                    self.assertLessEqual(float(numpy.abs(ours - theirs).max()), 1e-4)
+
+
 @unittest.skipIf(numpy is None, "numpy missing")
 class Deform(unittest.TestCase):
 
@@ -207,25 +254,98 @@ class Evaluate(unittest.TestCase):
         self.refused(r"^parameter 2 is animated \(a controller\)$", ffd_modifier(deform=pblock.Animated(7)))
         self.refused("^parameter 2 is not an integer: 0.0$", ffd_modifier(deform=0.0))
         self.refused("^parameter 2 is not an integer: False$", ffd_modifier(deform=False))
-        self.refused("^deform all vertices is not evaluated$", ffd_modifier(deform=1))
         self.refused("^deform mode 2 is not known$", ffd_modifier(deform=2))
+        for cls in (classids.FFD_3X3X3, classids.FFD_4X4X4):  # all vertices: shown on FFD 2x2x2 alone
+            self.refused("^deform all vertices is not evaluated$", ffd_modifier(deform=1, cls=cls))
+
+    def test_all_vertices(self):
+        # every vertex follows the weights, extrapolated: the lattice's corner (1, 1, 1) moved by one along x
+        self.carrier = stackeval.of_base(mesh(CUBE + [(2.0, 2.0, 2.0)], FACES), stackeval.EDITABLE_POLY)
+        points = list(REST)
+        points[7] = (2.0, 1.0, 1.0)
+        self.scene = FakeScene({19: ffd_points(points)})
+        out, _notes = self.run_ffd(ffd_modifier(deform=1))
+        self.assertLessEqual(float(numpy.abs(out.data.positions[5] - (10.0, 2.0, 2.0)).max()), 1e-5)
+        inside, _notes = self.run_ffd(ffd_modifier(deform=0))
+        self.assertEqual(inside.data.positions[5].tolist(), [2.0, 2.0, 2.0])  # 1.0 outside: stays
+        self.assertEqual(out.data.positions[:5].tolist(), inside.data.positions[:5].tolist())
+
+    def test_all_vertices_above_a_selection(self):
+        picked = numpy.asarray([True, True, False, False, False])
+        self.carrier = self.carrier._replace(selection=stackeval.Selected(stackeval.VERTEX, picked))
+        fitted = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (-0.5, 0.0, 0.0, 1.0))
+        box = ((-0.5, 0.0, 0.0), (0.5, 0.0, 0.0))  # the selected vertices' around their centre: flat in y and z
+        self.run_ffd(ffd_modifier(deform=0, tm=fitted, box=box))
+        self.refused(r"^deform all vertices above a sub-object selection is not evaluated \(not measured\)$",
+                     ffd_modifier(deform=1, tm=fitted, box=box))
 
     def test_a_point_controller(self):
         for slot in (3, 10):
             self.refused(r"^a point controller in reference slot %d \(animated points are not decoded\)$" % slot,
                          ffd_modifier(refs={0: 3, 1: 4, 2: 5, slot: 6}))
         self.run_ffd(ffd_modifier(refs={0: 3, 1: 4, 2: 5, 11: 6}))  # past the eight points: not one of them
+        # FFD 3x3x3: 27 points in slots 3 to 29; FFD 4x4x4: 64 in 3 to 66
+        self.scene = FakeScene({19: ffd_points(REST_3)})
+        self.refused(r"^a point controller in reference slot 29 ", ffd_modifier(refs={0: 3, 1: 4, 2: 5, 29: 6},
+                                                                                cls=classids.FFD_3X3X3))
+        self.run_ffd(ffd_modifier(refs={0: 3, 1: 4, 2: 5, 30: 6}, cls=classids.FFD_3X3X3))
+        self.refused(r"^a point controller in reference slot 66 ", ffd_modifier(refs={0: 3, 1: 4, 2: 5, 66: 6},
+                                                                                cls=classids.FFD_4X4X4))
 
     def test_the_context(self):
         self.refused("^no modifier context$", ffd_modifier(context=False))
-        self.refused("^no stored context box$", ffd_modifier(box=None))
-        self.refused("^its context box has an axis of no extent$", ffd_modifier(box=((0.0, 0.0, 1.0),
-                                                                                      (1.0, 1.0, 1.0))))
         self.refused("^its context box has an axis of no extent$", ffd_modifier(box=((0.0, 2.0, 0.0),
                                                                                       (1.0, 1.0, 1.0))))
         self.refused("^its context box is not finite$", ffd_modifier(box=((0.0, 0.0, 0.0),
                                                                            (1.0, float("inf"), 1.0))))
         self.refused("^its context matrix cannot be inverted$", ffd_modifier(tm=FLAT))
+
+    def test_an_axis_of_no_extent(self):
+        # FFD 2x2x2 (FixtureFFDFlat): s is 0 on it, so only the points at index 0 along it weigh
+        flat = ((0.0, 0.0, 0.0), (1.0, 1.0, 0.0))
+        self.carrier = stackeval.of_base(mesh(CUBE[:4], FACES[:1]), stackeval.EDITABLE_POLY)
+        points = list(REST)
+        points[0] = (-1.0, 0.0, 0.0)  # at index 0 along z: moves the vertex at (0, 0)
+        points[7] = (5.0, 5.0, 5.0)  # at index 1 along z: moves nothing
+        self.scene = FakeScene({19: ffd_points(points)})
+        out, _notes = self.run_ffd(ffd_modifier(box=flat))
+        self.assertLessEqual(float(numpy.abs(out.data.positions - [(-1.0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]).max()),
+                             1e-6)
+        self.scene = FakeScene({19: ffd_points()})
+        self.carrier = stackeval.of_base(mesh(CUBE, FACES), stackeval.EDITABLE_POLY)  # (0.5, 0.5, 1) off the plane
+        self.refused(r"^a vertex off its context box's axis of no extent \(not measured\)$", ffd_modifier(box=flat))
+        self.scene = FakeScene({19: ffd_points(REST_3)})
+        self.refused("^its context box has an axis of no extent$", ffd_modifier(box=flat, cls=classids.FFD_3X3X3))
+
+    def test_a_box_not_stored(self):
+        # FFD 2x2x2 (FixtureFFDNoBox): the box of the mesh below, under the identity context
+        points = list(REST)
+        points[7] = (2.0, 1.0, 1.0)
+        self.scene = FakeScene({19: ffd_points(points)})
+        out, _notes = self.run_ffd(ffd_modifier(box=None))
+        want, _notes = self.run_ffd(ffd_modifier(box=UNIT_BOX))  # CUBE's own box
+        self.assertEqual(out.data.positions.tolist(), want.data.positions.tolist())
+        self.refused(r"^no stored context box under a context matrix that is not the identity \(not measured\)$",
+                     ffd_modifier(box=None, tm=SCALED))
+        self.scene = FakeScene({19: ffd_points(REST_3)})
+        self.refused("^no stored context box$", ffd_modifier(box=None, cls=classids.FFD_3X3X3))
+        self.carrier = stackeval.of_base(mesh([], []), stackeval.EDITABLE_POLY)
+        self.scene = FakeScene({19: ffd_points()})
+        self.refused("^no stored context box$", ffd_modifier(box=None))
+
+    def test_bernstein_weights(self):
+        # FFD 3x3x3: the centre point (1, 1, 1), index 13, pulls by 2 s (1 - s) per axis
+        p = numpy.asarray(CUBE, dtype=numpy.float32)
+        got = ffd.deform(p, REST_3, IDENTITY, UNIT_BOX, IDENTITY)
+        self.assertLessEqual(float(numpy.abs(got - p).max()), 1e-6)
+        points = list(REST_3)
+        points[13] = (0.5, 0.5, 1.5)
+        got = ffd.deform(p, points, IDENTITY, UNIT_BOX, IDENTITY)
+        s = p.astype(numpy.float64)
+        want = s.copy()
+        want[:, 2] += (2 * s * (1 - s)).prod(axis=1)
+        self.assertLessEqual(float(numpy.abs(got - want).max()), 1e-6)
+        self.assertEqual(stackeval.entry(ffd_modifier(cls=classids.FFD_4X4X4)).evaluate, ffd.evaluate)
 
     def test_the_control_points(self):
         self.refused(r"^its control points cannot be read: no control points \(0x0200\)$",

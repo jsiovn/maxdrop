@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """The edits the M7 modifiers keep: Edit Mesh, Edit Poly and Edit Spline in a context's per-node data (0x2512),
-FFD 2x2x2 in its own chunks. Read and bounded here, never applied (convert/ decides what it can replay).
+the FFDs' control points in their own chunks. Read and bounded here, never applied (convert/ decides what it can replay).
 
     data = modifier.context.data                # reader/modifiers.py: the 0x2512 chunk, or None
     em = read_edit_mesh(data)                   # EditMesh(state, vertex_count, face_count, records in file order)
     ep = read_edit_poly(data)                   # EditPoly(operations in the order they were applied)
     es = read_edit_spline(data)                 # EditSpline(state, inputs, maps, stored)
-    pts = read_ffd(scene.chunk(modifier.index)) # FFD 2x2x2: 8 control points, lattice coordinates
+    pts = read_ffd(scene.chunk(modifier.index), 27)  # an FFD's n control points (8, 27, 64), lattice coordinates
     level, raw = read_edit_mesh_level(scene.chunk(modifier.index))   # its sub-object level (also read_edit_poly_level)
     bits = read_edit_poly_selection(data, 0x0200)   # an Edit Poly's selection (vertices), None when not stored
     CONTEXT_READERS[(superclass, class_id)]     # the reader of a class whose data is in its context
@@ -27,7 +27,7 @@ edges, 0x0220 faces, each a container of a BitArray. The level each was left in 
 Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS). Edit Spline: 0x2512{0x1000{0x1020 u32 state,
 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32
 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then
-the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2") says which
+the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2", "The FFD family") says which
 fixture shows what.
 
 The file comes from anywhere: a count is checked against its chunk's size before anything is made; a record cut
@@ -563,15 +563,16 @@ def read_edit_spline(data):
 
 
 @_refusing
-def read_ffd(chunk):
-    """FFD 2x2x2's control points from the modifier's own chunk: 8 (x, y, z) in lattice coordinates (0 .. 1 at
-    rest), point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1). EditError when they cannot be read."""
+def read_ffd(chunk, count=FFD_2X2X2_POINTS):
+    """An FFD 2x2x2's, 3x3x3's or 4x4x4's control points from the modifier's own chunk: count (x, y, z) in lattice
+    coordinates (0 .. 1 at rest), with m points per axis point (i, j, k) at index (i m + j) m + k (z fastest; FFD
+    2x2x2's point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1)). EditError when they cannot be read."""
     held = _container(chunk, "modifier chunk")
     points = held.first(_FFD_POINTS)
     if points is None:
         raise EditError("no control points (0x0200)")
-    if _leaf(points).payload_size != FFD_2X2X2_POINTS * _VECTOR.size:
-        raise EditError("0x0200 of %d bytes for %d points" % (points.payload_size, FFD_2X2X2_POINTS))
+    if _leaf(points).payload_size != count * _VECTOR.size:
+        raise EditError("0x0200 of %d bytes for %d points" % (points.payload_size, count))
     return tuple(_finite(v, "control point %d" % k) for k, v in enumerate(_VECTOR.iter_unpack(points.view())))
 
 

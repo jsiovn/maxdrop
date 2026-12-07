@@ -114,8 +114,8 @@ UV_LAYERS = {
                                                                "FixtureBaseEMeshExtrudeMatID": []}),
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
-    "stack_ffd": ["UVMap"],  # boxes; its FFDs are not evaluated: the base meshes are built
-    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are refused or not evaluated: the base meshes are built
+    "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s and 4x4x4s applied (the UVW Maps above too), FFD(box) not
+    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s applied, FFD(box) and FFD(cyl) not
     "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys move, hide or are refused: the mapping stays
     "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
@@ -288,18 +288,14 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_select": [],
           # stack_emesh: every Edit Mesh is applied, as 3ds Max (its sidecar)
           "stack_emesh": [],
-          # stack_ffd: what sits above its FFDs (3x3x3, 4x4x4 and FFD(box) are not evaluated: maxdrop-8gz.6.6)
-          "stack_ffd": ["modifiers: TurboSmooth above FFD 3x3x3 is not converted"]
-          + ["uvw map: a UVW Map above FFD 3x3x3 is not evaluated"] * 2
-          + ["uvw map: a UVW Map above FFD 4x4x4 is not evaluated"] * 2
-          + ["uvw map: a UVW Map above FFD(box) is not evaluated"] * 5,
-          # stack_ffd_b: its FFD 2x2x2s are refused (FixtureFFD2All's and FixtureFFDNoBox's deform all vertices, the
-          # plane's box is flat) and the UVW Maps above every FFD are not evaluated (maxdrop-8gz.6.6)
-          "stack_ffd_b": ["modifiers: FFD 2x2x2 not applied: deform all vertices is not evaluated"] * 2
-          + ["modifiers: FFD 2x2x2 not applied: its context box has an axis of no extent"]
-          + ["uvw map: a UVW Map above FFD 2x2x2 is not evaluated"] * 3
-          + ["uvw map: a UVW Map above FFD(box) is not evaluated",
-             "uvw map: a UVW Map above FFD(cyl) is not evaluated"],
+          # stack_ffd: its FFD 3x3x3s and 4x4x4s are applied (the UVW Maps and the TurboSmooth above too); FFD(box)
+          # is not evaluated (its cells at the end of two or three axes are open): the UVW Maps above it neither
+          "stack_ffd": ["uvw map: a UVW Map above FFD(box) is not evaluated"] * 5,
+          # stack_ffd_b: its FFD 2x2x2s are applied (all vertices, the plane's flat box, the box not stored);
+          # FixtureFFDNoBox's UVW Map has no gizmo; FFD(box) with a falloff and FFD(cyl) are not evaluated
+          "stack_ffd_b": ["uvw map: a UVW Map above FFD(box) is not evaluated",
+                          "uvw map: a UVW Map above FFD(cyl) is not evaluated",
+                          "uvw map: no gizmo (reference slot 0): the stored channel stays"],
           # stack_xform: what sits above its XForms (not evaluated yet: maxdrop-8gz.6.7); the XForms are left out
           # without a line
           "stack_xform": ["modifiers: TurboSmooth above XForm is not converted",
@@ -375,6 +371,8 @@ SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect"
                      "FixtureBaseEMeshPolyDelete": 22}
 # stack_ffd_b: the plane, one group (no edge between two faces of different groups); else boxes of 4 x 4 x 4 segments
 SHARP_EDGES_FFD_B = {"FixtureFFDFlat": 0}
+# stack_ffd: FixtureFFD3Turbo's TurboSmooth (Smooth Result, not by smoothing groups) smooths every edge
+SHARP_EDGES_FFD = {"FixtureFFD3Turbo": 0}
 # stack_select: a Smooth over a face selection smooths the selected faces alone, as 3ds Max: 14 hard edges (between the
 # selection's two sides and around it), the faces around keep their group
 SHARP_EDGES_SELECT = {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14}
@@ -643,6 +641,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_SELECT.get(md.name, want_here)
                 if name == "stack_emesh":
                     want_here = SHARP_EDGES_EMESH.get(md.name, want_here)
+                if name == "stack_ffd":
+                    want_here = SHARP_EDGES_FFD.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 if md.name in PARTLY_FLAT:
                     self.assertEqual(int(md.sharp_faces.sum()), PARTLY_FLAT[md.name], md.name)

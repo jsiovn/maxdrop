@@ -82,8 +82,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
-    "stack_ffd": ["UVMap"],  # boxes; its FFDs are not evaluated: the base meshes are built
-    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are refused or not evaluated: the base meshes are built
+    "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s and 4x4x4s applied (the UVW Maps above too), FFD(box) not
+    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s applied, FFD(box) and FFD(cyl) not
     "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys move, hide or are refused: the mapping stays
     "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
@@ -155,8 +155,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                                "FixtureEMCollapse": 23, "FixtureEMDetach": 22, "FixtureEMExtrude": 38,
                                "FixtureEMChamfer": 27, "FixtureEMTess": 25, "FixtureEMMixedA": 18,
                                "FixtureEMMixedB": 18, "FixtureEMStacked": 19, None: 24},
-               # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not evaluated)
-               "stack_ffd": 48,
+               # boxes of 4 x 4 x 4 segments, a group per side (its FFDs move vertices alone); FixtureFFD3Turbo's
+               # TurboSmooth (Smooth Result) none
+               "stack_ffd": {"FixtureFFD3Turbo": 0, None: 48},
                # the same boxes; the plane: one group, no edge between two faces of different groups
                "stack_ffd_b": {"FixtureFFDFlat": 0, None: 48},
                # boxes of 2 x 2 x 2 segments, a group per side (its XForms are not applied)
@@ -181,7 +182,7 @@ PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneRea
                  "FixtureShellPlane": 1.0,  # stack_shell's base plane (its Shell is a Solidify)
                  "FixtureEmitterSource": 1.0,  # vray_mesh_light's source
                  "FixtureBaseSmoothMesh": 1.0, "FixtureBaseSmoothMeshIndirect": 1.0,  # stack_bases' folded grids
-                 "FixtureFFDFlat": 1.0}  # stack_ffd_b's plane (its FFD not applied)
+                 "FixtureFFDFlat": 1.0}  # stack_ffd_b's plane (its FFD moves its vertices in the plane)
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided

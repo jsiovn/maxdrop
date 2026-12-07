@@ -68,9 +68,9 @@ UVW_MAP = ("0x000f72b1", "0x00000000")
 # the classes MaxDrop evaluates on a shape, below its Extrude (convert/stackeval/ SHAPES): Edit Spline
 SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
 # the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh, Edit Poly,
-# FFD 2x2x2
+# FFD 2x2x2, FFD 3x3x3, FFD 4x4x4
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
-             ("0x21325596", "0x2cd10bd0")}
+             ("0x21325596", "0x2cd10bd0"), ("0x21325596", "0x2cd10bd9"), ("0x21325596", "0x2cd10bd8")}
 # evaluated classes refused above an extrusion (not measured): Smooth; an Edit Poly with an operation (not measured;
 # one without passes: no fixture has it). An Edit Mesh there is applied on the side faces of one closed spline's
 # extrusion (stack_bases), its moves refused: REFUSED names them
@@ -82,11 +82,11 @@ CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3
 FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
 # fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
-NOT_EVALUATED = {"FixtureUVWShrink"}
+NOT_EVALUATED = {"FixtureUVWShrink",
+                 "FixtureFFDNoBox"}  # stack_ffd_b: its UVW Map has no gizmo (the stored channel stays)
 SMOOTH = ("0x000f8613", "0x00000000")
 EDIT_MESH = ("0x00000050", "0x00000000")
 EDIT_POLY = ("0x79aa6e1d", "0x71a075b7")
-FFD_2 = ("0x21325596", "0x2cd10bd0")
 # node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
 REFUSED = {"FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
 # stack_bases: an Edit Mesh or an Edit Poly on a Box (3ds Max's order of its vertices and faces is not known), the
@@ -99,9 +99,6 @@ REFUSED.update({"FixtureBaseEPolyBox": EDIT_POLY, "FixtureBaseEMeshExtrudeVerts"
 REFUSED.update({"FixtureEP%s" % k: EDIT_POLY for k in ("TwoMoves", "EmptyExtrude", "EmptyMat", "MatID", "Smooth",
                                                         "ClearSmooth", "Flip", "Delete", "DeleteMove", "DeleteKeep",
                                                         "MatMove")})
-# stack_ffd_b: FFD 2x2x2 deforming all vertices (FixtureFFDNoBox's is a copy of FixtureFFD2All's), and over a plane
-# (maxdrop-8gz.6.6)
-REFUSED.update({"FixtureFFD2All": FFD_2, "FixtureFFDNoBox": FFD_2, "FixtureFFDFlat": FFD_2})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -122,9 +119,10 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_bases.max": 6,
                   "stack_select.max": 0,  # stack_select: its modifiers applied, on the selection a Sub node passes up
                   "stack_emesh.max": 0,  # stack_emesh: every Edit Mesh applied
-                  "stack_ffd.max": 10,  # stack_ffd: what sits above its FFDs (maxdrop-8gz.6.6)
-                  # stack_ffd_b: three FFD 2x2x2 refused, the UVW Maps above its FFDs (maxdrop-8gz.6.6)
-                  "stack_ffd_b.max": 8,
+                  "stack_ffd.max": 5,  # stack_ffd: the UVW Maps above its FFD(box)s (not evaluated)
+                  # stack_ffd_b: the UVW Maps above its FFD(box) and FFD(cyl) (not evaluated) and FixtureFFDNoBox's
+                  # (no gizmo)
+                  "stack_ffd_b.max": 3,
                   "stack_xform.max": 2,  # stack_xform: what sits above its XForms (maxdrop-8gz.6.7)
                   "stack_epoly.max": 11,  # stack_epoly: eleven Edit Polys refused (maxdrop-8gz.6.5)
                   "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers (maxdrop-8gz.6.8)
