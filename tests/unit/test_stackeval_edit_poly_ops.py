@@ -155,8 +155,8 @@ class Records(unittest.TestCase):
         self.assertEqual(notes, ())
         self.assertEqual(out.data.material_ids.tolist(), [6, 3, 6])
         self.assertEqual(c.data.material_ids.tolist(), [0, 3, 4])  # the input is left as it was
-        self.assertIs(out.data.loop_vertices, c.data.loop_vertices)
-        self.assertIs(out.diagonals, c.diagonals)
+        self.assertEqual(faces(out.data), POLYGONS)
+        self.assertEqual(out.diagonals.tolist(), STORED)
         self.assertEqual((out.order, out.kind), (stackeval.POLYGONS, stackeval.EDITABLE_POLY))
 
     def test_set_smooth(self):
@@ -173,8 +173,8 @@ class Records(unittest.TestCase):
         out, _ = run(flip(0, 2), carrier=c)
         self.assertEqual(faces(out.data), [[0, 3, 2, 1], [0, 1, 4], [1, 4, 5]])
         self.assertEqual(out.data.maps[1].indices.tolist(), [0, 3, 2, 1, 4, 5, 6, 7, 9, 8])
-        self.assertIs(out.data.maps[1].uvw, c.data.maps[1].uvw)
-        self.assertIs(out.diagonals, c.diagonals)  # the same corner pairs on the corners as they stand
+        self.assertEqual(out.data.maps[1].uvw.tolist(), c.data.maps[1].uvw.tolist())
+        self.assertEqual(out.diagonals.tolist(), STORED)  # the same corner pairs on the corners as they stand
         self.assertEqual(faces(c.data), POLYGONS)
 
     def test_delete_keeping_isolated_vertices(self):
@@ -219,7 +219,9 @@ class Records(unittest.TestCase):
         c = polygons()
         for op in (material(6), poly_operation(41, ((37, struct.pack("<f", 5.0)),), data=False, selection=(3,))):
             out, _ = run(op, carrier=c)
-            self.assertIs(out.data, c.data)
+            d = out.data
+            self.assertEqual((d.positions.tolist(), faces(d), d.smoothing_groups.tolist(), d.material_ids.tolist()),
+                             (c.data.positions.tolist(), POLYGONS, [1, 2, 3], [0, 3, 4]))
         for op, what in ((smooth(4, 0), "Set Smooth"), (flip(), "Flip Face"), (delete(1), "Delete Face")):
             with self.assertRaisesRegex(stackeval.Refused, "^%s on an empty selection \\(not measured\\)$" % what):
                 run(op)
@@ -266,9 +268,12 @@ class Refused(unittest.TestCase):
         self.assertEqual(len(out.data.positions), 6)
 
     def test_several_transforms_on_triangles(self):
+        # FixtureEPTwoMoves is an Editable Poly's; on an Editable Mesh one transform alone is shown
         tris = stackeval.of_base(mesh(QUAD[:5], [[0, 1, 2], [0, 2, 3], [0, 1, 4]]), stackeval.EDITABLE_MESH)
-        out, _ = run(move([(1, 0, 0)] * 5), move([(0, 1, 0)] * 5), carrier=tris)
-        self.assertEqual(out.data.positions[0].tolist(), [1.0, 1.0, 0.0])
+        self.refused("^2 transforms on triangles \\(not measured\\)$", move([(1, 0, 0)] * 5), move([(0, 1, 0)] * 5),
+                     carrier=tris)
+        out, _ = run(move([(1, 0, 0)] * 5), carrier=tris)
+        self.assertEqual(out.data.positions[0].tolist(), [1.0, 0.0, 0.0])
         self.assertEqual((out.order, out.kind), (None, None))
 
     def test_the_selection(self):
@@ -295,11 +300,18 @@ class Refused(unittest.TestCase):
                      poly_operation(70, ((58, u32(1) + u32(0)),), data=False, selection=(3, 0)))
 
     def test_chunks_not_read(self):
-        op = poly_operation(70, ((58, u32(1)),), data=False, selection=(3, 0))
-        data = edit_poly_data(op + struct.pack("<HI", 0x0239, 6))  # a chunk beside the record
-        with self.assertRaisesRegex(stackeval.Refused, "^Set Material: its record holds chunks not read "
-                                                       "\\(0x0239\\)$"):
-            edit_poly.evaluate(None, edit_poly_modifier(data), polygons())
+        for op, what in ((poly_operation(70, ((58, u32(1)),), data=False, selection=(3, 0)), "Set Material"),
+                         (poly_operation(41, (), data=False, selection=(3,)), "Extrude Face")):  # empty too
+            data = edit_poly_data(op + struct.pack("<HI", 0x0239, 6))  # a chunk beside the record
+            with self.assertRaisesRegex(stackeval.Refused, "^%s: its record holds chunks not read \\(0x0239\\)$"
+                                        % what):
+                edit_poly.evaluate(None, edit_poly_modifier(data), polygons())
+
+    def test_delete_isolated_vertices_over_one_already_isolated(self):
+        c = stackeval.of_base(mesh(QUAD + [(5, 5, 5)], POLYGONS), stackeval.EDITABLE_POLY)  # vertex 6 in no polygon
+        self.refused("^Delete Face: a vertex no polygon uses below \\(not measured\\)$", delete(1, 0), carrier=c)
+        out, _ = run(delete(0, 0), carrier=c)  # kept: nothing to decide
+        self.assertEqual(len(out.data.positions), 7)
 
     def test_groups_that_are_not_3ds_max_s(self):
         self.refused("^Set Smooth: the smoothing groups below are not 3ds Max's \\(a Smooth below\\)$",

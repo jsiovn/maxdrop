@@ -4,11 +4,10 @@
 
 """Part 2's fixtures whose stack MaxDrop evaluates whole, against 3ds Max's evaluated mesh in their sidecars
 (tests/fixtures/<name>.eval.jsonl: per node, object space): no Blender. stack_bases' Smooths and edits (their faces
-and refusals in test_stackeval_bases.py), stack_epoly's Edit
-Polys, stack_select's FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys, stack_contexts' shared Edit Meshes, Edit
-Polys and Edit Splines (each node under its own turned and moved context): the vertices in 3ds Max's order, the
-knots with their vectors; stack_select's Smooths also their hard edges (3ds Max's acts on the selected faces of a
-Sub node alone).
+and refusals in test_stackeval_bases.py), stack_epoly's Edit Polys, stack_select's FFDs, Smooths, UVW Maps, Edit
+Meshes and Edit Polys, stack_contexts' shared Edit Meshes, Edit Polys and Edit Splines (each node under its own
+turned and moved context): the vertices in 3ds Max's order, the knots with their vectors; stack_select's Smooths
+also their hard edges (3ds Max's acts on the selected faces of a Sub node alone).
 
     python -I -m unittest discover tests
 """

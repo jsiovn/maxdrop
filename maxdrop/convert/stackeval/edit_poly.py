@@ -12,7 +12,8 @@ Material, 69 Set Smooth, 30 Flip Face, 11 Delete Face go, and 41 Extrude Face on
 record refuses the whole modifier, named by reader.edits.EDIT_POLY_OPERATIONS (by its id when the table does not have
 it), before any other guard. Replayed in order on the mesh as it stands:
 - 53: its per-node offsets (0x12C4, one per vertex as the mesh stands, also after a delete) added to the vertices;
-  several add. The incoming vertices are 3ds Max's own in order (stack_bases, docs/FORMAT.md "On other bases"): an
+  several add (on 3ds Max's own polygons). The incoming vertices are 3ds Max's own in order (stack_bases,
+  docs/FORMAT.md "On other bases"): an
   Editable Poly's (order POLYGONS), an Editable Mesh's (order TRIANGLES: the modifier's polygons are its triangles
   joined across their hidden edges, which the data does not have, so the kind is None after it), or, under one
   transform alone, an Editable Poly's with dead vertices, whose offsets count them: the offset of stored vertex i goes
@@ -32,12 +33,13 @@ data that cannot be read (an offset that is not finite among it); a record whose
 a transform's parameter 14 or 71 other than 0; the block's parameter 13 (a matrix3) missing, animated, not finite or
 other than the identity; a mesh below whose vertices are not 3ds Max's own in order (a primitive, an extrusion; an
 Editable Poly with dead faces but no dead vertex, or whose remap is not known: not measured); a record other than a
-transform on anything but 3ds Max's own polygons (order POLYGONS), several on an Editable Poly with dead vertices; a
+transform on anything but 3ds Max's own polygons (order POLYGONS), several transforms there either; a
 context matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and moved
 context, stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"); a transform
 without its offsets, or with offsets of another vertex count than the mesh as it stands; a face record without its
 selection, with one of another polygon count than the mesh as it stands, with chunks not read, a parameter not listed
-for it, given twice or missing, a material ID past 65535, parameter 26 other than 0 or 1; Set Smooth over groups that
+for it, given twice or missing, a material ID past 65535, parameter 26 other than 0 or 1, Delete Isolated Vertices
+on a mesh that already has a vertex no polygon uses; Set Smooth over groups that
 are not 3ds Max's (a Smooth below); Set Smooth, Flip Face or Delete Face on an empty selection, Flip Face or Delete
 Face above a map channel other than 1 (none of them shown). No bpy; numpy is imported when a mesh is evaluated.
 """
@@ -265,6 +267,10 @@ def _delete(numpy, op, data, faces, diagonals):
     positions = data.positions
     if isolated:
         used = numpy.zeros(len(positions), dtype=bool)
+        used[data.loop_vertices] = True
+        if not used.all():  # stack_epoly's boxes have none: which ones 3ds Max removes then is not shown
+            raise Refused("%s: a vertex no polygon uses below (not measured)" % name(op.op))
+        used[:] = False
         used[corners] = True
         positions = positions[used]
         corners = (numpy.cumsum(used) - 1).astype(numpy.int32)[corners]
@@ -291,6 +297,8 @@ def _replay(numpy, ops, carrier, dead):
                 raise Refused("%s on an empty selection (not measured)" % name(op.op))
             if op.op == SET_MATERIAL:
                 _set_material(op, data, faces)  # its parameters checked; nothing changes
+            elif op.unknown:
+                raise Refused("%s: its record holds chunks not read (0x%04X)" % (name(op.op), op.unknown[0].id))
             continue
         if op.op == SET_MATERIAL:
             data = _set_material(op, data, faces)
@@ -310,7 +318,7 @@ def evaluate(_scene, modifier, carrier):
         return _out(carrier), ()
     _not_evaluated(ops)
     face = next((op for op in ops if op.op != TRANSFORM), None)
-    if face is None:  # the guards of a transform come first, as they always did
+    if face is None:  # a transform's own guards before the block's and the mesh's
         _offsets(ops[0])
     _block_matrix(modifier)
     dead = carrier.order is None and carrier.kind == EDITABLE_POLY and carrier.remap is not None
@@ -318,8 +326,9 @@ def evaluate(_scene, modifier, carrier):
         raise Refused("%s: %s" % (name(face.op), _not_polygons(carrier, dead)))
     if carrier.order not in (POLYGONS, TRIANGLES) and not dead:
         raise Refused(_not_ordered(carrier))
-    if dead and len(ops) > 1:
-        raise Refused("%d transforms on an Editable Poly with dead vertices (not measured)" % len(ops))
+    if carrier.order != POLYGONS and len(ops) > 1:  # FixtureEPTwoMoves is an Editable Poly's
+        raise Refused("%d transforms on %s (not measured)" % (
+            len(ops), "an Editable Poly with dead vertices" if dead else "triangles"))
     if not is_rigid(modifier.context.tm):
         raise Refused(NOT_RIGID)
     import numpy

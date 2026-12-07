@@ -539,7 +539,7 @@ class Fixtures(unittest.TestCase):
                             self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                              (o["eval_verts"], o["eval_faces"]), "%s %s" % (name, node.name))
                     elif not node.modifiers and ("Edit Mesh" in node.applied
-                                                 or "Edit Poly" in node.applied and not node.converted):
+                                                 or ("Edit Poly" in node.applied and not node.converted)):
                         # 3ds Max's counts are of triangles, as the edit left them (an Edit Poly's delete)
                         self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                          (o["eval_verts"], o["eval_faces"]), "%s %s" % (name, node.name))
