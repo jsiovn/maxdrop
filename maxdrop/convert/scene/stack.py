@@ -212,7 +212,8 @@ def _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, met
     evaluated keeps the stored channel; an issue), another class through its evaluator; a refusal ends the run (one
     issue "modifiers: <Class> not applied: <reason>", named once per run key) and the rest of the run goes above it
     (_rest). A class passed (its entry's passes: Skin, Morpher) leaves the mesh as it is and stays out of the
-    modifiers applied: one issue "modifiers: <Class> is not applied: <reason>" on every node of the run. The mesh key is extended per modifier evaluated, by (modifier index, context matrix) per UVW Map or its
+    modifiers applied: one issue "modifiers: <Class> is not applied: <reason>" on every node of the run. The mesh
+    key is extended per modifier evaluated or passed, by (modifier index, context matrix) per UVW Map or its
     convert.stackeval key part. None when the positions do not fit single precision (MeshError: an issue), found
     before any UVW Map is read (the maps leave the positions as they are) and again after the run when an evaluator
     moved them; ranges caches per key as given and per run key whether they fit, a refusal (its issue starts with

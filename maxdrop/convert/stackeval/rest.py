@@ -13,14 +13,18 @@ An Attribute Holder changes nothing in any state: it is applied. A Skin and a Mo
 above them with the mesh they receive) but stay not applied: the mesh is the bind shape, or the base shape, which is
 3ds Max's own result only at rest. Their reason says what the mesh is; where the file shows cheaply that it is not at
 rest, it says so too: a Morpher channel whose value at frame 0 is not 0 (on a channel that holds points), a Skin
-whose one bone (the fixture's layout: its only node reference, in slot 10) or skinned node is no longer where it was
-bound. The plain reason never claims rest: anything that cannot be read (another layout, several bones, a damaged
-chunk, a controller that cannot be evaluated, a transform issue) gives it, never a refusal. Physique is not here: an
+whose one bone (the fixture's layout: its only node reference, in slot 10) moved against the skinned node since the
+binding (the probe's rule p * S * inverse(B) * N * inverse(S') is not the identity: B and S the bone's and the
+skinned node's matrices when bound, N and S' their world matrices at frame 0; bone and node moved together change
+nothing). The plain reason never claims rest: anything that cannot be read (another layout, several bones, a damaged
+chunk, a controller that cannot be evaluated, a transform issue, a skinned node with an object offset, where the
+fixture does not tell the node's matrix from the object's) gives it, never a refusal. Physique is not here: an
 attached one is not shown. No bpy, no numpy.
 """
 import math
 
 from ...reader import controllers
+from ...reader.controllers.math3d import _inverse, multiply
 from ...reader.errors import MaxFileError
 
 SKIN_REST = "the mesh is in its bind shape"
@@ -45,28 +49,43 @@ def attribute_holder(_scene, _modifier, carrier):
 
 
 def _matrix(chunk):
-    """The 4 x 3 rows of a Matrix3 container (its 0x03E8), None when it is missing or short."""
+    """The 4 x 4 rows of a Matrix3 container (its 0x03E8: rows 1 to 4), None when it is missing or short."""
     if chunk is None or not chunk.container:
         return None
     m = chunk.first(_MATRIX)
     if m is None or m.payload_size < 48:
         return None
     v = m.unpack("<12f")
-    return tuple(v[r * 3:r * 3 + 3] for r in range(4))
+    return tuple(tuple(v[r * 3:r * 3 + 3]) + ((1.0 if r == 3 else 0.0),) for r in range(4))
 
 
-def _moved(bound, world):
-    """Whether a node's world matrix (4 x 4 rows) is not the bound one (4 x 3 rows); None when one is not finite."""
-    values = [v for row in bound for v in row] + [v for row in world[:4] for v in row[:3]]
-    if not all(isinstance(v, float) and math.isfinite(v) for v in values):
+def _finite(m):
+    return all(isinstance(v, float) and math.isfinite(v) for row in m for v in row)
+
+
+def _relative(bound, world):
+    """inverse(bound) * world, None when either is not finite or bound cannot be inverted."""
+    if not (_finite(bound) and _finite(world)):
         return None
+    inv = _inverse(bound)
+    return None if inv is None else multiply(inv, world)
+
+
+def _moved(bone, node):
+    """Whether the bone moved against the skinned node: inverse(B) * N against inverse(S) * S' (bone and node each
+    (bound, world)); None when one cannot be computed."""
+    a, b = _relative(*bone), _relative(*node)
+    if a is None or b is None or not (_finite(a) and _finite(b)):
+        return None
+    values = [v for m in bone + node for row in m for v in row]
     scale = max(1.0, max(abs(v) for v in values))
-    return any(abs(bound[r][c] - world[r][c]) > POSE_TOLERANCE * scale for r in range(4) for c in range(3))
+    return any(abs(a[r][c] - b[r][c]) > POSE_TOLERANCE * scale for r in range(4) for c in range(3))
 
 
 def skin_posed(scene, modifier):
-    """Whether the file shows the Skin away from its binding: True or False in the fixture's layout (one bone, both
-    bound matrices stored, every matrix evaluated without an issue), None otherwise (not known)."""
+    """Whether the file shows the Skin away from its binding (its bone moved against the skinned node): True or False
+    in the fixture's layout (one bone, both bound matrices stored, every matrix evaluated without an issue, the
+    skinned node without an object offset), None otherwise (not known)."""
     nodes = set(scene.node_indices)
     held = [(slot, j) for slot, j in modifier.refs.items() if j in nodes]
     if len(held) != 1 or held[0][0] != SKIN_BONE_SLOT or max(modifier.refs) > SKIN_LAST_SLOT:
@@ -85,12 +104,10 @@ def skin_posed(scene, modifier):
         return None
     t = controllers.Transforms(scene)
     worlds = (t.world(bone), t.world(skinned))
-    if t.issues:
+    offset = t.offset(skinned)
+    if t.issues or offset != controllers.IDENTITY:
         return None
-    moved = (_moved(bone_tm, worlds[0]), _moved(node_tm, worlds[1]))
-    if None in moved:
-        return None
-    return any(moved)
+    return _moved((bone_tm, worlds[0]), (node_tm, worlds[1]))
 
 
 def skin(scene, modifier):
@@ -98,7 +115,7 @@ def skin(scene, modifier):
     SKIN_REST."""
     try:
         posed = skin_posed(scene, modifier)
-    except (MaxFileError, OverflowError, ValueError, TypeError):
+    except (MaxFileError, OverflowError):
         posed = None
     return SKIN_POSED if posed else SKIN_REST
 
@@ -145,7 +162,7 @@ def morpher_channels(scene, modifier):
             v = _channel_value(scene, modifier, k)
             if v is not None and v != 0.0 and _has_points(chunk, k):
                 out.append((k, v))
-        except (MaxFileError, OverflowError, ValueError, TypeError):
+        except (MaxFileError, OverflowError):
             continue
     return out
 
@@ -155,7 +172,7 @@ def morpher(scene, modifier):
     first MORPHER_NAMED named, the others counted)."""
     try:
         moved = morpher_channels(scene, modifier)
-    except (MaxFileError, OverflowError, ValueError, TypeError):
+    except (MaxFileError, OverflowError):
         moved = []
     if not moved:
         return MORPHER_REST

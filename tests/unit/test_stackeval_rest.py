@@ -128,6 +128,38 @@ class Passed(unittest.TestCase):
                                        (1, "modifiers: Stub is not applied: why 7")])
         self.assertEqual(conv._split(SCENE, (8, 7), ran.done), (("Stub",), ("Stub",)))
 
+    def test_a_refusal_above_ends_the_run_past_it(self):
+        def refusing(_scene, _m, _carrier):
+            raise stackeval.Refused("no")
+
+        base = stackeval.of_base(mesh(QUAD, [[0, 1, 2, 3]]), stackeval.EDITABLE_POLY)
+        passed = smooth_modifier(index=7)._replace(class_id=STUB)
+        other = classids.ClassId(0x51AB0013, 0x51AB0014)
+        refused = smooth_modifier(index=8)._replace(class_id=other)
+        run = (passed, refused)
+        entries = {STUB_KEY: stackeval.Entry(None, passes=lambda _scene, _m: "why"),
+                   (classids.SC_OSMODIFIER, other): stackeval.Entry(refusing)}
+        with mock.patch.dict(stackeval.REGISTRY, entries):
+            desc = types.SimpleNamespace(meshes={}, issues=[])
+            ran = conv._mapped_mesh(SCENE, desc, conv._Runs(), {}, (3, None), base, run, 0, None, 1.0)
+        self.assertEqual((ran.stop, ran.done), (1, ()))
+        self.assertIs(ran.carrier.data, base.data)
+        self.assertEqual(conv._rest(run, ran, ()), (refused,))  # the passed one is not above the run
+        self.assertEqual([r for _i, r in desc.issues], ["modifiers: Stub is not applied: why",
+                                                        "modifiers: Stub not applied: no"])
+        self.assertEqual(conv._split(SCENE, (8, 7), ran.done), ((), ("Stub", "Stub")))
+
+    def test_passed_above_an_extrude(self):
+        """A shape's run starts above its Extrude: a Skin there is in it, and so is the UVW Map above."""
+        ext = smooth_modifier(index=5)._replace(class_id=classids.EXTRUDE)
+        skin = smooth_modifier(index=6)._replace(class_id=classids.SKIN)
+        uvw = smooth_modifier(index=7)._replace(class_id=classids.UVW_MAP)
+        top = smooth_modifier(index=8)._replace(class_id=classids.TURBOSMOOTH)
+        stacks = types.SimpleNamespace(object_stack=lambda _o: types.SimpleNamespace(modifiers=[ext, skin, uvw, top]))
+        node = types.SimpleNamespace(object=1)
+        stage, found, run, above = conv._evaluated(SCENE, stacks, node, [], 0, True)
+        self.assertEqual((stage, found, run, above), ((), ext, (skin, uvw), (top,)))
+
     def test_the_registry(self):
         def entry(cid):
             return stackeval.entry(smooth_modifier()._replace(class_id=cid))
@@ -295,6 +327,9 @@ class Skin(unittest.TestCase):
             def world(self, _i):
                 return IDENTITY
 
+            def offset(self, _i):
+                return IDENTITY
+
         class NotFinite(Issues):
             def __init__(self, _scene):
                 self.issues = []
@@ -302,10 +337,30 @@ class Skin(unittest.TestCase):
             def world(self, _i):
                 return IDENTITY[:3] + ((math.nan, 0.0, 0.0, 1.0),)
 
-        for kind in (Issues, NotFinite):
+        class Offset(NotFinite):  # the fixture does not tell the node's matrix in 0x0010 from the object's
+            def world(self, _i):
+                return IDENTITY
+
+            def offset(self, _i):
+                return IDENTITY[:3] + ((0.0, 0.0, 1.0, 1.0),)
+
+        for kind in (Issues, NotFinite, Offset):
             with mock.patch.object(rest.controllers, "Transforms", kind):
                 self.assertIsNone(rest.skin_posed(self.scene, m), kind.__name__)
                 self.assertEqual(rest.skin(self.scene, m), rest.SKIN_REST)
+
+    def test_bone_and_node_moved_together_are_at_rest(self):
+        # the probe's rule p * S * inverse(B) * N * inverse(S'): the identity when N = B * W and S' = S * W
+        bound_bone = ((0.0, 0.0, 1.0, 0.0), (1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 40.0, 0.0, 1.0))
+        bound_node = IDENTITY[:3] + ((0.0, 40.0, 0.0, 1.0),)
+        w = ((0.0, 1.0, 0.0, 0.0), (-1.0, 0.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (12.0, -7.0, 3.0, 1.0))
+        mul = rest.multiply
+        self.assertIs(rest._moved((bound_bone, bound_bone), (bound_node, bound_node)), False)
+        self.assertIs(rest._moved((bound_bone, mul(bound_bone, w)), (bound_node, mul(bound_node, w))), False)
+        self.assertIs(rest._moved((bound_bone, mul(bound_bone, w)), (bound_node, bound_node)), True)
+        self.assertIs(rest._moved((bound_bone, bound_bone), (bound_node, mul(bound_node, w))), True)
+        flat = IDENTITY[:2] + ((0.0, 0.0, 0.0, 0.0), IDENTITY[3])  # cannot be inverted
+        self.assertIsNone(rest._moved((flat, bound_bone), (bound_node, bound_node)))
 
     def test_a_damaged_file_gives_the_plain_line(self):
         m = self.skins["FixtureRestSkinPosed"]

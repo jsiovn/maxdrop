@@ -145,9 +145,9 @@ def oracle_modifiers(path):
     (curve or not; a modifier in REFUSED ends it) and an Extrude right above them (convert/extrude/), and so are the
     UVW Maps that render right above it, or right above a mesh (convert/uvwmap.py), and the run above them goes on
     through the EVALUATED classes (convert/stackeval/; a UVW Map in NOT_EVALUATED is left unapplied and the run goes
-    on, and so does a class of PASSED, not applied, a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an Extrude ends it); the run of TurboSmooth,
-    MeshSmooth, Shell and Symmetry right above the run is converted to Blender modifiers (convert/modifiers.py): those
-    are not counted."""
+    on, and so does a class of PASSED, not applied; a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an
+    Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is converted to
+    Blender modifiers (convert/modifiers.py): those are not counted."""
     try:
         with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
             nodes = json.load(f)["nodes"]

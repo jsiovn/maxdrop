@@ -157,13 +157,14 @@ class Fixtures(unittest.TestCase):
 
     def triangles(self):
         """(path, node name, kind, (u tile, v tile), label, tri, ours, face_u) per triangle of 3ds Max's evaluated
-        mesh of every node whose whole stack MaxDrop evaluates (or passes at rest: AT_REST): tri its (3, 9) oracle corners, ours the (3, 2) UV of
-        the built mesh there, face_u the U of every corner of the built face they lie on."""
+        mesh of every node whose whole stack MaxDrop evaluates (or passes at rest: AT_REST): tri its (3, 9) oracle
+        corners, ours the (3, 2) UV of the built mesh there, face_u the U of every corner of the built face they lie
+        on."""
         for path, oracle, desc in self.cases:
             kinds = self.kinds(path)
             for node, o in zip(desc.nodes, oracle["nodes"]):
                 # a converted modifier changes the mesh in Blender, after the UVs MaxDrop makes
-                if not o["eval_maps"] or node.kind != conv.MESH or node.converted or                         node.modifiers != AT_REST.get(o["name"], ()):
+                if not o["eval_maps"] or node.kind != conv.MESH or node.converted                         or node.modifiers != AT_REST.get(o["name"], ()):
                     continue
                 md = desc.meshes[node.mesh]
                 m = numpy.asarray(node.world, dtype=numpy.float64)

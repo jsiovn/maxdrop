@@ -69,8 +69,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   below (3ds Max's own result at rest), a UVW Map above is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry
   above is kept as a Blender modifier. The Attribute Holder counts as applied; Skin and Morpher stay not applied, with
   a line in the report per object that says the mesh is the bind shape or the base shape, and where the file shows a
-  pose at frame 0 (a Morpher channel not at 0 %, a Skin with one bone that moved since the binding) says so too.
-  Physique still stops the modifiers above it.
+  pose at frame 0 (a Morpher channel not at 0 %, a Skin with one bone that moved against its object since the
+  binding) says so too. Physique still stops the modifiers above it.
 
 ### Changed
 
