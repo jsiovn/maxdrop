@@ -13,27 +13,31 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Modifiers: the modifier stack is evaluated from the bottom up as a run, and Smooth is its first evaluated class:
   auto smooth (regions under its threshold), explicit smoothing groups and Prevent Indirect Smoothing (every edge
   over the threshold hard, a line in the report: 3ds Max may harden fewer) give the hard edges and flat faces 3ds Max
-  gives an Editable Poly; on an Editable Mesh or a primitive by the faces' own normals (not yet checked against 3ds
-  Max). A UVW Map above a Smooth is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a
-  Blender modifier. A Smooth above an Extrude, with an edge exactly at its threshold, a face of zero area or more
-  than 32 groups needed is not applied (a line in the report), and what sits above it follows as before. The report
+  gives an Editable Poly; on an Editable Mesh by its triangles' normals, as 3ds Max, and on a primitive by its
+  polygons where they are flat. A UVW Map above a Smooth is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry
+  above it is kept as a Blender modifier. A Smooth above an Extrude, with an edge exactly at its threshold, a face of
+  zero area or more than 32 groups needed, with Prevent Indirect Smoothing on an Editable Mesh or a primitive, or on a
+  primitive's polygon that is not flat is not applied (a line in the report), and what sits above it follows as
+  before. The report
   names modifiers not applied as "the object arrives as evaluated below it".
-- Modifiers: an Edit Mesh on an Editable Mesh is applied as 3ds Max replays it: moved vertices, material IDs and
-  smoothing groups set per face, deleted faces (map channels follow), also when one Edit Mesh is shared by several
-  objects; a UVW Map above it is applied. Cloned vertices, made faces, other kinds of edit, an Edit Mesh on another
-  kind of mesh or under a modifier context with a scale, a shear or a mirror, and an edit made on other counts than
-  the mesh below are not applied (a line in the report).
+- Modifiers: an Edit Mesh on an Editable Mesh, or on an Editable Poly cut into 3ds Max's triangles along the
+  diagonals it stores, is applied as 3ds Max replays it: moved vertices, material IDs and smoothing groups set per
+  face, deleted faces (map channels follow), also when one Edit Mesh is shared by several objects; a UVW Map above it
+  is applied. Cloned vertices, made faces, other kinds of edit, an Edit Mesh on a primitive, an extrusion, an
+  Editable Poly with deleted vertices or faces or one cut otherwise, or under a modifier context with a scale, a shear
+  or a mirror, and an edit made on other counts than the mesh below are not applied (a line in the report).
 - Modifiers: an Edit Spline on a shape is applied as 3ds Max replays it: its moved knots and vectors follow a change
   below it (a Rectangle widened after the edit), and after a topology edit the shape it stores is drawn; an Extrude
   right above it is made from the edited shape (it stayed a curve before); one Edit Spline shared by several shapes
   moves each one's knots. An Edit Spline on more than one spline, on another knot count than its edit was made on,
   under a modifier context with a scale, a shear or a mirror, or a shared one after a topology edit is not applied
   (a line in the report).
-- Modifiers: an Edit Poly on an Editable Poly that only moved vertices is applied as 3ds Max replays it; a
-  TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier and a UVW Map above it is
-  applied, also when one Edit Poly is shared by several objects. Any other Edit Poly operation (its id in the
-  report), more than one operation, an Edit Poly on another kind of mesh or under a modifier context with a scale,
-  a shear or a mirror are not applied (a line in the report).
+- Modifiers: an Edit Poly that only moved vertices, on an Editable Poly (also one with deleted vertices) or an
+  Editable Mesh, is applied as 3ds Max replays it; a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a
+  Blender modifier and a UVW Map above it is applied, also when one Edit Poly is shared by several objects. Any other
+  Edit Poly operation (its id in the report), more than one operation, an Edit Poly on a primitive, an extrusion or an
+  Editable Poly with deleted faces only, or under a modifier context with a scale, a shear or a mirror are not
+  applied (a line in the report).
 - Modifiers: an FFD 2x2x2 deforms the vertices inside its lattice as 3ds Max does (its control points, the
   lattice's position, rotation and scale, each object's own box when one FFD is shared); a UVW Map above it is
   applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Deform All

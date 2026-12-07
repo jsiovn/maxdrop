@@ -220,12 +220,17 @@ the smoothing groups of every face, per polygon (a quad's two triangles share th
   the Smooth's as above.
 
 MaxDrop's rule (`maxdrop/convert/stackeval/smooth.py`) gives these hard edges and flat faces, not 3ds Max's group
-numbers. Provisional (P1, settled by maxdrop-8gz.6.2): a triangle mesh (an Editable Mesh) or a primitive below a
-Smooth is evaluated the same way, by the normals of the faces the data has; stack_bases (below) shows it: 3ds Max's 9
-hard edges on FixtureBaseSmoothMesh and 24 on the Box and the Cylinder, but 13 where 3ds Max gives 12 with prevent
-indirect smoothing (FixtureBaseSmoothMeshIndirect: every edge over the threshold, a line in the report). An edge whose
-angle lies within 1e-6 radians of the threshold is refused (the side 3ds Max takes is open, below), and so is a Smooth
-above an Extrude (not measured).
+numbers. On a triangle mesh (an Editable Mesh, or what an Edit Mesh made of an Editable Poly) it is evaluated by the
+triangles' normals, 3ds Max's rule (stack_bases, below: its 9 hard edges on FixtureBaseSmoothMesh); on a primitive by
+its polygons when every one of them is flat (each fan triangle's normal within 1e-5 radians of the polygon's: float
+noise on the primitives fixture stays under 2e-7, a twisted Torus's lies at 0.07 and more), so that any cut of them
+into triangles meets as 3ds Max's (the Box's and the Cylinder's 24); a primitive's polygon that is not flat is refused
+(3ds Max's triangles of it are not known), and so is prevent indirect smoothing on a triangle mesh or a primitive
+(FixtureBaseSmoothMeshIndirect: 3ds Max's 12 hard edges against 13 over the threshold; how it picks them is open,
+below). An edge whose angle lies within 1e-6 radians of the threshold is refused (the side 3ds Max takes is open,
+below; 2e-5 wider on a primitive), and so is a Smooth above an Extrude (not measured) or above an Edit Poly on an
+Editable Mesh or a primitive (3ds Max's polygons there are its triangles joined across hidden edges, which MaxDrop
+does not keep).
 
 On other bases (stack_bases, `tools/fixtures/stack_bases.ms`; its sidecar `tests/fixtures/stack_bases.eval.jsonl`
 holds under `probed` the mesh the modifier under test receives, that modifier switched off): on a triangle mesh
@@ -640,6 +645,24 @@ or Poly, `convert/primitives`, `convert/extrude`), compared it with `probed` and
 | Editable Mesh, Edit Poly | `0x12C3` 26: equal | vertices equal in order; the modifier's polygons are the triangles joined across their hidden edges (24 quads, quad k of triangles 2k and 2k + 1 here) | yes | exact (0.0) |
 | Box, Edit Poly | 26: equal | another vertex order (as above) | no | no (20 off) |
 | Editable Poly with a dead vertex, Edit Poly | 26: the stored count, the dead vertex included (25 live) | vertices equal in order once the dead one is left out | yes: the offsets by stored index, the dead one's dropped | exact (0.0) |
+
+Which triangles 3ds Max makes of an Editable Poly, checked on every sidecar whose base is one (stack_bases,
+stack_contexts, stack_deform, stack_edits, stack_epoly, stack_ffd, stack_ffd_b, stack_noise, stack_rest, stack_select,
+stack_xform: 3ds Max's TriMesh of the polygons under `probed` or `eval`, every node whose polygons all have a rule):
+polygon after polygon, a quad whose stored diagonal is `(a, a + 2)` gives `(a, a + 1, a + 2)`, `(a + 2, a + 3, a)`,
+its corners counted mod 4, exact in order on 6,746 quads of `(0, 2)` and stack_ffd_b's of `(1, 3)`; a triangle stores
+none. The fixtures hold `(2, 0)` quads (multi_uv, uvwmap_oblique) and polygons of 10 and 16 corners (uvwmap,
+uvwmap_oblique) under no modifier that shows their triangles.
+
+MaxDrop applies the "go" rows (`maxdrop/convert/stackeval/`, `tests/unit/test_stackeval_bases.py` against the
+sidecar): an Edit Mesh on an Editable Poly cuts its polygons so first (a `(2, 0)` quad, a polygon of more than 4
+corners, missing diagonals or dead elements: refused); an Edit Poly on an Editable Mesh moves its vertices (above it
+the mesh is no kind a Smooth or an Edit Mesh evaluates: 3ds Max's polygons there are the triangles joined across
+hidden edges), on an Editable Poly with dead vertices it drops their offsets (dead faces without a dead vertex:
+refused). On a Box, and on every other primitive, both stay refused (3ds Max's order is not MaxDrop's), and so does
+an Edit Mesh above an extrusion: its moved vertices take the caps out of their plane, so 3ds Max's result depends on
+the caps' triangles, which one Rectangle does not show. An Edit Mesh that changes nothing passes the polygons on; 3ds
+Max then holds triangles of them, which a Smooth above evaluates as a primitive's (flat polygons only).
 
 The Cylinder under the Smooth (above) has MaxDrop's vertices in 3ds Max's order, its triangles in another (3ds Max
 ring by ring, MaxDrop side by side): the Smooth needs neither.
@@ -4158,7 +4181,8 @@ Not shown by any fixture yet, so not stated above:
   or flipped, an Edit Poly under a context matrix other than stack_contexts' turned and moved ones. On other bases
   ([On other bases](#on-other-bases)): 3ds Max's vertex and triangle order of a Box other than 2 x 2 x 2 segments
   and of the other primitives, the triangles of an extrusion's caps (shown for one Rectangle), an Edit Mesh on an
-  Editable Poly with dead elements, a base with a dead face but no dead vertex.
+  Editable Poly with dead elements, a base with a dead face but no dead vertex, a quad cut along `(2, 0)` or `(3, 1)`
+  and a polygon of more than 4 corners below an Edit Mesh.
 - Of a sub-object selection ([A sub-object selection below](#a-sub-object-selection-below)): the pairs stack_select
   does not show (an FFD over a face selection, a Smooth or a UVW Map over a vertex selection, the edge, border and
   element levels, the other modifier classes); soft selection (its weights and where they are kept); an Edit Mesh
