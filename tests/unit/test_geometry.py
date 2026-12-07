@@ -182,6 +182,26 @@ class EditablePolyTest(unittest.TestCase):
         self.assertEqual(m.maps[1].indices.tolist(), [0, 1, 2, 5, 4, 3, 2])
         self.assertEqual((m.stored_vertices, m.stored_faces), (5, 4))
 
+    def test_diagonals_and_vertex_remap(self):
+        # the live faces' diagonals as stored, face f's at 2 (loop_starts[f] - 3 f); a dead face's go with it
+        m = geometry.read_editable_poly(poly(
+            poly_verts(QUAD, dead=(4,)),
+            poly_faces(poly_face([0, 1, 2, 3]), poly_face([0, 1, 2]), poly_face([3, 2, 1, 0], flags=2),
+                       poly_face([3, 2, 1, 0], smoothing=1))))
+        self.assertEqual(m.diagonals.dtype, numpy.uint32)
+        self.assertEqual(m.diagonals.tolist(), [0, 2, 0, 2])
+        self.assertEqual(m.vertex_remap.tolist(), [0, 1, 2, 3, -1])
+        # a face of more than 3 corners without its diagonals: none known; no dead vertex: no remap
+        m = geometry.read_editable_poly(poly(poly_verts(QUAD), poly_faces(poly_face([0, 1, 2, 3]),
+                                                                           poly_face([0, 1, 2, 3], diagonals=False))))
+        self.assertIsNone(m.diagonals)
+        self.assertIsNone(m.vertex_remap)
+        # triangles store none and need none; a diagonal is kept as stored, whatever it says
+        face = poly_face([0, 1, 2, 3], diagonals=False)
+        face = face[:-2] + struct.pack("<HII", 0x20, 7, 9)
+        m = geometry.read_editable_poly(poly(poly_verts(QUAD), poly_faces(poly_face([0, 1, 2]), face)))
+        self.assertEqual(m.diagonals.tolist(), [7, 9])
+
     def test_map_faces_aligned_with_dead_face_of_degree_zero(self):
         m = geometry.read_editable_poly(poly(
             poly_verts(QUAD), poly_faces(poly_face([], flags=2), poly_face([0, 1, 2])),
@@ -518,6 +538,9 @@ class FixtureTest(unittest.TestCase):
         # every face of a box is planar: its loops use 4 distinct vertices
         for s in m.loop_starts:
             self.assertEqual(len(set(m.loop_vertices[s:s + 4].tolist())), 4)
+        # each quad's diagonal as stored: from its first corner to its third; no vertex dead
+        self.assertEqual(m.diagonals.reshape(-1, 2).tolist(), [[0, 2]] * 6)
+        self.assertIsNone(m.vertex_remap)
 
     def test_editable_mesh(self):
         (entry, m), = _meshes(_fixture("editable_mesh"))
@@ -526,6 +549,8 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(m.smoothing_groups.tolist(), [1] * 4 + [2] * 8)
         self.assertEqual((m.material_ids + 1).tolist(), [1, 1, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3])
         self.assertEqual(list(m.maps), [1])
+        self.assertIsNone(m.diagonals)
+        self.assertIsNone(m.vertex_remap)
 
     def test_multi_uv(self):
         (entry, m), = _meshes(_fixture("multi_uv"))

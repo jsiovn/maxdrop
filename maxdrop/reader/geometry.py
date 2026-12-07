@@ -10,6 +10,7 @@
     mesh.smoothing_groups               # uint32 per face, one bit per group (bit 0 = group 1)
     mesh.material_ids                   # uint16 per face, zero-based (3ds Max shows 1 for 0)
     mesh.maps[1].uvw, mesh.maps[1].indices                    # per channel: float32 (M, 3), int32 per loop
+    mesh.diagonals, mesh.vertex_remap   # Editable Poly: its triangulation diagonals, stored -> live vertex (or None)
 
 Both classes keep their mesh in a 0x08FE container. docs/FORMAT.md says which fixture shows what.
 
@@ -24,7 +25,8 @@ order: 0x01 u32 face flags (a dead face has degree 0 and flag 0x2), 0x08 u16 mat
 groups, 0x20 2 * (degree - 3) x u32 triangulation diagonals. Each map channel is 0x0124 (i32 channel), 0x0128
 (u32 count + 3 x f32 per map vertex) and 0x012B (per stored face, dead ones included: u32 degree + the map
 vertices; a dead face's map face keeps its old length).
-Dead vertices and faces are left out; the vertices are renumbered.
+Dead vertices and faces are left out; the vertices are renumbered (vertex_remap keeps how). The diagonals of the
+live faces are kept as stored (diagonals), unchecked: a rule that uses them checks them.
 
 Channel numbers are kept as stored: 0 = vertex color, 1 and up = texture coordinates, -1 and -2 = illumination and
 alpha. Fixed-size records are read as numpy views (no Python loop); the variable-length Poly records take one loop
@@ -87,16 +89,20 @@ class MeshData:
     """A mesh as arrays: positions float32 (N, 3); loop_vertices int32 (L,) and loop_starts int32 (F,), the first
     loop of each face; smoothing_groups uint32 (F,); material_ids uint16 (F,), zero-based; maps {channel:
     MapChannel} in file order. stored_vertices and stored_faces count the records as stored, dead ones included:
-    what 3ds Max reports (polyop.getNumVerts, polyop.getNumFaces)."""
+    what 3ds Max reports (polyop.getNumVerts, polyop.getNumFaces). An Editable Poly's also: diagonals, uint32, the
+    2 (degree - 3) corner indices of each face as stored (face f's at 2 (loop_starts[f] - 3 f)), None when a face of
+    more than 3 corners stores none; vertex_remap, int64 per stored vertex, its live index or -1 for a dead one, None
+    when no vertex is dead. Both None on anything else."""
     __slots__ = ("positions", "loop_vertices", "loop_starts", "smoothing_groups", "material_ids", "maps",
-                 "stored_vertices", "stored_faces")
+                 "stored_vertices", "stored_faces", "diagonals", "vertex_remap")
 
     def __init__(self, positions, loop_vertices, loop_starts, smoothing_groups, material_ids, maps,
-                 stored_vertices=None, stored_faces=None):
+                 stored_vertices=None, stored_faces=None, diagonals=None, vertex_remap=None):
         self.positions, self.loop_vertices, self.loop_starts = positions, loop_vertices, loop_starts
         self.smoothing_groups, self.material_ids, self.maps = smoothing_groups, material_ids, maps
         self.stored_vertices = len(positions) if stored_vertices is None else stored_vertices
         self.stored_faces = len(loop_starts) if stored_faces is None else stored_faces
+        self.diagonals, self.vertex_remap = diagonals, vertex_remap
 
     def __repr__(self):
         return "MeshData(%d vertices, %d faces, %d loops, channels %s)" % (
@@ -258,7 +264,8 @@ def _poly_positions(chunk, check=None):
 
 
 def _poly_faces(chunk, check=None):
-    """(loops u32, degrees of every stored face, live mask, smoothing, materials) from 0x011A."""
+    """(loops u32, degrees of every stored face, live mask, smoothing, materials, diagonals) from 0x011A: diagonals,
+    the live faces' diagonal words as stored, None when a live face of more than 3 corners has none."""
     data = chunk.view()
     size = len(data)
     if size < 4:
@@ -268,7 +275,8 @@ def _poly_faces(chunk, check=None):
         raise GeometryError("%d faces counted in %d bytes" % (n, size))
     off = 4
     loops, degrees, live = bytearray(), array.array("I"), bytearray(n)
-    smooth, mats = array.array("I"), array.array("H")
+    smooth, mats, diagonals, diagonal = array.array("I"), array.array("H"), bytearray(), 0
+    every = True  # every live face of more than 3 corners stores its diagonals
     unpack_u32, unpack_u16 = _U32.unpack_from, _U16.unpack_from
     try:
         for lo, hi in _blocks(n):
@@ -297,6 +305,7 @@ def _poly_faces(chunk, check=None):
                 if mask & FACE_DIAGONALS:
                     if deg < 3:
                         raise GeometryError("face %d: diagonals of a face with %d vertices" % (i, deg))
+                    diagonal = off
                     off += 8 * (deg - 3)
                 degrees.append(deg)
                 if deg == 0 or flags & DEAD:
@@ -304,6 +313,11 @@ def _poly_faces(chunk, check=None):
                 if deg < 3:
                     raise GeometryError("face %d has %d vertices" % (i, deg))
                 loops += data[start:start + 4 * deg]
+                if deg > 3:
+                    if mask & FACE_DIAGONALS:
+                        diagonals += data[diagonal:off]
+                    else:
+                        every = False
                 live[i] = 1
                 smooth.append(sg)
                 mats.append(mat)
@@ -312,7 +326,7 @@ def _poly_faces(chunk, check=None):
     if off != size:
         raise GeometryError("%d bytes after the %d face records" % (size - off, n))
     _capped(len(loops) // 4, MAX_LOOPS, "face corners")
-    return loops, degrees, live, smooth, mats
+    return loops, degrees, live, smooth, mats, diagonals if every else None
 
 
 def _poly_map_faces(chunk, degrees, live, check=None):
@@ -349,7 +363,7 @@ def read_editable_poly(chunk, check=None):
     import numpy
     geo = _geometry(chunk)
     positions, remap = _poly_positions(_required(geo, _P_VERTS), check)
-    loops, stored_degrees, stored_live, smooth, mats = _poly_faces(_required(geo, _P_FACES), check)
+    loops, stored_degrees, stored_live, smooth, mats, diagonals = _poly_faces(_required(geo, _P_FACES), check)
     nstored = len(remap) if remap is not None else len(positions)
     loop_vertices = _indices(numpy.frombuffer(bytes(loops), dtype="<u4"), nstored, "vertex")
     if remap is not None:
@@ -383,7 +397,9 @@ def read_editable_poly(chunk, check=None):
 
     maps = _channels(geo, _P_MAP_CHANNEL, _P_MAP_VERTS, _P_MAP_FACES, map_faces, check)
     return MeshData(positions, loop_vertices, loop_starts, numpy.frombuffer(smooth, dtype=numpy.uint32).copy(),
-                    numpy.frombuffer(mats, dtype=numpy.uint16).copy(), maps, nstored, len(degrees))
+                    numpy.frombuffer(mats, dtype=numpy.uint16).copy(), maps, nstored, len(degrees),
+                    None if diagonals is None else numpy.frombuffer(bytes(diagonals), dtype="<u4").astype(numpy.uint32),
+                    remap)
 
 
 _READERS = {
