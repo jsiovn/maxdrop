@@ -18,7 +18,7 @@
 A derived object (special id 0x2032, past the class directory) references [modifier, ..., object], the top of the
 stack first; the object can be another derived object (a reference: the modifiers above the reference line wrap
 the shared ones). Its k-th 0x2500 is the modifier context of reference slot k: 0x2510 = a Matrix3 (12 x f32, rows
-1 to 4, then u32 flags), 0x2511 = the context's box (min, max), +1e30 .. -1e30 when Max had not computed it
+1 to 4, then u32 flags; none: the identity, as getModContextTM answers for the XForm Reset XForm makes), 0x2511 = the context's box (min, max), +1e30 .. -1e30 when Max had not computed it
 before saving, and 0x2512 = the modifier's data for this node (reader/edits.py reads it), kept as a copy indexed
 on its own: a Modifier may outlive the compound file (convert keeps the UVW Maps it applied), and a chunk of the
 stream would keep the file mapped. A world-space modifier sits in a 0x2033 derived object, [world-space modifiers, the
@@ -48,6 +48,7 @@ _CONTEXT, _CONTEXT_TM, _CONTEXT_BOX, _CONTEXT_DATA = 0x2500, 0x2510, 0x2511, 0x2
 _INFO, _NAME, _OFF, _OFF_IN_VIEWS, _OFF_IN_RENDERS = 0x39BF, 0x0100, 0x0110, 0x0120, 0x0130
 MODIFIER_SUPERCLASSES = (classids.SC_OSMODIFIER, classids.SC_WSMODIFIER)
 _TM = struct.Struct("<12f")
+_IDENTITY = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
 _BOX = struct.Struct("<6f")
 
 
@@ -91,8 +92,8 @@ class _Info(collections.namedtuple("_Info", "class_id superclass name flags bloc
 
 
 def _matrix(chunk):
-    if chunk is None:
-        raise ChunkError("no matrix (0x2510)")
+    if chunk is None:  # stack_xform's FixtureXFormReset: 0x2511 and 0x2513 only
+        return _IDENTITY
     if chunk.payload_size < _TM.size:
         raise ChunkError("0x2510 of %d bytes" % chunk.payload_size)
     v = _TM.unpack(chunk.view()[:_TM.size])

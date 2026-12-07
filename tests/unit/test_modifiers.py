@@ -28,9 +28,6 @@ STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 # (FFD(box) 4x4x4, stack_ffd): MaxDrop names them by the class directory
 COUNTS_IN_SHOWN_NAME = {(0x8AB36CC5, 0x82D7FE74), (0x98F37A63, 0x3FFE9BCA)}
 SHOWN_COUNTS = re.compile(r" \d+x\d+x\d+$")
-# stack_xform: the context of the XForm Reset XForm makes holds no 0x2510 (3ds Max's context: the identity); the
-# reader keeps no context and names it in the stack's issues (maxdrop-8gz.4.11 reads it as the identity)
-CONTEXT_ISSUES = {"FixtureXFormReset": ["modifier context 0: no matrix (0x2510)"]}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -88,7 +85,7 @@ class TestFixtures(unittest.TestCase):
                 for n in oracle["nodes"]:
                     st, plain = stacks[n["name"]]
                     label = n["name"]
-                    self.assertEqual([why for _i, why in st.issues], CONTEXT_ISSUES.get(label, []), label)
+                    self.assertEqual([why for _i, why in st.issues], [], label)
                     self.assertEqual(st.base, plain.base if plain is not None else None, label)
                     want = list(reversed(n["modifiers"]))
                     self.assertEqual([m.class_id for m in st.modifiers], [_cid(m["class_id"]) for m in want], label)
@@ -104,9 +101,6 @@ class TestFixtures(unittest.TestCase):
                                      [(m["enabled"], m["enabled_in_views"], m["enabled_in_renders"]) for m in want],
                                      label)
                     for m, w in zip(st.modifiers, want):
-                        if label in CONTEXT_ISSUES:
-                            self.assertIsNone(m.context, label)
-                            continue
                         self.assertIsNotNone(m.context, label)
                         if m.world_space:  # its context in the file: identity, the box of the stack below
                             self.assertEqual(m.context.tm, IDENTITY_4, label)
@@ -322,6 +316,24 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual([m.index for m in st.modifiers], [2, 1])
         self.assertEqual([m.context for m in st.modifiers], [None, None])
         self.assertEqual(len(st.issues), 2)
+
+    def test_context_without_a_matrix(self):
+        """A context without 0x2510 (stack_xform's FixtureXFormReset: 0x2511 and 0x2513 only) is the identity, as
+        getModContextTM answers, with its box and data and no issue; a damaged 0x2510 stays an issue."""
+        data = node(0x2512, leaf(0x2740, struct.pack("<I", 4)))
+        box = struct.pack("<6f", -1, -2, -3, 1, 2, 3)
+        s = _scene(node(0), _modifier(1), _modifier(1),
+                   _derived(0x2032, (1, 2, 0), [_context(tm=None, box=box), node(0x2500, data)]))
+        st = modifiers.Modifiers(s).object_stack(3)
+        top, bottom = st.modifiers[::-1]
+        self.assertEqual(st.issues, ())
+        self.assertEqual((top.context.tm, top.context.box), (IDENTITY_4, ((-1.0, -2.0, -3.0), (1.0, 2.0, 3.0))))
+        self.assertEqual((bottom.context.tm, bottom.context.box), (IDENTITY_4, None))
+        self.assertEqual(bottom.context.data.first(0x2740).unpack("<I"), (4,))
+        s = _scene(node(0), _modifier(1), _derived(0x2032, (1, 0), [_context(tm=IDENTITY[:47])]))
+        st = modifiers.Modifiers(s).object_stack(2)
+        self.assertIsNone(st.modifiers[0].context)
+        self.assertEqual([why for _i, why in st.issues], ["modifier context 0: 0x2510 of 47 bytes"])
 
     def test_non_finite_tm_and_box(self):
         nan_tm = struct.pack("<12fI", float("nan"), 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 7)

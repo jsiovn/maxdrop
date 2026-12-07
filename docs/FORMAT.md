@@ -155,7 +155,7 @@ A modifier context `0x2500`:
 
 | Chunk | Content | Shown by |
 |---|---|---|
-| `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only, 4 = turned and translated: stack_contexts) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6); absent in the context Reset XForm makes ([XForm](#xform)) |
+| `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only, 4 = turned and translated: stack_contexts) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6); absent in the context Reset XForm makes ([XForm](#xform)): the reader reads no `0x2510` as the identity |
 | `0x2511` | 6 x `f32`: the context's box, min then max; `+1e30` x 3, `-1e30` x 3 = not computed when saved | `getModContextBBoxMin/Max` where stored; FixtureSharedA/B `[-15, -5, -10]..[15, 5, 10]` |
 | `0x2513` | 4 bytes: `00 01 04 00` on most, `00 00 04 04` and `00 00 04 00` on the shared contexts | not decoded |
 | `0x2512` | the modifier's per-node data: empty in stack_basic (FixtureTurbo's TurboSmooth); in 29 of 126 contexts of scene A, 80 of 121 of scene B | Edit Spline, Edit Mesh and Edit Poly: [their section](#edit-spline-edit-mesh-and-edit-poly); Skin's in part: [its section](#attribute-holder-skin-morpher-and-physique-at-rest); other classes not decoded |
@@ -394,8 +394,8 @@ T(-c) G T(c) (FixtureXFormCenter 7.5), the context left out and inverse(C) * T(c
 and 15). The context's box plays no part.
 
 The context of the XForm Reset XForm makes holds no `0x2510` (only `0x2511` and `0x2513`; getModContextTM answers
-the identity): the reader names it ("modifier context 0: no matrix (0x2510)") and keeps no context; taken as the
-identity, the rule gives FixtureXFormReset within 9.2e-6.
+the identity): the reader reads it as the identity, its box and data kept (a damaged `0x2510` stays an issue and
+no context); the rule gives FixtureXFormReset within 9.2e-6.
 
 ### Edit Spline, Edit Mesh and Edit Poly
 
