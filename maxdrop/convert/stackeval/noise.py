@@ -30,7 +30,8 @@ Refused (not applied, the reason the report gives): Animate Noise on, or a value
 evaluated (xform.gizmo); a center that cannot be evaluated (xform.center); a gizmo and a center that are both moved;
 no context, or a context matrix that is not the identity; with fractal on, an iteration count that is not a whole
 number from 1 to MAX_ITERATIONS or a roughness outside 0 .. 1; a scale that is not above 0; a block or a value that
-cannot be read or is not finite; a displaced vertex that is not finite; a sub-object selection below. No bpy; numpy is imported when a mesh is evaluated.
+cannot be read or is not finite; a displaced vertex that is not finite; a sub-object selection below. No bpy; numpy
+is imported when a mesh is evaluated.
 """
 import functools
 import hashlib
