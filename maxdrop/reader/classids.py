@@ -124,6 +124,7 @@ FFD_4X4X4 = ClassId(0x21325596, 0x2CD10BD8)
 EDIT_SPLINE = ClassId(0x00000060, 0)
 EDIT_MESH = ClassId(0x00000050, 0)
 EDIT_POLY = ClassId(0x79AA6E1D, 0x71A075B7)
+XFORM = ClassId(0x25215824, 0)
 
 # Materials, maps and their parts.
 STANDARD_MTL = ClassId(0x00000002, 0)
@@ -285,6 +286,7 @@ CLASSES = {
     (SC_OSMODIFIER, EDIT_SPLINE): "Edit Spline",
     (SC_OSMODIFIER, EDIT_MESH): "Edit Mesh",
     (SC_OSMODIFIER, EDIT_POLY): "Edit Poly",
+    (SC_OSMODIFIER, XFORM): "XForm",
     (SC_MATERIAL, STANDARD_MTL): "Standard",
     (SC_TEXMAP_CONTAINER, STD_TEXMAPS): "Texmaps",
     (SC_MATERIAL, MULTI_SUB_MTL): "Multi/Sub-Object",

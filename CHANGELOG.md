@@ -52,6 +52,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   FFD 2x2x2 also with Deform All Vertices, over a flat object (a plane) and in a file saved before 3ds Max computed
   its box. Deform All Vertices, a flat object or a box not saved on FFD 3x3x3 and 4x4x4, and FFD(box) and FFD(cyl)
   are not applied yet (a line in the report).
+- Modifiers: an XForm moves the vertices as 3ds Max does (its gizmo's position, rotation and scale and its center,
+  each object's own modifier context when one XForm is shared, also the XForm Reset XForm makes); a UVW Map above it
+  is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. An XForm above a
+  sub-object selection, under a modifier context with a scale, a shear or a mirror, or with a gizmo or center that
+  cannot be evaluated is not applied (a line in the report).
 - Modifiers: an object left in a sub-object level with a selection (an Editable Poly or Editable Mesh, an Edit Mesh
   or an Edit Poly) passes it up the stack as in 3ds Max: an FFD 2x2x2 above a vertex selection moves the selected
   vertices alone and a Smooth above a face selection smooths the selected faces alone (the others keep their

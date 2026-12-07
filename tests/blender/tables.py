@@ -84,7 +84,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s and 4x4x4s applied (the UVW Maps above too), FFD(box) not
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s applied, FFD(box) and FFD(cyl) not
-    "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
+    "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys move, hide or are refused: the mapping stays
     "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
     "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
@@ -160,8 +160,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "stack_ffd": {"FixtureFFD3Turbo": 0, None: 48},
                # the same boxes; the plane: one group, no edge between two faces of different groups
                "stack_ffd_b": {"FixtureFFDFlat": 0, None: 48},
-               # boxes of 2 x 2 x 2 segments, a group per side (its XForms are not applied)
-               "stack_xform": 24,
+               # boxes of 2 x 2 x 2 segments, a group per side (its XForms move vertices alone); FixtureXFormTurbo's
+               # TurboSmooth (Smooth Result) none
+               "stack_xform": {"FixtureXFormTurbo": 0, None: 24},
                # boxes of 2 x 2 x 2 segments, a group per side (its Edit Polys move, hide or are refused)
                "stack_epoly": 24,
                # boxes of 2 x 2 x 2 segments, a group per side (its rest-pose modifiers are not applied)

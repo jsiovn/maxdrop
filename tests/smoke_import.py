@@ -68,9 +68,10 @@ UVW_MAP = ("0x000f72b1", "0x00000000")
 # the classes MaxDrop evaluates on a shape, below its Extrude (convert/stackeval/ SHAPES): Edit Spline
 SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
 # the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh, Edit Poly,
-# FFD 2x2x2, FFD 3x3x3, FFD 4x4x4
+# FFD 2x2x2, FFD 3x3x3, FFD 4x4x4, XForm
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
-             ("0x21325596", "0x2cd10bd0"), ("0x21325596", "0x2cd10bd9"), ("0x21325596", "0x2cd10bd8")}
+             ("0x21325596", "0x2cd10bd0"), ("0x21325596", "0x2cd10bd9"), ("0x21325596", "0x2cd10bd8"),
+             ("0x25215824", "0x00000000")}
 # evaluated classes refused above an extrusion (not measured): Smooth; an Edit Poly with an operation (not measured;
 # one without passes: no fixture has it). An Edit Mesh there is applied on the side faces of one closed spline's
 # extrusion (stack_bases), its moves refused: REFUSED names them
@@ -123,7 +124,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # stack_ffd_b: the UVW Maps above its FFD(box) and FFD(cyl) (not evaluated) and FixtureFFDNoBox's
                   # (no gizmo)
                   "stack_ffd_b.max": 3,
-                  "stack_xform.max": 2,  # stack_xform: what sits above its XForms (maxdrop-8gz.6.7)
+                  "stack_xform.max": 0,  # stack_xform: every XForm applied, and what sits above them
                   "stack_epoly.max": 11,  # stack_epoly: eleven Edit Polys refused (maxdrop-8gz.6.5)
                   "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers (maxdrop-8gz.6.8)
                   "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (maxdrop-8gz.6.9)
