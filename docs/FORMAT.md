@@ -798,12 +798,18 @@ modifier under test and a UVW Map above it (FixtureRestSkin also a TurboSmooth a
 the cases. Its sidecar `tests/fixtures/stack_rest.eval.jsonl` holds per node, in object space, 3ds Max's evaluated
 mesh under `eval`, under `probed` the same with the modifiers above the one under test switched off (its output) and
 under `below` with the modifier under test switched off too (the mesh it receives); a bone's three are the same.
+stack_rest_b (`tools/fixtures/stack_rest_b.ms`, the same boxes, a UVW Map above each modifier, its sidecar as
+stack_rest's) adds Skins under an object offset (the skinned node's pivot moved and turned before the binding: at
+rest, the bone turned and moved after it, node and bone turned and moved together; the bone's pivot moved and turned:
+at rest, posed) and Morphers of four channels (each target moving other vertices or along another axis) with the
+global limits on (-20 / 60) and off, channels past them, with their own limits (-10 / 30) and switched off, and two
+channels left at 0 by the default limits (0 / 100).
 
 | Class | ClassID, superclass | References | Its own data |
 |---|---|---|---|
 | Attribute Holder (MAXScript `EmptyModifier`) | `(0x6335C722, 0x86DAB700)`, `0x810` | none | `0x0010`, 8 bytes `01 00 00 00 00 00 00 00` (not decoded); no `0x2512` in its context |
-| Skin | `(0x0095C723, 0x00015666)`, `0x810` | `0x2034` of 22 slots with one bone: 0 ParamBlock2, 1 Bezier Point3, 2 to 6 ParamBlock2, 7 to 9 empty, 10 the bone's node, 11 and 12 Bezier Point3, 13 to 16 Bezier Float, 17 to 21 empty | `0x0480` the bone's node matrix when it was bound (`0x03E8`: 12 `f32`, rows 1 to 4, then `0x03F2`), `0x0025` its inverse; per context, in `0x2512`: `0x0010` the skinned node's matrix when it was bound, `0x0040` the vertex count (26), `0x0490` 52 bytes per vertex (the weights: not decoded), `0x0510` the skinned node's index. Not decoded: on the Skin `0x0020` (1), `0x0520`, `0x0030`, `0x0160`, `0x0400`, `0x0410`, `0x0230`, `0x0490` (empty), `0x0530`, `0x0550`; in `0x2512` `0x0540`, `0x0560`, `0x0220`, `0x0240`, `0x0250`, `0x0460`, `0x0500` |
-| Morpher | `(0x17BB6854, 0xA5CBA2A3)`, `0x810` | `0x2035` announces 3001 slots, 0 to 100 hold old ParamBlocks: slot 0 one of 6 parameters (not decoded), slot k channel k's, whose one parameter is held by a controller (a Bezier Float: the channel's value in percent, `0x2501`) | channel k in `0x0200` + k - 1 (100 containers): `0x0101` the point count (0: an empty channel), `0x0140` the target's points (3 `f32` each, object space), `0x0150` one `f64` per point (1.0: not decoded), `0x0160` per point the offset of one percent (3 `f32`: (target - base) / 100), `0x0110` a `0x2700` BitArray of the points, `0x0120` the UTF-16 channel name (the target's name, kept after the target is deleted; `- empty -` on an empty channel), `0x0130` 7 values (the first 1 on a channel in use, 0 on an empty one; the sixth an `f32` 100 on both, not decoded); not decoded: a channel's `0x0180`, `0x0182`, `0x0183` (4 bytes each), the modifier's `0x0180`, `0x0185`, `0x0191`, `0x0195` |
+| Skin | `(0x0095C723, 0x00015666)`, `0x810` | `0x2034` of 22 slots with one bone: 0 ParamBlock2, 1 Bezier Point3, 2 to 6 ParamBlock2, 7 to 9 empty, 10 the bone's node, 11 and 12 Bezier Point3, 13 to 16 Bezier Float, 17 to 21 empty | `0x0480` the bone's node matrix when it was bound (`0x03E8`: 12 `f32`, rows 1 to 4, then `0x03F2`), `0x0025` the inverse of the bone's object matrix (its offset times its node matrix: the inverse of `0x0480` for a bone without an offset); per context, in `0x2512`: `0x0010` the skinned node's object matrix (its offset times its node matrix) when it was bound, `0x0040` the vertex count (26), `0x0490` 52 bytes per vertex (the weights: not decoded), `0x0510` the skinned node's index. Not decoded: on the Skin `0x0020` (1), `0x0520`, `0x0030`, `0x0160`, `0x0400`, `0x0410`, `0x0230`, `0x0490` (empty), `0x0530`, `0x0550`; in `0x2512` `0x0540`, `0x0560`, `0x0220`, `0x0240`, `0x0250`, `0x0460`, `0x0500` |
+| Morpher | `(0x17BB6854, 0xA5CBA2A3)`, `0x810` | `0x2035` announces 3001 slots, 0 to 100 hold old ParamBlocks: slot 0 the global settings (6 parameters: 0 Use Limits, an `int`, 1 by default; 1 and 2 its Minimum and Maximum, `f32`, 0 and 100 by default; 3 to 5 `int`, not decoded), slot k channel k's, whose one parameter is held by a controller (a Bezier Float: the channel's value in percent, `0x2501`) | channel k in `0x0200` + k - 1 (100 containers): `0x0101` the point count (0: an empty channel), `0x0140` the target's points (3 `f32` each, object space), `0x0150` one `f64` per point (1.0: not decoded), `0x0160` per point the offset of one percent (3 `f32`: (target - base) / 100), `0x0110` a `0x2700` BitArray of the points, `0x0120` the UTF-16 channel name (the target's name, kept after the target is deleted; `- empty -` on an empty channel), `0x0130` 7 values of 4 bytes (`u32` 1 on a channel in use, 0 on an empty one; `u32` 1 and 0 (not decoded) around the `u32` of the channel's own Use Limits (1 on); its own Minimum and Maximum, `f32`, 0 and 100 by default; `u32` Channel Active, 0 on a channel switched off); not decoded: a channel's `0x0180`, `0x0182`, `0x0183` (4 bytes each), the modifier's `0x0180`, `0x0185`, `0x0191`, `0x0195` |
 | Physique | `(0x00000100, 0)`, `0x810` | none | one container `0x2703` (not decoded); no `0x39BF` (no name, read with every switch on); in its context a `0x2512` holding a `0x2504` (not decoded) |
 
 The bones are Bone objects `(0x28BF6E8D, 0x2ECCA840)`, superclass `0x10`, references `[ParamBlock2]`: MaxDrop builds
@@ -825,14 +831,22 @@ and `below` with `probed`, per node (largest deviation, file units):
 | FixtureRestMorph (channel 1 at 0 %) | 0 | 0 | |
 | FixtureRestMorphHalf (channel 1 at 50 %) | 0 | 5 | p + v * `0x0160`, v the channel's value (50): 7.5e-8 |
 | FixtureRestPhysique (attached to nothing) | 0 | 0 | |
+| stack_rest_b: FixtureRestBSkinPivot (an object offset), FixtureRestBSkinPivotMoved (node and bone moved together), FixtureRestBSkinBonePivot (the bone with an offset) | 0 | 4.9e-7, 2.3e-5, 4e-6 | the rule with S and S' the skinned node's object matrices (S' at frame 0), B and N the bone's node matrices: 2e-6, 2e-5, 4.6e-6; with S' the skinned node's node matrix 10.6 apart; `0x0010` equals the object matrix at frame 0 within 3.7e-7 |
+| FixtureRestBSkinPivotPosed, FixtureRestBSkinBonePivotPosed (the bone turned and moved) | 0 | 9.4, 8.3 | the same rule: 9e-6, 1.6e-5 |
+| FixtureRestBMorphGlobal (global limits -20 / 60; channels at 150, -40, 50 switched off, 50 with its own limits -10 / 30) | 0 | 6 | the channels at 60, -20, 0, 50 % |
+| FixtureRestBMorphFree (global limits off; channels at 150, 50 and -40 with their own limits -10 / 30, 50 switched off) | 0 | 15 | the channels at 150, 30, -10, 0 % |
+| FixtureRestBMorphClamped (global limits 0 / 100; channels at -40, 50 switched off) | 0 | 0 | |
 
 So at rest each passes the mesh it receives unchanged, exactly; the UVW Map and the TurboSmooth above act on it as
 on the base. The UVW Maps were added after the pose: on the twins their gizmo fits the posed mesh, not the one
-below. What tells rest from posed in the file, without evaluating the modifier: a Morpher is at rest when
-every channel's controller reads 0 at frame 0 (or the channel is empty); a Skin is at rest when its bone's node
-matrix at frame 0 equals the matrix of `0x0480` and the skinned node's equals `0x2512`'s `0x0010` (the fixture
-shows one bone; the layout with several is not known). Physique could not be attached by script (3ds Max 2020 has
-no MAXScript route: the panel's pick only), so its rest is not shown.
+below. 3ds Max bounds a channel's value as it evaluates it (the controller keeps 150): by the global limits when
+they are on, whatever the channel's own; else by the channel's own when they are on; else not at all. A channel
+switched off moves nothing, whatever its value. What tells rest from posed in the file, without evaluating the
+modifier: a Morpher is at rest when every channel switched on that holds points reads 0 at frame 0 within those
+limits; a Skin is at rest when its bone's node matrix at frame 0 equals the matrix of `0x0480` and the skinned node's
+object matrix equals `0x2512`'s `0x0010`, or both moved together (the rule above is the identity; the fixtures show
+one bone; the layout with several is not known). Physique could not be attached by script (3ds Max 2020 has no
+MAXScript route: the panel's pick only), so its rest is not shown.
 
 ### Noise
 
@@ -4207,10 +4221,10 @@ Not shown by any fixture yet, so not stated above:
 - Of the rest-pose modifiers ([Attribute Holder, Skin, Morpher and Physique at
   rest](#attribute-holder-skin-morpher-and-physique-at-rest)): a Physique attached to bones (no script route in 3ds
   Max 2020), its `0x2703` and its context's `0x2512`; a Skin with several bones (which reference slots and chunks repeat per bone), its
-  weights (`0x0490`), its blocks and other chunks, a skinned node moved after the binding, a bone that is not a Bone
-  object; a Morpher with several channels or targets (progressive morph), limits, an animated channel, `0x0150`,
-  the rest of `0x0130`, `0x0180` to `0x0195` and its slot 0 block; the Attribute Holder's `0x0010`; the custom
-  attribute's own data.
+  weights (`0x0490`), its blocks and other chunks, a bone that is not a Bone object; a Morpher with several targets
+  on one channel (progressive morph), an animated channel or limit, limits whose Minimum is above their Maximum,
+  `0x0150`, `0x0130`'s second and fourth values, `0x0180` to `0x0195` and its slot 0 block's parameters 3 to 5; the
+  Attribute Holder's `0x0010`; the custom attribute's own data.
 - Of Noise ([Noise](#noise)): the permutation of 512 its `noise3` reads (the gradient table and the rule are
   reproduced; the permutation only by copying it out of 3ds Max, which MaxDrop does not do); Animate Noise on
   (phase and frequency); a fractional iteration count; the gizmo turned or scaled, gizmo and center moved

@@ -323,16 +323,15 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
           "stack_basic": ["modifiers: Noise not applied: its modifier context is not the identity (not measured)"]
           * 2,
-          # stack_rest_b: its Skins and Morphers passed, not applied (a line each)
-          "stack_rest_b": ["modifiers: Morpher is not applied: channel 1 is at -40 %, channel 2 is at 50 %, the mesh "
-                           "is its base shape",
-                           "modifiers: Morpher is not applied: channel 1 is at 150 %, channel 2 is at -40 %, channel "
-                           "3 is at 50 %, 1 more channel is not at 0, the mesh is its base shape",
-                           "modifiers: Morpher is not applied: channel 1 is at 150 %, channel 2 is at 50 %, channel "
-                           "3 is at -40 %, 1 more channel is not at 0, the mesh is its base shape",
-                           "modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its "
-                           "bind shape"]
-          + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 4}
+          # stack_rest_b: its Skins and Morphers passed, not applied (a line each; the pose under an object offset
+          # and the channels within their limits, switched on, told from the file)
+          "stack_rest_b": ["modifiers: Morpher is not applied: channel 1 is at 150 %, channel 2 is at 30 %, channel "
+                           "3 is at -10 %, the mesh is its base shape",
+                           "modifiers: Morpher is not applied: channel 1 is at 60 %, channel 2 is at -20 %, channel "
+                           "4 is at 50 %, the mesh is its base shape",
+                           "modifiers: Morpher is not applied: the mesh is its base shape"]
+          + ["modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its bind shape"] * 2
+          + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
