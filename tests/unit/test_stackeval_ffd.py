@@ -158,7 +158,8 @@ class StackFFD(unittest.TestCase):
                     self.assertEqual(len(issues[node.index]), 1 if cls is None or node_name in LEFT else 0)
                     if cls is None:
                         self.assertEqual(node.applied, ())
-                        self.assertTrue(node.modifiers[-1].startswith(("FFD(box)", "FFD(cyl)")), node.modifiers)  # top first
+                        # node.modifiers: top first
+                        self.assertTrue(node.modifiers[-1].startswith(("FFD(box)", "FFD(cyl)")), node.modifiers)
                         continue
                     self.assertEqual(node.applied[0], cls)
                     self.assertEqual(node.modifiers, LEFT.get(node_name, ()))
@@ -309,8 +310,8 @@ class Evaluate(unittest.TestCase):
         points[7] = (5.0, 5.0, 5.0)  # at index 1 along z: moves nothing
         self.scene = FakeScene({19: ffd_points(points)})
         out, _notes = self.run_ffd(ffd_modifier(box=flat))
-        self.assertLessEqual(float(numpy.abs(out.data.positions - [(-1.0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]).max()),
-                             1e-6)
+        want = numpy.asarray([(-1.0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)])
+        self.assertLessEqual(float(numpy.abs(out.data.positions - want).max()), 1e-6)
         self.scene = FakeScene({19: ffd_points()})
         self.carrier = stackeval.of_base(mesh(CUBE, FACES), stackeval.EDITABLE_POLY)  # (0.5, 0.5, 1) off the plane
         self.refused(r"^a vertex off its context box's axis of no extent \(not measured\)$", ffd_modifier(box=flat))

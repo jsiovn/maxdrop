@@ -26,11 +26,11 @@ below, under the identity context of the fixture).
 Refused (not applied, the reason the report gives): a deform mode that cannot be read, or not known; all vertices
 on FFD 3x3x3 or 4x4x4 or above a sub-object selection; a point controller in slots 3 to 2 + m^3 (animated points are
 not decoded); no context; no stored context box on FFD 3x3x3 or 4x4x4, under a context matrix that is not the
-identity or above a sub-object selection; a box with an axis of no extent on FFD 3x3x3 or 4x4x4, or a vertex off
-that axis on FFD 2x2x2 (not measured); control points that cannot be read; a lattice controller that is missing or
-cannot be evaluated; a matrix that cannot be inverted; a value that is not finite; a sub-object selection below
-other than vertices (a face selection, one no fixture shows: base.selected). FFD(box) and FFD(cyl) are not
-registered: FFD(box)'s cells at the end of two or three axes and its falloff, and FFD(cyl), are open.
+identity or above a sub-object selection (base.selected); a box with an axis of no extent on FFD 3x3x3 or 4x4x4,
+or a vertex off that axis on FFD 2x2x2 (not measured); control points that cannot be read; a lattice controller that
+is missing or cannot be evaluated; a matrix that cannot be inverted; a value that is not finite; a sub-object
+selection below other than vertices (a face selection, one no fixture shows: base.selected). FFD(box) and FFD(cyl)
+are not registered: FFD(box)'s cells at the end of two or three axes and its falloff, and FFD(cyl), are open.
 No bpy; numpy is imported when a mesh is evaluated.
 """
 import math
@@ -44,7 +44,6 @@ IN_VOLUME, ALL_VERTICES = 0, 1
 TOLERANCE = 0.001  # in s: 0.00099 outside the lattice deforms, 0.00101 does not (the probe)
 FLAT_TOLERANCE = 1e-5  # times the box's largest extent: a vertex this far off a flat box axis is off it
 CLASSES = {classids.FFD_2X2X2: 2, classids.FFD_3X3X3: 3, classids.FFD_4X4X4: 4}  # points per axis
-POINTS = 8  # FFD 2x2x2's
 _IDENTITY = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
 _FATAL = (controllers.UNKNOWN_CLASS, controllers.DAMAGED, controllers.NON_FINITE)
 
@@ -71,16 +70,14 @@ def _deform_mode(modifier, m):
 
 
 def _box(modifier, m, positions, mask):
-    """The context box (min, max): the stored one, or on FFD 2x2x2 under the identity context and above no selection
-    the box of positions."""
+    """The context box (min, max): the stored one, or on FFD 2x2x2 under the identity context the box of positions
+    (above a selection base.selected has refused already: a selection's context is stored)."""
     box = modifier.context.box
     if box is None:
         if m != 2:
             raise Refused("no stored context box")
         if tuple(map(tuple, modifier.context.tm)) != _IDENTITY:
             raise Refused("no stored context box under a context matrix that is not the identity (not measured)")
-        if mask is not None:  # base.selected refuses it first: a selection's context is always stored
-            raise Refused("no stored context box above a sub-object selection (not measured)")
         if not len(positions):
             raise Refused("no stored context box")
         import numpy

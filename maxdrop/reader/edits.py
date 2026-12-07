@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """The edits the M7 modifiers keep: Edit Mesh, Edit Poly and Edit Spline in a context's per-node data (0x2512),
-the FFDs' control points in their own chunks. Read and bounded here, never applied (convert/ decides what it can replay).
+the FFDs' control points in their own chunks. Read and bounded here, never applied (convert/ decides what it can
+replay).
 
     data = modifier.context.data                # reader/modifiers.py: the 0x2512 chunk, or None
     em = read_edit_mesh(data)                   # EditMesh(state, vertex_count, face_count, records in file order)
@@ -27,8 +28,8 @@ edges, 0x0220 faces, each a container of a BitArray. The level each was left in 
 Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS). Edit Spline: 0x2512{0x1000{0x1020 u32 state,
 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32
 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then
-the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2", "The FFD family") says which
-fixture shows what.
+the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2", "The FFD
+family") says which fixture shows what.
 
 The file comes from anywhere: a count is checked against its chunk's size before anything is made; a record cut
 short or longer than its items, a BitArray longer than its chunk, a float that is not finite, a leaf where a
