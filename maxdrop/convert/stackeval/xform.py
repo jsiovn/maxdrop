@@ -90,7 +90,10 @@ def transform(positions, context_tm, c, gizmo_tm):
         raise Refused("its context matrix cannot be inverted")
     shift = numpy.eye(4)
     shift[3, :3] = c
-    full = ctx @ shift @ g @ numpy.linalg.inv(ctx)
+    try:
+        full = ctx @ shift @ g @ numpy.linalg.inv(ctx)
+    except numpy.linalg.LinAlgError:
+        raise Refused("its context matrix cannot be inverted") from None
     p = numpy.asarray(positions, dtype=numpy.float64)
     with numpy.errstate(over="ignore", invalid="ignore"):
         moved = (p @ full[:3, :3] + full[3, :3]).astype(numpy.float32)

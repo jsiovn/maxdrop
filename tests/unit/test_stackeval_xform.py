@@ -24,10 +24,9 @@ if _TESTS not in sys.modules:
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
     controllers, conv, IDENTITY, mesh, numpy, reader_modifiers, ROOT, stackeval, UNIT_BOX,
 )
-import importlib  # noqa: E402
 
 classids = stackeval.classids
-xform = importlib.import_module(stackeval.__name__ + ".xform")
+xform = stackeval.xform
 
 XFORM = os.path.join(ROOT, "tests", "fixtures", "stack_xform.max")
 NODES = ("FixtureXFormMove", "FixtureXFormTurn", "FixtureXFormScale", "FixtureXFormCenterOnly", "FixtureXFormCenter",

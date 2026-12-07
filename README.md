@@ -25,9 +25,9 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   the mesh 3ds Max makes of it: walls, floors and ceilings drawn as outlines arrive closed, with their caps.
 - **UVW Map** (planar, box, cylindrical, spherical) applied to its map channel, and **TurboSmooth, MeshSmooth, Shell
   and Symmetry** kept as Subdivision Surface, Solidify and Mirror modifiers.
-- **Smooth, Edit Spline, FFD 2x2x2, 3x3x3, 4x4x4** (vertices inside the lattice), an **Edit Mesh** on an Editable
-  Mesh and an **Edit Poly** that only moves vertices of an Editable Poly applied as 3ds Max evaluates the stack,
-  from the bottom up to the first modifier MaxDrop does not apply.
+- **Smooth, Edit Spline, FFD 2x2x2, 3x3x3, 4x4x4** (vertices inside the lattice), **XForm**, an **Edit Mesh** on an
+  Editable Mesh and an **Edit Poly** that only moves vertices of an Editable Poly applied as 3ds Max evaluates the
+  stack, from the bottom up to the first modifier MaxDrop does not apply.
 - **Position, rotation, scale and the whole hierarchy**, matched by the file's own object references (two objects
   with the same name stay apart); groups and Dummy helpers become empties.
 - **Scene units**: a scene saved in millimeters, centimeters, inches or feet arrives at its real size in meters.
