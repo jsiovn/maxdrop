@@ -81,7 +81,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # else UVMap; the extrusions: EXTRUDE_UV_LAYERS
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
-    "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are refused: the base meshes are built
+    "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFDs are not evaluated: the base meshes are built
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are refused or not evaluated: the base meshes are built
     "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
@@ -149,8 +149,12 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes' Smooth acts on the selected faces alone, as
                # 3ds Max's (14 hard edges: between the selection's two sides and around it)
                "stack_select": {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14, None: 24},
-               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Meshes are refused)
-               "stack_emesh": 24,
+               # boxes of 2 x 2 x 2 segments, a group per side; its Edit Meshes applied: 3ds Max's hard edges (its
+               # sidecar's) where an edit changes them
+               "stack_emesh": {"FixtureEMVertDelete": 20, "FixtureEMVertDeleteMove": 21, "FixtureEMWeld": 23,
+                               "FixtureEMCollapse": 23, "FixtureEMDetach": 22, "FixtureEMExtrude": 38,
+                               "FixtureEMChamfer": 27, "FixtureEMTess": 25, "FixtureEMMixedA": 18, "FixtureEMMixedB": 18,
+                               "FixtureEMStacked": 19, None: 24},
                # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not evaluated)
                "stack_ffd": 48,
                # the same boxes; the plane: one group, no edge between two faces of different groups

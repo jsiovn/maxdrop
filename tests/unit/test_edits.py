@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of maxdrop/reader/edits.py, the edits of Edit Mesh, Edit Poly, Edit Spline and FFD 2x2x2: no Blender. Every
-node of stack_edits and the FFD nodes of stack_deform against the values docs/FORMAT.md names, and synthetic
+node of stack_edits, the records of stack_emesh and the FFD nodes of stack_deform against the values docs/FORMAT.md
+names, and synthetic
 chunks: cut short, a count past the chunk, an oversized record, a BitArray longer than its chunk, a NaN, a leaf
 where a container belongs give EditError; a record not read here is kept.
 
@@ -21,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 STACK_SELECT = os.path.join(ROOT, "tests", "fixtures", "stack_select.max")
+STACK_EMESH = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.max")
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
 if _PKG not in sys.modules:
@@ -57,6 +59,60 @@ def _read(path):
                 elif (m.superclass, m.class_id) == (MOD, classids.FFD_2X2X2):
                     out.setdefault(n.name, []).append(("FFD 2x2x2", edits.read_ffd(s.chunk(m.index))))
     return out
+
+
+@unittest.skipUnless(os.path.exists(STACK_EMESH), "no stack_emesh")
+class TestStackEMesh(unittest.TestCase):
+    """The records stack_emesh adds (docs/FORMAT.md, the Edit Mesh table)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.read = _read(STACK_EMESH)
+
+    def records(self, name, kind, k=0):
+        em = self.read[name][k][1]
+        return [r for r in em.records if isinstance(r, kind)]
+
+    def test_every_record_is_read(self):
+        self.assertEqual(len(self.read), 19)
+        for name, found in self.read.items():
+            for cls, em in found:
+                self.assertEqual(cls, "Edit Mesh", name)
+                self.assertEqual([r for r in em.records if isinstance(r, edits.Unknown)], [], name)
+
+    def test_vertices_deleted_and_hidden(self):
+        self.assertEqual(self.records("FixtureEMVertDelete", edits.DeletedVertices),
+                         [edits.DeletedVertices(edits.Bits(26, (13,)))])
+        self.assertEqual(self.records("FixtureEMVertHide", edits.HiddenVertices),
+                         [edits.HiddenVertices(edits.Bits(26, (17,)))])
+
+    def test_face_remaps(self):
+        (flip,) = self.records("FixtureEMFlip", edits.FaceRemaps)
+        (face,) = flip.items
+        self.assertEqual((face.face, face.corners, face.vertices[:2]), (14, 3, (14, 13)))  # corner 2: anything
+        (maps,) = self.records("FixtureEMFlip", edits.MapFaceRemaps)
+        self.assertEqual([(f.face, f.corners, f.vertices[:2]) for f in maps.items], [(14, 3, (23, 22))])
+        (detach,) = self.records("FixtureEMDetach", edits.FaceRemaps)
+        self.assertEqual(detach.items, (edits.FaceRemap(14, 7, (26, 27, 29)), edits.FaceRemap(15, 7, (29, 28, 26))))
+
+    def test_map_vertex_set(self):
+        (r,) = self.records("FixtureEMChamfer", edits.MapVerticesSet)
+        self.assertEqual([it.vertex for it in r.items], [20])
+
+    def test_vertex_weights(self):
+        self.assertEqual(self.records("FixtureEMWeight", edits.VertexChannels),
+                         [edits.VertexChannels(edits.Bits(2, (1,)))])
+        (w,) = self.records("FixtureEMWeight", edits.VertexValues)
+        self.assertEqual((w.channel, len(w.values), w.values[0], set(w.values[1:])), (1, 26, 2.0, {1.0}))
+
+    def test_a_clone_from_nothing(self):
+        (r,) = self.records("FixtureEMTess", edits.Clones)
+        self.assertEqual([c.source for c in r.items], [-1, -1, -1])
+        self.assertEqual(r.items[1].offset, (10.0, 5.0, 20.0))
+
+    def test_made_faces_name_their_face(self):
+        (r,) = self.records("FixtureEMChamfer", edits.MadeFaces)
+        self.assertEqual([f.lead for f in r.items], [0, 42, 0, 16])
 
 
 @unittest.skipUnless(os.path.exists(STACK_EDITS), "no stack_edits")
@@ -245,11 +301,25 @@ NAN = float("nan")
 class TestSynthetic(unittest.TestCase):
     def test_mesh_records_round_trip(self):
         em = edits.read_edit_mesh(mesh(moves((1, (1.0, 2.0, 3.0))), node(0x0270, bitarray(48, b"\x01" + bytes(5))),
-                                       leaf(0x0170, b"\x01\x02"), node(0x0400, bitarray(26, b"\x03" + bytes(3))),
+                                       leaf(0x0999, b"\x01\x02"), node(0x0400, bitarray(26, b"\x03" + bytes(3))),
                                        node(0x0410, leaf(0x0001))))
         self.assertEqual(em.records, (edits.Moves((edits.Move(1, (1.0, 2.0, 3.0)),)),
-                                      edits.DeletedFaces(edits.Bits(48, (0,))), edits.Unknown(0x0170, 2),
+                                      edits.DeletedFaces(edits.Bits(48, (0,))), edits.Unknown(0x0999, 2),
                                       edits.Selection(0x0400, edits.Bits(26, (0, 1))), edits.Unknown(0x0410, 6)))
+        remap = struct.pack("<5I", 3, 5, 1, 0xFFFFFFFF, 2)
+        em = edits.read_edit_mesh(mesh(leaf(0x0130, u32(1) + struct.pack("<i3f", -1, 1.0, 2.0, 3.0)),
+                                       leaf(0x0210, u32(1) + remap), leaf(0x033B, u32(1) + remap),
+                                       leaf(0x0330, u32(1) + struct.pack("<I3f", 4, 0.5, 0.25, 0.0)),
+                                       node(0x0170, bitarray(26, b"\x04" + bytes(3))),
+                                       node(0x0340, bitarray(2, b"\x02")), leaf(0x0360, u32(1) + struct.pack("<2f", 1, 2)),
+                                       node(0x0430, bitarray(26, b"\x00\x01" + bytes(2)))))
+        self.assertEqual(em.records, (
+            edits.Clones((edits.Clone(-1, (1.0, 2.0, 3.0)),)),
+            edits.FaceRemaps((edits.FaceRemap(3, 5, (1, 0xFFFFFFFF, 2)),)),
+            edits.MapFaceRemaps((edits.FaceRemap(3, 5, (1, 0xFFFFFFFF, 2)),)),
+            edits.MapVerticesSet((edits.MapVertexSet(4, (0.5, 0.25, 0.0)),)),
+            edits.DeletedVertices(edits.Bits(26, (2,))), edits.VertexChannels(edits.Bits(2, (1,))),
+            edits.VertexValues(1, (1.0, 2.0)), edits.HiddenVertices(edits.Bits(26, (8,)))))
 
     def test_bits_past_the_count_are_ignored_and_trailing_bytes_allowed(self):
         em = edits.read_edit_mesh(mesh(node(0x0270, bitarray(3, b"\xff\xff"))))
@@ -267,6 +337,14 @@ class TestSynthetic(unittest.TestCase):
             "bits past the chunk": mesh(node(0x0270, bitarray(48, bytes(5)))),
             "bits without a count": mesh(node(0x0270, leaf(0x2700, b"\x01"))),
             "deleted faces as a leaf": mesh(leaf(0x0270, bytes(10))),
+            "deleted vertices as a leaf": mesh(leaf(0x0170, bytes(10))),
+            "hidden vertices without bits": mesh(node(0x0430, leaf(0x0001))),
+            "remap cut short": mesh(leaf(0x0210, u32(1) + bytes(16))),
+            "map remap oversized": mesh(leaf(0x033B, u32(1) + bytes(21))),
+            "nan map vertex set": mesh(leaf(0x0330, u32(1) + struct.pack("<I3f", 0, NAN, 0.0, 0.0))),
+            "vertex values of 6 bytes": mesh(leaf(0x0360, bytes(6))),
+            "vertex values without a channel": mesh(leaf(0x0360, b"\x01")),
+            "nan vertex value": mesh(leaf(0x0360, u32(1) + struct.pack("<f", NAN))),
             "deleted faces without bits": mesh(node(0x0270, leaf(0x0001))),
             "record as a container": mesh(node(0x0140, leaf(0x0001))),
             "constant of 5 bytes": mesh(leaf(0x0300, bytes(5))),
@@ -391,6 +469,7 @@ class TestSynthetic(unittest.TestCase):
                 "items": (edits.read_edit_mesh, mesh(moves(*((k, ZERO) for k in range(6))))),
                 "records": (edits.read_edit_mesh, mesh(*(leaf(0x0999) for _k in range(7)))),
                 "set bits": (edits.read_edit_mesh, mesh(node(0x0270, bitarray(8, bytes([0xFF]))))),
+                "vertex values": (edits.read_edit_mesh, mesh(leaf(0x0360, u32(1) + bytes(24)))),
                 "offsets": (edits.read_edit_poly, poly(operation(53, data=node(
                     0x0238, leaf(0x12C3, u32(6)), leaf(0x12C4, bytes(72)))))),
                 "parameters": (edits.read_edit_poly, poly(operation(53, *((k, u32(0)) for k in range(6))))),

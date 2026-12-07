@@ -5,7 +5,7 @@
 """What the tests of maxdrop/convert/stackeval/ share: numpy when present, the package loaded without Blender, the
 stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
 groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
-its sidecar, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and synthetic Edit Spline
+stack_emesh and their sidecars, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and synthetic Edit Spline
 data; the Edit Poly nodes of stack_edits and synthetic Edit Poly data; the FFD nodes of stack_deform evaluated
 in their open file and synthetic FFD modifiers."""
 import importlib
@@ -26,6 +26,8 @@ DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 DEFORM_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_deform.eval.jsonl")
 EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 EDITS_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_edits.eval.jsonl")
+EMESH = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.max")
+EMESH_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.eval.jsonl")
 
 _PKG = "maxdrop_convert_test"  # the same package as test_convert_scene: the add-on's __init__ never runs
 if _PKG not in sys.modules:
@@ -130,6 +132,22 @@ def edits_mesh_nodes():
             st = stacks.stack(node)
             if st.modifiers and st.modifiers[0].class_id == classids.EDIT_MESH:
                 out.append((node.name, st.modifiers[0], geometry.read_mesh(sc, st.base)))
+    return out
+
+
+def emesh_nodes():
+    """[(node name, its Edit Mesh reader Modifiers bottom first, whether nothing else is above them, the base's reader
+    MeshData)] of stack_emesh, in walk order (detached: usable once the file is closed)."""
+    out = []
+    with cfb.CompoundFile(EMESH) as cf:
+        sc = reader_scene.Scene.from_file(cf)
+        stacks = reader_modifiers.Modifiers(sc)
+        for i in sc.walk():
+            node = sc.node(i)
+            st = stacks.stack(node)
+            ems = [m for m in st.modifiers if m.class_id == classids.EDIT_MESH]
+            if ems:
+                out.append((node.name, ems, len(ems) == len(st.modifiers), geometry.read_mesh(sc, st.base)))
     return out
 
 

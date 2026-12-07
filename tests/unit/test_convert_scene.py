@@ -113,7 +113,7 @@ UV_LAYERS = {
                                                                "FixtureBaseEMeshExtrudeDelete": [],
                                                                "FixtureBaseEMeshExtrudeMatID": []}),
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
-    "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are refused: the base meshes are built
+    "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFDs are not evaluated: the base meshes are built
     "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are refused or not evaluated: the base meshes are built
     "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
@@ -192,6 +192,9 @@ SHARP_EDGES_PRIMITIVES = {"FixtureBox": 36, "FixtureBoxDown": 12, "FixtureBoxNoM
                           "FixtureCylinderSlice": 30, "FixtureCylinderSliceDown": 19, "FixtureConeSlice": 26,
                           "FixtureTubeSlice": 36, "FixtureTorusSlice": 60}
 FLAT_MESHES = {"FixtureGeoOcta"}
+# meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
+# chamfer face (group 0)
+PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
@@ -263,10 +266,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_deform: its Smooths and FFDs are applied, prevent indirect smoothing approximated
           # (FixtureSmoothIndirectUVW and FixtureSmoothIndirectTurbo)
           "stack_deform": ["modifiers: Smooth: prevent indirect smoothing is approximated"] * 2,
-          # stack_edits: its Edit Splines, Edit Meshes and Edit Polys are applied but FixtureEMeshCreate's (a clone
-          # and a made face) and FixtureEPolyExtrude's (an extrude)
-          "stack_edits": ["modifiers: Edit Mesh not applied: record 0x0130 is not evaluated",
-                          "modifiers: Edit Poly not applied: operation 41 is not evaluated"],
+          # stack_edits: its Edit Splines, Edit Meshes and Edit Polys are applied but FixtureEPolyExtrude's (an
+          # extrude)
+          "stack_edits": ["modifiers: Edit Poly not applied: operation 41 is not evaluated"],
           # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is applied under its turned and moved context,
           # and so are the UVW Maps above the meshes; the Edit Spline pair's stays a curve
           "stack_contexts": ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
@@ -284,14 +286,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_select: its FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys are applied, on the selection a Sub
           # node passes up as 3ds Max (docs/FORMAT.md "A sub-object selection below"), on everything on an Obj node
           "stack_select": [],
-          # stack_emesh: every Edit Mesh is refused at its first record MaxDrop does not evaluate (maxdrop-8gz.6.4)
-          "stack_emesh": ["modifiers: Edit Mesh not applied: attribute change 0x1 is not evaluated",
-                          "modifiers: Edit Mesh not applied: attribute change 0x8 is not evaluated"]
-          + ["modifiers: Edit Mesh not applied: record 0x0130 is not evaluated"] * 10
-          + ["modifiers: Edit Mesh not applied: record 0x0170 is not evaluated"] * 4
-          + ["modifiers: Edit Mesh not applied: record 0x0210 is not evaluated",
-             "modifiers: Edit Mesh not applied: record 0x0340 is not evaluated",
-             "modifiers: Edit Mesh not applied: record 0x0430 is not evaluated"],
+          # stack_emesh: every Edit Mesh is applied, as 3ds Max (its sidecar)
+          "stack_emesh": [],
           # stack_ffd: what sits above its FFDs (3x3x3, 4x4x4 and FFD(box) are not evaluated: maxdrop-8gz.6.6)
           "stack_ffd": ["modifiers: TurboSmooth above FFD 3x3x3 is not converted"]
           + ["uvw map: a UVW Map above FFD 3x3x3 is not evaluated"] * 2
@@ -356,6 +352,10 @@ SHARP_EDGES_TWO_SEGMENT_BOX = 24
 SHARP_EDGES_EDITS = {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0}
 # stack_contexts: FixtureCtxEMeshA's deleted face opens two box edges, as FixtureEMeshDelete's
 SHARP_EDGES_CONTEXTS = {"FixtureCtxEMeshA": 22}
+# stack_emesh: its Edit Meshes applied, 3ds Max's hard edges (its sidecar's) where an edit changes them
+SHARP_EDGES_EMESH = {"FixtureEMVertDelete": 20, "FixtureEMVertDeleteMove": 21, "FixtureEMWeld": 23,
+                     "FixtureEMCollapse": 23, "FixtureEMDetach": 22, "FixtureEMExtrude": 38, "FixtureEMChamfer": 27,
+                     "FixtureEMTess": 25, "FixtureEMMixedA": 18, "FixtureEMMixedB": 18, "FixtureEMStacked": 19}
 # shapes under a UVW Map, which 3ds Max fills into a mesh: curves, the UVW Map not evaluated (stack_contexts' Edit
 # Spline pair, its Edit Spline applied)
 CURVES_UNDER_EXTRUDE = {"FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
@@ -641,8 +641,13 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_FFD_B.get(md.name, want_here)
                 if name == "stack_select":
                     want_here = SHARP_EDGES_SELECT.get(md.name, want_here)
+                if name == "stack_emesh":
+                    want_here = SHARP_EDGES_EMESH.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 # an unsmoothed GeoSphere has no smoothing group: every face flat
+                if md.name in PARTLY_FLAT:
+                    self.assertEqual(int(md.sharp_faces.sum()), PARTLY_FLAT[md.name], md.name)
+                    continue
                 self.assertEqual(bool(md.sharp_faces.any()), md.name in FLAT_MESHES, "%s %s" % (name, md.name))
                 if md.name in FLAT_MESHES:
                     self.assertTrue(md.sharp_faces.all(), name)

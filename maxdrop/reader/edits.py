@@ -15,10 +15,12 @@ FFD 2x2x2 in its own chunks. Read and bounded here, never applied (convert/ deci
     CONTEXT_READERS[(superclass, class_id)]     # the reader of a class whose data is in its context
 
 Edit Mesh: 0x2512{0x2740 u32 state, 0x4000{0x0100 u32 vertex count, 0x0110 u32 face count, records}}; a record is
-a u32 count then fixed-size items (Clones 0x0130, Moves 0x0140, MadeFaces 0x0208, AttributeChanges 0x0220,
-SmoothingChanges 0x0230, MapVertices 0x0334, MapFaces 0x0338: one record per chunk), a BitArray (DeletedFaces
-0x0270; Selection 0x0400, 0x0410, 0x0420 when they hold one), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328);
-any other record is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id,
+a u32 count then fixed-size items (Clones 0x0130, Moves 0x0140, MadeFaces 0x0208, FaceRemaps 0x0210,
+AttributeChanges 0x0220, SmoothingChanges 0x0230, MapVerticesSet 0x0330, MapVertices 0x0334, MapFaces 0x0338,
+MapFaceRemaps 0x033B: one record per chunk), a container of a BitArray (DeletedVertices 0x0170, DeletedFaces 0x0270,
+VertexChannels 0x0340, HiddenVertices 0x0430; Selection 0x0400, 0x0410, 0x0420 when they hold one), a u32 channel
+then one f32 per vertex (VertexValues 0x0360), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328); any other record
+is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id,
 0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238 (0x12C3 u32
 count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name); the selections before them: 0x0200 vertices, 0x0210
 edges, 0x0220 faces, each a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit
@@ -55,6 +57,8 @@ _BITS = 0x2700
 _MESH_STATE, _MESH_EDIT, _VERTEX_COUNT, _FACE_COUNT = 0x2740, 0x4000, 0x0100, 0x0110
 _CLONES, _MOVES, _MADE_FACES, _ATTRIBUTES, _SMOOTHING = 0x0130, 0x0140, 0x0208, 0x0220, 0x0230
 _DELETED_FACES, _MAP_VERTICES, _MAP_FACES = 0x0270, 0x0334, 0x0338
+_FACE_REMAPS, _MAP_VERTICES_SET, _MAP_FACE_REMAPS, _VERTEX_VALUES = 0x0210, 0x0330, 0x033B, 0x0360
+_DELETED_VERTICES, _VERTEX_CHANNELS, _HIDDEN_VERTICES = 0x0170, 0x0340, 0x0430
 _CONSTANTS = frozenset((0x0300, 0x0320, 0x0324, 0x0328))
 _SELECTIONS = frozenset((0x0400, 0x0410, 0x0420))
 # Edit Poly
@@ -74,7 +78,10 @@ EDIT_MESH_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}
 EDIT_POLY_LEVELS = {0: OBJECT, 1: VERTEX, 4: FACE}  # 4: polygon level
 
 _VECTOR = struct.Struct("<3f")
-_CLONE = struct.Struct("<I3f")
+_CLONE = struct.Struct("<i3f")  # source -1: a vertex made at its offset (FixtureEMTess)
+_INDEXED_VECTOR = struct.Struct("<I3f")
+_REMAP = struct.Struct("<5I")
+_F32 = struct.Struct("<f")
 _MADE_FACE = struct.Struct("<6I")
 _TRIPLE = struct.Struct("<3I")
 _SPLINE_RECORD = struct.Struct("<ii3fI")
@@ -90,7 +97,7 @@ class Bits(collections.namedtuple("Bits", "count indices")):
 
 
 class Clone(collections.namedtuple("Clone", "source offset")):
-    """A vertex made by a clone, appended: at vertex source plus offset."""
+    """A vertex made, appended: at incoming vertex source's position plus offset; source -1: at offset."""
     __slots__ = ()
 
 
@@ -99,8 +106,8 @@ class Move(collections.namedtuple("Move", "vertex offset")):
 
 
 class MadeFace(collections.namedtuple("MadeFace", "lead vertices smoothing flags")):
-    """A face made, appended: lead the first u32 (0 in every fixture), its three vertices, its smoothing groups and
-    flags (the high 16 bits: the zero-based material ID)."""
+    """A face made, appended: lead the face it was made from, its three vertices, its smoothing groups and flags (the
+    high 16 bits: the zero-based material ID; the low bits the edge visibility 0x1, 0x2, 0x4)."""
     __slots__ = ()
 
     @property
@@ -108,8 +115,20 @@ class MadeFace(collections.namedtuple("MadeFace", "lead vertices smoothing flags
         return self.flags >> 16
 
 
+class FaceRemap(collections.namedtuple("FaceRemap", "face corners vertices")):
+    """Face face's corners in mask corners (0x1, 0x2, 0x4: corners 0, 1, 2) go to the same corner of vertices (three
+    indices; a corner not in the mask holds anything): vertices in 0x0210, map vertices in 0x033B."""
+    __slots__ = ()
+
+
+class MapVertexSet(collections.namedtuple("MapVertexSet", "vertex uvw")):
+    """Map vertex vertex set to uvw (0x0330)."""
+    __slots__ = ()
+
+
 class AttributeChange(collections.namedtuple("AttributeChange", "face what value")):
-    """what 0x10: the material ID, value = the zero-based ID shifted left by 5."""
+    """what, a mask: 0x1, 0x2, 0x4 the visibility of edges 1, 2, 3, 0x8 hidden, 0x10 the material ID; value the same
+    bits, the zero-based ID shifted left by 5."""
     __slots__ = ()
 
 
@@ -143,7 +162,42 @@ class SmoothingChanges(collections.namedtuple("SmoothingChanges", "items")):
     __slots__ = ()
 
 
+class FaceRemaps(collections.namedtuple("FaceRemaps", "items")):
+    """0x0210: FaceRemap items, vertices."""
+    __slots__ = ()
+
+
 class DeletedFaces(collections.namedtuple("DeletedFaces", "bits")):
+    __slots__ = ()
+
+
+class DeletedVertices(collections.namedtuple("DeletedVertices", "bits")):
+    """0x0170: the incoming vertices deleted."""
+    __slots__ = ()
+
+
+class HiddenVertices(collections.namedtuple("HiddenVertices", "bits")):
+    """0x0430: the incoming vertices hidden."""
+    __slots__ = ()
+
+
+class VertexChannels(collections.namedtuple("VertexChannels", "bits")):
+    """0x0340: the vertex data channels the edit keeps (bit 1: the vertex weight)."""
+    __slots__ = ()
+
+
+class VertexValues(collections.namedtuple("VertexValues", "channel values")):
+    """0x0360: a vertex data channel's values, one float per incoming vertex (channel 1: the vertex weight)."""
+    __slots__ = ()
+
+
+class MapVerticesSet(collections.namedtuple("MapVerticesSet", "items")):
+    """Map channel 1's map vertices set (0x0330): MapVertexSet items."""
+    __slots__ = ()
+
+
+class MapFaceRemaps(collections.namedtuple("MapFaceRemaps", "items")):
+    """Map channel 1's map faces remapped (0x033B): FaceRemap items, map vertices."""
     __slots__ = ()
 
 
@@ -232,6 +286,10 @@ class EditSpline(collections.namedtuple("EditSpline", "state inputs maps stored"
     __slots__ = ()
 
 
+# Edit Mesh records that are a container of a BitArray: chunk id -> record class
+_BIT_RECORDS = {_DELETED_VERTICES: DeletedVertices, _DELETED_FACES: DeletedFaces, _VERTEX_CHANNELS: VertexChannels,
+                _HIDDEN_VERTICES: HiddenVertices}
+
 _BUDGET = contextvars.ContextVar("maxdrop_edits_budget")  # per read, per thread: [items left]
 
 
@@ -281,9 +339,10 @@ def _u32(chunk):
 
 
 def _finite(values, what):
+    values = tuple(float(x) for x in values)
     if not all(math.isfinite(x) for x in values):
         raise EditError("%s not finite" % what)
-    return tuple(float(x) for x in values)
+    return values
 
 
 def _counted(chunk, item):
@@ -316,14 +375,29 @@ def _bits(chunk):
     return Bits(n, tuple(k * 8 + b for k, byte in enumerate(raw) if byte for b in range(8) if byte >> b & 1))
 
 
-def _vector_items(cls, chunk, what):
-    return tuple(cls(v[0], _finite(v[1:], "%s %d" % (what, k))) for k, v in enumerate(_counted(chunk, _CLONE)))
+def _vector_items(cls, chunk, what, item=_INDEXED_VECTOR):
+    return tuple(cls(v[0], _finite(v[1:], "%s %d" % (what, k))) for k, v in enumerate(_counted(chunk, item)))
+
+
+def _remaps(chunk):
+    return tuple(FaceRemap(v[0], v[1], v[2:]) for v in _counted(chunk, _REMAP))
+
+
+def _vertex_values(chunk):
+    """0x0360: a u32 channel, then f32 values filling the payload."""
+    size = _leaf(chunk).payload_size
+    if size < 4 or size % 4:
+        raise EditError("0x%04X of %d bytes is not a channel and its values" % (chunk.id, size))
+    n = (size - 4) // 4
+    _take(n, "0x%04X" % chunk.id)
+    values = _finite((v for (v,) in _F32.iter_unpack(chunk.view()[4:])), "vertex value")
+    return VertexValues(chunk.unpack("<I")[0], values)
 
 
 def _mesh_record(c):
     cid = c.id
     if cid == _CLONES:
-        return Clones(_vector_items(Clone, c, "clone"))
+        return Clones(_vector_items(Clone, c, "clone", _CLONE))
     if cid == _MOVES:
         return Moves(_vector_items(Move, c, "move"))
     if cid == _MADE_FACES:
@@ -332,8 +406,16 @@ def _mesh_record(c):
         return AttributeChanges(tuple(AttributeChange(*v) for v in _counted(c, _TRIPLE)))
     if cid == _SMOOTHING:
         return SmoothingChanges(tuple(SmoothingChange(*v) for v in _counted(c, _TRIPLE)))
-    if cid == _DELETED_FACES:
-        return DeletedFaces(_bits(c))
+    if cid == _FACE_REMAPS:
+        return FaceRemaps(_remaps(c))
+    if cid == _MAP_FACE_REMAPS:
+        return MapFaceRemaps(_remaps(c))
+    if cid == _MAP_VERTICES_SET:
+        return MapVerticesSet(_vector_items(MapVertexSet, c, "map vertex set"))
+    if cid == _VERTEX_VALUES:
+        return _vertex_values(c)
+    if cid in _BIT_RECORDS:
+        return _BIT_RECORDS[cid](_bits(c))
     if cid == _MAP_VERTICES:
         return MapVertices(tuple(_finite(v, "map vertex %d" % k) for k, v in enumerate(_counted(c, _VECTOR))))
     if cid == _MAP_FACES:

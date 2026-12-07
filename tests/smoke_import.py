@@ -88,19 +88,13 @@ EDIT_MESH = ("0x00000050", "0x00000000")
 EDIT_POLY = ("0x79aa6e1d", "0x71a075b7")
 FFD_2 = ("0x21325596", "0x2cd10bd0")
 # node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
-REFUSED = {"FixtureEMeshCreate": EDIT_MESH,  # stack_edits: a clone and a made face
-           "FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
+REFUSED = {"FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
 # stack_bases: an Edit Mesh or an Edit Poly on a Box (3ds Max's order of its vertices and faces is not known), the
 # Edit Mesh moving an extrusion's vertices (its caps' triangles), a Smooth with prevent indirect smoothing on a
 # triangle mesh
 REFUSED.update({"FixtureBaseEMeshBox%s" % k: EDIT_MESH for k in ("Verts", "Delete", "MatID")})
 REFUSED.update({"FixtureBaseEPolyBox": EDIT_POLY, "FixtureBaseEMeshExtrudeVerts": EDIT_MESH,
                 "FixtureBaseSmoothMeshIndirect": SMOOTH})
-# stack_emesh: every Edit Mesh, at a record MaxDrop does not evaluate (maxdrop-8gz.6.4)
-REFUSED.update({"FixtureEM%s" % k: EDIT_MESH for k in ("VertDelete", "VertDeleteMove", "Weld", "Collapse", "Flip",
-                                                        "Edges", "FaceHide", "VertHide", "Weight", "Detach", "Extrude",
-                                                        "Chamfer", "Break", "Tess", "CloneUV", "MixedA", "MixedB",
-                                                        "Stacked", "MadeEdits")})
 # stack_epoly: an Edit Poly with an operation MaxDrop does not evaluate, or two transforms (maxdrop-8gz.6.5)
 REFUSED.update({"FixtureEP%s" % k: EDIT_POLY for k in ("TwoMoves", "EmptyExtrude", "EmptyMat", "MatID", "Smooth",
                                                         "ClearSmooth", "Flip", "Delete", "DeleteMove", "DeleteKeep",
@@ -118,8 +112,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "exposure.max": 2,  # exposure: FixtureExpTint's vignetting and white balance
                   # stack_deform: two Smooths' prevent indirect approximated
                   "stack_deform.max": 2,
-                  # stack_edits: FixtureEMeshCreate's Edit Mesh and FixtureEPolyExtrude's Edit Poly refused
-                  "stack_edits.max": 2,
+                  # stack_edits: FixtureEPolyExtrude's Edit Poly refused
+                  "stack_edits.max": 1,
                   # stack_contexts: the UVW Maps above its Edit Spline pair (the shape stays a curve)
                   "stack_contexts.max": 2,
                   # stack_bases: FixtureBaseSmoothMeshIndirect's Smooth (prevent indirect smoothing on a triangle
@@ -127,7 +121,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # Box refused
                   "stack_bases.max": 6,
                   "stack_select.max": 0,  # stack_select: its modifiers applied, on the selection a Sub node passes up
-                  "stack_emesh.max": 19,  # stack_emesh: every Edit Mesh refused (maxdrop-8gz.6.4)
+                  "stack_emesh.max": 0,  # stack_emesh: every Edit Mesh applied
                   "stack_ffd.max": 10,  # stack_ffd: what sits above its FFDs (maxdrop-8gz.6.6)
                   # stack_ffd_b: three FFD 2x2x2 refused, the UVW Maps above its FFDs (maxdrop-8gz.6.6)
                   "stack_ffd_b.max": 8,

@@ -4,7 +4,8 @@
 
 """Tests of maxdrop/convert/stackeval/edit_mesh.py, the Edit Mesh modifier: no Blender. The Edit Mesh nodes of
 stack_edits against 3ds Max's own evaluated meshes (tests/fixtures/stack_edits.eval.jsonl: vertices, triangles in
-order, smoothing groups, material IDs), FixtureEMeshCreate refused; each guard on synthetic per-node data.
+order, smoothing groups, material IDs); each guard on synthetic per-node data. The records stack_emesh adds and
+FixtureEMeshCreate: test_stackeval_edit_mesh_records.py.
 
     python -I -m unittest discover tests
 """
@@ -97,11 +98,6 @@ class StackEdits(unittest.TestCase):
         before = data.positions.copy()
         edit_mesh.evaluate(None, m, stackeval.of_base(data, stackeval.EDITABLE_MESH))
         self.assertTrue((data.positions == before).all())
-
-    def test_create_is_refused_by_its_clones(self):
-        m, data = self.nodes["FixtureEMeshCreate"]
-        with self.assertRaisesRegex(stackeval.Refused, "^record 0x0130 is not evaluated$"):
-            edit_mesh.evaluate(None, m, stackeval.of_base(data, stackeval.EDITABLE_MESH))
 
     def test_registered_and_keyed_per_node(self):
         m, _data = self.nodes["FixtureEMeshVerts"]
@@ -238,8 +234,8 @@ class Refused(unittest.TestCase):
 
     def test_an_unknown_record(self):
         # a never-edited Edit Mesh with a record not read is refused too, named by its id
-        self.refused("^record 0x0170 is not evaluated$", node(0x0170, leaf(0x2700, u32(4) + b"\x00")), counts=(0, 0))
-        self.refused("^record 0x0208 is not evaluated$", counted(0x0208, "<6I", (0, 0, 1, 2, 1, 3 << 16)))
+        self.refused("^record 0x0999 is not evaluated$", node(0x0999, leaf(0x2700, u32(4) + b"\x00")), counts=(0, 0))
+        self.refused("^record 0x0150 is not evaluated$", leaf(0x0150, u32(0)))
 
     def test_an_attribute_other_than_the_material_id(self):
         self.refused("attribute change 0x20 is not evaluated", counted(0x0220, ATTRIBUTE, (0, 0x20, 1)))

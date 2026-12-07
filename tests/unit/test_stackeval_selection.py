@@ -207,6 +207,13 @@ class Passed(unittest.TestCase):
                            (dict(level=1, records=(bits(0x0400, 4),)), "an empty vertex selection"),
                            (dict(level=1, records=(bits(0x0400, 5, 1),)), "counts 5, the mesh 4"),
                            (dict(level=3, records=(bits(0x0420, 2, 0), deleted)), "at face level deletes faces"),
+                           # an edit that makes or deletes vertices or faces, at either level: not in stack_select
+                           (dict(level=1, records=(bits(0x0400, 4, 1), leaf(0x0130, u32(1) + bytes(16)))),
+                            "at vertex level makes vertices or faces or deletes vertices"),
+                           (dict(level=3, records=(bits(0x0420, 2, 0), leaf(0x0208, u32(1) + bytes(24)))),
+                            "at face level makes vertices or faces or deletes vertices"),
+                           (dict(level=1, records=(bits(0x0400, 4, 1), node(0x0170, leaf(0x2700, u32(4) + b"")))),
+                            "at vertex level makes vertices or faces or deletes vertices"),
                            (dict(level=1, records=(leaf(0x0140, u32(9)),)), "the selection of Edit Mesh cannot be "
                                                                             "read")):
             with self.subTest(reason=reason):
