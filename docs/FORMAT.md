@@ -331,22 +331,42 @@ the context box):
   state for a Bend and a TurboSmooth.
 - **FFD(box)**: along each axis an interpolating cubic spline through the points on the knots 0, 1 / (m - 1), .. 1:
   Hermite segments with Kochanek-Bartels tangents of tension t = (tension - 25) / 25 and continuity c = (continuity
-  - 25) / 25, bias 0 (the defaults 25 give Catmull-Rom, continuity 0 linear segments, tension 50 flat tangents);
-  beyond each end a phantom point, the next-but-one point mirrored in the bisector plane of the end segment (so the
-  end tangent is the neighbour's tangent reflected about the end chord; with two points per axis the line itself).
-  The phantoms make the deformation non-linear in the points, but once they are built s' is the tensor product of
-  the 1-D weights over the 4 x 4 x 4 points around s. Deform only in volume, taken with FFD 2x2x2's tolerance
-  (0.001: no vertex of the fixtures lies near it). This gives
-  3ds Max's vertices within 1.4e-5 on every vertex whose cell lies at the end of at most one axis
-  (FixtureFFDBoxDefault, FixtureFFDBoxCounts, FixtureFFDBoxParams: tension 10 and continuity 40, FixtureFFDBoxSharedA
-  and B); a cell at the end of two or three axes weighs phantoms beyond two or three ends, and how 3ds Max builds
-  those is open: building them along the axes one after the other leaves, in the best of the six orders,
-  FixtureFFDBoxDefault 1.7e-3, FixtureFFDBoxSharedA and B 7.7e-4 and 1.9e-4, FixtureFFDBoxParams 1.1e-2 and
-  FixtureFFDBoxCounts 1.7e-2 off. Solved from a probe of 226 vertices in three corner cells (not in a fixture), 3ds
-  Max's corner phantoms are single points (residual 1.2e-7), none of the constructions tried.
-- **FFD(box), all vertices with a falloff** (FixtureFFDBoxFalloff, falloff 0.5): not decoded; the vertices outside
-  the lattice move less than the spline extrapolated.
-- **FFD(cyl)** (FixtureFFDCyl): not decoded.
+  - 25) / 25, bias 0 (the defaults 25 give Catmull-Rom, continuity 0 linear segments, tension 50 flat tangents): on
+  the segment from P[i] to P[i + 1] at u the outgoing tangent at P[i] is a (P[i] - P[i - 1]) + b (P[i + 1] - P[i]),
+  the incoming one at P[i + 1] b (P[i + 1] - P[i]) + a (P[i + 2] - P[i + 1]), a = (1 - t)(1 + c) / 2, b = (1 - t)(1 -
+  c) / 2. Beyond the ends the lattice is padded with phantom points: beyond one end the next-but-one point mirrored
+  in the bisector plane of the end segment (so the end tangent is the neighbour's tangent reflected about the end
+  chord; with two points per axis the line itself); beyond the ends of two or three axes S (the cells at an edge or
+  a corner of the lattice), the point C one step inward on every axis of S plus, for each axis a of S, the step the
+  mirror along a makes from the column through the phantom of S without a: phantom = C + the sum over a of (that
+  mirror - the column's end point), built after the phantoms of fewer axes. Beyond two ends of x and y that is
+  (x then y) + (y then x) - (the phantom beside it along x) - (along y) + C, the two orders of mirroring one after
+  the other. One order alone leaves, in the best of the six, FixtureFFDBoxDefault 1.7e-3 and FixtureFFDBoxCounts
+  1.7e-2 off; the parallelogram and the mirror along the diagonal miss the solved phantoms by 0.09 and more. s' is the tensor product of the 1-D weights over the 4 x 4 x 4 padded points
+  around s (cell c = the knot below s, the first or last cell beyond the ends). Deform only in volume as FFD 2x2x2,
+  its tolerance probed for FFD(box) too (0.00099 outside deforms, 0.00101 does not). FixtureFFDBoxDefault 9.0e-6,
+  FixtureFFDBoxCounts 8.7e-6 (3 x 5 x 2: an axis of two points), FixtureFFDBoxParams 6.2e-6 (tension 10,
+  continuity 40, the conform options off: they change nothing), FixtureFFDBoxSharedA and B 1.3e-5 and 1.6e-5.
+  Found by a probe (maxdrop-8gz.6.12, not a fixture: vertices-only meshes, the points set in lattice coordinates):
+  the phantoms beyond two ends solved from vertices in their cells (single points, residual 2.5e-7), their
+  derivative at rest measured point by point (the rule above, linearized) and the rule checked on random lattices
+  of 2 to 6 points per axis, tension and continuity 0 to 50, every point moved: within 6e-7 of the lattice's size.
+- **FFD(box), all vertices** (FixtureFFDBoxFalloff, falloff 0.5, its lattice turned so 69 vertices lie outside):
+  every vertex follows the spline extrapolated (u outside 0 .. 1 in the end cells), its move s' - s scaled by 1 - (3
+  u^2 - 2 u^3), u = min(1, d / falloff), d the largest distance outside 0 .. 1 over the three axes of s (0 inside:
+  those follow in full; beyond the falloff a vertex stays): 1.2e-5. Falloff 0 scales nothing (every vertex follows in
+  full; the probe: a falloff of 1e-4 leaves every vertex outside where it is); not in a fixture yet.
+- **FFD(cyl)** (FixtureFFDCyl, 6 x 4 x 4 points): in s, around the axis through (0.5, 0.5) along z: the angle
+  atan2(s_y - 0.5, s_x - 0.5) over 2 pi times the points around (periodic: no phantom, the spline closes), the
+  distance rho from the axis over sqrt(1/2) (the outer ring through the box's corners) times the points across less
+  one, s_z times the points along less one; the weights of FFD(box) on all three, the phantoms across and along by
+  its rule (ring 0, the six points on the axis, as stored: one phantom inside the axis per angle). At rest it is not
+  the identity: the spline through the hexagons is no circle (a vertex of a box of 30 moves up to 0.35, as in 3ds Max).
+  Deform only in volume: rho within 1 and s_z within 0 .. 1, each with the tolerance 0.001 (a vertex outside the
+  box but inside the cylinder deforms). 9.6e-6. The probe: random lattices of 6 to 12 points around, 2 to 5 across
+  and along, tension and continuity off 25, within 6.5e-7; all vertices with a falloff as FFD(box), d = the larger
+  of rho - 1 and the distance outside 0 .. 1 along z (not in a fixture yet); a box that is not a cube: everything in
+  s. 3ds Max sets fewer than 6 points around to 6.
 
 ### XForm
 
@@ -4194,11 +4214,11 @@ Not shown by any fixture yet, so not stated above:
   13); the normal of a non-planar polygon of an Editable Poly for the threshold (stack_bases shows triangle meshes
   and planar primitives); an angle equal to the threshold; FFD
   point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
-  `0x2700`. Of the FFD family ([The FFD family](#the-ffd-family)): FFD(box)'s phantom points beyond two or three
-  ends (the cells at a corner or edge of the lattice), its falloff with all vertices, FFD(cyl)'s evaluation,
-  all vertices on FFD 3x3x3, 4x4x4, FFD(box) and FFD(cyl) (shown on FFD 2x2x2 only), `0x0500` and the `0x0400` of
-  FFD(box) and FFD(cyl), an axis of no extent on the other classes, a box not stored under a context that is not
-  the identity.
+  `0x2700`. Of the FFD family ([The FFD family](#the-ffd-family)): all vertices on FFD 3x3x3 and 4x4x4 (shown on FFD
+  2x2x2 only), all vertices on FFD(cyl) and FFD(box) without a falloff (probed, not in a fixture), `0x0500` and the
+  `0x0400` of FFD(box) and FFD(cyl), an axis of no extent and a box not stored on the classes but FFD 2x2x2, a box not
+  stored under a context that is not the identity, coincident points on an end segment of FFD(box) or FFD(cyl) (the
+  mirror has no plane), FFD(box) and FFD(cyl) above a sub-object selection.
 - Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
   a context matrix with a scale (stack_contexts: rotation and translation); Edit Spline's `0x1020` values, the last
   `u32` of its records, a record whose output is not its own vertex, several input splines and how a partly mapped

@@ -82,8 +82,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
-    "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s and 4x4x4s applied (the UVW Maps above too), FFD(box) not
-    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s applied, FFD(box) and FFD(cyl) not
+    "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
+    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s, FFD(box) and FFD(cyl) applied
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
@@ -328,6 +328,9 @@ FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
 # toward the box's axis (four triangles)
 FACING_IN.update({"FixtureEMFlip": 1, "FixtureEMExtrude": 4})
 FACING_IN.update({"FixtureEPFlip": 1})  # stack_epoly: its flipped polygon (the sidecar's mesh gives the same)
+# stack_ffd_b: FixtureFFDBoxFalloff's lattice turned and all vertices deformed bend four faces toward the box's
+# centre (3ds Max's mesh in its sidecar: seven of its triangles)
+FACING_IN.update({"FixtureFFDBoxFalloff": 4})
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],

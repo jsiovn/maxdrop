@@ -209,8 +209,8 @@ class Fixtures(unittest.TestCase):
         # nodes over a face selection: 8 x 48; stack_contexts' Edit Mesh and Edit Poly pairs under a UVW Map: 4 x 48;
         # the boxes under stack_ffd's FFD 3x3x3s and 4x4x4s and stack_ffd_b's FixtureFFD2All: 5 x 192, its
         # FixtureFFDFlat: 32; stack_xform's FixtureXFormUVW: 48; stack_rest's two Attribute Holders and the Morpher at
-        # rest: 3 x 48)
-        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 3 * 48)
+        # rest: 3 x 48; stack_ffd's five FFD(box) nodes and stack_ffd_b's FFD(box) and FFD(cyl): 7 x 192)
+        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 3 * 48 + 7 * 192)
 
     def test_under_an_approximated_noise(self):
         """stack_noise's FixtureNoiseUVW: a planar UVW Map above an approximated Noise (NOISE_REACH), never compared

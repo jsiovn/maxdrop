@@ -115,8 +115,8 @@ UV_LAYERS = {
                                                                "FixtureBaseEMeshExtrudeMatID": []}),
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
-    "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s and 4x4x4s applied (the UVW Maps above too), FFD(box) not
-    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s applied, FFD(box) and FFD(cyl) not
+    "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
+    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s, FFD(box) and FFD(cyl) applied
     "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
@@ -291,14 +291,11 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "stack_select": [],
           # stack_emesh: every Edit Mesh is applied, as 3ds Max (its sidecar)
           "stack_emesh": [],
-          # stack_ffd: its FFD 3x3x3s and 4x4x4s are applied (the UVW Maps and the TurboSmooth above too); FFD(box)
-          # is not evaluated (its cells at the end of two or three axes are open): the UVW Maps above it neither
-          "stack_ffd": ["uvw map: a UVW Map above FFD(box) is not evaluated"] * 5,
-          # stack_ffd_b: its FFD 2x2x2s are applied (all vertices, the plane's flat box, the box not stored);
-          # FixtureFFDNoBox's UVW Map has no gizmo; FFD(box) with a falloff and FFD(cyl) are not evaluated
-          "stack_ffd_b": ["uvw map: a UVW Map above FFD(box) is not evaluated",
-                          "uvw map: a UVW Map above FFD(cyl) is not evaluated",
-                          "uvw map: no gizmo (reference slot 0): the stored channel stays"],
+          # stack_ffd: its FFD 3x3x3s, 4x4x4s and FFD(box)s are applied (the UVW Maps and the TurboSmooth above too)
+          "stack_ffd": [],
+          # stack_ffd_b: its FFD 2x2x2s (all vertices, the plane's flat box, the box not stored), FFD(box) (all
+          # vertices with a falloff) and FFD(cyl) are applied; FixtureFFDNoBox's UVW Map has no gizmo
+          "stack_ffd_b": ["uvw map: no gizmo (reference slot 0): the stored channel stays"],
           # stack_xform: every XForm is applied, as 3ds Max (its sidecar), the UVW Map and the TurboSmooth above too
           "stack_xform": [],
           # stack_epoly: every Edit Poly is applied, as 3ds Max (its sidecar)

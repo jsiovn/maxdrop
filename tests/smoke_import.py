@@ -76,6 +76,8 @@ EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79a
 EVALUATED.add(("0x6335c722", "0x86dab700"))
 NOISE = ("0xf997b124", "0x00000000")
 EVALUATED.add(NOISE)  # Noise: applied, approximated (convert/stackeval/noise.py)
+# FFD(box), FFD(cyl): applied (convert/stackeval/ffd_spline.py)
+EVALUATED.update({("0x8ab36cc5", "0x82d7fe74"), ("0x98f37a63", "0x3ffe9bca")})
 # Skin, Morpher: passed (the run goes on above them), not applied (convert/stackeval/rest.py)
 PASSED = {("0x0095c723", "0x00015666"), ("0x17bb6854", "0xa5cba2a3")}
 # evaluated classes refused above an extrusion (not measured): Smooth; an Edit Poly with an operation (not measured;
@@ -127,10 +129,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_bases.max": 6,
                   "stack_select.max": 0,  # stack_select: its modifiers applied, on the selection a Sub node passes up
                   "stack_emesh.max": 0,  # stack_emesh: every Edit Mesh applied
-                  "stack_ffd.max": 5,  # stack_ffd: the UVW Maps above its FFD(box)s (not evaluated)
-                  # stack_ffd_b: the UVW Maps above its FFD(box) and FFD(cyl) (not evaluated) and FixtureFFDNoBox's
-                  # (no gizmo)
-                  "stack_ffd_b.max": 3,
+                  "stack_ffd.max": 0,  # stack_ffd: every FFD applied, and the UVW Maps above them
+                  "stack_ffd_b.max": 1,  # stack_ffd_b: FixtureFFDNoBox's UVW Map (no gizmo)
                   "stack_xform.max": 0,  # stack_xform: every XForm applied, and what sits above them
                   "stack_epoly.max": 0,  # stack_epoly: every Edit Poly applied
                   # stack_rest: its Skins and Morphers passed (a line each), the UVW Map above its Physique

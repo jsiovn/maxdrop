@@ -125,14 +125,15 @@ class StackDeform(unittest.TestCase):
 
 
 # stack_ffd and stack_ffd_b (docs/FORMAT.md "The FFD family"): per node the class applied, or None where the class is
-# not evaluated (FFD(box): its corner cells are open; its falloff and FFD(cyl) are not decoded)
+# not evaluated (FFD(box) and FFD(cyl): ffd_spline.py, tests in test_stackeval_ffd_spline.py)
 FAMILY = {
     "stack_ffd": {"FixtureFFD3Points": "FFD 3x3x3", "FixtureFFD3Lattice": "FFD 3x3x3", "FixtureFFD3Turbo": "FFD 3x3x3",
                   "FixtureFFD4Points": "FFD 4x4x4", "FixtureFFD4Lattice": "FFD 4x4x4",
-                  "FixtureFFDBoxDefault": None, "FixtureFFDBoxCounts": None, "FixtureFFDBoxParams": None,
-                  "FixtureFFDBoxSharedA": None, "FixtureFFDBoxSharedB": None},
+                  "FixtureFFDBoxDefault": "FFD(box)", "FixtureFFDBoxCounts": "FFD(box)",
+                  "FixtureFFDBoxParams": "FFD(box)", "FixtureFFDBoxSharedA": "FFD(box)",
+                  "FixtureFFDBoxSharedB": "FFD(box)"},
     "stack_ffd_b": {"FixtureFFD2All": "FFD 2x2x2", "FixtureFFDFlat": "FFD 2x2x2", "FixtureFFDNoBox": "FFD 2x2x2",
-                    "FixtureFFDBoxFalloff": None, "FixtureFFDCyl": None},
+                    "FixtureFFDBoxFalloff": "FFD(box)", "FixtureFFDCyl": "FFD(cyl)"},
 }
 LEFT = {"FixtureFFDNoBox": ("UVW Map",)}  # its UVW Map has no gizmo either: its own line, the stored channel stays
 

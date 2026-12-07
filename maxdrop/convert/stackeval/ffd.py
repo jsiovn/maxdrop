@@ -30,7 +30,7 @@ identity or above a sub-object selection (base.selected); a box with an axis of 
 and on FFD 2x2x2 one with more than one, one above a sub-object selection or a vertex off it (not measured); control points that cannot be read; a lattice controller that
 is missing or cannot be evaluated; a matrix that cannot be inverted; a value that is not finite; a sub-object
 selection below other than vertices (a face selection, one no fixture shows: base.selected). FFD(box) and FFD(cyl)
-are not registered: FFD(box)'s cells at the end of two or three axes and its falloff, and FFD(cyl), are open.
+are ffd_spline.py's.
 No bpy; numpy is imported when a mesh is evaluated.
 """
 import math

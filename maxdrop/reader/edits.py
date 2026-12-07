@@ -75,7 +75,8 @@ _SPLINE_EDIT, _SPLINE_STATE, _SPLINE_MAP, _INPUTS, _VERTEX_MAP, _STORED = 0x1000
 _STORED_SPLINE = 0x1010
 _POLY_SELECTIONS = frozenset((0x0200, 0x0210, 0x0220))  # vertices, edges, faces
 # FFD
-_FFD_POINTS = 0x0200
+_FFD_POINTS, _FFD_COUNTS = 0x0200, 0x0300
+_COUNTS = struct.Struct("<3I")
 # The level each was left in (docs/FORMAT.md "A sub-object selection below"): reader.geometry's names
 _MESH_LEVEL, _POLY_LEVEL = 0x2800, 0x0100
 EDIT_MESH_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}
@@ -597,6 +598,23 @@ def read_ffd(chunk, count=FFD_2X2X2_POINTS):
         raise EditError("0x0200 of %d bytes for %d points" % (points.payload_size, count))
     return tuple(_finite(v, "control point %d" % k) for k, v in enumerate(_VECTOR.iter_unpack(points.view())))
 
+
+
+@_refusing
+def read_ffd_counts(chunk):
+    """FFD(box)'s points per axis (x, y, z), or FFD(cyl)'s around, across and along its axis, from the modifier's own
+    chunk 0x0300 (docs/FORMAT.md "The FFD family"); read_ffd reads that many points, x (around) fastest. EditError
+    when they cannot be read or a count is below 2."""
+    held = _container(chunk, "modifier chunk")
+    counts = held.first(_FFD_COUNTS)
+    if counts is None:
+        raise EditError("no point counts (0x0300)")
+    if _leaf(counts).payload_size != _COUNTS.size:
+        raise EditError("0x0300 of %d bytes, not three counts" % counts.payload_size)
+    n = counts.unpack("<3I")
+    if min(n) < 2:
+        raise EditError("point counts %d x %d x %d" % n)
+    return n
 
 def _level(chunk, cid, fmt, levels):
     held = _container(chunk, "modifier chunk")
