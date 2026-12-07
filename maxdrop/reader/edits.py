@@ -587,17 +587,18 @@ def read_edit_spline(data):
 
 @_refusing
 def read_ffd(chunk, count=FFD_2X2X2_POINTS):
-    """An FFD 2x2x2's, 3x3x3's or 4x4x4's control points from the modifier's own chunk: count (x, y, z) in lattice
-    coordinates (0 .. 1 at rest), with m points per axis point (i, j, k) at index (i m + j) m + k (z fastest; FFD
-    2x2x2's point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1)). EditError when they cannot be read."""
+    """An FFD's control points from the modifier's own chunk: count (x, y, z) in lattice coordinates (0 .. 1 at
+    rest). FFD 2x2x2, 3x3x3 and 4x4x4, m points per axis: point (i, j, k) at index (i m + j) m + k (z fastest; FFD
+    2x2x2's point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1)); FFD(box) and FFD(cyl), their counts from
+    read_ffd_counts: x (around) fastest. Charged to MAX_ITEMS. EditError when they cannot be read."""
     held = _container(chunk, "modifier chunk")
     points = held.first(_FFD_POINTS)
     if points is None:
         raise EditError("no control points (0x0200)")
     if _leaf(points).payload_size != count * _VECTOR.size:
         raise EditError("0x0200 of %d bytes for %d points" % (points.payload_size, count))
+    _take(count, "0x0200")
     return tuple(_finite(v, "control point %d" % k) for k, v in enumerate(_VECTOR.iter_unpack(points.view())))
-
 
 
 @_refusing
@@ -615,6 +616,7 @@ def read_ffd_counts(chunk):
     if min(n) < 2:
         raise EditError("point counts %d x %d x %d" % n)
     return n
+
 
 def _level(chunk, cid, fmt, levels):
     held = _container(chunk, "modifier chunk")

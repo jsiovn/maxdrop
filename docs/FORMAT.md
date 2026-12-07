@@ -343,9 +343,10 @@ the context box):
   mirror - the column's end point), built after the phantoms of fewer axes. Beyond two ends of x and y that is
   (x then y) + (y then x) - (the phantom beside it along x) - (along y) + C, the two orders of mirroring one after
   the other. One order alone leaves, in the best of the six, FixtureFFDBoxDefault 1.7e-3 and FixtureFFDBoxCounts
-  1.7e-2 off; the parallelogram and the mirror along the diagonal miss the solved phantoms by 0.09 and more. s' is the tensor product of the 1-D weights over the 4 x 4 x 4 padded points
-  around s (cell c = the knot below s, the first or last cell beyond the ends). Deform only in volume as FFD 2x2x2,
-  its tolerance probed for FFD(box) too (0.00099 outside deforms, 0.00101 does not). FixtureFFDBoxDefault 9.0e-6,
+  1.7e-2 off; the parallelogram and the mirror along the diagonal miss the solved phantoms by 0.09 and more. s' is the
+  tensor product of the 1-D weights over the 4 x 4 x 4 padded points around s (cell c = the knot below s, the first or
+  last cell beyond the ends). Deform only in volume as FFD 2x2x2, its tolerance probed for FFD(box) too (0.00099
+  outside deforms, 0.00101 does not). FixtureFFDBoxDefault 9.0e-6,
   FixtureFFDBoxCounts 8.7e-6 (3 x 5 x 2: an axis of two points), FixtureFFDBoxParams 6.2e-6 (tension 10,
   continuity 40, the conform options off: they change nothing), FixtureFFDBoxSharedA and B 1.3e-5 and 1.6e-5;
   stack_ffd_c's FixtureFFDBoxCorners (its lattice scaled 1.3 and turned, four corner and edge points moved: 102

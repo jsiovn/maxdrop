@@ -167,6 +167,19 @@ class Rule(unittest.TestCase):
         with self.assertRaisesRegex(stackeval.Refused, "^a deformed vertex is not finite$"):
             run([(0.5, 0.5, 0.5)], far, (2, 2, 2), box=((0.0, 0.0, 0.0), (1e30, 1e30, 1e30)))
 
+    def test_a_vertex_that_is_not_finite(self):
+        # all vertices picks it (in volume never does: its distance is not finite): refused, never an index error
+        for cylinder in (False, True):
+            counts = (6, 2, 2) if cylinder else (2, 2, 2)
+            points = rest(counts, cylinder)
+            for bad in (float("nan"), float("inf")):
+                with self.assertRaisesRegex(stackeval.Refused, "^a vertex in lattice space is not finite$"):
+                    run([(0.5, 0.5, 0.5), (bad, 0.5, 0.5)], points, counts, box=((0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),
+                        everything=True, cylinder=cylinder)
+            got = run([(0.5, 0.5, 0.5), (float("nan"), 0.5, 0.5)], points, counts,
+                      box=((0.0, 0.0, 0.0), (1.0, 1.0, 1.0)), cylinder=cylinder)
+            self.assertTrue(numpy.isnan(got[1, 0]))  # in volume: not picked, kept as it was
+
     def test_many_vertices(self):
         # gathered in blocks: the same vertices give the same result alone
         p = numpy.random.default_rng(2).uniform(0.0, 30.0, (ffd_spline.BLOCK + 7, 3))
@@ -191,6 +204,14 @@ class Counts(unittest.TestCase):
             edits.read_ffd_counts(own((4, 1, 4), []))
         with self.assertRaisesRegex(edits.EditError, "^modifier chunk is not a container$"):
             edits.read_ffd_counts(chunks.index(leaf(0x2500, b""))[0])
+
+    def test_the_points_are_charged(self):
+        # counts come from the file: their points are charged to the read's MAX_ITEMS like every other list
+        with mock.patch.object(edits, "MAX_ITEMS", 29):
+            with self.assertRaisesRegex(edits.EditError, "^0x0200: more than the 29 items MaxDrop reads in one "):
+                edits.read_ffd(own((3, 5, 2), rest((3, 5, 2))), 30)
+        with mock.patch.object(edits, "MAX_ITEMS", 30):
+            self.assertEqual(len(edits.read_ffd(own((3, 5, 2), rest((3, 5, 2))), 30)), 30)
 
 
 @unittest.skipIf(numpy is None, "numpy missing")

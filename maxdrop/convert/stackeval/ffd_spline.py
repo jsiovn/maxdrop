@@ -191,6 +191,8 @@ def deform(positions, points, counts, context_tm, box, lattice_tm, t, k, everyth
         d = outside(numpy, s, cylinder)
         picked = numpy.ones(len(p), dtype=bool) if everything else d <= TOLERANCE
         s, d = s[picked], d[picked]
+        if not numpy.isfinite(s).all():  # all vertices picks one not finite too: it would index no point
+            raise Refused("a vertex in lattice space is not finite")
         moved = blend(numpy, s, pts, t, k, cylinder)
         if everything and falloff > 0.0:
             u = numpy.minimum(d / falloff, 1.0)
@@ -229,10 +231,11 @@ def evaluate(scene, modifier, carrier):
         raise Refused("no modifier context")
     box = _box(modifier)
     try:
-        counts = edits.read_ffd_counts(scene.chunk(modifier.index))
+        own = scene.chunk(modifier.index)
+        counts = edits.read_ffd_counts(own)
         if cylinder and counts[0] < MIN_AROUND:
             raise Refused("%d points around: 3ds Max makes %d at least" % (counts[0], MIN_AROUND))
-        points = edits.read_ffd(scene.chunk(modifier.index), counts[0] * counts[1] * counts[2])
+        points = edits.read_ffd(own, counts[0] * counts[1] * counts[2])
     except edits.EditError as exc:
         raise Refused("its control points cannot be read: %s" % exc) from None
     tm, notes = ffd.lattice(scene, modifier)

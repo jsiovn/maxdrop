@@ -124,8 +124,8 @@ class StackDeform(unittest.TestCase):
         self.assertNotEqual(nodes["FixtureFFDSharedA"].mesh, nodes["FixtureFFDSharedB"].mesh)
 
 
-# stack_ffd, stack_ffd_b and stack_ffd_c (docs/FORMAT.md "The FFD family"): per node the class applied, or None where the class is
-# not evaluated (FFD(box) and FFD(cyl): ffd_spline.py, tests in test_stackeval_ffd_spline.py)
+# stack_ffd, stack_ffd_b and stack_ffd_c (docs/FORMAT.md "The FFD family"): per node the class applied (FFD(box) and
+# FFD(cyl): ffd_spline.py, its own tests in test_stackeval_ffd_spline.py)
 FAMILY = {
     "stack_ffd": {"FixtureFFD3Points": "FFD 3x3x3", "FixtureFFD3Lattice": "FFD 3x3x3", "FixtureFFD3Turbo": "FFD 3x3x3",
                   "FixtureFFD4Points": "FFD 4x4x4", "FixtureFFD4Lattice": "FFD 4x4x4",
@@ -158,12 +158,7 @@ class StackFFD(unittest.TestCase):
                 node = nodes[node_name]
                 with self.subTest(node_name):
                     self.assertEqual([x for x in issues[node.index] if x.startswith("modifiers:")], [])
-                    self.assertEqual(len(issues[node.index]), 1 if cls is None or node_name in LEFT else 0)
-                    if cls is None:
-                        self.assertEqual(node.applied, ())
-                        # node.modifiers: top first
-                        self.assertTrue(node.modifiers[-1].startswith(("FFD(box)", "FFD(cyl)")), node.modifiers)
-                        continue
+                    self.assertEqual(len(issues[node.index]), 1 if node_name in LEFT else 0)
                     self.assertEqual(node.applied[0], cls)
                     self.assertEqual(node.modifiers, LEFT.get(node_name, ()))
                     ours = numpy.asarray(desc.meshes[node.mesh].positions, dtype=numpy.float64) / desc.meters
