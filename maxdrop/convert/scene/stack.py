@@ -245,34 +245,51 @@ def _positions_fit(desc, data, offset, meters, node, refusal):
     return True
 
 
+def _uvw(scene, desc, mapped, key, carrier, m, node, repeat):
+    """(carrier, key, applied) after UVW Map m in a run (_ran): applied as convert.uvwmap applies it, on the selected
+    faces alone above a face selection (stackeval.selected); not evaluated (the stored channel stays) with an issue."""
+    found = _mapping(scene, mapped, m, desc.issues, node)
+    if found is None:
+        return carrier, key, False
+    if m.context is None:
+        repeat.append("uvw map: no modifier context: the stored channel stays")
+        desc.issues.append((node, repeat[-1]))
+        return carrier, key, False
+    try:
+        faces = stackeval.selected(carrier, stackeval.FACE, m.context)
+    except stackeval.Refused as exc:
+        desc.issues.append((node, "uvw map: %s: the stored channel stays" % exc))
+        return carrier, key, False
+    params, tm = found
+    key = key + ((m.index, m.context.tm),)
+    try:
+        return carrier._replace(data=uvwmap.apply(carrier.data, params, tm, m.context.tm, faces)), key, True
+    except uvwmap.UVWMapError as exc:
+        desc.issues.append((node, "uvw map: %s: the stored channel stays" % exc))
+        return carrier, key, False
+
+
 def _ran(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges, refusal):
-    """The _Ran of _mapped_mesh, evaluated now."""
+    """The _Ran of _mapped_mesh, evaluated now; after each modifier, what it passes up (stackeval.passed: the
+    sub-object selection the next one acts on)."""
     done, repeat, moved, stop = [], [], False, None
     for k, m in enumerate(run):
+        before = carrier
+        cls = _class_name(scene, m.index) or "a modifier"
         if uvwmap.is_uvwmap(m):
-            found = _mapping(scene, mapped, m, desc.issues, node)
-            if found is None:
-                continue
-            if m.context is None:
-                repeat.append("uvw map: no modifier context: the stored channel stays")
-                desc.issues.append((node, repeat[-1]))
-                continue
-            params, tm = found
-            key = key + ((m.index, m.context.tm),)
-            try:
-                carrier = carrier._replace(data=uvwmap.apply(carrier.data, params, tm, m.context.tm))
+            carrier, key, applied = _uvw(scene, desc, mapped, key, carrier, m, node, repeat)
+            if applied:
                 done.append(m)
-            except uvwmap.UVWMapError as exc:
-                desc.issues.append((node, "uvw map: %s: the stored channel stays" % exc))
+            carrier = carrier._replace(selection=stackeval.passed(scene, m, cls, before.selection, before, carrier))
             continue
         found = stackeval.entry(m)
-        cls = _class_name(scene, m.index) or "a modifier"
         try:
             carrier, notes = found.evaluate(scene, m, carrier)
         except stackeval.Refused as exc:
             desc.issues.append((node, "modifiers: %s not applied: %s" % (cls, exc)))
             stop = k
             break
+        carrier = carrier._replace(selection=stackeval.passed(scene, m, cls, before.selection, before, carrier))
         if m.index not in runs.noted:
             runs.noted.add(m.index)
             desc.issues.extend((node, "modifiers: %s: %s" % (cls, x)) for x in notes)

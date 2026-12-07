@@ -126,7 +126,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # mesh), the Edit Meshes on a Box, the one moving an extrusion's vertices and the Edit Poly on a
                   # Box refused
                   "stack_bases.max": 6,
-                  "stack_select.max": 0,  # stack_select: its modifiers applied (selections not read: maxdrop-8gz.6.3)
+                  "stack_select.max": 0,  # stack_select: its modifiers applied, on the selection a Sub node passes up
                   "stack_emesh.max": 19,  # stack_emesh: every Edit Mesh refused (maxdrop-8gz.6.4)
                   "stack_ffd.max": 10,  # stack_ffd: what sits above its FFDs (maxdrop-8gz.6.6)
                   # stack_ffd_b: three FFD 2x2x2 refused, the UVW Maps above its FFDs (maxdrop-8gz.6.6)

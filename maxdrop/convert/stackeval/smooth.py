@@ -15,6 +15,12 @@ for 3ds Max's triangles only when flat (checked on the fan from each first corne
 them gives the same normals. Prevent indirect smoothing on an Editable Poly: every edge over the threshold is hard:
 an approximation (the probe found a folded case where 3ds Max hardens fewer), named in the notes.
 
+Above a face selection (base.selected; stack_select, docs/FORMAT.md "A sub-object selection below") auto smooth acts
+on the selected faces alone: they form regions among themselves, the others keep their groups (3ds Max hands the
+selection groups 1 and 2, the faces around keep 20), so every edge around the selection is hard. That holds whatever
+bits 3ds Max hands out only when no face around the selection has a bit below the selection's count of regions and
+none shares a bit with the selected face beside it (_selected_groups refuses otherwise).
+
 The groups 3ds Max assigns are not reproduced, only its hard edges and flat faces, which is what mesh_description
 reads: auto smooth gives one bit per region, adjacent regions different bits (a greedy colouring); prevent indirect,
 or a hard edge of more than two faces inside one region, a greedy assignment whose bits give exactly the hard-edge
@@ -25,13 +31,15 @@ angle lies within ON_THRESHOLD of the threshold (which side 3ds Max takes is ope
 a face with no normal (zero area) under auto smooth, more than 32 groups needed, a mesh below that is an extrusion or
 of no kind a rule knows (not measured); on triangles (an Editable Mesh, a primitive, polygons below an Edit Mesh)
 prevent indirect smoothing (3ds Max's choice is open: stack_bases' folded grid keeps one of 13 edges over the
-threshold smooth) and, but on an Editable Mesh, a polygon that is not flat (its triangles are not known). No bpy;
-numpy is imported when a mesh is evaluated.
+threshold smooth) and, but on an Editable Mesh, a polygon that is not flat (its triangles are not known); a
+sub-object selection below other than faces (base.selected), or a face selection under auto smooth off or prevent
+indirect smoothing, with groups below that are not 3ds Max's, with an edge of more than two faces at a selected face,
+or with groups around it that 3ds Max's could meet (not measured). No bpy; numpy is imported when a mesh is evaluated.
 """
 import math
 
 from ...reader import geometry, pblock
-from .base import EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, PRIMITIVE, Refused, TRIANGULATED
+from .base import EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, FACE, PRIMITIVE, Refused, selected, SUB_OBJECT, TRIANGULATED
 
 SLOT_BLOCK = 0
 P_AUTO, P_THRESHOLD, P_BITS, P_INDIRECT = 0, 1, 2, 3
@@ -80,9 +88,17 @@ def evaluate(_scene, modifier, carrier):
                                                                 "of another kind"))
     if auto and indirect and carrier.kind in TRIANGULAR:
         raise Refused("prevent indirect smoothing on a triangle mesh is not evaluated")
-    # P2, provisional (maxdrop-8gz.6.3): a selection passed up from below is not considered; every face is smoothed
+    mask = selected(carrier, FACE, modifier.context)
     data = carrier.data
-    if auto:
+    if mask is not None:
+        if not auto:
+            raise Refused("smoothing bits over %s (not measured)" % SUB_OBJECT)
+        if indirect:
+            raise Refused("prevent indirect smoothing over %s (not measured)" % SUB_OBJECT)
+        if not carrier.groups_native:
+            raise Refused("%s whose groups are not 3ds Max's (a Smooth below)" % SUB_OBJECT)
+        groups = _selected_groups(numpy, data, threshold, carrier.kind in CUT, mask)
+    elif auto:
         groups = _auto_groups(data, threshold, indirect, carrier.kind in CUT)
     else:
         groups = numpy.full(len(data.loop_starts), bits, dtype=numpy.uint32)
@@ -115,8 +131,9 @@ def _normals(numpy, p, lv, starts, totals, face):
 
 
 def _edges(numpy, lv, starts, totals, face):
-    """(f, g, more): the two faces of each edge of exactly two faces (index arrays, in edge order), and per edge of
-    more than two faces its first two distinct faces (an (M, 2) array): the pair a hard edge there separates."""
+    """(f, g, more, crowded): the two faces of each edge of exactly two faces (index arrays, in edge order), per edge
+    of more than two faces its first two distinct faces (an (M, 2) array): the pair a hard edge there separates, and
+    every face of such an edge (an index array)."""
     b = lv[_following(numpy, lv, starts, totals)]
     key = numpy.minimum(lv, b).astype(numpy.int64)
     key *= int(lv.max()) + 1
@@ -129,12 +146,14 @@ def _edges(numpy, lv, starts, totals, face):
     two = first[counts == 2]
     f, g = owner[two], owner[two + 1]
     keep = f != g  # a face meeting itself on an edge (left out by mesh_description anyway) decides nothing
-    more = []
+    more, crowded = [], set()
     for start, n in zip(first[counts > 2].tolist(), counts[counts > 2].tolist()):
         faces = list(dict.fromkeys(owner[start:start + n].tolist()))
+        crowded.update(faces)
         if len(faces) > 1:
             more.append(faces[:2])
-    return f[keep], g[keep], numpy.asarray(more, dtype=numpy.int64).reshape(-1, 2)
+    return (f[keep], g[keep], numpy.asarray(more, dtype=numpy.int64).reshape(-1, 2),
+            numpy.asarray(sorted(crowded), dtype=numpy.int64))
 
 
 def _regions(numpy, n, f, g):
@@ -177,6 +196,11 @@ def _flat(numpy, p, lv, starts, totals, normals):
 def _auto_groups(data, threshold, indirect, cut=False):
     """uint32 groups per face for auto smooth (the module's docstring); cut: the faces stand for triangles of them
     (_flat, the band 2 PLANAR wider)."""
+    return _auto_regions(data, threshold, indirect, cut)[0]
+
+
+def _auto_regions(data, threshold, indirect, cut=False):
+    """(_auto_groups' groups, the count of regions: faces joined through edges under the threshold)."""
     import numpy
     # int32 per loop (indices are int32 in reader.geometry), int64 only for the edge key
     lv = numpy.asarray(data.loop_vertices, dtype=numpy.int32)
@@ -184,12 +208,12 @@ def _auto_groups(data, threshold, indirect, cut=False):
     totals = numpy.asarray(data.loop_totals, dtype=numpy.int32)
     n = len(starts)
     if not len(lv):
-        return numpy.ones(n, dtype=numpy.uint32)
+        return numpy.ones(n, dtype=numpy.uint32), n
     face = numpy.repeat(numpy.arange(n, dtype=numpy.int32), totals)
     normals = _normals(numpy, data.positions, lv, starts, totals, face)
     if cut:
         _flat(numpy, data.positions, lv, starts, totals, normals)
-    f, g, more = _edges(numpy, lv, starts, totals, face)
+    f, g, more, _crowded = _edges(numpy, lv, starts, totals, face)
     a, b = normals[f], normals[g]
     angle = numpy.arctan2(numpy.sqrt((numpy.cross(a, b) ** 2).sum(axis=1)), (a * b).sum(axis=1))
     band = ON_THRESHOLD + (2 * PLANAR if cut else 0.0)
@@ -197,16 +221,49 @@ def _auto_groups(data, threshold, indirect, cut=False):
         raise Refused("an edge meets at its threshold (within %g radians)" % band)
     under = angle < threshold
     region = _regions(numpy, n, f[under], g[under])
+    count = len(numpy.unique(region))
     if indirect:
         smooth = under
     else:
         smooth = region[f] == region[g]
         if not (region[more[:, 0]] == region[more[:, 1]]).any():
-            return _coloured(numpy, region, f[~smooth], g[~smooth], more)
+            return _coloured(numpy, region, f[~smooth], g[~smooth], more), count
     groups = _assigned(n, f[smooth].tolist(), g[smooth].tolist(),
                        numpy.concatenate((numpy.stack((f[~smooth], g[~smooth]), axis=1), more)).tolist())
     out = numpy.asarray(groups, dtype=numpy.uint32)
     _check(numpy, out, f[smooth], g[smooth], f[~smooth], g[~smooth], more)
+    return out, count
+
+
+AROUND = "a face around %s in a smoothing group 3ds Max's auto smooth could hand out (not measured)" % SUB_OBJECT
+
+
+def _selected_groups(numpy, data, threshold, cut, mask):
+    """uint32 groups per face: the faces mask selects auto-smoothed among themselves (_auto_regions on them alone),
+    the others keep theirs; Refused when an edge of more than two faces has a selected face, or when a face beside
+    a selected one has a group bit below the selection's count of regions or shares a bit with it (the module's
+    docstring)."""
+    lv = numpy.asarray(data.loop_vertices, dtype=numpy.int32)
+    starts = numpy.asarray(data.loop_starts, dtype=numpy.int32)
+    totals = numpy.asarray(data.loop_totals, dtype=numpy.int32)
+    mask = numpy.asarray(mask, dtype=bool)
+    face = numpy.repeat(numpy.arange(len(starts), dtype=numpy.int32), totals)
+    f, g, _more, crowded = _edges(numpy, lv, starts, totals, face)
+    if mask[crowded].any():
+        raise Refused("an edge of more than two faces at %s (not measured)" % SUB_OBJECT)
+    kept = totals[mask]
+    sub = geometry.MeshData(data.positions, lv[numpy.repeat(mask, totals)],
+                            (numpy.cumsum(kept) - kept).astype(numpy.int32), data.smoothing_groups[mask],
+                            data.material_ids[mask], {})
+    picked, count = _auto_regions(sub, threshold, False, cut)
+    out = numpy.array(data.smoothing_groups, dtype=numpy.uint32)
+    out[mask] = picked
+    cross = mask[f] != mask[g]
+    inner = numpy.where(mask[f], f, g)[cross]
+    around = numpy.asarray(data.smoothing_groups, dtype=numpy.uint32)[numpy.where(mask[f], g, f)[cross]]
+    low = numpy.uint32((1 << count) - 1 if count < MAX_GROUPS else 0xFFFFFFFF)
+    if ((around & low) != 0).any() or ((out[inner] & around) != 0).any():
+        raise Refused(AROUND)
     return out
 
 

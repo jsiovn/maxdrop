@@ -281,8 +281,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           + ["modifiers: Edit Poly not applied: the mesh below is a primitive: 3ds Max's order of its vertices is not "
              "known",
              "modifiers: Smooth not applied: prevent indirect smoothing on a triangle mesh is not evaluated"],
-          # stack_select: its FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys are applied, on every vertex or face
-          # (the selection below is not read: maxdrop-8gz.6.3)
+          # stack_select: its FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys are applied, on the selection a Sub
+          # node passes up as 3ds Max (docs/FORMAT.md "A sub-object selection below"), on everything on an Obj node
           "stack_select": [],
           # stack_emesh: every Edit Mesh is refused at its first record MaxDrop does not evaluate (maxdrop-8gz.6.4)
           "stack_emesh": ["modifiers: Edit Mesh not applied: attribute change 0x1 is not evaluated",
@@ -375,6 +375,9 @@ SHARP_EDGES_BASES = {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect"
                      "FixtureBaseEMeshPolyDelete": 22}
 # stack_ffd_b: the plane, one group (no edge between two faces of different groups); else boxes of 4 x 4 x 4 segments
 SHARP_EDGES_FFD_B = {"FixtureFFDFlat": 0}
+# stack_select: a Smooth over a face selection smooths the selected faces alone, as 3ds Max: 14 hard edges (between the
+# selection's two sides and around it), the faces around keep their group
+SHARP_EDGES_SELECT = {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14}
 
 
 def _run_py_table(name):
@@ -610,8 +613,7 @@ class Fixtures(unittest.TestCase):
                     "stack_edits": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_contexts": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_bases": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    # the Smooth Sub nodes too: MaxDrop's Smooth acts on every face where 3ds Max's acts on the
-                    # selected ones (14 hard edges; maxdrop-8gz.6.3)
+                    # but the Smooth Sub nodes (SHARP_EDGES_SELECT)
                     "stack_select": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_emesh": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_ffd": SHARP_EDGES_SEGMENTED_BOX,
@@ -637,6 +639,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_CONTEXTS.get(md.name, want_here)
                 if name == "stack_ffd_b":
                     want_here = SHARP_EDGES_FFD_B.get(md.name, want_here)
+                if name == "stack_select":
+                    want_here = SHARP_EDGES_SELECT.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 # an unsmoothed GeoSphere has no smoothing group: every face flat
                 self.assertEqual(bool(md.sharp_faces.any()), md.name in FLAT_MESHES, "%s %s" % (name, md.name))

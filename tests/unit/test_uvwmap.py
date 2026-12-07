@@ -73,9 +73,8 @@ PARAMS = {
 }
 NOT_EVALUATED = ("FixtureUVWShrink", "FixtureUVWOff", "FixtureUVWAboveBend")
 # stack_select: a UVW Map right above an Editable Poly or Mesh, or an Edit Mesh or Edit Poly, left in face level with
-# one polygon selected. 3ds Max maps that polygon alone (the others keep the stored channel); MaxDrop maps every face
-# (docs/FORMAT.md, "A sub-object selection below"; maxdrop-8gz.6.3): compared on their own
-# (test_a_uvw_map_over_a_face_selection_maps_every_face)
+# one polygon selected: 3ds Max maps that polygon alone, the other corners keep the stored channel (docs/FORMAT.md,
+# "A sub-object selection below")
 SELECTION_ONLY = ("FixtureSelPolyFaceUVWSub", "FixtureSelMeshFaceUVWSub", "FixtureSelEMeshFaceUVWSub",
                   "FixtureSelEPolyFaceUVWSub")
 
@@ -152,18 +151,15 @@ class Fixtures(unittest.TestCase):
                           "stack_select.max",
                           "stack_wsm.max", "stack_xform.max", "uvwmap.max", "uvwmap_oblique.max", "uvwmap_pole.max"])
 
-    def triangles(self, selection_only=False):
+    def triangles(self):
         """(path, node name, kind, (u tile, v tile), label, tri, ours, face_u) per triangle of 3ds Max's evaluated
         mesh of every node whose whole stack MaxDrop evaluates: tri its (3, 9) oracle corners, ours the (3, 2) UV of
-        the built mesh there, face_u the U of every corner of the built face they lie on. selection_only: the nodes of
-        SELECTION_ONLY instead of the others."""
+        the built mesh there, face_u the U of every corner of the built face they lie on."""
         for path, oracle, desc in self.cases:
             kinds = self.kinds(path)
             for node, o in zip(desc.nodes, oracle["nodes"]):
                 # a converted modifier changes the mesh in Blender, after the UVs MaxDrop makes
                 if not o["eval_maps"] or node.kind != conv.MESH or node.modifiers or node.converted:
-                    continue
-                if (o["name"] in SELECTION_ONLY) != selection_only:
                     continue
                 md = desc.meshes[node.mesh]
                 m = numpy.asarray(node.world, dtype=numpy.float64)
@@ -195,22 +191,18 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        # the triangles of the 46 nodes whose stack is evaluated (stack_select's four object-level twins: 4 x 48;
-        # stack_contexts' Edit Mesh and Edit Poly pairs under a UVW Map: 4 x 48)
-        self.assertEqual(compared, 3300 + 4 * 48 + 4 * 48)
+        # the triangles of the 50 nodes whose stack is evaluated (stack_select's four object-level twins and four
+        # nodes over a face selection: 8 x 48; stack_contexts' Edit Mesh and Edit Poly pairs under a UVW Map: 4 x 48)
+        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48)
 
-    def test_a_uvw_map_over_a_face_selection_maps_every_face(self):
-        """stack_select: 3ds Max maps the selected polygon (the top's +x +y quarter) alone; MaxDrop, which reads no
-        selection yet, maps every face with the gizmo fitted to that polygon: the selected triangles equal the
-        oracle, every other differs."""
-        same, other = [], 0
-        for _path, name, _kind, _tile, _label, tri, ours, _face_u in self.triangles(selection_only=True):
-            if numpy.abs(ours - tri[:, 6:8]).max() <= TOLERANCE["planar"]:
-                same.append((name, bool((tri[:, 5] > 0.999).all())))  # on the top
-            else:
-                other += 1
-        self.assertEqual(sorted(same), [(n, True) for n in sorted(SELECTION_ONLY) for _k in range(2)])
-        self.assertEqual(other, len(SELECTION_ONLY) * 46)
+    def test_a_uvw_map_over_a_face_selection_maps_those_faces(self):
+        """stack_select: 3ds Max maps the selected polygon alone (the top's +x +y quarter, with the gizmo fitted to
+        it); every corner equals the oracle (test_uv_of_every_corner_equals_the_oracle), and the four nodes are
+        compared there, their UVW Map applied."""
+        desc = dict((os.path.basename(p), d) for p, _o, d in self.cases)["stack_select.max"]
+        applied = sorted(n.name for n in desc.nodes if n.name in SELECTION_ONLY and n.applied[-1:] == ("UVW Map",)
+                         and not n.modifiers)
+        self.assertEqual(applied, sorted(SELECTION_ONLY))
 
     def test_the_corners_on_the_axis_equal_the_oracle(self):
         """uvwmap_pole: every corner, the poles included, under turned gizmos (the axis vertices a float residue off
@@ -482,6 +474,19 @@ class Synthetic(unittest.TestCase):
         numpy.testing.assert_allclose(mc.uvw[mc.indices], [(1, 1, 0.5), (0, 1, 0.5), (0, 0, 0.5), (1, 0, 0.5)])
         self.assertEqual(out.maps.keys(), {1})
         self.assertIs(out.positions, data.positions)
+
+    def test_a_face_selection_keeps_the_stored_channel_elsewhere(self):
+        data = _quad_mesh([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0), (3, 1, 0)], [(0, 1, 2, 3), (1, 4, 2)])
+        stored = numpy.asarray([(0.25, 0.5, 0), (float("nan"), 0, 0)], dtype=numpy.float32)  # kept as it is
+        data.maps[1] = geometry.MapChannel(1, stored, numpy.asarray([0, 0, 0, 0, 1, 1, 0], dtype=numpy.int32))
+        out = uvwmap.apply(data, self.params(), IDENTITY, IDENTITY, numpy.asarray([True, False]))
+        mc = out.maps[1]
+        self.assertEqual(mc.indices.tolist(), [2, 3, 4, 5, 1, 1, 0])
+        numpy.testing.assert_allclose(mc.uvw[2:], [(1, 1, 0.5), (0, 1, 0.5), (0, 0, 0.5), (1, 0, 0.5)])
+        numpy.testing.assert_array_equal(mc.uvw[:2], stored)
+        self.assertEqual(data.maps[1].indices.tolist(), [0, 0, 0, 0, 1, 1, 0])  # the input is left alone
+        with self.assertRaisesRegex(uvwmap.UVWMapError, "map channel 3 is not stored, under a sub-object selection"):
+            uvwmap.apply(data, self.params(map_channel=3), IDENTITY, IDENTITY, numpy.asarray([True, False]))
 
     def test_other_channels_stay(self):
         data = _quad_mesh([(0, 0, 0), (1, 0, 0), (1, 1, 0)], [(0, 1, 2)])

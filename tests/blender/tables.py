@@ -146,9 +146,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24)
                "stack_bases": {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 0,
                                "FixtureBaseEPolyDead": 18, "FixtureBaseEMeshPolyDelete": 22, None: 24},
-               # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes too: MaxDrop's Smooth acts on every face where
-               # 3ds Max's acts on the selected ones (14 hard edges; maxdrop-8gz.6.3)
-               "stack_select": 24,
+               # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes' Smooth acts on the selected faces alone, as
+               # 3ds Max's (14 hard edges: between the selection's two sides and around it)
+               "stack_select": {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14, None: 24},
                # boxes of 2 x 2 x 2 segments, a group per side (its Edit Meshes are refused)
                "stack_emesh": 24,
                # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not evaluated)

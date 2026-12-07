@@ -7,7 +7,8 @@
 and refusals in test_stackeval_bases.py), stack_epoly's moves and
 hides, stack_select's FFDs, Smooths, UVW Maps, Edit Meshes and Edit Polys, stack_contexts' shared Edit Meshes, Edit
 Polys and Edit Splines (each node under its own turned and moved context): the vertices in 3ds Max's order, the
-knots with their vectors, but where the provisional rules (docs/FORMAT.md) leave 3ds Max's result.
+knots with their vectors; stack_select's Smooths also their hard edges (3ds Max's acts on the selected faces of a
+Sub node alone).
 
     python -I -m unittest discover tests
 """
@@ -23,16 +24,13 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.convert_scene_support import conv, numpy, ROOT  # noqa: E402 (after the loader)
+from maxdrop_unit_tests.stackeval_support import hard_from_triangles  # noqa: E402
 
 FIXTURES = ("stack_bases", "stack_epoly", "stack_select", "stack_contexts")
 TOLERANCE = 1e-4  # file units: the sidecar's single-precision positions
 # MaxDrop's Box has another vertex order than 3ds Max's (docs/FORMAT.md, stack_bases): a Smooth needs none, so the
 # same points, sorted
 OTHER_ORDER = {"FixtureBaseSmoothBox"}
-# stack_select: an FFD above a vertex selection deforms every vertex inside the lattice, where 3ds Max moves the
-# selected ones (provisional P2, maxdrop-8gz.6.3): 3.0 off, the "everything" column of docs/FORMAT.md
-SELECTION_IGNORED = {"FixtureSelPolyVertFFDSub": 3.0, "FixtureSelMeshVertFFDSub": 3.0,
-                     "FixtureSelEMeshVertFFDSub": 3.0, "FixtureSelEPolyVertFFDSub": 3.0}
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
@@ -54,7 +52,7 @@ class Sidecars(unittest.TestCase):
                 if node.name in OTHER_ORDER:
                     ours, theirs = (numpy.asarray(sorted(map(tuple, a.round(3)))) for a in (ours, theirs))
                 off = float(numpy.abs(ours - theirs).max())
-                self.assertAlmostEqual(off, SELECTION_IGNORED.get(node.name, 0.0), delta=TOLERANCE, msg=node.name)
+                self.assertLessEqual(off, TOLERANCE, node.name)
                 compared.append(node.name)
                 if name == "stack_contexts":
                     shared.add(node.mesh)
@@ -64,6 +62,31 @@ class Sidecars(unittest.TestCase):
         # scale and two hides, stack_select's 20, stack_contexts' four Edit Meshes and four Edit Polys (two under a
         # UVW Map)
         self.assertEqual(len(compared), 10 + 6 + 20 + 8)
+
+    def test_smooth_over_a_face_selection_gives_3ds_max_hard_edges(self):
+        """stack_select's Smooths: on a Sub node the selected faces alone (14 hard edges: between the selection's two
+        sides and around it), on an Obj node every face (24), as 3ds Max's evaluated groups give them."""
+        path = os.path.join(ROOT, "tests", "fixtures", "stack_select.max")
+        with open(path[:-4] + ".eval.jsonl", encoding="ascii") as f:
+            records = {r["name"]: r for r in map(json.loads, f) if r}
+        desc = conv.read(path)
+        got = {}
+        for node in desc.nodes:
+            if "Smooth" not in node.name:
+                continue
+            self.assertEqual((node.applied, node.modifiers), (("Smooth",), ()), node.name)
+            md = desc.meshes[node.mesh]
+            ours = numpy.asarray(md.positions, dtype=numpy.float64) / desc.meters
+            theirs = numpy.asarray(records[node.name]["eval"]["verts"], dtype=numpy.float64)
+
+            def at(points, pairs):
+                return {frozenset(tuple(round(float(c), 3) for c in points[v]) for v in pair) for pair in pairs}
+
+            sharp = at(ours, md.sharp_edges.tolist())
+            self.assertEqual(sharp, at(theirs, hard_from_triangles(records[node.name]["eval"])), node.name)
+            got[node.name] = len(sharp)
+        self.assertEqual(got, {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14,
+                               "FixtureSelPolyFaceSmoothObj": 24, "FixtureSelMeshFaceSmoothObj": 24})
 
     def test_edited_knots_equal_3ds_max(self):
         """stack_contexts' Edit Splines: each node's knots, in and out vectors (object space) as 3ds Max evaluates

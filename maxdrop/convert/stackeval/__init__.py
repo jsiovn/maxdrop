@@ -5,7 +5,10 @@
 """Modifiers evaluated on a mesh, one after the other: the registry, the carrier and the refusal.
 
     found = entry(modifier)             # Entry(evaluate, moves, key) of a reader Modifier's class, None without one
-    c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind, diagonals, remap)
+    c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind, diagonals, remap,
+                                        # selection)
+    mask = selected(c, VERTEX, modifier.context)    # an evaluator's hook: None (everything) or what it acts on
+    sel = passed(scene, modifier, cls, incoming, before, after)    # what goes on above a modifier of the run
     c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated
     part = key_part(modifier)           # what decides its result, for the mesh key (found.key's when it gives one)
     evaluate = shape_entry(modifier)    # on a shape: evaluate(scene, modifier, shape) -> (reader Shape, notes)
@@ -26,7 +29,11 @@ TRIANGULATED (it holds triangles that cut the data's polygons along diagonals th
 or polygons an Edit Mesh passed on), EXTRUSION, or None for anything no rule knows (a class read beside them, what
 an Edit Poly made of triangles). diagonals and remap are an Editable Poly's stored triangulation diagonals and
 stored-to-live vertex index (reader.geometry MeshData), None when not known: an evaluator that changes the faces
-clears them; the others carry them (Carrier._replace keeps them).
+clears them; the others carry them (Carrier._replace keeps them). selection is what the object below passes up
+(docs/FORMAT.md "A sub-object selection below"): None (everything), Selected (a level and a mask) or Unknown (not
+shown); the stack sets it after every modifier (passed), an evaluator that acts on a selection asks selected() for
+its mask (FFD 2x2x2 vertices, Smooth faces; convert/scene/stack.py does it for a UVW Map); one that has no rule for a
+selection asks for the level it would act on, so that it refuses above any selection.
 
 A shape's modifiers have a registry of their own (SHAPES, by (superclass, ClassID) as well): their evaluate(scene,
 modifier, shape) takes and returns a reader Shape (convert/scene/stack.py runs them below an Extrude); a class in it
@@ -38,9 +45,10 @@ import collections
 from ...reader import classids
 from . import edit_mesh, edit_poly, edit_spline, ffd, smooth
 from .base import (  # noqa: F401  (the package's names)
-    Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, of_base, order_of, POLYGONS, PRIMITIVE, Refused, TRIANGLES,
-    TRIANGULATED,
+    Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, FACE, of_base, of_mesh, order_of, POLYGONS, PRIMITIVE, Refused,
+    selected, Selected, SUB_OBJECT, TRIANGLES, TRIANGULATED, Unknown, VERTEX,
 )
+from .selection import passed  # noqa: F401
 
 
 class Entry(collections.namedtuple("Entry", "evaluate moves key", defaults=(False, None))):
