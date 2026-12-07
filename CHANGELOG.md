@@ -44,6 +44,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Deform All
   Vertices, animated control points and a lattice that cannot be evaluated are not applied (a line in the
   report).
+- Modifiers: an object left in a sub-object level with a selection (an Editable Poly or Editable Mesh, an Edit Mesh
+  or an Edit Poly) passes it up the stack as in 3ds Max: an FFD 2x2x2 above a vertex selection moves the selected
+  vertices alone and a Smooth above a face selection smooths the selected faces alone (the others keep their
+  groups).
+
+### Changed
+
+- Modifiers: a modifier MaxDrop evaluates above a sub-object selection that no test file shows (another level, an
+  empty selection, one passed up through another modifier, an Edit Mesh or Edit Poly above one, a level not stored)
+  is not applied, with a line in the report naming "a sub-object selection below"; a UVW Map there keeps the stored
+  coordinates. A TurboSmooth, MeshSmooth, Shell or Symmetry above a selection is still applied to the whole object
+  (not measured).
 
 ### Fixed
 
@@ -54,6 +66,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   turns it (measured), instead of being left out with a line in the report.
 - Modifiers: a UVW Map on a shape without an Extrude (3ds Max makes a closed shape a filled mesh, MaxDrop draws the
   curve) is a line in the report saying why, instead of only being counted under the modifiers not applied.
+- Modifiers: a UVW Map above an object left at face or polygon level maps the selected faces alone, as 3ds Max does;
+  the other faces keep their stored coordinates (1.1.0 mapped every face with the gizmo fitted to the selection).
 
 ## [1.1.0] - 2026-11-30
 

@@ -727,12 +727,11 @@ Go / no-go: the reader can tell from the file when a modifier acts on a selectio
 when the object right below it that keeps a selection (an Edit Mesh or an Edit Poly, else the base) is in a level
 other than object, the modifier acts on that level's selection (vertex: the selected vertices; face: the selected
 faces), and its context, stored, is the selection's. The fixture's bases below an Edit Mesh or an Edit Poly are at
-object level. MaxDrop reads no selection yet (provisional P2, settled by maxdrop-8gz.6.3): it applies every modifier
-of the table, whatever the level below, to everything, with the stored context. So the four ...VertFFDSub nodes
-deform every vertex inside the lattice (the "everything" column, 3.0 off), the two ...FaceSmoothSub nodes get 24 hard
-edges where 3ds Max gives 14, and the four ...FaceUVWSub nodes map every face with the gizmo fitted to the one
-selected polygon: that polygon's two triangles equal 3ds Max's, the other 46 differ (`tests/unit/test_uvwmap.py`
-pins them); the ...Obj nodes equal 3ds Max's.
+object level. MaxDrop reads the level and the selection (`reader.geometry` SubObject, `reader.edits`) and applies
+the rule of the table (P2, settled by maxdrop-8gz.6.3; `convert/stackeval/selection.py`): every node of stack_select
+equals 3ds Max's (`tests/unit/test_stackeval_sidecars.py`, `tests/unit/test_uvwmap.py`). What the Open list below names
+is refused: a modifier above such a selection is not applied, a line in the report. On the Smooth nodes 3ds Max hands
+the selected regions groups 1 and 2; the faces around keep 20.
 
 The route: the Create panel takes an Editable Poly back to object level (its `GetEPolySelLevel` answers `#object`
 after `max create mode`); selecting another node in the Modify panel does not, so the fixture script stays there.
