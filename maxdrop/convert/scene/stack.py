@@ -197,10 +197,10 @@ class _Runs:
 
 
 def _part(m):
-    """What a modifier of a run adds to the run key: a UVW Map its index and context matrix (None without one), any
-    other its convert.stackeval key part."""
+    """What a modifier of a run adds to the run key: a UVW Map its index and context (matrix and box, the box being
+    what a selection below is checked against; None without one), any other its convert.stackeval key part."""
     if uvwmap.is_uvwmap(m):
-        return m.index, None if m.context is None else m.context.tm
+        return m.index, None if m.context is None else (m.context.tm, m.context.box)
     return stackeval.key_part(m)
 
 

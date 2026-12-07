@@ -51,11 +51,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ### Changed
 
-- Modifiers: a modifier MaxDrop evaluates above a sub-object selection that no test file shows (another level, an
-  empty selection, one passed up through another modifier, an Edit Mesh or Edit Poly above one, a level not stored)
-  is not applied, with a line in the report naming "a sub-object selection below"; a UVW Map there keeps the stored
-  coordinates. A TurboSmooth, MeshSmooth, Shell or Symmetry above a selection is still applied to the whole object
-  (not measured).
+- Modifiers: an FFD 2x2x2, a Smooth or a UVW Map above a sub-object selection that no test file shows (another
+  level, an empty selection, one passed up through another modifier, an Edit Mesh or Edit Poly above one, a level not
+  stored, a modifier added before the level was set) is not applied, with a line in the report naming "a sub-object
+  selection below"; a UVW Map there keeps the stored coordinates. An Edit Mesh or Edit Poly replays its edits as
+  before. A TurboSmooth, MeshSmooth, Shell or Symmetry above a selection is still applied to the whole object, and a
+  soft selection is taken as the plain one (neither measured).
 
 ### Fixed
 

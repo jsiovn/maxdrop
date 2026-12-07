@@ -112,9 +112,15 @@ class TestStackEdits(unittest.TestCase):
     def test_edit_poly_plain(self):
         ep = self.one("FixtureEPolyPlain", "Edit Poly")
         self.assertEqual(ep.operations, ())
-        # the selections it keeps, empty: vertices, edges and faces of the box (26, 48, 24)
-        self.assertEqual([(x.id, x.bits) for x in ep.selections],
-                         [(0x0200, edits.Bits(26, ())), (0x0210, edits.Bits(48, ())), (0x0220, edits.Bits(24, ()))])
+        # the selections it keeps before them, empty: vertices, edges and faces of the box (26, 48, 24)
+        with cfb.CompoundFile(STACK_EDITS) as cf:
+            s = scene.Scene.from_file(cf)
+            (node,) = [n for n in s.nodes() if n.name == "FixtureEPolyPlain"]
+            (m,) = modifiers.Modifiers(s).stack(node).modifiers
+            self.assertEqual([edits.read_edit_poly_selection(m.context.data, cid) for cid in (0x0200, 0x0210, 0x0220)],
+                             [edits.Bits(26, ()), edits.Bits(48, ()), edits.Bits(24, ())])
+            with self.assertRaisesRegex(edits.EditError, "0x0400 is not an Edit Poly selection"):
+                edits.read_edit_poly_selection(m.context.data, 0x0400)
 
     def test_edit_poly_transform(self):
         for name in ("FixtureEPolyVerts", "FixtureEPolyTurbo"):
@@ -289,6 +295,19 @@ class TestSynthetic(unittest.TestCase):
                                                                   (edits.Unknown(0x0999, 1),)))
         self.assertEqual((second.op, second.selection, second.parameters[0].f32), (41, edits.Bits(6, (0, 2)), 2.5))
         self.assertIsNone(second.data)
+
+    def test_poly_selections(self):
+        """Read one at a time, on demand: read_edit_poly skips them, a damaged one included."""
+        bad = node(0x0220, bitarray(9, b""))  # 9 bits in one byte
+        data = chunk(node(0x2512, node(0x0200, bitarray(6, b"")), bad,
+                          operation(53, (14, u32(0)), selection=node(0x0400, bitarray(6, b""))),
+                          node(0x0210, bitarray(6, b""))))
+        self.assertEqual(len(edits.read_edit_poly(data).operations), 1)
+        self.assertEqual(edits.read_edit_poly_selection(data, 0x0200), edits.Bits(6, (0, 2)))
+        self.assertIsNone(edits.read_edit_poly_selection(data, 0x0210))  # after the operations: not the modifier's
+        with self.assertRaises(EditError):
+            edits.read_edit_poly_selection(data, 0x0220)
+        self.assertIsNone(edits.read_edit_poly_selection(chunk(node(0x2512, node(0x0220, leaf(0x0999, b"z")))), 0x0220))
 
     def test_poly_parameter_values(self):
         p = edits.Parameter(7, struct.pack("<f", NAN))

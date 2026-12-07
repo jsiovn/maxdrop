@@ -49,6 +49,7 @@ import collections
 import math
 
 from ..reader import chunks, classids, controllers, geometry, pblock, realworld
+from .stackeval.base import SUB_OBJECT
 
 ChunkError = chunks.ChunkError
 
@@ -194,7 +195,7 @@ def apply(data, params, gizmo_tm, context_tm, faces=None):
         raise UVWMapError("%s mapping is not evaluated" % params.type_name)
     stored = data.maps.get(params.channel)
     if faces is not None and stored is None:
-        raise UVWMapError("map channel %d is not stored, under a sub-object selection" % params.channel)
+        raise UVWMapError("%s: map channel %d is not stored (not measured)" % (SUB_OBJECT, params.channel))
     g = numpy.asarray(gizmo_tm, dtype=numpy.float64)
     ctx = numpy.asarray(context_tm, dtype=numpy.float64)
     axes = g[:3, :3]

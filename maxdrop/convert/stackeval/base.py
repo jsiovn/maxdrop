@@ -65,6 +65,8 @@ def selected(carrier, level, context):
 
 
 CONTEXT_TOLERANCE = 1e-4  # times the selection's size: single-precision positions and context values
+# and, as many single-precision steps, times the largest coordinate: 3ds Max's centre far from the origin
+CONTEXT_STEPS = 2
 
 
 def _fitted(data, sel, context):
@@ -87,7 +89,8 @@ def _fitted(data, sel, context):
     centre = (lo + hi) / 2.0
     want = numpy.vstack((numpy.hstack((numpy.eye(3), numpy.zeros((3, 1)))), numpy.append(-centre, 1.0)))
     off = max(float(numpy.abs(tm - want).max()), float(numpy.abs(box - numpy.stack((lo - centre, hi - centre))).max()))
-    if not off <= CONTEXT_TOLERANCE * max(1.0, float((hi - lo).max())):
+    far = max(float(numpy.abs(lo).max()), float(numpy.abs(hi).max()))
+    if not off <= CONTEXT_TOLERANCE * max(1.0, float((hi - lo).max())) + CONTEXT_STEPS * 2.0 ** -23 * far:
         raise Refused("%s: its modifier context is not the selection's (the modifier added before the level was "
                       "set: not measured)" % SUB_OBJECT)
 

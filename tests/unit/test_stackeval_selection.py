@@ -150,6 +150,19 @@ class Hook(unittest.TestCase):
         near = ctx._replace(box=(ctx.box[0], (0.5, 0.5, 0.00001)))
         self.assertIsNotNone(stackeval.selected(sel, FACE, near))
 
+    def test_the_context_far_from_the_origin(self):
+        """3ds Max's centre in single precision, 1e5 units out: still the selection's; a real offset is not."""
+        data = mesh(STRIP, QUADS)
+        data.positions[:] = (data.positions.astype(numpy.float64) + (1e5, 0.0, 0.0)).astype(numpy.float32)
+        sel = carrier(data, stackeval.Selected(FACE, mask(4, 0)))
+        ctx = fitted(data, FACE, mask(4, 0))
+        step = float(numpy.spacing(numpy.float32(1e5)))
+        tm = ctx.tm[:3] + ((ctx.tm[3][0] + step,) + ctx.tm[3][1:],)
+        self.assertIsNotNone(stackeval.selected(sel, FACE, ctx._replace(tm=tm)))
+        tm = ctx.tm[:3] + ((ctx.tm[3][0] + 0.1,) + ctx.tm[3][1:],)
+        with self.assertRaisesRegex(stackeval.Refused, "is not the selection's"):
+            stackeval.selected(sel, FACE, ctx._replace(tm=tm))
+
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Passed(unittest.TestCase):
@@ -326,6 +339,7 @@ class StackSelectRemapped(unittest.TestCase):
             ("FixtureSelMeshVertFFDSub", "modifiers: FFD 2x2x2 not applied: " + why % "face"),
             ("FixtureSelMeshFaceSmoothSub", "modifiers: Smooth not applied: " + why % "vertex"),
             ("FixtureSelMeshFaceUVWSub", "uvw map: %s: the stored channel stays" % (why % "vertex"))])
+
 
 if __name__ == "__main__":
     unittest.main()

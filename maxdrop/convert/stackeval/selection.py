@@ -31,14 +31,15 @@ class _Edit(collections.namedtuple("_Edit", "read_level order ids")):
     __slots__ = ()
 
 
-def _mesh_selections(data):
+def _mesh_selection(data, cid):
+    """(the Bits of Edit Mesh selection record cid or None, whether its edit deletes faces)."""
     em = edits.read_edit_mesh(data)
     deleted = any(isinstance(r, edits.DeletedFaces) and r.bits.indices for r in em.records)
-    return {r.id: r.bits for r in em.records if isinstance(r, edits.Selection)}, deleted
+    return next((r.bits for r in em.records if isinstance(r, edits.Selection) and r.id == cid), None), deleted
 
 
-def _poly_selections(data):
-    return {r.id: r.bits for r in edits.read_edit_poly(data).selections}, False
+def _poly_selection(data, cid):
+    return edits.read_edit_poly_selection(data, cid), False
 
 
 _EDITS = {
@@ -47,7 +48,7 @@ _EDITS = {
     (classids.SC_OSMODIFIER, classids.EDIT_POLY): _Edit(edits.read_edit_poly_level, POLYGONS,
                                                        {VERTEX: 0x0200, FACE: 0x0220}),
 }
-_READERS = {TRIANGLES: _mesh_selections, POLYGONS: _poly_selections}
+_READERS = {TRIANGLES: _mesh_selection, POLYGONS: _poly_selection}
 
 
 def passed(scene, modifier, cls, incoming, before, after):
@@ -74,14 +75,13 @@ def passed(scene, modifier, cls, incoming, before, after):
     if c is None or c.data is None:
         return Unknown("%s at %s level without per-node data" % (cls, level))
     try:
-        found, deleted = _READERS[edit.order](c.data)
+        bits, deleted = _READERS[edit.order](c.data, edit.ids[level])
     except edits.EditError as exc:
         return Unknown("the selection of %s cannot be read: %s" % (cls, exc))
     if deleted and level == FACE:
         return Unknown("%s at face level deletes faces" % cls)
     data = after.data
     count = len(data.positions) if level == VERTEX else len(data.loop_starts)
-    bits = found.get(edit.ids[level])
     if bits is None or not bits.indices:
         return Unknown("an empty %s selection" % level)
     if bits.count != count or bits.indices[-1] >= count:

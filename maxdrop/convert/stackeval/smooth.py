@@ -17,9 +17,10 @@ an approximation (the probe found a folded case where 3ds Max hardens fewer), na
 
 Above a face selection (base.selected; stack_select, docs/FORMAT.md "A sub-object selection below") auto smooth acts
 on the selected faces alone: they form regions among themselves, the others keep their groups (3ds Max hands the
-selection groups 1 and 2, the faces around keep 20), so every edge around the selection is hard. That holds whatever
-bits 3ds Max hands out only when no face around the selection has a bit below the selection's count of regions and
-none shares a bit with the selected face beside it (_selected_groups refuses otherwise).
+selection groups 1 and 2, the faces around keep 20), so every edge around the selection is hard. That it hands out
+the lowest bits, one per region at most, is an assumption drawn from stack_select: with it, every edge around the
+selection is hard when no face around it has a bit below the selection's count of regions (_selected_groups refuses
+otherwise, and when MaxDrop's own bits would meet one around it).
 
 The groups 3ds Max assigns are not reproduced, only its hard edges and flat faces, which is what mesh_description
 reads: auto smooth gives one bit per region, adjacent regions different bits (a greedy colouring); prevent indirect,

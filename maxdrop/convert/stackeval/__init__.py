@@ -32,8 +32,9 @@ stored-to-live vertex index (reader.geometry MeshData), None when not known: an 
 clears them; the others carry them (Carrier._replace keeps them). selection is what the object below passes up
 (docs/FORMAT.md "A sub-object selection below"): None (everything), Selected (a level and a mask) or Unknown (not
 shown); the stack sets it after every modifier (passed), an evaluator that acts on a selection asks selected() for
-its mask (FFD 2x2x2 vertices, Smooth faces; convert/scene/stack.py does it for a UVW Map); one that has no rule for a
-selection asks for the level it would act on, so that it refuses above any selection.
+its mask (FFD 2x2x2 vertices, Smooth faces; convert/scene/stack.py does it for a UVW Map), so that it refuses above
+any other. Edit Mesh and Edit Poly replay their edits by index whatever is selected below: they do not ask, and what
+they pass up above a selection is Unknown (passed).
 
 A shape's modifiers have a registry of their own (SHAPES, by (superclass, ClassID) as well): their evaluate(scene,
 modifier, shape) takes and returns a reader Shape (convert/scene/stack.py runs them below an Extrude); a class in it

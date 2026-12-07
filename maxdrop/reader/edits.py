@@ -11,6 +11,7 @@ FFD 2x2x2 in its own chunks. Read and bounded here, never applied (convert/ deci
     es = read_edit_spline(data)                 # EditSpline(state, inputs, maps, stored)
     pts = read_ffd(scene.chunk(modifier.index)) # FFD 2x2x2: 8 control points, lattice coordinates
     level, raw = read_edit_mesh_level(scene.chunk(modifier.index))   # its sub-object level (also read_edit_poly_level)
+    bits = read_edit_poly_selection(data, 0x0200)   # an Edit Poly's selection (vertices), None when not stored
     CONTEXT_READERS[(superclass, class_id)]     # the reader of a class whose data is in its context
 
 Edit Mesh: 0x2512{0x2740 u32 state, 0x4000{0x0100 u32 vertex count, 0x0110 u32 face count, records}}; a record is
@@ -213,8 +214,7 @@ class Operation(collections.namedtuple("Operation", "op selection parameters dat
     __slots__ = ()
 
 
-class EditPoly(collections.namedtuple("EditPoly", "operations selections", defaults=((),))):
-    """operations: in the order they were applied; selections: the Selections stored before them, in file order."""
+class EditPoly(collections.namedtuple("EditPoly", "operations")):
     __slots__ = ()
 
 
@@ -247,10 +247,10 @@ def _refusing(read):
     """read with its own MAX_ITEMS budget, and every ChunkError it meets in the chunk tree (or memory it cannot
     get) turned into an EditError."""
     @functools.wraps(read)
-    def wrapper(chunk):
+    def wrapper(chunk, *args):
         token = _BUDGET.set([MAX_ITEMS])
         try:
-            return read(chunk)
+            return read(chunk, *args)
         except EditError:
             raise
         except (ChunkError, MemoryError, OverflowError) as exc:
@@ -406,18 +406,16 @@ def _node_data(chunk, k):
 
 @_refusing
 def read_edit_poly(data):
-    """The EditPoly of an Edit Poly's per-node data (the 0x2512 chunk): its operations and the selections stored
-    before them (a container of a BitArray; anything else before them is skipped). EditError when it cannot be
-    read."""
+    """The EditPoly of an Edit Poly's per-node data (the 0x2512 chunk): its operations; the selections stored before
+    them are skipped (read_edit_poly_selection). EditError when it cannot be read."""
     held = _container(data, "per-node data")
-    ops, selections = [], []
+    ops = []
     for c in held.children:
         _take(1, "the operations")
         if c.id == _OPERATION:
             ops.append([_u32(c), None, None, None, []])
         elif not ops:
-            if c.id in _POLY_SELECTIONS and c.container and c.first(_BITS) is not None:
-                selections.append(Selection(c.id, _bits(c)))
+            continue  # the modifier's selections
         elif c.id == _PARAMETERS:
             if ops[-1][2] is not None:
                 raise EditError("operation %d has two parameter records" % (len(ops) - 1))
@@ -429,8 +427,22 @@ def read_edit_poly(data):
             ops[-1][3] = _node_data(c, len(ops) - 1)
         else:
             ops[-1][4].append(Unknown(c.id, c.payload_size))
-    return EditPoly(tuple(Operation(op, sel, params or (), nd, tuple(unknown)) for op, sel, params, nd, unknown in ops),
-                    tuple(selections))
+    return EditPoly(tuple(Operation(op, sel, params or (), nd, tuple(unknown)) for op, sel, params, nd, unknown in ops))
+
+
+@_refusing
+def read_edit_poly_selection(data, cid):
+    """The Bits of the Edit Poly selection cid (0x0200 vertices, 0x0210 edges, 0x0220 faces) stored before the
+    operations in its per-node data (the 0x2512 chunk), None when it is not there or holds no BitArray. EditError
+    when it cannot be read."""
+    if cid not in _POLY_SELECTIONS:
+        raise EditError("0x%04X is not an Edit Poly selection" % cid)
+    for c in _container(data, "per-node data").children:
+        if c.id == _OPERATION:
+            break
+        if c.id == cid and c.container and c.first(_BITS) is not None:
+            return _bits(c)
+    return None
 
 
 def _stored(chunk):

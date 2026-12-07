@@ -485,7 +485,7 @@ class Synthetic(unittest.TestCase):
         numpy.testing.assert_allclose(mc.uvw[2:], [(1, 1, 0.5), (0, 1, 0.5), (0, 0, 0.5), (1, 0, 0.5)])
         numpy.testing.assert_array_equal(mc.uvw[:2], stored)
         self.assertEqual(data.maps[1].indices.tolist(), [0, 0, 0, 0, 1, 1, 0])  # the input is left alone
-        with self.assertRaisesRegex(uvwmap.UVWMapError, "map channel 3 is not stored, under a sub-object selection"):
+        with self.assertRaisesRegex(uvwmap.UVWMapError, "^a sub-object selection below: map channel 3 is not stored"):
             uvwmap.apply(data, self.params(map_channel=3), IDENTITY, IDENTITY, numpy.asarray([True, False]))
 
     def test_other_channels_stay(self):
