@@ -11,9 +11,9 @@ an edge inside a region is smooth, one between two regions hard, an edge of more
 two faces share no group, which mesh_description reads as hard). The faces are those 3ds Max smooths: an Editable
 Poly's polygons, a triangle mesh's triangles (stack_bases: 3ds Max's regions are the triangles', not the quads'
 its hidden edges would make). A primitive's polygons (or polygons an Edit Mesh passed on: kind TRIANGULATED) stand
-for 3ds Max's triangles only when flat: then any cut of them gives the same normals, within PLANAR. Prevent
-indirect smoothing on an Editable Poly: every edge over the threshold is hard: an approximation (the probe found a
-folded case where 3ds Max hardens fewer), named in the notes.
+for 3ds Max's triangles only when flat (checked on the fan from each first corner, within PLANAR): then a cut of
+them gives the same normals. Prevent indirect smoothing on an Editable Poly: every edge over the threshold is hard:
+an approximation (the probe found a folded case where 3ds Max hardens fewer), named in the notes.
 
 The groups 3ds Max assigns are not reproduced, only its hard edges and flat faces, which is what mesh_description
 reads: auto smooth gives one bit per region, adjacent regions different bits (a greedy colouring); prevent indirect,

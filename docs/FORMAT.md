@@ -639,7 +639,7 @@ or Poly, `convert/primitives`, `convert/extrude`), compared it with `probed` and
 
 | Base, modifier | Stored count against `probed` | MaxDrop's base against `probed` | Order known | Edit applied |
 |---|---|---|---|---|
-| Editable Poly, Edit Mesh | `0x0100` 26, `0x0110` 48: equal | vertices equal in order; triangles equal in order when each polygon, in order, is cut along its stored diagonals (`0x011A` mask `0x20`: `[0, 2]` gives `(0, 1, 2)`, `(0, 2, 3)`), not by a fan of the polygon (the same triangles, the second turned) | yes, by the stored diagonals (the reader skips them now) | exact: vertices 0.0 off, the faces in order with face 4 removed, ID 7 on face 4 |
+| Editable Poly, Edit Mesh | `0x0100` 26, `0x0110` 48: equal | vertices equal in order; triangles equal in order when each polygon, in order, is cut along its stored diagonals (`0x011A` mask `0x20`: `[0, 2]` gives `(0, 1, 2)`, `(2, 3, 0)`), not by a fan of the polygon (the same triangles, the second turned) | yes, by the stored diagonals (the reader keeps them: `MeshData.diagonals`) | exact: vertices 0.0 off, the faces in order with face 4 removed, ID 7 on face 4 |
 | Box, Edit Mesh | 26, 48: equal | the same vertices in another order (3ds Max: the bottom grid row by row from `-x -y`, the top grid, then each side ring from `-x -y` counter-clockwise, level by level); 4 of 48 triangles in place | no | no (20 off) |
 | Extrude of a Rectangle, Edit Mesh | 8, 12: equal | vertices equal in order; the side triangles equal in order (side quad `(a, b, c, d)` gives `(a, b, c)`, `(a, c, d)`), then the bottom and top caps' triangles: the same count, another diagonal than a fan of MaxDrop's cap polygon (bottom `(3, 2, 1, 0)` gives `(2, 0, 3)`, `(2, 1, 0)`, top `(4, 5, 6, 7)` gives `(6, 7, 4)`, `(6, 4, 5)`) | vertices and side faces yes; cap triangles no | moves exact; the deleted face and the ID (a side triangle) exact; the caps' triangles differ |
 | Editable Mesh, Edit Poly | `0x12C3` 26: equal | vertices equal in order; the modifier's polygons are the triangles joined across their hidden edges (24 quads, quad k of triangles 2k and 2k + 1 here) | yes | exact (0.0) |
@@ -650,8 +650,9 @@ Which triangles 3ds Max makes of an Editable Poly, checked on every sidecar whos
 stack_contexts, stack_deform, stack_edits, stack_epoly, stack_ffd, stack_ffd_b, stack_noise, stack_rest, stack_select,
 stack_xform: 3ds Max's TriMesh of the polygons under `probed` or `eval`, every node whose polygons all have a rule):
 polygon after polygon, a quad whose stored diagonal is `(a, a + 2)` gives `(a, a + 1, a + 2)`, `(a + 2, a + 3, a)`,
-its corners counted mod 4, exact in order on 6,746 quads of `(0, 2)` and stack_ffd_b's of `(1, 3)`; a triangle stores
-none. The fixtures hold `(2, 0)` quads (multi_uv, uvwmap_oblique) and polygons of 10 and 16 corners (uvwmap,
+its corners counted mod 4, exact in order on 6,746 quads of `(0, 2)` and stack_ffd_b's of `(1, 3)`, also after an FFD,
+a Noise, an XForm or an Edit Poly moved the vertices (their `probed`): the diagonals stay; a triangle stores none.
+`tests/unit/test_stackeval_bases.py` compares them, 91 nodes. The fixtures hold `(2, 0)` quads (multi_uv, uvwmap_oblique) and polygons of 10 and 16 corners (uvwmap,
 uvwmap_oblique) under no modifier that shows their triangles.
 
 MaxDrop applies the "go" rows (`maxdrop/convert/stackeval/`, `tests/unit/test_stackeval_bases.py` against the
@@ -659,7 +660,8 @@ sidecar): an Edit Mesh on an Editable Poly cuts its polygons so first (a `(2, 0)
 corners, missing diagonals or dead elements: refused); an Edit Poly on an Editable Mesh moves its vertices (above it
 the mesh is no kind a Smooth or an Edit Mesh evaluates: 3ds Max's polygons there are the triangles joined across
 hidden edges), on an Editable Poly with dead vertices it drops their offsets (dead faces without a dead vertex:
-refused). On a Box, and on every other primitive, both stay refused (3ds Max's order is not MaxDrop's), and so does
+refused). An Edit Poly above an Edit Mesh meets triangles as on an Editable Mesh (3ds Max's object there is a triangle
+mesh too): no fixture holds that pair. On a Box, and on every other primitive, both stay refused (3ds Max's order is not MaxDrop's), and so does
 an Edit Mesh above an extrusion: its moved vertices take the caps out of their plane, so 3ds Max's result depends on
 the caps' triangles, which one Rectangle does not show. An Edit Mesh that changes nothing passes the polygons on; 3ds
 Max then holds triangles of them, which a Smooth above evaluates as a primitive's (flat polygons only).

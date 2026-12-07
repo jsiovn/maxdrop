@@ -219,6 +219,9 @@ class Refused(unittest.TestCase):
         out, _ = run(poly_operation(53, offsets=stored), carrier=c)
         self.assertEqual(out.data.positions.tolist(), (numpy.asarray(QUAD) + numpy.asarray(MOVED)).tolist())
         self.assertEqual((out.order, out.kind, out.remap), (None, stackeval.EDITABLE_POLY, None))
+        # a second Edit Poly above it: what 3ds Max's offsets count there is not shown
+        self.refused("^the mesh below is an Editable Poly with dead vertices under another Edit Poly \(not "
+                     "measured\)$", poly_operation(53, offsets=stored), carrier=out)
         self.refused("^its offsets are of 5 vertices, the mesh below stores 6$", poly_operation(53, offsets=MOVED),
                      carrier=c)
         data.vertex_remap = numpy.asarray([0, 1, -1, 2, 3, 5], dtype=numpy.int64)  # past the live vertices

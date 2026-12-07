@@ -2,30 +2,29 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The Edit Mesh modifier (docs/FORMAT.md "Edit Spline, Edit Mesh and Edit Poly"): its edit replayed on the
-incoming triangles, for the records the probe proved (maxdrop-8gz.2).
+"""The Edit Mesh modifier (docs/FORMAT.md "Edit Spline, Edit Mesh and Edit Poly"): its edit replayed on the incoming
+triangles, for the records the probe proved (maxdrop-8gz.2).
 
 The edit is the context's per-node data (0x2512, reader.edits.read_edit_mesh): the incoming mesh's counts and its
 records. No record that changes anything (counts 0: never edited): the input passes as it is (3ds Max now holds
-triangles of it: an Editable Poly's polygons become kind TRIANGULATED). The incoming triangles are 3ds Max's own
-(order TRIANGLES), or 3ds Max's own polygons (order POLYGONS) cut along their stored diagonals, polygon after
-polygon, as every sidecar with an Editable Poly below shows (docs/FORMAT.md "On other bases"): a triangle is
-itself, a quad of diagonal (a, a + 2) gives (a, a + 1, a + 2), (a + 2, a + 3, a), its corners counted mod 4 (a 0 and
-1 shown). Applied, in this order: the moves (0x0140, the offset added to the vertex), the attribute changes (0x0220, only what 0x10: the
-zero-based material ID is the value shifted right by 5), the smoothing changes (0x0230: the groups inside the mask
-become the new ones, those outside stay), the deleted faces (0x0270: removed, the faces left keep their order, every
-map channel loses the same faces, the vertices stay). Skipped without effect: 0x0300 to 0x0328 and the selections
-0x0400 to 0x0420.
+triangles of it: an Editable Poly's polygons become kind TRIANGULATED). The incoming triangles are 3ds Max's own (order
+TRIANGLES), or 3ds Max's own polygons (order POLYGONS) cut along their stored diagonals, polygon after polygon, as every
+sidecar with an Editable Poly below shows (docs/FORMAT.md "On other bases"): a triangle is itself, a quad of diagonal
+(a, a + 2) gives (a, a + 1, a + 2), (a + 2, a + 3, a), its corners counted mod 4 (a 0 and 1 shown). Applied, in this
+order: the moves (0x0140, the offset added to the vertex), the attribute changes (0x0220, only what 0x10: the zero-based
+material ID is the value shifted right by 5), the smoothing changes (0x0230: the groups inside the mask become the new
+ones, those outside stay), the deleted faces (0x0270: removed, the faces left keep their order, every map channel loses
+the same faces, the vertices stay). Skipped without effect: 0x0300 to 0x0328 and the selections 0x0400 to 0x0420.
 
 Refused (not applied, the reason the report gives): any other record (clones 0x0130, made faces 0x0208 and their map
-records 0x0334, 0x0338 are not proven: maxdrop-8gz.6.4), an attribute change other than 0x10, data that cannot be
-read; then, for an edit that changes something: a mesh below that is neither 3ds Max's own triangles nor polygons
-whose diagonals are stored (a primitive: its order is not 3ds Max's; an extrusion: its caps' triangles are not
-known; an Editable Poly with dead vertices or faces: not measured), a polygon of more than 4 corners or a quad of
-another diagonal (not shown), a context matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and moved
-context, stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"), stored counts
-other than the incoming mesh's, an index past its count, a vertex or face changed twice by one kind of change (not
-shown), a material ID past 0xFFFF, a smoothing change over groups that are not 3ds Max's (a Smooth below). No bpy;
+records 0x0334, 0x0338 are not proven: maxdrop-8gz.6.4), an attribute change other than 0x10, data that cannot be read;
+then, for an edit that changes something: a mesh below that is neither 3ds Max's own triangles nor polygons whose
+diagonals are stored (a primitive: its order is not 3ds Max's; an extrusion: its caps' triangles are not known; an
+Editable Poly with dead vertices or faces: not measured), a polygon of more than 4 corners or a quad of another diagonal
+(not shown), a context matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and
+moved context, stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"), stored
+counts other than the incoming mesh's, an index past its count, a vertex or face changed twice by one kind of change
+(not shown), a material ID past 0xFFFF, a smoothing change over groups that are not 3ds Max's (a Smooth below). No bpy;
 numpy is imported when a mesh is evaluated.
 """
 from ...reader import edits, geometry

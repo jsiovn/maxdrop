@@ -7,22 +7,20 @@ replayed on the incoming polygons as the probe proved it (maxdrop-8gz.2).
 
 The edit is the context's per-node data (0x2512, reader.edits.read_edit_poly): its operations in the order they were
 applied. No operation: the input passes as it is. One transform (operation 53): its per-node offsets (0x12C4, one per
-incoming vertex) are added to the vertices; the polygons, smoothing groups, material IDs and map channels stay, and
-so does the order. The incoming vertices are 3ds Max's own in order (stack_bases, docs/FORMAT.md "On other bases"):
-an Editable Poly's (order POLYGONS), an Editable Mesh's (order TRIANGLES: the modifier's polygons are its triangles
-joined across their hidden edges, which the data does not have, so the kind is None after it), or an Editable Poly's
-with dead vertices, whose offsets count them: the offset of stored vertex i goes to its live one (remap), a dead
-one's is dropped.
+incoming vertex) are added to the vertices; the polygons, smoothing groups, material IDs and map channels stay, and so
+does the order. The incoming vertices are 3ds Max's own in order (stack_bases, docs/FORMAT.md "On other bases"): an
+Editable Poly's (order POLYGONS), an Editable Mesh's (order TRIANGLES: the modifier's polygons are its triangles joined
+across their hidden edges, which the data does not have, so the kind is None after it), or an Editable Poly's with dead
+vertices, whose offsets count them: the offset of stored vertex i goes to its live one (remap), a dead one's is dropped.
 
-Refused (not applied, the reason the report gives): data that cannot be read (an offset that is not finite among
-it); any other operation (named by its id: maxdrop-8gz.6.5); more than one operation (several transforms are not
-shown); parameter 14 or 71 of the transform other than 0; the block's parameter 13 (a matrix3) missing, animated,
-not finite or other than the identity; a mesh below whose vertices are not 3ds Max's own in order (a primitive, an
-extrusion; an Editable Poly with dead faces but no dead vertex, or whose remap is not known: not measured); a
-context matrix with a scale, a shear or a
-mirror (the offsets are in object space also under a turned and moved context, stack_contexts; no fixture shows the
-others: docs/FORMAT.md "Under another context matrix"); a transform without its offsets, or with offsets of another
-vertex count than the mesh below. No bpy; numpy is imported when a mesh is evaluated.
+Refused (not applied, the reason the report gives): data that cannot be read (an offset that is not finite among it);
+any other operation (named by its id: maxdrop-8gz.6.5); more than one operation (several transforms are not shown);
+parameter 14 or 71 of the transform other than 0; the block's parameter 13 (a matrix3) missing, animated, not finite or
+other than the identity; a mesh below whose vertices are not 3ds Max's own in order (a primitive, an extrusion; an
+Editable Poly with dead faces but no dead vertex, or whose remap is not known: not measured); a context matrix with a
+scale, a shear or a mirror (the offsets are in object space also under a turned and moved context, stack_contexts; no
+fixture shows the others: docs/FORMAT.md "Under another context matrix"); a transform without its offsets, or with
+offsets of another vertex count than the mesh below. No bpy; numpy is imported when a mesh is evaluated.
 """
 import math
 
@@ -97,7 +95,9 @@ def _not_ordered(carrier):
         return "the mesh below is a primitive: 3ds Max's order of its vertices is not known"
     if carrier.kind == EXTRUSION:
         return "the mesh below is an extrusion (not measured)"
-    if carrier.kind == EDITABLE_POLY and carrier.remap is None:
+    if carrier.kind == EDITABLE_POLY and carrier.data.stored_vertices != len(carrier.data.positions):
+        return "the mesh below is an Editable Poly with dead vertices under another Edit Poly (not measured)"
+    if carrier.kind == EDITABLE_POLY:
         return "the mesh below is an Editable Poly with dead faces (not measured)"
     return "the mesh below is not 3ds Max's own polygons"
 

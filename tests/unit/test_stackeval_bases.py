@@ -6,11 +6,13 @@
 (tests/fixtures/stack_bases.eval.jsonl, object space): no Blender. Each of its 16 nodes is either applied and gives
 3ds Max's mesh (vertices within 1e-4 in 3ds Max's order; the faces as a surface: each of 3ds Max's triangles inside
 one of MaxDrop's faces, as many as that face cuts into, with its material ID; the hard edges, by position), or not
-applied with its line in the import report (docs/FORMAT.md "On other bases").
+applied with its line in the import report (docs/FORMAT.md "On other bases"). And the triangles 3ds Max makes of an
+Editable Poly, in order, against every sidecar whose node has one below (the cut an Edit Mesh replays its edit on).
 
     python -I -m unittest discover tests
 """
 import collections
+import glob
 import json
 import os
 import sys
@@ -22,7 +24,9 @@ if _TESTS not in sys.modules:
     _tests = types.ModuleType(_TESTS)
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
-from maxdrop_unit_tests.stackeval_support import conv, hard_from_triangles, numpy  # noqa: E402 (after the loader)
+from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
+    cfb, classids, conv, edit_mesh, geometry, hard_from_triangles, numpy, reader_scene, stackeval,
+)
 
 BASES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures", "stack_bases.max")
 TOLERANCE = 1e-4  # file units: the sidecar's single-precision positions
@@ -112,6 +116,52 @@ class StackBases(unittest.TestCase):
             cut[k] += 1
             self.assertEqual(int(md.material_indices[k]) + 1, mat, tri)
         self.assertEqual([cut[k] for k in range(len(faces))], (md.loop_totals - 2).tolist())
+
+# per sidecar: its nodes whose Editable Poly (all live, its diagonals stored) 3ds Max cut as the rule says, compared in
+# order with the first of probed, below, eval, mesh (docs/FORMAT.md "On other bases"; a node whose mesh there has
+# another triangle count, its topology edited above, is not compared). The FFDs', Noises', XForms' and Edit Polys'
+# probed meshes are cut so after their vertices moved: the diagonals stay
+CUT_NODES = {"stack_bases": 3, "stack_contexts": 4, "stack_deform": 12, "stack_edits": 3, "stack_epoly": 17,
+             "stack_ffd": 10, "stack_ffd_b": 5, "stack_noise": 8, "stack_rest": 7, "stack_select": 10, "stack_xform": 12}
+_KEYS = ("probed", "below", "eval", "mesh")
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Triangulation(unittest.TestCase):
+
+    def test_every_editable_poly_cut_as_3ds_max_cuts_it(self):
+        compared, diagonals = collections.Counter(), set()
+        for side in sorted(glob.glob(os.path.join(os.path.dirname(BASES), "*.eval.jsonl"))):
+            with open(side, encoding="ascii") as f:
+                records = {r["name"]: r for r in map(json.loads, f) if r}
+            name = os.path.basename(side)[:-len(".eval.jsonl")]
+            with cfb.CompoundFile(side[:-len(".eval.jsonl")] + ".max") as cf:
+                sc = reader_scene.Scene.from_file(cf)
+                for i in sc.walk():
+                    node = sc.node(i)
+                    if node.name not in records or node.object is None:
+                        continue
+                    base = sc.object_stack(node.object).base
+                    if base is None or not sc.is_a(base, classids.SC_GEOMOBJECT, classids.EDITABLE_POLY):
+                        continue
+                    c = stackeval.of_base(geometry.read_mesh(sc, base), stackeval.EDITABLE_POLY)
+                    if c.order != stackeval.POLYGONS or c.diagonals is None:
+                        continue
+                    try:
+                        tris = edit_mesh._triangles(numpy, c.data, c.diagonals)
+                    except stackeval.Refused:
+                        continue
+                    ours = tris.loop_vertices.reshape(-1, 3).tolist()
+                    theirs = next((records[node.name][k]["faces"] for k in _KEYS
+                                   if "faces" in records[node.name].get(k, {})), None)
+                    if theirs is None or len(theirs) != len(ours):
+                        continue
+                    self.assertEqual(ours, theirs, "%s %s" % (name, node.name))
+                    compared[name] += 1
+                    diagonals.update(map(tuple, c.diagonals.reshape(-1, 2).tolist()))
+        self.assertEqual(dict(compared), CUT_NODES)
+        self.assertEqual(diagonals, {(0, 2), (1, 3)})
+
 
 if __name__ == "__main__":
     unittest.main()

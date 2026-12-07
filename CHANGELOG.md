@@ -18,8 +18,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   above it is kept as a Blender modifier. A Smooth above an Extrude, with an edge exactly at its threshold, a face of
   zero area or more than 32 groups needed, with Prevent Indirect Smoothing on an Editable Mesh or a primitive, or on a
   primitive's polygon that is not flat is not applied (a line in the report), and what sits above it follows as
-  before. The report
-  names modifiers not applied as "the object arrives as evaluated below it".
+  before. The report names modifiers not applied as "the object arrives as evaluated below it".
 - Modifiers: an Edit Mesh on an Editable Mesh, or on an Editable Poly cut into 3ds Max's triangles along the
   diagonals it stores, is applied as 3ds Max replays it: moved vertices, material IDs and smoothing groups set per
   face, deleted faces (map channels follow), also when one Edit Mesh is shared by several objects; a UVW Map above it
