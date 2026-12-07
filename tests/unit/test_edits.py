@@ -20,6 +20,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
+STACK_SELECT = os.path.join(ROOT, "tests", "fixtures", "stack_select.max")
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
 if _PKG not in sys.modules:
@@ -109,7 +110,11 @@ class TestStackEdits(unittest.TestCase):
                                           edits.MapFaces(((27, 28, 29),))))
 
     def test_edit_poly_plain(self):
-        self.assertEqual(self.one("FixtureEPolyPlain", "Edit Poly"), edits.EditPoly(()))
+        ep = self.one("FixtureEPolyPlain", "Edit Poly")
+        self.assertEqual(ep.operations, ())
+        # the selections it keeps, empty: vertices, edges and faces of the box (26, 48, 24)
+        self.assertEqual([(x.id, x.bits) for x in ep.selections],
+                         [(0x0200, edits.Bits(26, ())), (0x0210, edits.Bits(48, ())), (0x0220, edits.Bits(24, ()))])
 
     def test_edit_poly_transform(self):
         for name in ("FixtureEPolyVerts", "FixtureEPolyTurbo"):

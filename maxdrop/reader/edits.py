@@ -10,6 +10,7 @@ FFD 2x2x2 in its own chunks. Read and bounded here, never applied (convert/ deci
     ep = read_edit_poly(data)                   # EditPoly(operations in the order they were applied)
     es = read_edit_spline(data)                 # EditSpline(state, inputs, maps, stored)
     pts = read_ffd(scene.chunk(modifier.index)) # FFD 2x2x2: 8 control points, lattice coordinates
+    level, raw = read_edit_mesh_level(scene.chunk(modifier.index))   # its sub-object level (also read_edit_poly_level)
     CONTEXT_READERS[(superclass, class_id)]     # the reader of a class whose data is in its context
 
 Edit Mesh: 0x2512{0x2740 u32 state, 0x4000{0x0100 u32 vertex count, 0x0110 u32 face count, records}}; a record is
@@ -18,7 +19,9 @@ SmoothingChanges 0x0230, MapVertices 0x0334, MapFaces 0x0338: one record per chu
 0x0270; Selection 0x0400, 0x0410, 0x0420 when they hold one), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328);
 any other record is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id,
 0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238 (0x12C3 u32
-count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name). Edit Spline: 0x2512{0x1000{0x1020 u32 state,
+count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name); the selections before them: 0x0200 vertices, 0x0210
+edges, 0x0220 faces, each a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit
+Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS). Edit Spline: 0x2512{0x1000{0x1020 u32 state,
 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32
 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then
 the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2") says which
@@ -37,6 +40,7 @@ import math
 import struct
 
 from . import chunks, classids, shapes
+from .geometry import FACE, OBJECT, VERTEX
 
 ChunkError = chunks.ChunkError
 
@@ -60,8 +64,13 @@ _OFFSET_COUNT, _OFFSETS, _NODE_NAME = 0x12C3, 0x12C4, 0x12C5
 # Edit Spline
 _SPLINE_EDIT, _SPLINE_STATE, _SPLINE_MAP, _INPUTS, _VERTEX_MAP, _STORED = 0x1000, 0x1020, 0x1030, 0x1000, 0x1010, 0x1040
 _STORED_SPLINE = 0x1010
+_POLY_SELECTIONS = frozenset((0x0200, 0x0210, 0x0220))  # vertices, edges, faces
 # FFD
 _FFD_POINTS = 0x0200
+# The level each was left in (docs/FORMAT.md "A sub-object selection below"): reader.geometry's names
+_MESH_LEVEL, _POLY_LEVEL = 0x2800, 0x0100
+EDIT_MESH_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}
+EDIT_POLY_LEVELS = {0: OBJECT, 1: VERTEX, 4: FACE}  # 4: polygon level
 
 _VECTOR = struct.Struct("<3f")
 _CLONE = struct.Struct("<I3f")
@@ -153,7 +162,8 @@ class Constant(collections.namedtuple("Constant", "id value")):
 
 
 class Selection(collections.namedtuple("Selection", "id bits")):
-    """0x0400 (of the vertex count), 0x0410, 0x0420 (of the face count): a BitArray, no fixture has one."""
+    """A selection, a BitArray: Edit Mesh 0x0400 vertices, 0x0410 edges, 0x0420 faces; Edit Poly 0x0200 vertices,
+    0x0210 edges, 0x0220 faces (stack_select)."""
     __slots__ = ()
 
 
@@ -203,7 +213,8 @@ class Operation(collections.namedtuple("Operation", "op selection parameters dat
     __slots__ = ()
 
 
-class EditPoly(collections.namedtuple("EditPoly", "operations")):
+class EditPoly(collections.namedtuple("EditPoly", "operations selections", defaults=((),))):
+    """operations: in the order they were applied; selections: the Selections stored before them, in file order."""
     __slots__ = ()
 
 
@@ -395,16 +406,18 @@ def _node_data(chunk, k):
 
 @_refusing
 def read_edit_poly(data):
-    """The EditPoly of an Edit Poly's per-node data (the 0x2512 chunk): its operations; the selections stored before
-    them are skipped. EditError when it cannot be read."""
+    """The EditPoly of an Edit Poly's per-node data (the 0x2512 chunk): its operations and the selections stored
+    before them (a container of a BitArray; anything else before them is skipped). EditError when it cannot be
+    read."""
     held = _container(data, "per-node data")
-    ops = []
+    ops, selections = [], []
     for c in held.children:
         _take(1, "the operations")
         if c.id == _OPERATION:
             ops.append([_u32(c), None, None, None, []])
         elif not ops:
-            continue  # the modifier's selections
+            if c.id in _POLY_SELECTIONS and c.container and c.first(_BITS) is not None:
+                selections.append(Selection(c.id, _bits(c)))
         elif c.id == _PARAMETERS:
             if ops[-1][2] is not None:
                 raise EditError("operation %d has two parameter records" % (len(ops) - 1))
@@ -416,7 +429,8 @@ def read_edit_poly(data):
             ops[-1][3] = _node_data(c, len(ops) - 1)
         else:
             ops[-1][4].append(Unknown(c.id, c.payload_size))
-    return EditPoly(tuple(Operation(op, sel, params or (), nd, tuple(unknown)) for op, sel, params, nd, unknown in ops))
+    return EditPoly(tuple(Operation(op, sel, params or (), nd, tuple(unknown)) for op, sel, params, nd, unknown in ops),
+                    tuple(selections))
 
 
 def _stored(chunk):
@@ -465,6 +479,32 @@ def read_ffd(chunk):
     if _leaf(points).payload_size != FFD_2X2X2_POINTS * _VECTOR.size:
         raise EditError("0x0200 of %d bytes for %d points" % (points.payload_size, FFD_2X2X2_POINTS))
     return tuple(_finite(v, "control point %d" % k) for k, v in enumerate(_VECTOR.iter_unpack(points.view())))
+
+
+def _level(chunk, cid, fmt, levels):
+    held = _container(chunk, "modifier chunk")
+    c = held.first(cid)
+    if c is None:
+        return None, None
+    if _leaf(c).payload_size != struct.calcsize(fmt):
+        raise EditError("0x%04X of %d bytes is not a level" % (cid, c.payload_size))
+    raw = c.unpack(fmt)[0]
+    return levels.get(raw), raw
+
+
+@_refusing
+def read_edit_mesh_level(chunk):
+    """(level, raw) an Edit Mesh was left in, from its own chunk: raw the stored u16 0x2800, level its
+    EDIT_MESH_LEVELS name (None when not listed); (None, None) when it is not stored. EditError when it cannot be
+    read."""
+    return _level(chunk, _MESH_LEVEL, "<H", EDIT_MESH_LEVELS)
+
+
+@_refusing
+def read_edit_poly_level(chunk):
+    """(level, raw) an Edit Poly was left in, from its own chunk's u32 0x0100 (EDIT_POLY_LEVELS), as
+    read_edit_mesh_level."""
+    return _level(chunk, _POLY_LEVEL, "<I", EDIT_POLY_LEVELS)
 
 
 CONTEXT_READERS = {
