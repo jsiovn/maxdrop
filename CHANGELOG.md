@@ -62,9 +62,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   sub-object selection, under a modifier context with a scale, a shear or a mirror, or with a gizmo or center that
   cannot be evaluated is not applied (a line in the report).
 - Modifiers: an object left in a sub-object level with a selection (an Editable Poly or Editable Mesh, an Edit Mesh
-  or an Edit Poly) passes it up the stack as in 3ds Max: an FFD 2x2x2 above a vertex selection moves the selected
-  vertices alone and a Smooth above a face selection smooths the selected faces alone (the others keep their
-  groups).
+  or an Edit Poly) passes it up the stack as in 3ds Max: an FFD 2x2x2, 3x3x3 or 4x4x4 above a vertex selection moves
+  the selected vertices alone and a Smooth above a face selection smooths the selected faces alone (the others keep
+  their groups).
 - Modifiers: an Attribute Holder, a Skin or a Morpher no longer stops what sits above it: the mesh goes on as it is
   below (3ds Max's own result at rest), a UVW Map above is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry
   above is kept as a Blender modifier. The Attribute Holder counts as applied; Skin and Morpher stay not applied, with
@@ -82,13 +82,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ### Changed
 
-- Modifiers: an FFD 2x2x2, a Smooth or a UVW Map above a sub-object selection that no test file shows (another
-  level, an empty selection, one passed up through another modifier, an Edit Mesh or Edit Poly above one, a level not
-  stored, a modifier added before the level was set) is not applied, with a line in the report naming "a sub-object
-  selection below"; a UVW Map there keeps the stored coordinates. An Edit Mesh or Edit Poly replays its edits as
-  before. A TurboSmooth, MeshSmooth, Shell or Symmetry above a selection is still applied to the whole object (not
-  measured). A selection with soft selection on (or its switch not read) is not passed up: the FFD, Smooth or UVW Map
-  above it is not applied, with a line in the report naming its soft selection.
+- Modifiers: an FFD 2x2x2, 3x3x3 or 4x4x4, a Smooth or a UVW Map above a sub-object selection that no test file
+  shows (another level, an empty selection, one passed up through another modifier, an Edit Mesh or Edit Poly above
+  one, a level not stored, a modifier added before the level was set) is not applied, with a line in the report
+  naming "a sub-object selection below"; a UVW Map there keeps the stored coordinates. An Edit Mesh or Edit Poly
+  replays its edits as before. A TurboSmooth, MeshSmooth, Shell or Symmetry above a selection is still applied to
+  the whole object (not measured). A selection with soft selection on (or its switch not read) is not passed up: the
+  FFD, Smooth or UVW Map above it is not applied, with a line in the report naming its soft selection.
 
 ### Fixed
 

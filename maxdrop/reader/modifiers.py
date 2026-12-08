@@ -28,14 +28,13 @@ object's derived object or its base object], so it comes above every object-spac
 renderer}. Its parameter blocks and gizmo controller (superclass 0x9008) are among its references. docs/FORMAT.md says
 which fixture shows what.
 
-The stack is read here, not evaluated (convert/stackeval/ and convert/scene/stack.py evaluate it): the file holds
-no result of it. The file comes from anywhere: a derived-object
-cycle or a damaged derived object raises ChunkError (as Scene.object_stack does); a missing or damaged context
-poisons only that modifier's context, a modifier whose chunk or references cannot be read only that modifier (the
-class name, every switch on, no blocks), and an object that is not a modifier (superclass 0x810 or 0x820) in a
-modifier slot is kept (class_id None for a special id): each is named in issues. A modifier object shared by
-several stacks is read once and its issues are named in every stack holding it; its blocks, legacy and refs dicts
-are shared too, so they are read-only. No bpy.
+The stack is read here, not evaluated (convert/stackeval/ and convert/scene/stack.py evaluate it): the file holds no
+result of it. The file comes from anywhere: a derived-object cycle or a damaged derived object raises ChunkError (as
+Scene.object_stack does); a missing or damaged context poisons only that modifier's context, a modifier whose chunk
+or references cannot be read only that modifier (the class name, every switch on, no blocks), and an object that is
+not a modifier (superclass 0x810 or 0x820) in a modifier slot is kept (class_id None for a special id): each is
+named in issues. A modifier object shared by several stacks is read once and its issues are named in every stack
+holding it; its blocks, legacy and refs dicts are shared too, so they are read-only. No bpy.
 """
 import collections
 import math
