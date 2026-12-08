@@ -206,7 +206,7 @@ footer p { margin: 0; }
       <h2 id="status-title">Version {{version}}: stable, not complete</h2>
       <p>MaxDrop is a fork of the free <a href="https://github.com/nrgsille76/io_scene_max">io_scene_max</a> importer. MaxDrop reads the scene and its materials with its own reader, also from the scene pack it came in; io_scene_max's file parser is gone.</p>
       <p>It brings in editable meshes with their UVs, smoothing, instances, hierarchy, layers and scene units, the room shell (shapes, Extrude, UVW Map), nine of the standard primitives, V-Ray, Corona, Standard and Physical materials with their texture maps, and the lights and cameras: a dropped V-Ray interior scene opens through its own camera, lit by its own lights. <a href="#support">See the full list</a>.</p>
-      <p>An import shows its progress and Esc cancels it. Most modifiers are not applied yet and some lights and maps are simplified. Updates arrive inside Blender.</p>
+      <p>An import shows its progress and Esc cancels it. The modifier stack is evaluated up to the first modifier MaxDrop does not apply; some modifiers are not applied yet and some lights and maps are simplified. Updates arrive inside Blender.</p>
     </div>
   </div>
 
@@ -259,6 +259,7 @@ footer p { margin: 0; }
             <li><strong>Primitives</strong> (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tube, Torus) as the meshes 3ds Max builds from their parameters, Slice and hemispheres included.</li>
             <li><strong>Shapes</strong> (Line, Editable Spline, Rectangle, Circle…) as curves, and <strong>Extrude</strong> on a shape as its mesh: walls, floors and ceilings drawn as outlines arrive closed.</li>
             <li><strong>UVW Map</strong> (planar, box, cylindrical, spherical) applied to its map channel; <strong>TurboSmooth, MeshSmooth, Shell and Symmetry</strong> kept as Blender modifiers.</li>
+            <li><strong>Smooth, Edit Spline, Edit Mesh, Edit Poly, FFD and XForm</strong> applied as 3ds Max evaluates the stack, up to the first modifier MaxDrop does not apply; <strong>Noise</strong> approximated (3ds Max's size and character, not the same spots); Skin and Morpher passed at rest.</li>
             <li><strong>Position, rotation, scale and the whole hierarchy</strong> of the objects; groups and Dummy helpers become empties.</li>
             <li><strong>Scene units</strong>: a scene saved in millimeters, centimeters, inches or feet arrives at its real size.</li>
             <li><strong>Layers</strong> as collections, with their hidden, frozen and non-rendering flags.</li>
@@ -270,7 +271,7 @@ footer p { margin: 0; }
         <div class="card">
           <h3>Not imported yet</h3>
           <ul class="marks no">
-            <li><strong>Other modifiers</strong> (Edit Poly, Edit Mesh, FFD, Noise…): the object arrives as it was before them.</li>
+            <li><strong>Other modifiers</strong> (Bend, Taper, Twist, Edit Poly's extrude and bevel, Physique…): the object arrives as it was before them.</li>
             <li><strong>Some lights</strong>: Corona lights, the sky and Skylight (EEVEE draws an IES light without its distribution).</li>
             <li><strong>Proxies and displacement</strong>: a V-Ray proxy's <code>.vrmesh</code> mesh (a Corona proxy if its file can be read), displacement maps and modifiers.</li>
             <li><strong>Teapot</strong>: it arrives as an empty until a later version.</li>
@@ -388,7 +389,7 @@ footer p { margin: 0; }
       </details>
       <details>
         <summary>Objects are missing, or the room has no walls</summary>
-        <p>A modifier MaxDrop does not apply (Edit Poly, Edit Mesh, FFD…) leaves the object as it was below it; a wall drawn as an outline with an Extrude arrives closed. See <a href="#support">what this version imports</a>. An object MaxDrop cannot convert arrives as an empty that keeps its place in the hierarchy.</p>
+        <p>A modifier MaxDrop does not apply (Bend, Twist, Edit Poly's extrude, Physique…) leaves the object as it was below it; a wall drawn as an outline with an Extrude arrives closed. See <a href="#support">what this version imports</a>. An object MaxDrop cannot convert arrives as an empty that keeps its place in the hierarchy.</p>
       </details>
       <details>
         <summary>Materials arrive without textures</summary>
