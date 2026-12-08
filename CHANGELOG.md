@@ -20,42 +20,42 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   primitive's polygon that is not flat is not applied (a line in the report), and what sits above it follows as
   before. The report names modifiers not applied as "the object arrives as evaluated below it".
 - Modifiers: an Edit Mesh on an Editable Mesh, or on an Editable Poly cut into 3ds Max's triangles along the
-  diagonals it stores, is applied as 3ds Max replays it: moved vertices, material IDs and smoothing groups set per
-  face, deleted faces (map channels follow), also when one Edit Mesh is shared by several objects; a UVW Map above it
-  is applied. On the extrusion of one closed spline in one segment its changes to side faces are applied too.
-  Other kinds of edit, an Edit Mesh on a primitive, moving an extrusion's vertices or
-  changing its caps, on an Editable Poly with deleted vertices or faces or one cut otherwise, or under a modifier
-  context with a scale, a shear or a mirror, and an edit made on other counts than the mesh below are not applied (a
-  line in the report).
-- Modifiers: an Edit Mesh also applies deleted, welded and collapsed vertices, cloned, detached, extruded, chamfered,
-  broken and tessellated vertices and faces with their mapping on map channel 1, flipped faces, and an Edit Mesh
-  above an Edit Mesh. Turn, Divide and faces made in Create mode, made or remapped faces on a mesh with a map
-  channel other than 1, an index naming a made vertex or face and made vertices under a modifier context other than the
-  object's own are not applied (a line in the report naming the record).
+  diagonals it stores, is applied as 3ds Max replays it: moved, deleted, welded and collapsed vertices, cloned,
+  detached, extruded, chamfered, broken and tessellated vertices and faces with their mapping on map channel 1,
+  flipped faces, material IDs and smoothing groups set per face, deleted faces (map channels follow), also when one
+  Edit Mesh is shared by several objects and for an Edit Mesh above an Edit Mesh; a UVW Map above it is applied. On
+  the extrusion of one closed spline in one segment its changes to side faces are applied too. Other kinds of edit
+  (Turn, Divide and faces made in Create mode among them), made or remapped faces on a mesh with a map channel other
+  than 1, an index naming a made vertex or face, made vertices under a modifier context other than the object's own,
+  an Edit Mesh on a primitive, moving an extrusion's vertices or changing its caps, on an Editable Poly with deleted
+  vertices or faces or one cut otherwise, or under a modifier context with a scale, a shear or a mirror, and an edit
+  made on other counts than the mesh below are not applied (a line in the report, naming the record of an edit not
+  applied).
 - Modifiers: an Edit Spline on a shape is applied as 3ds Max replays it: its moved knots and vectors follow a change
   below it (a Rectangle widened after the edit), and after a topology edit the shape it stores is drawn; an Extrude
   right above it is made from the edited shape (it stayed a curve before); one Edit Spline shared by several shapes
   moves each one's knots. An Edit Spline on more than one spline, on another knot count than its edit was made on,
   under a modifier context with a scale, a shear or a mirror, or a shared one after a topology edit is not applied
   (a line in the report).
-- Modifiers: an Edit Poly that only moved vertices, on an Editable Poly (also one with deleted vertices) or an
-  Editable Mesh, is applied as 3ds Max replays it; a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a
-  Blender modifier and a UVW Map above it is applied, also when one Edit Poly is shared by several objects. An Edit
-  Poly on a primitive, an extrusion or an Editable Poly with deleted faces only, or under a modifier context with a
-  scale, a shear or a mirror is not applied (a line in the report).
-- Modifiers: an Edit Poly on an Editable Poly also applies several moves, set material ID, set and clear smoothing
-  groups, flipped polygons and deleted polygons (with or without their isolated vertices; map channel 1 follows), in
-  the order they were made, and an extrude or a material ID on nothing selected. An Edit Poly with any other operation
-  is not applied, and the line in the report names the operation ("Extrude Face is not evaluated"), as it does for a
-  flip or a delete above a map channel other than 1 or a smoothing change on nothing selected.
-- Modifiers: an FFD 2x2x2 deforms the vertices inside its lattice as 3ds Max does (its control points, the
-  lattice's position, rotation and scale, each object's own box when one FFD is shared); a UVW Map above it is
-  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. Animated control
-  points and a lattice that cannot be evaluated are not applied (a line in the report).
-- Modifiers: an FFD 3x3x3 or 4x4x4 deforms as 3ds Max does (its 27 or 64 control points), as an FFD 2x2x2 does; an
-  FFD 2x2x2 also with Deform All Vertices, over a flat object (a plane) and in a file saved before 3ds Max computed
-  its box. Deform All Vertices, a flat object or a box not saved on FFD 3x3x3 and 4x4x4, and FFD(box) and FFD(cyl)
-  are not applied yet (a line in the report).
+- Modifiers: an Edit Poly is applied as 3ds Max replays it, in the order its operations were made: one that only
+  moved vertices on an Editable Poly (also one with deleted vertices) or an Editable Mesh, and on an Editable Poly
+  also several moves, set material ID, set and clear smoothing groups, flipped polygons and deleted polygons (with
+  or without their isolated vertices; map channel 1 follows), and an extrude or a material ID on nothing selected; a
+  TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier and a UVW Map above it is
+  applied, also when one Edit Poly is shared by several objects. An Edit Poly with any other operation is not
+  applied, and the line in the report names the operation ("Extrude Face is not evaluated"), as it does for a flip
+  or a delete above a map channel other than 1 or a smoothing change on nothing selected. An Edit Poly on a
+  primitive, an extrusion or an Editable Poly with deleted faces only, or under a modifier context with a scale, a
+  shear or a mirror is not applied (a line in the report).
+- Modifiers: the FFDs deform as 3ds Max does: FFD 2x2x2, 3x3x3 and 4x4x4 the vertices inside their lattice (their 8,
+  27 or 64 control points, the lattice's position, rotation and scale, each object's own box when one FFD is
+  shared), FFD 2x2x2 also with Deform All Vertices, over a flat object (a plane) and in a file saved before 3ds Max
+  computed its box; FFD(box) and FFD(cyl) with any number of points per axis, Tension and Continuity, the cells at
+  the lattice's corners and edges, and Deform All Vertices with or without a Falloff. A UVW Map above them is
+  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above them is kept as a Blender modifier. Animated
+  control points, a lattice that cannot be evaluated, Deform All Vertices, a flat object or a box not saved on FFD
+  3x3x3 and 4x4x4, a flat object or a box not saved on FFD(box) and FFD(cyl), and either of these two above a
+  sub-object selection are not applied (a line in the report).
 - Modifiers: an XForm moves the vertices as 3ds Max does (its gizmo's position, rotation and scale and its center,
   each object's own modifier context when one XForm is shared, also the XForm Reset XForm makes); a UVW Map above it
   is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above it is kept as a Blender modifier. An XForm above a
@@ -79,11 +79,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   Noise shared by several objects (its modifier context), a fractal iteration count that is not a whole number
   from 1 to 10, a roughness outside 0 to 1, a scale of 0 or below and a Noise above a sub-object selection are
   not applied (a line in the report).
-- Modifiers: FFD(box) and FFD(cyl) deform as 3ds Max does: any number of points per axis, Tension and Continuity, the
-  cells at the lattice's corners and edges, Deform All Vertices with or without a Falloff; a UVW Map above them is
-  applied and a TurboSmooth, MeshSmooth, Shell or Symmetry above them is kept as a Blender modifier. A flat object, a
-  box not saved, animated points and either class above a sub-object selection are not applied (a line in the
-  report).
 
 ### Changed
 
