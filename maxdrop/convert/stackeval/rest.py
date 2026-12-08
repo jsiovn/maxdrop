@@ -18,7 +18,8 @@ moved against the skinned node since the binding (the probe's rule p * S * inver
 identity: B the bone's node matrix and S the skinned node's object matrix when bound, N the bone's node matrix and S'
 the skinned node's object matrix at frame 0; bone and node moved together change nothing). The plain reason never
 claims rest: anything that cannot be read (another layout, several bones, a damaged chunk, a controller that cannot be
-evaluated, a transform issue, a limit or switch that cannot be read) gives it, never a refusal. Physique is not here:
+evaluated, a transform issue, a skinned node whose object offset scales, shears or mirrors (no fixture shows one), a
+limit or switch that cannot be read) gives it, never a refusal. Physique is not here:
 an attached one is not shown. No bpy, no numpy.
 """
 import math
@@ -27,6 +28,7 @@ import struct
 from ...reader import controllers
 from ...reader.controllers.math3d import _inverse, multiply
 from ...reader.errors import MaxFileError
+from .base import is_rigid
 
 SKIN_REST = "the mesh is in its bind shape"
 SKIN_POSED = "its bones moved since the binding, the mesh is in its bind shape"
@@ -90,8 +92,8 @@ def _moved(bone, node):
 
 def skin_posed(scene, modifier):
     """Whether the file shows the Skin away from its binding (its bone moved against the skinned node): True or False
-    in the fixture's layout (one bone, both bound matrices stored, every matrix evaluated without an issue), None
-    otherwise (not known)."""
+    in the fixture's layout (one bone, both bound matrices stored, every matrix evaluated without an issue, the
+    skinned node's object offset only turning and moving), None otherwise (not known)."""
     nodes = set(scene.node_indices)
     held = [(slot, j) for slot, j in modifier.refs.items() if j in nodes]
     if len(held) != 1 or held[0][0] != SKIN_BONE_SLOT or max(modifier.refs) > SKIN_LAST_SLOT:
@@ -109,8 +111,8 @@ def skin_posed(scene, modifier):
     if skinned not in nodes:
         return None
     t = controllers.Transforms(scene)
-    worlds = (t.world(bone), multiply(t.offset(skinned), t.world(skinned)))
-    if t.issues:
+    worlds = (t.world(bone), t.object_world(skinned))
+    if t.issues or not is_rigid(t.offset(skinned)):
         return None
     return _moved((bone_tm, worlds[0]), (node_tm, worlds[1]))
 
@@ -182,7 +184,7 @@ def _channel(chunk, k):
     count = found.first(_CHANNEL_POINTS)
     settings = found.first(_CHANNEL_SETTINGS)
     if count is None or count.payload_size != 4 or settings is None or \
-            settings.payload_size < struct.calcsize(_SETTINGS):
+            settings.payload_size != struct.calcsize(_SETTINGS):
         return None
     _used, _b, own, _d, lo, hi, active = settings.unpack(_SETTINGS)
     return count.unpack("<I")[0] > 0, bool(active), _limits(lo, hi) if own else ()
@@ -199,7 +201,7 @@ def morpher_channels(scene, modifier):
     for k in range(1, MORPHER_CHANNELS + 1):
         try:
             v = _channel_value(scene, modifier, k)
-            if v is None or v == 0.0:
+            if v is None:
                 continue
             found = _channel(chunk, k)
             if found is None or not (found[0] and found[1]):

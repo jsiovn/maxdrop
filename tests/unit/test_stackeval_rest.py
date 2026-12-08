@@ -126,7 +126,8 @@ class StackRest(unittest.TestCase):
                     self.assertEqual(ours.shape, theirs.shape, what)
                     self.assertLessEqual(float(numpy.abs(ours - theirs).max()), TOLERANCE, what)
                 if differs is not None:  # 3ds Max's posed mesh: the line says so
-                    theirs = numpy.asarray(self.side[name][differs]["verts"], dtype=numpy.float64) @ o[:3, :3] + o[3, :3]
+                    theirs = numpy.asarray(self.side[name][differs]["verts"], dtype=numpy.float64)
+                    theirs = theirs @ o[:3, :3] + o[3, :3]
                     self.assertGreater(float(numpy.abs(ours - theirs).max()), 1.0)
 
     def test_the_report_counts_them(self):
@@ -317,6 +318,8 @@ class Morpher(unittest.TestCase):
         self.assertEqual(self.reason({1: 50.0, 2: -40.0, 3: 150.0}, glob=glob, own={1: own, 2: own}),
                          "channel 1 is at 30 %, channel 2 is at -10 %, channel 3 is at 150 %, " + rest.MORPHER_REST)
         self.assertEqual(self.reason({1: 50.0}, glob=glob, own={1: (True, 0.0, 0.0)}), rest.MORPHER_REST)
+        # bounded before it is compared with 0: limits that leave 0 out move a channel at 0
+        self.assertEqual(self.reason({1: 0.0}, glob=(True, 10.0, 60.0)), "channel 1 is at 10 %, " + rest.MORPHER_REST)
 
     def test_limits_that_cannot_be_read(self):
         # the global ones: no block, not stored (None), not a number, not finite, Minimum above Maximum
@@ -336,12 +339,14 @@ class Morpher(unittest.TestCase):
         # a channel's: settings missing or short, its own limits not finite or Minimum above Maximum
         glob = (False, 0.0, 100.0)
         for bad in (_Chunk(0x0131, payload=b""), _Chunk(0x0130, payload=b"\x01" * 27),
+                    _Chunk(0x0130, payload=_settings().payload + b"\x00" * 4),
                     _settings(own=(True, math.nan, 30.0)), _settings(own=(True, 40.0, 30.0))):
             self.assertEqual(self.reason({1: 50.0, 2: 20.0}, glob=glob, settings={1: bad}),
                              "channel 2 is at 20 %, " + rest.MORPHER_REST, bad.payload)
         # off, or the global limits on, a channel's own limits are not read
         bad = _settings(own=(False, math.nan, 0.0))
-        self.assertEqual(self.reason({1: 50.0}, glob=glob, settings={1: bad}), "channel 1 is at 50 %, " + rest.MORPHER_REST)
+        self.assertEqual(self.reason({1: 50.0}, glob=glob, settings={1: bad}),
+                         "channel 1 is at 50 %, " + rest.MORPHER_REST)
         bad = _settings(own=(True, math.nan, 0.0))
         self.assertEqual(self.reason({1: 50.0}, settings={1: bad}), "channel 1 is at 50 %, " + rest.MORPHER_REST)
 
@@ -450,6 +455,9 @@ class Skin(unittest.TestCase):
             def offset(self, _i):
                 return IDENTITY
 
+            def object_world(self, i):
+                return rest.multiply(self.offset(i), self.world(i))
+
         class NotFinite(Issues):
             def __init__(self, _scene):
                 self.issues = []
@@ -457,7 +465,18 @@ class Skin(unittest.TestCase):
             def world(self, _i):
                 return IDENTITY[:3] + ((math.nan, 0.0, 0.0, 1.0),)
 
-        for kind in (Issues, NotFinite):
+        class Scaled(NotFinite):  # an object offset that scales: no fixture shows what 0x0010 holds then
+            def world(self, _i):
+                return IDENTITY
+
+            def offset(self, _i):
+                return ((2.0, 0.0, 0.0, 0.0),) + IDENTITY[1:]
+
+        class Mirrored(Scaled):
+            def offset(self, _i):
+                return ((-1.0, 0.0, 0.0, 0.0),) + IDENTITY[1:]
+
+        for kind in (Issues, NotFinite, Scaled, Mirrored):
             with mock.patch.object(rest.controllers, "Transforms", kind):
                 self.assertIsNone(rest.skin_posed(self.scene, m), kind.__name__)
                 self.assertEqual(rest.skin(self.scene, m), rest.SKIN_REST)
