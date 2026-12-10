@@ -233,8 +233,14 @@ the smoothing groups of every face, per polygon (a quad's two triangles share th
   indirect), 6 regions, and 0 hard edges and 1 region over the explicit bits; the sidecar's `probed` groups are
   the Smooth's as above.
 
-MaxDrop's rule (`maxdrop/convert/stackeval/smooth.py`) gives these hard edges and flat faces, not 3ds Max's group
-numbers. On a triangle mesh (an Editable Mesh, or what an Edit Mesh made of an Editable Poly) it is evaluated by the
+MaxDrop's rule (`maxdrop/convert/stackeval/smooth.py`) gives these hard edges and flat faces. Auto smooth's group
+numbers are 3ds Max's too: region after region, in the order of their first faces, the lowest group that no region
+sharing a **vertex** with it has (not an edge: FixtureSmSmooth's 15 regions take six groups, by edge three), the same
+numbers on every auto smooth of a whole object in the sidecars of stack_bases, stack_deform, stack_select and
+stack_smoothed. They count where triangles are joined below a smoother ([The polygons a smoother
+subdivides](#the-polygons-a-smoother-subdivides)): a polygon has the groups of all its triangles. With more than 32
+regions at a vertex (not measured) MaxDrop goes by edge. Prevent indirect smoothing's numbers stay MaxDrop's own.
+On a triangle mesh (an Editable Mesh, or what an Edit Mesh made of an Editable Poly) it is evaluated by the
 triangles' normals, 3ds Max's rule (stack_bases, below: its 9 hard edges on FixtureBaseSmoothMesh); on a primitive by
 its polygons when every one of them is flat (each fan triangle's normal within 1e-5 radians of the polygon's: float
 noise on the primitives fixture stays under 2e-7, a twisted Torus's lies at 0.07 and more), so that any cut of them
@@ -243,8 +249,7 @@ into triangles meets as 3ds Max's (the Box's and the Cylinder's 24); a primitive
 (FixtureBaseSmoothMeshIndirect: 3ds Max's 12 hard edges against 13 over the threshold; how it picks them is open,
 below). An edge whose angle lies within 1e-6 radians of the threshold is refused (the side 3ds Max takes is open,
 below; 2e-5 wider on a primitive), and so is a Smooth above an Extrude (not measured) or above an Edit Poly on an
-Editable Mesh or a primitive (3ds Max's polygons there are its triangles joined across hidden edges, which MaxDrop
-does not keep).
+Editable Mesh or a primitive (3ds Max's polygons there are its triangles joined across hidden edges: not measured).
 
 On other bases (stack_bases, `tools/fixtures/stack_bases.ms`; its sidecar `tests/fixtures/stack_bases.eval.jsonl`
 holds under `probed` the mesh the modifier under test receives, that modifier switched off): on a triangle mesh
@@ -689,16 +694,17 @@ or Poly, `convert/primitives`, `convert/extrude`), compared it with `probed` and
 
 Which triangles 3ds Max makes of an Editable Poly, checked on every sidecar whose base is one (stack_bases,
 stack_contexts, stack_deform, stack_edits, stack_epoly, stack_ffd, stack_ffd_b, stack_ffd_c, stack_noise, stack_rest,
-stack_select, stack_soft,
+stack_select, stack_smoothed, stack_soft,
 stack_xform: 3ds Max's TriMesh of the polygons under `probed` or `eval`, every node whose polygons all have a rule):
 polygon after polygon, a quad whose stored diagonal is `(a, a + 2)` gives `(a, a + 1, a + 2)`, `(a + 2, a + 3, a)`,
 its corners counted mod 4, exact in order on 6,746 quads of `(0, 2)` and stack_ffd_b's of `(1, 3)`, also after an FFD,
 a Noise, an XForm or an Edit Poly moved the vertices (their `probed`): the diagonals stay; a triangle stores none.
-`tests/unit/test_stackeval_bases.py` compares them, 99 nodes. The fixtures hold `(2, 0)` quads (multi_uv, uvwmap_oblique) and polygons of 10 and 16 corners (uvwmap,
-uvwmap_oblique) under no modifier that shows their triangles.
+`tests/unit/test_stackeval_bases.py` compares them, 100 nodes. A stored `(2, 0)` follows the same rule: `(2, 3, 0)`,
+`(0, 1, 2)` (stack_smoothed's FixtureSmEditMeshPoly, a grid made an Editable Poly from triangles; its `probed`).
+Polygons of 10 and 16 corners (uvwmap, uvwmap_oblique) lie under no modifier that shows their triangles.
 
 MaxDrop applies the "go" rows (`maxdrop/convert/stackeval/`, `tests/unit/test_stackeval_bases.py` against the
-sidecar): an Edit Mesh on an Editable Poly cuts its polygons so first (a `(2, 0)` quad, a polygon of more than 4
+sidecar): an Edit Mesh on an Editable Poly cuts its polygons so first (a polygon of more than 4
 corners, missing diagonals or dead elements: refused); an Edit Poly on an Editable Mesh moves its vertices (above it
 the mesh is no kind a Smooth or an Edit Mesh evaluates: 3ds Max's polygons there are the triangles joined across
 hidden edges), on an Editable Poly with dead vertices it drops their offsets (dead faces without a dead vertex:
@@ -711,7 +717,7 @@ counted as 3ds Max's `k - 2` triangles each: a deleted side face or one given an
 not show), and so does a change to a cap face, a cap that is not flat or any other extrusion (several segments,
 splines or holes). An Edit Mesh that changes nothing passes the polygons on; 3ds
 Max then holds triangles of them, which a Smooth above evaluates as a primitive's (flat polygons only). One that only
-hides faces passes them on so where it cannot be replayed (a Box): the flag, which MaxDrop does not keep, changes
+hides faces passes them on so where it cannot be replayed (a Box): the hidden flag, which MaxDrop does not keep, changes
 no triangle (FixtureEMFaceHide). One that only changes edge visibility stays refused there: 3ds Max's polygons are
 the triangles joined across hidden edges, so the polygons below may no longer be 3ds Max's, and the faces the record
 names are not known.
@@ -1730,6 +1736,58 @@ What 3ds Max 2020 makes, against Blender's evaluated meshes (`tests/blender/run.
 Scene A: of its 2 TurboSmooth, 1 Shell and 1 Symmetry (the census), 1 TurboSmooth is converted; the rest sit on a
 shape without an Extrude below them (a curve). Scene B: TurboSmooth on 105 nodes, MeshSmooth on 51, Shell on 2
 converted; 6 TurboSmooth sit above an FFD(box).
+
+### The polygons a smoother subdivides
+
+A TurboSmooth or a MeshSmooth above a triangle mesh does not subdivide the triangles: 3ds Max makes polygons of them
+first, joined across the edges hidden on **both** sides. stack_smoothed (`tools/fixtures/stack_smoothed.ms`, 29 nodes;
+the script's header lists them) holds grids of 3 x 3 quads as Editable Meshes, each quad two triangles, with those
+splits hidden or not; its sidecar `tests/fixtures/stack_smoothed.eval.jsonl` has per node the evaluated mesh (`eval`),
+the one the smoother receives (`probed`: triangles, edge visibility, every map channel) and the polygons 3ds Max makes
+of it (`poly`: that mesh converted to an Editable Poly). About 190 more probes (not in a fixture) settled the
+order of the steps. The grid of quads gives 49 vertices and 72 triangles after one iteration, with every split visible
+67 and 108. The rule (`maxdrop/convert/polygons.py`):
+
+1. A triangle that uses a vertex twice goes.
+2. Face after face: one that runs an edge in a direction an earlier face already took comes loose, with vertices of
+   its own (FixtureSmThree: three triangles on one edge, the third loose); the others pair where one runs a -> b and
+   the other b -> a. A vertex whose faces do not hang together through paired edges is split, one vertex per fan.
+3. A paired edge hidden on both sides joins its faces; hidden on one it stays (FixtureSmOneSided). Two triangles back to
+   back on the same corners stay two. An edge with one polygon on both sides that ends inside it goes, also a visible
+   one, and a vertex left inside a polygon goes with it (FixtureSmInner).
+4. The joined polygon has the smoothing groups of all its triangles (FixtureSmGroups, separate by smoothing groups: 3
+   hard edges left) and the material ID of the larger part, by area, the first of two equal ones (FixtureSmIDs).
+5. Maps, per channel: where the two parts agree at both ends of the edge (map vertices up to 1e-4 apart are one, 1e-3
+   apart are a seam) the corners keep their coordinates; at a seam the larger part's mapping goes on over the other,
+   affine (FixtureSmSeam). Of two triangles that is 3ds Max's, every corner; of three and more with a seam between them
+   it is in most corners only (a Cylinder's cap under its planar mapping among them): the picture is slightly off on
+   such a polygon.
+
+A polygon that meets a vertex twice (FixtureSmRing, around a hole: 3ds Max 35 vertices and 44 triangles; or a closed
+surface with every edge hidden) is no face in Blender: its triangles are smoothed, a line in the report.
+
+The edge visibility comes from an Editable Mesh's triangle flags ([Geometry](#geometry)) and goes up the stack as 3ds
+Max's does: an Edit Mesh changes it by its `0x0220` records and gives its made faces their own, and the split of an
+Editable Poly's quad below it is hidden (FixtureSmEditMesh, FixtureSmEditMeshPoly); a Smooth, an FFD, an Edit Poly that
+moves vertices (FixtureSmEditPoly) and the other evaluated classes leave it. Without a smoother the mesh stays triangles
+as before, and so does what a Shell (FixtureSmShellOnly) or a Symmetry (FixtureSmSymmetryOnly) alone makes of it.
+
+With a Shell or a Symmetry between, MaxDrop joins the mesh below them, where 3ds Max joins what they made, the same
+but for three cases, each a line in the report:
+
+- A Shell on faces bent along a hidden edge: 3ds Max moves the vertices along the triangles' normals, Solidify along
+  the joined faces' (FixtureSmShell: at most 0.07 off at an amount of 2, the counts and the shading equal).
+- A Symmetry that slices through hidden edges: 3ds Max keeps a point at each cut (FixtureSmSymmetryCut: 69 vertices,
+  108 triangles; Blender 63 and 96).
+- Triangles on an edge of more than two faces: 3ds Max takes them off only after the Shell or Symmetry, so they stay on
+  the mesh.
+
+Not joined: a primitive's caps and an Extrude's grid caps. 3ds Max hides the inner edges of a Cylinder's cap fan, so a
+smoother makes one polygon of it (FixtureSmCylinder, a Cylinder collapsed to an Editable Mesh, is joined so), but the
+mesh MaxDrop builds from a primitive's or an Extrude's parameters has no edge visibility: its fan stays triangles.
+
+Blender 5.2's evaluated meshes have 3ds Max's counts, boxes and shading on the other nodes of the fixture
+(`tests/blender/run.py`; but FixtureSmShellOnly's rim, [Shell](#modifiers-converted-to-blender-modifiers) above), two iterations, 0 iterations and a TurboSmooth above another among them.
 
 ## Primitives
 
@@ -4317,7 +4375,8 @@ Not shown by any fixture yet, so not stated above:
     `0x08`, `0x10`, `0x20` occurs: `geometry.py` refuses one;
   - Editable Mesh map channels `-2`, `-1`, `0` (alpha, illumination, vertex color) besides `1` and up, `0x0956`
     before several channels and `0x23A0` after them (not map data), and triangle flags `0x0`-`0x7` and `0x40`-`0x47`
-    in the low bits (edge visibility 1/2/4; not decoded);
+    in the low bits (1, 2, 4: the edge from corner 1, 2, 3 to the next is visible: `MeshData.hidden`, used by [The
+    polygons a smoother subdivides](#the-polygons-a-smoother-subdivides); `0x40` not decoded);
   - other Editable Poly chunks (`0x0200`, `0x0210`, `0x0300`): not read; the selection chunks and bits are in
     [A sub-object selection below](#a-sub-object-selection-below) (not read yet).
 - Controllers seen only in the corpus (scenes A and B, compared with their oracle; `reader/controllers/` relies on
