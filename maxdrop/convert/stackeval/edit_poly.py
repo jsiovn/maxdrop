@@ -15,7 +15,8 @@ it), before any other guard. Replayed in order on the mesh as it stands:
   several add (on 3ds Max's own polygons). The incoming vertices are 3ds Max's own in order (stack_bases,
   docs/FORMAT.md "On other bases"): an
   Editable Poly's (order POLYGONS), an Editable Mesh's (order TRIANGLES: the modifier's polygons are its triangles
-  joined across their hidden edges, which the data does not have, so the kind is None after it), or, under one
+  joined across their hidden edges, which the data does not have, so the kind is None after it; the carrier keeps the
+  hidden edges, and a smoother above joins them: convert.polygons), or, under one
   transform alone, an Editable Poly's with dead vertices, whose offsets count them: the offset of stored vertex i goes
   to its live one (remap), a dead one's is dropped.
 - 70: the selected polygons (0x0400) get material ID parameter 58 (zero-based).
