@@ -729,7 +729,10 @@ class TestFixtures(unittest.TestCase):
                  "CamTarget.Target": 0x4800, "CamTargetOrtho.Target": 0x4800, "CamPhysShift.Target": 0x4800,
                  "CamVRayShift.Target": 0x4800, "CamVRayTarget.Target": 0x4800,
                  "FixtureExpPhysical.Target": 0x4800,  # exposure: its targeted camera's target
-                 "FixtureRestBone": 0x804, "FixtureRestBonePosed": 0x804}  # stack_rest: its bones (Bone On)
+                 "FixtureRestBone": 0x804, "FixtureRestBonePosed": 0x804,  # stack_rest: its bones (Bone On)
+                 # stack_rest_b: its bones
+                 "FixtureRestBBone": 0x804, "FixtureRestBBonePosed": 0x804, "FixtureRestBBoneMoved": 0x804,
+                 "FixtureRestBBonePivot": 0x804, "FixtureRestBBonePivotPosed": 0x804}
         heads = {"Node": 16, "RootNode": 16, "Texmaps": 48, "Bezier Float": 2, "Bezier Scale": 2, "Bezier Color": 2,
                  "Bezier Position": 2, "Smooth Rotation": 2, "Linear Float": 2, "Linear Position": 2,
                  "Linear Rotation": 2, "Linear Scale": 2, "TCB Float": 2, "TCB Position": 2, "TCB Rotation": 2,

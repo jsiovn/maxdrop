@@ -5,9 +5,10 @@
 """What the tests of maxdrop/convert/stackeval/ share: numpy when present, the package loaded without Blender, the
 stack_deform sidecar (tests/fixtures/stack_deform.eval.jsonl) and hard edges as vertex pairs from its triangles and
 groups, the Smooth nodes of stack_deform read once, and small mesh builders; the Edit Mesh nodes of stack_edits and
-its sidecar, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and synthetic Edit Spline
-data; the Edit Poly nodes of stack_edits and synthetic Edit Poly data; the FFD nodes of stack_deform evaluated
-in their open file and synthetic FFD modifiers."""
+stack_emesh and their sidecars, synthetic Edit Mesh data (0x2512 chunks); the Edit Spline nodes of stack_edits and
+synthetic Edit Spline data; the Edit Poly nodes of stack_edits and stack_epoly and synthetic Edit Poly data; the FFD
+nodes of stack_deform evaluated in their open file and synthetic FFD modifiers; the reach of the approximated Noises of
+stack_noise."""
 import importlib
 import importlib.util
 import json
@@ -26,6 +27,10 @@ DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 DEFORM_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_deform.eval.jsonl")
 EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 EDITS_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_edits.eval.jsonl")
+EMESH = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.max")
+EMESH_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.eval.jsonl")
+EPOLY = os.path.join(ROOT, "tests", "fixtures", "stack_epoly.max")
+EPOLY_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_epoly.eval.jsonl")
 
 _PKG = "maxdrop_convert_test"  # the same package as test_convert_scene: the add-on's __init__ never runs
 if _PKG not in sys.modules:
@@ -133,6 +138,22 @@ def edits_mesh_nodes():
     return out
 
 
+def emesh_nodes():
+    """[(node name, its Edit Mesh reader Modifiers bottom first, whether nothing else is above them, the base's reader
+    MeshData)] of stack_emesh, in walk order (detached: usable once the file is closed)."""
+    out = []
+    with cfb.CompoundFile(EMESH) as cf:
+        sc = reader_scene.Scene.from_file(cf)
+        stacks = reader_modifiers.Modifiers(sc)
+        for i in sc.walk():
+            node = sc.node(i)
+            st = stacks.stack(node)
+            ems = [m for m in st.modifiers if m.class_id == classids.EDIT_MESH]
+            if ems:
+                out.append((node.name, ems, len(ems) == len(st.modifiers), geometry.read_mesh(sc, st.base)))
+    return out
+
+
 def leaf(cid, payload=b""):
     return struct.pack("<HI", cid, 6 + len(payload)) + payload
 
@@ -159,13 +180,23 @@ def counted(cid, fmt, *items):
 
 def deleted(count, *faces):
     """A deleted faces record (0x0270): a BitArray of count bits, faces set."""
-    raw = bytearray((count + 7) // 8)
-    for f in faces:
-        raw[f // 8] |= 1 << f % 8
-    return node(0x0270, leaf(0x2700, u32(count) + bytes(raw)))
+    return node(0x0270, bit_array(count, *faces))
 
 
 IDENTITY = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
+# context matrices that only turn and move (an edit modifier's offsets stay in object space under them:
+# stack_contexts): moved; turned 30 degrees about Z and moved, its rows as 0x2510 stores them (single precision)
+MOVED_CONTEXT = IDENTITY[:3] + ((-22.1962, -6.4641, -10.0, 1.0),)
+TURNED_CONTEXT = ((0.866025, 0.5, 0.0, 0.0), (-0.5, 0.866025, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0),
+                  (17.8038, 3.5359, -5.0, 1.0))
+# and those no fixture shows: a scale, a shear, a mirror, a value that is not finite
+NOT_RIGID_CONTEXTS = {"scale": ((1.5, 0.0, 0.0, 0.0),) + IDENTITY[1:],
+                      "slight scale": ((1.001, 0.0, 0.0, 0.0),) + IDENTITY[1:],
+                      "shear": (IDENTITY[0], (0.5, 1.0, 0.0, 0.0)) + IDENTITY[2:],
+                      "mirror": ((-1.0, 0.0, 0.0, 0.0),) + IDENTITY[1:],
+                      "nan": ((float("nan"), 0.0, 0.0, 0.0),) + IDENTITY[1:],
+                      "inf": IDENTITY[:3] + ((float("inf"), 0.0, 0.0, 1.0),),
+                      "last column": ((1.0, 0.0, 0.0, 0.5),) + IDENTITY[1:]}
 
 
 def edit_mesh_modifier(data, tm=IDENTITY, index=11):
@@ -222,11 +253,11 @@ def edit_spline_modifier(data, tm=IDENTITY, index=13):
                                      True, reader_modifiers.Context(tm, None, data), {}, {}, {}, None, 100, False, 0)
 
 
-def edits_poly_nodes():
-    """[(node name, the Edit Poly's reader Modifier, the base's reader MeshData)] of stack_edits, in walk order
-    (detached: usable once the file is closed)."""
+def edits_poly_nodes(path=EDITS):
+    """[(node name, the Edit Poly's reader Modifier, the base's reader MeshData)] of stack_edits (or the file at
+    path: stack_epoly), in walk order (detached: usable once the file is closed)."""
     out = []
-    with cfb.CompoundFile(EDITS) as cf:
+    with cfb.CompoundFile(path) as cf:
         sc = reader_scene.Scene.from_file(cf)
         stacks = reader_modifiers.Modifiers(sc)
         for i in sc.walk():
@@ -237,10 +268,20 @@ def edits_poly_nodes():
     return out
 
 
-def poly_operation(op, params=((14, u32(0)), (71, u32(0))), offsets=None, count=None, data=True):
-    """The chunks of one Edit Poly operation: its id, its parameters ((id, raw value) pairs) and, when data, its
-    per-node data with offsets (a list of 3-tuples; None: no 0x12C3 / 0x12C4) and their count (default: theirs)."""
-    plist = node(0x0600, *(leaf(0x0410, u32(pid) + raw) for pid, raw in params), leaf(0x0440, u32(4)),
+def bit_array(count, *indices):
+    """A BitArray (0x2700) of count bits, indices set."""
+    raw = bytearray((count + 7) // 8)
+    for i in indices:
+        raw[i // 8] |= 1 << i % 8
+    return leaf(0x2700, u32(count) + bytes(raw))
+
+
+def poly_operation(op, params=((14, u32(0)), (71, u32(0))), offsets=None, count=None, data=True, selection=None):
+    """The chunks of one Edit Poly operation: its id, its parameters ((id, raw value) pairs), the selection it was
+    applied to (None: an empty 0x0400, as a transform's; else (bit count, *indices set)) and, when data, its per-node
+    data with offsets (a list of 3-tuples; None: no 0x12C3 / 0x12C4) and their count (default: theirs)."""
+    sel = leaf(0x0400) if selection is None else node(0x0400, bit_array(*selection))
+    plist = node(0x0600, sel, *(leaf(0x0410, u32(pid) + raw) for pid, raw in params), leaf(0x0440, u32(4)),
                  leaf(0x0450, u32(4)))
     parts = [leaf(0x0230, u32(op)), node(0x0234, plist)]
     if data:
@@ -286,11 +327,12 @@ def deform_ffd_nodes():
 
 
 REST = tuple(((i >> 2) & 1, (i >> 1) & 1, i & 1) for i in range(8))  # the FFD 2x2x2 points at rest
+REST_3 = tuple((i / 2, j / 2, k / 2) for i in range(3) for j in range(3) for k in range(3))  # FFD 3x3x3's, z fastest
 UNIT_BOX = ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
 
 
 def ffd_points(points=REST):
-    """An FFD 2x2x2's own chunk (a container holding 0x0200) of the points (8 3-tuples)."""
+    """An FFD's own chunk (a container holding 0x0200) of the points (3-tuples: 8 by default)."""
     return chunks.index(node(0x2500, leaf(0x0200, b"".join(struct.pack("<3f", *p) for p in points))))[0]
 
 
@@ -304,12 +346,24 @@ class FakeScene:
         return self.held[i]
 
 
-def ffd_modifier(deform=0, refs=None, tm=IDENTITY, box=UNIT_BOX, blocks=None, context=True, index=19):
-    """A reader Modifier of class FFD 2x2x2: block (slot 1) id 2 = deform (FakeBlock values when blocks is None),
-    references refs (default: the lattice in slot 0, the block, the Master Point Controller), the context tm and
-    box (context False: none)."""
+def ffd_modifier(deform=0, refs=None, tm=IDENTITY, box=UNIT_BOX, blocks=None, context=True, index=19,
+                 cls=classids.FFD_2X2X2):
+    """A reader Modifier of class cls (FFD 2x2x2 by default): block (slot 1) id 2 = deform (FakeBlock values when
+    blocks is None), references refs (default: the lattice in slot 0, the block, the Master Point Controller), the
+    context tm and box (context False: none)."""
     blocks = {1: FakeBlock({} if deform is None else {2: deform})} if blocks is None else blocks
     refs = {0: 3, 1: 4, 2: 5} if refs is None else refs
     ctx = reader_modifiers.Context(tm, box) if context else None
-    return reader_modifiers.Modifier(index, classids.FFD_2X2X2, classids.SC_OSMODIFIER, "FFD 2x2x2", True, True, True,
-                                     ctx, blocks, {}, refs, refs.get(0), 100, False, 1)
+    return reader_modifiers.Modifier(index, cls, classids.SC_OSMODIFIER, classids.CLASSES[classids.SC_OSMODIFIER, cls],
+                                     True, True, True, ctx, blocks, {}, refs, refs.get(0), 100, False, 1)
+
+
+# the nodes under an approximated Noise (convert/stackeval/noise.py) by name, from tools/fixtures/stack_noise.ms: the
+# Noise's reach per axis in file units, its strength (|N| < 1), with fractal times the sum of the octave weights
+# 2^(-i H). MaxDrop's pattern is not 3ds Max's: a test that compares such a node with 3ds Max takes its counts and
+# layout exactly, a side of its box or a coordinate within this reach, never a vertex equal to 3ds Max's
+_XYZ = (4.0, 3.0, 5.0)
+NOISE_REACH = {name: _XYZ for name in ("FixtureNoiseXYZ", "FixtureNoiseSeed", "FixtureNoiseScale", "FixtureNoiseGizmo",
+                                       "FixtureNoiseCenter", "FixtureNoiseUVW")}
+NOISE_REACH["FixtureNoiseZ"] = (0.0, 0.0, 5.0)
+NOISE_REACH["FixtureNoiseFractal"] = tuple(v * sum(2.0 ** (-i * (1.0 - 0.3)) for i in range(4)) for v in _XYZ)

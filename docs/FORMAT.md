@@ -155,7 +155,7 @@ A modifier context `0x2500`:
 
 | Chunk | Content | Shown by |
 |---|---|---|
-| `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only, 4 = turned and translated: stack_contexts) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6); absent in the context Reset XForm makes ([XForm](#xform)) |
+| `0x2510` | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity, 6 = translated only, 4 = turned and translated: stack_contexts) | `getModContextTM`: identity on every node but FixtureSharedA `[-10, 0, -10]` and FixtureSharedB `[10, 0, -10]` (flags 6); absent in the context Reset XForm makes ([XForm](#xform)): the reader reads no `0x2510` as the identity |
 | `0x2511` | 6 x `f32`: the context's box, min then max; `+1e30` x 3, `-1e30` x 3 = not computed when saved | `getModContextBBoxMin/Max` where stored; FixtureSharedA/B `[-15, -5, -10]..[15, 5, 10]` |
 | `0x2513` | 4 bytes: `00 01 04 00` on most, `00 00 04 04` and `00 00 04 00` on the shared contexts | not decoded |
 | `0x2512` | the modifier's per-node data: empty in stack_basic (FixtureTurbo's TurboSmooth); in 29 of 126 contexts of scene A, 80 of 121 of scene B | Edit Spline, Edit Mesh and Edit Poly: [their section](#edit-spline-edit-mesh-and-edit-poly); Skin's in part: [its section](#attribute-holder-skin-morpher-and-physique-at-rest); other classes not decoded |
@@ -189,6 +189,20 @@ binding keeps an empty `0x0100` name: MaxDrop names it by the class directory (M
 Binding" (the oracle's `name`), and the oracle's context of it is `null` (`getModContextTM` answers `undefined` for
 a world-space modifier). Its references: `[-1, -1, a Map Scaler object]`. Neither corpus scene has one.
 
+What MaxDrop evaluates of a stack (`convert/stackeval/`, `convert/scene/stack.py`) rests on the sections below, each
+with its fixtures and their sidecars `tests/fixtures/<fixture>.eval.jsonl` (3ds Max's evaluated mesh or knots per
+node, in object space): the deformers, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2) (stack_deform), [The FFD
+family](#the-ffd-family) (stack_ffd, stack_ffd_b, stack_ffd_c) and [XForm](#xform) (stack_xform); the edit
+modifiers, [Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly) (stack_edits, stack_emesh,
+stack_epoly), under [another context matrix](#under-another-context-matrix) (stack_contexts) and [on other
+bases](#on-other-bases) (stack_bases); what an object passes up the stack, [A sub-object selection
+below](#a-sub-object-selection-below) (stack_select) and [A soft selection](#a-soft-selection) (stack_soft); the
+modifiers that change nothing at rest, [Attribute Holder, Skin, Morpher and Physique at
+rest](#attribute-holder-skin-morpher-and-physique-at-rest) (stack_rest, stack_rest_b); and [Noise](#noise)
+(stack_noise). UVW Map, Extrude and the modifiers MaxDrop keeps as Blender modifiers have chapters of their own:
+[UVW Map](#uvw-map), [Extrude](#extrude), [Modifiers converted to Blender
+modifiers](#modifiers-converted-to-blender-modifiers).
+
 ### Smooth and FFD 2x2x2
 
 stack_deform (`tools/fixtures/stack_deform.ms`): Editable Poly boxes of 4 x 4 x 4 segments, each case once under a
@@ -220,12 +234,17 @@ the smoothing groups of every face, per polygon (a quad's two triangles share th
   the Smooth's as above.
 
 MaxDrop's rule (`maxdrop/convert/stackeval/smooth.py`) gives these hard edges and flat faces, not 3ds Max's group
-numbers. Provisional (P1, settled by maxdrop-8gz.6.2): a triangle mesh (an Editable Mesh) or a primitive below a
-Smooth is evaluated the same way, by the normals of the faces the data has; stack_bases (below) shows it: 3ds Max's 9
-hard edges on FixtureBaseSmoothMesh and 24 on the Box and the Cylinder, but 13 where 3ds Max gives 12 with prevent
-indirect smoothing (FixtureBaseSmoothMeshIndirect: every edge over the threshold, a line in the report). An edge whose
-angle lies within 1e-6 radians of the threshold is refused (the side 3ds Max takes is open, below), and so is a Smooth
-above an Extrude (not measured).
+numbers. On a triangle mesh (an Editable Mesh, or what an Edit Mesh made of an Editable Poly) it is evaluated by the
+triangles' normals, 3ds Max's rule (stack_bases, below: its 9 hard edges on FixtureBaseSmoothMesh); on a primitive by
+its polygons when every one of them is flat (each fan triangle's normal within 1e-5 radians of the polygon's: float
+noise on the primitives fixture stays under 2e-7, a twisted Torus's lies at 0.07 and more), so that any cut of them
+into triangles meets as 3ds Max's (the Box's and the Cylinder's 24); a primitive's polygon that is not flat is refused
+(3ds Max's triangles of it are not known), and so is prevent indirect smoothing on a triangle mesh or a primitive
+(FixtureBaseSmoothMeshIndirect: 3ds Max's 12 hard edges against 13 over the threshold; how it picks them is open,
+below). An edge whose angle lies within 1e-6 radians of the threshold is refused (the side 3ds Max takes is open,
+below; 2e-5 wider on a primitive), and so is a Smooth above an Extrude (not measured) or above an Edit Poly on an
+Editable Mesh or a primitive (3ds Max's polygons there are its triangles joined across hidden edges, which MaxDrop
+does not keep).
 
 On other bases (stack_bases, `tools/fixtures/stack_bases.ms`; its sidecar `tests/fixtures/stack_bases.eval.jsonl`
 holds under `probed` the mesh the modifier under test receives, that modifier switched off): on a triangle mesh
@@ -279,12 +298,13 @@ trilinear weights, extrapolated.
 
 ### The FFD family
 
-stack_ffd and stack_ffd_b (`tools/fixtures/stack_ffd.ms`, `stack_ffd_b.ms`): Editable Poly boxes of 4 x 4 x 4
-segments (and one plane) under FFD 3x3x3, FFD 4x4x4, FFD(box), FFD(cyl) and FFD 2x2x2, a UVW Map above each FFD
-but on FixtureFFD3Turbo (a TurboSmooth); the scripts' headers list the cases and the points moved, as the modifier
-panel moves them. Their sidecars `tests/fixtures/stack_ffd.eval.jsonl` and `stack_ffd_b.eval.jsonl` hold per node,
-in object space, 3ds Max's evaluated mesh under `eval` and under `probed` the same with the modifier above the FFD
-switched off (stack_ffd_b's taken after its save; the same bytes on a second run). A proof in plain Python on
+stack_ffd, stack_ffd_b and stack_ffd_c (`tools/fixtures/stack_ffd.ms`, `stack_ffd_b.ms`, `stack_ffd_c.ms`):
+Editable Poly boxes of 4 x 4 x 4 segments (one of 6 x 6 x 6, and one plane) under FFD 3x3x3, FFD 4x4x4, FFD(box),
+FFD(cyl) and FFD 2x2x2, a UVW Map above each FFD but on FixtureFFD3Turbo (a TurboSmooth); the scripts' headers list
+the cases and the points moved, as the modifier panel moves them. Their sidecars `tests/fixtures/stack_ffd.eval.jsonl`,
+`stack_ffd_b.eval.jsonl` and `stack_ffd_c.eval.jsonl` hold per node, in object space, 3ds Max's evaluated mesh under
+`eval` and under `probed` the same with the modifier above the FFD switched off (stack_ffd_b's taken after its save,
+stack_ffd_c's before it; the same bytes on a second run). A proof in plain Python on
 `maxdrop/reader` (not kept) applied the decoded points, lattice and context to the base mesh and compared with
 `probed` (deviations in file units below).
 
@@ -326,22 +346,48 @@ the context box):
   state for a Bend and a TurboSmooth.
 - **FFD(box)**: along each axis an interpolating cubic spline through the points on the knots 0, 1 / (m - 1), .. 1:
   Hermite segments with Kochanek-Bartels tangents of tension t = (tension - 25) / 25 and continuity c = (continuity
-  - 25) / 25, bias 0 (the defaults 25 give Catmull-Rom, continuity 0 linear segments, tension 50 flat tangents);
-  beyond each end a phantom point, the next-but-one point mirrored in the bisector plane of the end segment (so the
-  end tangent is the neighbour's tangent reflected about the end chord; with two points per axis the line itself).
-  The phantoms make the deformation non-linear in the points, but once they are built s' is the tensor product of
-  the 1-D weights over the 4 x 4 x 4 points around s. Deform only in volume, taken with FFD 2x2x2's tolerance
-  (0.001: no vertex of the fixtures lies near it). This gives
-  3ds Max's vertices within 1.4e-5 on every vertex whose cell lies at the end of at most one axis
-  (FixtureFFDBoxDefault, FixtureFFDBoxCounts, FixtureFFDBoxParams: tension 10 and continuity 40, FixtureFFDBoxSharedA
-  and B); a cell at the end of two or three axes weighs phantoms beyond two or three ends, and how 3ds Max builds
-  those is open: building them along the axes one after the other leaves, in the best of the six orders,
-  FixtureFFDBoxDefault 1.7e-3, FixtureFFDBoxSharedA and B 7.7e-4 and 1.9e-4, FixtureFFDBoxParams 1.1e-2 and
-  FixtureFFDBoxCounts 1.7e-2 off. Solved from a probe of 226 vertices in three corner cells (not in a fixture), 3ds
-  Max's corner phantoms are single points (residual 1.2e-7), none of the constructions tried.
-- **FFD(box), all vertices with a falloff** (FixtureFFDBoxFalloff, falloff 0.5): not decoded; the vertices outside
-  the lattice move less than the spline extrapolated.
-- **FFD(cyl)** (FixtureFFDCyl): not decoded.
+  - 25) / 25, bias 0 (the defaults 25 give Catmull-Rom, continuity 0 linear segments, tension 50 flat tangents): on
+  the segment from P[i] to P[i + 1] at u the outgoing tangent at P[i] is a (P[i] - P[i - 1]) + b (P[i + 1] - P[i]),
+  the incoming one at P[i + 1] b (P[i + 1] - P[i]) + a (P[i + 2] - P[i + 1]), a = (1 - t)(1 + c) / 2, b = (1 - t)(1 -
+  c) / 2. Beyond the ends the lattice is padded with phantom points: beyond one end the next-but-one point mirrored
+  in the bisector plane of the end segment (so the end tangent is the neighbour's tangent reflected about the end
+  chord; with two points per axis the line itself); beyond the ends of two or three axes S (the cells at an edge or
+  a corner of the lattice), the point C one step inward on every axis of S plus, for each axis a of S, the step the
+  mirror along a makes from the column through the phantom of S without a: phantom = C + the sum over a of (that
+  mirror - the column's end point), built after the phantoms of fewer axes. Beyond two ends of x and y that is
+  (x then y) + (y then x) - (the phantom beside it along x) - (along y) + C, the two orders of mirroring one after
+  the other. One order alone leaves, in the best of the six, FixtureFFDBoxDefault 1.7e-3 and FixtureFFDBoxCounts
+  1.7e-2 off; the parallelogram and the mirror along the diagonal miss the solved phantoms by 0.09 and more. s' is the
+  tensor product of the 1-D weights over the 4 x 4 x 4 padded points around s (cell c = the knot below s, the first or
+  last cell beyond the ends). Deform only in volume as FFD 2x2x2, its tolerance probed for FFD(box) too (0.00099
+  outside deforms, 0.00101 does not). FixtureFFDBoxDefault 9.0e-6,
+  FixtureFFDBoxCounts 8.7e-6 (3 x 5 x 2: an axis of two points), FixtureFFDBoxParams 6.2e-6 (tension 10,
+  continuity 40, the conform options off: they change nothing), FixtureFFDBoxSharedA and B 1.3e-5 and 1.6e-5;
+  stack_ffd_c's FixtureFFDBoxCorners (its lattice scaled 1.3 and turned, four corner and edge points moved: 102
+  vertices beyond two ends, 37 beyond three) 7.8e-6, where one order of mirroring alone leaves 0.17.
+  Found by a probe (maxdrop-8gz.6.12, not a fixture: vertices-only meshes, the points set in lattice coordinates):
+  the phantoms beyond two ends solved from vertices in their cells (single points, residual 2.5e-7), their
+  derivative at rest measured point by point (the rule above, linearized) and the rule checked on random lattices
+  of 2 to 6 points per axis, tension and continuity 0 to 50, every point moved: within 6e-7 of the lattice's size.
+- **FFD(box), all vertices** (FixtureFFDBoxFalloff, falloff 0.5, its lattice turned so 69 vertices lie outside):
+  every vertex follows the spline extrapolated (u outside 0 .. 1 in the end cells), its move s' - s scaled by 1 - (3
+  u^2 - 2 u^3), u = min(1, d / falloff), d the largest distance outside 0 .. 1 over the three axes of s (0 inside:
+  those follow in full; beyond the falloff a vertex stays): 1.2e-5. Falloff 0 scales nothing (every vertex follows in
+  full; the probe: a falloff of 1e-4 leaves every vertex outside where it is): stack_ffd_c's FixtureFFDBoxAll (3 x
+  4 x 5 points, 65 of its 98 vertices outside) 1.3e-5.
+- **FFD(cyl)** (FixtureFFDCyl, 6 x 4 x 4 points): in s, around the axis through (0.5, 0.5) along z: the angle
+  atan2(s_y - 0.5, s_x - 0.5) over 2 pi times the points around (periodic: no phantom, the spline closes), the
+  distance rho from the axis over sqrt(1/2) (the outer ring through the box's corners) times the points across less
+  one, s_z times the points along less one; the weights of FFD(box) on all three, the phantoms across and along by
+  its rule (ring 0, the six points on the axis, as stored: one phantom inside the axis per angle). At rest it is not
+  the identity: the spline through the hexagons is no circle (a vertex of a box of 30 moves up to 0.35, as in 3ds Max).
+  Deform only in volume: rho within 1 and s_z within 0 .. 1, each with the tolerance 0.001 (a vertex outside the
+  box but inside the cylinder deforms). 9.6e-6. The probe: random lattices of 6 to 12 points around, 2 to 5 across
+  and along, tension and continuity off 25, within 6.5e-7; all vertices with a falloff as FFD(box), d = the larger
+  of rho - 1 and the distance outside 0 .. 1 along z: stack_ffd_c's FixtureFFDCylAll (8 x 3 x 5 points, tension 10,
+  continuity 40, falloff 0.5, 59 of its 98 vertices outside) 1.3e-5; a box that is not a cube: everything in s
+  (FixtureFFDCylWide, a box of 30 x 20 x 10 under a lattice turned 45 degrees, 20 vertices outside the cylinder
+  that stay: 1.1e-5). 3ds Max sets fewer than 6 points around to 6.
 
 ### XForm
 
@@ -389,8 +435,8 @@ T(-c) G T(c) (FixtureXFormCenter 7.5), the context left out and inverse(C) * T(c
 and 15). The context's box plays no part.
 
 The context of the XForm Reset XForm makes holds no `0x2510` (only `0x2511` and `0x2513`; getModContextTM answers
-the identity): the reader names it ("modifier context 0: no matrix (0x2510)") and keeps no context; taken as the
-identity, the rule gives FixtureXFormReset within 9.2e-6.
+the identity): the reader reads it as the identity, its box and data kept (a damaged `0x2510` stays an issue and
+no context); the rule gives FixtureXFormReset within 9.2e-6.
 
 ### Edit Spline, Edit Mesh and Edit Poly
 
@@ -634,12 +680,41 @@ or Poly, `convert/primitives`, `convert/extrude`), compared it with `probed` and
 
 | Base, modifier | Stored count against `probed` | MaxDrop's base against `probed` | Order known | Edit applied |
 |---|---|---|---|---|
-| Editable Poly, Edit Mesh | `0x0100` 26, `0x0110` 48: equal | vertices equal in order; triangles equal in order when each polygon, in order, is cut along its stored diagonals (`0x011A` mask `0x20`: `[0, 2]` gives `(0, 1, 2)`, `(0, 2, 3)`), not by a fan of the polygon (the same triangles, the second turned) | yes, by the stored diagonals (the reader skips them now) | exact: vertices 0.0 off, the faces in order with face 4 removed, ID 7 on face 4 |
+| Editable Poly, Edit Mesh | `0x0100` 26, `0x0110` 48: equal | vertices equal in order; triangles equal in order when each polygon, in order, is cut along its stored diagonals (`0x011A` mask `0x20`: `[0, 2]` gives `(0, 1, 2)`, `(2, 3, 0)`), not by a fan of the polygon (the same triangles, the second turned) | yes, by the stored diagonals (the reader keeps them: `MeshData.diagonals`) | exact: vertices 0.0 off, the faces in order with face 4 removed, ID 7 on face 4 |
 | Box, Edit Mesh | 26, 48: equal | the same vertices in another order (3ds Max: the bottom grid row by row from `-x -y`, the top grid, then each side ring from `-x -y` counter-clockwise, level by level); 4 of 48 triangles in place | no | no (20 off) |
 | Extrude of a Rectangle, Edit Mesh | 8, 12: equal | vertices equal in order; the side triangles equal in order (side quad `(a, b, c, d)` gives `(a, b, c)`, `(a, c, d)`), then the bottom and top caps' triangles: the same count, another diagonal than a fan of MaxDrop's cap polygon (bottom `(3, 2, 1, 0)` gives `(2, 0, 3)`, `(2, 1, 0)`, top `(4, 5, 6, 7)` gives `(6, 7, 4)`, `(6, 4, 5)`) | vertices and side faces yes; cap triangles no | moves exact; the deleted face and the ID (a side triangle) exact; the caps' triangles differ |
 | Editable Mesh, Edit Poly | `0x12C3` 26: equal | vertices equal in order; the modifier's polygons are the triangles joined across their hidden edges (24 quads, quad k of triangles 2k and 2k + 1 here) | yes | exact (0.0) |
 | Box, Edit Poly | 26: equal | another vertex order (as above) | no | no (20 off) |
 | Editable Poly with a dead vertex, Edit Poly | 26: the stored count, the dead vertex included (25 live) | vertices equal in order once the dead one is left out | yes: the offsets by stored index, the dead one's dropped | exact (0.0) |
+
+Which triangles 3ds Max makes of an Editable Poly, checked on every sidecar whose base is one (stack_bases,
+stack_contexts, stack_deform, stack_edits, stack_epoly, stack_ffd, stack_ffd_b, stack_ffd_c, stack_noise, stack_rest,
+stack_select, stack_soft,
+stack_xform: 3ds Max's TriMesh of the polygons under `probed` or `eval`, every node whose polygons all have a rule):
+polygon after polygon, a quad whose stored diagonal is `(a, a + 2)` gives `(a, a + 1, a + 2)`, `(a + 2, a + 3, a)`,
+its corners counted mod 4, exact in order on 6,746 quads of `(0, 2)` and stack_ffd_b's of `(1, 3)`, also after an FFD,
+a Noise, an XForm or an Edit Poly moved the vertices (their `probed`): the diagonals stay; a triangle stores none.
+`tests/unit/test_stackeval_bases.py` compares them, 99 nodes. The fixtures hold `(2, 0)` quads (multi_uv, uvwmap_oblique) and polygons of 10 and 16 corners (uvwmap,
+uvwmap_oblique) under no modifier that shows their triangles.
+
+MaxDrop applies the "go" rows (`maxdrop/convert/stackeval/`, `tests/unit/test_stackeval_bases.py` against the
+sidecar): an Edit Mesh on an Editable Poly cuts its polygons so first (a `(2, 0)` quad, a polygon of more than 4
+corners, missing diagonals or dead elements: refused); an Edit Poly on an Editable Mesh moves its vertices (above it
+the mesh is no kind a Smooth or an Edit Mesh evaluates: 3ds Max's polygons there are the triangles joined across
+hidden edges), on an Editable Poly with dead vertices it drops their offsets (dead faces without a dead vertex:
+refused). An Edit Poly above an Edit Mesh meets triangles as on an Editable Mesh (3ds Max's object there is a triangle
+mesh too): no fixture holds that pair. On a Box, and on every other primitive, both stay refused (3ds Max's order is
+not MaxDrop's). An Edit Mesh above the extrusion of one closed spline in one segment with both caps (the shape of the
+proof, any count of points) cuts each side quad `(a, b, c, d)` into `(a, b, c)`, `(a, c, d)` and keeps the caps whole,
+counted as 3ds Max's `k - 2` triangles each: a deleted side face or one given an ID is exact. Its moves stay refused
+(they take the caps out of their plane, so 3ds Max's result depends on the caps' triangles, which one Rectangle does
+not show), and so does a change to a cap face, a cap that is not flat or any other extrusion (several segments,
+splines or holes). An Edit Mesh that changes nothing passes the polygons on; 3ds
+Max then holds triangles of them, which a Smooth above evaluates as a primitive's (flat polygons only). One that only
+hides faces passes them on so where it cannot be replayed (a Box): the flag, which MaxDrop does not keep, changes
+no triangle (FixtureEMFaceHide). One that only changes edge visibility stays refused there: 3ds Max's polygons are
+the triangles joined across hidden edges, so the polygons below may no longer be 3ds Max's, and the faces the record
+names are not known.
 
 The Cylinder under the Smooth (above) has MaxDrop's vertices in 3ds Max's order, its triangles in another (3ds Max
 ring by ring, MaxDrop side by side): the Smooth needs neither.
@@ -698,15 +773,41 @@ Go / no-go: the reader can tell from the file when a modifier acts on a selectio
 when the object right below it that keeps a selection (an Edit Mesh or an Edit Poly, else the base) is in a level
 other than object, the modifier acts on that level's selection (vertex: the selected vertices; face: the selected
 faces), and its context, stored, is the selection's. The fixture's bases below an Edit Mesh or an Edit Poly are at
-object level. MaxDrop reads no selection yet (provisional P2, settled by maxdrop-8gz.6.3): it applies every modifier
-of the table, whatever the level below, to everything, with the stored context. So the four ...VertFFDSub nodes
-deform every vertex inside the lattice (the "everything" column, 3.0 off), the two ...FaceSmoothSub nodes get 24 hard
-edges where 3ds Max gives 14, and the four ...FaceUVWSub nodes map every face with the gizmo fitted to the one
-selected polygon: that polygon's two triangles equal 3ds Max's, the other 46 differ (`tests/unit/test_uvwmap.py`
-pins them); the ...Obj nodes equal 3ds Max's.
+object level. MaxDrop reads the level and the selection (`reader.geometry` SubObject, `reader.edits`) and applies
+the rule of the table (P2, settled by maxdrop-8gz.6.3; `convert/stackeval/selection.py`): every node of stack_select
+equals 3ds Max's (`tests/unit/test_stackeval_sidecars.py`, `tests/unit/test_uvwmap.py`). What the Open list below names
+is refused: a modifier above such a selection is not applied, a line in the report. On the Smooth nodes 3ds Max hands
+the selected regions groups 1 and 2; the faces around keep 20.
 
 The route: the Create panel takes an Editable Poly back to object level (its `GetEPolySelLevel` answers `#object`
 after `max create mode`); selecting another node in the Modify panel does not, so the fixture script stays there.
+
+#### A soft selection
+
+stack_soft (`tools/fixtures/stack_soft.ms`): stack_select's four vertex FFD cases (an Editable Poly, an Editable
+Mesh, an Edit Mesh on an Editable Mesh, an Edit Poly on an Editable Poly, each in vertex level with the same four
+vertices selected under the same FFD 2x2x2), each twice, both left in vertex level: `...Soft` with Use Soft Selection
+on (falloff 15, pinch 0, bubble 0, distance in space), `...Hard` with it off. Its sidecar
+`tests/fixtures/stack_soft.eval.jsonl` is written as stack_select's (`eval`, `probed`). Probe files of one node per
+holder, saved twice with soft selection off and once on (tools/maxdiff.py, scratch, not kept), show where the switch
+is kept, 0 off and 1 on:
+
+| Object | Soft selection switch |
+|---|---|
+| Editable Poly | its ParamBlock2 of block id 0 (reference slot 0): parameter 4, a bool (9 falloff, 10 pinch, 11 bubble beside it); on, the `0x08FE` also gets `0x0200` (`u32` 1) and `0x0210` (a weight per vertex), not decoded |
+| Editable Mesh | the object's own `u32` `0x4020`, beside `0x08FE` |
+| Edit Mesh | the modifier's own `u32` `0x2820`, beside its level `0x2800` |
+| Edit Poly | its ParamBlock2 of block id 0: parameter 5, a bool |
+
+Every other committed fixture stores the switch, off, on every Editable Poly, Editable Mesh, Edit Mesh and Edit Poly
+(saved_as_2017 to 2019 included). With it on 3ds Max moves the vertices around the selection too: on every Soft node
+16 of the 26 vertices move (2 on a Hard node), the selected ones by other amounts than on the Hard twin, as the FFD's
+context is not the selection's: its `0x2511` box is the object's whole box, `[-10, -10, -10] .. [10, 10, 10]`
+around `[0, 0, 10]` (the box of the vertices within the falloff is the same here: the two are not told apart). The
+Hard nodes equal stack_select's FFD Sub nodes. MaxDrop reads the switch (`reader.geometry` SubObject.soft,
+`reader.edits` read_edit_mesh_soft and edit_poly_soft) and, at a sub-object level, passes no selection up when it is
+on or not read (`convert/stackeval`: "a soft selection"): a modifier above that acts on a selection is not applied,
+a line in the report; stack_soft's Hard nodes equal 3ds Max's.
 
 ### Attribute Holder, Skin, Morpher and Physique at rest
 
@@ -715,12 +816,18 @@ modifier under test and a UVW Map above it (FixtureRestSkin also a TurboSmooth a
 the cases. Its sidecar `tests/fixtures/stack_rest.eval.jsonl` holds per node, in object space, 3ds Max's evaluated
 mesh under `eval`, under `probed` the same with the modifiers above the one under test switched off (its output) and
 under `below` with the modifier under test switched off too (the mesh it receives); a bone's three are the same.
+stack_rest_b (`tools/fixtures/stack_rest_b.ms`, the same boxes, a UVW Map above each modifier, its sidecar as
+stack_rest's) adds Skins under an object offset (the skinned node's pivot moved and turned before the binding: at
+rest, the bone turned and moved after it, node and bone turned and moved together; the bone's pivot moved and turned:
+at rest, posed) and Morphers of four channels (each target moving other vertices or along another axis) with the
+global limits on (-20 / 60) and off, channels past them, with their own limits (-10 / 30) and switched off, and two
+channels left at 0 by the default limits (0 / 100).
 
 | Class | ClassID, superclass | References | Its own data |
 |---|---|---|---|
 | Attribute Holder (MAXScript `EmptyModifier`) | `(0x6335C722, 0x86DAB700)`, `0x810` | none | `0x0010`, 8 bytes `01 00 00 00 00 00 00 00` (not decoded); no `0x2512` in its context |
-| Skin | `(0x0095C723, 0x00015666)`, `0x810` | `0x2034` of 22 slots with one bone: 0 ParamBlock2, 1 Bezier Point3, 2 to 6 ParamBlock2, 7 to 9 empty, 10 the bone's node, 11 and 12 Bezier Point3, 13 to 16 Bezier Float, 17 to 21 empty | `0x0480` the bone's node matrix when it was bound (`0x03E8`: 12 `f32`, rows 1 to 4, then `0x03F2`), `0x0025` its inverse; per context, in `0x2512`: `0x0010` the skinned node's matrix when it was bound, `0x0040` the vertex count (26), `0x0490` 52 bytes per vertex (the weights: not decoded), `0x0510` the skinned node's index. Not decoded: on the Skin `0x0020` (1), `0x0520`, `0x0030`, `0x0160`, `0x0400`, `0x0410`, `0x0230`, `0x0490` (empty), `0x0530`, `0x0550`; in `0x2512` `0x0540`, `0x0560`, `0x0220`, `0x0240`, `0x0250`, `0x0460`, `0x0500` |
-| Morpher | `(0x17BB6854, 0xA5CBA2A3)`, `0x810` | `0x2035` announces 3001 slots, 0 to 100 hold old ParamBlocks: slot 0 one of 6 parameters (not decoded), slot k channel k's, whose one parameter is held by a controller (a Bezier Float: the channel's value in percent, `0x2501`) | channel k in `0x0200` + k - 1 (100 containers): `0x0101` the point count (0: an empty channel), `0x0140` the target's points (3 `f32` each, object space), `0x0150` one `f64` per point (1.0: not decoded), `0x0160` per point the offset of one percent (3 `f32`: (target - base) / 100), `0x0110` a `0x2700` BitArray of the points, `0x0120` the UTF-16 channel name (the target's name, kept after the target is deleted; `- empty -` on an empty channel), `0x0130` 7 values (the first 1 on a channel in use, 0 on an empty one; the sixth an `f32` 100 on both, not decoded); not decoded: a channel's `0x0180`, `0x0182`, `0x0183` (4 bytes each), the modifier's `0x0180`, `0x0185`, `0x0191`, `0x0195` |
+| Skin | `(0x0095C723, 0x00015666)`, `0x810` | `0x2034` of 22 slots with one bone: 0 ParamBlock2, 1 Bezier Point3, 2 to 6 ParamBlock2, 7 to 9 empty, 10 the bone's node, 11 and 12 Bezier Point3, 13 to 16 Bezier Float, 17 to 21 empty | `0x0480` the bone's node matrix when it was bound (`0x03E8`: 12 `f32`, rows 1 to 4, then `0x03F2`), `0x0025` the inverse of the bone's object matrix (its offset times its node matrix: the inverse of `0x0480` for a bone without an offset); per context, in `0x2512`: `0x0010` the skinned node's object matrix (its offset times its node matrix) when it was bound, `0x0040` the vertex count (26), `0x0490` 52 bytes per vertex (the weights: not decoded), `0x0510` the skinned node's index. Not decoded: on the Skin `0x0020` (1), `0x0520`, `0x0030`, `0x0160`, `0x0400`, `0x0410`, `0x0230`, `0x0490` (empty), `0x0530`, `0x0550`; in `0x2512` `0x0540`, `0x0560`, `0x0220`, `0x0240`, `0x0250`, `0x0460`, `0x0500` |
+| Morpher | `(0x17BB6854, 0xA5CBA2A3)`, `0x810` | `0x2035` announces 3001 slots, 0 to 100 hold old ParamBlocks: slot 0 the global settings (6 parameters: 0 Use Limits, an `int`, 1 by default; 1 and 2 its Minimum and Maximum, `f32`, 0 and 100 by default; 3 to 5 `int`, not decoded), slot k channel k's, whose one parameter is held by a controller (a Bezier Float: the channel's value in percent, `0x2501`) | channel k in `0x0200` + k - 1 (100 containers): `0x0101` the point count (0: an empty channel), `0x0140` the target's points (3 `f32` each, object space), `0x0150` one `f64` per point (1.0: not decoded), `0x0160` per point the offset of one percent (3 `f32`: (target - base) / 100), `0x0110` a `0x2700` BitArray of the points, `0x0120` the UTF-16 channel name (the target's name, kept after the target is deleted; `- empty -` on an empty channel), `0x0130` 7 values of 4 bytes (`u32` 1 on a channel in use, 0 on an empty one; `u32` 1 and 0 (not decoded) around the `u32` of the channel's own Use Limits (1 on); its own Minimum and Maximum, `f32`, 0 and 100 by default; `u32` Channel Active, 0 on a channel switched off; 28 bytes); not decoded: a channel's `0x0180`, `0x0182`, `0x0183` (4 bytes each), the modifier's `0x0180`, `0x0185`, `0x0191`, `0x0195` |
 | Physique | `(0x00000100, 0)`, `0x810` | none | one container `0x2703` (not decoded); no `0x39BF` (no name, read with every switch on); in its context a `0x2512` holding a `0x2504` (not decoded) |
 
 The bones are Bone objects `(0x28BF6E8D, 0x2ECCA840)`, superclass `0x10`, references `[ParamBlock2]`: MaxDrop builds
@@ -742,14 +849,25 @@ and `below` with `probed`, per node (largest deviation, file units):
 | FixtureRestMorph (channel 1 at 0 %) | 0 | 0 | |
 | FixtureRestMorphHalf (channel 1 at 50 %) | 0 | 5 | p + v * `0x0160`, v the channel's value (50): 7.5e-8 |
 | FixtureRestPhysique (attached to nothing) | 0 | 0 | |
+| stack_rest_b: FixtureRestBSkinPivot (an object offset, at rest) | 1e-6 | 4.9e-7 | `0x0010` equals the skinned node's object matrix at frame 0 within 3.7e-7 (its node matrix: 5 apart); the rule with S and S' the skinned node's object matrices (S' at frame 0), B and N the bone's node matrices: 2e-6; with S' its node matrix: 10.6 |
+| FixtureRestBSkinPivotPosed (the bone turned and moved) | 3.8e-6 | 9.4 | the same rule: 9e-6; with S' the node matrix: 11 |
+| FixtureRestBSkinPivotMoved (node and bone turned and moved together) | 2e-5 | 2.3e-5 | `0x0010` keeps the bound object matrix (5.2 from the one at frame 0); the same rule: 2e-5; with S' the node matrix: 10.6 |
+| FixtureRestBSkinBonePivot (the bone with an offset, at rest) | 0 | 4e-6 | `0x0480` equals the bone's node matrix within 2.7e-8 (its object matrix: 0.7 apart); the same rule: 4.6e-6 |
+| FixtureRestBSkinBonePivotPosed (the same, the bone turned and moved) | 0 | 8.3 | the same rule: 1.6e-5 |
+| FixtureRestBMorphGlobal (global limits -20 / 60; channels at 150, -40, 50 switched off, 50 with its own limits -10 / 30) | 0 | 6 | the channels at 60, -20, 0, 50 % (each channel's vertices and axis apart) |
+| FixtureRestBMorphFree (global limits off; channels at 150, 50 and -40 with their own limits -10 / 30, 50 switched off) | 0 | 15 | the channels at 150, 30, -10, 0 % |
+| FixtureRestBMorphClamped (global limits 0 / 100; channels at -40, 50 switched off) | 0 | 0 | |
 
 So at rest each passes the mesh it receives unchanged, exactly; the UVW Map and the TurboSmooth above act on it as
 on the base. The UVW Maps were added after the pose: on the twins their gizmo fits the posed mesh, not the one
-below. What tells rest from posed in the file, without evaluating the modifier: a Morpher is at rest when
-every channel's controller reads 0 at frame 0 (or the channel is empty); a Skin is at rest when its bone's node
-matrix at frame 0 equals the matrix of `0x0480` and the skinned node's equals `0x2512`'s `0x0010` (the fixture
-shows one bone; the layout with several is not known). Physique could not be attached by script (3ds Max 2020 has
-no MAXScript route: the panel's pick only), so its rest is not shown.
+below. 3ds Max bounds a channel's value as it evaluates it (the controller keeps 150): by the global limits when
+they are on, whatever the channel's own; else by the channel's own when they are on; else not at all. A channel
+switched off moves nothing, whatever its value. What tells rest from posed in the file, without evaluating the
+modifier: a Morpher is at rest when every channel switched on that holds points reads 0 at frame 0 within those
+limits; a Skin is at rest when its bone's node matrix at frame 0 equals the matrix of `0x0480` and the skinned node's
+object matrix equals `0x2512`'s `0x0010`, or both moved together (the rule above is the identity; the fixtures show
+one bone; the layout with several is not known). Physique could not be attached by script (3ds Max 2020 has no
+MAXScript route: the panel's pick only), so its rest is not shown.
 
 ### Noise
 
@@ -805,7 +923,11 @@ the samples fix only together with the table) is not reproduced: no shuffle of t
 (Fisher-Yates down or up, `% 512` or `% (i + 1)`, starting up to 1,500 draws after the table or before it, under any
 rotation and value offset; the two `% 512` shuffles up to 20,000 draws after it). With the permutation sampled out of
 3ds Max, `noise3` matches 3ds Max within 1.3e-7 (the rule's 7.8e-6 above); MaxDrop does not
-commit such a table, so it does not evaluate Noise.
+commit such a table. It approximates the Noise instead (`maxdrop/convert/stackeval/noise.py`): the rule above on
+Perlin's reference `noise3` with tables of its own (512 unit gradients drawn inside the unit ball and a Fisher-Yates
+permutation, both from SplitMix64 started from a constant of MaxDrop's, their hash pinned by a test; the seed picks
+w from that permutation), compared with the sidecar by statistics of `d` over the seeds 0 to 511 (mean, RMS, largest
+magnitude, roughness along the triangles' edges), never vertex by vertex (`tests/unit/test_stackeval_noise.py`).
 
 ## Layers
 
@@ -1433,7 +1555,7 @@ What 3ds Max 2020 makes of it (`snapshotAsMesh`, probed on scratch scenes and ch
 
 Scene A: 20 shapes with an Extrude (the census), all evaluated: vertex and triangle counts equal 3ds Max's on all
 20, the world box within 1e-3 plus the oracle's 6 significant digits on 16; the other 4 have an Edit Mesh or an FFD
-above the Extrude, which are not evaluated.
+above the Extrude, which 0.0.5 (this census) did not evaluate.
 
 ## UVW Map
 
@@ -1510,11 +1632,12 @@ within 1e-4 for planar and box, 1e-3 for the round types):
   test_uvwmap pins the cut-off under an unturned gizmo: a corner 1e-7 radii off has the angle.
 
 Evaluated: the UVW Maps that render right above the base object or above an applied Extrude (FixtureUVWExtrude;
-FixtureUVWTwo, two in a row). One above another modifier (FixtureUVWAboveBend), a switched-off one (FixtureUVWOff)
+FixtureUVWTwo, two in a row), and above the modifiers evaluated below them ([Modifiers](#modifiers)). One above
+another modifier (FixtureUVWAboveBend), a switched-off one (FixtureUVWOff)
 and shrink-wrap (FixtureUVWShrink) leave the stored channel.
 
 Scene A: 29 UVW Map modifiers (the census), 27 box and 2 planar, on 66 nodes; 23 evaluated, on 51 nodes; the other
-6 sit above an Edit Mesh or an FFD, which are not evaluated.
+6 sit above an Edit Mesh or an FFD, which 0.0.5 (this census) did not evaluate.
 
 ## Modifiers converted to Blender modifiers
 
@@ -4112,59 +4235,68 @@ Not shown by any fixture yet, so not stated above:
   Section, NURBS curves...), which stay placeholders.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
   classes than Edit Spline, Edit Mesh, Edit Poly and Skin; how the gizmo controller combines with the context matrix
-  (shown for FFD 2x2x2, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2), and XForm, [XForm](#xform)); of XForm: one
-  above a sub-object selection passed up the stack or a soft selection, an animated gizmo or center, a context with
-  a scale, its `0x2150`, a context without `0x2510` made otherwise than by Reset XForm; a modifier without `0x39BF` (4 of 74 modifier objects in scene
-  A, 3 of 46 in scene B, stack_rest's Physique: read with every switch on and the class name; where such a
-  modifier keeps its switches).
-- Of the rest-pose modifiers ([Attribute Holder, Skin, Morpher and Physique at
-  rest](#attribute-holder-skin-morpher-and-physique-at-rest)): a Physique attached to bones (no script route in 3ds
-  Max 2020), its `0x2703` and its context's `0x2512`; a Skin with several bones (which reference slots and chunks repeat per bone), its
-  weights (`0x0490`), its blocks and other chunks, a skinned node moved after the binding, a bone that is not a Bone
-  object; a Morpher with several channels or targets (progressive morph), limits, an animated channel, `0x0150`,
-  the rest of `0x0130`, `0x0180` to `0x0195` and its slot 0 block; the Attribute Holder's `0x0010`; the custom
-  attribute's own data.
-- Of Noise ([Noise](#noise)): the permutation of 512 its `noise3` reads (the gradient table and the rule are
-  reproduced; the permutation only by copying it out of 3ds Max, which MaxDrop does not do); Animate Noise on
-  (phase and frequency); a fractional iteration count; the gizmo turned or scaled, gizmo and center moved
-  together; a context other than the identity (a Noise shared by several nodes, as stack_basic's); a Noise above a
-  sub-object selection; a Noise on a shape.
+  on the classes no fixture shows it for (shown for UVW Map, Symmetry, the FFDs and XForm); a context without
+  `0x2510` made otherwise than by Reset XForm; a modifier without `0x39BF` (4 of 74 modifier objects in scene A, 3
+  of 46 in scene B, stack_rest's Physique: read with every switch on and the class name; where such a modifier keeps
+  its switches).
 - Of Smooth and FFD 2x2x2 ([Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2)): how prevent indirect smoothing assigns
   the groups (stack_deform shows only a case where every edge over the threshold is hard; a probe with the four
   quads around a raised vertex folded found 2 of the 4 edges over the threshold hard; stack_bases' folded grid 12 of
   13); the normal of a non-planar polygon of an Editable Poly for the threshold (stack_bases shows triangle meshes
-  and planar primitives); an angle equal to the threshold; FFD
-  point controllers (animated points) and how they combine with `0x0200`; `0x0400`, `0x0300` and the byte of
-  `0x2700`. Of the FFD family ([The FFD family](#the-ffd-family)): FFD(box)'s phantom points beyond two or three
-  ends (the cells at a corner or edge of the lattice), its falloff with all vertices, FFD(cyl)'s evaluation,
-  all vertices on FFD 3x3x3, 4x4x4, FFD(box) and FFD(cyl) (shown on FFD 2x2x2 only), `0x0500` and the `0x0400` of
-  FFD(box) and FFD(cyl), an axis of no extent on the other classes, a box not stored under a context that is not
-  the identity.
-- Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly)):
-  a context matrix with a scale (stack_contexts: rotation and translation); Edit Spline's `0x1020` values, the last
-  `u32` of its records, a record whose output is not its own vertex, several input splines and how a partly mapped
-  edit (some records `-1`) evaluates; Edit Mesh's `0x2740` (beside the panel's state), the records of Turn,
-  Divide and a face made in Create mode (command modes), the map records of a channel other than 1 (vertex colors,
-  several texture channels: where their `0x0320` to `0x033B` go), vertex data other than the weight (bit 0 of
-  `0x0340`), a record whose index names a made vertex or face (every edit of a made element in stack_emesh changed
-  the record that made it), a made vertex deleted while its face stays (`0x0170` counts the incoming vertices only);
-  Edit
-  Poly's operations that change the topology (the ids of the table but 53, 70, 69, 30 and 11: replayed by no proof;
-  41 is shown), the ids read from the interface alone and the operations not read (Attach, Target Weld Edge, Turn
-  Edge, Hinge From Edge, Extrude Along Spline: command and pick modes), a delete of edges or vertices (54, 10), its
-  parameters 14, 71, 36, 120, `0x0440`, `0x0450` and `0x0240`, the 52 bits of FixtureEPFlip's `0x0210`, map
-  channels other than 1, several transforms before one commit (one record or several), an empty selection for an
-  operation other than 41 and 70, a transform after a topology operation other than 11, a hidden polygon deleted
-  or flipped, an Edit Poly under a context matrix other than stack_contexts' turned and moved ones. On other bases
-  ([On other bases](#on-other-bases)): 3ds Max's vertex and triangle order of a Box other than 2 x 2 x 2 segments
-  and of the other primitives, the triangles of an extrusion's caps (shown for one Rectangle), an Edit Mesh on an
-  Editable Poly with dead elements, a base with a dead face but no dead vertex.
+  and planar primitives); an angle equal to the threshold; FFD point controllers (animated points) and how they
+  combine with `0x0200`; `0x0400`, `0x0300` and the byte of `0x2700`.
+- Of the FFD family ([The FFD family](#the-ffd-family)): all vertices on FFD 3x3x3 and 4x4x4 (shown on FFD 2x2x2
+  only), `0x0500` and the `0x0400` of FFD(box) and FFD(cyl), an axis of no extent and a box not stored on the
+  classes but FFD 2x2x2, a box not stored under a context that is not the identity, coincident points on an end
+  segment of FFD(box) or FFD(cyl) (the mirror has no plane), FFD(box) and FFD(cyl) above a sub-object selection.
+- Of XForm ([XForm](#xform)): one above a sub-object selection passed up the stack or a soft selection, an animated
+  gizmo or center, a context with a scale, its `0x2150`.
+- Of Edit Spline, Edit Mesh and Edit Poly ([Edit Spline, Edit Mesh and Edit
+  Poly](#edit-spline-edit-mesh-and-edit-poly)): a context matrix with a scale (stack_contexts: rotation and
+  translation); Edit Spline's `0x1020` values, the last `u32` of its records, a record whose output is not its own
+  vertex, several input splines and how a partly mapped edit (some records `-1`) evaluates; Edit Mesh's `0x2740`
+  (beside the panel's state), the records of Turn, Divide and a face made in Create mode (command modes), the map
+  records of a channel other than 1 (vertex colors, several texture channels: where their `0x0320` to `0x033B` go),
+  vertex data other than the weight (bit 0 of `0x0340`), a record whose index names a made vertex or face (every
+  edit of a made element in stack_emesh changed the record that made it), a made vertex deleted while its face stays
+  (`0x0170` counts the incoming vertices only); Edit Poly's operations that change the topology (the ids of the
+  table but 53, 70, 69, 30 and 11: replayed by no proof; 41 is shown), the ids read from the interface alone and the
+  operations not read (Attach, Target Weld Edge, Turn Edge, Hinge From Edge, Extrude Along Spline: command and pick
+  modes), a delete of edges or vertices (54, 10), its parameters 14, 71, 36, 120, `0x0440`, `0x0450` and `0x0240`,
+  the 52 bits of FixtureEPFlip's `0x0210`, map channels other than 1, several transforms before one commit (one
+  record or several), an empty selection for an operation other than 41 and 70, a transform after a topology
+  operation other than 11, a hidden polygon deleted or flipped, an Edit Poly under a context matrix other than
+  stack_contexts' turned and moved ones. On other bases ([On other bases](#on-other-bases)): 3ds Max's vertex and
+  triangle order of a Box other than 2 x 2 x 2 segments and of the other primitives, the triangles of an extrusion's
+  caps (shown for one Rectangle) and the side faces of another extrusion than one closed spline in one segment, an
+  Edit Mesh on an Editable Poly with dead elements, a base with a dead face but no dead vertex, a quad cut along
+  `(2, 0)` or `(3, 1)` and a polygon of more than 4 corners below an Edit Mesh.
 - Of a sub-object selection ([A sub-object selection below](#a-sub-object-selection-below)): the pairs stack_select
   does not show (an FFD over a face selection, a Smooth or a UVW Map over a vertex selection, the edge, border and
-  element levels, the other modifier classes); soft selection (its weights and where they are kept); an Edit Mesh
-  or Edit Poly at object level above a base left in a sub-object level (does it pass the base's selection on); a
-  modifier added at object level whose object is put in a sub-object level afterwards (its context stays the
-  object's box); another modifier between the object that keeps the selection and the one under test; the flags `0x4` on every face of stack_select's two Editable Poly Smooth bases (not decoded).
+  element levels, the other modifier classes); of a soft selection ([A soft selection](#a-soft-selection)): its
+  weights (falloff, pinch, bubble, distance along edges, affect backfacing; the Editable Poly's `0x0200` and
+  `0x0210`), how a modifier weighs them and how its context is fitted, the switch at object level (not used:
+  everything is passed up), a Smooth or a UVW Map over a face selection with it on (refused as any other), where
+  Editable Mesh, Edit Mesh and Edit Poly keep falloff, pinch and bubble, a file saved by a 3ds Max before 2017 (does
+  it store the switch: one that does not is refused); an Edit Mesh or Edit Poly at object level above a base left in
+  a sub-object level (does it pass the base's selection on); a modifier added at object level whose object is put in
+  a sub-object level afterwards (its context stays the object's box); another modifier between the object that keeps
+  the selection and the one under test; the flags `0x4` on every face of stack_select's two Editable Poly Smooth
+  bases (not decoded).
+- Of the rest-pose modifiers ([Attribute Holder, Skin, Morpher and Physique at
+  rest](#attribute-holder-skin-morpher-and-physique-at-rest)): a Physique attached to bones (no script route in 3ds
+  Max 2020), its `0x2703` and its context's `0x2512`; a Skin with several bones (which reference slots and chunks
+  repeat per bone), its weights (`0x0490`), its blocks and other chunks, a bone that is not a Bone object, a skinned
+  node moved without its bone, a pivot moved after the binding (the rule then uses the object matrix at frame 0, not
+  measured), an object offset that scales, shears or mirrors (MaxDrop gives the plain line); a Morpher with several
+  targets on one channel (progressive morph), an animated channel or limit, limits whose Minimum is above their
+  Maximum, `0x0150`, `0x0130`'s second and fourth values, `0x0180` to `0x0195` and its slot 0 block's parameters 3
+  to 5; the Attribute Holder's `0x0010`; the custom attribute's own data.
+- Of Noise ([Noise](#noise)): the permutation of 512 its `noise3` reads (the gradient table and the rule are
+  reproduced; the permutation only by copying it out of 3ds Max, which MaxDrop does not do); Animate Noise on (phase
+  and frequency); a fractional iteration count; the gizmo turned or scaled, gizmo and center moved together; a
+  context other than the identity (a Noise shared by several nodes, as stack_basic's); a Noise above a sub-object
+  selection; a Noise on a shape.
 - The meaning of bit `0x800` and the other flag bits in `0x0960`.
 - Of a node's `0x0A28`: the display mask (its first `u32`) and the bits of the render mask other than `0x8000`,
   `0x400` and `0x200`.

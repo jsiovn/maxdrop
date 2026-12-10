@@ -206,7 +206,7 @@ footer p { margin: 0; }
       <h2 id="status-title">Phiên bản {{version}}: ổn định, chưa đầy đủ</h2>
       <p>MaxDrop là một nhánh (fork) của trình nhập miễn phí <a href="https://github.com/nrgsille76/io_scene_max">io_scene_max</a>. MaxDrop đọc cảnh và vật liệu bằng bộ đọc riêng, kể cả từ gói cảnh mà nó được tải về; trình phân tích tệp của io_scene_max đã được bỏ.</p>
       <p>Nó nhập lưới có thể chỉnh sửa cùng UV, nhóm làm mịn, instance, phân cấp, layer và đơn vị cảnh, phần vỏ phòng (shape, Extrude, UVW Map), chín primitive tiêu chuẩn, vật liệu V-Ray, Corona, Standard và Physical cùng các texture map, và cả đèn lẫn camera: một cảnh nội thất V-Ray được thả vào sẽ mở qua chính camera của nó, chiếu sáng bằng chính đèn của nó. <a href="#support">Xem danh sách đầy đủ</a>.</p>
-      <p>Khi nhập có hiển thị tiến trình và có thể nhấn Esc để hủy. Phần lớn modifier chưa được áp dụng và một số đèn, map được đơn giản hóa. Bản cập nhật đến ngay trong Blender.</p>
+      <p>Khi nhập có hiển thị tiến trình và có thể nhấn Esc để hủy. Ngăn xếp modifier được tính đến modifier đầu tiên mà MaxDrop không áp dụng; một số modifier chưa được áp dụng và một số đèn, map được đơn giản hóa. Bản cập nhật đến ngay trong Blender.</p>
     </div>
   </div>
 
@@ -259,6 +259,7 @@ footer p { margin: 0; }
             <li><strong>Primitive</strong> (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tube, Torus) thành đúng lưới mà 3ds Max dựng từ tham số của chúng, kể cả Slice và bán cầu.</li>
             <li><strong>Shape</strong> (Line, Editable Spline, Rectangle, Circle…) thành curve, và <strong>Extrude</strong> trên shape thành lưới của nó: tường, sàn và trần vẽ dạng đường viền được nhập vào ở dạng khép kín.</li>
             <li><strong>UVW Map</strong> (planar, box, cylindrical, spherical) áp vào kênh map của nó; <strong>TurboSmooth, MeshSmooth, Shell và Symmetry</strong> được giữ lại thành modifier của Blender.</li>
+            <li><strong>Smooth, Edit Spline, Edit Mesh, Edit Poly, FFD và XForm</strong> được áp dụng như cách 3ds Max tính ngăn xếp modifier, đến modifier đầu tiên mà MaxDrop không áp dụng; <strong>Noise</strong> được tính gần đúng (đúng kích thước và tính chất của 3ds Max, nhưng không cùng các đốm); Skin và Morpher được cho đi qua ở tư thế nghỉ.</li>
             <li><strong>Vị trí, góc xoay, tỉ lệ và toàn bộ phân cấp</strong> của các đối tượng; group và helper Dummy thành empty.</li>
             <li><strong>Đơn vị cảnh</strong>: cảnh lưu bằng milimét, centimét, inch hay feet được nhập đúng kích thước thật.</li>
             <li><strong>Layer</strong> thành collection, kèm các cờ ẩn, đóng băng (frozen) và không render.</li>
@@ -270,7 +271,7 @@ footer p { margin: 0; }
         <div class="card">
           <h3>Chưa nhập được</h3>
           <ul class="marks no">
-            <li><strong>Các modifier khác</strong> (Edit Poly, Edit Mesh, FFD, Noise…): đối tượng được nhập ở trạng thái trước các modifier đó.</li>
+            <li><strong>Các modifier khác</strong> (Bend, Taper, Twist, extrude và bevel của Edit Poly, Physique…): đối tượng được nhập ở trạng thái trước các modifier đó.</li>
             <li><strong>Một số đèn</strong>: đèn Corona, sky và Skylight (EEVEE vẽ đèn IES mà không có phân bố của nó).</li>
             <li><strong>Proxy và displacement</strong>: lưới <code>.vrmesh</code> của proxy V-Ray (proxy Corona nếu đọc được tệp của nó), map và modifier displacement.</li>
             <li><strong>Teapot</strong>: được nhập thành empty cho đến một phiên bản sau.</li>
@@ -388,7 +389,7 @@ footer p { margin: 0; }
       </details>
       <details>
         <summary>Thiếu đối tượng, hoặc căn phòng không có tường</summary>
-        <p>Modifier mà MaxDrop không áp dụng (Edit Poly, Edit Mesh, FFD…) để lại đối tượng như ở bên dưới modifier đó; tường vẽ dạng đường viền có Extrude được nhập ở dạng khép kín. Xem <a href="#support">những gì phiên bản này nhập được</a>. Đối tượng MaxDrop không chuyển đổi được sẽ thành empty, giữ nguyên vị trí trong phân cấp.</p>
+        <p>Modifier mà MaxDrop không áp dụng (Bend, Twist, extrude của Edit Poly, Physique…) để lại đối tượng như ở bên dưới modifier đó; tường vẽ dạng đường viền có Extrude được nhập ở dạng khép kín. Xem <a href="#support">những gì phiên bản này nhập được</a>. Đối tượng MaxDrop không chuyển đổi được sẽ thành empty, giữ nguyên vị trí trong phân cấp.</p>
       </details>
       <details>
         <summary>Vật liệu không có texture</summary>

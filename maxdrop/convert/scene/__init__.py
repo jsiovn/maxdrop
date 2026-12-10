@@ -109,23 +109,27 @@ Look At: the matrices of a node aimed by a Look At controller or a LookAt Constr
 at frame 0 (reader.controllers), baked. A node with a Look At controller aimed at a node also gets node.look_at, a
 LookAtDescription: the Track To constraint that keeps it aimed in Blender (built only on request, build.objects),
 or why none can (a roll, the Y axis: Track To has no roll and no downward up axis).
-Modifiers are evaluated as a run from the bottom of the stack (stack.py): an Extrude on a shape, then the UVW Maps
-and the modifiers of a class convert.stackeval has an evaluator for (Smooth), in stack order; the first modifier
-that is neither ends the run, and what is above it is converted to Blender modifiers (below) or listed in
-node.modifiers, not applied. Per node: the run first (cached per run key and let go with the base's last node),
-then the Blender modifiers on what is above where it stopped, then the mesh description. The base mesh rides in a
-convert.stackeval Carrier (its kind and order from the base object's class); an evaluator gets it and returns a new
-one, or refuses: one issue "modifiers: <Class> not applied: <reason>" per run key, the mesh as it was below that
-modifier, the modifier and those above it then follow the rules of what is above the run. Each evaluated modifier
-adds its key part (stackeval.key_part: its index, its context's matrix and box, (derived object, slot) for per-node
-data, or the part its entry gives) to the mesh key, so instances share a mesh; the run key is the mesh key up to
-the last evaluated modifier. The positions are checked against single precision on the base, and again on the
-run's result when an evaluator moved them. Smooth: convert/stackeval/smooth.py.
+Modifiers are evaluated as a run from the bottom of the stack (stack.py): on a shape the Edit Splines at its bottom
+(stackeval.SHAPES) and an Extrude right above them, then the UVW Maps and the modifiers of a class convert.stackeval
+has an entry for (stackeval.REGISTRY: Smooth, Edit Mesh, Edit Poly, the FFDs, XForm, Noise, Attribute Holder; Skin
+and Morpher passed), in stack order; the first modifier that is neither ends the run, and what is above it is
+converted to Blender modifiers (below) or listed in node.modifiers, not applied. Per node: the run first (cached per
+run key and let go with the base's last node), then the Blender modifiers on what is above where it stopped, then
+the mesh description. The base mesh rides in a convert.stackeval Carrier (its kind and order from the base object's
+class); an evaluator gets it and returns a new one, or refuses: one issue "modifiers: <Class> not applied: <reason>"
+per run key, the mesh as it was below that modifier, the modifier and those above it then follow the rules of what
+is above the run. A class passed (its entry's passes: Skin, Morpher) leaves the mesh as it is and the run goes on;
+it stays in node.modifiers, not applied, with one issue "modifiers: <Class> is not applied: <reason>" on every node.
+Each evaluated or passed modifier adds its key part (stackeval.key_part: its index, its context's matrix and box,
+(derived object, slot) for per-node data, or the part its entry gives) to the mesh key, so instances share a mesh;
+the run key is the mesh key up to the last evaluated modifier. The positions are checked against single precision on
+the base, and again on the run's result when an evaluator moved them. The rules of each class: convert/stackeval/.
 
-Extrude: a shape whose lowest modifier that renders is an Extrude becomes a MESH (convert.extrude), keyed (base
-object index, offset, Extrude modifier index), its offset baked like any mesh's; node.applied names the Extrude and
-what the run above it applied, node.modifiers the rest of the stack. A shape with another modifier below its
-Extrude, or whose Extrude cannot be evaluated, stays a curve (an issue).
+Extrude: a shape whose lowest modifier that renders is an Extrude, or one right above the Edit Splines applied at
+its bottom (from the edited shape), becomes a MESH (convert.extrude), keyed (base object index, offset, the Edit
+Splines' key parts, Extrude modifier index), its offset baked like any mesh's; node.applied names the Edit
+Splines, the Extrude and what the run above it applied, node.modifiers the rest of the stack. A shape with another
+modifier below its Extrude, or whose Extrude cannot be evaluated, stays a curve (an issue).
 
 UVW Map: the UVW Maps of the run (above the base mesh, an applied Extrude and the modifiers evaluated below them)
 are evaluated into their map channel (convert.uvwmap) in stack order; each applied one adds (modifier index, its

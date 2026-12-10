@@ -9,6 +9,7 @@
     params.supported                    # planar, cylindrical, spherical or box: the types evaluated here
     tm, issues = gizmo(scene, modifier)             # the gizmo's matrix at frame 0 (row vectors)
     data = apply(mesh_data, params, tm, context_tm)    # a reader MeshData with the channel replaced
+    data = apply(mesh_data, params, tm, context_tm, faces)   # only the faces selected (a bool mask per face)
 
 The parameters are an old ParamBlock in reference slot 1 (0 map type, 1-3 U/V/W tile, 4-6 U/V/W flip, 7 cap, 8 0 map
 channel / 1 vertex color, 9 length, 10 width, 11 height, 12 alignment 0 X / 1 Y / 2 Z, 13 map channel); the gizmo
@@ -26,6 +27,11 @@ largest along c is mapped u = 0.5 - Y / 2, v = 0.5 + X / 2, w = c / height / 2. 
 u as cylindrical, v = 0.5 + asin(Z / r) / pi, w = r = |(X, Y, Z)|. Then each component is flipped (1 - x) and
 tiled (times its tile).
 
+Above a face selection (stack_select, docs/FORMAT.md "A sub-object selection below") 3ds Max maps the selected faces
+alone, with the gizmo fitted to them (the stored context and gizmo): the corners of the other faces keep the stored
+channel, which must be there. The mapping of a face depends on that face alone, so every type maps a selection as it
+maps a whole mesh.
+
 Seams: a face with an edge across the seam (where u wraps from 1 to 0) gets -1 on its corners above 0.5, so it does
 not smear across the texture: the turn 3ds Max gives it, which keeps the image also when the U tile is not a whole
 number. A corner on the axis of a round map has no angle: on a cylindrical map it gets U 0.5 (on every face, also
@@ -35,13 +41,15 @@ gizmo's float residue is a pole, not an arbitrary angle. A corner at a spherical
 CENTER_TOLERANCE) is a pole with V 0.5.
 
 The file comes from anywhere: a parameter that is animated or no number, a zero or non-finite size, a map channel
-outside 0 .. 99 or a gizmo that cannot be evaluated or inverted raise UVWMapError (the stored channel stays).
+outside 0 .. 99, a gizmo that cannot be evaluated or inverted or a face selection over a channel not stored raise
+UVWMapError (the stored channel stays).
 No bpy; numpy is imported when a mesh is mapped.
 """
 import collections
 import math
 
 from ..reader import chunks, classids, controllers, geometry, pblock, realworld
+from .stackeval.base import SUB_OBJECT
 
 ChunkError = chunks.ChunkError
 
@@ -176,14 +184,18 @@ def _frame(v, round_, axis):
     return si * v[:, i], sj * v[:, j], sk * v[:, k]
 
 
-def apply(data, params, gizmo_tm, context_tm):
+def apply(data, params, gizmo_tm, context_tm, faces=None):
     """A copy of reader MeshData data whose channel params.channel holds the UVW Map's coordinates, one map vertex
     per face corner; positions, faces and the other channels are shared with data. gizmo_tm and context_tm are 4x4
-    row-vector matrices (reader convention). UVWMapError for an unsupported type or a gizmo that cannot be
-    inverted."""
+    row-vector matrices (reader convention). faces, a bool per face: only those are mapped, the corners of the others
+    keep the stored channel (their map vertices first, then one per mapped corner). UVWMapError for an unsupported
+    type, a gizmo that cannot be inverted, or faces given and the channel not stored."""
     import numpy
     if not params.supported:
         raise UVWMapError("%s mapping is not evaluated" % params.type_name)
+    stored = data.maps.get(params.channel)
+    if faces is not None and stored is None:
+        raise UVWMapError("%s: map channel %d is not stored (not measured)" % (SUB_OBJECT, params.channel))
     g = numpy.asarray(gizmo_tm, dtype=numpy.float64)
     ctx = numpy.asarray(context_tm, dtype=numpy.float64)
     axes = g[:3, :3]
@@ -251,10 +263,18 @@ def apply(data, params, gizmo_tm, context_tm):
         uvw[:, k] *= tile
     with numpy.errstate(over="ignore", invalid="ignore"):
         uvw = uvw.astype(numpy.float32)
-    if not numpy.isfinite(uvw).all():
+    indices = numpy.arange(len(lv), dtype=numpy.int32)
+    if faces is not None:
+        picked = numpy.asarray(faces, dtype=bool)[face]
+        uvw = uvw[picked]
+    if not numpy.isfinite(uvw).all():  # the stored channel's own are kept as they are (mesh_description reads them)
         raise UVWMapError("coordinates that are not finite")
+    if faces is not None:
+        indices = numpy.array(stored.indices, dtype=numpy.int32)
+        indices[picked] = len(stored.uvw) + numpy.arange(len(uvw), dtype=numpy.int32)
+        uvw = numpy.concatenate((numpy.asarray(stored.uvw, dtype=numpy.float32), uvw))
     maps = dict(data.maps)
-    maps[params.channel] = geometry.MapChannel(params.channel, uvw, numpy.arange(len(lv), dtype=numpy.int32))
+    maps[params.channel] = geometry.MapChannel(params.channel, uvw, indices)
     return geometry.MeshData(data.positions, data.loop_vertices, data.loop_starts, data.smoothing_groups,
                              data.material_ids, maps, data.stored_vertices, data.stored_faces)
 

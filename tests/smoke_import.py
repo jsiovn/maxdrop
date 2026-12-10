@@ -68,13 +68,22 @@ UVW_MAP = ("0x000f72b1", "0x00000000")
 # the classes MaxDrop evaluates on a shape, below its Extrude (convert/stackeval/ SHAPES): Edit Spline
 SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
 # the classes MaxDrop evaluates in the run above the base (convert/stackeval/): Smooth, Edit Mesh, Edit Poly,
-# FFD 2x2x2
+# FFD 2x2x2, FFD 3x3x3, FFD 4x4x4, XForm
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
-             ("0x21325596", "0x2cd10bd0")}
-# evaluated classes refused above an extrusion (not measured): Smooth; an edited Edit Mesh (not 3ds Max's own
-# triangles; one that changes nothing passes: no fixture has it, nor an edited one on an Editable Poly); an Edit Poly
-# with an operation (not 3ds Max's own polygons; one without passes: no fixture has it)
-REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7")}
+             ("0x21325596", "0x2cd10bd0"), ("0x21325596", "0x2cd10bd9"), ("0x21325596", "0x2cd10bd8"),
+             ("0x25215824", "0x00000000")}
+# Attribute Holder: it changes nothing, applied (convert/stackeval/rest.py)
+EVALUATED.add(("0x6335c722", "0x86dab700"))
+NOISE = ("0xf997b124", "0x00000000")
+EVALUATED.add(NOISE)  # Noise: applied, approximated (convert/stackeval/noise.py)
+# FFD(box), FFD(cyl): applied (convert/stackeval/ffd_spline.py)
+EVALUATED.update({("0x8ab36cc5", "0x82d7fe74"), ("0x98f37a63", "0x3ffe9bca")})
+# Skin, Morpher: passed (the run goes on above them), not applied (convert/stackeval/rest.py)
+PASSED = {("0x0095c723", "0x00015666"), ("0x17bb6854", "0xa5cba2a3")}
+# evaluated classes refused above an extrusion (not measured): Smooth; an Edit Poly with an operation (not measured;
+# one without passes: no fixture has it). An Edit Mesh there is applied on the side faces of one closed spline's
+# extrusion (stack_bases), its moves refused: REFUSED names them
+REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x79aa6e1d", "0x71a075b7")}
 # TurboSmooth, MeshSmooth, Shell, Symmetry: kept as Blender modifiers (convert/modifiers.py)
 CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3b9b1a16", "0x6d84e8d0"),
                ("0x2d7e702b", "0x0be41a6e")}
@@ -82,35 +91,24 @@ CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3
 FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
 # fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
-NOT_EVALUATED = {"FixtureUVWShrink"}
-EDIT_SPLINE = ("0x00000060", "0x00000000")
+NOT_EVALUATED = {"FixtureUVWShrink",
+                 "FixtureFFDNoBox"}  # stack_ffd_b: its UVW Map has no gizmo (the stored channel stays)
+SMOOTH = ("0x000f8613", "0x00000000")
 EDIT_MESH = ("0x00000050", "0x00000000")
 EDIT_POLY = ("0x79aa6e1d", "0x71a075b7")
-FFD_2 = ("0x21325596", "0x2cd10bd0")
 # node name -> the ClassID of the evaluated modifier its run is refused at (nothing above it applied or converted)
-REFUSED = {"FixtureEMeshCreate": EDIT_MESH,  # stack_edits: a clone and a made face
-           "FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
-# stack_contexts: every edit modifier, its context matrix not the identity (maxdrop-8gz.6.1)
-REFUSED.update({"FixtureCtx%s%s" % (k, s): cid
-                for k, cid in (("ESpl", EDIT_SPLINE), ("EMesh", EDIT_MESH), ("EPoly", EDIT_POLY))
-                for s in ("A", "B", "UVWA", "UVWB")})
-# stack_bases: an Edit Mesh on an Editable Poly or a Box (not 3ds Max's own triangles; its extrusions are refused
-# above an Extrude), an Edit Poly on an Editable Mesh, a Box or an Editable Poly with a dead vertex (maxdrop-8gz.6.2)
-REFUSED.update({"FixtureBaseEMesh%s%s" % (b, k): EDIT_MESH
-                for b in ("Poly", "Box") for k in ("Verts", "Delete", "MatID")})
-REFUSED.update({"FixtureBaseEPoly%s" % b: EDIT_POLY for b in ("Mesh", "Box", "Dead")})
-# stack_emesh: every Edit Mesh, at a record MaxDrop does not evaluate (maxdrop-8gz.6.4)
-REFUSED.update({"FixtureEM%s" % k: EDIT_MESH for k in ("VertDelete", "VertDeleteMove", "Weld", "Collapse", "Flip",
-                                                        "Edges", "FaceHide", "VertHide", "Weight", "Detach", "Extrude",
-                                                        "Chamfer", "Break", "Tess", "CloneUV", "MixedA", "MixedB",
-                                                        "Stacked", "MadeEdits")})
-# stack_epoly: an Edit Poly with an operation MaxDrop does not evaluate, or two transforms (maxdrop-8gz.6.5)
-REFUSED.update({"FixtureEP%s" % k: EDIT_POLY for k in ("TwoMoves", "EmptyExtrude", "EmptyMat", "MatID", "Smooth",
-                                                        "ClearSmooth", "Flip", "Delete", "DeleteMove", "DeleteKeep",
-                                                        "MatMove")})
-# stack_ffd_b: FFD 2x2x2 deforming all vertices (FixtureFFDNoBox's is a copy of FixtureFFD2All's), and over a plane
-# (maxdrop-8gz.6.6)
-REFUSED.update({"FixtureFFD2All": FFD_2, "FixtureFFDNoBox": FFD_2, "FixtureFFDFlat": FFD_2})
+REFUSED = {"FixtureEPolyExtrude": EDIT_POLY}  # stack_edits: an extrude
+# stack_bases: an Edit Mesh or an Edit Poly on a Box (3ds Max's order of its vertices and faces is not known), the
+# Edit Mesh moving an extrusion's vertices (its caps' triangles), a Smooth with prevent indirect smoothing on a
+# triangle mesh
+REFUSED.update({"FixtureBaseEMeshBox%s" % k: EDIT_MESH for k in ("Verts", "Delete", "MatID")})
+REFUSED.update({"FixtureBaseEPolyBox": EDIT_POLY, "FixtureBaseEMeshExtrudeVerts": EDIT_MESH,
+                "FixtureBaseSmoothMeshIndirect": SMOOTH})
+# stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
+REFUSED.update({"FixtureSharedA": NOISE, "FixtureSharedB": NOISE})
+# stack_soft: an FFD 2x2x2 above a soft selection (its weights are not measured)
+FFD_2X2X2 = ("0x21325596", "0x2cd10bd0")
+REFUSED.update({"FixtureSoft%sVertFFDSoft" % k: FFD_2X2X2 for k in ("Poly", "Mesh", "EMesh", "EPoly")})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -121,27 +119,30 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "exposure.max": 2,  # exposure: FixtureExpTint's vignetting and white balance
                   # stack_deform: two Smooths' prevent indirect approximated
                   "stack_deform.max": 2,
-                  # stack_edits: FixtureEMeshCreate's Edit Mesh and FixtureEPolyExtrude's Edit Poly refused
-                  "stack_edits.max": 2,
-                  # stack_contexts: its Edit Splines, Edit Meshes and Edit Polys refused (their context matrices),
-                  # the UVW Maps above them (maxdrop-8gz.6.1)
-                  "stack_contexts.max": 18,
-                  # stack_bases: FixtureBaseSmoothMeshIndirect's prevent indirect approximated, nine Edit Meshes and
-                  # three Edit Polys refused on bases other than their own (maxdrop-8gz.6.2)
-                  "stack_bases.max": 13,
-                  "stack_select.max": 0,  # stack_select: its modifiers applied (selections not read: maxdrop-8gz.6.3)
-                  "stack_emesh.max": 19,  # stack_emesh: every Edit Mesh refused (maxdrop-8gz.6.4)
-                  "stack_ffd.max": 10,  # stack_ffd: what sits above its FFDs (maxdrop-8gz.6.6)
-                  # stack_ffd_b: three FFD 2x2x2 refused, the UVW Maps above its FFDs (maxdrop-8gz.6.6)
-                  "stack_ffd_b.max": 8,
-                  "stack_xform.max": 2,  # stack_xform: what sits above its XForms (maxdrop-8gz.6.7)
-                  "stack_epoly.max": 11,  # stack_epoly: eleven Edit Polys refused (maxdrop-8gz.6.5)
-                  "stack_rest.max": 8,  # stack_rest: what sits above its rest-pose modifiers (maxdrop-8gz.6.8)
-                  "stack_noise.max": 1}  # stack_noise: the UVW Map above FixtureNoiseUVW's Noise (maxdrop-8gz.6.9)
+                  # stack_edits: FixtureEPolyExtrude's Edit Poly refused
+                  "stack_edits.max": 1,
+                  # stack_contexts: the UVW Maps above its Edit Spline pair (the shape stays a curve)
+                  "stack_contexts.max": 2,
+                  # stack_bases: FixtureBaseSmoothMeshIndirect's Smooth (prevent indirect smoothing on a triangle
+                  # mesh), the Edit Meshes on a Box, the one moving an extrusion's vertices and the Edit Poly on a
+                  # Box refused
+                  "stack_bases.max": 6,
+                  "stack_select.max": 0,  # stack_select: its modifiers applied, on the selection a Sub node passes up
+                  "stack_emesh.max": 0,  # stack_emesh: every Edit Mesh applied
+                  "stack_ffd.max": 0,  # stack_ffd: every FFD applied, and the UVW Maps above them
+                  "stack_ffd_b.max": 1,  # stack_ffd_b: FixtureFFDNoBox's UVW Map (no gizmo)
+                  "stack_xform.max": 0,  # stack_xform: every XForm applied, and what sits above them
+                  "stack_epoly.max": 0,  # stack_epoly: every Edit Poly applied
+                  # stack_rest: its Skins and Morphers passed (a line each), the UVW Map above its Physique
+                  "stack_rest.max": 5,
+                  "stack_noise.max": 8,  # stack_noise: every Noise approximated (a line each)
+                  "stack_soft.max": 4,  # stack_soft: the FFDs above a soft selection refused (a line each)
+                  "stack_rest_b.max": 8,  # stack_rest_b: its Skins and Morphers passed (a line each)
+                  "stack_basic.max": 2}  # stack_basic: the shared Noise refused on each node (its context)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
-# placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's bones
-FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2}
+# placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
+FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
@@ -154,9 +155,9 @@ def oracle_modifiers(path):
     (curve or not; a modifier in REFUSED ends it) and an Extrude right above them (convert/extrude/), and so are the
     UVW Maps that render right above it, or right above a mesh (convert/uvwmap.py), and the run above them goes on
     through the EVALUATED classes (convert/stackeval/; a UVW Map in NOT_EVALUATED is left unapplied and the run goes
-    on, a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an Extrude ends it); the run of TurboSmooth,
-    MeshSmooth, Shell and Symmetry right above the run is converted to Blender modifiers (convert/modifiers.py): those
-    are not counted."""
+    on, and so does a class of PASSED, not applied; a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an
+    Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is converted to
+    Blender modifiers (convert/modifiers.py): those are not counted."""
     try:
         with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
             nodes = json.load(f)["nodes"]
@@ -180,6 +181,8 @@ def oracle_modifiers(path):
             if cid == UVW_MAP:
                 if n["name"] not in NOT_EVALUATED:
                     applied.append(mods[k])
+            elif cid in PASSED:
+                pass
             elif cid not in EVALUATED or REFUSED.get(n["name"]) == cid or (
                     n["shape"] is not None and cid in REFUSED_ON_EXTRUSION):
                 break

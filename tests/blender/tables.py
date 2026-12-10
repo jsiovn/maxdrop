@@ -77,17 +77,20 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "procedurals": {"FixtureNoiseTurbulenceBox": ["UVMap", "UVChannel_2"]},  # else UVMap
     "stack_deform": ["UVMap"],  # its Smooths and FFDs are applied
     "stack_edits": ["UVMap"],  # its Edit Meshes are applied (FixtureEMeshUVW's UVW Map above too), Edit Polys but one
-    "stack_contexts": ["UVMap"],  # its shared Edit Mesh and Edit Poly are refused: the base meshes are built
+    "stack_contexts": ["UVMap"],  # its shared Edit Meshes and Edit Polys are applied (the UVW Maps above too)
     # else UVMap; the extrusions: EXTRUDE_UV_LAYERS
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
-    "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are refused: the base meshes are built
-    "stack_ffd": ["UVMap"],  # boxes; its FFDs are not evaluated: the base meshes are built
-    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFDs are refused or not evaluated: the base meshes are built
-    "stack_xform": ["UVMap"],  # boxes; its XForms are not applied: the base meshes are built
-    "stack_epoly": ["UVMap"],  # boxes; its Edit Polys move, hide or are refused: the mapping stays
-    "stack_rest": ["UVMap"],  # boxes; its rest-pose modifiers are not applied: the base meshes are built
-    "stack_noise": ["UVMap"],  # boxes; its Noises are not applied: the base meshes are built
+    "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
+    "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
+    "stack_ffd_b": ["UVMap"],  # boxes and a plane; its FFD 2x2x2s, FFD(box) and FFD(cyl) applied
+    "stack_ffd_c": ["UVMap"],  # boxes; its FFD(box)s and FFD(cyl)s applied (the UVW Maps above too)
+    "stack_xform": ["UVMap"],  # boxes; its XForms are applied (the UVW Map above too)
+    "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
+    "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
+    "stack_noise": ["UVMap"],  # boxes; its Noises applied (approximated), FixtureNoiseUVW's UVW Map above too
+    "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
+    "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -137,43 +140,63 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # are: FixtureEMeshDelete's hole opens two box edges (open: not sharp); FixtureEPolyTurbo's TurboSmooth
                # (Smooth Result) is converted above its Edit Poly and smooths every edge
                "stack_edits": {"FixtureEMeshDelete": 22, "FixtureEPolyTurbo": 0, None: 24},
-               # the same boxes under a shared Edit Mesh and Edit Poly (refused)
-               "stack_contexts": 24,
-               # the folded grids under their Smooth (3ds Max's 9; every edge over the threshold where 3ds Max keeps
-               # one smooth, 12: prevent indirect approximated, open in docs/FORMAT.md), the box with a dead vertex
-               # (its Edit Poly refused); else boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24).
-               # 13 and the refused Edit Poly follow the code where 3ds Max differs: maxdrop-8gz.6.2 settles them
-               "stack_bases": {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 13,
-                               "FixtureBaseEPolyDead": 18, None: 24},
-               # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes too: MaxDrop's Smooth acts on every face where
-               # 3ds Max's acts on the selected ones (14 hard edges; maxdrop-8gz.6.3)
-               "stack_select": 24,
-               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Meshes are refused)
-               "stack_emesh": 24,
-               # boxes of 4 x 4 x 4 segments, a group per side (its FFDs are not evaluated)
-               "stack_ffd": 48,
+               # the same boxes under a shared Edit Mesh and Edit Poly (applied): FixtureCtxEMeshA's deleted face
+               # opens two box edges
+               "stack_contexts": {"FixtureCtxEMeshA": 22, None: 24},
+               # the folded grid under its Smooth (3ds Max's 9) and, its Smooth refused (prevent indirect smoothing
+               # on a triangle mesh is open), in one group; the box with a dead vertex (its four faces gone: 24 less
+               # the 6 edges at the hole) and the box with a deleted face (two box edges open), as in 3ds Max; else
+               # boxes of 2 x 2 x 2 segments, and the Smooth's cylinder (3ds Max's 24)
+               "stack_bases": {"FixtureBaseSmoothMesh": 9, "FixtureBaseSmoothMeshIndirect": 0,
+                               "FixtureBaseEPolyDead": 18, "FixtureBaseEMeshPolyDelete": 22, None: 24},
+               # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes' Smooth acts on the selected faces alone, as
+               # 3ds Max's (14 hard edges: between the selection's two sides and around it)
+               "stack_select": {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14, None: 24},
+               # boxes of 2 x 2 x 2 segments, a group per side; its Edit Meshes applied: 3ds Max's hard edges (its
+               # sidecar's) where an edit changes them
+               "stack_emesh": {"FixtureEMVertDelete": 20, "FixtureEMVertDeleteMove": 21, "FixtureEMWeld": 23,
+                               "FixtureEMCollapse": 23, "FixtureEMDetach": 22, "FixtureEMExtrude": 38,
+                               "FixtureEMChamfer": 27, "FixtureEMTess": 25, "FixtureEMMixedA": 18,
+                               "FixtureEMMixedB": 18, "FixtureEMStacked": 19, None: 24},
+               # boxes of 4 x 4 x 4 segments, a group per side (its FFDs move vertices alone); FixtureFFD3Turbo's
+               # TurboSmooth (Smooth Result) none
+               "stack_ffd": {"FixtureFFD3Turbo": 0, None: 48},
                # the same boxes; the plane: one group, no edge between two faces of different groups
                "stack_ffd_b": {"FixtureFFDFlat": 0, None: 48},
-               # boxes of 2 x 2 x 2 segments, a group per side (its XForms are not applied)
-               "stack_xform": 24,
-               # boxes of 2 x 2 x 2 segments, a group per side (its Edit Polys move, hide or are refused)
-               "stack_epoly": 24,
-               # boxes of 2 x 2 x 2 segments, a group per side (its rest-pose modifiers are not applied)
-               "stack_rest": 24,
-               # boxes of 4 x 4 x 4 segments, a group per side (its Noises are not applied)
-               "stack_noise": 48}
+               # the same boxes; FixtureFFDBoxCorners of 6 x 6 x 6 segments
+               "stack_ffd_c": {"FixtureFFDBoxCorners": 72, None: 48},
+               # boxes of 2 x 2 x 2 segments, a group per side (its XForms move vertices alone); FixtureXFormTurbo's
+               # TurboSmooth (Smooth Result) none
+               "stack_xform": {"FixtureXFormTurbo": 0, None: 24},
+               # boxes of 2 x 2 x 2 segments, a group per side, its Edit Polys applied (the sidecar's polygons and
+               # groups): FixtureEPClearSmooth's two flat polygons harden three edges more, the deletes open a corner
+               "stack_epoly": {"FixtureEPClearSmooth": 27, "FixtureEPDelete": 21, "FixtureEPDeleteMove": 21,
+                               "FixtureEPDeleteKeep": 21, None: 24},
+               # boxes of 2 x 2 x 2 segments, a group per side (its rest-pose modifiers change nothing at rest);
+               # FixtureRestSkin's TurboSmooth (Smooth Result) above the Skin passed none
+               "stack_rest": {"FixtureRestSkin": 0, None: 24},
+               # boxes of 4 x 4 x 4 segments, a group per side (its Noises move positions alone)
+               "stack_noise": 48,
+               # boxes of 2 x 2 x 2 segments, a group per side (its FFDs move vertices alone)
+               "stack_soft": 24,
+               # boxes of 2 x 2 x 2 segments, a group per side (its Skins and Morphers passed)
+               "stack_rest_b": 24}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
                "BoneGeometry": "Bone"}  # stack_rest: its bones
 FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group, every face flat
+# meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
+# chamfer face (group 0)
+PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
+PARTLY_FLAT.update({"FixtureEPClearSmooth": 2})  # stack_epoly: its two polygons whose group was cleared
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,
                  "FixtureShellPlane": 1.0,  # stack_shell's base plane (its Shell is a Solidify)
                  "FixtureEmitterSource": 1.0,  # vray_mesh_light's source
                  "FixtureBaseSmoothMesh": 1.0, "FixtureBaseSmoothMeshIndirect": 1.0,  # stack_bases' folded grids
-                 "FixtureFFDFlat": 1.0}  # stack_ffd_b's plane (its FFD not applied)
+                 "FixtureFFDFlat": 1.0}  # stack_ffd_b's plane (its FFD moves its vertices in the plane)
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided
@@ -304,6 +327,19 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
           "FixtureSphereSquash", "FixtureSphereSlice", "FixtureSphereSliceHemi", "FixtureGeoHemi",
           "FixtureGeoHemiTetra", "FixtureCylinderSlice", "FixtureCylinderSliceDown", "FixtureConeSlice",
           "FixtureTubeSlice", "FixtureTorusSlice", "FixtureEPScale"}
+# faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
+# Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
+FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
+# stack_emesh (its sidecar's mesh gives the same): FixtureEMFlip's flipped face, FixtureEMExtrude's two extruded sides
+# toward the box's axis (four triangles)
+FACING_IN.update({"FixtureEMFlip": 1, "FixtureEMExtrude": 4})
+FACING_IN.update({"FixtureEPFlip": 1})  # stack_epoly: its flipped polygon (the sidecar's mesh gives the same)
+# stack_ffd_b: FixtureFFDBoxFalloff's lattice turned and all vertices deformed bend four faces toward the box's
+# centre (3ds Max's mesh in its sidecar: seven of its triangles)
+FACING_IN.update({"FixtureFFDBoxFalloff": 4})
+# stack_ffd_c: all vertices deformed bend faces of FixtureFFDBoxAll (nine) and FixtureFFDCylAll (seven) toward the
+# box's centre (3ds Max's mesh in its sidecar: 20 and 10 of its triangles)
+FACING_IN.update({"FixtureFFDBoxAll": 9, "FixtureFFDCylAll": 7})
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],
@@ -323,8 +359,10 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        "FixtureShellUnderSymExtrude": 8,
                        "FixtureExtDownStart": 16, "FixtureExtDownEndReal": 12,
                        "FixtureESplExtrude": 12,  # stack_edits: a Rectangle under an Edit Spline
-                       # stack_bases: the Rectangle of one segment under an Edit Mesh not applied (maxdrop-8gz.6.2)
-                       "FixtureBaseEMeshExtrudeVerts": 12, "FixtureBaseEMeshExtrudeDelete": 12,
+                       # stack_bases: the Rectangle of one segment under an Edit Mesh: its moves refused (its caps'
+                       # triangles), a side face deleted (a corner column and a rim edge open, as in 3ds Max) or
+                       # given an ID
+                       "FixtureBaseEMeshExtrudeVerts": 12, "FixtureBaseEMeshExtrudeDelete": 10,
                        "FixtureBaseEMeshExtrudeMatID": 12}
 EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "FixtureExtIsland": 2,
                  "FixtureExtOpen": None, "FixtureExtMirror": 2, "FixtureExtAdaptive": 2, "FixtureExtShapeIDs": 0,
@@ -334,16 +372,26 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  "FixtureHoleExt": 0, "FixtureShellUnderSymExtrude": None,
                  "FixtureExtDownStart": None, "FixtureExtDownEndReal": None,  # one cap each
                  "FixtureESplExtrude": 2,
-                 "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": 2,
-                 "FixtureBaseEMeshExtrudeMatID": 2}  # stack_bases: the extrusion below the Edit Mesh (maxdrop-8gz.6.2)
-# stack_bases: extrusions under an Edit Mesh refused (not 3ds Max's own triangles), the oracle's values after it: the
-# checks it changes (the moved vertices the box, the deleted face the counts; a material ID neither). maxdrop-8gz.6.2
-EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}, "FixtureBaseEMeshExtrudeDelete": {"counts"}}
-# stack_contexts: Edit Splines refused, their context matrix not the identity (maxdrop-8gz.6.1): the base shape is built
-EDIT_SPLINE_REFUSED = {"FixtureCtxESplA", "FixtureCtxESplB", "FixtureCtxESplUVWA", "FixtureCtxESplUVWB"}
-# stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle counts them, the mesh not (its Edit
-# Poly refused: maxdrop-8gz.6.2)
+                 # stack_bases: the extrusion below the Edit Mesh, its side quads cut in two; a side face deleted
+                 "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": None,
+                 "FixtureBaseEMeshExtrudeMatID": 2}
+# stack_bases: the extrusion under an Edit Mesh whose moves are refused (3ds Max's triangles of the caps are not
+# known), the oracle's values after it: the checks it changes (the moved vertices the box)
+EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}}
+# Edit Splines refused: the base shape is built (none since stack_contexts' are applied under their turned contexts)
+EDIT_SPLINE_REFUSED = set()
+# stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle's base counts count them, the mesh
+# and 3ds Max's evaluated one not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
+# the nodes under an approximated Noise (convert/stackeval/noise.py), from tools/fixtures/stack_noise.ms: the Noise's
+# reach per axis in file units, its strength (|N| < 1), with fractal times the sum of the octave weights 2^(-i H).
+# MaxDrop's pattern is not 3ds Max's: such a node's counts and layout are compared exactly, each side of its world
+# box within this reach, never a vertex (tests/unit/stackeval_support.py holds the same table)
+_XYZ = (4.0, 3.0, 5.0)
+NOISE_REACH = {name: _XYZ for name in ("FixtureNoiseXYZ", "FixtureNoiseSeed", "FixtureNoiseScale", "FixtureNoiseGizmo",
+                                       "FixtureNoiseCenter", "FixtureNoiseUVW")}
+NOISE_REACH["FixtureNoiseZ"] = (0.0, 0.0, 5.0)
+NOISE_REACH["FixtureNoiseFractal"] = tuple(v * sum(2.0 ** (-i * (1.0 - 0.3)) for i in range(4)) for v in _XYZ)
 VALUE_TOLERANCE = 1e-4
 SPECULAR_LEVEL = 0.5  # the IR's specular is a reflection weight: 1 is Blender's Specular IOR Level 0.5
 TWIN_LABEL, WEIGHT_LABEL = "Without reflection", "Reflection weight"  # a weight between 0 and 1 (maxdrop-em3.119)

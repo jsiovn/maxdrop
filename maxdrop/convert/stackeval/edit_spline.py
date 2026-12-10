@@ -14,11 +14,13 @@ the stored shape replaces the input's splines. The result keeps the input's inte
 Refused (not applied, the reason the report gives): data that cannot be read (an offset that is not finite among
 it); some records -1 and others not; a record that names another vertex or spline; an edit of more than one input
 spline or record list; an input of other than one spline or whose Bezier vertex count is not the records'; a context
-matrix other than the identity (the space of the offsets is open: maxdrop-8gz.6.1); records -1 without a stored
-shape, or with one that holds no spline. No bpy.
+matrix with a scale, a shear or a mirror (the offsets are in object space also under a turned and moved context,
+stack_contexts; no fixture shows the others: docs/FORMAT.md "Under another context matrix"); records -1 under a
+context matrix other than the identity (stack_contexts holds mapped records only), without a stored shape, or with
+one that holds no spline. No bpy.
 """
 from ...reader import edits
-from .base import is_identity, Refused
+from .base import is_identity, is_rigid, NOT_RIGID, Refused
 
 _UNMAPPED = (-1, -1)
 _PER_KNOT = 3  # in vector, knot, out vector
@@ -37,14 +39,14 @@ def read(modifier):
 
 
 def _guards(es, modifier, shape):
-    """Refused unless the edit was made on the one spline of shape, under an identity context."""
+    """Refused unless the edit was made on the one spline of shape, under a context that only turns and moves."""
     if len(shape.splines) != 1:
         raise Refused("the shape below has %d splines, its edit was made on one" % len(shape.splines))
     n, have = len(es.maps[0]), _PER_KNOT * len(shape.splines[0].knots)
     if n != have:
         raise Refused("its edit was made on %d Bezier vertices, the spline below has %d" % (n, have))
-    if not is_identity(modifier.context.tm):
-        raise Refused("its context matrix is not the identity")
+    if not is_rigid(modifier.context.tm):
+        raise Refused(NOT_RIGID)
 
 
 def _add(p, offset):
@@ -70,6 +72,8 @@ def evaluate(_scene, modifier, shape):
                 raise Refused("record %d names spline %d vertex %d" % (k, r.spline, r.vertex))
     _guards(es, modifier, shape)
     if all(unmapped):
+        if not is_identity(modifier.context.tm):
+            raise Refused("its stored shape under a context matrix other than the identity is not evaluated")
         if es.stored is None:
             raise Refused("its records are -1 and it holds no stored shape (0x1040)")
         if not es.stored:

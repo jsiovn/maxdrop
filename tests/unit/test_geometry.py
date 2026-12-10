@@ -182,6 +182,26 @@ class EditablePolyTest(unittest.TestCase):
         self.assertEqual(m.maps[1].indices.tolist(), [0, 1, 2, 5, 4, 3, 2])
         self.assertEqual((m.stored_vertices, m.stored_faces), (5, 4))
 
+    def test_diagonals_and_vertex_remap(self):
+        # the live faces' diagonals as stored, face f's at 2 (loop_starts[f] - 3 f); a dead face's go with it
+        m = geometry.read_editable_poly(poly(
+            poly_verts(QUAD, dead=(4,)),
+            poly_faces(poly_face([0, 1, 2, 3]), poly_face([0, 1, 2]), poly_face([3, 2, 1, 0], flags=2),
+                       poly_face([3, 2, 1, 0], smoothing=1))))
+        self.assertEqual(m.diagonals.dtype, numpy.uint32)
+        self.assertEqual(m.diagonals.tolist(), [0, 2, 0, 2])
+        self.assertEqual(m.vertex_remap.tolist(), [0, 1, 2, 3, -1])
+        # a face of more than 3 corners without its diagonals: none known; no dead vertex: no remap
+        m = geometry.read_editable_poly(poly(poly_verts(QUAD), poly_faces(poly_face([0, 1, 2, 3]),
+                                                                           poly_face([0, 1, 2, 3], diagonals=False))))
+        self.assertIsNone(m.diagonals)
+        self.assertIsNone(m.vertex_remap)
+        # triangles store none and need none; a diagonal is kept as stored, whatever it says
+        face = poly_face([0, 1, 2, 3], diagonals=False)
+        face = face[:-2] + struct.pack("<HII", 0x20, 7, 9)
+        m = geometry.read_editable_poly(poly(poly_verts(QUAD), poly_faces(poly_face([0, 1, 2]), face)))
+        self.assertEqual(m.diagonals.tolist(), [7, 9])
+
     def test_map_faces_aligned_with_dead_face_of_degree_zero(self):
         m = geometry.read_editable_poly(poly(
             poly_verts(QUAD), poly_faces(poly_face([], flags=2), poly_face([0, 1, 2])),
@@ -518,6 +538,9 @@ class FixtureTest(unittest.TestCase):
         # every face of a box is planar: its loops use 4 distinct vertices
         for s in m.loop_starts:
             self.assertEqual(len(set(m.loop_vertices[s:s + 4].tolist())), 4)
+        # each quad's diagonal as stored: from its first corner to its third; no vertex dead
+        self.assertEqual(m.diagonals.reshape(-1, 2).tolist(), [[0, 2]] * 6)
+        self.assertIsNone(m.vertex_remap)
 
     def test_editable_mesh(self):
         (entry, m), = _meshes(_fixture("editable_mesh"))
@@ -526,6 +549,8 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(m.smoothing_groups.tolist(), [1] * 4 + [2] * 8)
         self.assertEqual((m.material_ids + 1).tolist(), [1, 1, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3])
         self.assertEqual(list(m.maps), [1])
+        self.assertIsNone(m.diagonals)
+        self.assertIsNone(m.vertex_remap)
 
     def test_multi_uv(self):
         (entry, m), = _meshes(_fixture("multi_uv"))
@@ -537,6 +562,202 @@ class FixtureTest(unittest.TestCase):
         uv = m.maps[2].uvw[m.maps[2].indices]
         self.assertAlmostEqual(float(uv[:, 0].max() - uv[:, 0].min()), 0.5, places=4)
         self.assertAlmostEqual(float(uv[:, 1].max() - uv[:, 1].min()), 0.5, places=4)
+
+
+def bit_container(cid, count, payload):
+    return node(cid, leaf(0x2700, struct.pack("<I", count) + payload))
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class SubObjectTest(unittest.TestCase):
+    """The level an object was left in and its selection (docs/FORMAT.md "A sub-object selection below")."""
+
+    def test_editable_poly_level_and_flags(self):
+        # vertex 1 dead, vertices 0 and 3 selected; face 1 dead and selected, faces 0 and 2 live, 2 selected
+        m = geometry.read_editable_poly(poly(
+            poly_verts(QUAD, dead=(1,)), leaf(0x0130, struct.pack("<I", 3)),
+            poly_faces(poly_face([0, 2, 3]), poly_face([0, 2, 4], flags=3), poly_face([4, 2, 3], flags=1))))
+        self.assertEqual(m.subobject.level, geometry.FACE)
+        self.assertEqual(m.subobject.raw, 3)
+        self.assertIsNone(m.subobject.error)
+        self.assertEqual(m.subobject.faces.tolist(), [False, True])
+        self.assertEqual(m.subobject.vertices.tolist(), [False, False, False, False])  # flags 0 on every live one
+
+    def test_editable_poly_selected_vertices_are_remapped(self):
+        data = struct.pack("<I", 5) + b"".join(
+            struct.pack("<I", geometry.DEAD) if i == 1 else struct.pack("<I3f", 1 if i in (0, 3) else 0, *p)
+            for i, p in enumerate(QUAD))
+        m = geometry.read_editable_poly(poly(leaf(0x0100, data), poly_faces(poly_face([0, 2, 3]))))
+        self.assertEqual(m.subobject.vertices.tolist(), [True, False, True, False])
+        fixed = struct.pack("<I", 3) + b"".join(struct.pack("<I3f", f, *p) for f, p in zip((0, 1, 1), QUAD))
+        m = geometry.read_editable_poly(poly(leaf(0x0100, fixed), poly_faces(poly_face([0, 1, 2]))))
+        self.assertEqual(m.subobject.vertices.tolist(), [False, True, True])
+
+    def test_level_not_stored_or_not_listed(self):
+        m = geometry.read_editable_poly(poly(poly_verts(TRI), poly_faces(poly_face([0, 1, 2]))))
+        self.assertEqual(m.subobject[:2], (None, None))
+        m = geometry.read_editable_poly(poly(poly_verts(TRI), leaf(0x0130, struct.pack("<I", 2)),
+                                             poly_faces(poly_face([0, 1, 2]))))
+        self.assertEqual(m.subobject[:2], (None, 2))
+        m = geometry.read_editable_poly(poly(poly_verts(TRI), leaf(0x0130, b"\x01\x00"),
+                                             poly_faces(poly_face([0, 1, 2]))))
+        self.assertEqual(m.subobject[:2], (None, None))
+        self.assertIn("not a u32 level", m.subobject.error)
+        self.assertEqual(len(m.positions), 4)  # read all the same
+
+    def test_editable_mesh_bit_arrays(self):
+        faces = mesh_faces((0, 1, 2, 1, 0), (1, 3, 2, 1, 0))
+        m = geometry.read_editable_mesh(mesh(mesh_verts(TRI), faces, leaf(0x092A, struct.pack("<I", 2)),
+                                             bit_container(0x092C, 4, b"\x09")))
+        self.assertEqual(m.subobject.level, geometry.VERTEX)
+        self.assertEqual(m.subobject.vertices.tolist(), [True, False, False, True])
+        self.assertEqual(m.subobject.faces.tolist(), [False, False])  # left out: nothing selected
+        m = geometry.read_editable_mesh(mesh(mesh_verts(TRI), faces, leaf(0x092A, struct.pack("<I", 4)),
+                                             bit_container(0x092D, 2, b"\xFE")))  # bits past the count ignored
+        self.assertEqual((m.subobject.level, m.subobject.faces.tolist()), (geometry.FACE, [False, True]))
+
+    def test_editable_mesh_damaged_selection_keeps_the_mesh(self):
+        faces = mesh_faces((0, 1, 2, 1, 0), (1, 3, 2, 1, 0))
+        for bad, reason in ((bit_container(0x092C, 5, b"\x01"), "5 bits for 4 items"),
+                            (bit_container(0x092D, 2, b""), "2 bits in 0 bytes"),
+                            (node(0x092C, leaf(0x0001)), "holds no BitArray"),
+                            (leaf(0x092D, b"\x01"), "holds no BitArray")):
+            with self.subTest(reason=reason):
+                m = geometry.read_editable_mesh(mesh(mesh_verts(TRI), faces, leaf(0x092A, struct.pack("<I", 4)),
+                                                     bad))
+                self.assertEqual(m.subobject.level, geometry.FACE)
+                self.assertIsNone(m.subobject.faces)
+                self.assertIn(reason, m.subobject.error)
+                self.assertEqual(len(m.loop_starts), 2)
+
+    def test_editable_mesh_soft_switch(self):
+        """0x4020 in the object's own chunk, beside 0x08FE: 0 off, 1 on; not stored, not listed or not a u32: None."""
+        faces = mesh_faces((0, 1, 2, 1, 0), (1, 3, 2, 1, 0))
+        for held, soft in (([leaf(0x4020, struct.pack("<I", 0))], False), ([leaf(0x4020, struct.pack("<I", 1))], True),
+                           ([], None), ([leaf(0x4020, struct.pack("<I", 2))], None), ([leaf(0x4020, bytes(2))], None)):
+            with self.subTest(soft=soft, held=len(held)):
+                c = chunk_of(node(0x0014, node(geometry.GEOMETRY, mesh_verts(TRI), faces), *held))
+                m = geometry.read_editable_mesh(c)
+                self.assertIs(m.subobject.soft, soft)
+                self.assertEqual(len(m.loop_starts), 2)
+        # inside 0x08FE it is not the switch
+        m = geometry.read_editable_mesh(mesh(mesh_verts(TRI), faces, leaf(0x4020, struct.pack("<I", 1))))
+        self.assertIsNone(m.subobject.soft)
+
+    def test_editable_poly_soft_needs_its_scene(self):
+        m = geometry.read_editable_poly(poly(poly_verts(TRI), poly_faces(poly_face([0, 1, 2]))))
+        self.assertIsNone(m.subobject.soft)  # its parameter block is another object: read_mesh reads it
+
+    def test_stack_soft(self):
+        """stack_soft's bases: the Soft twins of the Editable Poly and Mesh with soft selection on, every other base
+        off (below an Edit Mesh or Edit Poly the switch is the modifier's; the Editable Poly's at object level is not
+        read)."""
+        got = {entry["name"]: (m.subobject.level, m.subobject.soft) for entry, m in _meshes(_fixture("stack_soft"))}
+        self.assertEqual(got, {
+            "FixtureSoftPolyVertFFDSoft": (geometry.VERTEX, True), "FixtureSoftPolyVertFFDHard": (geometry.VERTEX, False),
+            "FixtureSoftMeshVertFFDSoft": (geometry.VERTEX, True), "FixtureSoftMeshVertFFDHard": (geometry.VERTEX, False),
+            "FixtureSoftEMeshVertFFDSoft": (geometry.OBJECT, False), "FixtureSoftEMeshVertFFDHard": (geometry.OBJECT, False),
+            "FixtureSoftEPolyVertFFDSoft": (geometry.OBJECT, None), "FixtureSoftEPolyVertFFDHard": (geometry.OBJECT, None)})
+
+    def test_every_fixture_stores_the_soft_switch_off(self):
+        """Every other fixture's Editable Poly and Editable Mesh stores soft selection, off (3ds Max 2017 to 2020);
+        read_mesh reads an Editable Poly's at a sub-object level only (stack_select's Sub nodes)."""
+        polys = 0
+        for path in FIXTURES:
+            if os.path.basename(path) == "stack_soft.max":
+                continue
+            with cfb.CompoundFile(path) as cf:
+                sc = scene.Scene.from_file(cf)
+                for i in sc.walk():
+                    n = sc.node(i)
+                    base = sc.object_stack(n.object).base if n.object is not None else None
+                    m = None if base is None else geometry.read_mesh(sc, base)
+                    if m is None:
+                        continue
+                    where = "%s %s" % (os.path.basename(path), n.name)
+                    if sc.entry(base).class_id == classids.EDITABLE_POLY:
+                        polys += 1
+                        self.assertIs(geometry._poly_soft(sc, base), False, where)
+                        if m.subobject.level == geometry.OBJECT:
+                            self.assertIsNone(m.subobject.soft, where)
+                            continue
+                    self.assertIs(m.subobject.soft, False, where)
+        self.assertGreater(polys, 400)
+
+    def test_read_mesh_editable_poly_soft(self):
+        """An Editable Poly's switch: its ParamBlock2 of block id 0, parameter 4 (a bool), read at a sub-object level
+        only; not stored, not listed or damaged (its references, its blocks): None, the mesh read all the same."""
+
+        def block(block_id, *entries):
+            return node(0x0082, leaf(0x0009, struct.pack("<IHIHI", 0, block_id, 1, len(entries), 0)), *entries)
+
+        def switch(pid, value):
+            return leaf(0x100E, struct.pack("<HIIIB", pid, 4, 0, 0, 0x40) + struct.pack("<i", value))
+
+        level = leaf(0x0130, struct.pack("<I", 1))
+        ok = types.SimpleNamespace(superclass=classids.SC_PARAMETER_BLOCK2, class_id=None, name="ParamBlock2")
+        cases = (("on", [block(0, switch(4, 1))], True), ("off", [block(0, switch(4, 0))], False),
+                 ("not listed", [block(0, switch(4, 2))], None), ("not stored", [block(0, switch(9, 1))], None),
+                 ("another block", [block(1, switch(4, 1))], None), ("no block", [], None),
+                 ("a damaged block first", [leaf(0x0082, b"\x01"), block(0, switch(4, 1))], True),
+                 ("damaged references", None, None))
+        for what, blocks, want in cases:
+            for lvl in (level, None):
+                with self.subTest(what=what, level=lvl is not None):
+                    held = {0: poly(poly_verts(TRI), *([lvl] if lvl else []), poly_faces(poly_face([0, 1, 2])))}
+                    held.update({k + 1: chunk_of(b) for k, b in enumerate(blocks or [])})
+                    entries = {0: types.SimpleNamespace(superclass=classids.SC_GEOMOBJECT, class_id=classids.EDITABLE_POLY,
+                                                  name="Editable Poly")}
+                    entries.update({k: ok for k in held if k})
+
+                    def refs(i, n=len(held)):
+                        if blocks is None:
+                            raise chunks.ChunkError("object 0: 0x2034 of 3 bytes")
+                        return {k - 1: k for k in range(1, n)}
+
+                    sc = types.SimpleNamespace(entry=entries.get, chunk=held.__getitem__, refs=refs)
+                    m = geometry.read_mesh(sc, 0)
+                    self.assertEqual(len(m.loop_starts), 1)
+                    self.assertIs(m.subobject.soft, want if lvl else None)
+
+    def test_stack_select(self):
+        """Each base as the fixture script left it: the Sub nodes in a sub-object level, their Obj twins at object
+        level with the same selection stored; below an Edit Mesh or Edit Poly, object level, nothing selected."""
+        want = {"PolyVertFFD": (1, 0, [(0, 0, 20), (10, 0, 10), (0, 10, 10), (10, 10, 20)], None),
+                "MeshVertFFD": (2, 1, [(0, 0, 20), (10, 0, 10), (0, 10, 10), (10, 10, 20)], None),
+                "PolyFaceSmooth": (3, 0, None, 8), "MeshFaceSmooth": (4, 1, None, 16),
+                "PolyFaceUVW": (3, 0, None, 1), "MeshFaceUVW": (4, 1, None, 2)}
+        seen = 0
+        for entry, m in _meshes(_fixture("stack_select")):
+            name = entry["name"][len("FixtureSel"):]
+            so = m.subobject
+            self.assertIsNone(so.error, name)
+            key, sub = name[:-3], name.endswith("Sub")
+            if key not in want:  # below an Edit Mesh or an Edit Poly
+                self.assertEqual(so.level, geometry.OBJECT, name)
+                self.assertFalse(so.vertices.any() or so.faces.any(), name)
+                continue
+            raw_sub, raw_obj, verts, faces = want[key]
+            self.assertEqual(so.raw, raw_sub if sub else raw_obj, name)
+            if verts is not None:
+                self.assertEqual(sorted(map(tuple, m.positions[so.vertices].tolist())), sorted(verts), name)
+                self.assertFalse(so.faces.any(), name)
+                self.assertEqual(so.level, geometry.VERTEX if sub else geometry.OBJECT, name)
+            else:
+                self.assertEqual(int(so.faces.sum()), faces, name)
+                self.assertFalse(so.vertices.any(), name)
+                self.assertEqual(so.level, geometry.FACE if sub else geometry.OBJECT, name)
+            seen += 1
+        self.assertEqual(seen, 12)
+
+    def test_every_other_fixture_at_object_level(self):
+        for path in FIXTURES:
+            if os.path.basename(path) in ("stack_select.max", "stack_soft.max"):
+                continue
+            for entry, m in _meshes(path):
+                if m is not None:
+                    self.assertEqual((m.subobject.level, m.subobject.error), (geometry.OBJECT, None),
+                                     "%s %s" % (os.path.basename(path), entry["name"]))
 
 
 if __name__ == "__main__":

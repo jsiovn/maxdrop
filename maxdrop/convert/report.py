@@ -15,8 +15,10 @@
 
 Modifiers have three outcomes, counted per class once per node whose stack holds one: applied (baked into the
 mesh), converted (to a Blender modifier) and ignored (the object arrives as evaluated below it, a "not applied"
-left out). gather() counts each node's applied, converted and modifiers (not applied) under the three;
-rep.add_modifiers(outcome, class names) counts one node's modifiers under an outcome.
+left out). A modifier passed (a Skin or Morpher, which changes nothing at rest) is not applied either, while those
+above it may be applied or converted: its own effect is what is ignored. gather() counts each node's applied,
+converted and modifiers (not applied) under the three; rep.add_modifiers(outcome, class names) counts one node's
+modifiers under an outcome.
 
 desc is a convert.scene.SceneDescription. The counts of what build/ made default to the description's own. pack is
 the result of maxdrop.intake.archive.unpack() when the import started from a scene pack (read by attribute, so

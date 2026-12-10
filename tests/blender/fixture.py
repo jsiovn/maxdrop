@@ -12,8 +12,8 @@ from mathutils import Vector
 
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
-    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
-    PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
+    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
+    NOISE_REACH, PARTLY_FLAT, PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs
 from .checks_objects import (
@@ -117,12 +117,24 @@ def run_fixture(path, modules):
                   and close(hi, o["bbox_max"], BBOX_TOLERANCE),
                   "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"],
                                         o["bbox_max"]))
+        elif name == "stack_noise" and o["name"] in NOISE_REACH and not node.modifiers:  # approximated: each side
+            # within the Noise's reach
+            reach = [r + BBOX_TOLERANCE for r in NOISE_REACH[o["name"]]]
+            check(label + ": world bounding box within the approximated Noise's reach",
+                  all(abs(a - b) <= r for a, b, r in zip(lo + hi, o["bbox_min"] + o["bbox_max"], reach + reach)),
+                  "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"],
+                                        o["bbox_max"]))
+            triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
+            check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
+                  (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
         if primitive:  # the oracle counts the triangles of the TriMesh 3ds Max builds, after the modifiers
             if not o["modifiers"]:
                 triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
                 check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
                       (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
-        elif "Edit Mesh" in node.applied and not node.modifiers:  # 3ds Max's counts are of triangles
+        elif not node.modifiers and ("Edit Mesh" in node.applied
+                                     or ("Edit Poly" in node.applied and not node.converted)):
+            # 3ds Max's counts are of triangles, as the edit left them (an Edit Poly's delete)
             triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
             check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
                   (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
@@ -147,6 +159,9 @@ def run_fixture(path, modules):
         flat = mesh.attributes.get("sharp_face")
         if o["name"] in FLAT_SHADED:
             check(label + ": every face flat", flat is not None and all(d.value for d in flat.data))
+        elif o["name"] in PARTLY_FLAT:
+            count = 0 if flat is None else sum(1 for d in flat.data if d.value)
+            check(label + ": its flat faces", count == PARTLY_FLAT[o["name"]], str(count))
         else:
             check(label + ": every face smooth", flat is None or not any(d.value for d in flat.data))
         indices = [p.material_index for p in mesh.polygons]
@@ -179,8 +194,9 @@ def run_fixture(path, modules):
                 check(label + ": normals inward as 3ds Max makes them", not any(outward),
                       "%d of %d out" % (sum(outward), len(outward)))
             else:
-                check(label + ": normals outward as rendered", all(outward), "%d of %d" % (sum(outward),
-                                                                                          len(outward)))
+                pointing_out = len(outward) - FACING_IN.get(o["name"], 0)
+                check(label + ": normals outward as rendered", sum(outward) == pointing_out,
+                      "%d of %d" % (sum(outward), len(outward)))
     if name == "instances":
         users = sorted(m.users for m in bpy.data.meshes)
         check("instances: four objects share one mesh, the copy has its own", users == [1, 4], str(users))

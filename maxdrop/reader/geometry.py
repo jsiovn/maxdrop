@@ -10,6 +10,9 @@
     mesh.smoothing_groups               # uint32 per face, one bit per group (bit 0 = group 1)
     mesh.material_ids                   # uint16 per face, zero-based (3ds Max shows 1 for 0)
     mesh.maps[1].uvw, mesh.maps[1].indices                    # per channel: float32 (M, 3), int32 per loop
+    mesh.diagonals, mesh.vertex_remap   # Editable Poly: its triangulation diagonals, stored -> live vertex (or None)
+    mesh.subobject                      # SubObject: the level it was left in, its selected vertices and faces,
+                                        # whether soft selection is on
 
 Both classes keep their mesh in a 0x08FE container. docs/FORMAT.md says which fixture shows what.
 
@@ -24,7 +27,17 @@ order: 0x01 u32 face flags (a dead face has degree 0 and flag 0x2), 0x08 u16 mat
 groups, 0x20 2 * (degree - 3) x u32 triangulation diagonals. Each map channel is 0x0124 (i32 channel), 0x0128
 (u32 count + 3 x f32 per map vertex) and 0x012B (per stored face, dead ones included: u32 degree + the map
 vertices; a dead face's map face keeps its old length).
-Dead vertices and faces are left out; the vertices are renumbered.
+Dead vertices and faces are left out; the vertices are renumbered (vertex_remap keeps how). The diagonals of the
+live faces are kept as stored (diagonals), unchecked: a rule that uses them checks them.
+
+The sub-object level the object was left in and its selection (docs/FORMAT.md "A sub-object selection below"):
+Editable Poly 0x0130 (u32: POLY_LEVELS), the selection bit 0x1 of a vertex's and a live face's flags; Editable Mesh
+0x092A (u32: MESH_LEVELS), 0x092C the selected vertices and 0x092D the selected faces, each a container of a 0x2700
+BitArray (u32 bit count, then the bits, 8 to a byte), left out when nothing is selected. Soft selection (Use Soft
+Selection, docs/FORMAT.md "A soft selection"): an Editable Mesh's u32 0x4020 in its own chunk (beside 0x08FE), an
+Editable Poly's parameter 4 of its ParamBlock2 of block id 0 (read_mesh only, at a sub-object level: the block is
+another object), 0 off and 1 on (SOFT_SWITCH). A level not stored, a value not listed or a selection that cannot be read is kept as such
+(SubObject): never a GeometryError, the mesh is read all the same.
 
 Channel numbers are kept as stored: 0 = vertex color, 1 and up = texture coordinates, -1 and -2 = illumination and
 alpha. Fixed-size records are read as numpy views (no Python loop); the variable-length Poly records take one loop
@@ -42,7 +55,7 @@ import array
 import collections
 import struct
 
-from . import chunks, classids
+from . import chunks, classids, pblock
 from .errors import MaxFileError
 
 ChunkError = chunks.ChunkError
@@ -58,15 +71,26 @@ DEAD = 0x2  # vertex, edge and face flag of Editable Poly records that are no lo
 # goes unchecked: the caller asked just before the mesh.
 CHECK_EVERY = 1 << 16
 
+# The sub-object levels (SubObject.level); the stored values each class uses for them
+OBJECT, VERTEX, FACE = "object", "vertex", "face"
+POLY_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}  # 3: polygon level
+MESH_LEVELS = {1: OBJECT, 2: VERTEX, 4: FACE}
+SELECTED = 0x1  # vertex and face flag of Editable Poly records that are selected
+SOFT_SWITCH = {0: False, 1: True}  # the stored soft selection switch (SubObject.soft); Edit Mesh's and Edit Poly's too
+
 # Editable Poly
-_P_VERTS, _P_FACES = 0x0100, 0x011A
+_P_VERTS, _P_FACES, _P_LEVEL = 0x0100, 0x011A, 0x0130
 _P_MAP_CHANNEL, _P_MAP_VERTS, _P_MAP_FACES = 0x0124, 0x0128, 0x012B
+_P_SOFT_BLOCK, _P_SOFT = 0, 4  # its ParamBlock2's block id, useSoftSel's parameter id
 FACE_FLAGS, FACE_MATERIAL, FACE_SMOOTHING, FACE_DIAGONALS = 0x01, 0x08, 0x10, 0x20
 _FACE_FIELDS = FACE_FLAGS | FACE_MATERIAL | FACE_SMOOTHING | FACE_DIAGONALS
 
 # Editable Mesh
 _M_VERTS, _M_FACES = 0x0914, 0x0912
 _M_MAP_CHANNEL, _M_MAP_VERTS, _M_MAP_FACES = 0x0959, 0x2394, 0x2396
+_M_LEVEL, _M_SELECTED_VERTS, _M_SELECTED_FACES = 0x092A, 0x092C, 0x092D
+_M_SOFT = 0x4020  # in the object's own chunk, not in 0x08FE
+_BITS = 0x2700
 
 _U16 = struct.Struct("<H")
 _U32 = struct.Struct("<I")
@@ -83,20 +107,35 @@ class MapChannel(collections.namedtuple("MapChannel", "channel uvw indices")):
     __slots__ = ()
 
 
+class SubObject(collections.namedtuple("SubObject", "level raw vertices faces error soft", defaults=(None,))):
+    """The sub-object level an Editable Poly or Editable Mesh was left in, and its selection: level OBJECT, VERTEX or
+    FACE, None when raw (the stored value) is not listed or None (not stored); vertices and faces, bool per live
+    vertex and live face (selected), None when they cannot be read; error, why not (else None); soft, whether soft
+    selection is on, None when it is not stored, not listed or cannot be read (an Editable Poly's is read at a
+    sub-object level only)."""
+    __slots__ = ()
+
+
 class MeshData:
     """A mesh as arrays: positions float32 (N, 3); loop_vertices int32 (L,) and loop_starts int32 (F,), the first
     loop of each face; smoothing_groups uint32 (F,); material_ids uint16 (F,), zero-based; maps {channel:
     MapChannel} in file order. stored_vertices and stored_faces count the records as stored, dead ones included:
-    what 3ds Max reports (polyop.getNumVerts, polyop.getNumFaces)."""
+    what 3ds Max reports (polyop.getNumVerts, polyop.getNumFaces). An Editable Poly's also: diagonals, uint32, the
+    2 (degree - 3) corner indices of each face as stored (face f's at 2 (loop_starts[f] - 3 f)), None when a face of
+    more than 3 corners stores none; vertex_remap, int64 per stored vertex, its live index or -1 for a dead one, None
+    when no vertex is dead. Both None on anything else. subobject: the SubObject of an Editable Poly or Editable
+    Mesh as read, None on anything else (an evaluated mesh: the convert side carries the selection)."""
     __slots__ = ("positions", "loop_vertices", "loop_starts", "smoothing_groups", "material_ids", "maps",
-                 "stored_vertices", "stored_faces")
+                 "stored_vertices", "stored_faces", "diagonals", "vertex_remap", "subobject")
 
     def __init__(self, positions, loop_vertices, loop_starts, smoothing_groups, material_ids, maps,
-                 stored_vertices=None, stored_faces=None):
+                 stored_vertices=None, stored_faces=None, diagonals=None, vertex_remap=None, subobject=None):
         self.positions, self.loop_vertices, self.loop_starts = positions, loop_vertices, loop_starts
         self.smoothing_groups, self.material_ids, self.maps = smoothing_groups, material_ids, maps
         self.stored_vertices = len(positions) if stored_vertices is None else stored_vertices
         self.stored_faces = len(loop_starts) if stored_faces is None else stored_faces
+        self.diagonals, self.vertex_remap = diagonals, vertex_remap
+        self.subobject = subobject
 
     def __repr__(self):
         return "MeshData(%d vertices, %d faces, %d loops, channels %s)" % (
@@ -192,6 +231,68 @@ def _channels(geo, channel_id, verts_id, faces_id, read_faces, check=None):
     return maps
 
 
+def _level(geo, cid, levels):
+    """(level, raw, error) of the u32 level chunk cid in geo: raw None when it is not stored."""
+    c = geo.first(cid)
+    if c is None:
+        return None, None, None
+    if c.container or c.payload_size != 4:
+        return None, None, "%04X of %d bytes is not a u32 level" % (cid, c.payload_size)
+    raw, = c.unpack("<I")
+    return levels.get(raw), raw, None
+
+
+def _bit_mask(geo, cid, n):
+    """bool (n,) of the BitArray in container cid of geo, all False when cid is left out; GeometryError when it is
+    not a BitArray of n bits."""
+    import numpy
+    held = geo.first(cid)
+    if held is None:
+        return numpy.zeros(n, dtype=bool)
+    bits = held.first(_BITS) if held.container else None
+    if bits is None or bits.container or bits.payload_size < 4:
+        raise GeometryError("%04X holds no BitArray" % cid)
+    count, = bits.unpack("<I")
+    if count != n:
+        raise GeometryError("%04X: a BitArray of %d bits for %d items" % (cid, count, n))
+    if (n + 7) // 8 > bits.payload_size - 4:
+        raise GeometryError("%04X: a BitArray of %d bits in %d bytes" % (cid, n, bits.payload_size - 4))
+    raw = numpy.frombuffer(bits.view()[4:4 + (n + 7) // 8], dtype=numpy.uint8)
+    return numpy.unpackbits(raw, bitorder="little")[:n].astype(bool)
+
+
+def _mesh_subobject(chunk, geo, nv, nf):
+    """The SubObject of an Editable Mesh's chunk and its 0x08FE geo (nv vertices, nf faces)."""
+    level, raw, error = _level(geo, _M_LEVEL, MESH_LEVELS)
+    soft = _level(chunk, _M_SOFT, SOFT_SWITCH)[0]
+    try:
+        return SubObject(level, raw, _bit_mask(geo, _M_SELECTED_VERTS, nv), _bit_mask(geo, _M_SELECTED_FACES, nf),
+                         error, soft)
+    except GeometryError as exc:
+        return SubObject(level, raw, None, None, error or str(exc), soft)
+
+
+def _poly_soft(scene, i):
+    """SubObject.soft of Editable Poly object i: its ParamBlock2 of block id _P_SOFT_BLOCK, parameter _P_SOFT. None
+    when it is not stored or cannot be read (damaged references or blocks are skipped: never a GeometryError)."""
+    try:
+        refs = sorted(scene.refs(i).items())
+    except ChunkError:
+        return None
+    for _slot, t in refs:
+        try:
+            entry = scene.entry(t)
+            if entry is None or entry.superclass != classids.SC_PARAMETER_BLOCK2:
+                continue
+            block = pblock.ParamBlock2.from_chunk(scene.chunk(t))
+        except ChunkError:
+            continue
+        if block.block_id == _P_SOFT_BLOCK:
+            value = block.get(_P_SOFT)
+            return SOFT_SWITCH.get(value) if type(value) is int else None
+    return None
+
+
 def read_editable_mesh(chunk, check=None):
     """MeshData of an Editable Mesh object's chunk; check() before each large map channel's faces."""
     import numpy
@@ -214,11 +315,13 @@ def read_editable_mesh(chunk, check=None):
         return c.as_array("<u4", 4, 3 * nf)
 
     maps = _channels(geo, _M_MAP_CHANNEL, _M_MAP_VERTS, _M_MAP_FACES, map_faces, check)
-    return MeshData(positions, loop_vertices, loop_starts, smoothing, materials, maps)
+    return MeshData(positions, loop_vertices, loop_starts, smoothing, materials, maps,
+                    subobject=_mesh_subobject(chunk, geo, len(positions), nf))
 
 
 def _poly_positions(chunk, check=None):
-    """(float32 (live, 3), remap or None): remap[i] is the new index of stored vertex i, -1 for a dead one."""
+    """(float32 (live, 3), remap or None, selected): remap[i] is the new index of stored vertex i, -1 for a dead one;
+    selected, bool per live vertex (flag SELECTED)."""
     import numpy
     if chunk.payload_size < 4:
         raise GeometryError("%04X of %d bytes has no count" % (chunk.id, chunk.payload_size))
@@ -230,9 +333,9 @@ def _poly_positions(chunk, check=None):
         rec = chunk.as_array([("flags", "<u4"), ("p", "<f4", (3,))], 4, n)
         if numpy.any(rec["flags"] & DEAD):
             raise GeometryError("a dead vertex with a position")
-        return numpy.array(rec["p"], dtype=numpy.float32), None
+        return numpy.array(rec["p"], dtype=numpy.float32), None, (rec["flags"] & SELECTED) != 0
     data = chunk.view()
-    size, off, live, points = len(data), 4, bytearray(n), bytearray()
+    size, off, live, points, selected = len(data), 4, bytearray(n), bytearray(), bytearray()
     try:
         for lo, hi in _blocks(n):
             if lo and check is not None:
@@ -246,6 +349,7 @@ def _poly_positions(chunk, check=None):
                         raise GeometryError("vertex %d cut short" % i)
                     points += data[off + 4:off + 16]
                     live[i] = 1
+                    selected.append(flags & SELECTED)
                     off += 16
     except struct.error:  # only unpack_from past the payload's end raises it here: that is the check, per record
         raise GeometryError("vertex records cut short (%d of %d bytes)" % (off, size)) from None
@@ -254,11 +358,14 @@ def _poly_positions(chunk, check=None):
     mask = numpy.frombuffer(bytes(live), dtype=numpy.uint8).astype(bool)
     remap = numpy.full(n, -1, dtype=numpy.int64)
     remap[mask] = numpy.arange(int(mask.sum()))
-    return numpy.frombuffer(bytes(points), dtype="<f4").astype(numpy.float32).reshape(-1, 3), remap
+    return (numpy.frombuffer(bytes(points), dtype="<f4").astype(numpy.float32).reshape(-1, 3), remap,
+            numpy.frombuffer(bytes(selected), dtype=numpy.uint8).astype(bool))
 
 
 def _poly_faces(chunk, check=None):
-    """(loops u32, degrees of every stored face, live mask, smoothing, materials) from 0x011A."""
+    """(loops u32, degrees of every stored face, live mask, smoothing, materials, diagonals, selected) from 0x011A:
+    diagonals, the live faces' diagonal words as stored, None when a live face of more than 3 corners has none;
+    selected, a byte per live face (flag SELECTED)."""
     data = chunk.view()
     size = len(data)
     if size < 4:
@@ -268,7 +375,8 @@ def _poly_faces(chunk, check=None):
         raise GeometryError("%d faces counted in %d bytes" % (n, size))
     off = 4
     loops, degrees, live = bytearray(), array.array("I"), bytearray(n)
-    smooth, mats = array.array("I"), array.array("H")
+    smooth, mats, diagonals, diagonal, selected = array.array("I"), array.array("H"), bytearray(), 0, bytearray()
+    every = True  # every live face of more than 3 corners stores its diagonals
     unpack_u32, unpack_u16 = _U32.unpack_from, _U16.unpack_from
     try:
         for lo, hi in _blocks(n):
@@ -297,6 +405,7 @@ def _poly_faces(chunk, check=None):
                 if mask & FACE_DIAGONALS:
                     if deg < 3:
                         raise GeometryError("face %d: diagonals of a face with %d vertices" % (i, deg))
+                    diagonal = off
                     off += 8 * (deg - 3)
                 degrees.append(deg)
                 if deg == 0 or flags & DEAD:
@@ -304,15 +413,21 @@ def _poly_faces(chunk, check=None):
                 if deg < 3:
                     raise GeometryError("face %d has %d vertices" % (i, deg))
                 loops += data[start:start + 4 * deg]
+                if deg > 3:
+                    if mask & FACE_DIAGONALS:
+                        diagonals += data[diagonal:off]
+                    else:
+                        every = False
                 live[i] = 1
                 smooth.append(sg)
                 mats.append(mat)
+                selected.append(flags & SELECTED)
     except struct.error:  # as in _poly_positions: a record past the payload's end, checked per record
         raise GeometryError("face records cut short (%d of %d bytes)" % (off, size)) from None
     if off != size:
         raise GeometryError("%d bytes after the %d face records" % (size - off, n))
     _capped(len(loops) // 4, MAX_LOOPS, "face corners")
-    return loops, degrees, live, smooth, mats
+    return loops, degrees, live, smooth, mats, diagonals if every else None, selected
 
 
 def _poly_map_faces(chunk, degrees, live, check=None):
@@ -348,8 +463,9 @@ def read_editable_poly(chunk, check=None):
     large map channel's faces."""
     import numpy
     geo = _geometry(chunk)
-    positions, remap = _poly_positions(_required(geo, _P_VERTS), check)
-    loops, stored_degrees, stored_live, smooth, mats = _poly_faces(_required(geo, _P_FACES), check)
+    positions, remap, selected_vertices = _poly_positions(_required(geo, _P_VERTS), check)
+    loops, stored_degrees, stored_live, smooth, mats, diagonals, selected_faces = _poly_faces(_required(geo, _P_FACES),
+                                                                                              check)
     nstored = len(remap) if remap is not None else len(positions)
     loop_vertices = _indices(numpy.frombuffer(bytes(loops), dtype="<u4"), nstored, "vertex")
     if remap is not None:
@@ -382,8 +498,13 @@ def read_editable_poly(chunk, check=None):
         return _poly_map_faces(c, stored_degrees, stored_live, check)
 
     maps = _channels(geo, _P_MAP_CHANNEL, _P_MAP_VERTS, _P_MAP_FACES, map_faces, check)
+    level, raw, error = _level(geo, _P_LEVEL, POLY_LEVELS)
+    subobject = SubObject(level, raw, selected_vertices,
+                          numpy.frombuffer(bytes(selected_faces), dtype=numpy.uint8).astype(bool), error)
     return MeshData(positions, loop_vertices, loop_starts, numpy.frombuffer(smooth, dtype=numpy.uint32).copy(),
-                    numpy.frombuffer(mats, dtype=numpy.uint16).copy(), maps, nstored, len(degrees))
+                    numpy.frombuffer(mats, dtype=numpy.uint16).copy(), maps, nstored, len(degrees),
+                    None if diagonals is None else numpy.frombuffer(bytes(diagonals), dtype="<u4").astype(numpy.uint32),
+                    remap, subobject)
 
 
 _READERS = {
@@ -403,6 +524,9 @@ def read_mesh(scene, i, check=None):
     if reader is None:
         return None
     try:
-        return reader(scene.chunk(i), check)
+        data = reader(scene.chunk(i), check)
     except (MaxFileError, MemoryError, OverflowError) as exc:
         raise GeometryError("object %d (%s): %s" % (i, entry.name, exc or type(exc).__name__)) from None
+    if entry.class_id == classids.EDITABLE_POLY and data.subobject.level in (VERTEX, FACE):
+        data.subobject = data.subobject._replace(soft=_poly_soft(scene, i))
+    return data

@@ -50,6 +50,12 @@ geometry = importlib.import_module(_PKG + ".reader.geometry")
 pblock = importlib.import_module(_PKG + ".reader.pblock")
 reader_modifiers = importlib.import_module(_PKG + ".reader.modifiers")
 reader_scene = importlib.import_module(_PKG + ".reader.scene")
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests.stackeval_support import NOISE_REACH  # noqa: E402 (after the loader)
 
 # From tools/fixtures/uvwmap.ms: (type, U V W tile, U V W flip, cap, length width height, alignment, channel,
 # real-world) of each node's UVW Maps, bottom first.
@@ -73,11 +79,16 @@ PARAMS = {
 }
 NOT_EVALUATED = ("FixtureUVWShrink", "FixtureUVWOff", "FixtureUVWAboveBend")
 # stack_select: a UVW Map right above an Editable Poly or Mesh, or an Edit Mesh or Edit Poly, left in face level with
-# one polygon selected. 3ds Max maps that polygon alone (the others keep the stored channel); MaxDrop maps every face
-# (docs/FORMAT.md, "A sub-object selection below"; maxdrop-8gz.6.3): compared on their own
-# (test_a_uvw_map_over_a_face_selection_maps_every_face)
+# one polygon selected: 3ds Max maps that polygon alone, the other corners keep the stored channel (docs/FORMAT.md,
+# "A sub-object selection below")
 SELECTION_ONLY = ("FixtureSelPolyFaceUVWSub", "FixtureSelMeshFaceUVWSub", "FixtureSelEMeshFaceUVWSub",
                   "FixtureSelEPolyFaceUVWSub")
+# stack_rest and stack_rest_b: nodes whose modifiers not applied are passed at rest (the mesh below is 3ds Max's own
+# there): their UVW Map is compared. Not the posed twins: their gizmo fits the posed mesh (docs/FORMAT.md, "Attribute
+# Holder, Skin, Morpher and Physique at rest")
+AT_REST = {"FixtureRestMorph": ("Morpher",), "FixtureRestBMorphClamped": ("Morpher",),
+           "FixtureRestBSkinPivot": ("Skin",), "FixtureRestBSkinPivotMoved": ("Skin",),
+           "FixtureRestBSkinBonePivot": ("Skin",)}
 
 
 def _fixtures():
@@ -148,22 +159,23 @@ class Fixtures(unittest.TestCase):
     def test_the_fixtures_with_a_uvw_map(self):
         self.assertEqual(sorted(os.path.basename(p) for p, _o, _d in self.cases),
                          ["modifier_pivot.max", "stack_basic.max", "stack_contexts.max", "stack_deform.max",
-                          "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_noise.max", "stack_rest.max",
-                          "stack_select.max",
+                          "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_ffd_c.max", "stack_noise.max",
+                          "stack_rest.max", "stack_rest_b.max", "stack_select.max",
                           "stack_wsm.max", "stack_xform.max", "uvwmap.max", "uvwmap_oblique.max", "uvwmap_pole.max"])
 
-    def triangles(self, selection_only=False):
+    def triangles(self):
         """(path, node name, kind, (u tile, v tile), label, tri, ours, face_u) per triangle of 3ds Max's evaluated
-        mesh of every node whose whole stack MaxDrop evaluates: tri its (3, 9) oracle corners, ours the (3, 2) UV of
-        the built mesh there, face_u the U of every corner of the built face they lie on. selection_only: the nodes of
-        SELECTION_ONLY instead of the others."""
+        mesh of every node whose whole stack MaxDrop evaluates (or passes at rest: AT_REST): tri its (3, 9) oracle
+        corners, ours the (3, 2) UV of the built mesh there, face_u the U of every corner of the built face they lie
+        on."""
         for path, oracle, desc in self.cases:
             kinds = self.kinds(path)
             for node, o in zip(desc.nodes, oracle["nodes"]):
                 # a converted modifier changes the mesh in Blender, after the UVs MaxDrop makes
-                if not o["eval_maps"] or node.kind != conv.MESH or node.modifiers or node.converted:
+                if not o["eval_maps"] or node.kind != conv.MESH or node.converted                         or node.modifiers != AT_REST.get(o["name"], ()):
                     continue
-                if (o["name"] in SELECTION_ONLY) != selection_only:
+                if os.path.basename(path) == "stack_noise.max" and o["name"] in NOISE_REACH:
+                    # its positions are approximated: test_under_an_approximated_noise
                     continue
                 md = desc.meshes[node.mesh]
                 m = numpy.asarray(node.world, dtype=numpy.float64)
@@ -195,21 +207,51 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        # the triangles of the 42 nodes whose stack is evaluated (stack_select's four object-level twins: 4 x 48)
-        self.assertEqual(compared, 3300 + 4 * 48)
+        # the triangles of the 72 nodes whose stack is evaluated (stack_select's four object-level twins and four
+        # nodes over a face selection: 8 x 48; stack_contexts' Edit Mesh and Edit Poly pairs under a UVW Map: 4 x 48;
+        # the boxes under stack_ffd's FFD 3x3x3s and 4x4x4s and stack_ffd_b's FixtureFFD2All: 5 x 192, its
+        # FixtureFFDFlat: 32; stack_xform's FixtureXFormUVW: 48; stack_rest's two Attribute Holders and the Morpher at
+        # rest and stack_rest_b's three Skins and Morpher at rest: 7 x 48; stack_ffd's five FFD(box) nodes and
+        # stack_ffd_b's FFD(box) and FFD(cyl): 7 x 192; stack_ffd_c's FixtureFFDBoxCorners (6 x 6 x 6 segments): 432,
+        # its other three: 3 x 192)
+        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 7 * 48 + 7 * 192 + 432 + 3 * 192)
 
-    def test_a_uvw_map_over_a_face_selection_maps_every_face(self):
-        """stack_select: 3ds Max maps the selected polygon (the top's +x +y quarter) alone; MaxDrop, which reads no
-        selection yet, maps every face with the gizmo fitted to that polygon: the selected triangles equal the
-        oracle, every other differs."""
-        same, other = [], 0
-        for _path, name, _kind, _tile, _label, tri, ours, _face_u in self.triangles(selection_only=True):
-            if numpy.abs(ours - tri[:, 6:8]).max() <= TOLERANCE["planar"]:
-                same.append((name, bool((tri[:, 5] > 0.999).all())))  # on the top
-            else:
-                other += 1
-        self.assertEqual(sorted(same), [(n, True) for n in sorted(SELECTION_ONLY) for _k in range(2)])
-        self.assertEqual(other, len(SELECTION_ONLY) * 46)
+    def test_under_an_approximated_noise(self):
+        """stack_noise's FixtureNoiseUVW: a planar UVW Map above an approximated Noise (NOISE_REACH), never compared
+        corner by corner: the triangles as many as 3ds Max's, and the range of U and of V within the reach carried
+        through the map (fitted to 3ds Max's corners: planar, a linear function of the position)."""
+        path, oracle, desc = next(c for c in self.cases if os.path.basename(c[0]) == "stack_noise.max")
+        compared = 0
+        for node, o in zip(desc.nodes, oracle["nodes"]):
+            if not o["eval_maps"]:
+                continue
+            self.assertIn(o["name"], NOISE_REACH)
+            self.assertEqual((node.applied, node.modifiers), (("Noise", "UVW Map"), ()))
+            md = desc.meshes[node.mesh]
+            layers = dict(md.uv_layers)
+            for channel in o["eval_maps"]:
+                c = numpy.asarray(channel["corners"], dtype=numpy.float64)
+                self.assertEqual(int((md.loop_totals - 2).sum()), len(c) // 3)
+                fit, residual = numpy.linalg.lstsq(numpy.hstack((c[:, :3], numpy.ones((len(c), 1)))), c[:, 6:8],
+                                                   rcond=None)[:2]
+                self.assertLess(float(numpy.sqrt(residual.max() / len(c))), 1e-4)  # planar
+                reach = numpy.abs(fit[:3]).T @ numpy.asarray(NOISE_REACH[o["name"]]) + 1e-4
+                ours = layers[conv.UV_FIRST if channel["channel"] == 1 else conv.UV_NAME % channel["channel"]]
+                ours = numpy.asarray(ours, dtype=numpy.float64)
+                for got, want in ((ours.min(axis=0), c[:, 6:8].min(axis=0)), (ours.max(axis=0), c[:, 6:8].max(axis=0))):
+                    self.assertTrue((numpy.abs(got - want) <= reach).all(), "%s: %s vs %s within %s" % (
+                        o["name"], got.tolist(), want.tolist(), reach.tolist()))
+                compared += 1
+        self.assertEqual(compared, 1)
+
+    def test_a_uvw_map_over_a_face_selection_maps_those_faces(self):
+        """stack_select: 3ds Max maps the selected polygon alone (the top's +x +y quarter, with the gizmo fitted to
+        it); every corner equals the oracle (test_uv_of_every_corner_equals_the_oracle), and the four nodes are
+        compared there, their UVW Map applied."""
+        desc = dict((os.path.basename(p), d) for p, _o, d in self.cases)["stack_select.max"]
+        applied = sorted(n.name for n in desc.nodes if n.name in SELECTION_ONLY and n.applied[-1:] == ("UVW Map",)
+                         and not n.modifiers)
+        self.assertEqual(applied, sorted(SELECTION_ONLY))
 
     def test_the_corners_on_the_axis_equal_the_oracle(self):
         """uvwmap_pole: every corner, the poles included, under turned gizmos (the axis vertices a float residue off
@@ -481,6 +523,19 @@ class Synthetic(unittest.TestCase):
         numpy.testing.assert_allclose(mc.uvw[mc.indices], [(1, 1, 0.5), (0, 1, 0.5), (0, 0, 0.5), (1, 0, 0.5)])
         self.assertEqual(out.maps.keys(), {1})
         self.assertIs(out.positions, data.positions)
+
+    def test_a_face_selection_keeps_the_stored_channel_elsewhere(self):
+        data = _quad_mesh([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0), (3, 1, 0)], [(0, 1, 2, 3), (1, 4, 2)])
+        stored = numpy.asarray([(0.25, 0.5, 0), (float("nan"), 0, 0)], dtype=numpy.float32)  # kept as it is
+        data.maps[1] = geometry.MapChannel(1, stored, numpy.asarray([0, 0, 0, 0, 1, 1, 0], dtype=numpy.int32))
+        out = uvwmap.apply(data, self.params(), IDENTITY, IDENTITY, numpy.asarray([True, False]))
+        mc = out.maps[1]
+        self.assertEqual(mc.indices.tolist(), [2, 3, 4, 5, 1, 1, 0])
+        numpy.testing.assert_allclose(mc.uvw[2:], [(1, 1, 0.5), (0, 1, 0.5), (0, 0, 0.5), (1, 0, 0.5)])
+        numpy.testing.assert_array_equal(mc.uvw[:2], stored)
+        self.assertEqual(data.maps[1].indices.tolist(), [0, 0, 0, 0, 1, 1, 0])  # the input is left alone
+        with self.assertRaisesRegex(uvwmap.UVWMapError, "^a sub-object selection below: map channel 3 is not stored"):
+            uvwmap.apply(data, self.params(map_channel=3), IDENTITY, IDENTITY, numpy.asarray([True, False]))
 
     def test_other_channels_stay(self):
         data = _quad_mesh([(0, 0, 0), (1, 0, 0), (1, 1, 0)], [(0, 1, 2)])

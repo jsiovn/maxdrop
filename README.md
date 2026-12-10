@@ -8,8 +8,8 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
 > imports editable meshes with their UVs, smoothing, instances, hierarchy, layers and scene units, the room shell
 > (shapes, Extrude, UVW Map), nine of the standard primitives, V-Ray, Corona, Standard and Physical materials with
 > their texture maps, and the lights and cameras: a dropped V-Ray interior scene opens through its own camera, lit by
-> its own lights. An import shows its progress and Esc cancels it. Most modifiers are not applied yet and some lights
-> and maps are simplified.
+> its own lights, and evaluates the modifier stack up to the first modifier it does not apply. An import shows its
+> progress and Esc cancels it. Some modifiers are not applied yet and some lights and maps are simplified.
 > [docs/SUPPORT.md](docs/SUPPORT.md) is the honest list.
 
 > **Independent.** Not affiliated with, endorsed by or supported by Autodesk or Chaos. Autodesk and 3ds Max are
@@ -25,9 +25,11 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   the mesh 3ds Max makes of it: walls, floors and ceilings drawn as outlines arrive closed, with their caps.
 - **UVW Map** (planar, box, cylindrical, spherical) applied to its map channel, and **TurboSmooth, MeshSmooth, Shell
   and Symmetry** kept as Subdivision Surface, Solidify and Mirror modifiers.
-- **Smooth, Edit Spline, FFD 2x2x2** (vertices inside the lattice), an **Edit Mesh** on an Editable Mesh and an
-  **Edit Poly** that only moves vertices of an Editable Poly applied as 3ds Max evaluates the stack, from the bottom
-  up to the first modifier MaxDrop does not apply.
+- **Smooth, Edit Spline, Edit Mesh, Edit Poly** (its moves, material IDs, smoothing, flips and deletes), **FFD
+  2x2x2, 3x3x3, 4x4x4, FFD(box), FFD(cyl), XForm** and **Attribute Holder** applied as 3ds Max evaluates the stack,
+  from the bottom up to the first modifier MaxDrop does not apply; **Noise** approximated (3ds Max's size and
+  character, not the same spots); **Skin** and **Morpher** passed (the mesh at rest) so that what sits above them is
+  applied too.
 - **Position, rotation, scale and the whole hierarchy**, matched by the file's own object references (two objects
   with the same name stay apart); groups and Dummy helpers become empties.
 - **Scene units**: a scene saved in millimeters, centimeters, inches or feet arrives at its real size in meters.
@@ -50,8 +52,8 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   with their depth of field; the camera the file renders becomes the scene camera (a VRayPhysicalCamera's exposure
   the scene's view exposure) and the file's render size Blender's.
 
-Not yet, in the order they are planned: the other modifiers (FFD 3x3x3, 4x4x4, box and cylinder, Noise, Bend, the
-other Edit Poly operations…: the object arrives as it was before them), Corona lights, the sky and Skylight,
+Not yet, in the order they are planned: the other modifiers (Bend, Taper, Twist, the Edit Poly operations that
+build new topology, Physique…: the object arrives as it was before them), Corona lights, the sky and Skylight,
 proxies and displacement, Teapot, other shapes (Star, Text, Helix, Donut…), other procedural maps (Gradient Ramp,
 VRayDirt…: simplified to the image below them), animation, bones. EEVEE draws an IES light without its
 distribution. See [docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).
@@ -149,8 +151,8 @@ any importer; it then complains about a missing manifest. Import a `.zip` throug
 **The scene arrives at the wrong size.** The file states its unit and **Units: Auto** uses it. If the scene was
 modelled in another unit than it was saved with, pick that unit in **Units**; **Scale** is an extra factor.
 
-**Objects are missing or misshapen.** A modifier MaxDrop does not apply (FFD 3x3x3, 4x4x4, box or cylinder, Noise,
-Bend, an Edit Poly that does more than move vertices of an Editable Poly…) leaves the object as it was below it;
+**Objects are missing or misshapen.** A modifier MaxDrop does not apply (Bend, Taper, Twist, an Edit Poly that
+extrudes or bevels, Physique…) leaves the object as it was below it, and so does one whose case MaxDrop refuses;
 an object MaxDrop cannot convert arrives as an empty with its 3ds Max class in the custom property `maxdrop_class`.
 The text **MaxDrop Report** (Text Editor) lists them, and what became of the materials.
 

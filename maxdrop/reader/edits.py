@@ -3,26 +3,36 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """The edits the M7 modifiers keep: Edit Mesh, Edit Poly and Edit Spline in a context's per-node data (0x2512),
-FFD 2x2x2 in its own chunks. Read and bounded here, never applied (convert/ decides what it can replay).
+the FFDs' control points in their own chunks. Read and bounded here, never applied (convert/ decides what it can
+replay).
 
     data = modifier.context.data                # reader/modifiers.py: the 0x2512 chunk, or None
     em = read_edit_mesh(data)                   # EditMesh(state, vertex_count, face_count, records in file order)
     ep = read_edit_poly(data)                   # EditPoly(operations in the order they were applied)
     es = read_edit_spline(data)                 # EditSpline(state, inputs, maps, stored)
-    pts = read_ffd(scene.chunk(modifier.index)) # FFD 2x2x2: 8 control points, lattice coordinates
+    pts = read_ffd(scene.chunk(modifier.index), 27)  # an FFD's n control points (8, 27, 64), lattice coordinates
+    level, raw = read_edit_mesh_level(scene.chunk(modifier.index))   # its sub-object level (also read_edit_poly_level)
+    soft, raw = read_edit_mesh_soft(scene.chunk(modifier.index))     # its soft selection switch
+    soft = edit_poly_soft(modifier.blocks)      # an Edit Poly's, from its parameter blocks
+    bits = read_edit_poly_selection(data, 0x0200)   # an Edit Poly's selection (vertices), None when not stored
     CONTEXT_READERS[(superclass, class_id)]     # the reader of a class whose data is in its context
 
 Edit Mesh: 0x2512{0x2740 u32 state, 0x4000{0x0100 u32 vertex count, 0x0110 u32 face count, records}}; a record is
-a u32 count then fixed-size items (Clones 0x0130, Moves 0x0140, MadeFaces 0x0208, AttributeChanges 0x0220,
-SmoothingChanges 0x0230, MapVertices 0x0334, MapFaces 0x0338: one record per chunk), a BitArray (DeletedFaces
-0x0270; Selection 0x0400, 0x0410, 0x0420 when they hold one), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328);
-any other record is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id,
+a u32 count then fixed-size items (Clones 0x0130, Moves 0x0140, MadeFaces 0x0208, FaceRemaps 0x0210,
+AttributeChanges 0x0220, SmoothingChanges 0x0230, MapVerticesSet 0x0330, MapVertices 0x0334, MapFaces 0x0338,
+MapFaceRemaps 0x033B: one record per chunk), a container of a BitArray (DeletedVertices 0x0170, DeletedFaces 0x0270,
+VertexChannels 0x0340, HiddenVertices 0x0430; Selection 0x0400, 0x0410, 0x0420 when they hold one), a u32 channel
+then one f32 per vertex (VertexValues 0x0360), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328); any other record
+is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id,
 0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238 (0x12C3 u32
-count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name). Edit Spline: 0x2512{0x1000{0x1020 u32 state,
-0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output spline, i32 output vertex, 3 x f32
-offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A BitArray 0x2700: u32 bit count, then
-the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly", "Smooth and FFD 2x2x2") says which
-fixture shows what.
+count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name); the selections before them: 0x0200 vertices, 0x0210
+edges, 0x0220 faces, each a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit
+Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS); its soft selection switch (0 off, 1 on:
+geometry.SOFT_SWITCH): Edit Mesh u32 0x2820 in the same chunk, Edit Poly parameter 5 of its ParamBlock2 of block id
+0. Edit Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output
+spline, i32 output vertex, 3 x f32 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A
+BitArray 0x2700: u32 bit count, then the bits, 8 to a byte. docs/FORMAT.md ("Edit Spline, Edit Mesh and Edit Poly",
+"Smooth and FFD 2x2x2", "The FFD family") says which fixture shows what.
 
 The file comes from anywhere: a count is checked against its chunk's size before anything is made; a record cut
 short or longer than its items, a BitArray longer than its chunk, a float that is not finite, a leaf where a
@@ -37,6 +47,7 @@ import math
 import struct
 
 from . import chunks, classids, shapes
+from .geometry import FACE, OBJECT, SOFT_SWITCH, VERTEX
 
 ChunkError = chunks.ChunkError
 
@@ -50,6 +61,8 @@ _BITS = 0x2700
 _MESH_STATE, _MESH_EDIT, _VERTEX_COUNT, _FACE_COUNT = 0x2740, 0x4000, 0x0100, 0x0110
 _CLONES, _MOVES, _MADE_FACES, _ATTRIBUTES, _SMOOTHING = 0x0130, 0x0140, 0x0208, 0x0220, 0x0230
 _DELETED_FACES, _MAP_VERTICES, _MAP_FACES = 0x0270, 0x0334, 0x0338
+_FACE_REMAPS, _MAP_VERTICES_SET, _MAP_FACE_REMAPS, _VERTEX_VALUES = 0x0210, 0x0330, 0x033B, 0x0360
+_DELETED_VERTICES, _VERTEX_CHANNELS, _HIDDEN_VERTICES = 0x0170, 0x0340, 0x0430
 _CONSTANTS = frozenset((0x0300, 0x0320, 0x0324, 0x0328))
 _SELECTIONS = frozenset((0x0400, 0x0410, 0x0420))
 # Edit Poly
@@ -60,11 +73,38 @@ _OFFSET_COUNT, _OFFSETS, _NODE_NAME = 0x12C3, 0x12C4, 0x12C5
 # Edit Spline
 _SPLINE_EDIT, _SPLINE_STATE, _SPLINE_MAP, _INPUTS, _VERTEX_MAP, _STORED = 0x1000, 0x1020, 0x1030, 0x1000, 0x1010, 0x1040
 _STORED_SPLINE = 0x1010
+_POLY_SELECTIONS = frozenset((0x0200, 0x0210, 0x0220))  # vertices, edges, faces
 # FFD
-_FFD_POINTS = 0x0200
+_FFD_POINTS, _FFD_COUNTS = 0x0200, 0x0300
+_COUNTS = struct.Struct("<3I")
+# The level each was left in (docs/FORMAT.md "A sub-object selection below"): reader.geometry's names
+_MESH_LEVEL, _POLY_LEVEL = 0x2800, 0x0100
+EDIT_MESH_LEVELS = {0: OBJECT, 1: VERTEX, 3: FACE}
+EDIT_POLY_LEVELS = {0: OBJECT, 1: VERTEX, 4: FACE}  # 4: polygon level
+# Soft selection (docs/FORMAT.md "A soft selection"): Edit Mesh's chunk; Edit Poly's block id and parameter id
+_MESH_SOFT, _POLY_SOFT_BLOCK, _POLY_SOFT = 0x2820, 0, 5
+# An Edit Poly record's operation id (0x0230) -> the operation's name: docs/FORMAT.md's table (3ds Max's own
+# numbering, the interface's PolyOperationID)
+EDIT_POLY_OPERATIONS = {
+    9: "Cap", 10: "Delete Vertex", 11: "Delete Face", 12: "Detach Vertex", 13: "Detach Face", 14: "Split Edges",
+    15: "Break Vertex", 16: "Collapse Vertex", 17: "Collapse Edge", 18: "Collapse Face", 20: "Slice",
+    21: "Slice Selected Faces", 22: "Weld Vertex", 23: "Weld Edge", 25: "Make Planar", 26: "Remove Isolated Vertices",
+    27: "MeshSmooth", 28: "Tessellate", 29: "Retriangulate", 30: "Flip Face", 31: "Flip Element", 32: "Bevel",
+    33: "Chamfer Vertex", 34: "Chamfer Edge", 35: "Cut", 38: "Inset", 39: "Extrude Vertex", 40: "Extrude Edge",
+    41: "Extrude Face", 43: "Connect Edges", 44: "Connect Vertices", 48: "Remove Isolated Map Vertices",
+    49: "Remove Vertex", 50: "Remove Edge", 51: "Outline", 53: "Transform", 54: "Delete Edge", 56: "Create",
+    57: "Align", 59: "Target Weld Vertex", 61: "Edit Triangulation", 62: "Create Edge", 63: "Clone Vertex",
+    64: "Clone Edge", 65: "Clone Face", 66: "Insert Vertex in Edge", 67: "Insert Vertex in Face", 68: "Autosmooth",
+    69: "Set Smooth", 70: "Set Material", 74: "Bridge Border", 75: "Bridge Polygon", 76: "Make Planar in X",
+    77: "Make Planar in Y", 78: "Make Planar in Z", 80: "Relax", 82: "Bridge Edge", 84: "Remove Edge Remove Vertices",
+    87: "Make Hard Edges", 88: "Make Smooth Edges",
+}
 
 _VECTOR = struct.Struct("<3f")
-_CLONE = struct.Struct("<I3f")
+_CLONE = struct.Struct("<i3f")  # source -1: a vertex made at its offset (FixtureEMTess)
+_INDEXED_VECTOR = struct.Struct("<I3f")
+_REMAP = struct.Struct("<5I")
+_F32 = struct.Struct("<f")
 _MADE_FACE = struct.Struct("<6I")
 _TRIPLE = struct.Struct("<3I")
 _SPLINE_RECORD = struct.Struct("<ii3fI")
@@ -80,7 +120,7 @@ class Bits(collections.namedtuple("Bits", "count indices")):
 
 
 class Clone(collections.namedtuple("Clone", "source offset")):
-    """A vertex made by a clone, appended: at vertex source plus offset."""
+    """A vertex made, appended: at incoming vertex source's position plus offset; source -1: at offset."""
     __slots__ = ()
 
 
@@ -89,8 +129,8 @@ class Move(collections.namedtuple("Move", "vertex offset")):
 
 
 class MadeFace(collections.namedtuple("MadeFace", "lead vertices smoothing flags")):
-    """A face made, appended: lead the first u32 (0 in every fixture), its three vertices, its smoothing groups and
-    flags (the high 16 bits: the zero-based material ID)."""
+    """A face made, appended: lead the face it was made from, its three vertices, its smoothing groups and flags (the
+    high 16 bits: the zero-based material ID; the low bits the edge visibility 0x1, 0x2, 0x4)."""
     __slots__ = ()
 
     @property
@@ -98,8 +138,20 @@ class MadeFace(collections.namedtuple("MadeFace", "lead vertices smoothing flags
         return self.flags >> 16
 
 
+class FaceRemap(collections.namedtuple("FaceRemap", "face corners vertices")):
+    """Face face's corners in mask corners (0x1, 0x2, 0x4: corners 0, 1, 2) go to the same corner of vertices (three
+    indices; a corner not in the mask holds anything): vertices in 0x0210, map vertices in 0x033B."""
+    __slots__ = ()
+
+
+class MapVertexSet(collections.namedtuple("MapVertexSet", "vertex uvw")):
+    """Map vertex vertex set to uvw (0x0330)."""
+    __slots__ = ()
+
+
 class AttributeChange(collections.namedtuple("AttributeChange", "face what value")):
-    """what 0x10: the material ID, value = the zero-based ID shifted left by 5."""
+    """what, a mask: 0x1, 0x2, 0x4 the visibility of edges 1, 2, 3, 0x8 hidden, 0x10 the material ID; value the same
+    bits, the zero-based ID shifted left by 5."""
     __slots__ = ()
 
 
@@ -133,7 +185,42 @@ class SmoothingChanges(collections.namedtuple("SmoothingChanges", "items")):
     __slots__ = ()
 
 
+class FaceRemaps(collections.namedtuple("FaceRemaps", "items")):
+    """0x0210: FaceRemap items, vertices."""
+    __slots__ = ()
+
+
 class DeletedFaces(collections.namedtuple("DeletedFaces", "bits")):
+    __slots__ = ()
+
+
+class DeletedVertices(collections.namedtuple("DeletedVertices", "bits")):
+    """0x0170: the incoming vertices deleted."""
+    __slots__ = ()
+
+
+class HiddenVertices(collections.namedtuple("HiddenVertices", "bits")):
+    """0x0430: the incoming vertices hidden."""
+    __slots__ = ()
+
+
+class VertexChannels(collections.namedtuple("VertexChannels", "bits")):
+    """0x0340: the vertex data channels the edit keeps (bit 1: the vertex weight)."""
+    __slots__ = ()
+
+
+class VertexValues(collections.namedtuple("VertexValues", "channel values")):
+    """0x0360: a vertex data channel's values, one float per incoming vertex (channel 1: the vertex weight)."""
+    __slots__ = ()
+
+
+class MapVerticesSet(collections.namedtuple("MapVerticesSet", "items")):
+    """Map channel 1's map vertices set (0x0330): MapVertexSet items."""
+    __slots__ = ()
+
+
+class MapFaceRemaps(collections.namedtuple("MapFaceRemaps", "items")):
+    """Map channel 1's map faces remapped (0x033B): FaceRemap items, map vertices."""
     __slots__ = ()
 
 
@@ -153,7 +240,8 @@ class Constant(collections.namedtuple("Constant", "id value")):
 
 
 class Selection(collections.namedtuple("Selection", "id bits")):
-    """0x0400 (of the vertex count), 0x0410, 0x0420 (of the face count): a BitArray, no fixture has one."""
+    """A selection, a BitArray: Edit Mesh 0x0400 vertices, 0x0410 edges, 0x0420 faces; Edit Poly 0x0200 vertices,
+    0x0210 edges, 0x0220 faces (stack_select)."""
     __slots__ = ()
 
 
@@ -221,6 +309,10 @@ class EditSpline(collections.namedtuple("EditSpline", "state inputs maps stored"
     __slots__ = ()
 
 
+# Edit Mesh records that are a container of a BitArray: chunk id -> record class
+_BIT_RECORDS = {_DELETED_VERTICES: DeletedVertices, _DELETED_FACES: DeletedFaces, _VERTEX_CHANNELS: VertexChannels,
+                _HIDDEN_VERTICES: HiddenVertices}
+
 _BUDGET = contextvars.ContextVar("maxdrop_edits_budget")  # per read, per thread: [items left]
 
 
@@ -236,10 +328,10 @@ def _refusing(read):
     """read with its own MAX_ITEMS budget, and every ChunkError it meets in the chunk tree (or memory it cannot
     get) turned into an EditError."""
     @functools.wraps(read)
-    def wrapper(chunk):
+    def wrapper(chunk, *args):
         token = _BUDGET.set([MAX_ITEMS])
         try:
-            return read(chunk)
+            return read(chunk, *args)
         except EditError:
             raise
         except (ChunkError, MemoryError, OverflowError) as exc:
@@ -270,9 +362,10 @@ def _u32(chunk):
 
 
 def _finite(values, what):
+    values = tuple(float(x) for x in values)
     if not all(math.isfinite(x) for x in values):
         raise EditError("%s not finite" % what)
-    return tuple(float(x) for x in values)
+    return values
 
 
 def _counted(chunk, item):
@@ -305,14 +398,29 @@ def _bits(chunk):
     return Bits(n, tuple(k * 8 + b for k, byte in enumerate(raw) if byte for b in range(8) if byte >> b & 1))
 
 
-def _vector_items(cls, chunk, what):
-    return tuple(cls(v[0], _finite(v[1:], "%s %d" % (what, k))) for k, v in enumerate(_counted(chunk, _CLONE)))
+def _vector_items(cls, chunk, what, item=_INDEXED_VECTOR):
+    return tuple(cls(v[0], _finite(v[1:], "%s %d" % (what, k))) for k, v in enumerate(_counted(chunk, item)))
+
+
+def _remaps(chunk):
+    return tuple(FaceRemap(v[0], v[1], v[2:]) for v in _counted(chunk, _REMAP))
+
+
+def _vertex_values(chunk):
+    """0x0360: a u32 channel, then f32 values filling the payload."""
+    size = _leaf(chunk).payload_size
+    if size < 4 or size % 4:
+        raise EditError("0x%04X of %d bytes is not a channel and its values" % (chunk.id, size))
+    n = (size - 4) // 4
+    _take(n, "0x%04X" % chunk.id)
+    values = _finite((v for (v,) in _F32.iter_unpack(chunk.view()[4:])), "vertex value")
+    return VertexValues(chunk.unpack("<I")[0], values)
 
 
 def _mesh_record(c):
     cid = c.id
     if cid == _CLONES:
-        return Clones(_vector_items(Clone, c, "clone"))
+        return Clones(_vector_items(Clone, c, "clone", _CLONE))
     if cid == _MOVES:
         return Moves(_vector_items(Move, c, "move"))
     if cid == _MADE_FACES:
@@ -321,8 +429,16 @@ def _mesh_record(c):
         return AttributeChanges(tuple(AttributeChange(*v) for v in _counted(c, _TRIPLE)))
     if cid == _SMOOTHING:
         return SmoothingChanges(tuple(SmoothingChange(*v) for v in _counted(c, _TRIPLE)))
-    if cid == _DELETED_FACES:
-        return DeletedFaces(_bits(c))
+    if cid == _FACE_REMAPS:
+        return FaceRemaps(_remaps(c))
+    if cid == _MAP_FACE_REMAPS:
+        return MapFaceRemaps(_remaps(c))
+    if cid == _MAP_VERTICES_SET:
+        return MapVerticesSet(_vector_items(MapVertexSet, c, "map vertex set"))
+    if cid == _VERTEX_VALUES:
+        return _vertex_values(c)
+    if cid in _BIT_RECORDS:
+        return _BIT_RECORDS[cid](_bits(c))
     if cid == _MAP_VERTICES:
         return MapVertices(tuple(_finite(v, "map vertex %d" % k) for k, v in enumerate(_counted(c, _VECTOR))))
     if cid == _MAP_FACES:
@@ -396,7 +512,7 @@ def _node_data(chunk, k):
 @_refusing
 def read_edit_poly(data):
     """The EditPoly of an Edit Poly's per-node data (the 0x2512 chunk): its operations; the selections stored before
-    them are skipped. EditError when it cannot be read."""
+    them are skipped (read_edit_poly_selection). EditError when it cannot be read."""
     held = _container(data, "per-node data")
     ops = []
     for c in held.children:
@@ -417,6 +533,21 @@ def read_edit_poly(data):
         else:
             ops[-1][4].append(Unknown(c.id, c.payload_size))
     return EditPoly(tuple(Operation(op, sel, params or (), nd, tuple(unknown)) for op, sel, params, nd, unknown in ops))
+
+
+@_refusing
+def read_edit_poly_selection(data, cid):
+    """The Bits of the Edit Poly selection cid (0x0200 vertices, 0x0210 edges, 0x0220 faces) stored before the
+    operations in its per-node data (the 0x2512 chunk), None when it is not there or holds no BitArray. EditError
+    when it cannot be read."""
+    if cid not in _POLY_SELECTIONS:
+        raise EditError("0x%04X is not an Edit Poly selection" % cid)
+    for c in _container(data, "per-node data").children:
+        if c.id == _OPERATION:
+            break
+        if c.id == cid and c.container and c.first(_BITS) is not None:
+            return _bits(c)
+    return None
 
 
 def _stored(chunk):
@@ -455,16 +586,79 @@ def read_edit_spline(data):
 
 
 @_refusing
-def read_ffd(chunk):
-    """FFD 2x2x2's control points from the modifier's own chunk: 8 (x, y, z) in lattice coordinates (0 .. 1 at
-    rest), point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1). EditError when they cannot be read."""
+def read_ffd(chunk, count=FFD_2X2X2_POINTS):
+    """An FFD's control points from the modifier's own chunk: count (x, y, z) in lattice coordinates (0 .. 1 at
+    rest). FFD 2x2x2, 3x3x3 and 4x4x4, m points per axis: point (i, j, k) at index (i m + j) m + k (z fastest; FFD
+    2x2x2's point i at the corner ((i >> 2) & 1, (i >> 1) & 1, i & 1)); FFD(box) and FFD(cyl), their counts from
+    read_ffd_counts: x (around) fastest. Charged to MAX_ITEMS. EditError when they cannot be read."""
     held = _container(chunk, "modifier chunk")
     points = held.first(_FFD_POINTS)
     if points is None:
         raise EditError("no control points (0x0200)")
-    if _leaf(points).payload_size != FFD_2X2X2_POINTS * _VECTOR.size:
-        raise EditError("0x0200 of %d bytes for %d points" % (points.payload_size, FFD_2X2X2_POINTS))
+    if _leaf(points).payload_size != count * _VECTOR.size:
+        raise EditError("0x0200 of %d bytes for %d points" % (points.payload_size, count))
+    _take(count, "0x0200")
     return tuple(_finite(v, "control point %d" % k) for k, v in enumerate(_VECTOR.iter_unpack(points.view())))
+
+
+@_refusing
+def read_ffd_counts(chunk):
+    """FFD(box)'s points per axis (x, y, z), or FFD(cyl)'s around, across and along its axis, from the modifier's own
+    chunk 0x0300 (docs/FORMAT.md "The FFD family"); read_ffd reads that many points, x (around) fastest. EditError
+    when they cannot be read or a count is below 2."""
+    held = _container(chunk, "modifier chunk")
+    counts = held.first(_FFD_COUNTS)
+    if counts is None:
+        raise EditError("no point counts (0x0300)")
+    if _leaf(counts).payload_size != _COUNTS.size:
+        raise EditError("0x0300 of %d bytes, not three counts" % counts.payload_size)
+    n = counts.unpack("<3I")
+    if min(n) < 2:
+        raise EditError("point counts %d x %d x %d" % n)
+    return n
+
+
+def _level(chunk, cid, fmt, levels):
+    held = _container(chunk, "modifier chunk")
+    c = held.first(cid)
+    if c is None:
+        return None, None
+    if _leaf(c).payload_size != struct.calcsize(fmt):
+        raise EditError("0x%04X of %d bytes is not a level" % (cid, c.payload_size))
+    raw = c.unpack(fmt)[0]
+    return levels.get(raw), raw
+
+
+@_refusing
+def read_edit_mesh_level(chunk):
+    """(level, raw) an Edit Mesh was left in, from its own chunk: raw the stored u16 0x2800, level its
+    EDIT_MESH_LEVELS name (None when not listed); (None, None) when it is not stored. EditError when it cannot be
+    read."""
+    return _level(chunk, _MESH_LEVEL, "<H", EDIT_MESH_LEVELS)
+
+
+@_refusing
+def read_edit_poly_level(chunk):
+    """(level, raw) an Edit Poly was left in, from its own chunk's u32 0x0100 (EDIT_POLY_LEVELS), as
+    read_edit_mesh_level."""
+    return _level(chunk, _POLY_LEVEL, "<I", EDIT_POLY_LEVELS)
+
+
+@_refusing
+def read_edit_mesh_soft(chunk):
+    """(soft, raw) of an Edit Mesh, from its own chunk's u32 0x2820: soft True or False (SOFT_SWITCH), None when raw is not
+    listed; (None, None) when it is not stored. EditError when it cannot be read."""
+    return _level(chunk, _MESH_SOFT, "<I", SOFT_SWITCH)
+
+
+def edit_poly_soft(blocks):
+    """Whether an Edit Poly's soft selection is on, from its parameter blocks (reader Modifier.blocks): True or
+    False, None when not stored or not listed."""
+    for _slot, block in sorted(blocks.items()):
+        if block.block_id == _POLY_SOFT_BLOCK:
+            value = block.get(_POLY_SOFT)
+            return SOFT_SWITCH.get(value) if type(value) is int else None
+    return None
 
 
 CONTEXT_READERS = {
