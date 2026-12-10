@@ -8,7 +8,10 @@ triangles, for the records stack_edits and stack_emesh prove (maxdrop-8gz.2, max
 The edit is the context's per-node data (0x2512, reader.edits.read_edit_mesh): the incoming mesh's counts and its
 records, one of each kind whatever order the panel's actions came in, every index counting the incoming mesh. No
 record that changes anything (counts 0: never edited): the input passes as it is (3ds Max now holds triangles of it:
-an Editable Poly's polygons become kind TRIANGULATED). The incoming triangles are 3ds Max's own (order TRIANGLES), or
+an Editable Poly's polygons become kind TRIANGULATED). An edit that only hides faces (0x0220's 0x8) passes it so too
+where it cannot be replayed, as one that only hides vertices does on any mesh; one that only changes edge visibility
+does not: 3ds Max's polygons are its triangles joined across hidden edges, so polygons passed on might no longer be
+3ds Max's. The incoming triangles are 3ds Max's own (order TRIANGLES), or
 3ds Max's own polygons (order POLYGONS) cut along their stored diagonals, polygon after polygon, as every sidecar with
 an Editable Poly below shows (docs/FORMAT.md "On other bases"): a triangle is itself, a quad of diagonal (a, a + 2)
 gives (a, a + 1, a + 2), (a + 2, a + 3, a), its corners counted mod 4 (a 0 and 1 shown). Applied, in this order: the
@@ -60,7 +63,7 @@ _ONCE = frozenset((_CLONES, _MADE_FACES, _REMAPS, _DELETED_VERTICES, _MAP_SET, _
                    _MAP_REMAPS, _CHANNELS, _VALUES, _HIDDEN_VERTICES))
 _HEADER_IDS = (_MAP_COUNT, _MAP_CHANNEL, _MAP_VERTEX_COUNT, _MAP_FACE_COUNT)
 _MAP_RECORDS = (_MAP_SET, _MAP_VERTICES, _MAP_FACES, _MAP_REMAPS)
-_MATERIAL_ID = 0x10
+_MATERIAL_ID, _HIDDEN = 0x10, 0x8
 _ATTRIBUTE_BITS = 0x1F  # 0x1, 0x2, 0x4 edge visibility, 0x8 hidden, 0x10 the material ID
 _ID_SHIFT = 5
 _MAX_ID = 0xFFFF
@@ -128,6 +131,12 @@ _EFFECTLESS = frozenset((_CHANNELS, _VALUES, _HIDDEN_VERTICES, _MAP_COUNT, _MAP_
 
 def _changes_anything(changes):
     return any(_content(rid, r) for rid, rs in changes.items() if rid not in _EFFECTLESS for r in rs)
+
+
+def _only_hides(changes):
+    """Whether the changes that _changes_anything sees are faces' hidden flags alone (edge visibility is not)."""
+    return all(rid == _ATTRIBUTES and not it.what & ~_HIDDEN for rid, rs in changes.items() if rid not in _EFFECTLESS
+               for r in rs for it in _content(rid, r))
 
 
 def _indices(numpy, items, count, what):
@@ -224,9 +233,18 @@ def _extrusion(numpy, data):
 def evaluate(_scene, modifier, carrier):
     """(the Carrier with the edit replayed, no notes); Refused when it is not applied."""
     changes, em = read(modifier)
-    if not _changes_anything(changes):  # counts 0 with a change: refused by the counts below
-        return carrier._replace(order=carrier.order if carrier.order == TRIANGLES else None, diagonals=None,
-                                remap=None, kind=TRIANGULATED if carrier.kind == EDITABLE_POLY else carrier.kind), ()
+    if _changes_anything(changes):  # counts 0 with a change: refused by _replayed's counts
+        try:
+            return _replayed(modifier, carrier, changes, em), ()
+        except Refused:
+            if not _only_hides(changes):
+                raise
+    return carrier._replace(order=carrier.order if carrier.order == TRIANGLES else None, diagonals=None, remap=None,
+                            kind=TRIANGULATED if carrier.kind == EDITABLE_POLY else carrier.kind), ()
+
+
+def _replayed(modifier, carrier, changes, em):
+    """The Carrier with changes (read's, of the EditMesh em) replayed; Refused when they are not."""
     import numpy
     data, sides = carrier.data, None
     if carrier.order == POLYGONS and carrier.diagonals is not None:
@@ -295,8 +313,8 @@ def evaluate(_scene, modifier, carrier):
     if gone:
         out = _without_vertices(numpy, out, numpy.asarray(gone, dtype=numpy.int64))
     if sides is not None:  # the caps whole: 3ds Max's triangles of them, flat
-        return carrier._replace(data=out, order=None, kind=TRIANGULATED, diagonals=None, remap=None), ()
-    return carrier._replace(data=out, order=TRIANGLES, kind=EDITABLE_MESH, diagonals=None, remap=None), ()
+        return carrier._replace(data=out, order=None, kind=TRIANGULATED, diagonals=None, remap=None)
+    return carrier._replace(data=out, order=TRIANGLES, kind=EDITABLE_MESH, diagonals=None, remap=None)
 
 
 def _on_extrusion(items, deleted, gone, sides):

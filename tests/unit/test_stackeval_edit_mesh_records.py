@@ -182,6 +182,37 @@ class Applied(unittest.TestCase):
         self.assertEqual(out.data.material_ids.tolist(), [3, 7])
         self.assertEqual(out.data.loop_vertices.tolist(), [0, 1, 2, 1, 3, 2])
 
+    def test_only_hidden_faces_pass_a_mesh_they_are_not_replayed_on(self):
+        """0x0220 with 0x8 alone (FixtureEMFaceHide) changes nothing, whatever the order of the faces below: the mesh
+        passes as below an Edit Mesh never edited, also one made on other counts (as hidden vertices do)."""
+        quad = [[0, 1, 3, 2]]
+        hide = counted(0x0220, "<3I", (1, 0x8, 8))
+        for kind, stored, after in ((stackeval.PRIMITIVE, None, stackeval.PRIMITIVE),
+                                    (stackeval.EXTRUSION, None, stackeval.EXTRUSION),
+                                    (stackeval.EDITABLE_POLY, 5, stackeval.TRIANGULATED)):  # a dead vertex
+            with self.subTest(kind):
+                c = stackeval.of_base(mesh(QUAD, quad, stored_vertices=stored) if stored else mesh(QUAD, quad), kind)
+                out, notes = run(hide, carrier=c)
+                self.assertIs(out.data, c.data)
+                self.assertEqual((notes, out.order, out.kind), ((), None, after))
+        c = triangles()
+        out, _ = run(hide, carrier=c, counts=(9, 9))
+        self.assertIs(out.data, c.data)
+        self.assertEqual((out.order, out.kind), (stackeval.TRIANGLES, stackeval.EDITABLE_MESH))
+
+    def test_edge_visibility_or_hidden_faces_alone_on_an_editable_poly_give_its_triangles(self):
+        """Where the polygons can be cut into 3ds Max's own triangles they are: an Edit Mesh above needs them."""
+        for bit in (0x4, 0x8):
+            with self.subTest(bit=bit):
+                data = mesh(QUAD, [[0, 1, 3, 2]])
+                data.diagonals = numpy.asarray([0, 2], dtype=numpy.uint32)
+                out, _ = run(counted(0x0220, "<3I", (0, bit, bit)),
+                             carrier=stackeval.of_base(data, stackeval.EDITABLE_POLY))
+                self.assertEqual((out.order, out.kind), (stackeval.TRIANGLES, stackeval.EDITABLE_MESH))
+                self.assertEqual(out.data.loop_vertices.tolist(), [0, 1, 3, 3, 2, 0])
+                out, _ = run(counted(0x0140, "<I3f", (3, 1.0, 0.0, 0.0)), carrier=out)
+                self.assertEqual(out.data.positions[3].tolist(), [2.0, 1.0, 0.0])
+
     def test_hidden_vertices_and_weights_change_nothing(self):
         out, _ = run(bitarray(0x0430, 4, 2), bitarray(0x0340, 2, 1),
                      leaf(0x0360, u32(1) + struct.pack("<4f", 2, 1, 1, 1)))
@@ -265,6 +296,22 @@ class Refused(unittest.TestCase):
 
     def test_an_attribute_bit_outside_0x1f(self):
         self.refused("^attribute change 0x20 is not evaluated$", counted(0x0220, "<3I", (0, 0x24, 4)))
+
+    def test_on_a_primitive_edge_visibility_or_an_id_is_refused(self):
+        """Edge visibility says which triangles 3ds Max joins into polygons: polygons passed on might not be its own.
+        Beside a hidden face either still counts."""
+        c = stackeval.of_base(mesh(QUAD, [[0, 1, 3, 2]]), stackeval.PRIMITIVE)
+        hide = (1, 0x8, 8)
+        for items in ([(0, 0x4, 0x4)], [(0, 0xC, 0xC)], [hide, (0, 0x1, 0)], [(0, 0x10, 32)], [(0, 0x18, 40)],
+                      [hide, (0, 0x10, 32)]):
+            with self.subTest(items=items):
+                self.refused("^the mesh below is a primitive", counted(0x0220, "<3I", *items), carrier=c)
+        self.refused("^the mesh below is a primitive", counted(0x0220, "<3I", hide),
+                     counted(0x0140, "<I3f", (0, 1.0, 0.0, 0.0)), carrier=c)
+
+    def test_a_hidden_face_past_the_count_beside_a_move(self):
+        self.refused("^face 2 past the count 2$", counted(0x0220, "<3I", (2, 0x8, 8)),
+                     counted(0x0140, "<I3f", (0, 1.0, 0.0, 0.0)))
 
     def test_a_record_given_twice(self):
         clone = counted(0x0130, CLONE, (3, 0.0, 0.0, 1.0))

@@ -710,7 +710,11 @@ counted as 3ds Max's `k - 2` triangles each: a deleted side face or one given an
 (they take the caps out of their plane, so 3ds Max's result depends on the caps' triangles, which one Rectangle does
 not show), and so does a change to a cap face, a cap that is not flat or any other extrusion (several segments,
 splines or holes). An Edit Mesh that changes nothing passes the polygons on; 3ds
-Max then holds triangles of them, which a Smooth above evaluates as a primitive's (flat polygons only).
+Max then holds triangles of them, which a Smooth above evaluates as a primitive's (flat polygons only). One that only
+hides faces passes them on so where it cannot be replayed (a Box): the flag, which MaxDrop does not keep, changes
+no triangle (FixtureEMFaceHide). One that only changes edge visibility stays refused there: 3ds Max's polygons are
+the triangles joined across hidden edges, so the polygons below may no longer be 3ds Max's, and the faces the record
+names are not known.
 
 The Cylinder under the Smooth (above) has MaxDrop's vertices in 3ds Max's order, its triangles in another (3ds Max
 ring by ring, MaxDrop side by side): the Smooth needs neither.

@@ -27,7 +27,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   the extrusion of one closed spline in one segment its changes to side faces are applied too. Other kinds of edit
   (Turn, Divide and faces made in Create mode among them), made or remapped faces on a mesh with a map channel other
   than 1, an index naming a made vertex or face, made vertices under a modifier context other than the object's own,
-  an Edit Mesh on a primitive, moving an extrusion's vertices or changing its caps, on an Editable Poly with deleted
+  an Edit Mesh on a primitive (one that only hides faces passes it as it is),
+  moving an extrusion's vertices or changing its caps, on an Editable Poly with deleted
   vertices or faces or one cut otherwise, or under a modifier context with a scale, a shear or a mirror, and an edit
   made on other counts than the mesh below are not applied (a line in the report, naming the record of an edit not
   applied).
