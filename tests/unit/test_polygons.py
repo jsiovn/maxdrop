@@ -354,6 +354,23 @@ class Join(unittest.TestCase):
         self.assertGreater(joined.seams, 0)
         self.assertGreater(len(calls), polygons.MAP_WORK // polygons.CHECK_STEP)
 
+    def test_an_extrusion_below_an_edit_mesh_gives_its_sides_and_caps(self):
+        """3ds Max 2020 hides the splits of an Extrude's sides and caps: a pentagon's is 5 quads and 2 pentagons (32
+        vertices after one TurboSmooth iteration)."""
+        k = 5
+        ring = [(numpy.cos(2 * numpy.pi * i / k), numpy.sin(2 * numpy.pi * i / k)) for i in range(k)]
+        sides = [[i, (i + 1) % k, k + (i + 1) % k, k + i] for i in range(k)]
+        faces = sides + [list(range(k))[::-1], list(range(k, 2 * k))]
+        totals = numpy.array([len(f) for f in faces])
+        data = geometry.MeshData(numpy.array([(x, y, z) for z in (0, 1) for x, y in ring], dtype=numpy.float32),
+                                 numpy.array(sum(faces, []), dtype=numpy.int32),
+                                 (numpy.cumsum(totals) - totals).astype(numpy.int32), numpy.ones(7, dtype=numpy.uint32),
+                                 numpy.zeros(7, dtype=numpy.uint16), {})
+        cut, count = edit_mesh._extrusion(numpy, data)
+        joined = polygons.join(cut, cut.hidden)
+        self.assertEqual((count, joined.kept, sorted(_turned(f) for f in _faces(joined.data))),
+                         (10, 0, sorted(_turned(f) for f in faces)))
+
     def test_random_triangles_give_faces_blender_holds(self):
         """Whatever the triangles: no face with a vertex twice, every index in range, the summed area vector kept."""
         rng = numpy.random.default_rng(9)

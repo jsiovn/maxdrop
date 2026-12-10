@@ -1790,8 +1790,10 @@ Not joined: a primitive's caps and an Extrude's grid caps. 3ds Max hides the inn
 smoother makes one polygon of it (FixtureSmCylinder, a Cylinder collapsed to an Editable Mesh, is joined so), but the
 mesh MaxDrop builds from a primitive's or an Extrude's parameters has no edge visibility: its fan stays triangles.
 
-Blender 5.2's evaluated meshes have 3ds Max's counts, boxes and shading on the other nodes of the fixture
-(`tests/blender/run.py`; but FixtureSmShellOnly's rim, [Shell](#modifiers-converted-to-blender-modifiers) above), two iterations, 0 iterations and a TurboSmooth above another among them.
+The evaluated meshes of Blender 4.2, 4.5 and 5.2 have 3ds Max's counts, boxes and shading on the other nodes of the
+fixture (`tests/blender/run.py`; but for FixtureSmShellOnly's rim, as [a Shell's on a
+plane](#modifiers-converted-to-blender-modifiers)), two iterations, 0 iterations and a TurboSmooth above another among
+them.
 
 ## Primitives
 
