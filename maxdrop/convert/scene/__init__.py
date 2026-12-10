@@ -143,20 +143,23 @@ Blender modifiers: right above what is evaluated here (the run; a UVW Map left u
 run of TurboSmooth, MeshSmooth, Shell and Symmetry that render becomes node.converted (convert.modifiers
 ModifierDescriptions, bottom first), built as Subdivision Surface, Solidify and Mirror; the first other modifier,
 or one the rules refuse, ends the run, and each of the four above it is an issue.
-The lowest converted smoother that changes the shading sets the mesh's, which adds ("shading", SMOOTH or CREASE) to the mesh key: SMOOTH
-leaves no sharp edge or flat face, CREASE keeps them and sets md.creases. A converted Shell gives its rim smoothing
-groups of its own in 3ds Max, hard against both surfaces: unless a smoother with Smooth Result is above it, the
-mesh's open edges join its sharp edges (after a SMOOTH smoother cleared them) and ("rim", True) the mesh key; with
-Mirrors below the Shell, but the open edges a Mirror welds shut (both ends within its threshold of their copies: a
-seam once welded), and the rim entry of the key holds those Mirrors; what Solidify still cannot do (auto smooth
-splitting the rim's sharper corners, the override group) is an issue, named once per Shell and mesh, only when the
-mesh has open edges. A Symmetry right above the lowest Shell (only Symmetries converted below it) whose slice plane
-holds the mesh's open edges drops the rim the Shell made there in 3ds Max and welds the cut: where that rim lies on
-the plane (lowered()), its Mirror is moved below the Solidify (node.converted is in Blender's order), which welds the
-cut before the shell is made, and the rim is that of the Mirrors below; otherwise an issue. ("seam", the Mirrors
-below the Shell, those right above it) joins the mesh key before its shading entry. Viewport levels that would give
-an object more than convert.modifiers.MAX_VIEWPORT_CORNERS face corners are lowered (an issue).
-describe(..., convert_modifiers=False) converts nothing.
+Below a converted TurboSmooth or MeshSmooth an Editable Mesh's triangles are joined across their hidden edges, as 3ds
+Max joins them before it subdivides (smoothed, convert.polygons): ("polygons", ...) in the mesh key; without one the
+mesh stays triangles.
+The lowest converted smoother that changes the shading sets the mesh's, which adds ("shading", SMOOTH or CREASE) to
+the mesh key: SMOOTH leaves no sharp edge or flat face, CREASE keeps them and sets md.creases. A converted Shell
+gives its rim smoothing groups of its own in 3ds Max, hard against both surfaces: unless a smoother with Smooth
+Result is above it, the mesh's open edges join its sharp edges (after a SMOOTH smoother cleared them) and ("rim",
+True) the mesh key; with Mirrors below the Shell, but the open edges a Mirror welds shut (both ends within its
+threshold of their copies: a seam once welded), and the rim entry of the key holds those Mirrors; what Solidify still
+cannot do (auto smooth splitting the rim's sharper corners, the override group) is an issue, named once per Shell and
+mesh, only when the mesh has open edges. A Symmetry right above the lowest Shell (only Symmetries converted below it)
+whose slice plane holds the mesh's open edges drops the rim the Shell made there in 3ds Max and welds the cut: where
+that rim lies on the plane (lowered()), its Mirror is moved below the Solidify (node.converted is in Blender's
+order), which welds the cut before the shell is made, and the rim is that of the Mirrors below; otherwise an issue.
+("seam", the Mirrors below the Shell, those right above it) joins the mesh key before its shading entry. Viewport
+levels that would give an object more than convert.modifiers.MAX_VIEWPORT_CORNERS face corners are lowered (an
+issue). describe(..., convert_modifiers=False) converts nothing.
 
 Layers: each node names its layer's object index (None without one, or when the layer record cannot be read, which
 is an issue); desc.layers holds the layers that hold a node and their parent layers, in the Layer Manager's order
@@ -206,4 +209,5 @@ from .rims import (
     _shading, _rim, _mirrors, _seam, _lowered, _unit, _reflection, welded, _rim_edges, _mirrored, _mirror_once,
     _face_normals, lowered, rim_issues, _name_rim, _rim_mirrors, _name_seam, _large,
 )
+from .smoothed import _below, _cut, _polygons_part, _smoothed
 from .walk import describe, read, _base_mesh

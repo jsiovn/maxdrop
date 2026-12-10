@@ -10,6 +10,7 @@ from .meshes import _positions, mesh_area, mesh_description, valid_faces
 from .nodes import _primitive
 from .stack import _class_name, _converted, _Extrusions, _offset, _SPENT_KIND
 from .rims import _shading
+from .smoothed import _below, _smoothed
 
 
 def _emitter(scene, t, desc, meshes, values, base, node, name, meters, swatches, built, check=None, stacks=None,
@@ -18,12 +19,13 @@ def _emitter(scene, t, desc, meshes, values, base, node, name, meters, swatches,
     modifiers of its mesh object as on node (ModifierDescriptions, budgeted)), or (None, None, ()) when it has no mesh
     MaxDrop builds (meshes caches the reason, an issue on every node). The mesh is the mesh object's mesh below its
     modifiers (_emitter_mesh) in its object space with the light node's offset baked (V-Ray places it at the light's
-    object transform); the modifiers above it are converted with that offset (_converted: told and convert as there;
-    their issues as a mesh node's), a converted smoother that separates by smoothing groups creasing the mesh's sharp
-    edges (md.creases, as _described does: the shape and so the area depend on it; a smoother's SMOOTH shading and a
-    Shell's rim change the shading only, which an emitter does not show). The description's issues, and the line
-    naming the modifiers neither evaluated nor converted (but those _converted names), are named on the first
-    node. extrusions: as _emitter_mesh's."""
+    object transform), its triangles joined as _described joins them below a converted smoother; the modifiers above
+    it are converted with that offset (_converted: told and convert as there; their issues as a mesh node's), a
+    converted smoother that separates by smoothing groups creasing the mesh's sharp edges (md.creases, as _described
+    does: the shape and so the area depend on it; a smoother's SMOOTH shading and a Shell's rim change the shading
+    only, which an emitter does not show). The description's issues, and the line naming the modifiers neither
+    evaluated nor converted (but those _converted names), are named on the first node. extrusions: as
+    _emitter_mesh's."""
     if base not in meshes:
         meshes[base] = _emitter_mesh(scene, desc, values, node, meters, built, check, stacks, extrusions)
     found = meshes[base]
@@ -34,13 +36,20 @@ def _emitter(scene, t, desc, meshes, values, base, node, name, meters, swatches,
     offset = _offset(t, node)
     key = (EMITTER, base, mesh_base, offset)
     md = desc.meshes.get(key)
+    named = set() if told is None else set(told)  # told gets them once the mesh is made
+    converted, issues = _converted(scene, rest, meters, offset, named, convert)
     if md is None:
+        below, joins = _below(converted), []
+        if data.hidden is not None and below is not None:
+            data, joins = _smoothed(data, data.hidden, below, offset, meters, check)
         md = desc.meshes[key] = mesh_description(key, name, data, offset, meters, check)
+        desc.issues.extend((node, x) for x in joins)
         if md.dropped_faces:
             desc.issues.append((node, "geometry: %d faces with a repeated vertex or doubled, left out"
                                 % md.dropped_faces))
     md.users.append(node)
-    converted, issues = _converted(scene, rest, meters, offset, set() if told is None else told, convert)
+    if told is not None:
+        told.update(named)
     converted, more = rules.budget(converted, len(md.loop_vertices))
     desc.issues.extend((node, x) for x in issues + more)
     if _shading(converted) == rules.CREASE:

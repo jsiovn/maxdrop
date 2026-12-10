@@ -16,6 +16,11 @@ import types
 import unittest
 from unittest import mock
 
+try:
+    import numpy
+except ImportError:  # optional here: CI installs it, Blender ships it
+    numpy = None
+
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
 if _TESTS not in sys.modules:
     _tests = types.ModuleType(_TESTS)
@@ -171,6 +176,30 @@ class MeshLightFixture(unittest.TestCase):
             desc = conv.read(MESH_FIXTURE)
         creased = sorted(n.name for n in desc.nodes if n.emitter is not None and desc.meshes[n.mesh].creases)
         self.assertEqual(creased, ["FixtureEmitterOwn"])
+
+    def test_own_mesh_joined_below_its_smoother(self):
+        """An Editable Mesh as the light's own mesh: its two triangles one quad below a converted smoother, as a mesh
+        node's; two triangles without one. The area is the same."""
+        real = conv._mesh_of
+        geometry = importlib.import_module(_PKG + ".reader.geometry")
+        smoother = conv.rules.ModifierDescription(1, conv.rules.SUBSURF, "", "TurboSmooth", True,
+                                                  (("levels", 1), ("render_levels", 1)), None, None)
+
+        def triangles(*args):
+            base, data, stack = real(*args)
+            pick = [0, 1, 2, 0, 2, 3]
+            maps = {ch: m._replace(indices=m.indices[pick]) for ch, m in data.maps.items()}
+            return base, geometry.MeshData(data.positions, data.loop_vertices[pick], data.loop_starts[[0, 0]] + [0, 3],
+                                           data.smoothing_groups[[0, 0]], data.material_ids[[0, 0]], maps,
+                                           hidden=numpy.array([0, 0, 1, 1, 0, 0], dtype=bool)), stack
+
+        for converted, faces in (((smoother,), [4]), ((), [3, 3])):
+            with patching.patch_all(conv, "_mesh_of", triangles), \
+                    patching.patch_all(conv, "_converted", lambda *_a, c=converted: (c, [])):
+                desc = conv.read(MESH_FIXTURE)
+            node = next(n for n in desc.nodes if n.name == "FixtureEmitterOwn")
+            self.assertEqual(desc.meshes[node.mesh].loop_totals.tolist(), faces)
+            self.assertAlmostEqual(desc.emitters[node.emitter].area, 0.0003, delta=1e-9)
 
     def test_a_refused_shell_is_named_once(self):
         """A Shell the rules refuse: _converted's line names it, the line of the modifiers left out does not."""

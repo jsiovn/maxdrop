@@ -22,7 +22,7 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
-    classids, deform_smooth_nodes, FakeBlock, hard_edges, hard_from_triangles, mesh, numpy, pblock,
+    classids, deform_smooth_nodes, FakeBlock, hard_edges, hard_from_triangles, mesh, numpy, pblock, ROOT,
     sidecar, smooth, smooth_modifier, stackeval,
 )
 
@@ -242,6 +242,26 @@ class SmoothRules(unittest.TestCase):
         got = smooth._coloured(numpy, numpy.arange(32), few[:, 0], few[:, 1], numpy.zeros((0, 2), dtype=numpy.int64))
         self.assertEqual(len(set(got.tolist())), 32)
 
+    def test_the_bits_are_3ds_max_s(self):
+        """Auto smooth's own bits, not only its hard edges: stack_smoothed's folded grid of 15 regions (its probed mesh,
+        six bits); by vertex, not by edge, which would hand out three."""
+        record = sidecar(os.path.join(ROOT, "tests", "fixtures", "stack_smoothed.eval.jsonl"))["FixtureSmSmooth"]
+        below = record["probed"]
+        out, _notes = self.evaluate(smooth_modifier(threshold=math.radians(10)),
+                                    mesh(below["verts"], below["faces"]))
+        self.assertEqual(out.data.smoothing_groups.tolist(), below["sg"])
+        self.assertEqual(len(set(below["sg"])), 6)
+
+    def test_more_than_32_regions_in_one_vertex(self):
+        """A pleated fan of 40 triangles, every edge hard: no bit for each region around the hub; by edge two do."""
+        n = 40
+        p = [(0, 0, 0)] + [(math.cos(2 * math.pi * k / n), math.sin(2 * math.pi * k / n), 0.3 * (k % 2))
+                           for k in range(n)]
+        out, _notes = self.evaluate(smooth_modifier(threshold=math.radians(10)),
+                                    mesh(p, [[0, 1 + k, 1 + (k + 1) % n] for k in range(n)]))
+        self.assertEqual(len(hard_edges(out.data)), n)
+        self.assertEqual(sorted(set(out.data.smoothing_groups.tolist())), [1, 2])
+
     def test_a_mesh_of_another_kind_is_refused(self):
         with self.assertRaisesRegex(stackeval.Refused, r"^the mesh below is of another kind \(not measured\)$"):
             self.evaluate(smooth_modifier(), mesh(FOLDED, TRIANGLES), None)
@@ -261,7 +281,7 @@ class SmoothRules(unittest.TestCase):
         fourth (the greedy assignment, not one bit per region)."""
         p = [(0, 0, 0), (1, 0, 0), (0.5, 1, 0), (0.5, -1, 0), (0.5, 0.5, 0.001)]
         faces = [[0, 1, 2], [0, 1, 4], [1, 0, 3], [4, 1, 2]]
-        with mock.patch.object(smooth, "_coloured", side_effect=AssertionError("one bit per region")):
+        with mock.patch.object(smooth, "_by_vertex", side_effect=AssertionError("one bit per region")):
             out, _notes = self.evaluate(smooth_modifier(threshold=math.radians(80)), mesh(p, faces))
         g = out.data.smoothing_groups.tolist()
         self.assertEqual(g[0] & g[1], 0)

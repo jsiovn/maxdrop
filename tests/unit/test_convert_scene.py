@@ -122,6 +122,7 @@ UV_LAYERS = {
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises are applied (approximated), FixtureNoiseUVW's UVW Map above too
+    "stack_smoothed": ["UVMap"],  # grids, a box and a cylinder below TurboSmooths and MeshSmooths, their polygons joined
     "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
 }
@@ -320,6 +321,17 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # applied
           "stack_soft": ["modifiers: FFD 2x2x2 not applied: a sub-object selection below: a soft selection (not "
                          "measured)"] * 4,
+          # stack_smoothed: a polygon around a hole, a Symmetry that slices through hidden edges, a Shell's
+          # rim, a Shell on bent quads below a smoother
+          "stack_smoothed": [
+              "modifiers: 1 polygons below a smoother meet a vertex twice (around a hole, or with hidden edges all "
+              "around): Blender holds no such face, their triangles are smoothed instead",
+              "modifiers: Shell below a smoother on faces bent along 8 hidden edges: 3ds Max moves it along the "
+              "triangles' normals, MaxDrop along the joined faces'",
+              "modifiers: Shell: auto smooth: 4 corners of the rim sharper than 45 degrees shade smooth (3ds Max "
+              "splits the rim there)",
+              "modifiers: Symmetry slices through 3 hidden edges below a smoother: 3ds Max keeps a point at each cut, "
+              "the smoothed shape differs there"],
           # stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
           "stack_basic": ["modifiers: Noise not applied: its modifier context is not the identity (not measured)"]
           * 2,
@@ -401,6 +413,9 @@ SHARP_EDGES_EPOLY = {"FixtureEPClearSmooth": 27, "FixtureEPDelete": 21, "Fixture
                      "FixtureEPDeleteKeep": 21}
 # stack_rest: FixtureRestSkin's TurboSmooth (Smooth Result) is converted above the Skin passed and smooths every edge
 SHARP_EDGES_REST = {"FixtureRestSkin": 0}
+# stack_smoothed: grids of one group, smoothed; separate by smoothing groups the edges between the joined groups (the
+# Smooth's as 3ds Max's: 7 of 12), a Shell alone its rim
+SHARP_EDGES_SMOOTHED_GRIDS = {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12}
 
 
 def _run_py_table(name):
@@ -560,6 +575,8 @@ class Fixtures(unittest.TestCase):
                     if o["name"] in BUILT_BELOW:
                         self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                          BUILT_BELOW[o["name"]], "%s %s" % (name, node.name))
+                    elif name == "stack_smoothed" and any(c.kind == "SUBSURF" for c in node.converted):
+                        pass  # its triangles joined: test_polygons.py, against the sidecar's polygons
                     elif primitive and o["modifiers"]:  # 3ds Max's counts are after the TurboSmooth
                         self.assertTrue(node.converted, "%s %s" % (name, node.name))
                     elif extruded or primitive:  # 3ds Max's counts are of triangles, after converted modifiers
@@ -650,6 +667,7 @@ class Fixtures(unittest.TestCase):
                     "stack_epoly": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_rest": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_noise": SHARP_EDGES_SEGMENTED_BOX,
+                    "stack_smoothed": 0,
                     "stack_soft": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_rest_b": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
@@ -681,6 +699,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_XFORM.get(md.name, want_here)
                 if name == "stack_epoly":
                     want_here = SHARP_EDGES_EPOLY.get(md.name, want_here)
+                if name == "stack_smoothed":
+                    want_here = SHARP_EDGES_SMOOTHED_GRIDS.get(md.name, want_here)
                 if name == "stack_rest":
                     want_here = SHARP_EDGES_REST.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))

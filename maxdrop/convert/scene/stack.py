@@ -12,6 +12,7 @@ from .descriptions import _SPENT, ChunkError, LayerDescription, MAX_BUILT_CORNER
 from .meshes import _merged_edges, _positions, mesh_description
 from .nodes import _shape
 from .rims import _large, _rim_edges, _unit, lowered
+from .smoothed import _polygons_part, _smoothed
 
 
 def _evaluated(scene, stacks, node, issues, i, shape):
@@ -315,16 +316,22 @@ def _ran(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ran
     return _Ran(key, carrier, tuple(done), stop, tuple(repeat), fits)
 
 
-def _described(desc, ran, node, name, offset, meters, shading=None, check=None, rim=False, mirrors=(), above=()):
-    """The key in desc.meshes of _Ran ran's mesh on node, made on first use: ran.key extended by ("shading",
-    shading) when a converted smoother changes the shading (SMOOTH: no sharp edge or flat face; CREASE: the sharp
-    edges creased), then by ("rim", True) when a converted Shell's rim is hardened (_rim): the open edges join the
-    sharp ones. Above the Mirrors mirrors (_mirrors), ("rim", their settings and mirror matrices) instead, and the
-    open edges they weld shut stay smooth (_rim_edges): marked sharp, the weld would make them a hard seam. With
-    Mirrors above right above the Shell (_seam; mirrors then those below it), ("seam", the settings and matrices of
-    mirrors, those of above) before the shading entry; md.lowered and md.seam_issue say which of them go below the
-    Shell (lowered()), and the rim is that of mirrors and those. check goes to mesh_description."""
-    key = ran.key
+def _described(desc, ran, node, name, offset, meters, shading=None, check=None, rim=False, mirrors=(), above=(),
+               below=None):
+    """The key in desc.meshes of _Ran ran's mesh on node, made on first use: ran.key extended, below a converted
+    smoother (below, the converted modifiers between: smoothed._below), by what the join of its triangles adds
+    (_polygons_part; _smoothed's issues on the first node), then by ("shading", shading) when a converted smoother
+    changes the shading (SMOOTH: no sharp edge or flat face; CREASE: the sharp edges creased), then by ("rim", True)
+    when a converted Shell's rim is hardened (_rim): the open edges join the sharp ones. Above the Mirrors mirrors
+    (_mirrors), ("rim", their settings and mirror matrices) instead, and the open edges they weld shut stay smooth
+    (_rim_edges): marked sharp, the weld would make them a hard seam. With Mirrors above right above the Shell
+    (_seam; mirrors then those below it), ("seam", the settings and matrices of mirrors, those of above) before the
+    shading entry; md.lowered and md.seam_issue say which of them go below the Shell (lowered()), and the rim is that
+    of mirrors and those. check goes to mesh_description."""
+    key, carrier = ran.key, ran.carrier
+    part = _polygons_part(carrier.hidden, below)
+    if part is not None:
+        key = key + (part,)
     if above:
         key = key + (("seam", tuple((m.settings, m.mirror) for m in mirrors),
                       tuple((m.settings, m.mirror) for m in above)),)
@@ -334,7 +341,11 @@ def _described(desc, ran, node, name, offset, meters, shading=None, check=None, 
         key = key + (("rim", tuple((m.settings, m.mirror) for m in mirrors) or True),)
     md = desc.meshes.get(key)
     if md is None:
-        md = desc.meshes[key] = mesh_description(key, name, ran.carrier.data, offset, meters, check)
+        data = carrier.data
+        if part is not None:
+            data, issues = _smoothed(data, carrier.hidden, below, offset, meters, check)
+            desc.issues.extend((node, x) for x in issues)
+        md = desc.meshes[key] = mesh_description(key, name, data, offset, meters, check)
         md.applied = ran.done
         if shading == rules.SMOOTH:
             md.sharp_faces[:] = False
