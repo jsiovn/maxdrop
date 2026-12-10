@@ -203,7 +203,9 @@ class Hook(unittest.TestCase):
 class Passed(unittest.TestCase):
     """What a modifier of the run passes on (stackeval.passed), per row of docs/FORMAT.md's Open list."""
 
-    DATA = mesh(STRIP[:4], [[0, 1, 2], [1, 3, 2]])  # 4 vertices, 2 triangles
+    @classmethod
+    def setUpClass(cls):  # not in the class body: that runs without numpy too, the skip or not
+        cls.DATA = mesh(STRIP[:4], [[0, 1, 2], [1, 3, 2]])  # 4 vertices, 2 triangles
 
     def em(self, level, *records, incoming=None, order=stackeval.TRIANGLES, counts=(4, 2), held=None):
         m = edit_mesh_modifier(edit_mesh_data(*records, counts=counts))
