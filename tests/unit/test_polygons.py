@@ -12,8 +12,10 @@ scene asks for them (convert/scene/smoothed.py).
 import importlib
 import os
 import sys
+import time
 import types
 import unittest
+from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
 if _TESTS not in sys.modules:
@@ -53,6 +55,26 @@ def _mesh(faces, positions, hidden=(), groups=None, ids=None, uv=None, uv_faces=
                              numpy.asarray([1] * n if groups is None else groups, dtype=numpy.uint32),
                              numpy.asarray([0] * n if ids is None else ids, dtype=numpy.uint16), maps)
     return data, flags
+
+
+def _fan(n):
+    """_mesh of n triangles around vertex n, the spokes hidden, each triangle with map vertices of its own."""
+    turn = 2 * numpy.pi * numpy.arange(n) / n
+    k = numpy.arange(n)
+    rim = numpy.stack((numpy.cos(turn), numpy.sin(turn), numpy.zeros(n)), axis=1)
+    data, hidden = _mesh(numpy.stack((k, (k + 1) % n, numpy.full(n, n)), axis=1), numpy.concatenate((rim, [[0, 0, 0]])),
+                         uv=numpy.random.default_rng(1).random((3 * n, 3)), uv_faces=numpy.arange(3 * n))
+    hidden[:] = numpy.tile([False, True, True], n)
+    return data, hidden
+
+
+def _area(data):
+    """The summed area vector of the faces (twice the area)."""
+    total = numpy.zeros(3)
+    for face in _faces(data):
+        p = data.positions[face].astype(numpy.float64)
+        total += numpy.cross(p[1:-1] - p[0], p[2:] - p[0]).sum(axis=0)
+    return total
 
 
 def _faces(data):
@@ -320,6 +342,33 @@ class Join(unittest.TestCase):
         self.assertGreaterEqual(joined.kept, 1)
         self.assertEqual([len(f) for f in _faces(joined.data)], [3] * 4)
 
+    def test_a_large_polygon_with_seams_is_bounded(self):
+        """16,000 triangles around one vertex, each with map vertices of its own: the corners walked stop at MAP_WORK
+        (half a minute without it) and check() is called by the work."""
+        data, hidden = _fan(16000)
+        calls = []
+        start = time.perf_counter()
+        joined = polygons.join(data, hidden, lambda: calls.append(1))
+        self.assertLess(time.perf_counter() - start, 20.0)
+        self.assertEqual((joined.kept, joined.data.loop_totals.tolist()), (0, [16000]))
+        self.assertGreater(joined.seams, 0)
+        self.assertGreater(len(calls), polygons.MAP_WORK // polygons.CHECK_STEP)
+
+    def test_random_triangles_give_faces_blender_holds(self):
+        """Whatever the triangles: no face with a vertex twice, every index in range, the summed area vector kept."""
+        rng = numpy.random.default_rng(9)
+        for turn in range(300):
+            nv, nf = int(rng.integers(3, 12)), int(rng.integers(1, 24))
+            tri = rng.integers(0, nv, (nf, 3))
+            data, _h = _mesh(tri, rng.random((nv, 3)), uv=rng.random((7, 2)) @ numpy.eye(2, 3),
+                             uv_faces=rng.integers(0, 7, (nf, 3)))
+            joined = polygons.join(data, rng.random(3 * nf) < 0.7, split=bool(turn % 2)).data
+            for face in _faces(joined):
+                self.assertTrue(len(face) >= 3 and len(set(face)) == len(face), (turn, face))
+            self.assertTrue((joined.loop_vertices < len(joined.positions)).all(), turn)
+            self.assertTrue((joined.maps[1].indices < len(joined.maps[1].uvw)).all(), turn)
+            self.assertTrue(numpy.allclose(_area(joined), _area(data), atol=1e-5), turn)
+
     def test_two_triangles_back_to_back_stay_two(self):
         data, _h = _mesh([[0, 1, 2], [0, 2, 1]], self.SQUARE[:3])
         for flags in (numpy.ones(6, dtype=bool), numpy.array([1, 0, 0, 0, 0, 1], dtype=bool)):
@@ -379,6 +428,21 @@ class Smoothed(unittest.TestCase):
         mirror = self.mirror(bisect=False)  # no slice: no matrix in the part
         self.assertNotEqual(smoothed._polygons_part(hidden, (mirror,)), smoothed._polygons_part(hidden, (shell,)))
 
+    def test_parts_that_meet_in_a_point_below_a_shell_are_named(self):
+        """3ds Max 2020: two triangles on one vertex, a Shell and a TurboSmooth above, 55 vertices and 80 triangles."""
+        data, hidden = _mesh([[0, 1, 2], [0, 3, 4]], [(0, 0, 0), (1, 0, 0), (1, 1, 0), (-1, 0, 0), (-1, -1, 0)])
+        for below, points, issues in (((), 6, []), ((self.modifier(rules.SOLIDIFY),), 5, [smoothed.LOOSE % (0, 1)])):
+            made, got = smoothed._smoothed(data, hidden, below, None, 1.0)
+            self.assertEqual((len(made.positions), got), (points, issues))
+
+    def test_map_seams_past_the_limit_are_named(self):
+        data, hidden = _fan(20)
+        with mock.patch.object(polygons, "MAP_WORK", 200):
+            made, issues = smoothed._smoothed(data, hidden, (), None, 1.0)
+        self.assertEqual((made.loop_totals.tolist(), len(issues)), ([20], 1))
+        self.assertIn("do not go on over the map seam at", issues[0])
+        self.assertEqual(smoothed._smoothed(data, hidden, (), None, 1.0)[1], [])
+
     def test_a_smoothed_and_a_plain_node_of_one_base_have_their_own_meshes(self):
         """Also where the smoother leaves the shading alone (shading None): the key tells them apart."""
         data, hidden = _mesh([[0, 1, 2], [0, 2, 3]], Join.SQUARE, [(0, 2)])
@@ -409,7 +473,7 @@ class Smoothed(unittest.TestCase):
         positions = [(0, -1, 0), (0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1)]
         data, hidden = _mesh([[0, 1, 3], [1, 0, 2], [0, 1, 4]], positions, [(0, 1)])
         made, issues = smoothed._smoothed(data, hidden, (self.modifier(rules.SOLIDIFY),), None, 1.0)
-        self.assertEqual((len(made.positions), issues), (5, [smoothed.LOOSE % 1]))
+        self.assertEqual((len(made.positions), issues), (5, [smoothed.LOOSE % (1, 2)]))
         made, issues = smoothed._smoothed(data, hidden, (), None, 1.0)
         self.assertEqual((len(made.positions), issues), (7, []))
 

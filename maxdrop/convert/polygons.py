@@ -5,13 +5,15 @@
 """The polygons 3ds Max makes of a triangle mesh before a TurboSmooth or MeshSmooth subdivides it (docs/FORMAT.md
 "The polygons a smoother subdivides"; measured on 3ds Max 2020, the stack_smoothed fixture and about 190 probes).
 
-    joined = join(data, hidden, check)  # a Joined(data, kept, loose, edges, bent): reader MeshData data of triangles, hidden
-                                        # a bool per loop (MeshData.hidden)
+    joined = join(data, hidden, check)  # a Joined(data, kept, loose, edges, bent, fans, seams): reader MeshData data
+                                        # of triangles, hidden a bool per loop (MeshData.hidden)
     joined.data                         # the MeshData with the polygons (data itself where nothing changes)
     joined.kept                         # polygons Blender cannot hold, left as their triangles
     joined.loose                        # triangles on an edge of more than two faces, or of two that run it one way
     joined.edges                        # the edges joined across: their vertices in data, (E, 2)
     joined.bent                         # how many of them join two triangles that are not in one plane
+    joined.fans                         # vertices more where each fan of faces has its own (split False: not made)
+    joined.seams                        # joins at a map seam whose corners kept their own map values (MAP_WORK)
 
 1. A triangle that uses a vertex twice goes.
 2. Face after face: one that runs an edge in a direction an earlier face already took comes loose (its own vertices);
@@ -24,7 +26,8 @@
    its map corners at the edge; the groups are united. Per map channel the other's corners keep their map vertices where
    the two agree at both ends of the edge (MAP_TOLERANCE), else the larger one's mapping goes on over them: affine,
    through the edge's ends and the larger one's corner nearest to the point (3ds Max's own for two triangles, for more
-   in most corners).
+   in most corners). Every such join walks the polygon's corners: past MAP_WORK corners in a mesh they keep their own
+   map values (seams).
 5. A polygon that meets a vertex twice (around a hole, or with nothing but hidden edges all around it) is no face in
    Blender: its triangles stay (kept).
 
@@ -38,10 +41,12 @@ from ..reader import geometry
 MAP_TOLERANCE = 5e-4  # map vertices 1e-4 apart are one to 3ds Max, 1e-3 apart a seam
 BENT = 1e-3  # radians between the normals of two triangles that are not in one plane
 AREA_TOLERANCE = 1e-6  # relative: sizes this near are equal (3ds Max's single precision)
-CHECK_STEP = 1 << 14  # hidden edges of the loop between two calls of check()
+MAP_WORK = 1 << 23  # corners the joins at map seams may walk in one mesh (some 3 s)
+CHECK_STEP = 1 << 18  # the loop's work between two calls of check(), in corners walked (some 0.1 s)
+EDGE_WORK, SEAM_WORK = 16, 1024  # what a join costs besides, without and with a seam, in the same unit
 
 
-class Joined(collections.namedtuple("Joined", "data kept loose edges bent")):
+class Joined(collections.namedtuple("Joined", "data kept loose edges bent fans seams")):
     """What join() makes (the module's docstring)."""
     __slots__ = ()
 
@@ -60,25 +65,27 @@ def join(data, hidden, check=None, split=True):
     check()
     half = numpy.arange(len(partner))
     ahead, back = half + numpy.where(half % 3 == 2, -2, 1), half + numpy.where(half % 3 == 0, 2, -1)
-    vertices, sources = (_split(numpy, tri, whole, partner, back, len(data.positions)) if split else
-                         (tri.reshape(-1), None))
+    vertices, sources = _split(numpy, tri, whole, partner, back, len(data.positions))
+    fans = 0 if sources is None else len(sources)
+    if not split:
+        vertices, sources = tri.reshape(-1), None
     check()
     first = half[(partner > half) & hidden & hidden[partner]]  # one side of each joined edge, in the edges' order
     first = first[(partner[ahead[first]] != back[partner[first]]) | (partner[back[first]] != ahead[partner[first]])]
     edges = tri.reshape(-1)[numpy.stack((first, ahead[first]), axis=1)]
     if whole.all() and sources is None and not len(first):
-        return Joined(data, 0, len(loose), edges, 0)
+        return Joined(data, 0, len(loose), edges, 0, fans, 0)
     mesh = _Mesh(numpy, data, tri, vertices, partner)
     count = numpy.bincount(numpy.concatenate((first, partner[first])) // 3, minlength=len(tri))
     pair = (count[first // 3] == 1) & (count[partner[first] // 3] == 1)
     quads = _quads(mesh, first[pair])
     check()
-    rest, kept = _polygons(mesh, first[~pair], check)
+    rest, kept, seams = _polygons(mesh, first[~pair], check)
     alone = numpy.flatnonzero(whole & (count == 0))
     single = _Faces(alone, numpy.full(len(alone), 3), (3 * alone[:, None] + half[:3]).reshape(-1),
                     data.smoothing_groups[alone])
     return Joined(_built(mesh, (single, quads, rest), sources), kept, len(loose), edges,
-                  mesh.bent(first))
+                  mesh.bent(first), fans, seams)
 
 
 def _unchecked():
@@ -242,10 +249,12 @@ def _quads(mesh, first):
 
 class _Loop:
     """The triangles of the larger polygons as rings of half-edges, joined one hidden edge at a time: corner, the loop
-    each half-edge's first corner takes its values from; root, the triangle each was joined into."""
+    each half-edge's first corner takes its values from; root, the triangle each was joined into. check() is called
+    by the work done."""
 
-    def __init__(self, mesh, faces):
+    def __init__(self, mesh, faces, check):
         numpy = mesh.numpy
+        self.check, self.due, self.walked, self.seams = check, 0, 0, 0
         self.mesh, self.numpy = mesh, numpy
         self.next, self.before, self.corner = {}, {}, {}
         for f in faces:
@@ -260,6 +269,12 @@ class _Loop:
         self.groups = dict(zip(faces, mesh.data.smoothing_groups[faces].tolist()))
         self.values = {ch: {} for ch in mesh.data.maps}  # loop -> the value given to it
         self.where = mesh.tri.reshape(-1)
+
+    def work(self, amount):
+        self.due += amount
+        if self.due >= CHECK_STEP:
+            self.due = 0
+            self.check()
 
     def find(self, f):
         while self.root[f] != f:
@@ -288,6 +303,7 @@ class _Loop:
 
     def edge(self, h):
         """Join the faces on both sides of hidden edge h (its first half-edge)."""
+        self.work(EDGE_WORK)
         g = int(self.mesh.partner[h])
         a, b = self.find(h // 3), self.find(g // 3)
         if a == b:
@@ -301,7 +317,7 @@ class _Loop:
         else:
             keeps, gives, s, o = b, a, g, h
         s1, o1, s0, o0 = self.next[s], self.next[o], self.before[s], self.before[o]
-        self._map(keeps, s, s1, o, o1)
+        self._map(keeps, gives, s, s1, o, o1)
         self.corner[o1] = self.corner[s]
         self._link(s0, o1)
         self._link(o0, s1)
@@ -336,8 +352,8 @@ class _Loop:
         m = self.mesh.data.maps[ch]
         return self.numpy.asarray(m.uvw[m.indices[loop]], dtype=self.numpy.float64)
 
-    def _map(self, keeps, s, s1, o, o1):
-        """The map values of the corners that come over edge s -> s1 (o -> o1 on their side)."""
+    def _map(self, keeps, gives, s, s1, o, o1):
+        """The map values of the corners of gives that come over edge s -> s1 of keeps (o -> o1 on their side)."""
         numpy, corner = self.numpy, self.corner
         new = ring = None
         for ch, given in self.values.items():
@@ -345,6 +361,12 @@ class _Loop:
             if not _apart(numpy, numpy.array(ends[:2]), numpy.array(ends[2:])).any():
                 continue
             if new is None:
+                corners = self.total[keeps] + self.total[gives] * (32 + self.total[keeps] // 64)
+                if self.walked + corners > MAP_WORK:
+                    self.seams += 1
+                    return
+                self.walked += corners
+                self.work(SEAM_WORK + corners)
                 new = []
                 h = self.next[o1]
                 while h != o:
@@ -376,14 +398,13 @@ class _Loop:
 
 def _polygons(mesh, edges, check):
     """(the _Faces of the polygons joined on the half-edges edges, one side of each in the edges' order; how many of
-    them stay triangles)."""
+    them stay triangles; _Loop.seams)."""
     numpy = mesh.numpy
     faces = numpy.unique(numpy.concatenate((edges, mesh.partner[edges])) // 3).tolist()
-    loop = _Loop(mesh, faces)
-    for n, h in enumerate(edges.tolist()):
-        if n % CHECK_STEP == 0:
-            check()
+    loop = _Loop(mesh, faces, check)
+    for h in edges.tolist():
         loop.edge(h)
+    check()
     members = collections.defaultdict(list)
     for f in faces:
         members[loop.find(f)].append(f)
@@ -412,7 +433,7 @@ def _polygons(mesh, edges, check):
             mesh.moved[ch][0].append(numpy.fromiter(given, dtype=numpy.int64, count=len(given)))
             mesh.moved[ch][1].append(numpy.array(list(given.values())))
     return _Faces(numpy.array(face, dtype=numpy.int64), numpy.array(total, dtype=numpy.int64),
-                  numpy.array(loops, dtype=numpy.int64), numpy.array(groups, dtype=numpy.uint32)), kept
+                  numpy.array(loops, dtype=numpy.int64), numpy.array(groups, dtype=numpy.uint32)), kept, loop.seams
 
 
 def _built(mesh, parts, sources):

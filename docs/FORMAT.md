@@ -1761,14 +1761,17 @@ order of the steps. The grid of quads gives 49 vertices and 72 triangles after o
    apart are a seam) the corners keep their coordinates; at a seam the larger part's mapping goes on over the other,
    affine (FixtureSmSeam). Of two triangles that is 3ds Max's, every corner; of three and more with a seam between them
    it is in most corners only (a Cylinder's cap under its planar mapping among them): the picture is slightly off on
-   such a polygon.
+   such a polygon. Polygons of very many corners (some thousand joins at seams in one mesh): the corners past a limit of
+   work keep their own coordinates, a line in the report.
 
 A polygon that meets a vertex twice (FixtureSmRing, around a hole: 3ds Max 35 vertices and 44 triangles; or a closed
 surface with every edge hidden) is no face in Blender: its triangles are smoothed, a line in the report.
 
 The edge visibility comes from an Editable Mesh's triangle flags ([Geometry](#geometry)) and goes up the stack as 3ds
 Max's does: an Edit Mesh changes it by its `0x0220` records and gives its made faces their own, and the split of an
-Editable Poly's quad below it is hidden (FixtureSmEditMesh, FixtureSmEditMeshPoly); a Smooth, an FFD, an Edit Poly that
+Editable Poly's quad below it is hidden (FixtureSmEditMesh, FixtureSmEditMeshPoly), as is that of an extrusion's side
+quad and what cuts its caps (probed, a Rectangle and a pentagon: the Extrude and the Edit Mesh above show the same
+edges, and one TurboSmooth iteration gives 26 and 32 vertices, each side and cap one polygon); a Smooth, an FFD, an Edit Poly that
 moves vertices (FixtureSmEditPoly) and the other evaluated classes leave it. Without a smoother the mesh stays triangles
 as before, and so does what a Shell (FixtureSmShellOnly) or a Symmetry (FixtureSmSymmetryOnly) alone makes of it.
 
@@ -1779,8 +1782,9 @@ but for three cases, each a line in the report:
   the joined faces' (FixtureSmShell: at most 0.07 off at an amount of 2, the counts and the shading equal).
 - A Symmetry that slices through hidden edges: 3ds Max keeps a point at each cut (FixtureSmSymmetryCut: 69 vertices,
   108 triangles; Blender 63 and 96).
-- Triangles on an edge of more than two faces: 3ds Max takes them off only after the Shell or Symmetry, so they stay on
-  the mesh.
+- Triangles on an edge of more than two faces, and parts that meet in a single point: 3ds Max takes the mesh apart only
+  after the Shell or Symmetry, MaxDrop leaves it together (probed: two triangles on one vertex under a Shell and a
+  TurboSmooth, 55 vertices and 80 triangles in 3ds Max, as the Shell makes an edge of four faces there).
 
 Not joined: a primitive's caps and an Extrude's grid caps. 3ds Max hides the inner edges of a Cylinder's cap fan, so a
 smoother makes one polygon of it (FixtureSmCylinder, a Cylinder collapsed to an Editable Mesh, is joined so), but the
