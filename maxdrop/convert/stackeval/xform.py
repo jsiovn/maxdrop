@@ -15,7 +15,8 @@ XForm makes) is the identity (reader.modifiers).
 
 The gizmo and the center are evaluated at frame 0, as the FFD lattice and the UVW Map gizmo: their controllers'
 other issues are notes. The center is read as the class the fixture shows, a Position XYZ of three float
-controllers (a missing one 0, as a node's Position XYZ); without a center reference c is 0.
+controllers (a missing one 0, as a node's Position XYZ); without a center reference c is 0. noise.py imports gizmo()
+and center() for its own slots 0 and 1: a change to either changes the Noise too.
 
 Refused (not applied, the reason the report gives): a sub-object selection below (Selected or Unknown: no fixture
 shows XForm above one); no context; a context matrix that is not a rotation and a translation (base.is_rigid: a
