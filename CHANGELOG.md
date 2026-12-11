@@ -28,8 +28,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   extruded, chamfered, broken and tessellated vertices and faces with their mapping on map channel 1, flipped faces,
   material IDs and smoothing groups set per face, deleted faces (map channels follow), also when one Edit Mesh is
   shared by several objects and for an Edit Mesh above an Edit Mesh. On the extrusion of one closed spline in one
-  segment its changes to side faces are applied too. Not applied, each a line in the report that names the record of
-  an edit not applied: other kinds of edit (Turn, Divide and faces made in Create mode among them), made or remapped
+  segment its changes to side faces are applied too. Not applied, each a line in the report (another kind of edit
+  named by its record): other kinds of edit (Turn, Divide and faces made in Create mode among them), made or remapped
   faces on a mesh with a map channel other than 1, an index naming a made vertex or face, made vertices under a
   modifier context other than the object's own, an Edit Mesh on a primitive (one that only hides faces passes it as it
   is), moving an extrusion's vertices or changing its caps, an Edit Mesh on an Editable Poly with deleted vertices or
@@ -67,8 +67,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   selected vertices alone and a Smooth above a face selection smooths the selected faces alone (the others keep their
   groups). Above a selection no test file shows (another level, an empty selection, one passed up through another
   modifier, an Edit Mesh or Edit Poly above one, a level not stored, a modifier added before the level was set) or one
-  with soft selection on (or its switch not read) they are not applied, with a line in the report naming "a sub-object
-  selection below" or its soft selection.
+  with soft selection on (or its switch not read) the FFD or Smooth is not applied, with a line in the report naming
+  "a sub-object selection below" or its soft selection. An Edit Mesh or Edit Poly replays its own edits whatever is
+  selected below it; a TurboSmooth, MeshSmooth, Shell or Symmetry above a selection is applied to the whole object, as
+  in 1.1.0 (not measured).
 - Modifiers: an Attribute Holder, a Skin or a Morpher no longer stops what sits above it: the mesh goes on as it is
   below (3ds Max's own result at rest), a UVW Map above is applied and a TurboSmooth, MeshSmooth, Shell or Symmetry
   above is kept as a Blender modifier. The Attribute Holder counts as applied; Skin and Morpher stay not applied, with
@@ -84,6 +86,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   outside 0 to 1, a scale of 0 or below and a Noise above a sub-object selection are not applied (a line in the
   report).
 
+### Changed
+
+- Modifiers: a UVW Map right above an Editable Poly or Editable Mesh left in a sub-object level with a selection other
+  than faces (vertices, an empty one, any no test file shows), or with soft selection on (or its switch not read), is
+  not applied, where 1.1.0 mapped every face: the object keeps its stored coordinates, with a line in the report
+  naming the selection.
+
 ### Fixed
 
 - Cameras: a VRayPhysicalCamera of the cinematic or video type gets the exposure V-Ray renders for it (the shutter
@@ -96,15 +105,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Modifiers: a TurboSmooth or MeshSmooth on an Editable Mesh, or above an Edit Mesh, smooths 3ds Max's polygons: the
   triangles joined across their hidden edges (with their smoothing groups, material IDs and map channels), where 1.1.0
   smoothed an Editable Mesh's triangles themselves, which gave a denser and differently shaped mesh. Also on a mesh
-  light's mesh. A mesh without a smoother stays triangles. Above an auto smooth of the whole object the join goes by
-  the group numbers 3ds Max hands out (not with Prevent Indirect Smoothing). A polygon around a hole, and a Shell on
-  bent faces or a Symmetry that cuts through hidden edges below the smoother, still differ from 3ds Max (a line in the
-  report).
+  light's mesh. A mesh without a smoother stays triangles. An auto smooth of a whole object hands out 3ds Max's own
+  group numbers, which the joined polygons unite (not with Prevent Indirect Smoothing). A polygon around a hole, and a
+  Shell on bent faces or a Symmetry that cuts through hidden edges below the smoother, still differ from 3ds Max (a
+  line in the report).
 - Modifiers: a UVW Map above an object left at face or polygon level maps the selected faces alone, as 3ds Max does;
   the other faces keep their stored coordinates (1.1.0 mapped every face, with the gizmo fitted to the selection).
-  Above another sub-object selection, one no test file shows or one with soft selection on (or its switch not read),
-  it keeps the stored coordinates, with a line in the report naming the selection (right above an Editable Poly or
-  Editable Mesh 1.1.0 mapped every face there too).
 
 ## [1.1.0] - 2026-11-30
 
