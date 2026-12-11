@@ -175,7 +175,7 @@ class Applied(unittest.TestCase):
         self.assertEqual(c.data.maps[1].uvw[2].tolist(), [0.0, 1.0, 0.0])
 
     def test_edge_visibility_and_hidden_change_nothing_but_the_id_does(self):
-        """0x0220's bits 1, 2, 4 and 8 (edge visibility, hidden): nothing MaxDrop builds; the ID only where 0x10."""
+        """0x0220's bits 1, 2, 4 and 8 (edge visibility, hidden) change no triangle; the ID only where 0x10."""
         c = triangles()
         c.data.material_ids[:] = [3, 5]
         out, _ = run(counted(0x0220, "<3I", (0, 0x4, 0x4), (1, 0x18, 7 << 5 | 8)), carrier=c)

@@ -22,10 +22,13 @@ the lowest bits, one per region at most, is an assumption drawn from stack_selec
 selection is hard when no face around it has a bit below the selection's count of regions (_selected_groups refuses
 otherwise, and when MaxDrop's own bits would meet one around it).
 
-The groups 3ds Max assigns are not reproduced, only its hard edges and flat faces, which is what mesh_description
-reads: auto smooth gives one bit per region, adjacent regions different bits (a greedy colouring); prevent indirect,
-or a hard edge of more than two faces inside one region, a greedy assignment whose bits give exactly the hard-edge
-set (_assigned). The carrier then says its groups are not 3ds Max's (groups_native False).
+What counts is 3ds Max's hard edges and flat faces, which is what mesh_description reads. Auto smooth gives one bit
+per region, in the order of their first faces the lowest no region sharing a vertex has: 3ds Max's own bits on every
+sidecar (stack_bases, stack_deform, stack_select, stack_smoothed), which a join of triangles below a smoother unites
+(convert.polygons); where more than 32 regions meet in a vertex, the lowest no region across an edge has. Prevent
+indirect, or a hard edge of more than two faces inside one region, a greedy assignment whose bits give exactly the
+hard-edge set (_assigned), not 3ds Max's. The carrier says its groups are not 3ds Max's in every case (groups_native
+False).
 
 Refused: a block that cannot be read (missing, animated, not a number), a threshold that is not finite, an edge whose
 angle lies within ON_THRESHOLD of the threshold (which side 3ds Max takes is open; a primitive's band 2 PLANAR wider),
@@ -228,7 +231,8 @@ def _auto_regions(data, threshold, indirect, cut=False):
     else:
         smooth = region[f] == region[g]
         if not (region[more[:, 0]] == region[more[:, 1]]).any():
-            return _coloured(numpy, region, f[~smooth], g[~smooth], more), count
+            groups = _by_vertex(numpy, region, lv, face)
+            return _coloured(numpy, region, f[~smooth], g[~smooth], more) if groups is None else groups, count
     groups = _assigned(n, f[smooth].tolist(), g[smooth].tolist(),
                        numpy.concatenate((numpy.stack((f[~smooth], g[~smooth]), axis=1), more)).tolist())
     out = numpy.asarray(groups, dtype=numpy.uint32)
@@ -268,22 +272,52 @@ def _selected_groups(numpy, data, threshold, cut, mask):
     return out
 
 
+def _by_vertex(numpy, region, lv, face):
+    """One bit per region, as 3ds Max: in the order of their first faces the lowest that no region sharing a vertex
+    has; None when a vertex has more than MAX_GROUPS regions or a region finds no bit."""
+    roots, of_face = numpy.unique(region, return_inverse=True)
+    of_face = of_face.reshape(-1)
+    count = len(roots)
+    at = numpy.unique(lv.astype(numpy.int64) * count + of_face[face])  # (vertex, region), sorted
+    vertex, at = at // count, at % count
+    links, step = [], 1
+    while step <= MAX_GROUPS:
+        same = vertex[step:] == vertex[:-step]
+        if not same.any():
+            break
+        links.append(numpy.unique(at[:-step][same] * count + at[step:][same]))
+        step += 1
+    else:
+        return None
+    links = numpy.unique(numpy.concatenate(links)) if links else numpy.zeros(0, dtype=numpy.int64)
+    colour = _colours(numpy, links // count, links % count, count)
+    return None if colour is None else (numpy.uint32(1) << numpy.asarray(colour, dtype=numpy.uint32))[of_face]
+
+
 def _coloured(numpy, region, f, g, more):
     """One bit per region, adjacent regions (through the hard pairs) different bits, lowest first."""
     roots, of_face = numpy.unique(region, return_inverse=True)
-    pairs = numpy.concatenate((numpy.stack((f, g), axis=1), more))
-    ra, rb = of_face[pairs[:, 0]], of_face[pairs[:, 1]]
+    pairs = of_face.reshape(-1)[numpy.concatenate((numpy.stack((f, g), axis=1), more))]
+    colour = _colours(numpy, pairs[:, 0], pairs[:, 1], len(roots))
+    if colour is None:
+        raise Refused("more than %d smoothing groups needed" % MAX_GROUPS)
+    return (numpy.uint32(1) << numpy.asarray(colour, dtype=numpy.uint32))[of_face.reshape(-1)]
+
+
+def _colours(numpy, ra, rb, count):
+    """Per region 0 .. count - 1 in turn the lowest of MAX_GROUPS colours none linked to it (the pairs ra, rb) has; None
+    when one finds none."""
     links = numpy.unique(numpy.concatenate((numpy.stack((ra, rb), axis=1), numpy.stack((rb, ra), axis=1))), axis=0)
-    starts = numpy.searchsorted(links[:, 0], numpy.arange(len(roots) + 1))
-    colour = [-1] * len(roots)
+    starts = numpy.searchsorted(links[:, 0], numpy.arange(count + 1))
+    colour = [-1] * count
     others = links[:, 1].tolist()
-    for r in range(len(roots)):
+    for r in range(count):
         used = {colour[o] for o in others[starts[r]:starts[r + 1]]}
         c = next((k for k in range(MAX_GROUPS) if k not in used), None)
         if c is None:
-            raise Refused("more than %d smoothing groups needed" % MAX_GROUPS)
+            return None
         colour[r] = c
-    return (numpy.uint32(1) << numpy.asarray(colour, dtype=numpy.uint32))[of_face]
+    return colour
 
 
 def _assigned(n, f, g, hard):

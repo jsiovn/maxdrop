@@ -22,6 +22,7 @@ from .stack import (
     _mapped_mesh, _name_zeroed, _not_extruded, _offset, _rest, _Runs, _shaped, _split,
 )
 from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors, _seam, _shading, _unit
+from .smoothed import _below
 
 
 def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, views=None, cancel=None,
@@ -107,7 +108,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                         shell, (seam, above) = _rim(conv), _seam(conv)
                         mirrors = _mirrors(conv, seam if shell is None else shell)
                         key = _described(desc, ran, i, name, offset, meters, _shading(conv), check,
-                                         shell is not None, mirrors, above)
+                                         shell is not None, mirrors, above, _below(conv))
                 if key is not None:
                     kind = MESH
                     moved = above[:desc.meshes[key].lowered]
@@ -177,7 +178,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                         shell, (seam, above) = _rim(converted), _seam(converted)
                         mirrors = _mirrors(converted, seam if shell is None else shell)
                         key = _described(desc, ran, i, name, offset, meters, _shading(converted), check,
-                                         shell is not None, mirrors, above)
+                                         shell is not None, mirrors, above, _below(converted))
                         desc.issues.extend((i, x) for x in conv_issues)
                         moved = above[:desc.meshes[key].lowered]
                         converted = _lowered(converted, seam, moved)

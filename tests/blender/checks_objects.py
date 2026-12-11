@@ -212,7 +212,12 @@ def check_extruded(label, ob, node, o, meters, plan):
 # Blender's Mirror welds it (84): the same surface, so only the box is compared there
 # FixtureShellUnderSymNoWeld: 3ds Max's slice drops the Shell's rim on the plane and leaves the cut open (44 vertices,
 # 64 triangles), Blender's Mirror without its weld keeps both copies of that rim (80 triangles): the report names it
-EVAL_COUNT_DIFFERS = {"FixtureOrder", "FixtureShellUnderSymNoWeld"}
+# FixtureSmRing: 3ds Max smooths a polygon around a hole, which Blender holds as its triangles; FixtureSmSymmetryCut:
+# 3ds Max keeps a point where the slice cuts a hidden edge (the report names both)
+EVAL_COUNT_DIFFERS = {"FixtureOrder", "FixtureShellUnderSymNoWeld", "FixtureSmRing", "FixtureSmSymmetryCut"}
+# the ring again; FixtureSmShell: 3ds Max's Shell moves the bent quads along their triangles' normals, Blender's along
+# the joined quads' (the report names it): its sides off by at most this, in file units
+EVAL_BOX_DIFFERS = {"FixtureSmRing": 0.7, "FixtureSmShell": 0.08}
 # Blender's evaluated (flat, regions, hard edges) where it is not 3ds Max's, pinned so that a change shows. 3ds Max
 # gives a Shell's rim smoothing groups of its own, hard against both surfaces, which the open edges marked sharp give
 # Blender too, but for two cases the report names: auto smooth also splits the rim where its faces turn by more than
@@ -223,7 +228,9 @@ EVAL_COUNT_DIFFERS = {"FixtureOrder", "FixtureShellUnderSymNoWeld"}
 # in Blender that corner edge lands on the plane as the seam between the other side and its copy, a hard edge that
 # splits one more region (the vertex and triangle counts agree).
 SMOOTHING_DIFFERS = {"FixtureShellPlane": (0, 3, 8), "FixtureShellOverride": (0, 11, 24),
-                     "FixtureSymmetryTurned": (0, 7, 17)}
+                     "FixtureSymmetryTurned": (0, 7, 17),
+                     # auto smooth splits the rim at the grid's four corners, as FixtureShellPlane (3ds Max 6 and 28)
+                     "FixtureSmShellOnly": (0, 3, 24)}
 FACING_TOLERANCE = 1e-4  # the oracle's: a winding normal's z within it faces sideways
 
 
@@ -355,7 +362,7 @@ def check_converted(label, ob, node, o, meters, desc):
     # plane, 3ds Max's Symmetry slices beside it (FixtureSymmetryTurned: a corner 0.062 off the plane, threshold 0.2)
     weld = max([dict(c.settings)["merge_threshold"] / meters for c in node.converted
                 if c.kind == 'MIRROR' and dict(c.settings)["use_mirror_merge"]] or [0.0])
-    tolerance = BBOX_TOLERANCE + weld
+    tolerance = EVAL_BOX_DIFFERS.get(o["name"], BBOX_TOLERANCE) + weld
     check(label + ": evaluated world box = 3ds Max's", close(lo, o["bbox_min"], tolerance)
           and close(hi, o["bbox_max"], tolerance),
           "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"], o["bbox_max"]))

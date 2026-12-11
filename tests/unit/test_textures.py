@@ -168,7 +168,9 @@ class BoundsTest(Tree):
             self.touch("lib", "f%d.png" % n)
         self.touch("lib2", "g.png")
         idx = self.index(user_dirs=[lib, lib2], max_entries=3)
-        self.assertIsNotNone(idx.find("f0.png"))
+        # which three depends on the file system's order
+        found = [n for n in range(5) if idx.find("f%d.png" % n)]
+        self.assertEqual(len(found), 3, found)
         self.assertIsNone(idx.find("f4.png"))
         self.assertIsNone(idx.find("g.png"))  # the budget is per rule
         self.assertEqual(idx.report.truncated, [(USER, lib, 3)])
