@@ -7,7 +7,7 @@
     found = entry(modifier)             # Entry(evaluate, moves, key, passes) of a reader Modifier's class, None without
                                         # one
     c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind, diagonals, remap,
-                                        # selection)
+                                        # selection, hidden)
     mask = selected(c, VERTEX, modifier.context)    # an evaluator's hook: None (everything) or what it acts on
     sel = passed(scene, modifier, cls, incoming, before, after)    # what goes on above a modifier of the run
     c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated
@@ -37,12 +37,14 @@ TRIANGULATED (it holds triangles that cut the data's polygons along diagonals th
 or polygons an Edit Mesh passed on), EXTRUSION, or None for anything no rule knows (a class read beside them, what
 an Edit Poly made of triangles). diagonals and remap are an Editable Poly's stored triangulation diagonals and
 stored-to-live vertex index (reader.geometry MeshData), None when not known: an evaluator that changes the faces
-clears them; the others carry them (Carrier._replace keeps them). selection is what the object below passes up
-(docs/FORMAT.md "A sub-object selection below"): None (everything), Selected (a level and a mask) or Unknown (not
-shown); the stack sets it after every modifier (passed), an evaluator that acts on a selection asks selected() for
-its mask (the FFDs' vertices, Smooth faces; convert/scene/stack.py does it for a UVW Map), so that it refuses above
-any other. Edit Mesh and Edit Poly replay their edits by index whatever is selected below: they do not ask, and what
-they pass up above a selection is Unknown (passed).
+clears them; the others carry them (Carrier._replace keeps them). hidden says which edges of 3ds Max's triangles are
+hidden, a bool per loop (an Editable Mesh's; what an Edit Mesh made, which replays it), None where the data's faces
+are the polygons 3ds Max smooths: an evaluator that changes the loops replaces it. selection is what the object below
+passes up (docs/FORMAT.md "A sub-object selection below"): None (everything), Selected (a level and a mask) or
+Unknown (not shown); the stack sets it after every modifier (passed), an evaluator that acts on a selection asks
+selected() for its mask (the FFDs' vertices, Smooth faces; convert/scene/stack.py does it for a UVW Map), so that it
+refuses above any other. Edit Mesh and Edit Poly replay their edits by index whatever is selected below: they do not
+ask, and what they pass up above a selection is Unknown (passed).
 
 A shape's modifiers have a registry of their own (SHAPES, by (superclass, ClassID) as well): their evaluate(scene,
 modifier, shape) takes and returns a reader Shape (convert/scene/stack.py runs them below an Extrude); a class in it

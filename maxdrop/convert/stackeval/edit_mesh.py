@@ -11,23 +11,24 @@ record that changes anything (counts 0: never edited): the input passes as it is
 an Editable Poly's polygons become kind TRIANGULATED). An edit that only hides faces (0x0220's 0x8) passes it so too
 where it cannot be replayed, as one that only hides vertices does on any mesh; one that only changes edge visibility
 does not: 3ds Max's polygons are its triangles joined across hidden edges, so polygons passed on might no longer be
-3ds Max's. The incoming triangles are 3ds Max's own (order TRIANGLES), or
-3ds Max's own polygons (order POLYGONS) cut along their stored diagonals, polygon after polygon, as every sidecar with
-an Editable Poly below shows (docs/FORMAT.md "On other bases"): a triangle is itself, a quad of diagonal (a, a + 2)
-gives (a, a + 1, a + 2), (a + 2, a + 3, a), its corners counted mod 4 (a 0 and 1 shown). Applied, in this order: the
-made vertices appended (0x0130: at the source's incoming position plus the offset; source -1: at the offset), the
-moves (0x0140, the offset added to an incoming vertex), the made faces appended (0x0208: three vertices, groups, the
-material ID in the flags' high 16 bits), the face remaps (0x0210: the corners in the mask go to the record's
-vertices), the attribute changes (0x0220: 0x10 the zero-based material ID, the value shifted right by 5; the edge
-visibility 0x1, 0x2, 0x4 and hidden 0x8 change nothing MaxDrop builds: it keeps neither, of a base either), the
-smoothing changes (0x0230: the groups inside the mask become the new ones, those outside stay); on map channel 1 the
-map vertices set (0x0330), the made map vertices and map faces appended (0x0334, 0x0338: one map face per made face),
-the map face remaps (0x033B); the hidden vertices (0x0430) and vertex weights (0x0340 bit 1, 0x0360 channel 1)
-change nothing MaxDrop builds; then the deleted faces (0x0270: removed, the faces left keep their order, every map
-channel loses the same faces), then the deleted vertices (0x0170: removed, the others renumbered in order; the map
-vertices stay). Skipped without effect: the selections 0x0400 to 0x0420; 0x0300 to 0x0328 are channel 1's header
-(0x0300 2, 0x0320 1, 0x0324 and 0x0328 its incoming map vertex and map face counts), checked when the edit makes or
-remaps a face or holds a map record.
+3ds Max's. The incoming triangles are 3ds Max's own (order TRIANGLES), or 3ds Max's own polygons (order POLYGONS) cut
+along their stored diagonals, polygon after polygon, as every sidecar with an Editable Poly below shows
+(docs/FORMAT.md "On other bases"): a triangle is itself, a quad of diagonal (a, a + 2) gives (a, a + 1, a + 2), (a +
+2, a + 3, a), its corners counted mod 4 (a 0, 1 and 2 shown). Applied, in this order: the made vertices appended
+(0x0130: at the source's incoming position plus the offset; source -1: at the offset), the moves (0x0140, the offset
+added to an incoming vertex), the made faces appended (0x0208: three vertices, groups, the material ID in the flags'
+high 16 bits, the visible edges in 0x1, 0x2, 0x4), the face remaps (0x0210: the corners in the mask go to the
+record's vertices), the attribute changes (0x0220: 0x10 the zero-based material ID, the value shifted right by 5;
+0x1, 0x2, 0x4 the edge visibility, which a smoother above needs (Carrier.hidden; the diagonals the polygons are cut
+along are hidden); hidden 0x8 changes nothing MaxDrop builds: it does not keep it, of a base either), the smoothing
+changes (0x0230: the groups inside the mask become the new ones, those outside stay); on map channel 1 the map
+vertices set (0x0330), the made map vertices and map faces appended (0x0334, 0x0338: one map face per made face), the
+map face remaps (0x033B); the hidden vertices (0x0430) and vertex weights (0x0340 bit 1, 0x0360 channel 1) change
+nothing MaxDrop builds; then the deleted faces (0x0270: removed, the faces left keep their order, every map channel
+loses the same faces), then the deleted vertices (0x0170: removed, the others renumbered in order; the map vertices
+stay). Skipped without effect: the selections 0x0400 to 0x0420; 0x0300 to 0x0328 are channel 1's header (0x0300 2,
+0x0320 1, 0x0324 and 0x0328 its incoming map vertex and map face counts), checked when the edit makes or remaps a
+face or holds a map record.
 
 Refused (not applied, the reason the report gives): any other record (Turn, Divide and a face made in Create mode
 write none MaxDrop reads; their records are not shown), a record of a kind given twice where one is shown, an
@@ -64,6 +65,7 @@ _ONCE = frozenset((_CLONES, _MADE_FACES, _REMAPS, _DELETED_VERTICES, _MAP_SET, _
 _HEADER_IDS = (_MAP_COUNT, _MAP_CHANNEL, _MAP_VERTEX_COUNT, _MAP_FACE_COUNT)
 _MAP_RECORDS = (_MAP_SET, _MAP_VERTICES, _MAP_FACES, _MAP_REMAPS)
 _MATERIAL_ID, _HIDDEN = 0x10, 0x8
+_EDGES = (0x1, 0x2, 0x4)  # in a made face's flags and an attribute change: the edge from corner 0, 1, 2 visible
 _ATTRIBUTE_BITS = 0x1F  # 0x1, 0x2, 0x4 edge visibility, 0x8 hidden, 0x10 the material ID
 _ID_SHIFT = 5
 _MAX_ID = 0xFFFF
@@ -172,8 +174,8 @@ def _not_triangles(carrier):
 
 def _triangles(numpy, data, diagonals):
     """MeshData data's polygons (3ds Max's own, in its order) cut along their stored diagonals (the module's
-    docstring): its faces, map channels, groups and IDs per triangle, the vertices kept; Refused when a polygon is not
-    cut so in a fixture."""
+    docstring): its faces, map channels, groups and IDs per triangle, the vertices kept, the diagonals hidden;
+    Refused when a polygon is not cut so in a fixture."""
     starts = numpy.asarray(data.loop_starts, dtype=numpy.int64)
     totals = numpy.asarray(data.loop_totals, dtype=numpy.int64)
     nf = len(starts)
@@ -188,9 +190,9 @@ def _triangles(numpy, data, diagonals):
     diagonals = numpy.asarray(diagonals, dtype=numpy.int64)
     first = numpy.zeros(nf, dtype=numpy.int64)
     first[quad] = diagonals[at]
-    if not ((first[quad] <= 1) & (diagonals[at + 1] == first[quad] + 2)).all():
-        raise Refused("a quad below is cut along a diagonal other than (0, 2) or (1, 3): its triangles are not "
-                      "evaluated")
+    if not ((first[quad] <= 2) & (diagonals[at + 1] == (first[quad] + 2) % 4)).all():
+        raise Refused("a quad below is cut along a diagonal other than (0, 2), (1, 3) or (2, 0): its triangles are "
+                      "not evaluated")
     counts = totals - 2
     face = numpy.repeat(numpy.arange(nf, dtype=numpy.int64), counts)
     rank = numpy.arange(len(face), dtype=numpy.int64) - numpy.repeat(numpy.cumsum(counts) - counts, counts)
@@ -199,7 +201,8 @@ def _triangles(numpy, data, diagonals):
     maps = {ch: m._replace(indices=m.indices[pick]) for ch, m in data.maps.items()}
     return geometry.MeshData(data.positions, data.loop_vertices[pick],
                              numpy.arange(0, 3 * len(face), 3, dtype=numpy.int32), data.smoothing_groups[face],
-                             data.material_ids[face], maps)
+                             data.material_ids[face], maps,
+                             hidden=((corner[:, (1, 2, 0)] - corner) % totals[face, None] != 1).reshape(-1))
 
 
 def _extrusion(numpy, data):
@@ -226,8 +229,9 @@ def _extrusion(numpy, data):
     pick = numpy.concatenate((cut, numpy.arange(starts[k], starts[k] + 2 * k)))
     tri_starts = numpy.concatenate((numpy.arange(0, 6 * k, 3), [6 * k, 7 * k])).astype(numpy.int32)
     maps = {ch: m._replace(indices=m.indices[pick]) for ch, m in data.maps.items()}
+    hidden = numpy.concatenate((numpy.tile([False, False, True, True, False, False], k), numpy.zeros(2 * k, bool)))
     return geometry.MeshData(data.positions, data.loop_vertices[pick], tri_starts, data.smoothing_groups[face],
-                             data.material_ids[face], maps), 2 * k
+                             data.material_ids[face], maps, hidden=hidden), 2 * k
 
 
 def evaluate(_scene, modifier, carrier):
@@ -246,11 +250,13 @@ def evaluate(_scene, modifier, carrier):
 def _replayed(modifier, carrier, changes, em):
     """The Carrier with changes (read's, of the EditMesh em) replayed; Refused when they are not."""
     import numpy
-    data, sides = carrier.data, None
+    data, sides, hidden = carrier.data, None, carrier.hidden
     if carrier.order == POLYGONS and carrier.diagonals is not None:
         data = _triangles(numpy, data, carrier.diagonals)
+        hidden = data.hidden
     elif carrier.kind == EXTRUSION:
         data, sides = _extrusion(numpy, data)
+        hidden = data.hidden
     elif carrier.order != TRIANGLES:
         raise Refused(_not_triangles(carrier))
     if not is_rigid(modifier.context.tm):
@@ -286,6 +292,8 @@ def _replayed(modifier, carrier, changes, em):
         corners = _faces(numpy, corners, made, items.get(_REMAPS, ()), nf, len(positions), "vertex")
         groups = numpy.concatenate((groups, numpy.asarray([f.smoothing for f in made], dtype=groups.dtype)))
         materials = numpy.concatenate((materials, numpy.asarray([f.material for f in made], dtype=materials.dtype)))
+        if hidden is not None:
+            hidden = numpy.concatenate((hidden, _hidden_edges(numpy, [f.flags for f in made]).reshape(-1)))
     if items.get(_ATTRIBUTES):
         idx = _indices(numpy, items[_ATTRIBUTES], nf, "face")
         picked = numpy.asarray([bool(it.what & _MATERIAL_ID) for it in items[_ATTRIBUTES]], dtype=bool)
@@ -295,6 +303,12 @@ def _replayed(modifier, carrier, changes, em):
         if len(ids):
             materials = materials.copy()
             materials[idx[picked]] = ids
+        if hidden is not None:
+            what = ~_hidden_edges(numpy, [it.what for it in items[_ATTRIBUTES]])
+            if what.any():
+                hidden = hidden.copy()
+                at = (data.loop_starts[idx, None] + numpy.arange(3))[what]
+                hidden[at] = _hidden_edges(numpy, [it.value for it in items[_ATTRIBUTES]])[what]
     if items.get(_SMOOTHING):
         if not carrier.groups_native:
             raise Refused("its smoothing changes need 3ds Max's groups below (a Smooth assigned its own)")
@@ -307,14 +321,20 @@ def _replayed(modifier, carrier, changes, em):
     starts = data.loop_starts
     if len(made):
         starts = numpy.arange(0, 3 * (nf + len(made)), 3, dtype=numpy.int32)
-    out = geometry.MeshData(positions, corners, starts, groups, materials, maps)
+    out = geometry.MeshData(positions, corners, starts, groups, materials, maps, hidden=hidden)
     if deleted:
         out = _without(numpy, out, numpy.asarray(deleted, dtype=numpy.int64))
     if gone:
         out = _without_vertices(numpy, out, numpy.asarray(gone, dtype=numpy.int64))
     if sides is not None:  # the caps whole: 3ds Max's triangles of them, flat
-        return carrier._replace(data=out, order=None, kind=TRIANGULATED, diagonals=None, remap=None)
-    return carrier._replace(data=out, order=TRIANGLES, kind=EDITABLE_MESH, diagonals=None, remap=None)
+        return carrier._replace(data=out, order=None, kind=TRIANGULATED, diagonals=None, remap=None, hidden=out.hidden)
+    return carrier._replace(data=out, order=TRIANGLES, kind=EDITABLE_MESH, diagonals=None, remap=None,
+                            hidden=out.hidden)
+
+
+def _hidden_edges(numpy, flags):
+    """bool (len(flags), 3): whether the edge from corner 0, 1, 2 is not visible in each of the face flags."""
+    return (numpy.asarray(flags, dtype=numpy.uint32)[:, None] & numpy.array(_EDGES, dtype=numpy.uint32)) == 0
 
 
 def _on_extrusion(items, deleted, gone, sides):
@@ -410,7 +430,7 @@ def _without_vertices(numpy, data, gone):
         raise Refused("a face left names a deleted vertex (not shown)")
     renumber = (numpy.cumsum(keep) - 1).astype(numpy.int32)
     return geometry.MeshData(data.positions[keep], renumber[data.loop_vertices], data.loop_starts,
-                             data.smoothing_groups, data.material_ids, data.maps)
+                             data.smoothing_groups, data.material_ids, data.maps, hidden=data.hidden)
 
 
 def _without(numpy, data, deleted):
@@ -424,4 +444,4 @@ def _without(numpy, data, deleted):
     starts = (numpy.cumsum(kept) - kept).astype(numpy.int32)
     maps = {ch: m._replace(indices=m.indices[loops]) for ch, m in data.maps.items()}
     return geometry.MeshData(data.positions, data.loop_vertices[loops], starts, data.smoothing_groups[keep],
-                             data.material_ids[keep], maps)
+                             data.material_ids[keep], maps, hidden=None if data.hidden is None else data.hidden[loops])

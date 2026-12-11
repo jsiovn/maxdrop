@@ -19,10 +19,12 @@ class Refused(Exception):
     """A modifier not evaluated on this mesh; str() is the short reason the report gives."""
 
 
-class Carrier(collections.namedtuple("Carrier", "data order groups_native kind diagonals remap selection",
-                                     defaults=(None, None, None))):
+class Carrier(collections.namedtuple("Carrier", "data order groups_native kind diagonals remap selection hidden",
+                                     defaults=(None, None, None, None))):
     """A reader MeshData (data) and what is known of it (the package docstring); selection, what the object below
-    passes up: None (everything: object level), a Selected or an Unknown (convert.stackeval.selection)."""
+    passes up: None (everything: object level), a Selected or an Unknown (convert.stackeval.selection); hidden, a bool
+    per loop of 3ds Max's triangles in data (the edge from it to its face's next loop is hidden: convert.polygons joins
+    the faces across it below a smoother), None where data's faces are the polygons 3ds Max smooths."""
     __slots__ = ()
 
 
@@ -171,7 +173,7 @@ def order_of(kind, data):
 
 def of_base(data, kind):
     """The Carrier of a base mesh: its order (order_of), its own smoothing groups, what it passes up (of_mesh); an
-    Editable Poly's stored diagonals and vertex remap (reader.geometry MeshData)."""
+    Editable Poly's stored diagonals and vertex remap, an Editable Mesh's hidden edges (reader.geometry MeshData)."""
     if kind == EDITABLE_POLY:
         return Carrier(data, order_of(kind, data), True, kind, data.diagonals, data.vertex_remap, of_mesh(data))
-    return Carrier(data, order_of(kind, data), True, kind, selection=of_mesh(data))
+    return Carrier(data, order_of(kind, data), True, kind, selection=of_mesh(data), hidden=data.hidden)

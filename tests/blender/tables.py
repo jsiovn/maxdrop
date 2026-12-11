@@ -89,6 +89,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_epoly": ["UVMap"],  # boxes; its Edit Polys are applied: the mapping stays (dropped with deleted faces)
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises applied (approximated), FixtureNoiseUVW's UVW Map above too
+    "stack_smoothed": ["UVMap"],  # grids, a box and a cylinder below TurboSmooths and MeshSmooths
     "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
 }
@@ -177,6 +178,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "stack_rest": {"FixtureRestSkin": 0, None: 24},
                # boxes of 4 x 4 x 4 segments, a group per side (its Noises move positions alone)
                "stack_noise": 48,
+               # grids of one group, smoothed; separate by smoothing groups the edges between the joined groups, a
+               # Shell alone its rim
+               "stack_smoothed": {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12, None: 0},
                # boxes of 2 x 2 x 2 segments, a group per side (its FFDs move vertices alone)
                "stack_soft": 24,
                # boxes of 2 x 2 x 2 segments, a group per side (its Skins and Morphers passed)
@@ -197,6 +201,11 @@ PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneRea
                  "FixtureEmitterSource": 1.0,  # vray_mesh_light's source
                  "FixtureBaseSmoothMesh": 1.0, "FixtureBaseSmoothMeshIndirect": 1.0,  # stack_bases' folded grids
                  "FixtureFFDFlat": 1.0}  # stack_ffd_b's plane (its FFD moves its vertices in the plane)
+# stack_smoothed's grids (not its Box, Cylinder and Three)
+PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
+    "Visible", "Quads", "QuadsTwo", "Nurms", "NurmsTwo", "Mixed", "Ngon", "Inner", "IDs", "Groups", "Seam", "OneSided",
+    "Triangle", "TriangleOnly", "Ring", "None", "Smooth", "EditMesh", "EditMeshPoly", "EditPoly", "Shell", "ShellOnly",
+    "Symmetry", "SymmetryCut", "SymmetryOnly", "Twice")})
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided
@@ -340,6 +349,8 @@ FACING_IN.update({"FixtureFFDBoxFalloff": 4})
 # stack_ffd_c: all vertices deformed bend faces of FixtureFFDBoxAll (nine) and FixtureFFDCylAll (seven) toward the
 # box's centre (3ds Max's mesh in its sidecar: 20 and 10 of its triangles)
 FACING_IN.update({"FixtureFFDBoxAll": 9, "FixtureFFDCylAll": 7})
+# stack_smoothed: three triangles on one edge through the middle of their box, the two joined ones facing up
+FACING_IN.update({"FixtureSmThree": 2})
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],

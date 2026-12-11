@@ -271,12 +271,12 @@ class Refused(unittest.TestCase):
                      carrier=stackeval.of_base(mesh(QUAD, [[0, 1, 3, 2]]), stackeval.EDITABLE_POLY))
 
     def test_a_polygon_not_cut_as_shown(self):
-        """Only triangles and quads cut along (0, 2) or (1, 3) are shown (every sidecar with an Editable Poly
+        """Only triangles and quads cut along (0, 2), (1, 3) or (2, 0) are shown (every sidecar with an Editable Poly
         below): another diagonal, a polygon of 5 corners or diagonals that do not fit the polygons are refused."""
         move = counted(0x0140, MOVE, (0, 1.0, 0.0, 0.0))
         for faces, diagonals, text in (
-                ([[0, 1, 3, 2]], [2, 0], "a quad below is cut along a diagonal other than \(0, 2\) or "
-                                          "\(1, 3\)"),
+                ([[0, 1, 3, 2]], [3, 1], "a quad below is cut along a diagonal other than \(0, 2\), "
+                                          "\(1, 3\) or \(2, 0\)"),
                 ([[0, 1, 3, 2]], [0, 3], "a quad below is cut along a diagonal other than"),
                 ([[0, 1, 3, 2]], [0, 2, 1, 3], "the stored diagonals below do not match its polygons"),
                 ([[0, 1, 4, 3, 2]], [0, 2, 0, 3], "a polygon of 5 corners below")):

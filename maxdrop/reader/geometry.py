@@ -11,15 +11,16 @@
     mesh.material_ids                   # uint16 per face, zero-based (3ds Max shows 1 for 0)
     mesh.maps[1].uvw, mesh.maps[1].indices                    # per channel: float32 (M, 3), int32 per loop
     mesh.diagonals, mesh.vertex_remap   # Editable Poly: its triangulation diagonals, stored -> live vertex (or None)
+    mesh.hidden                         # Editable Mesh: bool per loop, its edge to the next one is hidden (or None)
     mesh.subobject                      # SubObject: the level it was left in, its selected vertices and faces,
                                         # whether soft selection is on
 
 Both classes keep their mesh in a 0x08FE container. docs/FORMAT.md says which fixture shows what.
 
 Editable Mesh: 0x0914 = u32 count + 3 x f32 per vertex; 0x0912 = u32 count + 20 bytes per triangle (3 x u32 vertex,
-u32 smoothing groups, u32 flags: low 16 bits edge visibility and state, high 16 bits the material ID). Each map
-channel is 0x0959 (i32 channel), then 0x2394 (u32 count + 3 x f32 per map vertex) and 0x2396 (u32 count = face count,
-3 x u32 per face).
+u32 smoothing groups, u32 flags: 0x1, 0x2, 0x4 the edges from corner 0, 1, 2 to the next one visible, high 16 bits
+the material ID). Each map channel is 0x0959 (i32 channel), then 0x2394 (u32 count + 3 x f32 per map vertex) and
+0x2396 (u32 count = face count, 3 x u32 per face).
 
 Editable Poly: 0x0100 = u32 count, per vertex u32 flags and, unless the vertex is dead (flag 0x2), 3 x f32.
 0x011A = u32 count, per face u32 degree, the vertices, a u16 field mask, then the fields the mask names, in this
@@ -89,6 +90,7 @@ _FACE_FIELDS = FACE_FLAGS | FACE_MATERIAL | FACE_SMOOTHING | FACE_DIAGONALS
 _M_VERTS, _M_FACES = 0x0914, 0x0912
 _M_MAP_CHANNEL, _M_MAP_VERTS, _M_MAP_FACES = 0x0959, 0x2394, 0x2396
 _M_LEVEL, _M_SELECTED_VERTS, _M_SELECTED_FACES = 0x092A, 0x092C, 0x092D
+_M_EDGES = (0x1, 0x2, 0x4)  # face flags: the edge from corner 0, 1, 2 to the next corner is visible
 _M_SOFT = 0x4020  # in the object's own chunk, not in 0x08FE
 _BITS = 0x2700
 
@@ -118,24 +120,27 @@ class SubObject(collections.namedtuple("SubObject", "level raw vertices faces er
 
 class MeshData:
     """A mesh as arrays: positions float32 (N, 3); loop_vertices int32 (L,) and loop_starts int32 (F,), the first
-    loop of each face; smoothing_groups uint32 (F,); material_ids uint16 (F,), zero-based; maps {channel:
-    MapChannel} in file order. stored_vertices and stored_faces count the records as stored, dead ones included:
-    what 3ds Max reports (polyop.getNumVerts, polyop.getNumFaces). An Editable Poly's also: diagonals, uint32, the
-    2 (degree - 3) corner indices of each face as stored (face f's at 2 (loop_starts[f] - 3 f)), None when a face of
-    more than 3 corners stores none; vertex_remap, int64 per stored vertex, its live index or -1 for a dead one, None
-    when no vertex is dead. Both None on anything else. subobject: the SubObject of an Editable Poly or Editable
-    Mesh as read, None on anything else (an evaluated mesh: the convert side carries the selection)."""
+    loop of each face; smoothing_groups uint32 (F,); material_ids uint16 (F,), zero-based; maps {channel: MapChannel}
+    in file order. stored_vertices and stored_faces count the records as stored, dead ones included: what 3ds Max
+    reports (polyop.getNumVerts, polyop.getNumFaces). An Editable Poly's also: diagonals, uint32, the 2 (degree - 3)
+    corner indices of each face as stored (face f's at 2 (loop_starts[f] - 3 f)), None when a face of more than 3
+    corners stores none; vertex_remap, int64 per stored vertex, its live index or -1 for a dead one, None when no
+    vertex is dead. Both None on anything else. An Editable Mesh's also: hidden, bool per loop, whether the edge from
+    it to the next loop of its face is hidden on that face; None on anything else. subobject: the SubObject of an
+    Editable Poly or Editable Mesh as read, None on anything else (an evaluated mesh: the convert side carries the
+    selection)."""
     __slots__ = ("positions", "loop_vertices", "loop_starts", "smoothing_groups", "material_ids", "maps",
-                 "stored_vertices", "stored_faces", "diagonals", "vertex_remap", "subobject")
+                 "stored_vertices", "stored_faces", "diagonals", "vertex_remap", "subobject", "hidden")
 
     def __init__(self, positions, loop_vertices, loop_starts, smoothing_groups, material_ids, maps,
-                 stored_vertices=None, stored_faces=None, diagonals=None, vertex_remap=None, subobject=None):
+                 stored_vertices=None, stored_faces=None, diagonals=None, vertex_remap=None, subobject=None,
+                 hidden=None):
         self.positions, self.loop_vertices, self.loop_starts = positions, loop_vertices, loop_starts
         self.smoothing_groups, self.material_ids, self.maps = smoothing_groups, material_ids, maps
         self.stored_vertices = len(positions) if stored_vertices is None else stored_vertices
         self.stored_faces = len(loop_starts) if stored_faces is None else stored_faces
         self.diagonals, self.vertex_remap = diagonals, vertex_remap
-        self.subobject = subobject
+        self.subobject, self.hidden = subobject, hidden
 
     def __repr__(self):
         return "MeshData(%d vertices, %d faces, %d loops, channels %s)" % (
@@ -306,6 +311,7 @@ def read_editable_mesh(chunk, check=None):
     loop_starts = numpy.arange(0, 3 * nf, 3, dtype=numpy.int32)
     smoothing = numpy.array(rec["smooth"], dtype=numpy.uint32)
     materials = (rec["flags"] >> 16).astype(numpy.uint16)
+    hidden = ((rec["flags"][:, None] & numpy.array(_M_EDGES, dtype=numpy.uint32)) == 0).reshape(-1)
     del rec
 
     def map_faces(c):
@@ -316,7 +322,7 @@ def read_editable_mesh(chunk, check=None):
 
     maps = _channels(geo, _M_MAP_CHANNEL, _M_MAP_VERTS, _M_MAP_FACES, map_faces, check)
     return MeshData(positions, loop_vertices, loop_starts, smoothing, materials, maps,
-                    subobject=_mesh_subobject(chunk, geo, len(positions), nf))
+                    subobject=_mesh_subobject(chunk, geo, len(positions), nf), hidden=hidden)
 
 
 def _poly_positions(chunk, check=None):
