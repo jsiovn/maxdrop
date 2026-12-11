@@ -511,16 +511,18 @@ plus 1e-5 of the value. 1.1.0, compared the same way, in brackets.
   Cylinder 13, a Sphere 11; Edit Mesh on an Editable Poly 5, an Editable Mesh 4; FFD 2x2x2 on an Editable Poly 6, an
   Editable Mesh 1, an Extrude 1; Edit Spline below an Extrude 9; TurboSmooth on an Editable Mesh 91, an Editable Poly
   8; MeshSmooth on an Editable Poly 51; Shell on an Editable Poly 3; as before, Extrude 36 and UVW Map 396.
-- The shading of scene C's 241 objects under a Smooth (flat triangles, smooth regions, hard edges): 240 equal; the
-  other one has 246 repeated faces left out.
+- The shading of scene C's 241 objects under a Smooth, by the number of flat triangles, smooth regions and hard
+  edges: 240 equal; the other one has 246 repeated faces left out.
 - Scene C's TurboSmooth on an Editable Mesh with hidden edges, 20,174 vertices on 1.1.0 against 3ds Max's 13,902, is
   now equal.
-- At render iterations: 93 TurboSmooth objects of scene B have 0 iterations in the viewport and 1 in renders, one of
-  scene A has 1 and 2, so the table does not see their smoothing. Compared at their render iterations (3ds Max with
-  its iterations set to them, Blender's viewport levels set to the render levels): 94 of 94 equal in vertices,
-  triangles, box and flat faces, 90 of them an Editable Mesh; no vertex is more than 0.002 mm from 3ds Max's.
+- At render iterations: 93 TurboSmooth objects of scene B have 0 iterations in the viewport and 1 in renders, so the
+  table does not see their smoothing; one of scene A has 1 and 2, so it sees the first only. Compared at their render
+  iterations (3ds Max with its iterations set to them, Blender's viewport levels set to the render levels): 94 of 94
+  equal in vertices, triangles, box and flat faces, 90 of them an Editable Mesh; no vertex is more than 0.002 mm from
+  the nearest one of 3ds Max's, nor the other way round.
 - Not measured here, as no object of the three scenes is evaluated with one: Noise (so there are no statistics of its
-  pattern), XForm, Edit Poly, FFD 3x3x3, 4x4x4, FFD(box) and FFD(cyl). The fixtures cover them.
+  pattern), XForm, Edit Poly, FFD 3x3x3, 4x4x4, FFD(box) and FFD(cyl). The fixtures cover them on the bases
+  [SUPPORT.md](SUPPORT.md) names.
 
 ### Modifiers not applied
 
@@ -552,8 +554,8 @@ Why, in 1.2.0:
 - Edit Mesh: above a polygon of five or more corners 25, a modifier context that is not a rotation and a translation
   5, moves on an extrusion 3, on a primitive 1, above a displacement 1.
 - UVW Map: above an Edit Mesh that is not applied 30, switched off 19, above a TurboSmooth 2, on a shape 2.
-- Edit Poly: on an extrusion 10, Remove Edge 6, on a shape 1, above an OpenSubdiv 1. Edit Spline: on a shape without
-  an Extrude 4.
+- Edit Poly: on an extrusion 10, Remove Edge 6, on a shape 1, above an OpenSubdiv 1. Edit Spline: a knot that went
+  to another place in the spline 4.
 - Noise: above a kept Shell or TurboSmooth 15, switched off 6. FFD(box) 6 and FFD 2x2x2 1: above a kept TurboSmooth or
   Shell. FFD 3x3x3: above a displacement. XForm: on shapes 3, on a helper 1.
 - TurboSmooth: switched off 7, above an FFD(box) 6, on a shape 1. Shell and Symmetry: on a shape.
