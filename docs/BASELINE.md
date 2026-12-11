@@ -482,6 +482,106 @@ all three; luminances are 5.2's (4.5.16's the same, 4.2.23's within 0.002, with 
     1; VRayBlendMtl peeled 2, now 1; a grey Blend now built; 67 textures (64). Its first open answers scale no, as
     on 1.0.2, and exposed no: 9.4 % of its pixels clipped, the same share as 1.0.2's image.
 
+## Version 1.2.0: the gate
+
+The modifier stack evaluated (Smooth, Edit Spline, Edit Mesh, Edit Poly, the FFDs, XForm, Noise) and a TurboSmooth or
+MeshSmooth on 3ds Max's polygons, measured on 2026-12-11 on the 1.2.0 release candidate. Scenes A and B, and scene C,
+a third interior, as in 1.1.0. Another machine than the sections above (Windows 10, Intel i5-9400, 32 GB of memory),
+so 1.1.0 was measured on it too: compare the times below with each other only.
+
+### Modifiers against 3ds Max
+
+As for 0.0.5: node by node against 3ds Max 2020 dumps of the three scenes (scene C's is new), every object whose
+modifiers are all applied or converted, on Blender 5.2.0. Counts are exact, a box matches within 1e-3 in file units
+plus 1e-5 of the value. 1.1.0, compared the same way, in brackets.
+
+| | Scene A | Scene B | Scene C |
+|---|---:|---:|---:|
+| Objects whose modifiers are all applied or converted | 74 (57) | 150 (150) | 579 (329) |
+| … vertex count = 3ds Max's | 74 (57) | 150 (150) | 579 (328) |
+| … triangle count = 3ds Max's | 72 (56) | 150 (150) | 577 (327) |
+| … bounding box = 3ds Max's | 74 (57) | 150 (150) | 579 (328) |
+
+- No object that matched on 1.1.0 misses now.
+- Three of the four triangle differences are repeated faces left out (see [SUPPORT.md](SUPPORT.md)). The fourth
+  is accepted: an Extrude (with a UVW Map) of a shape that also holds a closed spline of two knots and no area, 1,498
+  triangles against 3ds Max's 1,508. 3ds Max adds faces of no area there and splits the caps otherwise; vertices and
+  box are equal and the surface is the same. 1.1.0 gives the same.
+- By class and what it sits on (objects, all equal but for the triangles above): Smooth on an Editable Poly 217, a
+  Cylinder 13, a Sphere 11; Edit Mesh on an Editable Poly 5, an Editable Mesh 4; FFD 2x2x2 on an Editable Poly 6, an
+  Editable Mesh 1, an Extrude 1; Edit Spline below an Extrude 9; TurboSmooth on an Editable Mesh 91, an Editable Poly
+  8; MeshSmooth on an Editable Poly 51; Shell on an Editable Poly 3; as before, Extrude 36 and UVW Map 396.
+- The shading of scene C's 241 objects under a Smooth (flat triangles, smooth regions, hard edges): 240 equal; the
+  other one has 246 repeated faces left out.
+- Scene C's TurboSmooth on an Editable Mesh with hidden edges, 20,174 vertices on 1.1.0 against 3ds Max's 13,902, is
+  now equal.
+- At render iterations: 93 TurboSmooth objects of scene B have 0 iterations in the viewport and 1 in renders, one of
+  scene A has 1 and 2, so the table does not see their smoothing. Compared at their render iterations (3ds Max with
+  its iterations set to them, Blender's viewport levels set to the render levels): 94 of 94 equal in vertices,
+  triangles, box and flat faces, 90 of them an Editable Mesh; no vertex is more than 0.002 mm from 3ds Max's.
+- Not measured here, as no object of the three scenes is evaluated with one: Noise (so there are no statistics of its
+  pattern), XForm, Edit Poly, FFD 3x3x3, 4x4x4, FFD(box) and FFD(cyl). The fixtures cover them.
+
+### Modifiers not applied
+
+Objects per class; an object with several counts once in each.
+
+| | A 0.0.5 | A 1.1.0 | A 1.2.0 | B 0.0.5 to 1.2.0 | C 1.1.0 | C 1.2.0 |
+|---|---:|---:|---:|---:|---:|---:|
+| Smooth | | | | | 393 | 149 |
+| Edit Mesh | 18 | 18 | 9 | 24 | 2 | 2 |
+| Edit Poly | 1 | 1 | 1 | 6 | 11 | 11 |
+| Edit Spline | 1 | 1 | 0 | | 16 | 4 |
+| Extrude | 0 | 0 | 0 | | 9 | 0 |
+| UVW Map | 9 | 9 | 6 | 45 | 11 | 2 |
+| FFD 2x2x2 | 9 | 9 | 0 | 1 | | |
+| FFD 3x3x3 | | | | | 1 | 1 |
+| FFD(box) | | | | 6 | | |
+| XForm | | | | | 4 | 4 |
+| Noise | | | | 6 | 15 | 15 |
+| TurboSmooth | 1 | 1 | 1 | 13 | 1 | 0 |
+| Shell | 1 | 1 | 1 | | 3 | 0 |
+| Symmetry | 1 | 1 | 1 | | | |
+| VRayDisplacementMod, CoronaDisplacementMod, OpenSubdiv | | | | 1 | 12 | 12 |
+| **Together** | **41** | **41** | **19** | **102** | **478** | **200** |
+
+Why, in 1.2.0:
+
+- Smooth: an edge exactly at its threshold 133, a face of no area 6, on a shape without an Extrude 9, above a Shell or
+  TurboSmooth kept as a Blender modifier 1.
+- Edit Mesh: above a polygon of five or more corners 25, a modifier context that is not a rotation and a translation
+  5, moves on an extrusion 3, on a primitive 1, above a displacement 1.
+- UVW Map: above an Edit Mesh that is not applied 30, switched off 19, above a TurboSmooth 2, on a shape 2.
+- Edit Poly: on an extrusion 10, Remove Edge 6, on a shape 1, above an OpenSubdiv 1. Edit Spline: on a shape without
+  an Extrude 4.
+- Noise: above a kept Shell or TurboSmooth 15, switched off 6. FFD(box) 6 and FFD 2x2x2 1: above a kept TurboSmooth or
+  Shell. FFD 3x3x3: above a displacement. XForm: on shapes 3, on a helper 1.
+- TurboSmooth: switched off 7, above an FFD(box) 6, on a shape 1. Shell and Symmetry: on a shape.
+
+### Budget, first open and materials
+
+`tools/baseline.py` on Blender 5.2.0, three runs each (scene C one), the slowest given; 1.1.0 in brackets:
+
+| | Budget | 1.2.0 (1.1.0) |
+|---|---:|---:|
+| Scene A wall time | 30 s | 16.8 s (15.8 s) |
+| Scene A import time (operator) | | 15.3 s (14.5 s) |
+| Scene A peak memory | 2 GB | 1.48 GB (1.47 GB) |
+| Scene B wall time | 102 s | 20.8 s (19.9 s) |
+| Scene B import time (operator) | | 19.5 s (18.4 s) |
+| Scene B peak memory | 6 GB | 1.42 GB (1.42 GB) |
+| Scene C wall time | | 27.4 s (24.9 s) |
+| Scene C import time (operator) | | 25.8 s (23.4 s) |
+| Scene C peak memory | | 2.37 GB (2.34 GB) |
+
+- Scene B has 11,712,527 polygons (11,859,734): the triangles below a TurboSmooth are joined into 3ds Max's polygons.
+- First open (`tools/first_open.py`) on 5.2.0, 4.5.16 and 4.2.23: every answer yes for scenes A and B on all three, the
+  same modifier counts on all three. Mean luminance on 5.2.0 0.079 and 0.335, clipped 0.2 % and 0.06 %, 137 and 141
+  textures found, none missing, as in 1.1.0. Scene C (5.2.0) answers exposed no (8.9 % clipped) and scale no, the two
+  it answered no in 1.1.0.
+- Material parity (the M2 gate's tool), not lower than 1.1.0: scene A 214 of 214, scene B 220 of 220, the fixtures 265
+  of 265 (244 of 244).
+
 ## Reproduce
 
 ```powershell
