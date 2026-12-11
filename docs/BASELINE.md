@@ -485,9 +485,10 @@ all three; luminances are 5.2's (4.5.16's the same, 4.2.23's within 0.002, with 
 ## Version 1.2.0: the gate
 
 The modifier stack evaluated (Smooth, Edit Spline, Edit Mesh, Edit Poly, the FFDs, XForm, Noise) and a TurboSmooth or
-MeshSmooth on 3ds Max's polygons, measured on 2026-12-11 on the 1.2.0 release candidate. Scenes A and B, and scene C,
-a third interior, as in 1.1.0. Another machine than the sections above (Windows 10, Intel i5-9400, 32 GB of memory),
-so 1.1.0 was measured on it too: compare the times below with each other only.
+MeshSmooth on 3ds Max's polygons, measured on 2026-12-11 on the 1.2.0 release candidate: the add-on as on `main` at
+`286a877`, its manifest still 1.1.0 (the release bumps it). Scenes A and B, and scene C, a third interior, as in 1.1.0.
+Another machine than the sections above (Windows 10, Intel i5-9400, 32 GB of memory), so 1.1.0 was measured on it too:
+compare the times below with each other only.
 
 ### Modifiers against 3ds Max
 
@@ -559,6 +560,8 @@ Why, in 1.2.0:
 - Noise: above a kept Shell or TurboSmooth 15, switched off 6. FFD(box) 6 and FFD 2x2x2 1: above a kept TurboSmooth or
   Shell. FFD 3x3x3: above a displacement. XForm: on shapes 3, on a helper 1.
 - TurboSmooth: switched off 7, above an FFD(box) 6, on a shape 1. Shell and Symmetry: on a shape.
+- VRayDisplacementMod 1, CoronaDisplacementMod 11, OpenSubdiv 1: classes MaxDrop does not evaluate (the two
+  displacement modifiers are planned, see [SUPPORT.md](SUPPORT.md)).
 
 ### Budget, first open and materials
 
