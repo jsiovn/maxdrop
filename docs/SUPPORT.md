@@ -1,6 +1,6 @@
 # What MaxDrop imports
 
-**This page describes version 1.1.0.** Nodes, meshes, transforms, hierarchy, instances, layers, scene units and
+**This page describes version 1.2.0.** Nodes, meshes, transforms, hierarchy, instances, layers, scene units and
 materials are read by MaxDrop's own reader; the engine of [io_scene_max](https://github.com/nrgsille76/io_scene_max)
 1.9.2 that 0.0.3 still used for materials is gone. From 0.0.5 the room shell arrives too (shapes, Extrude, UVW
 Map), as do nine of the standard primitives and TurboSmooth, MeshSmooth, Shell and Symmetry as Blender modifiers.
@@ -23,7 +23,11 @@ tangents; 1.0.2 also brings many material and map rules closer to what V-Ray 5.2
 its IES file's beam in Cycles, a V-Ray plane or disc light's directional narrows its beam in Cycles, the scene
 camera's VRayPhysicalCamera exposure becomes the scene's view exposure and a physical camera's depth of field is
 kept, VRayBlendMtl's coats, VRay2SidedMtl's translucency and the Blend material are drawn, and the Checker and
-Gradient maps are drawn as nodes, Noise and Cellular with Blender's own patterns (approximately).
+Gradient maps are drawn as nodes, Noise and Cellular with Blender's own patterns (approximately). From 1.2.0 the
+modifier stack is evaluated from the bottom up, to the first modifier neither evaluated nor passed: Smooth, Edit
+Spline, Edit Mesh, Edit Poly (its moves, material IDs, smoothing, flips and deletes), the FFDs and XForm as 3ds Max
+applies them, Noise approximately, Skin and Morpher passed (the mesh at rest), each within the limits of its row
+below; and a TurboSmooth or MeshSmooth on an Editable Mesh smooths 3ds Max's polygons instead of its triangles.
 
 How far to trust the list: MaxDrop's test files (`tests/fixtures/`, saved by 3ds Max 2020) are compared with what
 3ds Max itself reports for every node: world matrix, bounding box, vertex and face counts, parents, instances,
@@ -38,18 +42,20 @@ the parameters 3ds Max reports, textures included (see [BASELINE.md](BASELINE.md
 the first scene's 214 do and 220 of 220 in the second (four differ in their base-color texture, which 1.0.0 began
 to keep as a graph: in three, the map an Output map holds in that file, saved in the 3ds Max 2012 format, is not
 read, so the Output is drawn as over a white map; in one, a Color Correction's rewiring is held by controllers,
-which MaxDrop did not read in materials and maps: it reported it and left the color unrewired). In 1.0.2 and
-1.1.0, which read both (the controllers at frame 0, the Output's map from its owner's references), 214 of 214 do again. Modifiers are checked the same
-way: in the test files, the meshes MaxDrop makes from shapes with an Extrude, from primitives, with UVW Maps and with
-the modifiers it keeps as Blender modifiers have 3ds Max's vertex and triangle counts and bounding box (Symmetry's
-weld aside, see its row), and UVW Map coordinates equal 3ds Max's; the meshes MaxDrop evaluates through Smooth,
-Edit Spline, Edit Mesh, Edit Poly, the FFDs, XForm and the modifiers it passes are compared with the mesh 3ds Max
-evaluates: vertex by vertex, Smooth by its hard edges, Edit Spline by its knots and Noise by its size and
-character. In the scene whose room is built from outlines
-(3ds Max 2015), all 20 extruded shapes of the room get 3ds Max's vertex and triangle counts, and the 16 whose
-stack MaxDrop evaluates in full its bounding box (the other 4 have an Edit Mesh or an FFD above the Extrude, which
-MaxDrop 1.1.0 did not apply); in both scenes every object whose modifiers are all applied or converted gets 3ds Max's
-vertex count (57 and 150 objects). Lights are checked against what V-Ray 5.2 renders (their brightness measured) and
+which MaxDrop did not read in materials and maps: it reported it and left the color unrewired). From 1.0.2 to
+1.2.0, which read both (the controllers at frame 0, the Output's map from its owner's references), 214 of 214 do
+again. Modifiers are checked the same way: in the test files, the meshes MaxDrop makes from shapes with an Extrude,
+from primitives, with UVW Maps and with the modifiers it keeps as Blender modifiers have 3ds Max's vertex and
+triangle counts and bounding box (Symmetry's weld aside, see its row), and UVW Map coordinates equal 3ds Max's; the
+meshes MaxDrop evaluates through Smooth, Edit Spline, Edit Mesh, Edit Poly, the FFDs, XForm and the modifiers it
+passes are compared with the mesh 3ds Max evaluates: vertex by vertex, Smooth by its hard edges, Edit Spline by its
+knots and Noise by its size and character. In the scene whose room is built from outlines (3ds Max 2015), all 20
+extruded shapes of the room get 3ds Max's vertex and triangle counts, and the 17 whose stack MaxDrop evaluates in
+full its bounding box (the other 3 have an Edit Mesh above the Extrude that MaxDrop does not apply); in both scenes
+and in a third interior every object whose modifiers are all applied or converted gets 3ds Max's vertex count and
+bounding box (74, 150 and 579 objects), and its triangle count but for four objects: three with repeated faces left
+out (see Editable Poly below) and one extruded shape that also holds a closed spline of no area (see
+[BASELINE.md](BASELINE.md)). Lights are checked against what V-Ray 5.2 renders (their brightness measured) and
 cameras against the field of view 3ds Max computes, on the test files and on both scenes' cameras. Dropped on
 Blender 4.2, 4.5 and 5.2 with the default options, both scenes open, through their own camera, as a closed, textured
 room at its real height (3.4 m and 3.3 m floor to ceiling), lit by their own lights, with no missing texture and a
@@ -263,8 +269,8 @@ the scene in the archive is kept.
   number of objects and the unit, read in a fraction of a second even from a large scene; for a file with 8-bit
   names (3ds Max 2012 or older), the code page Auto reads them in.
 - A very large scene works but needs time and memory: see [BASELINE.md](BASELINE.md) (the performance budget
-  of 1.0.0, and each version since the inherited engine). The two commercial scenes measured there take about 13 s
-  and 1.5 GB, and 15 s and 1.5 GB (wall time and peak memory of the whole Blender run).
+  of 1.0.0, and each version since the inherited engine). The two commercial scenes measured there take about 17 s
+  and 1.5 GB, and 21 s and 1.4 GB (wall time and peak memory of the whole Blender run, 1.2.0 on an Intel i5-9400).
 - **Scene packs**: a `.zip`, `.rar` or `.7z` holding the scene, chosen in *File › Import*; a `.rar` or `.7z` can
   also be dropped (a dropped `.zip` goes to Blender's extension installer). The format is recognised by the file's
   content. The chosen `.max` and the image and `.ies` files it names are unpacked into a folder named after the
