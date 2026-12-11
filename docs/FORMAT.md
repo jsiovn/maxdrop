@@ -1762,7 +1762,8 @@ order of the steps. The grid of quads gives 49 vertices and 72 triangles after o
    affine (FixtureSmSeam). Of two triangles that is 3ds Max's, every corner; of three and more with a seam between them
    it is in most corners only (a Cylinder's cap under its planar mapping among them): the picture is slightly off on
    such a polygon. Polygons of very many corners (some thousand joins at seams in one mesh): the corners past a limit of
-   work keep their own coordinates, a line in the report.
+   work keep their own coordinates, a line in the report. The joins of a mesh draw on that limit in the order of its
+   hidden edges, face after face: one that no longer fits is passed over, a later and smaller one may still fit.
 
 A polygon that meets a vertex twice (FixtureSmRing, around a hole: 3ds Max 35 vertices and 44 triangles; or a closed
 surface with every edge hidden) is no face in Blender: its triangles are smoothed, a line in the report.

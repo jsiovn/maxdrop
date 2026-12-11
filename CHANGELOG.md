@@ -103,8 +103,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Modifiers: a TurboSmooth or MeshSmooth on an Editable Mesh, or above an Edit Mesh, smooths 3ds Max's polygons: the
   triangles joined across their hidden edges (with their smoothing groups, material IDs and map channels), where 1.1.0
   smoothed the triangles themselves, which gave a denser and differently shaped mesh. Also on a mesh light's mesh. A
-  mesh without a smoother stays triangles. A polygon around a hole, and a Shell on bent faces or a Symmetry that cuts
-  through hidden edges below the smoother, still differ from 3ds Max (a line in the report).
+  mesh without a smoother stays triangles. For the join, auto smooth of a whole object hands out 3ds Max's own group
+  numbers, also where nothing is joined (not with Prevent Indirect Smoothing); the hard edges and flat faces stay the
+  same. A polygon around a hole, and a Shell on bent faces or a Symmetry that cuts through hidden edges below the
+  smoother, still differ from 3ds Max (a line in the report).
 - Modifiers: a UVW Map above an object left at face or polygon level maps the selected faces alone, as 3ds Max does;
   the other faces keep their stored coordinates (1.1.0 mapped every face with the gizmo fitted to the selection).
 
