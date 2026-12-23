@@ -1,6 +1,6 @@
 # Corona Fixture, Ids and Reference Implementation Plan
 
-> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** the facts the Corona beads of M8 part 2 need: a committed scene with a CoronaSky in use and a changed
 tone-mapping chain, what `bg.source` and Photographic Exposure read (maxdrop-zuw.4.3), and Corona 12's lights, sun,
@@ -40,17 +40,17 @@ Base commit of both beads: `da23335`.
       20.0 degrees high, one CoronaLight, a floor and a box; the chain Photographic Exposure, White Balance,
       Green-Magenta Tint, Contrast, Saturation, Filmic (off), Reinhard (on), ACES OT.
 - [x] **Step 2:** Dry run into the probe folder: save, reload, oracle.
-- [ ] **Step 3:** Run the script itself in a new session, copy, `sanitize_fixture.py`, `check_fixture.py` -> `clean`,
+- [x] **Step 3:** Run the script itself in a new session, copy, `sanitize_fixture.py`, `check_fixture.py` -> `clean`,
       under 1 MB.
-- [ ] **Step 4:** In a new session `dumpFile` twice: the same bytes. Run the script a second time, sanitize, dump: the
+- [x] **Step 4:** In a new session `dumpFile` twice: the same bytes. Run the script a second time, sanitize, dump: the
       same oracle.
-- [ ] **Step 5:** Read-back through `maxdrop/reader`: (a) every value the script sets against 3ds Max's answer and the
+- [x] **Step 5:** Read-back through `maxdrop/reader`: (a) every value the script sets against 3ds Max's answer and the
       reader's; (b) every block parameter (the scratch `readback.py` of maxdrop-zuw.1). 0 mismatches on (a).
 
 ### Task 2: What is left to prove
 
-- [ ] **Step 1:** Four scratch saves with `bg_source` 0 to 3: the reader's parameter 1057 is the property's value.
-- [ ] **Step 2:** Photographic Exposure renders: a CoronaLightMtl plane of 1, only that operator on. Vary the renderer's
+- [x] **Step 1:** Four scratch saves with `bg_source` 0 to 3: the reader's parameter 1057 is the property's value.
+- [x] **Step 2:** Photographic Exposure renders: a CoronaLightMtl plane of 1, only that operator on. Vary the renderer's
       ISO, f-stop and shutter speed one at a time under a Freecamera; then a Physical camera and a CoronaCam with
       exposure values of their own: which numbers move the pixel.
 
@@ -62,17 +62,19 @@ Base commit of both beads: `da23335`.
 `tests/blender/tables.py` (UV_LAYERS, SHARP_EDGES, PLANE_NORMALS), and any other table a failing test names.
 Test: `tests/test_oracle.py` (the changed chain: classes, order, the switched-off Filmic).
 
-- [ ] **Step 1:** Run the plain tests without the new lines: they fail for corona_environment only (the red check).
-- [ ] **Step 2:** Append the lines, each checked against the script. Expected today: the CoronaLight and the CoronaSun
+- [x] **Step 1:** Run the plain tests without the new lines: they fail for corona_environment only (the red check).
+- [x] **Step 2:** Append the lines, each checked against the script. Expected today: the CoronaLight and the CoronaSun
       are placeholders, the CoronaSky gives no line.
-- [ ] **Step 3:** Plain tests `OK`, lint clean, no file over 1000 lines (`test_convert_scene.py` had 931).
+- [x] **Step 3:** Plain tests `OK`, lint clean, no file over 1000 lines (`test_convert_scene.py` had 931).
+- [x] **Step 4 (from the plan review):** `corona_environment` in `WITHOUT_WORLD` of `tests/unit/test_world_fixtures.py`,
+      a pin the CoronaSky bead moves on purpose; Blender 5.2 (register, import, fixtures) before the commit.
 
 ### Task 4: docs/FORMAT.md for maxdrop-zuw.4.3
 
-- [ ] **Step 1:** "Corona lights": the values of `bg.source` with the proof, the three operators' ClassID, block and
+- [x] **Step 1:** "Corona lights": the values of `bg.source` with the proof, the three operators' ClassID, block and
       parameter ids, where Photographic Exposure takes its settings from, the changed chain, how an automatic CoronaSky
       names its sun (111); "Open": what these answer leaves the list.
-- [ ] **Step 2:** Commit scripts, files, oracle, tables and docs together (`Bead: maxdrop-zuw.4.3`).
+- [x] **Step 2:** Commit scripts, files, oracle, tables and docs together (`Bead: maxdrop-zuw.4.3`).
 
 ## Part B: maxdrop-zuw.4.6
 
@@ -107,7 +109,13 @@ A row not reached is listed as not measured.
       what stays not measured.
 - [ ] **Step 2:** Commit (`Bead: maxdrop-zuw.4.6`).
 
-### Task 7: Clean up the diff
+### Task 7: The notes
+
+- [ ] **Step 1 (from the plan review):** maxdrop-zuw.4.3's notes get "Probe result": the values of `bg.source` with
+      their pixels, the operators' ids, what stayed open. maxdrop-zuw.4.6's closeout note starts with the two control
+      values and the verdict.
+
+### Task 8: Clean up the diff
 
 - [ ] **Step 1:** Re-read `git diff da23335..HEAD` in full.
 - [ ] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to these beads.
@@ -126,7 +134,8 @@ Working directory: the repository root. `S` = the session's scratchpad; Blender 
    `FAIL` line: on 5.2 before the code review, on 4.2.23, 4.5.16 and 5.2 side by side once after its fixes, with equal
    `COUNTS` lines.
 6. `git diff --stat da23335..HEAD`: nothing under `maxdrop/`, no existing `.max` or oracle changed.
-7. Every number in the new tables of `docs/FORMAT.md` is in a result file of this cycle's sessions, and the control
+7. `bd show` of both beads: the notes of Task 7.
+8. Every number in the new tables of `docs/FORMAT.md` is in a result file of this cycle's sessions, and the control
    values of its session are within 1 %.
 
 **Success criteria:** every line above.

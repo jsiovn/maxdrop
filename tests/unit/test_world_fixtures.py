@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """The fixtures of one environment source each (environment_color, environment_vray_color, environment_vray_map,
-environment_dome, daylight_vray): the source as the reader finds it where the oracle cannot say it, and which of them
-gives a World. No Blender.
+environment_dome, daylight_vray, corona_environment): the source as the reader finds it where the oracle cannot say it,
+and which of them gives a World. No Blender.
 
     python -I -m unittest discover tests
 """
@@ -21,7 +21,8 @@ if _TESTS not in sys.modules:
 from maxdrop_unit_tests.lights_support import conv, L, ROOT  # noqa: E402 (after the loader)
 from maxdrop_unit_tests.parity_support import cfb, classids, environment, materials, scene  # noqa: E402
 
-WITHOUT_WORLD = ("environment_color", "environment_vray_color", "environment_vray_map", "daylight_vray")
+WITHOUT_WORLD = ("environment_color", "environment_vray_color", "environment_vray_map", "daylight_vray",
+                 "corona_environment")
 
 
 def _path(name):

@@ -2944,8 +2944,9 @@ ground albedo, 22 blend angle, 23 horizon offset (environment_sky's FixtureSkySu
 
 The corona_lights fixture (Corona 12 the current renderer): every value its script sets reads back through
 `maxdrop/reader` equal to what 3ds Max reports for the loaded file. The lists below are the panels' own (read from
-the light's and the map's rollouts); the units are Corona's documentation's, not measured: no Corona render runs
-here.
+the light's and the map's rollouts); the units are Corona's documentation's, not measured. The corona_environment
+fixture (maxdrop-zuw.4.3) is a daylight scene as a file would hold it: `bg.source` 0, a CoronaSky with Use Map on, one
+CoronaSun 20.0 degrees high, a CoronaLight, and a tone-mapping chain changed by script; its values read back equal too.
 
 **CoronaLight** `(0x423045E5, 0x294C5879)` (superclass `0x30`), one reference, block 0:
 
@@ -2992,7 +2993,7 @@ not hold. `metadata.read` names it "Corona 12". Its environment and exposure:
 
 | Id | Parameter |
 |---|---|
-| 1057 | `bg.source`, the scene environment's source (0 in a new scene; the fixture saves 1) |
+| 1057 | `bg.source`, the scene environment's source (0 in a new scene and in corona_environment, 1 in corona_lights): **What `bg.source` stands for** below |
 | 192 | `bg.color` |
 | 1001 / 1013 | `bg.texmap` / its use switch |
 | 151, 190, 1002, 1014 | direct visibility override: on, color, map, map switch |
@@ -3003,6 +3004,20 @@ not hold. `metadata.read` names it "Corona 12". Its environment and exposure:
 | 341 / 342 / 343 | `colorMap.iso`, `colorMap.fStop`, `colorMap.shutterSpeed` |
 | 390 | `colorMap.pipeline`: the last tone-mapping operator (a reference target) |
 | 1970 | `colorSpace` |
+
+**What `bg.source` stands for** (maxdrop-zuw.4.3; Corona 12 in `3dsmaxbatch`, tone mapping off, the gamma off, a pass
+and a time limit, `getPixels ... linear:true`, after the control render of a white plane under a white background,
+1.0014, and a CoronaLightMtl at 1.0, 1.0). One scene per value, every source a color of its own: 3ds Max's background
+(0.2, 0, 0), its environment map a CoronaColor (0, 0, 0.4), `bg.color` (0, 0.6, 0), `bg.colorList` (0.8, 0.8, 0) and
+(0, 0.2, 0.2); the background the camera sees and a white floor under it give the same answer. A save with each value
+stores it as it is.
+
+| Value | Background pixel, Use Map off | Use Map on | So the source is |
+|---|---|---|---|
+| 0 | 0.2 0 0 | 0 0 0.4 | 3ds Max's environment: its color, its map when Use Map is on |
+| 1 | 0 0.6 0 | 0 0.6 0 | Corona's own: `bg.color`, or `bg.texmap` when it holds a map (a CoronaColor (0, 0, 0.8): 0 0 0.8) |
+| 2 | 0.8 1 0.2 | 0.8 1 0.2 | LightMix's multiple maps: the sum of the list, an entry's map (`bg.texmapList`) in place of its color |
+| 3 | 0.2 0 0 | 0 0 0.4 | renders as 0; the panel does not offer it |
 
 **Tone mapping** is a chain of operator objects (superclass `0x200`), each one reference, a block of an id of its
 class. Every operator has 10001 `colorMappingOperator.nextOperator`, the operator before it (Corona's MAXScript
@@ -3019,6 +3034,27 @@ Simple Exposure is applied first and ACES OT last.
 | ContrastOperatorPlugin | `(0x04007749, 0x6FEBC975)` | 1000 | 339 contrast |
 | SaturationOperatorPlugin | `(0x55331E8E, 0x277EB5F9)` | 1007 | 348 saturation |
 | AcesOtOperatorPlugin | `(0x2E5F31EB, 0x403B3C5F)` | 1019 | 20002 opacity |
+| PhotographicExposureOperatorPlugin | `(0x337EB141, 0x84C88698)` | 1014 | none |
+| ReinhardOperatorPlugin | `(0xE277C2BD, 0x271FF804)` | 1006 | 332 highlight compression |
+| FilmicOperatorPlugin | `(0x4E729964, 0x396F15E3)` | 1003 | 346 highlight compression, 347 rich shadows |
+
+**A chain changed by script** (corona_environment) survives a save and a reload: Photographic Exposure in place of
+Simple Exposure, then White Balance, Green-Magenta Tint, Contrast, Saturation, Filmic switched off (20001 is 0, its
+place in the chain stays), Reinhard, ACES OT. Corona gives the operators of a new renderer other ids (10002) in every
+session; an operator made by script has 0 until it is set. The id is no order: 10001 is.
+
+**Where Photographic Exposure takes its values from** (maxdrop-zuw.4.3, the setup of `bg.source` above, a
+CoronaLightMtl plane of 1 and only this operator in the chain): the operator has none. Under a Freecamera they are the
+renderer's 341 to 343. Under a CoronaCam they are the camera's own ISO, f-stop and shutter speed, the renderer's are
+ignored (ISO 400, f/8, 1/100 on the camera: 0.35573, with the renderer at 100, 16, 50 and at 800, 4, 25). Under a
+Physical camera the f-number and the shutter are the camera's and the ISO is the renderer's (f/8, as made: 0.14822; f/2:
+16 times that; the renderer's ISO 200: twice; the camera's own ISO changes nothing). With the operator off, or tone
+mapping off, the pixel is 1.0 under a Freecamera, and with tone mapping off under a CoronaCam too.
+
+**An automatic CoronaSky** (110 is 0) stores the name of the sun it found in 111 and no node in 109
+(corona_environment: "FixtureCrnDaySun"); 3ds Max shows "No suitable sun found in the scene" there when the scene's
+only CoronaSun is switched off.
+
 
 From Corona's documentation ("Corona Light", "Corona Sun", "Corona Sky Map", "Tone Mapping Operators", "Corona
 Camera", "MAXScript"), not measured: the default intensity unit equals Corona's image units; the sky's intensity
@@ -4641,7 +4677,6 @@ Not shown by any fixture yet, so not stated above:
   spherical mapping; the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
-- Of Corona ([Corona lights](#corona-lights)): what each value of the renderer's `bg.source` stands for (0 in a new
-  scene, 1 in corona_lights; the panel's three choices are 3ds Max's environment, a single map and LightMix's
-  multiple maps); the Photographic Exposure, Reinhard and Filmic operators and a chain changed by script (no fixture
-  holds them).
+- Of Corona ([Corona lights](#corona-lights)): `bg.source` 3 (renders as 0; whether Corona ever writes it); the
+  operators no fixture holds (Curves, LUT, Vignette, Tint, Advanced Filmic, Tone Curve and the others of Corona's
+  list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam).

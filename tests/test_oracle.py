@@ -453,6 +453,26 @@ class OracleFiles(unittest.TestCase):
                 for n in o["nodes"] if n["base_class_name"] == "CoronaLight"}
         self.assertEqual({k: v for k, v in held.items() if v}, {"FixtureCrnTex": ["FixtureCrnTexMap"]})
 
+    def test_corona_environment(self):
+        """A tone-mapping chain changed by script: Photographic Exposure in place of Simple Exposure, without a
+        parameter of its own (its values are the renderer's), a Reinhard, a Filmic switched off; the sun an automatic
+        CoronaSky names."""
+        o = _oracle("corona_environment")
+        chain = [(x["class_id"][0], {p["id"]: p["value"] for p in x["blocks"][0]["params"]})
+                 for x in reversed(o["renderer"]["operators"])]  # the first applied first
+        self.assertEqual([c for c, _ in chain], ["0x337eb141", "0x1443746e", "0x7376c7bd", "0x04007749", "0x55331e8e",
+                                                 "0x4e729964", "0xe277c2bd", "0x2e5f31eb"])
+        self.assertEqual([p[10002] for _, p in chain], list(range(1, 9)))  # numbered by the script: Corona draws them
+        self.assertEqual([p[20001] for _, p in chain], [1, 1, 1, 1, 1, 0, 1, 1])
+        self.assertEqual((sorted(chain[0][1]), chain[5][1][346], chain[5][1][347], chain[6][1][332]),
+                         ([10001, 10002, 20001], 0.3, 0.2, 2.5))
+        renderer = {p["id"]: p["value"] for p in o["renderer"]["blocks"][0]["params"]}
+        self.assertEqual([renderer[i] for i in (1057, 331, 341, 342, 343)], [0, 1, 400, 5.6, 125])
+        sky = o["material_graph"][o["environment"]["map"]]
+        params = {p["id"]: p["value"] for p in sky["blocks"][0]["params"]}
+        self.assertEqual((sky["name"], params[109], params[110], params[111]),
+                         ("FixtureCrnDaySky", None, 0, "FixtureCrnDaySun"))
+
     def test_instances(self):
         o = _oracle("instances")
         groups = sorted({tuple(n["instances"]) for n in o["nodes"]})

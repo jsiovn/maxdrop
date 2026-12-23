@@ -134,6 +134,7 @@ UV_LAYERS = {
     # dome light beside a background color, a VRaySky in use with its VRaySun
     "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
+    "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -222,7 +223,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
-                "corona_lights": {"CoronaLight": 17, "CoronaSun": 1}}  # corona_lights: Corona's lights
+                "corona_lights": {"CoronaLight": 17, "CoronaSun": 1},  # corona_lights: Corona's lights
+                "corona_environment": {"CoronaLight": 1, "CoronaSun": 1}}  # corona_environment: the same
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -448,9 +450,9 @@ SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 # stack_smoothed: grids of one group, smoothed; separate by smoothing groups the edges between the joined groups (the
 # Smooth's as 3ds Max's: 7 of 12), a Shell alone its rim
 SHARP_EDGES_SMOOTHED_GRIDS = {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12}
-# the floors of the World fixtures (environment_color to daylight_vray): a plane of one polygon, no edge inside
+# the floors of the World fixtures (environment_color to daylight_vray, corona_environment): one polygon, no edge inside
 SHARP_EDGES_FLOORS = {p + "Floor": 0 for p in ("FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome",
-                                               "FixtureDay")}
+                                               "FixtureDay", "FixtureCrnDay")}
 
 
 def _run_py_table(name):

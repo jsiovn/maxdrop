@@ -101,6 +101,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # dome light beside a background color, a VRaySky in use with its VRaySun
     "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
+    "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -200,7 +201,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_vray_color": {"FixtureEnvVRayFloor": 0, None: 12},
                "environment_vray_map": {"FixtureEnvPicFloor": 0, None: 12},
                "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
-               "daylight_vray": {"FixtureDayFloor": 0, None: 12}}
+               "daylight_vray": {"FixtureDayFloor": 0, None: 12},
+               "corona_environment": {"FixtureCrnDayFloor": 0, None: 12}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -223,9 +225,10 @@ PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
     "Visible", "Quads", "QuadsTwo", "Nurms", "NurmsTwo", "Mixed", "Ngon", "Inner", "IDs", "Groups", "Seam", "OneSided",
     "Triangle", "TriangleOnly", "Ring", "None", "Smooth", "EditMesh", "EditMeshPoly", "EditPoly", "Shell", "ShellOnly",
     "Symmetry", "SymmetryCut", "SymmetryOnly", "Twice")})
-# the floors of the World fixtures (environment_color to daylight_vray)
+# the floors of the World fixtures (environment_color to daylight_vray, corona_environment)
 PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
-    "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay")})
+    "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
+    "FixtureCrnDay")})
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided

@@ -69,6 +69,8 @@ COUNTS = {
     "environment_vray_map": {"renderer": (28, 0, 0)},
     "environment_dome": {"VRayLight": (64, 3, 0), "renderer": (28, 0, 0)},
     "daylight_vray": {"VRaySun": (30, 0, 0), "renderer": (28, 0, 0)},
+    "corona_environment": {"CoronaLight": (30, 0, 0), "CoronaSun": (23, 0, 5), "renderer": (39, 0, 0),
+                           "operators": (32, 0, 0)},
 }
 
 
