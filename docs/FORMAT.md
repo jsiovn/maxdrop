@@ -3290,11 +3290,11 @@ sets one, also with the control active. Physical Camera and V-Ray's process the 
 | Linear | `(0x55897318, 0x34DB21AC)` | block 0: 0 physical scale (1500), 1 chromatic adaptation, 2 color differentiation, 3 its color, 4 exposure value (0), 5 contrast, 6 brightness (0.5 = the panel's 50) |
 | Automatic | `(0x786C6AAA, 0x449349DB)` | as Linear |
 | Logarithmic | `(0x58B4684B, 0x507F76E9)` | block 0: 0 to 3 as Linear, 4 brightness (65), 5 contrast (50), 8 mid tones (1), 6 daylight (on), 9 affect indirect only, 7 exterior, 10 exterior daylight (sets 7 too), 11 legacy algorithm |
-| Pseudo Color | `(0x575E3DFF, 0x60E13D9A)` | block 0: 0 quantity (its render element at reference 1), 1 style, 2 minimum (0), 3 maximum (50), 4 physical scale (1500), 5 automatic, 6 scale |
+| Pseudo Color | `(0x575E3DFF, 0x60E13D9A)` | block 0: 0 quantity (its render element at reference 1), 1 style, 2 minimum (0), 3 maximum (50), 4 physical scale (1500), 5 automatic, 6 scale, 7 unit system |
 
 MAXScript lists two more that cannot be created: mr Photographic `(0x73317331, 0x49154663)` and the stand-in for a
-missing one `(0xFFFFFFFF, 0)`. Every parameter id above and below comes from a save that changes that setting alone,
-read back through `maxdrop/reader`.
+missing one `(0xFFFFFFFF, 0)`. The parameter ids above and below come from saves that change one setting each, read back
+through `maxdrop/reader`; only the transient copies and swatches are told by their names in 3ds Max's descriptors.
 
 **Physical Camera Exposure Control**, block 0:
 
@@ -3341,7 +3341,7 @@ Under the **Physical Camera control** the image is multiplied by 526.49 · 2^−
 | Free, Target; a VRayPhysicalCamera with its exposure off | the global value (7); the compensation does nothing |
 | Physical, 6 = 0 | its own exposure value (24 with gain type 1, the formula above with 0) minus the compensation (8) |
 | Physical, 6 = 1 | the global value (7); the compensation does nothing |
-| VRayPhysicalCamera with its exposure on | none: its own exposure, as without a control |
+| VRayPhysicalCamera with its exposure on (modes 1 and 2) | none: its own exposure, as without a control |
 
 | Physical camera (6 = 0 unless said) | EV | Pixel (green) |
 |---|---|---|
@@ -3361,35 +3361,42 @@ Under the **Physical Camera control** the image is multiplied by 526.49 · 2^−
 - V-Ray ignores the four image controls (0 to 3) and the background switch: a white background seen by the camera or
   lighting the floor is 8.2264 with it on and off. The Scanline Renderer does apply a tone curve: 0.0100, 0.0998 and
   0.9986 become 0.2358, 0.7381 and 1.0000, no exposure in stops.
-- White balance: channel c is multiplied by (1 / wb_c) / the mean of the three 1 / wb, the rule of a
-  VRayPhysicalCamera, so the mean of the channels stays (custom 200 150 100: 0.692, 0.923, 1.385). A Free or Target
-  camera takes the control's, a Physical camera with 6 = 0 its own; its default 6500 K daylight is off neutral by
-  0.05 %. With 6 = 1 a Physical camera's temperature or default illuminant still counts, one set to custom or to
-  illuminant 3 gets the control's (why is not known).
+- White balance: channel c is multiplied by (1 / wb_c) / the mean of the three 1 / wb, the rule of a VRayPhysicalCamera,
+  so the mean of the channels stays (custom 200 150 100: 0.692, 0.923, 1.385). A Free or Target camera and a
+  VRayPhysicalCamera with its exposure off take the control's, a Physical camera with 6 = 0 its own; its default 6500 K
+  daylight is off neutral by 0.05 %, and 4000 K is another color on the camera (0.581, 0.864, 1.555) than on the control
+  (0.586, 0.853, 1.561). With 6 = 1 a Physical camera's temperature or default illuminant still counts, one set to
+  custom or to illuminant 3 gets the control's (why is not known).
 - Vignetting: a pixel θ off the axis is multiplied by 1 − amount · (1 − cos⁴ θ), as a VRayPhysicalCamera's; the
   Physical camera's own with 6 = 0, the control's with 6 = 1 (the center mean only, 0.993), nothing for a Target camera.
-- The physical scale P (custom: 5; RGB unit: P = π) multiplies by P / 1500 what has no physical unit: a standard light
-  (at 3000 the Omni 16.429, RGB unit 0.017205), a Free Light, a self-lit material, the background and an environment
-  image, a VRaySun, a white VRayLight dome in the default units. It leaves a VRayLight sphere in watts (0.29685 at all
-  three) and a VRaySky (138.37, 125.45, 120.82; without a control 16.821, 15.249, 14.687).
+- The physical scale P (custom: 5; RGB unit: P = π) multiplies by P / 1500 a standard light (at 3000 the Omni 16.429,
+  RGB unit 0.017205), a Free Light, a self-lit material, the background and an environment image, a VRaySun, a white
+  VRayLight dome in the default units. It leaves a VRayLight sphere in watts (0.29685 at all three) and a VRaySky
+  (138.37, 125.45, 120.82; without a control 16.821, 15.249, 14.687).
 - At 1500 each of these is 8.2264 times its pixel without a control, within 0.01 % (the VRayLight sphere 8.227); the
   dome 8.256 times, and 2 % above P / 1500 with the RGB unit (one render each, not looked into).
-- The fixture's background (128 grey, 0.50196): FixtureCtlTarget 11.634 times it (green; EV 6 − 0.5: 11.634),
-  FixtureCtlManual 1.8614 times in the mean of the channels (EV 8.64386 − 0.5: 1.8614).
+- The fixture with its background set to 128 grey (0.50196): FixtureCtlTarget 11.634 times it (green; EV 6 − 0.5:
+  11.634), FixtureCtlManual 1.8614 times in the mean of the channels (EV 8.64386 − 0.5: 1.8614).
 
 **V-Ray's control** multiplies by 12.5 / π · ISO · t / N² (mode 107, from 1, 2 and 3; the default 0.031085), the
 exposure of a VRayPhysicalCamera without the lens term, by that of the VRayPhysicalCamera named in 51 (mode 105, that
 camera's lens term included; no node picked: the default pixel of mode 107) or by 0.093897 · 2^−EV (mode 106, EV its
 52: −3.4128 − EV stops; −6, 0, 3 and 12 tried), and by its white balance (54, the rule above; the default is not
 neutral: 1.146, 0.964, 0.889). Modes 104 and 108 to 110 render 1 / 1500. A Free, Target or Physical camera gets it, a
-Physical one without its own exposure value; a VRayPhysicalCamera never does (exposure on: its own; off: none).
+Physical one without its own exposure value; a VRayPhysicalCamera never does (exposure on: its own; off: none). The
+factor is the same over the floor's Omni, a 128 grey background, an environment image, a VRaySun, a VRaySky, a self-lit
+plane and a VRayLight sphere in watts, within 0.01 %, 2 % more over a dome (0.03167; not looked into). In mode 105 the
+node's exposure mode counts (0: no exposure, 1, 2) and its white balance (0.692, 0.923, 1.385 for 200 150 100; the
+control's own was white), its vignetting does not (the center mean).
 
 **Linear and Automatic** leave pixels from 0 to 1 as they are at brightness and contrast 50 and cut them at 1 (an Omni
-of 10 renders 1); the exposure value (2) does nothing. Brightness adds 2 · (6 − 0.5) (60: 0.0999 becomes 0.2999),
-contrast stretches around 0.5 (60: 0.0999 becomes −0.0999, 0.4993 stays), chromatic adaptation colors. Their physical
-scale divides V-Ray's and photometric lights (**Power and the exposure control, measured**). **Logarithmic** is a tone
-curve (an Omni of 0.1, 1 and 10: 0.4172, 0.8459, 0.9428; with exterior 0.0074, 0.0688, 0.4172) and works when it is not
-active too. **Pseudo Color** paints false colors when active.
+of 10 renders 1); an exposure value (4) of 2 does nothing. Brightness adds 2 · (6 − 0.5) (60: 0.0999 becomes 0.2999),
+contrast stretches around 0.5 (60: 0.0999 becomes −0.0999, 0.4993 stays), chromatic adaptation colors. At a physical
+scale P (0) a VRayLight sphere in watts, a Free Light, a VRaySun and a VRaySky render 1500 / P of their pixel (Linear at
+3000: 0.5; the sphere also under Automatic); a standard light, a self-lit material, the background, an environment image
+and a dome in the default units keep theirs. **Logarithmic** is a tone curve (an Omni of 0.1, 1 and 10: 0.4172, 0.8459,
+0.9428; with exterior 0.0074, 0.0688, 0.4172) and works when it is not active too. **Pseudo Color** paints false colors
+when active.
 
 **Which rules are possible** (with V-Ray the current renderer; `scene.view_settings.exposure` in stops, on MaxDrop's
 lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
@@ -3398,16 +3405,18 @@ lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
 |---|---|---|---|
 | Physical Camera, physical scale custom 1500 | go, exact | reference 11, chunk `0x4000`, parameters 6 to 8; of the scene camera its class and 6, 12, 13, 15, 22 to 24, the frame rate; a VRayPhysicalCamera's exposure mode. Lines in the report: a white balance that is not neutral, vignetting | 1 |
 | Physical Camera, another physical scale | approximate: exact for VRayLights in watts and a VRaySky, the rest off by P / 1500 | also 4 and 5; a line in the report | in the same |
-| V-Ray's | go, exact but for the white balance (a line) | chunk `0x4000`, 50 to 54, 1 to 3, the camera node's exposure | 1 |
+| V-Ray's | go, exact but for the white balance (a line) | chunk `0x4000`, 50 to 54, 1 to 3, in mode 105 the camera node's exposure and white balance | 1 |
 | Linear, Automatic at brightness and contrast 50 without chromatic adaptation, scale 1500 | nothing to import but the cut at 1 (a line) | 0, 1, 5, 6 | with V-Ray's |
-| Linear, Automatic otherwise | no-go: an offset and a stretch, not stops; a line | the same | with V-Ray's |
+| the same at another scale P | approximate: a factor 1500 / P on V-Ray's lights in watts, photometric lights, VRaySun and VRaySky, no exposure; without it a line | 0 | with V-Ray's |
+| Linear, Automatic at another brightness or contrast, or with chromatic adaptation | no-go: an offset, a stretch, a tint, not stops; a line | 1, 5, 6 | with V-Ray's |
 | Logarithmic, also when not active; Pseudo Color when active | no-go: a tone curve, false colors; a line | the class, chunk `0x4000` | with V-Ray's |
 | none, or not active (but Logarithmic) | today's import is right | chunk `0x4000` | none |
 | any, the Scanline Renderer current | no-go: a tone curve (Physical Camera; the others not measured) | the current renderer | none |
 
-Not measured: any of them under Corona; a view through no camera; a VRayLight in lumens at another physical scale; an
-animated setting; illuminants other than 0 and 3; the Physical camera's shutter offset and bokeh; the exposure of
-V-Ray's frame buffer or color mapping on top.
+Not measured: any of them under Corona; a view through no camera; the environment, a sun and a sky under Logarithmic and
+Pseudo Color (under Automatic the background only); a VRayLight in another unit at another physical scale; the control's
+white balance in V-Ray's mode 105, and a cinematic or video camera there; an animated setting; illuminants other than 0
+and 3; the Physical camera's shutter offset and bokeh; the exposure of V-Ray's frame buffer or color mapping on top.
 
 ## Corona lights
 
@@ -5291,9 +5300,10 @@ Not shown by any fixture yet, so not stated above:
   spherical mapping; the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
-- Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the
-  Physical Camera one's (526.49) are measured, where they come from is not known; which white balance V-Ray takes for a
-  Physical camera under the global value; what no render measured: the end of that section.
+- Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
+  Camera one's (526.49) are measured, where they come from is not known; why under the global value V-Ray takes a
+  Physical camera's white balance for some of its types and the control's for others; what no render measured: the end
+  of that section.
 - Of Corona ([Corona lights](#corona-lights)): `bg.source` 3 (renders as 0; whether Corona ever writes it); the
   operators no fixture holds (Curves, LUT, Vignette, Tint, Advanced Filmic, Tone Curve and the others of Corona's
   list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam); what no
