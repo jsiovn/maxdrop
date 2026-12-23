@@ -44,28 +44,28 @@ is listed as not measured.
 
 ### Task 1: The sun by its height
 
-- [ ] **Step 1:** Control: a VRaySun of multiplier 1 at the zenith gives the floor 68.5 within 1 %, in the GI state the
+- [x] **Step 1:** Control: a VRaySun of multiplier 1 at the zenith gives the floor 68.5 within 1 %, in the GI state the
       rows use. Log every default of the sun and the sky.
-- [ ] **Step 2:** The sun alone at 90, 60, 45, 30, 20, 10, 5, 2, 0 and -5 degrees: the floor's red, green, blue, then
+- [x] **Step 2:** The sun alone at 90, 60, 45, 30, 20, 10, 5, 2, 0 and -5 degrees: the floor's red, green, blue, then
       the floor itself turned to face the sun (the floor divided by the sine is ill-conditioned near the horizon; a
       second patch would shade or light the first). Nothing else in the scene.
-- [ ] **Step 3:** The heights 45 and 5 again at another sample count and image size, and from another azimuth.
-- [ ] **Step 4:** Turbidity (four values), ozone (three), water vapour, the sky model (0 to 4), at 45 and 10 degrees;
+- [x] **Step 3:** The heights 45 and 5 again at another sample count and image size, and from another azimuth.
+- [x] **Step 4:** Turbidity (four values), ozone (three), water vapour, the sky model (0 to 4), at 45 and 10 degrees;
       at 45: size multiplier; intensity multiplier 0.04, 1, 2; at 45 and 10: the filter color under color modes 0, 1, 2.
       Turbidity and ozone again under the models that use them.
 
 ### Task 2: The sky by its sun's height
 
-- [ ] **Step 1:** Isolation: does a sky follow a sun that is switched off, one of multiplier 0, an invisible one, one
+- [x] **Step 1:** Isolation: does a sky follow a sun that is switched off, one of multiplier 0, an invisible one, one
       that affects neither diffuse nor specular: each at 45 and 10 degrees, against (sun + sky) - sun, so that a sky
       falling back to a default sun does not look like one that follows.
-- [ ] **Step 2:** The sky alone at the heights of Task 1 for the default model; models 0 to 4 at 60, 30 and 10 degrees:
+- [x] **Step 2:** The sky alone at the heights of Task 1 for the default model; models 0 to 4 at 60, 30 and 10 degrees:
       the floor, the sky pixel straight up and 5 degrees above the horizon (toward, across and away from the sun), the sun's disc hidden (a row says what
       hiding it changes).
-- [ ] **Step 3:** The sky's own intensity multiplier, turbidity with a manual sun node, and the sun's own against them.
-- [ ] **Step 4:** Which sun: a manual sun node against the scene's sun; two suns in both creation orders; no sun.
-- [ ] **Step 5:** Two rows again at another sample count and image size.
-- [ ] **Step 6:** `docs/FORMAT.md` "Daylight, measured": setup, defaults, tables, the sun's strength and color by height
+- [x] **Step 3:** The sky's own intensity multiplier, turbidity with a manual sun node, and the sun's own against them.
+- [x] **Step 4:** Which sun: a manual sun node against the scene's sun; two suns in both creation orders; no sun.
+- [x] **Step 5:** Two rows again at another sample count and image size.
+- [x] **Step 6:** `docs/FORMAT.md` "Daylight, measured": setup, defaults, tables, the sun's strength and color by height
       as a table to interpolate, relative to the zenith; a sentence on how far turbidity and the model move it; the
       sky's irradiance by height per model; what was not measured. Commit
       (`Bead: maxdrop-zuw.4.5`).
