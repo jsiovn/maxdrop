@@ -96,3 +96,10 @@ index witnesses the slot and the class has no rule or name.
 - zuw.2 re-entry: red (base 8f404d9 + the new test_pblock.py and fixture): 6 failures, all environment_owner
   (OwnerSlotsOfLightAndRenderer 3, OwnerSlotsOnFixtures 3); plain tests Ran 2520, OK (skipped=12); lint clean; build
   exit 0; Blender 5.2: SMOKE PASSED, IMPORT PASSED (266 COUNTS lines), FIXTURES PASSED.
+- zuw.2 review (code-reviewer, 8f404d9..e3a3993): no Critical, no Important; Minor 1-4 (comment wrap and why,
+  environment_owner named in owner_slots / classids comments and FORMAT.md) fixed in `Address review of
+  maxdrop-zuw.2's fixture`; Minor 5 (a lead for the Bitmap-coordinates open item) and 6 (the oracle does not dump a
+  light's map or the renderer's filter: the test's class check ties them) left as they are.
+- After the fixes: lint clean; plain tests Ran 2520, OK (skipped=12); build exit 0; Blender 4.2.23, 4.5.16 and 5.2.0
+  in parallel (own profile and logs each): SMOKE PASSED, IMPORT PASSED (266 COUNTS lines, equal on all three),
+  FIXTURES PASSED, every exit 0. zuw.2 closed.
