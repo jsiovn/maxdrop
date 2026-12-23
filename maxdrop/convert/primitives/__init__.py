@@ -15,7 +15,8 @@ one the object's own TriMesh holds (`o.mesh`), checked vertex for vertex against
 edge are one quad; a cap's fan stays triangles around its center vertex, so the vertex and triangle counts are 3ds
 Max's; MeshData.hidden says which edges between the polygons 3ds Max hides: a Cylinder's or Cone's cap fans at one cap
 segment, a sliced one's cut planes, a sliced Tube's or Torus's end fans, None where there are none, for a smoother
-above: docs/FORMAT.md "On a primitive or an extrusion"), smoothing groups and material IDs as 3ds Max assigns them (a Box's sides have IDs 1 to 6), and, when
+above: docs/FORMAT.md "On a primitive or an extrusion"), smoothing groups and material IDs as 3ds Max assigns them
+(a Box's sides have IDs 1 to 6), and, when
 Generate Mapping Coords is on, the map channel 1 3ds Max makes, real-world map size included (the UVs are then in
 file units). The pivot is 3ds Max's: a Box, Plane, Pyramid, Cylinder, Cone and Tube stand on it, a Sphere, GeoSphere
 and Torus are centered on it (Base To Pivot raises a Sphere or GeoSphere by its radius; a hemisphere stands on it).

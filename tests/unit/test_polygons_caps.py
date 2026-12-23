@@ -33,7 +33,8 @@ PREFIX = "FixtureCap"
 HOLED = ("ExtHole", "ExtGridHole")
 # polygons whose corners' UVs are not 3ds Max's: a joined fan's map seam is carried over its triangles only
 # approximately (docs/FORMAT.md "The polygons a smoother subdivides"); SphereHemi's base row is no join (no edge of a
-# Sphere is hidden): Convert to Editable Poly gives it other map vertices than the TriMesh (test_primitives checks those)
+# Sphere is hidden): Convert to Editable Poly gives it other map vertices than the TriMesh (test_primitives checks
+# those)
 UV_APPROXIMATED = {"Cylinder": 2, "CylinderDown": 2, "Cone": 2, "ConeTip": 2, "TubeSlice": 2, "TubeSliceTwo": 2,
                    "TubeSliceDown": 2, "TorusSlice": 2, "SphereHemi": 8}
 # what MaxDrop's polygons left unjoined before (maxdrop-8gz.10): the nodes whose counts the regions change
@@ -99,7 +100,8 @@ class Fixture(unittest.TestCase):
             self.assertEqual(set(place), {tuple(v) for v in want["verts"]}, name)
             ours = sorted((_turned(place[v] for v in md.loop_vertices[s:s + t]), int(m) + 1)
                           for s, t, m in zip(md.loop_starts, md.loop_totals, md.material_indices))
-            theirs = sorted((_turned(tuple(want["verts"][v]) for v in f), m) for f, m in zip(want["faces"], want["mat"]))
+            theirs = sorted((_turned(tuple(want["verts"][v]) for v in f), m)
+                            for f, m in zip(want["faces"], want["mat"]))
             self.assertEqual(ours, theirs, name)
 
     def test_one_iteration_gives_3ds_max_s_counts(self):
@@ -170,8 +172,8 @@ class Inside(unittest.TestCase):
         positions = numpy.zeros((max(corners) + 1, 3), dtype=numpy.float32)
         return geometry.MeshData(positions, numpy.array(corners, dtype=numpy.int32),
                                  (numpy.cumsum(totals) - totals).astype(numpy.int32),
-                                 numpy.ones(len(faces), dtype=numpy.uint32), numpy.zeros(len(faces), dtype=numpy.uint16),
-                                 {})
+                                 numpy.ones(len(faces), dtype=numpy.uint32),
+                                 numpy.zeros(len(faces), dtype=numpy.uint16), {})
 
     def test_no_region_hides_nothing(self):
         self.assertIsNone(polygons.inside(self._data([[0, 1, 2], [0, 2, 3]]), [-1, -1]))
@@ -220,8 +222,8 @@ class Kept(unittest.TestCase):
         xy = numpy.array([(x, y, 0.0) for y in range(n + 1) for x in range(n + 1)], dtype=numpy.float32)
         data = geometry.MeshData(xy, faces.reshape(-1).astype(numpy.int32),
                                  numpy.arange(0, 4 * len(faces), 4, dtype=numpy.int32),
-                                 numpy.ones(len(faces), dtype=numpy.uint32), numpy.zeros(len(faces), dtype=numpy.uint16),
-                                 {})
+                                 numpy.ones(len(faces), dtype=numpy.uint32),
+                                 numpy.zeros(len(faces), dtype=numpy.uint16), {})
         calls = []
         start = time.perf_counter()
         joined = polygons.join(data, polygons.inside(data, numpy.zeros(len(faces), dtype=numpy.int64)),

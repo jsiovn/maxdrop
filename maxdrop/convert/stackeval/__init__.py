@@ -40,7 +40,8 @@ stored-to-live vertex index (reader.geometry MeshData), None when not known: an 
 clears them; the others carry them (Carrier._replace keeps them). hidden says which edges of 3ds Max's triangles are
 hidden, a bool per loop (an Editable Mesh's; what an Edit Mesh made, which replays it; the edges between a
 primitive's or an extrusion's polygons that 3ds Max hides), None where the data's faces are the polygons 3ds Max
-smooths: an evaluator that changes the loops replaces it. selection is what the object below passes up (docs/FORMAT.md "A sub-object selection below"): None (everything), Selected (a level and a mask) or
+smooths: an evaluator that changes the loops replaces it. selection is what the object below passes up
+(docs/FORMAT.md "A sub-object selection below"): None (everything), Selected (a level and a mask) or
 Unknown (not shown); the stack sets it after every modifier (passed), an evaluator that acts on a selection asks
 selected() for its mask (the FFDs' vertices, Smooth faces; convert/scene/stack.py does it for a UVW Map), so that it
 refuses above any other. Edit Mesh and Edit Poly replay their edits by index whatever is selected below: they do not

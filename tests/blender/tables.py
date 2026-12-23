@@ -371,9 +371,9 @@ EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"
                      "FixtureShellUnderSymExtrude": ["UVMap"],
                      "FixtureExtDownStart": ["UVMap"], "FixtureExtDownEndReal": ["UVMap"],
                      "FixtureCapExtMorph": ["UVMap"], "FixtureCapExtHole": ["UVMap"], "FixtureCapExtGrid": ["UVMap"],
-                     "FixtureCapExtGridHole": ["UVMap"], "FixtureCapExtCircle": ["UVMap"], "FixtureCapExtDown": ["UVMap"],
-                     "FixtureCapExtGridDown": ["UVMap"], "FixtureCapExtIslands": ["UVMap"],
-                     "FixtureCapExtGridIslands": ["UVMap"]}
+                     "FixtureCapExtGridHole": ["UVMap"], "FixtureCapExtCircle": ["UVMap"],
+                     "FixtureCapExtDown": ["UVMap"], "FixtureCapExtGridDown": ["UVMap"],
+                     "FixtureCapExtIslands": ["UVMap"], "FixtureCapExtGridIslands": ["UVMap"]}
 EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole": 68, "FixtureExtIsland": 36,
                        "FixtureExtOpen": 0, "FixtureExtMirror": 72, "FixtureExtAdaptive": 256,
                        "FixtureExtShapeIDs": 41, "FixtureExtShapeIDsRect": 12, "FixtureUVWExtrude": 12,
