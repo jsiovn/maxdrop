@@ -2856,17 +2856,17 @@ renderer; lights_standard and vray_dome too). The values the scripts set read ba
 The colors are 0 to 1 (3ds Max's 0 to 255 divided by 255), each told apart by a save that changes it alone
 (background (40, 80, 120), ambient (10, 20, 30), tint (250, 240, 200), level 1.3); a new scene's are black, black,
 white and 1.0. Chunk `0x0120` of the RenderEnvironment object, a `u32`, is Use Map: 1 on. It does not follow
-reference 5: Use Map on with no map saves 1, a map with Use Map off 0 (environment_sky: a VRaySky at reference 5),
-and a new scene saves 0.
+reference 5: environment_sky saves 0 with a VRaySky at reference 5. Seen in scratch saves, not in a committed
+fixture: Use Map on with no map saves 1, a new scene 0.
 
 **An environment Bitmap** (environment): a Bitmap whose coordinates are of the environment kind (MAXScript's
 `coords.mappingType` 1) in spherical mapping (`coords.mapping` 0). Where the coordinates object stores that kind and
 mapping is not decoded: see [Open](#open).
 
-**The V-Ray renderer** `(0x73BAB286, 0x77F8FD0C)` (superclass `0xF00`; the same ClassID in V-Ray 3.6 and 5): 30
-references, 1 its image filter, 3 to 23 and 26 to 29 its blocks 1 to 25. Its environment overrides are in block 7
-(reference 9), four of the same layout (environment, all on with colors and multipliers of their own; the GI map a
-VRayBitmap in spherical mapping, as a block reference the reader resolves):
+**The V-Ray renderer** `(0x73BAB286, 0x77F8FD0C)` (superclass `0xF00`): 30 references, 1 its image filter, 3 to 23 and
+26 to 29 its blocks 1 to 25. Its environment overrides are in block 7 (reference 9), four of the same layout
+(environment, all on with colors and multipliers of their own; the GI map a VRayBitmap in spherical mapping, as a block
+reference the reader resolves):
 
 | Override | on | color | multiplier | map | map on |
 |---|---|---|---|---|---|
@@ -2875,10 +2875,11 @@ VRayBitmap in spherical mapping, as a block reference the reader resolves):
 | refraction | 249 | 250 | 251 | 252 | 253 |
 | secondary matte | 340 | 341 | 342 | 343 | 344 |
 
-A new renderer's: all four off, GI color (0.8, 0.9, 1), the others black, multipliers 1, maps none and on. The
-environment fixture empties the image filter (`filter_kernel` undefined): blocks 2 and 3 list it at owner slot 1 in
-their `0x0013` (parameter 185), and `owner_slots.py` has no V-Ray renderer entry (maxdrop-zuw.2). 3ds Max makes a
-Lanczos filter again when it loads the file. `metadata.read` names the renderer "V-Ray 5, update 2.1".
+In a scratch save, not a committed fixture, a new renderer's: all four off, GI color (0.8, 0.9, 1), the others black,
+multipliers 1, maps none and on. The environment fixture empties the image filter (`filter_kernel` undefined): blocks 2
+and 3 list it at owner slot 1 in their `0x0013` (parameter 185), and `owner_slots.py` has no V-Ray renderer entry
+(maxdrop-zuw.2). Loading the file, 3ds Max shows a Lanczos filter again (V-Ray's doing, not the file's). `metadata.read`
+names the renderer "V-Ray 5, update 2.1".
 
 **VRaySky** `(0x48480B4E, 0x62FF5A90)` (superclass Texmap), block 0 at reference 0 (environment_sky: values of its
 own and a sun node): 0 sun node (a node reference), 1 sun turbidity, 2 manual sun node, 3 sun intensity multiplier,
@@ -4580,11 +4581,11 @@ Not shown by any fixture yet, so not stated above:
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): where a Bitmap's coordinates store the environment kind and its
   spherical mapping; a Skylight's sky color map and the V-Ray renderer with its image filter in a committed fixture
-  (they wait for `owner_slots.py` entries, maxdrop-zuw.2); the V-Ray renderer's parameters 230, 378 and 380 (its log
-  file names and string options), which the environment fixture's file holds no value for while 3ds Max shows the
-  class default.
+  (they wait for `owner_slots.py` entries, maxdrop-zuw.2); the V-Ray renderer's parameters 230 and 380 (its log file
+  names), which the read-back left empty while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they
+  are stored is not traced), and 378 (a string), none read where 3ds Max shows an empty string.
 - Of Corona ([Corona lights](#corona-lights)): what each value of the renderer's `bg.source` stands for (0 in a new
   scene, 1 in corona_lights; the panel's three choices are 3ds Max's environment, a single map and LightMix's
   multiple maps); the Photographic Exposure, Reinhard and Filmic operators and a chain changed by script (no fixture
   holds them); a Checker's coordinates (block 0, parameter 7: corona_lights' two Checkers), which the reader leaves
-  empty where 3ds Max reports the map's UVGen.
+  empty where 3ds Max reports the map's UVGen (maxdrop-zuw.3).

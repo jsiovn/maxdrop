@@ -70,6 +70,11 @@ reading stands until then.
 
 ## Cases (adjusted after Task 1's probe)
 
+*As built (differs from the table below):* FixtureSkyLightMap holds no map (Decision 5, so no `fixture_sky_light.png`
+DOME_ASSETS line); the Corona operators set are simple exposure, white balance, contrast, saturation and green-magenta
+tint, the default chain (no highlight compression: that operator is not in the default stack, and a changed chain is
+in FORMAT.md's Open list).
+
 Every fixture: gamma off; system unit millimeters, set and restored by the script as `units_cm.ms` does and named
 in its header; the renderer set by the script itself (the three scripts run in one session; `environment_sky.ms`
 assigns `Default_Scanline_Renderer()` as vray_dome.ms does); one Editable Poly box of 20 with mapping coordinates
