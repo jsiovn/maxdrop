@@ -50,7 +50,8 @@ No code: scratch saves of one scene, each with one setting changed, against a ba
 - [ ] **Step 1:** The script, in the form of `environment_vray_color.ms` (millimeters, gamma off, units restored; the
       header lists every value): V-Ray current; a Physical Camera Exposure Control, active, global exposure value 9.5;
       two free Physical cameras (a targeted one stores a field of view 3ds Max computes again), one with exposure
-      settings of its own, one untouched; a box.
+      settings of its own (the values Task 4 shows to matter, so the renders run first), one untouched; a box with
+      mapping coordinates and a VRayMtl.
 - [ ] **Step 2:** Run it in a new session, copy, `sanitize_fixture.py`, `check_fixture.py` -> `clean`, under 1 MB.
 - [ ] **Step 3:** `dumpFile` twice -> the same bytes; a second run of the script, sanitized and dumped -> the same oracle
       but the file's name.
@@ -60,12 +61,14 @@ No code: scratch saves of one scene, each with one setting changed, against a ba
 
 **Files:** Modify `tests/unit/test_scene_parity.py` (`check_environment`, COUNTS), `tests/unit/parity_support.py`
 (`graph_roots`), `tests/unit/test_convert_scene.py`, `tests/unit/test_materials.py`, `tests/unit/test_metadata.py`,
-`tests/smoke_import.py`, `tests/blender/tables.py`, and any other table a failing test names.
+`tests/unit/test_cameras.py` (the list of fixtures with cameras), `tests/smoke_import.py`, `tests/blender/tables.py`,
+and any other table a failing test names.
 
 - [ ] **Step 1:** Run the plain tests without new lines: they fail for exposure_control only (the red check).
 - [ ] **Step 2:** `test_scene_parity.py`: the control at its reference has the oracle's ClassID and its blocks are
       compared (`compare("exposure_control", ..., text=False)`); without one in the oracle the reference is empty.
-      `graph_roots` takes the maps its blocks hold. Red check: a changed oracle value makes the test fail.
+      `graph_roots` takes the maps its blocks hold (its docstring says no fixture has a control). Red check: a changed
+      oracle value makes the test fail.
 - [ ] **Step 3:** The table lines, each checked against the script; plain tests `OK`, lint clean, no file over 1000
       lines; Blender 5.2 (register, import, fixtures).
 - [ ] **Step 4:** Commit script, file, oracle, tables and tests (`Bead: maxdrop-zuw.4.7`).
@@ -75,7 +78,8 @@ No code: scratch saves of one scene, each with one setting changed, against a ba
 The calibration scene of `docs/FORMAT.md` "Power and the exposure control, measured": the floor, a white Omni of
 multiplier 1 at 1 m, a camera 0.9 m up, FOV 60, linear color mapping, gamma off, a 64 x 64 float bitmap, the mean of the
 8 x 8 center pixels. Every session starts with the control rows: no control 0.9986, the default Physical Camera control
-8.2147 (Target camera), within 1 %.
+8.2147 (Target camera), within 1 %. First the rows the bead names (two global exposure values, the camera's own settings
+on and off), then the rest.
 
 - [ ] **Step 1:** Target camera: global exposure value 6, 7, 10; compensation +1, -1; `use_global_ev` 1;
       `use_physical_camera_controls` off; physical scale and mode; each image control; process background with a white
@@ -93,8 +97,10 @@ A row not reached is listed as not measured.
 
 - [ ] **Step 1:** A section "Exposure control" after "Environment": the reference, ClassIDs, parameter ids with the
       proof, defaults, the measured rows, the formula, the go / no-go table (class; exact, approximate or no-go; the
-      data a rule needs; beads). Correct what "Cameras" (22 to 24 "not checked by maxdiff") and "Open" say. Commit.
-- [ ] **Step 2:** `bd update maxdrop-zuw.4.7 --append-notes` with "Probe result".
+      data a rule needs; beads). Correct what "Cameras" (22 to 24 "not checked by maxdiff") says, add the reference to
+      the RenderEnvironment table and what stays unknown to "Open". Commit.
+- [ ] **Step 2:** `bd update maxdrop-zuw.4.7 --append-notes` with "Probe result": the reference and ClassIDs, the
+      parameter ids each with the save that proved it, the go / no-go table, what stayed open.
 
 ### Task 6: Clean up the diff
 
