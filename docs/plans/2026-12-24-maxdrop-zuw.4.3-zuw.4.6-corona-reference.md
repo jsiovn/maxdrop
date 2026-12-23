@@ -117,9 +117,9 @@ A row not reached is listed as not measured.
 
 ### Task 8: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff da23335..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to these beads.
-- [ ] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
+- [x] **Step 1:** Re-read `git diff da23335..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to these beads.
+- [x] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
 
 ## Verification
 

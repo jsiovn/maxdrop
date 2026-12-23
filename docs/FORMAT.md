@@ -2943,10 +2943,11 @@ ground albedo, 22 blend angle, 23 horizon offset (environment_sky's FixtureSkySu
 ## Corona lights
 
 The corona_lights fixture (Corona 12 the current renderer): every value its script sets reads back through
-`maxdrop/reader` equal to what 3ds Max reports for the loaded file. The lists below are the panels' own (read from
-the light's and the map's rollouts); the units are measured ([Corona, measured](#corona-measured)). The corona_environment
+`maxdrop/reader` equal to what 3ds Max reports for the loaded file. The lists below are the panels' own (read from the
+light's and the map's rollouts); the units are measured ([Corona, measured](#corona-measured)). The corona_environment
 fixture (maxdrop-zuw.4.3) is a daylight scene as a file would hold it: `bg.source` 0, a CoronaSky with Use Map on, one
-CoronaSun 20.0 degrees high, a CoronaLight, and a tone-mapping chain changed by script; its values read back equal too.
+CoronaSun 20.0 degrees high, a CoronaLight, and a tone-mapping chain changed by script; its values read back equal
+too.
 
 **CoronaLight** `(0x423045E5, 0x294C5879)` (superclass `0x30`), one reference, block 0:
 
@@ -3085,9 +3086,9 @@ renders the same pixel for the powers below at Light Strength 1 (derived from th
 - Every row is within 0.2 % of the last column (as the light a floor point gets from a rectangle, a disk or a sphere of
   that radiance). The default unit and lx follow the area, lm and cd do not. The flux in W is π L A: π I A, I / 683,
   π I / 683 and I A / 683. For a sphere A is its whole surface 4 π r², so 1000 cd is π times 1000 lm, not 4 π times.
-- `width` (160) is a rectangle's whole width along the light's local X and `height` (161) its whole length along local Y
-  (400 x 200 seen from below), and the radius of the disk, the sphere and the cylinder. A rectangle and a disk emit along
-  local -Z only; the camera sees L itself.
+- `width` (160) is a rectangle's whole width along the light's local X and `height` (161) its whole length along local
+  Y (400 x 200 seen from below), and the radius of the disk, the sphere and the cylinder. A rectangle and a disk emit
+  along local -Z only; the camera sees L itself.
 - A disk and a cylinder are polygons of `segments` (163) corners: with the default 16 the area is 0.9745 of the circle's
   and a default-unit disk as much darker (64 segments: 9.8298); in lm it is not (0.14604).
 - The color multiplies (128 grey: 0.502 of white, the gamma off).
@@ -3146,12 +3147,12 @@ over about 2.5 degrees):
 | 20 | 3.937 4.808 6.901; 1.365 1.897 3.343 | 4.772 6.249 9.479; 2.150 3.521 6.548 | 3.853 5.832 8.646; 1.410 2.464 4.861 |
 | 5 | 1.595 1.816 2.343; 0.5573 0.7713 1.253 | 3.670 4.209 4.709; 1.681 2.328 3.319 | 2.423 3.119 3.535; 0.8620 1.272 1.980 |
 
-- The intensity multiplies (2 at 45 degrees: 10.95 13.54 20.32), the sun's own intensity does not change the sky, and sun
-  and sky add (45 degrees: 38.50 33.87 32.26 together).
+- The intensity multiplies (2 at 45 degrees: 10.95 13.54 20.32), the sun's own intensity does not change the sky, and
+  sun and sky add (45 degrees: 38.50 33.87 32.26 together).
 - PRG at 45 degrees by turbidity: 3.492 4.769 8.182 at 1.7, 10.40 11.36 14.00 at 5 and the same at 10.
-- A CoronaSun that is switched off is no sun to the sky, chosen automatically or by hand (by hand: rendered at 45 degrees
-  only): whatever its height, the floor gets what a sun straight above gives (6.27 7.77 11.82). Rawa-fake (1), rendered
-  with the sun off only: 1.985 3.990 6.371.
+- A CoronaSun that is switched off is no sun to the sky, chosen automatically or by hand (by hand: rendered at 45
+  degrees only): whatever its height, the floor gets what a sun straight above gives (6.27 7.77 11.82). Rawa-fake (1),
+  rendered with the sun off only: 1.985 3.990 6.371.
 
 **Exposure** (tone mapping on; a CoronaLightMtl plane of 0.5). Every operator switched off renders as tone mapping off
 (0.5); the default stack gives 0.3743. Simple Exposure is in stops: 0, +1, -1 and +3 give 0.5, 1, 0.25 and 4.
@@ -3167,14 +3168,14 @@ Photographic Exposure multiplies by 5.6917 · ISO · t / N², t = 1 / shutter sp
 | 400, 5.6, 125 (corona_environment) | 0.58078 | 0.58078 |
 
 The factor is 1.4305 times the VRayPhysicalCamera's (12.5 / π · ISO · t / N², **Exposure factor** of
-[Cameras](#cameras); without its lens term), which is 12.5 · 683 / 1500: V-Ray's pixel is the floor's lx / 1500, Corona's
-lx / (683 π), so one photographic setting shows one scene equally bright in both. The two operators in one chain
-multiply (Photographic Exposure at 100, 16, 50, then Simple Exposure +1: 0.088932 on a plane of 1). So for lights that
-MaxDrop imports with Light Strength 1.43 (π · 683 / 1500) the stops are the V-Ray formula's for Photographic Exposure,
-and Simple Exposure's value less log2(1.43) = 0.52 (derived).
+[Cameras](#cameras); without its lens term), which is 12.5 · 683 / 1500: V-Ray's pixel is the floor's lx / 1500,
+Corona's lx / (683 π), so one photographic setting shows one scene equally bright in both. The two operators in one
+chain multiply (Photographic Exposure at 100, 16, 50, then Simple Exposure +1: 0.088932 on a plane of 1). So for
+lights that MaxDrop imports with Light Strength 1.43 (π · 683 / 1500) the stops are the V-Ray formula's for
+Photographic Exposure, and Simple Exposure's value less log2(1.43) = 0.52 (derived).
 
-**Corona's own environment** (`bg.source` 1, no light, a camera 0.9 m up of FOV 120 degrees over a white diffuse patch, a
-mirror (Fresnel IOR 999) and a refracting patch of IOR 1, with the background around them):
+**Corona's own environment** (`bg.source` 1, no light, a camera 0.9 m up of FOV 120 degrees over a white diffuse
+patch, a mirror (Fresnel IOR 999) and a refracting patch of IOR 1, with the background around them):
 
 | Setting | Diffuse | Mirror | Refraction | Camera |
 |---|---|---|---|---|
