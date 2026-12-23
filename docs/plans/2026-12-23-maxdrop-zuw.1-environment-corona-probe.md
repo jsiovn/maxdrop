@@ -397,9 +397,9 @@ below.
 
 ### Task 7: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff <BASE>..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead or commented-out code, abstractions / guards / compat shims nobody asked for, and edits unrelated to this bead.
-- [ ] **Step 3:** Tick these boxes and commit (`git commit -m "refactor: clean up maxdrop-zuw.1 diff"`). Nothing to remove → tick and write "clean" next to Step 2.
+- [x] **Step 1:** Re-read `git diff <BASE>..HEAD` in full.
+- [x] **Step 2:** (clean) Remove narration comments, debug output, dead or commented-out code, abstractions / guards / compat shims nobody asked for, and edits unrelated to this bead.
+- [x] **Step 3:** Tick these boxes and commit (`git commit -m "refactor: clean up maxdrop-zuw.1 diff"`). Nothing to remove → tick and write "clean" next to Step 2.
 
 ## Verification
 
