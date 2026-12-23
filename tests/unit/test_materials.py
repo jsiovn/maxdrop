@@ -68,7 +68,12 @@ FLOORS = {"vray_lights": 0, "vray_dome": 60, "lights_standard": 10, "lights_phot
           "environment": 290,
           "environment_sky": 190,
           "environment_owner": 200,
-          "corona_lights": 260}
+          "corona_lights": 260,
+          "environment_color": 170,
+          "environment_vray_color": 190,
+          "environment_vray_map": 220,
+          "environment_dome": 190,
+          "daylight_vray": 210}
 
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover

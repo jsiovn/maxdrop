@@ -65,6 +65,10 @@ COUNTS = {
     "vray_dome": {"VRayLight": (384, 18, 0)},
     "vray_lights": {"VRayLight": (832, 39, 0)},
     "vray_mesh_light": {"VRayLight": (256, 12, 0)},
+    "environment_vray_color": {"renderer": (28, 0, 0)},
+    "environment_vray_map": {"renderer": (28, 0, 0)},
+    "environment_dome": {"VRayLight": (64, 3, 0), "renderer": (28, 0, 0)},
+    "daylight_vray": {"VRaySun": (30, 0, 0), "renderer": (28, 0, 0)},
 }
 
 

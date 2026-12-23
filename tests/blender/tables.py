@@ -97,6 +97,10 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
     "environment_owner": ["UVMap"],  # a box; V-Ray current with its image filter, a Skylight with a map
     "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
+    # a floor and a box each, one environment source: a background color, one with V-Ray current, an environment map, a
+    # dome light beside a background color, a VRaySky in use with its VRaySun
+    "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
+    "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -190,7 +194,13 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 2 x 2 x 2 segments, a group per side (its FFDs move vertices alone)
                "stack_soft": 24,
                # boxes of 2 x 2 x 2 segments, a group per side (its Skins and Morphers passed)
-               "stack_rest_b": 24}
+               "stack_rest_b": 24,
+               # the World fixtures: a floor of one polygon and a box each
+               "environment_color": {"FixtureEnvColorFloor": 0, None: 12},
+               "environment_vray_color": {"FixtureEnvVRayFloor": 0, None: 12},
+               "environment_vray_map": {"FixtureEnvPicFloor": 0, None: 12},
+               "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
+               "daylight_vray": {"FixtureDayFloor": 0, None: 12}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -213,6 +223,9 @@ PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
     "Visible", "Quads", "QuadsTwo", "Nurms", "NurmsTwo", "Mixed", "Ngon", "Inner", "IDs", "Groups", "Seam", "OneSided",
     "Triangle", "TriangleOnly", "Ring", "None", "Smooth", "EditMesh", "EditMeshPoly", "EditPoly", "Shell", "ShellOnly",
     "Symmetry", "SymmetryCut", "SymmetryOnly", "Twice")})
+# the floors of the World fixtures (environment_color to daylight_vray)
+PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
+    "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay")})
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided
@@ -317,7 +330,8 @@ STOCK_LIGHTS = {
     "PhTPoint": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTLine": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "PhTRectangle": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTSphere": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "PhTCylinder": ('POINT', 0.0, 0.0, 100.0 * _CD),
-    "FixtureSkySun": ('SUN', 0.0, 0.0, 146.4 * 0.8)}
+    "FixtureSkySun": ('SUN', 0.0, 0.0, 146.4 * 0.8),
+    "FixtureDaySun": ('SUN', 0.0, 0.0, 146.4 * 0.6)}  # daylight_vray
 # swatches (0..255, decoded from sRGB: the fixtures are saved with the gamma off), the Kelvin colors 3ds Max computed
 # with the rules source's ocbaby_exsKelvinRGB; white when not listed
 STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "StdSpot": (120, 160, 255),
@@ -333,7 +347,7 @@ STOCK_FLAGS = {"StdOmniNoDiffuse": (True, False, True, 0.0, 1.0), "StdSpotRect":
 # on; a VRayIES has them on but IesOverride; a VRaySun has no switch
 STOCK_SHADOWS = {"StdOmni", "StdOmniInst", "StdSpot", "StdTargetDirect", "StdSun", "PhPoint", "PhPointInst",
                  "PhSpot", "IesPower",
-                 "FixtureSkySun"}
+                 "FixtureSkySun", "FixtureDaySun"}
 # hollow: a tube's inner side and a torus's inner half face the box center; closed, they enclose a positive volume
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),

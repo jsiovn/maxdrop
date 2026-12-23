@@ -28,7 +28,8 @@ Under V-Ray the image filter stays the default one and the script switches all f
 | environment_dome | FixtureEnvDome | V-Ray | (200, 90, 40) | off | none | a VRayLight dome at (0, 0, 500), default units, color (120, 170, 255), multiplier 1.6, invisible |
 | daylight_vray | FixtureDay | V-Ray | black (default) | on | a default VRaySky, manual sun node off | a VRaySun at (-3000, -2400, 1030) aimed at the origin (15.0 degrees high), turbidity 4.5, multiplier 0.6 |
 
-`fixture_dome.png` is the committed image; it is kept out of the save folder, so the file stores the bare name.
+`fixture_dome.png` is the committed image; it is kept out of the save folder and its subfolders, so the file stores the
+bare name (found in Task 1: 3ds Max searches the subfolders when it saves, and stores the path of a copy it finds).
 
 ---
 
@@ -37,20 +38,20 @@ Under V-Ray the image filter stays the default one and the script switches all f
 **Files:** Create `tools/fixtures/environment_color.ms`, `environment_vray_color.ms`, `environment_vray_map.ms`,
 `environment_dome.ms`, `daylight_vray.ms`.
 
-- [ ] **Step 1:** Write the five scripts from the table; the header lists every value the script sets.
-- [ ] **Step 2:** A scratch runner for `3dsmaxbatch` (outside the repository): notes the gamma mode (must be off), hides
+- [x] **Step 1:** Write the five scripts from the table; the header lists every value the script sets.
+- [x] **Step 2:** A scratch runner for `3dsmaxbatch` (outside the repository): notes the gamma mode (must be off), hides
       the ViewCube while saving, runs each script in try/catch, writes each result line to a result file.
-- [ ] **Step 3:** Run it; copy the files to scratch; `sanitize_fixture.py`, `check_fixture.py` -> `clean`; each under 1 MB.
-- [ ] **Step 4:** environment_color first: the reader gives `0x0120` = 1 and no reference 5.
+- [x] **Step 3:** Run it; copy the files to scratch; `sanitize_fixture.py`, `check_fixture.py` -> `clean`; each under 1 MB.
+- [x] **Step 4:** environment_color first: the reader gives `0x0120` = 1 and no reference 5.
 
 ### Task 2: Oracles and the read-back
 
 **Files:** Create `tests/fixtures/<the five>.max` and `.oracle.json`.
 
-- [ ] **Step 1:** Copy the sanitized files into `tests/fixtures/`; in a new batch session `dumpFile` each twice: the same
+- [x] **Step 1:** Copy the sanitized files into `tests/fixtures/`; in a new batch session `dumpFile` each twice: the same
       bytes.
-- [ ] **Step 2:** Run the scripts a second time, sanitize, dump from another folder: the same oracles.
-- [ ] **Step 3:** Two scratch comparisons, 0 mismatches each, the counts in the closeout note: (a) what each script set
+- [x] **Step 2:** Run the scripts a second time, sanitize, dump from another folder: the same oracles.
+- [x] **Step 3:** Two scratch comparisons, 0 mismatches each, the counts in the closeout note: (a) what each script set
       (renderer, colors, level, Use Map, the map's file name, mapping kind and offset, node and target positions, box
       and material values, light and sky values) against 3ds Max's answer for the loaded file and against
       `maxdrop/reader`; (b) every block parameter of the renderer, the environment map and the lights, reader against
@@ -64,26 +65,26 @@ Under V-Ray the image filter stays the default one and the script switches all f
 (FIXTURE_ISSUES), `tests/blender/tables.py` (UV_LAYERS, SHARP_EDGES, PLANE_NORMALS, STOCK_LIGHTS), and any other
 per-fixture table a failing test names.
 
-- [ ] **Step 1:** Run the plain tests without the new lines: they fail for the new fixtures only (the red check).
-- [ ] **Step 2:** Append the lines. Each value is checked against the script, not only copied from the failure: the only
+- [x] **Step 1:** Run the plain tests without the new lines: they fail for the new fixtures only (the red check).
+- [x] **Step 2:** Append the lines. Each value is checked against the script, not only copied from the failure: the only
       issues expected are daylight_vray's (the sun's color, the sun's height, the VRaySky), no placeholder anywhere.
-- [ ] **Step 3:** Plain tests `OK`, lint clean, no Python file over 1000 lines.
-- [ ] **Step 4:** Blender 5.2: register, import, fixtures.
+- [x] **Step 3:** Plain tests `OK`, lint clean, no Python file over 1000 lines.
+- [x] **Step 4:** Blender 5.2: register, import, fixtures.
 
 ### Task 4: docs/FORMAT.md
 
 **Files:** Modify `docs/FORMAT.md` "Environment".
 
-- [ ] **Step 1:** Name the committed cases: Use Map on over an empty slot (environment_color), a background alone with
+- [x] **Step 1:** Name the committed cases: Use Map on over an empty slot (environment_color), a background alone with
       V-Ray current, the environment Bitmap's offset, a dome beside a background, a VRaySky in use with its sun. Correct
       what the new files make false or show.
-- [ ] **Step 2:** Commit scripts, files, oracles, tables and docs together: a fixture without its lines is a red commit.
+- [x] **Step 2:** Commit scripts, files, oracles, tables and docs together: a fixture without its lines is a red commit.
 
 ### Task 5: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff ea569b6..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to this bead.
-- [ ] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
+- [x] **Step 1:** Re-read `git diff ea569b6..HEAD` in full.
+- [x] **Step 2:** (clean) Remove narration comments, debug output, dead code and edits unrelated to this bead.
+- [x] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
 
 ## Verification
 

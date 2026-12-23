@@ -2879,6 +2879,17 @@ What a file holds as its environment, read back through `maxdrop/reader` and com
 for the loaded file (the fixtures environment and environment_owner, V-Ray 5.2 the current renderer, and
 environment_sky, the default renderer; lights_standard and vray_dome too). The values the scripts set read back equal.
 
+Five fixtures hold one environment source each (maxdrop-zuw.4.2), ambient, tint and level at their defaults, V-Ray 5.2
+the current renderer but in the first, its overrides off and its image filter the default:
+
+| Fixture | Background | Use Map (`0x0120`) | Reference 5 | Else |
+|---|---|---|---|---|
+| environment_color | (90, 140, 60) | 1 | empty | the Scanline Renderer |
+| environment_vray_color | (70, 110, 160) | 0 | empty | |
+| environment_vray_map | (200, 120, 40) | 1 | a Bitmap, spherical environment mapping, U offset 0.15 | |
+| environment_dome | (200, 90, 40) | 0 | empty | an invisible VRayLight dome, (120, 170, 255) x 1.6 |
+| daylight_vray | black | 1 | a default VRaySky without a manual sun node | a VRaySun 15 degrees high, turbidity 4.5, multiplier 0.6 |
+
 **RenderEnvironment** `(0xEE448B23, 0)` (superclass `0x1010`), its references:
 
 | Reference | Holds |
@@ -2894,8 +2905,8 @@ environment_sky, the default renderer; lights_standard and vray_dome too). The v
 The colors are 0 to 1 (3ds Max's 0 to 255 divided by 255), each told apart by a save that changes it alone
 (background (40, 80, 120), ambient (10, 20, 30), tint (250, 240, 200), level 1.3); a new scene's are black, black,
 white and 1.0. Chunk `0x0120` of the RenderEnvironment object, a `u32`, is Use Map: 1 on. It does not follow
-reference 5: environment_sky saves 0 with a VRaySky at reference 5. Seen in scratch saves, not in a committed
-fixture: Use Map on with no map saves 1, a new scene 0.
+reference 5: environment_sky saves 0 with a VRaySky at reference 5, environment_color 1 with the slot empty (Use Map
+on without a map); a new scene saves 0.
 
 **An environment Bitmap** (environment): a Bitmap whose coordinates are of the environment kind (MAXScript's
 `coords.mappingType` 1) in spherical mapping (`coords.mapping` 0). Where the coordinates object stores that kind and

@@ -144,7 +144,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_rest_b.max": 8,  # stack_rest_b: its Skins and Morphers passed (a line each)
                   "stack_basic.max": 2,  # stack_basic: the shared Noise refused on each node (its context)
                   "environment_sky.max": 6,  # its VRaySun (2), its three Skylights, its VRaySky (Use Map off)
-                  "environment_owner.max": 1}  # its Skylight
+                  "environment_owner.max": 1,  # its Skylight
+                  "daylight_vray.max": 3}  # its VRaySun (2), its VRaySky (in use)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
 MAPLESS_ISSUES = {"vray_dome.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones

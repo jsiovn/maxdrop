@@ -130,6 +130,10 @@ UV_LAYERS = {
     "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
     "environment_owner": ["UVMap"],  # a box; V-Ray current with its image filter, a Skylight with a map
     "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
+    # a floor and a box each, one environment source: a background color, one with V-Ray current, an environment map, a
+    # dome light beside a background color, a VRaySky in use with its VRaySun
+    "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
+    "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -365,7 +369,12 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                               "horizon is not imported"]
           + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3
           + ["light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
-          "environment_owner": ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"]}
+          "environment_owner": ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"],
+          "daylight_vray": ["light: its color is its filter color: the sky model's sun color is not imported",
+                            "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
+                            "horizon is not imported",
+                            "light: the environment map is a VRaySky: not imported yet (environment -> World is later "
+                            "work)"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -377,7 +386,8 @@ LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0
                  ("0x33fc7ae9", "0x54433dc5"), ("0x7c8b5b10", "0x4bd33e86")}
 # not built as lights: vray_lights' mesh light without a mesh and the domes (a dome is the World), vray_mesh_light's
 # mesh light without a mesh, lights_standard's Skylight (not in LIGHT_CLASSES)
-UNBUILT_LIGHTS = {"FixtureMesh", "FixtureDome", "FixtureDomeColor", "FixtureEmitterNone"}
+UNBUILT_LIGHTS = {"FixtureMesh", "FixtureDome", "FixtureDomeColor", "FixtureEmitterNone",
+                  "FixtureEnvDome"}  # environment_dome: its dome is the World
 # mesh lights built as emitters: MESH nodes whose 3ds Max counts and box are the light's icon, not the mesh
 EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmitterOwn"}
 # meshes under a converted smoother with Smooth Result: no sharp edge (modifier_pivot's reference, stack_basic's box)
@@ -438,6 +448,9 @@ SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 # stack_smoothed: grids of one group, smoothed; separate by smoothing groups the edges between the joined groups (the
 # Smooth's as 3ds Max's: 7 of 12), a Shell alone its rim
 SHARP_EDGES_SMOOTHED_GRIDS = {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12}
+# the floors of the World fixtures (environment_color to daylight_vray): a plane of one polygon, no edge inside
+SHARP_EDGES_FLOORS = {p + "Floor": 0 for p in ("FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome",
+                                               "FixtureDay")}
 
 
 def _run_py_table(name):
@@ -726,6 +739,7 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_SMOOTHED_GRIDS.get(md.name, want_here)
                 if name == "stack_rest":
                     want_here = SHARP_EDGES_REST.get(md.name, want_here)
+                want_here = SHARP_EDGES_FLOORS.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 if md.name in PARTLY_FLAT:
                     self.assertEqual(int(md.sharp_faces.sum()), PARTLY_FLAT[md.name], md.name)
