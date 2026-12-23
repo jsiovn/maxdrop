@@ -245,7 +245,8 @@ def _cylinder(b, p, r1, r2):
 
 def _cap_fans(cap_segs):
     """The regions of a Cylinder's or Cone's bottom and top center fans: 3ds Max hides the edges between their
-    triangles at one cap segment only (each cap one polygon to a smoother), -1 (none) at more."""
+    triangles at one cap segment only (each cap one polygon to a smoother), -1 (none) at more. The ids need only
+    differ within one mesh (regions are per _Builder), so they may repeat other primitives' (Tube, Torus)."""
     return (0, 1) if cap_segs == 1 else (-1, -1)
 
 
