@@ -349,7 +349,7 @@ class Fixtures(unittest.TestCase):
         tex = classids.SC_TEXMAP  # keyed by superclass too: Checker's ClassId is Multi/Sub-Object's
         corpus_pids = {(tex, classids.OUTPUT_MAP, 0): 0,  # Output's map1: measured on corpus scene A only
                        (tex, classids.BITMAP_TEX, 14): 0, (tex, classids.CHECKER, 7): 0,  # coords: the stored indices
-                       (tex, classids.GRADIENT, 19): 0, (tex, classids.NOISE, 12): 0}
+                       (tex, classids.GRADIENT, 19): 0, (tex, classids.NOISE, 12): 0, (tex, classids.DENT, 9): 0}
         for (superclass, class_id), blocks in owner_slots.TABLE.items():
             for block_id, want in blocks.items():
                 with self.subTest(class_id=class_id, block=block_id):
