@@ -2208,6 +2208,10 @@ generator):
 | 3 | 0 web file (an asset of type `Photometric`), 1 to 3 its X, Y, Z rotation |
 | 4 | 4 affect diffuse, 5 affect specular, 6 ambient only, 11 length (a line and a rectangle along local Y, a cylinder), 12 width (a rectangle, along local X), 13 radius (disc, sphere, cylinder) |
 
+Parameters 3ds Max lists and the file does not hold (every photometric light of lights_photometric, maxdrop-zuw.4.1):
+block 0's 4 `rgb` (3ds Max answers white, also with a Kelvin temperature), block 4's 14 to 16 (a sphere's radius, a
+cylinder's radius and length: it answers 0; the sizes are 11 to 13).
+
 The lamp color without Kelvin is a preset MAXScript does not reach and the fixtures do not store: white is taken.
 MAXScript's `light.castShadows` is the **node's** Cast Shadows render flag (the node's `0x099C`, bit `0x200`), not the
 light's switch, which is `light.baseObject.castShadows` (saves of one change each, maxdiff); a standard or photometric
@@ -2822,7 +2826,8 @@ mm, 36 mm film at 5000 mm: 48.112°; breathing 0.5: 48.2832°; at 1000 mm 46.728
 VRayPhysicalCamera: the same with a breathing of 1 (its default 200 mm target distance gives 39.598°, not the
 48.455° of 2 atan(film / (2 f · zoom)) the 3ds Max to FBX rules source computes), a specified FOV without the zoom.
 A targeted Physical or V-Ray camera focuses at its distance to its target node, whatever its stored target distance
-(2376.92 stored, 2922.33 used in the fixture). A lens shift moves the image by that fraction of its width (20 % up:
+(2376.92 stored, 2922.33 used in the fixture). The Physical camera's stored FOV (20) is that of the stored distance
+there (73.182°, 3ds Max answers 73.287° after loading): not to be read as the rendered one. A lens shift moves the image by that fraction of its width (20 % up:
 the image content 0.2 widths up) and leaves the rendered FOV as it is, but changes the FOV of `EvalCameraState`
 (73.29° renders, the state says 71.39°): the oracle reads the state with the shift at 0. The tilt corrections warp
 the image (keystone): Blender has nothing like it.

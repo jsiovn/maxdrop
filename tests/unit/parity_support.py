@@ -14,6 +14,7 @@ import types
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOLERANCE = 1e-5  # relative above 1: the oracle prints 6 significant digits
 REFERENCE_TARGET = 18  # the parameter type of a reference to any object
+CORONA_PIPELINE, NEXT_OPERATOR = 390, 10001  # the renderer's last tone operator (block 0); the one before an operator
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
 if _PKG not in sys.modules:
@@ -32,6 +33,7 @@ assets = importlib.import_module(_PKG + ".reader.assets")
 controllers = importlib.import_module(_PKG + ".reader.controllers")
 pathnames = importlib.import_module(_PKG + ".pathnames")
 ChunkError = chunks.ChunkError
+CORONA_RENDERER = classdir.ClassId(0x62A85DCC, 0x523C3604)
 
 
 def _oracle(path):
@@ -79,9 +81,25 @@ def own_blocks(scene_, i):
     return blocks, legacy
 
 
+def tone_operators(scene_, renderer):
+    """The object indices of a Corona renderer's tone-mapping operators, the last one first; none for another."""
+    if scene_.entry(renderer).class_id != CORONA_RENDERER:
+        return []
+    out = []
+    held = next(b for b in own_blocks(scene_, renderer)[0].values() if b.block_id == 0).param(CORONA_PIPELINE)
+    while held is not None and held.base_type == REFERENCE_TARGET and held.values[0].index is not None:
+        i = held.values[0].index
+        if i in out:
+            raise AssertionError("tone operator %d comes twice in the chain" % i)
+        out.append(i)
+        held = next((b.param(NEXT_OPERATOR) for b in own_blocks(scene_, i)[0].values() if NEXT_OPERATOR in b), None)
+    return out
+
+
 def graph_roots(scene_, oracle):
     """Where the oracle's material graph starts, read from the file: the node materials, the environment map, the
-    maps the lights' and cameras' blocks hold, those of the renderer parameters the oracle lists."""
+    maps the lights' and cameras' blocks hold, those of the renderer parameters the oracle lists and of Corona's
+    tone-mapping operators. (An exposure control's too, which no fixture has: test_scene_parity.py says so.)"""
     roots = [scene_.node(i).material for i in scene_.walk()]
     env = scene_.refs(environment(scene_))
     roots.append(env.get(5))
@@ -99,15 +117,18 @@ def graph_roots(scene_, oracle):
         if entry is not None and entry.superclass in (classids.SC_LIGHT, classids.SC_CAMERA):
             held(obj)
     held(env[0], {b["block_id"]: {p["id"] for p in b["params"]} for b in oracle["renderer"]["blocks"]})
+    for i in tone_operators(scene_, env[0]):
+        held(i)
     return roots
 
 
 class Parity:
     """Compares what the reader finds in one fixture with its oracle, block by block, and counts what it compared:
     graph the reader's MaterialGraph, oracle_graph the oracle's material_graph, by_key {_key(entry): object index}.
-    files: the fixture's AssetTable, to compare file names (skipped without it). known: {(owner's ClassId, block id,
-    parameter id): why 3ds Max may answer something else than the file holds}: such a value that differs is skipped,
-    one that is not stored counts as such, and used names the entries met."""
+    files: the fixture's AssetTable, to compare file names (skipped without it). known: {(owner's
+    superclass, its ClassId, block id, parameter id): (the saved number, None when the file holds none; why 3ds Max
+    answers something else)}: exactly that saved number is skipped, exactly that absence counts as not stored, and
+    used names the entries met."""
 
     def __init__(self, case, graph, oracle_graph, by_key, scene_, files=None, known=None):
         self.case, self.graph, self.oracle_graph, self.by_key, self.scene = case, graph, oracle_graph, by_key, scene_
@@ -234,30 +255,33 @@ class Parity:
                                          and params.get(pid) == params.get(pid - 150))
         return lambda pid, k, ours: False
 
-    def blocks(self, oracle_blocks, blocks, legacy, owner, where, partial=False):
-        """partial: the oracle holds only some of the blocks' parameters (a renderer's)."""
+    def blocks(self, oracle_blocks, blocks, legacy, owner, where, partial=False, text=True):
+        """partial: the oracle holds only some of the blocks' parameters (a renderer's); text=False: all but strings
+        and file names (a tone operator's)."""
         for b in oracle_blocks:
             if b["kind"] == "pb2":
                 ours = blocks.get(b["ref"])
-                controllers = {(c["id"], c["tab"]): c for c in b["controllers"]}
+                animated = {(c["id"], c["tab"]): c for c in b["controllers"]}
                 block_index = self.scene.refs(owner).get(b["ref"])
                 self.case.assertIsNotNone(ours, "%s: ParamBlock2 at slot %d" % (where, b["ref"]))
                 self.case.assertEqual(ours.block_id, b["block_id"], where)
                 self.case.assertEqual(ours.issues, (), where)  # also: as many entries as the header announces
-                self.case.assertTrue(partial or set(ours.ids()) <= {p["id"] for p in b["params"]}, where)
+                held = {p.id for p in ours if text or p.base_type not in (pblock.STRING, pblock.FILENAME)}
+                self.case.assertTrue(partial or held <= {p["id"] for p in b["params"]}, where)
                 skip = self.stale(owner, b)
-                class_id = tuple(self.scene.entry(owner).class_id)
+                entry = self.scene.entry(owner)
                 for p in b["params"]:
                     what = "%s block %d param %d %s" % (where, b["block_id"], p["id"], p["name"])
                     rp = ours.param(p["id"])
-                    known = (class_id, b["block_id"], p["id"])
+                    key = (entry.superclass, tuple(entry.class_id), b["block_id"], p["id"])
+                    saved = self.known[key][0] if key in self.known else None
                     if rp is None:  # transient (mostly), a block that saves nothing (Standard's dynamics) or an
                         # empty table (Composite's unnamed parameters 0, 2 and 4); Corona names its obsolete
                         # parameters (P_OBSOLETE, never saved) "removedParam"
                         empty = p["type"] & pblock.TABLE and p["value"] == []
                         obsolete = p["name"] == "removedParam"
-                        if known in self.known:
-                            self.used.add(known)
+                        if key in self.known and saved is None:
+                            self.used.add(key)
                         else:
                             self.case.assertTrue(p["transient"] or len(ours) == 0 or empty or obsolete,
                                                  what + ": not stored")
@@ -276,16 +300,11 @@ class Parity:
                         at = "%s[%d]" % (what, k) if rp.table else what
                         if skip(p["id"], k, a):
                             self.skipped += 1
-                        elif (p["id"], k) in controllers:
-                            self.controller(a, controllers[(p["id"], k)], block_index, at)
-                        elif known in self.known:
-                            before = self.compared
-                            try:
-                                self.value(base, a, t, at)
-                            except AssertionError:
-                                self.compared = before
-                                self.skipped += 1
-                                self.used.add(known)
+                        elif (p["id"], k) in animated:
+                            self.controller(a, animated[(p["id"], k)], block_index, at)
+                        elif saved is not None and abs(a - saved) <= TOLERANCE * max(1.0, abs(saved)):
+                            self.skipped += 1
+                            self.used.add(key)
                         else:
                             self.value(base, a, t, at)
             else:

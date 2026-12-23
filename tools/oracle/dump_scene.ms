@@ -425,6 +425,8 @@ struct MaxDropOracleStruct
 		if superClassOf b != camera do return "null"
 		local g = (dotNetClass "Autodesk.Max.GlobalInterface").Instance
 		local a = g.Animatable.GetAnimByHandle (dotNetObject "System.UIntPtr" (getHandleByAnim b))
+		-- read before the shift is touched; through the global, as a struct member sees only the members before it
+		local blocks = block (MaxDropOracle.ownBlocks a acc) 4
 		local cs = g.CameraState.Create()
 		local iv = g.Interval.Create()
 		iv.SetInfinite()
@@ -433,9 +435,8 @@ struct MaxDropOracleStruct
 		a.EvalCameraState 0 iv cs
 		for s in shifts do setProperty b s[1] s[2]
 		local mc = cs.ManualClip
-		-- a struct member sees only the members before it: ownBlocks through the global
 		shift (obj #( \
-			#("blocks", block (MaxDropOracle.ownBlocks a acc) 4), \
+			#("blocks", blocks), \
 			#("fov", num (radToDeg cs.Fov)), \
 			#("hither", num cs.Hither), \
 			#("manual_clip", bool (mc == true or mc == 1)), \
@@ -519,8 +520,8 @@ struct MaxDropOracleStruct
 		)
 	),
 
-	-- The material graph: every material and map reachable from a node's material (sub-materials, then sub-maps,
-	-- depth first), with every parameter of its parameter blocks by id, read through the SDK's .NET wrapper because
+	-- The material graph: every material and map reachable from a node's material, then from the maps the
+	-- environment, lights, cameras and the renderer hold (sub-materials, then sub-maps, depth first), with every parameter of its parameter blocks by id, read through the SDK's .NET wrapper because
 	-- MAXScript names parameters but never gives their ids. Values are the stored ones: radians, fractions, colors
 	-- as 0..1 floats, not the degrees and percentages MAXScript shows.
 	fn animOf v = (dotNetClass "Autodesk.Max.GlobalInterface").Instance.Animatable.GetAnimByHandle (dotNetObject "System.UIntPtr" (getHandleByAnim v)),
@@ -578,8 +579,8 @@ struct MaxDropOracleStruct
 			(base == 30): xy (pb.GetPoint2 id 0 tab)
 			(base == 8): strOrNull (pb.GetStr id 0 tab)
 			(base == 9): baseOrNull (pb.GetStr id 0 tab)
-			(base == 14): graphIndex (pb.GetMtl id 0 tab) acc
-			(base == 15): graphIndex (pb.GetTexmap id 0 tab) acc
+			(base == 14): MaxDropOracleSettings.targetValue (pb.GetMtl id 0 tab) acc
+			(base == 15): MaxDropOracleSettings.targetValue (pb.GetTexmap id 0 tab) acc
 			(base == 18): MaxDropOracleSettings.targetValue (pb.GetReferenceTarget id 0 tab) acc
 			default: "null"
 		)
@@ -599,7 +600,8 @@ struct MaxDropOracleStruct
 	-- above 0x7FFFFFFF (Corona's White Balance)
 	fn classPair c =
 	(
-		local p = ptrOf c.ClassID
+		local id = c.ClassID  -- held: its native memory is read below
+		local p = ptrOf id
 		list #(str (hexAt p 0), str (hexAt p 4))
 	),
 

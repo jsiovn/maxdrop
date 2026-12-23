@@ -351,11 +351,14 @@ class OracleFiles(unittest.TestCase):
 
     def _other_roots(self, o):
         """Where the graph starts beside the node materials, in the order the script visits them."""
-        roots = [] if o["environment"]["map"] is None else [o["environment"]["map"]]
+        env = o["environment"]
+        roots = [] if env["map"] is None else [env["map"]]
+        roots += [] if env["exposure_control"] is None else self._held(env["exposure_control"]["blocks"])
         for n in o["nodes"]:
             for owner in (n["light"], n["camera"]):
                 roots += [] if owner is None else self._held(owner["blocks"])
-        return roots + self._held(o["renderer"]["blocks"])
+        return roots + self._held(o["renderer"]["blocks"] + [b for x in o["renderer"]["operators"]
+                                                             for b in x["blocks"]])
 
     def _reached(self, graph, roots):
         seen, todo = set(), list(roots)
@@ -375,8 +378,8 @@ class OracleFiles(unittest.TestCase):
                 o = _oracle(name)
                 graph = o["material_graph"]
                 self.assertEqual([e["index"] for e in graph], list(range(len(graph))))
-                # depth first from the node materials, then from the maps the environment, lights, cameras and the
-                # renderer hold: the first entry is the first of these, every material is in it
+                # depth first from the node materials, then from the maps the environment, its exposure control,
+                # lights, cameras, the renderer and its operators hold: the first entry is the first of these, every material is in it
                 entries = [(e["name"], tuple(e["class_id"])) for e in graph]
                 mats = [(m["name"], tuple(m["class_id"])) for m in o["materials"]]
                 if mats:
@@ -439,13 +442,16 @@ class OracleFiles(unittest.TestCase):
         self.assertEqual(sorted(params), RENDERER_PARAMS[VRAY_RENDERER][7])
 
     def test_corona_lights(self):
-        """The renderer's tone operators, last to first, and a CoronaLight's map in the graph."""
+        """The renderer's tone operators, last to first (ACES to simple exposure), and a CoronaLight's map in the
+        graph."""
         o = _oracle("corona_lights")
         operators = [tuple(x["class_id"]) for x in o["renderer"]["operators"]]
         self.assertEqual(len(operators), 6)
-        self.assertEqual(len(set(operators)), 6)
-        lights = [n for n in o["nodes"] if n["light"] is not None and self._held(n["light"]["blocks"])]
-        self.assertTrue(lights)
+        self.assertEqual((operators[0], operators[-1]),
+                         (("0x2e5f31eb", "0x403b3c5f"), ("0xd074a0d6", "0x21915ce9")))
+        held = {n["name"]: [o["material_graph"][i]["name"] for i in self._held(n["light"]["blocks"])]
+                for n in o["nodes"] if n["base_class_name"] == "CoronaLight"}
+        self.assertEqual({k: v for k, v in held.items() if v}, {"FixtureCrnTex": ["FixtureCrnTexMap"]})
 
     def test_instances(self):
         o = _oracle("instances")

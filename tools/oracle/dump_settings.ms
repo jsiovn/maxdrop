@@ -19,15 +19,16 @@ struct MaxDropOracleSettingsStruct
 			#(0, #(1057, 192, 1001, 1013, 151, 190, 1002, 1014, 153, 191, 1003, 1015, 172, 189, 1012, 1016, 1111, 1112, \
 				1113, 331, 341, 342, 343, 390, 1970)))) \
 	),
-	-- Corona's tone mapping: the renderer's parameter that names the last operator, each operator's that names the one
-	-- before it
+	-- Corona's tone mapping: the renderer's parameter (of block 0) that names the last operator, each operator's that
+	-- names the one before it
 	coronaRenderer = #(0x62A85DCC, 0x523C3604),
+	pipelineBlock = 0,
 	pipelineId = 390,
 	nextOperatorId = 10001,
 	maxOperators = 64,
 
-	-- a reference target: the index of a material or map of the graph, else its class (the superclass too: a map's
-	-- coordinates and its output share a class pair)
+	-- what a material, map or reference target parameter holds: its index in the graph, else its class (the
+	-- superclass too: a map's coordinates and its output share a class pair), so that "null" always means empty
 	fn targetValue t acc =
 	(
 		if t == undefined do return "null"
@@ -47,18 +48,18 @@ struct MaxDropOracleSettingsStruct
 		out
 	),
 
-	-- the materials and maps v and its blocks reference, as MAXScript values
-	fn graphCandidates v =
+	-- what v and its blocks reference, as MAXScript values
+	fn referencesOf v =
 	(
 		local out = #()
 		for i = 1 to refs.getNumRefs v do
 		(
 			local x = refs.getReference v i
-			if MaxDropOracle.isGraphValue x do append out x
+			if x != undefined do append out x
 			if x != undefined and (classOf x) == ParamBlock2ParamBlock2 do for k = 1 to refs.getNumRefs x do
 			(
 				local y = refs.getReference x k
-				if MaxDropOracle.isGraphValue y do append out y
+				if y != undefined do append out y
 			)
 		)
 		out
@@ -68,7 +69,7 @@ struct MaxDropOracleSettingsStruct
 	fn heldMaps v lists:undefined =
 	(
 		local out = #()
-		local candidates = graphCandidates v
+		local candidates = for x in referencesOf v where MaxDropOracle.isGraphValue x collect x
 		local ptrs = for c in candidates collect MaxDropOracle.ptrOf (MaxDropOracle.animOf c)
 		for b in pb2sOf (MaxDropOracle.animOf v) do
 		(
@@ -103,14 +104,46 @@ struct MaxDropOracleSettingsStruct
 		#()
 	),
 
+	-- the object a reference target parameter of v holds, as a MAXScript value; blockId: only in this block
+	fn heldTarget v id blockId:undefined =
+	(
+		for b in pb2sOf (MaxDropOracle.animOf v) where blockId == undefined or (b[2].Id as integer) == blockId do
+			for i = 0 to b[2].NumParams - 1 where ((b[2].IndextoID i) as integer) == id do
+			(
+				local pid = b[2].IndextoID i
+				local t = if (b[2].GetParamDef pid).Type.value__ == 18 then b[2].GetReferenceTarget pid 0 0
+				if t != undefined do for x in referencesOf v where (classOf x) != ParamBlock2ParamBlock2 do
+					if MaxDropOracle.ptrOf (MaxDropOracle.animOf x) == MaxDropOracle.ptrOf t do return x
+			)
+		undefined
+	),
+
+	-- Corona's tone-mapping operators from the renderer's reference on: the last one first
+	fn operatorsOf r =
+	(
+		local out = #()
+		if r == undefined do return out
+		local c = (classOf r).classID
+		if c[1] != coronaRenderer[1] or c[2] != coronaRenderer[2] do return out
+		local t = heldTarget r pipelineId blockId:pipelineBlock
+		while t != undefined and out.count < maxOperators and (findItem out t) == 0 do
+		(
+			append out t
+			t = heldTarget t nextOperatorId
+		)
+		out
+	),
+
 	-- what the material graph visits after the node materials
 	fn graphRoots nodes =
 	(
 		local out = #()
 		if environmentMap != undefined do append out environmentMap
+		if SceneExposureControl.exposureControl != undefined do join out (heldMaps SceneExposureControl.exposureControl)
 		for n in nodes where (superClassOf n.baseObject) == light or (superClassOf n.baseObject) == camera do
 			join out (heldMaps n.baseObject)
 		if renderers.current != undefined do join out (heldMaps renderers.current lists:(rendererList renderers.current))
+		for x in operatorsOf renderers.current do join out (heldMaps x)
 		out
 	),
 
@@ -138,35 +171,20 @@ struct MaxDropOracleSettingsStruct
 			#("background", o.vec (ci.GetBackGround 0 iv)), \
 			#("exposure_control", exposure), \
 			#("level", o.num (ci.GetLightLevel 0 iv)), \
-			#("map", o.graphIndex ci.EnvironmentMap acc), \
+			#("map", targetValue ci.EnvironmentMap acc), \
 			#("tint", o.vec (ci.GetLightTint 0 iv)), \
 			#("use_map", o.bool ci.UseEnvironmentMap) \
 		) 2
 	),
 
-	-- Corona's tone-mapping operators from the renderer's reference on, the last one applied first in the list
 	fn operatorsJson r acc =
 	(
-		local out = #()
-		local c = (classOf r).classID
-		if c[1] != coronaRenderer[1] or c[2] != coronaRenderer[2] do return out
-		local seen = #()
-		local holder = #(MaxDropOracle.animOf r, pipelineId)
-		while holder != undefined and out.count < maxOperators do
+		local o = MaxDropOracle
+		for x in operatorsOf r collect
 		(
-			local t = undefined
-			for b in pb2sOf holder[1] where t == undefined do
-				for i = 0 to b[2].NumParams - 1 where ((b[2].IndextoID i) as integer) == holder[2] do
-					t = b[2].GetReferenceTarget (b[2].IndextoID i) 0 0
-			holder = undefined
-			if t != undefined and (findItem seen (MaxDropOracle.ptrOf t)) == 0 do
-			(
-				append seen (MaxDropOracle.ptrOf t)
-				append out (MaxDropOracle.obj #(#("blocks", MaxDropOracle.block (MaxDropOracle.ownBlocks t acc text:false) 4), #("class_id", MaxDropOracle.classPair t)) 4)
-				holder = #(t, nextOperatorId)
-			)
+			local a = o.animOf x
+			o.obj #(#("blocks", o.block (o.ownBlocks a acc text:false) 4), #("class_id", o.classPair a)) 4
 		)
-		out
 	),
 
 	fn rendererJson acc =
