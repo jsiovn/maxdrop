@@ -99,14 +99,14 @@ A row not reached is listed as not measured.
       proof, defaults, the measured rows, the formula, the go / no-go table (class; exact, approximate or no-go; the
       data a rule needs; beads). Correct what "Cameras" (22 to 24 "not checked by maxdiff") says, add the reference to
       the RenderEnvironment table and what stays unknown to "Open". Commit.
-- [ ] **Step 2:** `bd update maxdrop-zuw.4.7 --append-notes` with "Probe result": the reference and ClassIDs, the
+- [x] **Step 2:** `bd update maxdrop-zuw.4.7 --append-notes` with "Probe result": the reference and ClassIDs, the
       parameter ids each with the save that proved it, the go / no-go table, what stayed open.
 
 ### Task 6: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 8501820..HEAD` in full; every number against the result files.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to this bead.
-- [ ] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
+- [x] **Step 1:** Re-read `git diff 8501820..HEAD` in full; every number against the result files.
+- [x] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to this bead. Clean.
+- [x] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
 
 ## Verification
 
