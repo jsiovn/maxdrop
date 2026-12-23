@@ -2944,7 +2944,7 @@ ground albedo, 22 blend angle, 23 horizon offset (environment_sky's FixtureSkySu
 
 The corona_lights fixture (Corona 12 the current renderer): every value its script sets reads back through
 `maxdrop/reader` equal to what 3ds Max reports for the loaded file. The lists below are the panels' own (read from
-the light's and the map's rollouts); the units are Corona's documentation's, not measured. The corona_environment
+the light's and the map's rollouts); the units are measured ([Corona, measured](#corona-measured)). The corona_environment
 fixture (maxdrop-zuw.4.3) is a daylight scene as a file would hold it: `bg.source` 0, a CoronaSky with Use Map on, one
 CoronaSun 20.0 degrees high, a CoronaLight, and a tone-mapping chain changed by script; its values read back equal too.
 
@@ -3007,7 +3007,7 @@ not hold. `metadata.read` names it "Corona 12". Its environment and exposure:
 
 **What `bg.source` stands for** (maxdrop-zuw.4.3; Corona 12 in `3dsmaxbatch`, tone mapping off, the gamma off, a pass
 and a time limit, `getPixels ... linear:true`, after the control render of a white plane under a white background,
-1.0014, and a CoronaLightMtl at 1.0, 1.0). One scene per value, every source a color of its own: 3ds Max's background
+1.0016, and a CoronaLightMtl at 1.0, 1.0). One scene per value, every source a color of its own: 3ds Max's background
 (0.2, 0, 0), its environment map a CoronaColor (0, 0, 0.4), `bg.color` (0, 0.6, 0), `bg.colorList` (0.8, 0.8, 0) and
 (0, 0.2, 0.2); the background the camera sees and a white floor under it give the same answer. A save with each value
 stores it as it is.
@@ -3057,12 +3057,141 @@ only CoronaSun is switched off.
 
 
 From Corona's documentation ("Corona Light", "Corona Sun", "Corona Sky Map", "Tone Mapping Operators", "Corona
-Camera", "MAXScript"), not measured: the default intensity unit equals Corona's image units; the sky's intensity
-multiplier 1.0 "produces physically accurate result"; the sun's size 1 is its default (not stated to be the real
-sun's size) and its intensity a multiplier; simple exposure ranges from −20 to 20 (its unit is not stated); white
-balance is in Kelvin (2000 to 99999); contrast 1 and saturation and tint 0 change nothing; Photographic Exposure
-takes the camera's ISO, f-stop and shutter speed, and the documentation gives no formula linking it to simple
-exposure.
+Camera", "MAXScript"), not measured: the sky's intensity multiplier 1.0 "produces physically accurate result"; the sun's
+size 1 is its default (not stated to be the real sun's size); simple exposure ranges from −20 to 20; white balance is in
+Kelvin (2000 to 99999); contrast 1 and saturation and tint 0 change nothing.
+
+### Corona, measured
+
+Corona 12 renders on this machine under `3dsmaxbatch` (maxdrop-zuw.4.6, 2026-12-24; the M8 probe had found no
+licence). The control render, in every session before its rows: a white diffuse plane under a white background 1.0009 to
+1.0019, a CoronaLightMtl at 1.0 reads 1.0; a 640 x 480 frame of a grey light material has 0.50196 in every pixel, so no
+stamp or licence mark. The setup, unless a row says otherwise: millimeters, the gamma off, tone mapping off
+(`colorMap_enabled`), a pass and a time limit, no denoising, a black environment; a white floor 20 m square
+(CoronaLegacyMtl, diffuse 255, no reflection), the light alone 1 m above it, shining down; a Freecamera 0.9 m above the
+floor looking down, FOV 60 degrees (0.5 m and 90 degrees for the spheres); a 64 x 64 float bitmap, the mean of the
+8 x 8 center pixels, `getPixels ... linear:true`. The scenes are not committed. One pixel unit is one W/(sr m²): Blender
+renders the same pixel for the powers below at Light Strength 1 (derived from the radiance, not rendered in Blender).
+
+**CoronaLight, units** (intensity 1000, color white; a rectangle 200 x 200 mm, a disk and a sphere of radius 100 mm):
+
+| Unit (136) | Rectangle, twice the size | Disk, twice | Sphere, twice | Radiance L for intensity I, emitting area A |
+|---|---|---|---|---|
+| 0 default | 12.496, 48.109 | 9.5971, 37.320 | 9.9604, 39.843 | I |
+| 1 lm | 0.14559, 0.14013 | 0.14610, 0.14203 | 0.036940, 0.036942 | I / (683 π A) |
+| 2 cd | 0.45738, 0.44024 | 0.45898, 0.44620 | 0.11605, 0.11605 | I / (683 A) |
+| 3 lx | 0.0058236, 0.022421 | 0.0044727, 0.017393 | 0.0046420, 0.018568 | I / (683 π) |
+
+- Every row is within 0.2 % of the last column (as the light a floor point gets from a rectangle, a disk or a sphere of
+  that radiance). The default unit and lx follow the area, lm and cd do not. The flux in W is π L A: π I A, I / 683,
+  π I / 683 and I A / 683. For a sphere A is its whole surface 4 π r², so 1000 cd is π times 1000 lm, not 4 π times.
+- `width` (160) is a rectangle's whole width along the light's local X and `height` (161) its whole length along local Y
+  (400 x 200 seen from below), and the radius of the disk, the sphere and the cylinder. A rectangle and a disk emit along
+  local -Z only; the camera sees L itself.
+- A disk and a cylinder are polygons of `segments` (163) corners: with the default 16 the area is 0.9745 of the circle's
+  and a default-unit disk as much darker (64 segments: 9.8298); in lm it is not (0.14604).
+- The color multiplies (128 grey: 0.502 of white, the gamma off).
+- **Emit on both sides** (141): the other side gets the same light as well, in the default unit and in lm (a rectangle
+  turned away: 12.496 and 0.14559, off: 0), so the flux doubles.
+- **Cylinder** (radius 50, height 400 mm): lying along X 11.851, 0.044223, 0.13896 and 0.0055242 in units 0 to 3, the
+  formulas above with the side area 2 π r h (its 16-sided one); standing 0.032310 in the default unit: the ends do not
+  emit. It runs from the light along local +Z by its height, it is not centered.
+- **Kelvin** (132 is 1): the brightness of the largest channel stays, the color (linear) is 1, 0.5157, 0.1940 at 3200 K
+  and 1, 0.9429, 0.9922 at 6500 K, on the CoronaLight and the CoronaSun alike.
+- **IES** (an isotropic file and a cone of 30 degrees, both written by the session; a sphere of radius 10 mm): the file
+  gives the shape only, the light keeps the flux of its unit: files of 1000 cd and 2000 cd give the same pixel (0.03691
+  at 1000 lm, 0.11593 at 1000 cd, 9.95e-5 at 1 in the default unit, four times that at twice the radius), and the cone
+  puts 1.472 W on the floor at 1000 lm (1000 / 683 is 1.464), 4.623 W at 1000 cd, 0.003968 W at 1 (π L A 0.003948).
+
+**CoronaLight, directionality** (162; the rectangle of 200 x 200 mm at 1000 lm, seen from a camera 0.5 m up of FOV 131.1
+degrees; the flux: a second camera 2 m up over 18 x 18 m, where a uniform emitter puts 99 %):
+
+| Directionality | Below the light | 15 degrees | 30 degrees | 45 degrees | Flux, W |
+|---|---|---|---|---|---|
+| 0 | 0.1463 | 0.1282 | 0.0836 | 0.0372 | 1.450 |
+| 0.25 | 0.1477 | 0.1294 | 0.0842 | 0.0374 | 1.457 |
+| 0.5 | 1.524 | 0.9795 | 0.2311 | 0.0145 | 2.679 |
+| 0.75 | 22.20 | 0.0019 | 0 | 0 | 2.927 |
+| 0.9 | 23.40 | 0 | 0 | 0 | 2.928 |
+| 1 | 23.43 | 0 | 0 | 0 | 2.891 |
+
+The unit does not matter to the shape (0.5: 10.29 times the uniform pixel in the default unit and in lm; 1: 159.5 and
+159.4 times). A narrow light puts twice the flux of its unit on the floor. A quarter does next to nothing.
+
+**CoronaSun** alone (intensity 1, size 1, targeted; the floor's pixel, red green blue). E, the irradiance in W/m² on a
+surface that faces the sun, is π times the pixel / sin(height):
+
+| Height | Realistic, no sky | E | Realistic under a CoronaSky of turbidity 2.5 | E |
+|---|---|---|---|---|
+| 90 | 52.66 44.83 39.43 | 165.4 140.8 123.9 | 50.35 42.36 36.57 | 158.2 133.1 114.9 |
+| 45 | 35.23 29.41 24.62 | 156.5 130.7 109.4 | 33.03 27.10 22.10 | 146.7 120.4 98.21 |
+| 20 | 13.97 10.81 7.619 | 128.3 99.31 69.99 | 12.21 9.121 6.096 | 112.1 83.78 55.99 |
+| 5 | 1.385 0.7080 0.2043 | 49.91 25.52 7.364 | 0.8150 0.3632 0.0806 | 29.38 13.09 2.906 |
+
+- The sky's turbidity (its own light multiplied by 0) dims and reddens the realistic sun: at 45 degrees 35.60 29.81
+  25.05 at 1.7, 34.85 29.00 24.16 at 2, 29.64 23.62 18.40 at 3.5, 25.32 19.29 14.02 at 5. The sky model (0, 2, 3) does
+  not matter to it.
+- Color mode 0 (direct) and 1 (Kelvin) do not depend on the height: white is 39.577 sin(height), E 124.3 W/m² (39.577,
+  27.985, 3.4493 at 90, 45 and 5 degrees), whatever the turbidity; the color multiplies (255 200 150 at 45 degrees:
+  27.985 21.949 16.462).
+- The intensity multiplies (2: twice). The size multiplier changes no brightness (4 at 45 degrees: 35.19 29.39 24.63).
+
+**CoronaSky** alone, turbidity 2.5, intensity 1, its CoronaSun on with intensity 0 (the floor, then the sky straight up
+over about 2.5 degrees):
+
+| Height | 3 PRG Clear Sky (default) | 0 Preetham | 2 Hosek & Wilkie |
+|---|---|---|---|
+| 90 | 6.279 7.783 11.83 | 7.061 10.80 19.77 | 5.665 8.879 14.43 |
+| 45 | 5.477 6.772 10.17; 2.982 3.833 6.342 | 5.760 8.359 14.71; 3.680 5.971 11.98 | 4.543 7.556 12.78; 2.219 3.954 8.090 |
+| 20 | 3.937 4.808 6.901; 1.365 1.897 3.343 | 4.772 6.249 9.479; 2.150 3.521 6.548 | 3.853 5.832 8.646; 1.410 2.464 4.861 |
+| 5 | 1.595 1.816 2.343; 0.5573 0.7713 1.253 | 3.670 4.209 4.709; 1.681 2.328 3.319 | 2.423 3.119 3.535; 0.8620 1.272 1.980 |
+
+- The intensity multiplies (2 at 45 degrees: 10.95 13.54 20.32), the sun's own intensity does not change the sky, and sun
+  and sky add (45 degrees: 38.50 33.87 32.26 together).
+- PRG at 45 degrees by turbidity: 3.492 4.769 8.182 at 1.7, 10.40 11.36 14.00 at 5 and the same at 10.
+- A CoronaSun that is switched off is no sun to the sky, chosen automatically or by hand (by hand: rendered at 45 degrees
+  only): whatever its height, the floor gets what a sun straight above gives (6.27 7.77 11.82). Rawa-fake (1), rendered
+  with the sun off only: 1.985 3.990 6.371.
+
+**Exposure** (tone mapping on; a CoronaLightMtl plane of 0.5). Every operator switched off renders as tone mapping off
+(0.5); the default stack gives 0.3743. Simple Exposure is in stops: 0, +1, -1 and +3 give 0.5, 1, 0.25 and 4.
+Photographic Exposure multiplies by 5.6917 · ISO · t / N², t = 1 / shutter speed and N the f-number as stored:
+
+| ISO, f-stop, shutter speed | Pixel / 0.5 | 5.6917 · ISO · t / N² |
+|---|---|---|
+| 100, 16, 50 (a new renderer's) | 0.044466 | 0.044466 |
+| 200, 16, 50 | 0.088932 | 0.088932 |
+| 100, 8, 50 | 0.17786 | 0.17786 |
+| 100, 5.6, 50 | 0.36299 | 0.36299 |
+| 100, 16, 25 | 0.088932 | 0.088932 |
+| 400, 5.6, 125 (corona_environment) | 0.58078 | 0.58078 |
+
+The factor is 1.4305 times the VRayPhysicalCamera's (12.5 / π · ISO · t / N², **Exposure factor** of
+[Cameras](#cameras); without its lens term), which is 12.5 · 683 / 1500: V-Ray's pixel is the floor's lx / 1500, Corona's
+lx / (683 π), so one photographic setting shows one scene equally bright in both. The two operators in one chain
+multiply (Photographic Exposure at 100, 16, 50, then Simple Exposure +1: 0.088932 on a plane of 1). So for lights that
+MaxDrop imports with Light Strength 1.43 (π · 683 / 1500) the stops are the V-Ray formula's for Photographic Exposure,
+and Simple Exposure's value less log2(1.43) = 0.52 (derived).
+
+**Corona's own environment** (`bg.source` 1, no light, a camera 0.9 m up of FOV 120 degrees over a white diffuse patch, a
+mirror (Fresnel IOR 999) and a refracting patch of IOR 1, with the background around them):
+
+| Setting | Diffuse | Mirror | Refraction | Camera |
+|---|---|---|---|---|
+| `bg.color` white | 1 | 0.996 | 1 | 1 |
+| `bg.color` (0.2, 0.4, 0.6) | 0.2 0.4 0.6 | 0.199 0.398 0.598 | 0.2 0.4 0.6 | 0.2 0.4 0.6 |
+| and the direct override (0.8, 0.1, 0.5) | as above | as above | as above | 0.8 0.1 0.5 |
+| and the reflections override | as above | 0.797 0.100 0.498 | as above | as above |
+| and the refractions override | as above | as above | 0.8 0.1 0.5 | as above |
+
+The three overrides do the same with `bg.source` 0 over 3ds Max's background (0.2, 0.4, 0.6). Over a black environment
+the three together show in the camera, the mirror and the refraction and give the diffuse patch 0: an override lights
+no diffuse surface.
+
+Not measured: a map in an override or in `bg.texmap` as light; the PRG sky's altitude and volume effect, the clouds, the
+ground color, the horizon blur; a textured CoronaLight or CoronaSun; `nondirectionalFake`, `iesSharpnessFake` and the
+IES file with a rectangle or a disk; a scaled CoronaLight; a system unit other than millimeters; Reinhard's and
+Filmic's curves.
 
 ## System unit
 
@@ -4679,4 +4808,5 @@ Not shown by any fixture yet, so not stated above:
   string), none read where 3ds Max shows an empty string.
 - Of Corona ([Corona lights](#corona-lights)): `bg.source` 3 (renders as 0; whether Corona ever writes it); the
   operators no fixture holds (Curves, LUT, Vignette, Tint, Advanced Filmic, Tone Curve and the others of Corona's
-  list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam).
+  list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam); what no
+  render measured: the end of [Corona, measured](#corona-measured).

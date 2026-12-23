@@ -86,28 +86,28 @@ the opposite order or with another seed where a value decides a rule.
 
 ### Task 5: The measurements
 
-- [ ] **Step 1:** Control: the two values, and the minimum and maximum over a whole 640 x 480 frame of a grey light
+- [x] **Step 1:** Control: the two values, and the minimum and maximum over a whole 640 x 480 frame of a grey light
       material: no stamp or licence mark.
-- [ ] **Step 2:** CoronaLight: rectangle 200 x 200, sphere and disk of radius 100, units 0 to 3 at intensity 1000, and
+- [x] **Step 2:** CoronaLight: rectangle 200 x 200, sphere and disk of radius 100, units 0 to 3 at intensity 1000, and
       the same at twice the size.
-- [ ] **Step 3:** CoronaSun alone at 90, 45, 20 and 5 degrees; size multiplier 1 and 4; its three color modes.
-- [ ] **Step 4:** Tone mapping on, every operator off = tone mapping off; Simple Exposure 0, +1, -1; Photographic
+- [x] **Step 3:** CoronaSun alone at 90, 45, 20 and 5 degrees; size multiplier 1 and 4; its three color modes.
+- [x] **Step 4:** Tone mapping on, every operator off = tone mapping off; Simple Exposure 0, +1, -1; Photographic
       Exposure against `(12.5 / pi) * ISO * t / N^2`.
-- [ ] **Step 5:** CoronaSky alone (its sun lighting nothing) at the four heights, models 3, 0 and 2, intensity 1 and 2:
+- [x] **Step 5:** CoronaSky alone (its sun lighting nothing) at the four heights, models 3, 0 and 2, intensity 1 and 2:
       the floor and the zenith.
-- [ ] **Step 6:** Corona's own environment: `bg.color` white and (51, 102, 153) on a diffuse, a mirror and a refracting
+- [x] **Step 6:** Corona's own environment: `bg.color` white and (51, 102, 153) on a diffuse, a mirror and a refracting
       patch and to the camera; each override alone, under source 1 and source 0.
-- [ ] **Step 7:** Directionality 0, 0.5, 1 under the light and 45 degrees off; both sides; the cylinder; Kelvin 3200
+- [x] **Step 7:** Directionality 0, 0.5, 1 under the light and 45 degrees off; both sides; the cylinder; Kelvin 3200
       and 6500; an IES file the session writes (isotropic, 1000 cd).
 
 A row not reached is listed as not measured.
 
 ### Task 6: docs/FORMAT.md for maxdrop-zuw.4.6
 
-- [ ] **Step 1:** "Corona lights": replace "no Corona render runs here" (dated), a subsection "Corona, measured" with the
+- [x] **Step 1:** "Corona lights": replace "no Corona render runs here" (dated), a subsection "Corona, measured" with the
       setup, a table per topic and the fitted rule; the documentation paragraph loses what is measured now; "Open":
       what stays not measured.
-- [ ] **Step 2:** Commit (`Bead: maxdrop-zuw.4.6`).
+- [x] **Step 2:** Commit (`Bead: maxdrop-zuw.4.6`).
 
 ### Task 7: The notes
 
