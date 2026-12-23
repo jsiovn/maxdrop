@@ -99,9 +99,9 @@ A color of its own per source, so that adding and replacing show in the channels
 
 ### Task 4: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 02eed08..HEAD` in full; every number against the result files.
-- [ ] **Step 2:** Remove what is not of these beads; no local path, user or asset name.
-- [ ] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
+- [x] **Step 1:** Re-read `git diff 02eed08..HEAD` in full; every number against the result files.
+- [x] **Step 2:** Remove what is not of these beads; no local path, user or asset name.
+- [x] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
 
 ## Verification
 
