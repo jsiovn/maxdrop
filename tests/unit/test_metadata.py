@@ -21,7 +21,10 @@ import uuid
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 # 3ds Max lists the environment map among the summary's materials: lights_standard's VRaySky
-SUMMARY_MAPS = {"lights_standard.max": 1}
+SUMMARY_MAPS = {"lights_standard.max": 1,
+                "environment.max": 1}  # its Bitmap; V-Ray's GI environment map is not counted
+# the renderer a fixture was saved with, when it is not the Scanline Renderer
+RENDERERS = {"environment.max": "V-Ray 5, update 2.1"}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -152,7 +155,7 @@ class TestFixtures(unittest.TestCase):
                 self.assertEqual(info["max_release"], oracle["max_version"][1])
                 self.assertEqual(info["saved_as_version"], "%.2f" % (saved_as / 1000))
                 self.assertFalse(info["compressed"])
-                self.assertEqual(info["renderer"]["name"], "Scanline Renderer")
+                self.assertEqual(info["renderer"]["name"], RENDERERS.get(os.path.basename(path), "Scanline Renderer"))
                 self.assertEqual(info["renderer"]["class_id"],
                                  tuple(int(x, 16) for x in oracle["renderer"]["class_id"]))
                 self.assertEqual(info["counts"]["total"], oracle["node_count"])

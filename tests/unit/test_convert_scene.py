@@ -125,6 +125,7 @@ UV_LAYERS = {
     "stack_smoothed": ["UVMap"],  # grids, a box and a cylinder below TurboSmooths and MeshSmooths, their polygons joined
     "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
+    "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom

@@ -92,6 +92,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_smoothed": ["UVMap"],  # grids, a box and a cylinder below TurboSmooths and MeshSmooths
     "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
+    "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
