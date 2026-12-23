@@ -57,9 +57,12 @@ index witnesses the slot and the class has no rule or name.
 - Modify: `docs/FORMAT.md` (the Skylight and renderer sentences)
 
 - [x] **Step 1:** red test, entries, green, commit with `Bead: maxdrop-zuw.2`.
-- [ ] **Step 2:** the fixture of the bead's scope (a Skylight with a Bitmap sky color map in spherical environment
-  mapping; V-Ray current with its default image filter) needs 3ds Max: no 3ds Max runs on this machine and the
-  bridge on 8765 is down; the executor may not start one. zuw.2 is blocked on that fixture alone.
+- [x] **Step 2:** the fixture of the bead's scope (a Skylight with a Bitmap sky color map in spherical environment
+  mapping; V-Ray current with its default image filter) needs 3ds Max: blocked until 3ds Max ran. Re-entered with a
+  GUI 3ds Max 2020: a new fixture `environment_owner` (`tools/fixtures/environment_owner.ms`; environment and
+  environment_sky are kept as they are), sanitized, checked, oracle by `MaxDropOracle.dumpFile`; the fixture tables
+  list it; `OwnerSlotsOfLightAndRenderer` reads its real references (targets and classes) instead of a planted one;
+  the environment scripts' comments and FORMAT.md updated (commit `Add the environment_owner fixture ...`).
 
 ### Task 3: Clean up the diff
 
@@ -90,3 +93,6 @@ index witnesses the slot and the class has no rule or name.
   in parallel (own profile and logs each): smoke_register SMOKE PASSED, smoke_import IMPORT PASSED (263 COUNTS
   lines, equal on all three), tests/blender/run.py FIXTURES PASSED, every exit 0.
 - zuw.3 closed. zuw.2 blocked on its 3ds Max fixture (Task 2 Step 2): no 3ds Max runs here.
+- zuw.2 re-entry: red (base 8f404d9 + the new test_pblock.py and fixture): 6 failures, all environment_owner
+  (OwnerSlotsOfLightAndRenderer 3, OwnerSlotsOnFixtures 3); plain tests Ran 2520, OK (skipped=12); lint clean; build
+  exit 0; Blender 5.2: SMOKE PASSED, IMPORT PASSED (266 COUNTS lines), FIXTURES PASSED.
