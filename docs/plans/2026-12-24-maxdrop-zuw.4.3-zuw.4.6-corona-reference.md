@@ -104,14 +104,14 @@ A row not reached is listed as not measured.
 
 ### Task 6: docs/FORMAT.md for maxdrop-zuw.4.6
 
-- [x] **Step 1:** "Corona lights": replace "no Corona render runs here" (dated), a subsection "Corona, measured" with the
+- [x] **Step 1:** "Corona lights": replace "no Corona render runs here" (dated), a subsection "Corona lights, measured" with the
       setup, a table per topic and the fitted rule; the documentation paragraph loses what is measured now; "Open":
       what stays not measured.
 - [x] **Step 2:** Commit (`Bead: maxdrop-zuw.4.6`).
 
 ### Task 7: The notes
 
-- [ ] **Step 1 (from the plan review):** maxdrop-zuw.4.3's notes get "Probe result": the values of `bg.source` with
+- [x] **Step 1 (from the plan review):** maxdrop-zuw.4.3's notes get "Probe result": the values of `bg.source` with
       their pixels, the operators' ids, what stayed open. maxdrop-zuw.4.6's closeout note starts with the two control
       values and the verdict.
 
