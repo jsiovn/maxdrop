@@ -125,6 +125,9 @@ UV_LAYERS = {
     "stack_smoothed": ["UVMap"],  # grids, a box and a cylinder below TurboSmooths and MeshSmooths, their polygons joined
     "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
+    "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
+    "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
+    "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -208,7 +211,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 # placeholders the fixtures hold: lookat's Point helper
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
-                "stack_rest_b": {"Bone": 5}}  # stack_rest_b: the bones of its Skins
+                "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
+                "corona_lights": {"CoronaLight": 17, "CoronaSun": 1}}  # corona_lights: Corona's lights
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -343,7 +347,12 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                            "4 is at 50 %, the mesh is its base shape",
                            "modifiers: Morpher is not applied: the mesh is its base shape"]
           + ["modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its bind shape"] * 2
-          + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3}
+          + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3,
+          "environment_sky": ["light: its color is its filter color: the sky model's sun color is not imported",
+                              "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
+                              "horizon is not imported"]
+          + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3
+          + ["light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),

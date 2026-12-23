@@ -26,9 +26,12 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
                 "corona_mix_blends": 1,
                 "layered": 3}  # every other fixture names no file
 # files no material names: lights_photometric's web and IES file (one asset for both)
-LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")]}
+LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
+                "corona_lights": [("Photometric", "fixture_crn.ies")]}  # corona_lights: a CoronaLight's IES file
 # images no material names: vray_dome's dome texture
-DOME_ASSETS = {"vray_dome": [("Bitmap", "fixture_dome.png")]}
+DOME_ASSETS = {"vray_dome": [("Bitmap", "fixture_dome.png")],
+               # environment: its environment map and V-Ray's GI environment map
+               "environment": [("Bitmap", "fixture_env.png"), ("Bitmap", "fixture_env_gi.png")]}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
