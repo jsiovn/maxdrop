@@ -1,6 +1,6 @@
 # M8 probe: what a file holds as environment, and Corona's lights Implementation Plan
 
-> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Committed fixtures `environment`, `environment_sky` and `corona_lights` (each with its script and oracle)
 that hold V-Ray's own environment settings, RenderEnvironment's background / ambient / tint / level and its Use Map
@@ -60,6 +60,11 @@ reading stands until then.
    layout before it is decided.
 4. *Debt found on the way* is a bead under `maxdrop-zuw` (P4, label `tech-debt`), on the owner's word of
    2026-12-23, not under `maxdrop-em3` as the bead's note still says; what fits into this bead is fixed in it.
+5. *Added in execution:* a class whose owner-held reference `owner_slots.py` lacks stays out of the committed
+   fixtures (`tests/unit/test_pblock.py` OwnerSlotsOnFixtures fails on it, and no table line fixes that): the
+   environment fixture empties V-Ray's image filter, environment_sky's third Skylight has no map. The reader gap is
+   maxdrop-zuw.2. The Skylight's DOME_ASSETS line of Task 3 goes with its map; Task 1's dry run found the first case,
+   Task 3 the second.
 
 ---
 
@@ -240,15 +245,15 @@ g. Commit the script, the file, its oracle and its lines: one commit per fixture
 
 ### Task 1: The owner's 3ds Max, the gate and the class probe
 
-- [ ] The 3ds Max the owner started is running and holds the bridge on 8765 (`Get-Process 3dsmax`: one process,
+- [x] The 3ds Max the owner started is running and holds the bridge on 8765 (`Get-Process 3dsmax`: one process,
       its id noted in `C:\maxdrop_fixtures\probe\zuw1\max_pid.txt` to compare at the end). It is used as it is:
       this session starts no 3ds Max and no 3dsmaxbatch beside it (the bead: one 3ds Max at a time), restarts and
       closes none, and leaves it running at every stop (done, time box, Escalate). No 3ds Max running, or no answer
       on 8765: stop and report (the bead's Escalate); do not start one.
-- [ ] Before the first `resetMaxFile`: the open scene is the empty untitled one (`objects.count == 0`,
+- [x] Before the first `resetMaxFile`: the open scene is the empty untitled one (`objects.count == 0`,
       `maxFileName == ""`); anything else is the owner's work: stop and ask. Note the session's gamma mode
       (`IDisplayGamma.colorCorrectionMode`) and system unit, then gamma off (`#none`).
-- [ ] Gate, before anything is authored (privacy and size). For V-Ray and for Corona: a reset scene with one box,
+- [x] Gate, before anything is authored (privacy and size). For V-Ray and for Corona: a reset scene with one box,
       the renderer made current, saved as `gate_vray.max` / `gate_corona.max`; a copy sanitized; `check_fixture.py`
       prints clean; the size leaves room under 1 MB (1,048,576; the committed fixtures are 552,960 to 1,003,520
       bytes; earlier probe scenes with many materials were 1,011,712 with V-Ray current, 966,656 with Corona); the
@@ -257,29 +262,29 @@ g. Commit the script, the file, its oracle and its lines: one commit per fixture
       parameters, Corona's 12; `check_fixture.py` does not search for this machine's user name, which is too short:
       read the list). A value that fails is set to "" by the fixture script before its save; one that cannot be
       blanked: stop (Escalate).
-- [ ] Dry run of the tests on the gate files: the two sanitized saves and their oracles copied into
+- [x] Dry run of the tests on the gate files: the two sanitized saves and their oracles copied into
       `tests/fixtures/` (not committed), `python -I -m unittest discover tests`, then removed again
       (`git status` clean). Every failure must be a missing table line or Decision 2's assertion; another one (a
       second assumption like the renderer's name) is an Escalate before anything is authored.
-- [ ] A dialog in 3ds Max that holds the bridge (making a renderer current may open one): report it and wait, the
+- [x] A dialog in 3ds Max that holds the bridge (making a renderer current may open one): report it and wait, the
       owner answers it in the window; no process is stopped and nothing is run beside it.
-- [ ] The dumper on a default instance of the V-Ray renderer, VRaySky, VRaySun, VRayBitmap, Skylight and a
+- [x] The dumper on a default instance of the V-Ray renderer, VRaySky, VRaySun, VRayBitmap, Skylight and a
       Bitmaptexture: `ids_<class>.txt` (ClassID, superclass, references, block ids, every parameter with its
       default). What each value of `sky_model`, `color_mode`, `sky_mode`, a VRayBitmap's `mapType` and a
       Bitmaptexture's `coords.mapping` stands for (set it, read the rollout).
-- [ ] RenderEnvironment, one setting per save: `e_base.max`, a second save `e_base2.max`, then background only,
+- [x] RenderEnvironment, one setting per save: `e_base.max`, a second save `e_base2.max`, then background only,
       ambient only, tint only, level only, a map with Use Map on, a map with Use Map off, Use Map on without a map;
       `python -I tools/maxdiff.py e_base.max e_base2.max e_<setting>.max`: which of the references 6, 7, 8 and 9
       holds which value, what `0x0120` is in each, where the map sits.
-- [ ] Append the facts (ClassIDs, reference layouts, block ids) to the bead's notes as they are found
+- [x] Append the facts (ClassIDs, reference layouts, block ids) to the bead's notes as they are found
       (`bd update maxdrop-zuw.1 --append-notes`, never `--notes`).
 
 ### Task 2: Fixture `environment` (V-Ray current)
 
 **Files:** Create `tools/fixtures/environment.ms`, `tests/fixtures/environment.max`, `.oracle.json`; the lines below.
 
-- [ ] Steps a to g.
-- [ ] Lines to expect (pin what main gives): `RENDERERS` (Decision 2) `"environment.max": "V-Ray 5, update 2.1"`;
+- [x] Steps a to g.
+- [x] Lines to expect (pin what main gives): `RENDERERS` (Decision 2) `"environment.max": "V-Ray 5, update 2.1"`;
       `SUMMARY_MAPS` (3ds Max counts the environment map among the summary's materials; the failing assertion says
       whether the override's map counts too); `DOME_ASSETS` (files no material names), sorted:
       `("Bitmap", "fixture_env.png")`, `("Bitmap", "fixture_env_gi.png")`; `FLOORS` (the count the test reports for
@@ -291,8 +296,8 @@ g. Commit the script, the file, its oracle and its lines: one commit per fixture
 **Files:** Create `tools/fixtures/environment_sky.ms`, `tests/fixtures/environment_sky.max`, `.oracle.json`; the
 lines below.
 
-- [ ] Steps a to g.
-- [ ] Lines to expect: `ISSUES` (the lines `lights_standard` has for its VRaySky, its Skylight, once per Skylight
+- [x] Steps a to g.
+- [x] Lines to expect: `ISSUES` (the lines `lights_standard` has for its VRaySky, its Skylight, once per Skylight
       that raises it, and its VRaySun) and their count in `FIXTURE_ISSUES`; `STOCK_LIGHTS`
       `"FixtureSkySun": ('SUN', 0.0, 0.0, 146.4 x its intensity multiplier)`, its filter color in `STOCK_COLORS`,
       its name in `STOCK_SHADOWS` (as StdSun); the `flags` table `"FixtureSkySun.Target": 0x4800`; `SUMMARY_MAPS`;
@@ -300,7 +305,7 @@ lines below.
 
 ### Task 4: Read back the environment, and the corpus (scratch, not committed)
 
-- [ ] `readback.py` on `environment`, `environment_sky`, `lights_standard` and `vray_dome` against
+- [x] `readback.py` on `environment`, `environment_sky`, `lights_standard` and `vray_dome` against
       `ids_<name>_file.txt`: 0 mismatches. It fills, in `readback.md`:
       1. *RenderEnvironment, per file:* the class and ClassID at references 0, 1, 2 and 12; reference 5 (class and
          ClassID, or empty); `0x0120`; references 6, 7 and 8 as colors and 9 as a float, each named (background,
@@ -310,12 +315,12 @@ lines below.
          ClassID, superclass, the reference layout (slot: what it holds), and per parameter: block id, id,
          MAXScript name, type, flags, default, the value the script set, the stored value 3ds Max reports for the
          loaded file, the value read, equal or not.
-- [ ] The same script on scenes A, B and C (paths on the command line only), table 3, *per scene, classes and
+- [x] The same script on scenes A, B and C (paths on the command line only), table 3, *per scene, classes and
       numbers only:* the renderer at reference 0; reference 5; `0x0120`; background, ambient, tint, level;
       references 10 and 11 when set (class only); V-Ray's GI, reflection, refraction and secondary matte
       environment (on, color, multiplier, map on, the map's class); how many Skylights, VRaySkys and VRaySuns
       (enabled, multiplier); the VRayLights by type, how many are on, how many are skylight portals.
-- [ ] Scene B, the rule. Its file lights its windows: **yes** when at least one holds: reference 5 holds a map and
+- [x] Scene B, the rule. Its file lights its windows: **yes** when at least one holds: reference 5 holds a map and
       `0x0120` is 1; the background color is not black (with V-Ray's GI environment off, V-Ray lights with 3ds
       Max's environment); V-Ray's GI environment is on with color x multiplier above zero, or with a map that is
       on; a dome VRayLight is on; a Skylight is on. Otherwise **no**: black is what V-Ray renders outside the
@@ -328,29 +333,29 @@ lines below.
 **Files:** Create `tools/fixtures/corona_lights.ms`, `tests/fixtures/corona_lights.max`, `.oracle.json`; the lines
 below.
 
-- [ ] The dumper on a default CoronaLight, CoronaSun, CoronaSky, the Corona renderer and each operator of a default
+- [x] The dumper on a default CoronaLight, CoronaSun, CoronaSky, the Corona renderer and each operator of a default
       scene's `colorMap_pipeline`: `ids_<class>.txt`. What each value of `shape`, `intensityUnits`, `colorMode`
       (light and sun), `skyModel`, `sunSelectionMode` and `bg_source` stands for; whether `targeted` makes a target
       node; the chain's direction and end, and whether a chain changed by script survives save and load. Correct
       the Cases table.
-- [ ] Steps a to g.
-- [ ] Lines to expect: `RENDERERS` `"corona_lights.max": "Corona 12"`; `PLACEHOLDERS` (a light class MaxDrop does
+- [x] Steps a to g.
+- [x] Lines to expect: `RENDERERS` `"corona_lights.max": "Corona 12"`; `PLACEHOLDERS` (a light class MaxDrop does
       not know is a placeholder today: the class directory's names of CoronaLight and CoronaSun with their counts)
       and their sum in `FIXTURE_PLACEHOLDERS`; `LIGHT_ASSETS` (the asset type the file gives the IES file,
       `"fixture_crn.ies"`); the `flags` table (`"FixtureCrnInst": 0`, a target node `0x4800`); the `heads` table (a
       line per new class whose objects hold their references as `0x2035`: the test names it); `SUMMARY_MAPS`;
       `FLOORS`; `UV_LAYERS` in both files.
-- [ ] `readback.py` on `corona_lights` (tables 1 and 2): 0 mismatches.
-- [ ] Time box: this task comes last on purpose (the bead: the environment first). If the session's time box ends
+- [x] `readback.py` on `corona_lights` (tables 1 and 2): 0 mismatches.
+- [x] Time box: this task comes last on purpose (the bead: the environment first). If the session's time box ends
       before its commit, stop at the last commit, list Corona as open in the notes and follow the bead's Escalate.
 
 ### Task 6: Docs, go / no-go, the oracle proposal
 
-- [ ] Corona's documentation (the Corona Light, Corona Sun, Corona Sky and tone mapping pages): the unit of a
+- [x] Corona's documentation (the Corona Light, Corona Sun, Corona Sky and tone mapping pages): the unit of a
       CoronaLight's intensity in each unit mode, what a CoronaSun's intensity 1 and size 1 stand for, the CoronaSky's
       intensity, simple and photographic exposure. Quoted with the page title in docs/FORMAT.md as "from Corona's
       documentation, not measured" (no Corona render is part of this bead). No access to it: listed as open.
-- [ ] docs/FORMAT.md: a section "Environment" after "Render settings and saved views" (RenderEnvironment's
+- [x] docs/FORMAT.md: a section "Environment" after "Render settings and saved views" (RenderEnvironment's
       references by name, `0x0120`, the Bitmap's environment mapping, the VRaySky's block and its sun node, V-Ray's
       environment ids in the renderer's blocks, Corona's `bg_*` ids); the Skylight's ids in "Standard and
       photometric lights", where its ClassID stands; a section "Corona lights" after it (CoronaLight, CoronaSun,
@@ -358,7 +363,7 @@ below.
       values of each enum, the units); the "Open" list for what is not decoded. Only what a committed fixture
       shows; a corpus fact stays in the notes. No CHANGELOG.md or docs/SUPPORT.md line: nothing a user sees changes.
       Commit it (`Bead: maxdrop-zuw.1` in the body).
-- [ ] The bead's notes (`--append-notes`), in the shape of the M7 probe's result: *Probe result* (ClassIDs,
+- [x] The bead's notes (`--append-notes`), in the shape of the M7 probe's result: *Probe result* (ClassIDs,
       reference layouts), *Proof method* (the two read-backs, how many parameters compared, 0 mismatches), *Scene B*,
       the *Go / no-go* table, *Bead count*, *Open (time box)*, the four Decisions:
 
@@ -376,7 +381,7 @@ below.
 
       exact: every value the conversion needs is read and Blender has the same model; approximate: read, but
       Blender's model differs or a unit is from documentation only (say which); no: not decoded, or no counterpart.
-- [ ] The oracle proposal in the notes (layout 14 to 15, proposed, not made): (1) a node's `light`: null, or the
+- [x] The oracle proposal in the notes (layout 14 to 15, proposed, not made): (1) a node's `light`: null, or the
       base object's class pair and its blocks, written as the entries of `material_graph` write theirs (block id,
       reference slot, parameters by id with type and value at frame 0); (2) a node's `camera`: today's keys and its
       blocks the same way; (3) a top-level `environment`: background, ambient, tint, level, `use_map`, the map (an
@@ -387,7 +392,7 @@ below.
       renderer's blocks hold output paths) and nothing that depends on the machine; (6) the cost: the same bytes on
       two dumps, every committed oracle regenerated once with `dumpFolder` in one bead of the code lane, the bytes
       it adds to the three new oracles; (7) what it would still not hold.
-- [ ] Leave the owner's 3ds Max running, as it was found: a last `resetMaxFile #noPrompt` (an empty untitled
+- [x] Leave the owner's 3ds Max running, as it was found: a last `resetMaxFile #noPrompt` (an empty untitled
       scene), the gamma mode and the system unit as noted in Task 1.
 
 ### Task 7: Clean up the diff
