@@ -519,46 +519,49 @@ class OwnerSlotsOnFixtures(unittest.TestCase):
 
 
 class OwnerSlotsOfLightAndRenderer(unittest.TestCase):
-    """The Skylight's sky color map (block 0, 2) and the V-Ray renderer's image filter (blocks 2 and 3, 185): no
-    committed fixture sets them, so each block is read with its owner given a reference at the 0x0013 slot and then
-    blanked like a format-14000 block (maxdrop-zuw.2)."""
+    """environment_owner's Skylight sky color map (block 0, 2: the light's slot 2, a Bitmap) and V-Ray's image filter
+    (blocks 2 and 3, 185: the renderer's slot 1, a VRayLanczosFilter), read through 0x0013 and again blanked like a
+    format-14000 block, where only owner_slots.py names the slot (maxdrop-zuw.2)."""
 
-    CASES = (("environment_sky.max", (0x0030, (0x7BF61478, 0x522E4705)), {0: (2, 2)}),  # Skylight
-             ("environment.max", (0x0F00, (0x73BAB286, 0x77F8FD0C)), {2: (185, 1), 3: (185, 1)}))  # V-Ray 5
+    # owner -> {block id: (parameter id, owner slot, the target's (superclass, class id))}
+    CASES = {(0x0030, (0x7BF61478, 0x522E4705)): {0: (2, 2, (0x0C10, (0x240, 0)))},  # Skylight: a Bitmap
+             (0x0F00, (0x73BAB286, 0x77F8FD0C)): {2: (185, 1, (0x10A0, (0x71605479, 0x6ADF0691))),
+                                                  3: (185, 1, (0x10A0, (0x71605479, 0x6ADF0691)))}}  # V-Ray 5
 
     def test_blanked_blocks_take_the_class_slot(self):
         cfb = importlib.import_module(_PKG + ".reader.cfb")
         scene = importlib.import_module(_PKG + ".reader.scene")
         seen = set()
-        for name, owner_key, want in self.CASES:
-            with cfb.CompoundFile(os.path.join(ROOT, "tests", "fixtures", name)) as cf:
-                sc = scene.Scene.from_file(cf)
-                for i in range(len(sc)):
-                    owner = sc.entry(i)
-                    if owner is None or (owner.superclass, tuple(owner.class_id)) != owner_key:
+        with cfb.CompoundFile(os.path.join(ROOT, "tests", "fixtures", "environment_owner.max")) as cf:
+            sc = scene.Scene.from_file(cf)
+            for i in range(len(sc)):
+                owner = sc.entry(i)
+                if owner is None or (owner.superclass, tuple(owner.class_id)) not in self.CASES:
+                    continue
+                owner_class = (owner.superclass, owner.class_id)
+                want = self.CASES[(owner.superclass, tuple(owner.class_id))]
+                refs = sc.refs(i)
+                for t in refs.values():
+                    te = sc.entry(t)
+                    if te is None or te.superclass != 0x82:
                         continue
-                    owner_class = (owner.superclass, owner.class_id)
-                    for t in sc.refs(i).values():
-                        te = sc.entry(t)
-                        if te is None or te.superclass != 0x82:
-                            continue
-                        chunk = sc.chunk(t)
-                        block_id = pblock.ParamBlock2.from_chunk(chunk).block_id
-                        if block_id not in want:
-                            continue
-                        pid, slot = want[block_id]
-                        refs = dict(sc.refs(i))
-                        self.assertIsNone(refs.get(slot))  # the fixture leaves it empty
-                        refs[slot] = t  # any object: the block itself
-                        with self.subTest(fixture=name, owner=i, block=block_id):
-                            before = pblock.ParamBlock2.from_chunk(chunk, sc.refs(t), refs, len(sc), owner_class)
-                            self.assertEqual(before.get(pid), Reference(t))  # through 0x0013
-                            data = _rebuild(chunk, lambda c: _blank(c, {pid}))
-                            after = pblock.ParamBlock2.from_chunk(chunks.index(data)[0], sc.refs(t), refs, len(sc),
-                                                                  owner_class)
-                            self.assertEqual(after.get(pid), Reference(t))
-                        seen.add((name, block_id))
-        self.assertEqual(seen, {("environment_sky.max", 0), ("environment.max", 2), ("environment.max", 3)})
+                    chunk = sc.chunk(t)
+                    block_id = pblock.ParamBlock2.from_chunk(chunk).block_id
+                    if block_id not in want:
+                        continue
+                    pid, slot, target_class = want[block_id]
+                    target = refs.get(slot)
+                    with self.subTest(owner=i, block=block_id):
+                        self.assertIsNotNone(target)
+                        self.assertEqual((sc.entry(target).superclass, tuple(sc.entry(target).class_id)), target_class)
+                        before = pblock.ParamBlock2.from_chunk(chunk, sc.refs(t), refs, len(sc), owner_class)
+                        self.assertEqual(before.get(pid), Reference(target))  # through 0x0013
+                        data = _rebuild(chunk, lambda c: _blank(c, {pid}))
+                        after = pblock.ParamBlock2.from_chunk(chunks.index(data)[0], sc.refs(t), refs, len(sc),
+                                                              owner_class)
+                        self.assertEqual(after.get(pid), Reference(target))
+                    seen.add((owner.superclass, block_id))
+        self.assertEqual(seen, {(0x0030, 0), (0x0F00, 2), (0x0F00, 3)})
 
 
 COORDINATES = {(0x0C10, (0x200, 0)): 7, (0x0C10, (0x240, 0)): 14, (0x0C10, (0x270, 0)): 19,

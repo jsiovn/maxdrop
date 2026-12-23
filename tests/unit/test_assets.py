@@ -31,7 +31,8 @@ LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
 # images no material names: vray_dome's dome texture
 DOME_ASSETS = {"vray_dome": [("Bitmap", "fixture_dome.png")],
                # environment: its environment map and V-Ray's GI environment map
-               "environment": [("Bitmap", "fixture_env.png"), ("Bitmap", "fixture_env_gi.png")]}
+               "environment": [("Bitmap", "fixture_env.png"), ("Bitmap", "fixture_env_gi.png")],
+               "environment_owner": [("Bitmap", "fixture_sky.png")]}  # environment_owner: its Skylight's map
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs

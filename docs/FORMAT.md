@@ -2239,7 +2239,8 @@ color, 1 sky color map amount (percent), 2 sky color map (a map the Skylight hol
 slot 2 in every Skylight, also without a map), 3 sky color map on, 4 rays per sample, 7 sky mode (1 sky color, the
 default; 0 use scene environment), 10 multiplier, 11 ray bias, 12 cast shadows (the light's own switch,
 `baseObject.castShadows`), 13 on. `owner_slots.py` keeps the map at owner slot 2 for a file without `0x0013`
-(maxdrop-zuw.2); no committed fixture holds a Skylight map yet (a 3ds Max fixture of that bead).
+(maxdrop-zuw.2); environment_owner's Skylight holds a Bitmap there (fixture_sky.png, spherical environment
+mapping).
 
 **Power, measured.** The calibration scene of [VRayLight](#vraylight) (a white VRayMtl floor, one light 1 m above it
 pointing down, V-Ray linear, gamma off, no GI, the mean of the 8 × 8 center pixels): V-Ray's pixel is the floor's
@@ -2910,8 +2911,9 @@ reference the reader resolves):
 In a scratch save, not a committed fixture, a new renderer's: all four off, GI color (0.8, 0.9, 1), the others black,
 multipliers 1, maps none and on. The environment fixture empties the image filter (`filter_kernel` undefined): blocks 2
 and 3 list it at owner slot 1 in their `0x0013` (parameter 185), which `owner_slots.py` keeps for a file without
-`0x0013` (maxdrop-zuw.2); no committed fixture holds the filter yet. Loading the file, 3ds Max shows a Lanczos
-filter again (V-Ray's doing, not the file's). `metadata.read` names the renderer "V-Ray 5, update 2.1".
+`0x0013` (maxdrop-zuw.2). Loading the file, 3ds Max shows a Lanczos filter again (V-Ray's doing, not the file's).
+environment_owner keeps the default filter: a VRayLanczosFilter `(0x71605479, 0x6ADF0691)` (superclass `0x10A0`) at
+the renderer's slot 1. `metadata.read` names the renderer "V-Ray 5, update 2.1".
 
 **VRaySky** `(0x48480B4E, 0x62FF5A90)` (superclass Texmap), block 0 at reference 0 (environment_sky: values of its
 own and a sun node): 0 sun node (a node reference), 1 sun turbidity, 2 manual sun node, 3 sun intensity multiplier,
@@ -4617,10 +4619,9 @@ Not shown by any fixture yet, so not stated above:
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): where a Bitmap's coordinates store the environment kind and its
-  spherical mapping; a Skylight's sky color map and the V-Ray renderer with its image filter in a committed fixture (the
-  `owner_slots.py` entries are in; the fixture needs 3ds Max, maxdrop-zuw.2); the V-Ray renderer's parameters 230 and
-  380 (its log file names), which the read-back left empty while 3ds Max shows `%TEMP%` names the file's bytes also hold
-  (where they are stored is not traced), and 378 (a string), none read where 3ds Max shows an empty string.
+  spherical mapping; the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
+  while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
+  string), none read where 3ds Max shows an empty string.
 - Of Corona ([Corona lights](#corona-lights)): what each value of the renderer's `bg.source` stands for (0 in a new
   scene, 1 in corona_lights; the panel's three choices are 3ds Max's environment, a single map and LightMix's
   multiple maps); the Photographic Exposure, Reinhard and Filmic operators and a chain changed by script (no fixture

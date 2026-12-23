@@ -70,6 +70,7 @@ FLOORS = {"vray_lights": 0, "vray_dome": 0, "lights_standard": 0, "lights_photom
           "stack_rest_b": 120,
           "environment": 190,
           "environment_sky": 170,
+          "environment_owner": 170,
           "corona_lights": 160}
 
 

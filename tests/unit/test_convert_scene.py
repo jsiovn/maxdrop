@@ -128,6 +128,7 @@ UV_LAYERS = {
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
     "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
     "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
+    "environment_owner": ["UVMap"],  # a box; V-Ray current with its image filter, a Skylight with a map
     "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
@@ -363,7 +364,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                               "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
                               "horizon is not imported"]
           + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3
-          + ["light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"]}
+          + ["light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
+          "environment_owner": ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
