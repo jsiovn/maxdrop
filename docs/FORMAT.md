@@ -2979,8 +2979,8 @@ With GI off the floor is black and the other three stay: the environment lights 
 
 The Bitmap's directions are a dome texture's ([VRayLight](#vraylight)). fixture_dome.png at U offset 0.15 shows
 blue, white, red, green toward +X, +Y, -X, -Y above the horizon and yellow, black, cyan, magenta below. The Scanline
-Renderer draws the five projections the same way. A script that puts a Bitmap into the environment slot gets spherical environment
-coordinates whatever it set before; set afterwards they stay.
+Renderer draws the five projections the same way. A script that puts a Bitmap into the environment slot gets spherical
+environment coordinates whatever it set before; set afterwards they stay.
 
 **V-Ray's overrides**, over a red background (0.50196, 0, 0):
 
