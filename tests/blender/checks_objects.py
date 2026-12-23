@@ -217,6 +217,8 @@ def check_extruded(label, ob, node, o, meters, plan):
 # FixtureCapExtGridHole: a holed cap is one polygon around its hole to 3ds Max, its faces to Blender (named too)
 EVAL_COUNT_DIFFERS = {"FixtureOrder", "FixtureShellUnderSymNoWeld", "FixtureSmRing", "FixtureSmSymmetryCut",
                       "FixtureCapExtHole", "FixtureCapExtGridHole"}
+# of those, the ones whose shading is 3ds Max's all the same (the holed caps: the faces differ, Smooth Result does not)
+EVAL_SHADING_SAME = {"FixtureCapExtHole", "FixtureCapExtGridHole"}
 # the ring again; FixtureSmShell: 3ds Max's Shell moves the bent quads along their triangles' normals, Blender's along
 # the joined quads' (the report names it): its sides off by at most this, in file units
 EVAL_BOX_DIFFERS = {"FixtureSmRing": 0.7, "FixtureSmShell": 0.08}
@@ -372,6 +374,7 @@ def check_converted(label, ob, node, o, meters, desc):
         check(label + ": evaluated vertex and triangle counts = 3ds Max's", counts == (o["eval_verts"],
                                                                                        o["eval_faces"]),
               "%d, %d vs %s, %s" % (counts + (o["eval_verts"], o["eval_faces"])))
+    if o["name"] not in EVAL_COUNT_DIFFERS or o["name"] in EVAL_SHADING_SAME:
         sm = o["eval_mesh"]["smoothing"]
         want = (sm["flat"], sm["regions"], sm["hard_edges"])
         if o["name"] in SMOOTHING_DIFFERS:
@@ -380,6 +383,7 @@ def check_converted(label, ob, node, o, meters, desc):
         else:
             check(label + ": evaluated shading (flat, regions, hard edges) = 3ds Max's", smoothing == want,
                   "%s vs %s" % (smoothing, want))
+    if o["name"] not in EVAL_COUNT_DIFFERS:
         if facing is not None:  # a Shell's side and facing (inside out or not)
             want = [sum(h[k] for h in o["eval_mesh"]["material_ids"]) for k in (1, 2, 3)]
             check(label + ": evaluated triangles facing up, down, sideways = 3ds Max's", facing == want,

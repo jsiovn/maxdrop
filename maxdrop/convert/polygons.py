@@ -6,7 +6,8 @@
 "The polygons a smoother subdivides"; measured on 3ds Max 2020, the stack_smoothed fixture and about 190 probes).
 
     joined = join(data, hidden, check)  # a Joined(data, kept, loose, edges, bent, fans, seams): reader MeshData data
-                                        # of triangles, hidden a bool per loop (MeshData.hidden)
+                                        # (triangles, or a primitive's polygons), hidden a bool per loop
+                                        # (MeshData.hidden)
     joined.data                         # the MeshData with the polygons (data itself where nothing changes)
     joined.kept                         # polygons Blender cannot hold, left as the faces they are made of
     joined.loose                        # triangles on an edge of more than two faces, or of two that run it one way
@@ -55,8 +56,8 @@ class Joined(collections.namedtuple("Joined", "data kept loose edges bent fans s
 
 
 def join(data, hidden, check=None, split=True):
-    """The Joined of reader MeshData data (triangles) across its hidden edges (bool per loop); check() between the
-    passes."""
+    """The Joined of reader MeshData data (triangles; a larger face is cut into a fan first) across its hidden edges
+    (bool per loop); check() between the passes."""
     import numpy
     check = check or _unchecked
     hidden = numpy.asarray(hidden, dtype=bool)

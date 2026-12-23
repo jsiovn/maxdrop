@@ -174,7 +174,8 @@ def order_of(kind, data):
 
 def of_base(data, kind):
     """The Carrier of a base mesh: its order (order_of), its own smoothing groups, what it passes up (of_mesh); an
-    Editable Poly's stored diagonals and vertex remap, the hidden edges of another (reader.geometry MeshData)."""
+    Editable Poly's stored diagonals and vertex remap; any other kind's data.hidden (an Editable Mesh's flags, the
+    edges a primitive or an extrusion hides) (reader.geometry MeshData)."""
     if kind == EDITABLE_POLY:
         return Carrier(data, order_of(kind, data), True, kind, data.diagonals, data.vertex_remap, of_mesh(data))
     return Carrier(data, order_of(kind, data), True, kind, selection=of_mesh(data), hidden=data.hidden)

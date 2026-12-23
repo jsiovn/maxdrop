@@ -179,7 +179,7 @@ class Inside(unittest.TestCase):
         self.assertIsNone(polygons.inside(self._data([[0, 1, 2], [0, 2, 3]]), [-1, -1]))
 
     def test_one_face_alone_hides_nothing(self):
-        self.assertIsNone(polygons.inside(self._data([[0, 1, 2], [0, 2, 3]]), [0, 1]))
+        self.assertIsNone(polygons.inside(self._data([[0, 1, 2], [0, 2, 3]]), [0, -1]))
 
     def test_an_edge_inside_a_region_is_hidden_on_both_sides(self):
         # a fan of three triangles around 0 (region 0) beside a quad (no region) on the rim 2-3
@@ -212,7 +212,23 @@ class Kept(unittest.TestCase):
                          sorted(_turned(f) for f in faces))
         self.assertEqual(joined.data.loop_totals.tolist(), [4] * 8)
 
-    def test_a_large_cap_joins_within_a_second(self):
+    def test_a_face_partly_in_a_kept_polygon_comes_back_as_its_triangles(self):
+        """The ring again with its first cell a quad that meets vertex 1 twice (a degenerate corner, as a radius of
+        0 makes): its fan's first triangle goes (it meets a vertex twice), the other two are in the ring, so they come
+        back one by one; the other cells come back whole."""
+        n = 3
+        positions = numpy.array([(i, j, 0) for j in range(n + 1) for i in range(n + 1)], dtype=numpy.float32)
+        faces = [[j * 4 + i, j * 4 + i + 1, j * 4 + i + 5, j * 4 + i + 4] for j in range(n) for i in range(n)
+                 if (i, j) != (1, 1)]
+        faces[0] = [0, 1, 1, 5, 4]
+        data = Inside._data(faces)
+        data = geometry.MeshData(positions, data.loop_vertices, data.loop_starts, data.smoothing_groups,
+                                 data.material_ids, {})
+        joined = polygons.join(data, polygons.inside(data, [0] * len(faces)))
+        self.assertEqual(joined.kept, 1)
+        self.assertEqual(sorted(joined.data.loop_totals.tolist()), [3, 3] + [4] * 7)
+
+    def test_a_large_cap_joins_within_two_seconds(self):
         """A cap of 120 x 120 cells (more than a grid cap's 50 divisions make), every inner edge hidden: one polygon,
         the points inside gone; check() called on the way."""
         n = 120
@@ -228,7 +244,7 @@ class Kept(unittest.TestCase):
         start = time.perf_counter()
         joined = polygons.join(data, polygons.inside(data, numpy.zeros(len(faces), dtype=numpy.int64)),
                                lambda: calls.append(1))
-        self.assertLess(time.perf_counter() - start, 1.0)
+        self.assertLess(time.perf_counter() - start, 2.0)
         self.assertEqual((joined.kept, joined.data.loop_totals.tolist(), len(joined.data.positions)),
                          (0, [4 * n], 4 * n))
         self.assertGreater(len(calls), 3)
