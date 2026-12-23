@@ -94,9 +94,9 @@ script, Measured).
 
 ### Task 5: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 34f2bd7..HEAD` in full (scripts, tests, docs).
-- [ ] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to the bead.
-- [ ] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
+- [x] **Step 1:** Re-read `git diff 34f2bd7..HEAD` in full (scripts, tests, docs).
+- [x] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to the bead.
+- [x] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
 
 ## Verification
 

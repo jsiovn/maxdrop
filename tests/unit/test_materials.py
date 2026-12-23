@@ -22,8 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 FIXTURE_DIR = os.path.join(ROOT, "tests", "fixtures")
 FIXTURES = sorted(glob.glob(os.path.join(FIXTURE_DIR, "*.max")))
 # compared values per fixture, every fixture listed (test_every_fixture_has_a_floor): guards against a parity test
-# that compares nothing. A fixture whose graph is one Standard material compares 125; the light fixtures have no
-# material.
+# that compares nothing. A fixture whose graph is one Standard material compares about 175; the light fixtures have
+# no material, some a light's map.
 FLOORS = {"vray_lights": 0, "vray_dome": 60, "lights_standard": 10, "lights_photometric": 0, "box_poly_standard": 170,
           "cameras": 170,
           "vray_mesh_light": 0,
@@ -34,7 +34,8 @@ FLOORS = {"vray_lights": 0, "vray_dome": 60, "lights_standard": 10, "lights_phot
           "corona_mix_blends": 2950,
           "corona_classes": 470,
           "corona_more": 3270,
-          "corona_maps": 980, "corona_physical": 840, "editable_mesh": 530, "extrude": 170, "falloff_curve": 1830, "gamma_swatches": 590,
+          "corona_maps": 980, "corona_physical": 840, "editable_mesh": 530, "extrude": 170,
+          "falloff_curve": 1830, "gamma_swatches": 590,
           "hierarchy": 170, "instances": 170, "layers_flags": 170,
           "layers_more": 170, "lookat": 170, "modifier_pivot": 170,
           "layers_nested": 170,
