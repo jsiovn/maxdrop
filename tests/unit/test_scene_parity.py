@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """The reader against 3ds Max's oracle (tests/fixtures/<name>.oracle.json, docs/ORACLE.md) outside the material graph,
-on every committed fixture: every parameter of every light's and camera's blocks, the environment, the renderer's
-environment and exposure parameters and Corona's tone-mapping operators. No Blender.
+on every committed fixture: every parameter of every light's and camera's blocks, the environment, the exposure
+control, the renderer's environment and exposure parameters and Corona's tone-mapping operators. No Blender.
 
     python -I -m unittest discover tests
 """
@@ -20,12 +20,15 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.parity_support import (  # noqa: E402 (after the loader)
-    _cid, _key, _oracle, assets, cfb, classids, controllers, environment, graph_roots, materials, own_blocks, Parity,
-    ROOT, scene, tone_operators,
+    _cid, _key, _oracle, assets, cfb, classids, controllers, environment, EXPOSURE_CONTROL_SLOT, graph_roots, materials,
+    own_blocks, Parity, ROOT, scene, tone_operators,
 )
 
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 USE_MAP = 0x0120  # RenderEnvironment's Use Map
+SC_EXPOSURE_CONTROL = 0x1180
+# RenderEnvironment's empty chunks: there when the exposure control's switch is off (its block's own copy is transient)
+SWITCHED_OFF = {"active": 0x4000, "processBG": 0x4001}
 ENVIRONMENT = {"ambient": 6, "background": 7, "tint": 8, "level": 9}  # RenderEnvironment's references
 _PHOTOMETRIC = (classids.FREE_POINT_LIGHT, classids.FREE_LINE_LIGHT, classids.FREE_RECTANGLE_LIGHT,
                 classids.FREE_DISC_LIGHT, classids.FREE_SPHERE_LIGHT, classids.FREE_CYLINDER_LIGHT,
@@ -71,6 +74,8 @@ COUNTS = {
     "daylight_vray": {"VRaySun": (30, 0, 0), "renderer": (28, 0, 0)},
     "corona_environment": {"CoronaLight": (30, 0, 0), "CoronaSun": (23, 0, 5), "renderer": (39, 0, 0),
                            "operators": (32, 0, 0)},
+    # skipped: active, processBG, use_physical_camera_controls and the two white balance previews (transient)
+    "exposure_control": {"Physical": (112, 0, 0), "exposure_control": (18, 5, 0), "renderer": (28, 0, 0)},
 }
 
 
@@ -108,6 +113,15 @@ class SceneParity(unittest.TestCase):
         env = environment(s)
         refs = s.refs(env)
         self.check_environment(s, env, oracle["environment"], entries, by_key)
+        control, theirs = refs.get(EXPOSURE_CONTROL_SLOT), oracle["environment"]["exposure_control"]
+        self.assertEqual(control is not None, theirs is not None, "exposure control")
+        if theirs is not None:
+            self.assertEqual((s.entry(control).superclass, tuple(s.entry(control).class_id)),
+                             (SC_EXPOSURE_CONTROL, _cid(theirs["class_id"])))
+            compare("exposure_control", theirs["blocks"], control, "exposure control", text=False)
+            answers = {p["name"]: p["value"] for b in theirs["blocks"] for p in b["params"]}
+            for name, chunk in SWITCHED_OFF.items():
+                self.assertEqual(s.chunk(env).first(chunk) is None, bool(answers[name]), name)
         self.assertEqual(tuple(s.entry(refs[0]).class_id), _cid(oracle["renderer"]["class_id"]))
         if oracle["renderer"]["blocks"]:
             compare("renderer", oracle["renderer"]["blocks"], refs[0], "renderer", partial=True)
@@ -130,7 +144,6 @@ class SceneParity(unittest.TestCase):
                 self.assertAlmostEqual(a, b, delta=1e-5 * max(1.0, abs(b)), msg=name)
         self.assertEqual(s.chunk(env).first(USE_MAP).unpack("<I")[0], int(theirs["use_map"]))
         self.assertEqual(refs.get(5), None if theirs["map"] is None else by_key[_key(entries[theirs["map"]])])
-        self.assertIsNone(theirs["exposure_control"], "a fixture with an exposure control: compare its blocks here")
 
     def test_every_fixture(self):
         self.assertTrue(FIXTURES)

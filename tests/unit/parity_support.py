@@ -14,6 +14,7 @@ import types
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOLERANCE = 1e-5  # relative above 1: the oracle prints 6 significant digits
 REFERENCE_TARGET = 18  # the parameter type of a reference to any object
+EXPOSURE_CONTROL_SLOT = 11  # RenderEnvironment's reference of the exposure control
 CORONA_PIPELINE, NEXT_OPERATOR = 390, 10001  # the renderer's last tone operator (block 0); the one before an operator
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -98,8 +99,8 @@ def tone_operators(scene_, renderer):
 
 def graph_roots(scene_, oracle):
     """Where the oracle's material graph starts, read from the file: the node materials, the environment map, the
-    maps the lights' and cameras' blocks hold, those of the renderer parameters the oracle lists and of Corona's
-    tone-mapping operators. (An exposure control's too, which no fixture has: test_scene_parity.py says so.)"""
+    maps the exposure control's, the lights' and the cameras' blocks hold, those of the renderer parameters the oracle
+    lists and of Corona's tone-mapping operators."""
     roots = [scene_.node(i).material for i in scene_.walk()]
     env = scene_.refs(environment(scene_))
     roots.append(env.get(5))
@@ -111,6 +112,8 @@ def graph_roots(scene_, oracle):
                                                                         p.id in ids.get(block.block_id, ())):
                     roots.extend(v.index for v in p.values)
 
+    if EXPOSURE_CONTROL_SLOT in env:
+        held(env[EXPOSURE_CONTROL_SLOT])
     for i in scene_.walk():
         obj = scene_.node(i).object
         entry = scene_.entry(obj)  # None: a modifier stack
