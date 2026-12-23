@@ -2871,8 +2871,8 @@ no view index in range, an unreadable viewport record or a view through a camera
 ## Environment
 
 What a file holds as its environment, read back through `maxdrop/reader` and compared with what 3ds Max 2020 reports
-for the loaded file (the fixtures environment, V-Ray 5.2 the current renderer, and environment_sky, the default
-renderer; lights_standard and vray_dome too). The values the scripts set read back equal.
+for the loaded file (the fixtures environment and environment_owner, V-Ray 5.2 the current renderer, and
+environment_sky, the default renderer; lights_standard and vray_dome too). The values the scripts set read back equal.
 
 **RenderEnvironment** `(0xEE448B23, 0)` (superclass `0x1010`), its references:
 
@@ -3384,7 +3384,10 @@ Reference parameters, checked against the oracle's targets on every fixture:
   `opacity_texmap`, `displacement_texmap` at 1, 2, 3, as corpus scene B has them; VRayMtlWrapper, Double Sided and
   Shellac at 1, 2; layered's Blend `map1`, `map2`, `mask` (5, 6, 7) at 1, 2, 3) and, for Composite and class
   `0xC90017A5` (Cellular; procedurals' `0x0013` has since given the same table; texmap_rules' Composite
-  keeps its maps as block references), from corpus scene B's (format 20000); every object of scene A agrees.
+  keeps its maps as block references), from corpus scene B's (format 20000); every object of scene A agrees. The
+  Skylight's sky color map (block 0, 2, at slot 2) and the V-Ray 5 renderer's `filter_kernel` (blocks 2 and 3, 185, at
+  slot 1) come from environment_owner's `0x0013` (environment and environment_sky list the same slots with the
+  reference empty; maxdrop-zuw.2).
   Output `map1` (0) at slot 0 comes from scene A alone (maxdrop-6n0.6.3): its 8 Output maps hold the map at owner
   slot 0 (1 the TexOutput, 2 the block), the map 3ds Max reports, and 2 of them store -1; the fixtures (3ds Max
   2020) store that index directly and list only `output` (2) at 1 in `0x0013`.

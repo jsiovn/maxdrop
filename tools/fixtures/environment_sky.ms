@@ -10,8 +10,9 @@
 -- illumination 20000, blend angle 6, horizon offset 1, its color mode and sky model the default. Three Skylights:
 -- FixtureSkyLight (sky color (200, 220, 255), multiplier 1.5, shadows on by the light's own switch, 12 rays per
 -- sample, ray bias 0.01), FixtureSkyLightEnv (use scene environment, multiplier 0.8, off) and FixtureSkyLightMap
--- (sky color map 60 percent and on, with no map: owner_slots.py had no entry for the Skylight when this was
--- authored; environment_owner's Skylight has a map). Background, ambient, tint and level at their defaults. One Editable Poly box FixtureSkyBox with a Standard material FixtureSkyMtl.
+-- (sky color map 60 percent and on, with no map: its block 0 lists an empty owner reference at slot 2;
+-- environment_owner's Skylight has a map). Background, ambient, tint and level at their defaults. One Editable
+-- Poly box FixtureSkyBox with a Standard material FixtureSkyMtl.
 -- Needs V-Ray (5.2, the one this was authored with); the scene stays on the default renderer. The unit settings
 -- found are restored afterwards.
 -- Authored for MaxDrop's tests (see CONTRIBUTING.md, "Test files"): it resets the scene, so run it in a 3ds Max

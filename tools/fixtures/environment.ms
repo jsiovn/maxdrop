@@ -8,9 +8,10 @@
 -- overrides, each on: GI environment (60, 110, 200) x 1.7 with a VRayBitmap FixtureEnvGIMap (fixture_env_gi.png,
 -- spherical) as its map, on; reflection/refraction (200, 150, 100) x 0.6; refraction (20, 200, 90) x 2.2;
 -- secondary matte (120, 40, 160) x 0.9; these three without a map. One Editable Poly box FixtureEnvBox with a
--- default VRayMtl FixtureEnvMtl. The renderer's image filter is emptied (filter_kernel undefined): owner_slots.py
--- had no entry for the V-Ray renderer when this was authored; environment_owner keeps the default filter. The
--- bitmaps name files that do not exist, by a bare file name. Needs V-Ray (5.2, the one this was authored with). The unit settings found are restored afterwards.
+-- default VRayMtl FixtureEnvMtl. The renderer's image filter is emptied (filter_kernel undefined), so its blocks 2
+-- and 3 list an empty owner reference at slot 1 (environment_owner keeps the default filter). The bitmaps name
+-- files that do not exist, by a bare file name. Needs V-Ray (5.2, the one this was authored with). The unit
+-- settings found are restored afterwards.
 -- Authored for MaxDrop's tests (see CONTRIBUTING.md, "Test files"): it resets the scene, so run it in a 3ds Max
 -- session with nothing to keep, then sanitize and check the saved file before it goes into tests/fixtures/.
 (
