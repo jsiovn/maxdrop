@@ -20,7 +20,7 @@ within its superclass). No bpy.
 from . import classids
 from .classdir import ClassId
 
-_MTL, _TEX = classids.SC_MATERIAL, classids.SC_TEXMAP
+_MTL, _TEX, _LIGHT, _RENDERER = classids.SC_MATERIAL, classids.SC_TEXMAP, classids.SC_LIGHT, classids.SC_RENDERER
 
 TABLE = {
     # from the fixtures' 0x0013
@@ -53,6 +53,10 @@ TABLE = {
     (_TEX, classids.GRADIENT): {0: {19: 0, 3: 2, 4: 3, 5: 4, 20: 5}},  # Gradient: map1-3, output (procedurals)
     # Cellular: cellMap, divMap1, divMap2, coords, output (procedurals; also corpus scene B's)
     (_TEX, classids.CELLULAR): {0: {21: 1, 22: 2, 3: 3, 4: 4, 5: 5}},
+    # Skylight: the sky color map; V-Ray 5's renderer: filter_kernel (the image filter) in blocks 2 and 3 (environment,
+    # environment_sky: listed with the reference empty, maxdrop-zuw.2)
+    (_LIGHT, classids.SKYLIGHT): {0: {2: 2}},
+    (_RENDERER, classids.VRAY_RENDERER): {2: {185: 1}, 3: {185: 1}},
     # no fixture 0x0013: measured by the M2 gate on corpus scene B's tables
     # Composite: texmap_rules' (Max 2020) keeps its maps as block references (pids 9, 10) and has no 0x0013; pids 0
     # and 2 are the older parameters scene B's 0x0013 lists, both at slot 1 there

@@ -511,8 +511,52 @@ class OwnerSlotsOnFixtures(unittest.TestCase):
                         classes.add(owner_class)
         self.assertGreater(checked, 0)
         for wanted in ((0x0C10, (0x230, 0)), (0x0C10, (0x2D0, 0)), (0x0C10, (0x6EC3730C, 0)),
-                       (0x0C10, (0x2B0, 0)), (0x0C00, (0x37BF3F2F, 0x7034695C)), (0x0C00, (0x200, 0))):
+                       (0x0C10, (0x2B0, 0)), (0x0C00, (0x37BF3F2F, 0x7034695C)), (0x0C00, (0x200, 0)),
+                       (0x0030, (0x7BF61478, 0x522E4705)), (0x0F00, (0x73BAB286, 0x77F8FD0C))):
             self.assertIn(wanted, classes)
+
+
+class OwnerSlotsOfLightAndRenderer(unittest.TestCase):
+    """The Skylight's sky color map (block 0, 2) and the V-Ray renderer's image filter (blocks 2 and 3, 185): no
+    committed fixture sets them, so each block is read with its owner given a reference at the 0x0013 slot and then
+    blanked like a format-14000 block (maxdrop-zuw.2)."""
+
+    CASES = (("environment_sky.max", (0x0030, (0x7BF61478, 0x522E4705)), {0: (2, 2)}),  # Skylight
+             ("environment.max", (0x0F00, (0x73BAB286, 0x77F8FD0C)), {2: (185, 1), 3: (185, 1)}))  # V-Ray 5
+
+    def test_blanked_blocks_take_the_class_slot(self):
+        cfb = importlib.import_module(_PKG + ".reader.cfb")
+        scene = importlib.import_module(_PKG + ".reader.scene")
+        seen = set()
+        for name, owner_key, want in self.CASES:
+            with cfb.CompoundFile(os.path.join(ROOT, "tests", "fixtures", name)) as cf:
+                sc = scene.Scene.from_file(cf)
+                for i in range(len(sc)):
+                    owner = sc.entry(i)
+                    if owner is None or (owner.superclass, tuple(owner.class_id)) != owner_key:
+                        continue
+                    owner_class = (owner.superclass, owner.class_id)
+                    for t in sc.refs(i).values():
+                        te = sc.entry(t)
+                        if te is None or te.superclass != 0x82:
+                            continue
+                        chunk = sc.chunk(t)
+                        block_id = pblock.ParamBlock2.from_chunk(chunk).block_id
+                        if block_id not in want:
+                            continue
+                        pid, slot = want[block_id]
+                        refs = dict(sc.refs(i))
+                        self.assertIsNone(refs.get(slot))  # the fixture leaves it empty
+                        refs[slot] = t  # any object: the block itself
+                        with self.subTest(fixture=name, owner=i, block=block_id):
+                            before = pblock.ParamBlock2.from_chunk(chunk, sc.refs(t), refs, len(sc), owner_class)
+                            self.assertEqual(before.get(pid), Reference(t))  # through 0x0013
+                            data = _rebuild(chunk, lambda c: _blank(c, {pid}))
+                            after = pblock.ParamBlock2.from_chunk(chunks.index(data)[0], sc.refs(t), refs, len(sc),
+                                                                  owner_class)
+                            self.assertEqual(after.get(pid), Reference(t))
+                        seen.add((name, block_id))
+        self.assertEqual(seen, {("environment_sky.max", 0), ("environment.max", 2), ("environment.max", 3)})
 
 
 COORDINATES = {(0x0C10, (0x200, 0)): 7, (0x0C10, (0x240, 0)): 14, (0x0C10, (0x270, 0)): 19,

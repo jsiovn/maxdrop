@@ -56,7 +56,7 @@ index witnesses the slot and the class has no rule or name.
   reference at the slot, blanked like format 14000, resolves to it: red without the entries)
 - Modify: `docs/FORMAT.md` (the Skylight and renderer sentences)
 
-- [ ] **Step 1:** red test, entries, green, commit with `Bead: maxdrop-zuw.2`.
+- [x] **Step 1:** red test, entries, green, commit with `Bead: maxdrop-zuw.2`.
 - [ ] **Step 2:** the fixture of the bead's scope (a Skylight with a Bitmap sky color map in spherical environment
   mapping; V-Ray current with its default image filter) needs 3ds Max: no 3ds Max runs on this machine and the
   bridge on 8765 is down; the executor may not start one. zuw.2 is blocked on that fixture alone.

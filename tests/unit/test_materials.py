@@ -325,7 +325,8 @@ class Fixtures(unittest.TestCase):
                 s = scene.Scene.from_file(cf)
                 for i in range(len(s)):
                     entry = s.entry(i)
-                    if entry is None or entry.superclass not in (classids.SC_MATERIAL, classids.SC_TEXMAP):
+                    if entry is None or (entry.superclass not in (classids.SC_MATERIAL, classids.SC_TEXMAP)
+                                         and (entry.superclass, entry.class_id) not in owner_slots.TABLE):
                         continue
                     for target in s.refs(i).values():
                         t = s.entry(target)
