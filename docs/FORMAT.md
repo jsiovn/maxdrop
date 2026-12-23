@@ -2940,6 +2940,150 @@ Overcast, 3 Hosek et al., 4 PRG Clear Sky (the default). **VRaySun**, besides th
 photometric lights](#standard-and-photometric-lights): 8 water vapour, 13 indirect horizontal illumination, 21
 ground albedo, 22 blend angle, 23 horizon offset (environment_sky's FixtureSkySun).
 
+### Environment, measured
+
+What V-Ray 5.2 does with each environment source (maxdrop-zuw.4.4; `3dsmaxbatch`; the scenes are not committed). The
+setup: millimeters, 3ds Max's gamma off unless a row says otherwise, V-Ray linear color mapping, gamma 1, clamp off, no
+default lights, image filter off, bucket sampler; GI on, brute force, no secondary engine; no light but the row's own.
+Four cameras, each a 64 x 64 float bitmap, the mean of the 8 x 8 center pixels, `getPixels ... linear:true`: the floor
+(white VRayMtl, 20 m square, from 0.9 m above), the sky straight up, the sky in a mirror (VRayMtl reflection 255, no
+Fresnel) and through a refracting patch of IOR 1. The controls, first in every session: a white dome of multiplier 1
+gives the floor 0.99977 ([VRayLight](#vraylight): 1.00018); in every session with an image file, a 128 grey 8-bit PNG
+as the environment gives 0.5020 with the gamma off and 0.2195 with it on.
+
+**Background and map.** Floor, sky, mirror and refraction are the same in every row:
+
+| Environment | Value |
+|---|---|
+| background white; (128, 128, 128); (51, 102, 153) | 1; 0.50196; 0.2, 0.4, 0.6 |
+| the last with Use Map on and an empty slot | 0.2, 0.4, 0.6 |
+| a Bitmap (51, 102, 153) over a red background, Use Map on | 0.2, 0.4, 0.6 |
+| the same, Use Map off | the background |
+| the Bitmap's output amount 0.5; 2 | 0.1, 0.2, 0.3; 0.4, 0.8, 1.2 |
+| a VRayBitmap (Auto: its sRGB curve) | 0.0331, 0.1329, 0.3185 |
+
+With GI off the floor is black and the other three stay: the environment lights through GI only.
+
+**Which way a map faces**, read from an image whose red is u and green is v (the image's bottom is v = 0), by cameras
+20 degrees above and below the horizon. φ is the direction's angle from +X toward +Y:
+
+| Map | u toward +X, +Y, -X, -Y | v at +20, -20 degrees |
+|---|---|---|
+| Bitmap, spherical | 0.751, the seam (1 = 0), 0.249, 0.500: 0.75 + φ / 2π | 0.614, 0.390 |
+| Bitmap, spherical, U offset 0.15 | 0.600, 0.851, 0.098, 0.349: the offset is subtracted | the same |
+| VRayBitmap, spherical, horizontal rotation 0; 30 | 0.5, 0.75, the seam, 0.25; 0.584, 0.835, 0.082, 0.333: 0.5 + φ / 2π + h / 360 | the same |
+| Bitmap, cylindrical | as spherical | 0.593, 0.411 |
+| Bitmap, shrink-wrap | 0.5, 0.305, 0.5, 0.695 above and 0.5, 0.193, 0.5, 0.807 below | 0.697, 0.502, 0.307, 0.502 above and 0.809, 0.502, 0.195, 0.502 below |
+| Bitmap, screen | 0.5 at the center of the frame, whatever the direction | 0.5 |
+| Bitmap, texture coordinates (not an environment) | 0.5, its center texel, in all eight directions | 0.5 |
+
+The Bitmap's directions are a dome texture's ([VRayLight](#vraylight)). fixture_dome.png at U offset 0.15 shows
+blue, white, red, green toward +X, +Y, -X, -Y above the horizon and yellow, black, cyan, magenta below. The Scanline
+Renderer draws all five the same way. A script that puts a Bitmap into the environment slot gets spherical environment
+coordinates whatever it set before; set afterwards they stay.
+
+**V-Ray's overrides**, over a red background (0.50196, 0, 0):
+
+| Overrides on | Floor | Sky | Mirror | Refraction |
+|---|---|---|---|---|
+| none | background | background | background | background |
+| GI (0, 0.4, 0); x 2 | 0, 0.4, 0; 0, 0.8, 0 | background | background | background |
+| GI x 2 or x 1 with a map (0.2, 0.4, 0.6) | 0.2, 0.4, 0.6 | background | background | background |
+| GI x 1, its map switched off | 0, 0.4, 0 | background | background | background |
+| reflection / refraction (0, 0, 0.4); x 2 | background | background | 0, 0, 0.4; 0, 0, 0.8 | as the mirror |
+| the same x 2 with a map (0.2, 0.4, 0.6) | background | background | 0.2, 0.4, 0.6 | 0.2, 0.4, 0.6 |
+| refraction alone (0.2 grey), x 2, or with a map | background | background | background | background |
+| reflection / refraction and refraction 0.2; x 2 | background | background | 0, 0, 0.4 | 0.2; 0.4 |
+| the same, refraction x 2 with a map (0.2, 0.4, 0.6) | background | background | 0, 0, 0.4 | 0.2, 0.4, 0.6 |
+| GI, reflection / refraction, refraction; with secondary matte: the same | 0, 0.4, 0 | background | 0, 0, 0.4 | 0.2 |
+
+- An override replaces the environment for its rays; nothing adds. The camera never sees one. A map takes the place of
+  the color **and** of the multiplier.
+- The refraction override works only while reflection / refraction is on.
+- The GI override lights over a black background too (floor 0, 0.4, 0; the rest black).
+- Secondary matte: no effect found. A plane with a VRayMtlWrapper (matte surface and "matte for secondary rays"), seen
+  in the mirror or through the patch, shows the background with the override on or off, a color or a map. How V-Ray uses
+  it is not known; it lights no floor.
+
+**A Skylight**, V-Ray current: nothing. A Skylight (0, 0.4, 0) lights no floor and shows nowhere, over black or red, at
+multiplier 1, 2 or 5, with "use scene environment", with a map, two of them, its shadows on, under brute force, light
+cache or irradiance map; over red the floor is the background's 0.50196. In the same scene the Scanline Renderer gives
+the floor 0, 0.4, 0. The Scanline Renderer (a white Standard floor):
+
+| Scene | Floor |
+|---|---|
+| a white background, an Omni of multiplier 0 (without any light 3ds Max's default lights give 0.866) | 0 (the camera sees 1) |
+| a white Skylight x 1; x 0.5, over red | 1; 0.5 |
+| a Skylight (0, 0.4, 0) over red | 0, 0.4, 0 |
+| the same, "use scene environment", over red; over a Bitmap (51, 102, 153) | 1, 0, 0; 0.2, 0.4, 0.6 |
+| the same, a white map at 70 % | 0.7, 0.82, 0.7: the map mixed over the color |
+
+So there a Skylight's color x multiplier is the floor's value, and the environment lights nothing by itself. (The
+Scanline Renderer clips at 1. The red of its rows is 255.)
+
+**A dome and the environment**, a dome (0, 0, 0.4) over the red background:
+
+| Dome | Floor | Sky | Mirror | Refraction |
+|---|---|---|---|---|
+| visible | 0, 0, 0.4 | dome | dome | dome |
+| invisible | 0, 0, 0.4 | background | dome | background |
+| affect diffuse off | background | dome | dome | dome |
+| affect reflections off | 0, 0, 0.4 | dome | background | dome |
+| affect specular off | 0, 0, 0.4 | dome | black | dome |
+| off | background | background | background | background |
+| visible, GI and reflection / refraction overrides 0.2 | 0, 0, 0.4 | dome | dome | dome |
+| invisible, the same overrides | 0, 0, 0.4 | background | dome | 0.2 |
+
+The environment does not add to a dome: a dome replaces it, override or not, for the rays the dome serves, and the
+rays it leaves (an invisible dome's camera and refraction rays, diffuse switched off, reflections switched off) get
+what they would without it. Over a map the same (an invisible dome: the sky and the refraction show the map). A dome
+with GI off still lights the floor (0.3997).
+
+**Ambient (51, 102, 153), tint (255, 128, 64), level 0.5**, each changed alone:
+
+| Lit by | Ambient | Tint | Level |
+|---|---|---|---|
+| V-Ray: the background, a map, the GI override, a VRayLightMtl floor | nothing | nothing | nothing |
+| V-Ray: a VRaySun | nothing | nothing | nothing |
+| V-Ray: an Omni, a dome or a sphere VRayLight in the default units | nothing | multiplies | multiplies |
+| V-Ray: a sphere VRayLight in W | nothing | its color, the mean of the three channels kept (0.36081 to 0.61751, 0.30997, 0.15498) | nothing |
+| Scanline: a Skylight | adds 0.2, 0.4, 0.6 to the floor | multiplies | multiplies |
+
+The dome's sky and mirror take the tint and the level too. V-Ray lights nothing with the ambient color alone.
+
+**Gamma.** The internal value of the environment is that of any swatch or image ([Scene gamma](#scene-gamma)), the
+same on the floor and in the sky:
+
+| Source, 128 grey | gamma off | gamma on (input 2.2) |
+|---|---|---|
+| background, GI override color | 0.50196 | 0.50196 |
+| Bitmap in the slot or in the GI override | 0.50196 | 0.21952 |
+| VRayBitmap Auto | 0.21586 | 0.21586 |
+
+**What that means for the World** (one source per kind of ray; the values are V-Ray's pixels, and a Cycles floor under a
+World of strength S is S: [VRayLight](#vraylight), derived here, not rendered):
+
+- V-Ray dome light: as today for the floor, the mirror and the camera; V-Ray does otherwise in one case, an invisible
+  dome's refraction, which shows the environment, or the refraction override. A dome of multiplier 1 in the default
+  units and a white background are the same light: the World's strength is the background's value x 1500 / (683 π) x
+  Light Strength.
+- V-Ray's overrides: GI for the diffuse rays, reflection / refraction for the glossy and the transmission rays,
+  refraction for the transmission rays when the one before is on too: color x multiplier, or the map without the
+  multiplier. The camera, and the rays whose override is off, get the environment.
+- Corona's own environment: not a V-Ray source; [Corona lights, measured](#corona-lights-measured).
+- Skylight: V-Ray does otherwise, it ignores one; with V-Ray current the environment is the World and the Skylight a
+  dropped light. Under the Scanline Renderer it is color x multiplier (its map mixed in by its amount, or the
+  environment in "use scene environment") for the diffuse rays.
+- 3ds Max's environment: the map with Use Map on, else the background, for every ray at its own value; under the
+  Scanline Renderer not for the diffuse rays. Ambient, tint and level change nothing in it.
+
+The checks: fixture_dome.png lights the floor 0.5006, 0.5000, 0.4997 with brute force, the same with V-Ray's default
+engines (brute force and light cache), 0.4965, 0.4966, 0.4980 with the irradiance map, and 0.4999, 0.5000, 0.4999 with
+four times the pixels and the subdivisions; the background (51, 102, 153) 0.2, 0.4, 0.6 each time. Not measured: the
+secondary matte override where it does something; a rough reflection; a Skylight under Corona; the environment under
+an exposure control; a map in the environment other than an image and a [VRaySky](#daylight-measured) (one in the GI
+override, x 3, lights the floor as in the slot: the multiplier is ignored there too).
+
 ### Daylight, measured
 
 V-Ray 5.2 renders of a VRaySun and a VRaySky by the sun's height (maxdrop-zuw.4.5; `3dsmaxbatch`; the scenes are not
@@ -2986,9 +3130,9 @@ channels over the zenith's, "color" the facing value over its red.
   give the same sun.
 - **For a rule:** a Blender sun shines on a surface facing it, so its strength is 1500 / 683 times the facing column,
   per channel, times the intensity multiplier: the zenith mean 150.4 W/m² (model 4) or 140.6 (models 0 to 3) times
-  "strength", with a color whose channels average 1. Linear interpolation between the rows, each row left out in turn, is off
-  by at most 0.033 of the zenith's red (at 15 degrees; the kept table has half that spacing); interpolating the
-  logarithm is worse (0.056).
+  "strength", with a color whose channels average 1. Linear interpolation between the rows, each row left out in turn,
+  is off by at most 0.033 of the zenith's red (at 15 degrees; the kept table has half that spacing); interpolating
+  the logarithm is worse (0.056).
 - **Turbidity** moves models 0 to 3 only (model 4 renders the same at 2 to 10, and with any ozone and water vapour). At
   2.5 the table; at another turbidity T each channel is multiplied by exp(-k m (T - 2.5)), k = 0.083, 0.104 and 0.137
   (red, green, blue), m the air mass 1 / (sin h + 0.50572 (h + 6.07995)^-1.6364), h in degrees: within 0.011 of the
@@ -3060,11 +3204,12 @@ sun. E is the floor's mean as horizontal irradiance in W/m² (1500 / 683 times i
 
 - The table's pixels are without the sun's disc (Invisible on where the camera looks into it: straight up at 90
   degrees, toward the sun at 5). With it they are up to 2.1 million: the sun's Invisible (9) hides the disc in the
-  map, also under a manual node; the sky's own (7) does not. The disc never lights the floor (the same with and without it), so sun and
-  sky add: at 45 degrees 61.330, 53.293, 51.748 together, 53.170, 42.765, 35.831 and 8.162, 10.530, 15.920 alone.
+  map, also under a manual node; the sky's own (7) does not. The disc never lights the floor (the same
+  with and without it), so sun and sky add: at 45 degrees 61.330, 53.293, 51.748 together, 53.170, 42.765, 35.831 and
+  8.162, 10.530, 15.920 alone.
 - **For a rule:** a Blender World whose floor is to match has the horizontal irradiance E before Light Strength 1.43
-  (its Cycles floor is then E / π, times 1.43 the pixel). E by height is the table's column; between the heights only what
-  the table shows is measured.
+  (its Cycles floor is then E / π, times 1.43 the pixel). E by height is the table's column; heights between its rows
+  are not measured.
 - Models 1 and 2 (CIE Clear and Overcast) take their horizontal illuminance from "indirect horizontal illumination":
   the floor's mean times 1500 is 25000 lx at every height, half and twice that at 12500 and 50000. Overcast looks
   the same at every height.
@@ -3082,8 +3227,8 @@ sun. E is the floor's mean as horizontal irradiance in W/m² (1500 / 683 times i
 
 - With "manual sun node" off (2 is 0), the default, the sky takes everything from the sun: its direction, sky model,
   turbidity, ground albedo, blend angle, horizon offset, indirect horizontal illumination and intensity multiplier
-  (0: a black sky, 2: twice), not its filter color; the sky's own values are ignored
-  (model 0, intensity 2 set on it: no change).
+  (0: a black sky, 2: twice), not its filter color; the sky's own values are ignored (model 0, intensity 2 set on
+  it: no change).
 - With several suns it follows the last one made that is on (10 degrees made after 45: 10; made before it: 45), also
   after a save and a reload; when all are off, the last one made. Hidden or not renderable does not matter. A single
   sun that is off is followed too.

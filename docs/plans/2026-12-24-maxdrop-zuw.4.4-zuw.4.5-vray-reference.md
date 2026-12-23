@@ -76,24 +76,24 @@ is listed as not measured.
 
 A color of its own per source, so that adding and replacing show in the channels.
 
-- [ ] **Step 1:** Control: the white dome, 1.00018 within 1 %.
-- [ ] **Step 2:** The background: white, grey, a color; Use Map off, and on over an empty slot.
-- [ ] **Step 3:** The map: a constant image; `fixture_dome.png` seen by cameras toward +X, -X, +Y, -Y at 20 degrees above
+- [x] **Step 1:** Control: the white dome, 1.00018 within 1 %.
+- [x] **Step 2:** The background: white, grey, a color; Use Map off, and on over an empty slot.
+- [x] **Step 3:** The map: a constant image; `fixture_dome.png` seen by cameras toward +X, -X, +Y, -Y at 20 degrees above
       and below the horizon, U offset 0 and 0.15; Use Map off with the map present; output amount 0.5 and 2; on a
       Bitmap and a VRayBitmap.
-- [ ] **Step 4:** V-Ray's overrides over a colored background, one at a time and all four: the GI color x multiplier, its
+- [x] **Step 4:** V-Ray's overrides over a colored background, one at a time and all four: the GI color x multiplier, its
       map, its map switched off; reflection / refraction; refraction; secondary matte (with a matte object seen in the
       mirror, or it proves nothing).
-- [ ] **Step 5:** A Skylight (its color set explicitly) over a black and a colored background; multiplier; use scene
+- [x] **Step 5:** A Skylight (its color set explicitly) over a black and a colored background; multiplier; use scene
       environment; a map at 70 %; two Skylights. The Scanline Renderer with a Standard floor: a white background alone,
       and with a Skylight.
-- [ ] **Step 6:** A visible and an invisible dome over a colored background; a dome that does not affect diffuse; the GI
+- [x] **Step 6:** A visible and an invisible dome over a colored background; a dome that does not affect diffuse; the GI
       override with a dome, with a Skylight, and a Skylight with a dome.
-- [ ] **Step 7:** Ambient, tint and level, each alone, over the environment only, an Omni and a VRayLight.
-- [ ] **Step 8:** Gamma 2.2 against off: a grey swatch, a mid-grey 8-bit PNG written by Python (loaded anew
+- [x] **Step 7:** Ambient, tint and level, each alone, over the environment only, an Omni and a VRayLight.
+- [x] **Step 8:** Gamma 2.2 against off: a grey swatch, a mid-grey 8-bit PNG written by Python (loaded anew
       after the gamma changes).
-- [ ] **Step 9:** Two rows again at another sample count and image size, and with V-Ray's default GI engines.
-- [ ] **Step 10:** `docs/FORMAT.md` "Environment, measured": setup, every table, one sentence per row of the One World
+- [x] **Step 9:** Two rows again at another sample count and image size, and with V-Ray's default GI engines.
+- [x] **Step 10:** `docs/FORMAT.md` "Environment, measured": setup, every table, one sentence per row of the One World
       table (the rule that renders the same floor in Cycles, or where V-Ray does otherwise), what was not measured.
       Commit (`Bead: maxdrop-zuw.4.4`).
 
