@@ -3103,40 +3103,42 @@ white, indirect horizontal illumination 25000.
 
 **The sun alone**, by its height in degrees: the horizontal floor, and the floor turned to face the sun (that times the
 sine of the height is the horizontal value within 0.15 % down to 1 degree). "Strength" is the mean of the three facing
-channels over the zenith's, "color" the facing value over its red.
+channels over the zenith's, "color" the facing channels over their mean.
 
 | Height | Model 4: floor | facing the sun | strength | color | Models 0 to 3: floor | facing the sun | strength | color |
 |---|---|---|---|---|---|---|---|---|
-| 90 | 80.39 66.54 58.52 | 80.39 66.54 58.52 | 1.0000 | 1 0.828 0.728 | 77.07 63.59 51.33 | 77.07 63.59 51.33 | 1.0000 | 1 0.825 0.666 |
-| 80 | 79.35 65.96 57.52 | 80.57 66.97 58.4 | 1.0025 | 1 0.831 0.725 | 75.67 62.37 50.22 | 76.84 63.33 51 | 0.9956 | 1 0.824 0.664 |
-| 70 | 74.8 61.63 53.82 | 79.6 65.58 57.27 | 0.9854 | 1 0.824 0.720 | 71.51 58.72 46.93 | 76.1 62.49 49.94 | 0.9820 | 1 0.821 0.656 |
-| 60 | 68.47 56.2 48.06 | 79.06 64.9 55.5 | 0.9709 | 1 0.821 0.702 | 64.73 52.8 41.61 | 74.75 60.97 48.04 | 0.9571 | 1 0.816 0.643 |
-| 50 | 58.29 47.8 40.57 | 76.09 62.39 52.96 | 0.9319 | 1 0.820 0.696 | 55.57 44.82 34.5 | 72.54 58.51 45.04 | 0.9171 | 1 0.807 0.621 |
-| 45 | 53.17 42.77 35.83 | 75.19 60.48 50.67 | 0.9070 | 1 0.804 0.674 | 50.19 40.16 30.39 | 70.98 56.79 42.98 | 0.8893 | 1 0.800 0.606 |
-| 40 | 47.22 37.69 31.04 | 73.46 58.64 48.29 | 0.8780 | 1 0.798 0.657 | 44.35 35.11 26 | 69 54.63 40.44 | 0.8545 | 1 0.792 0.586 |
-| 30 | 34.03 26.12 20.48 | 68.06 52.24 40.96 | 0.7849 | 1 0.768 0.602 | 31.55 24.17 16.7 | 63.09 48.33 33.4 | 0.7543 | 1 0.766 0.529 |
-| 25 | 27.18 20.49 15.28 | 64.32 48.49 36.15 | 0.7251 | 1 0.754 0.562 | 24.76 18.46 12.06 | 58.58 43.68 28.53 | 0.6812 | 1 0.746 0.487 |
-| 20 | 20.08 14.4 10.15 | 58.71 42.09 29.67 | 0.6350 | 1 0.717 0.505 | 17.88 12.8 7.671 | 52.28 37.42 22.43 | 0.5840 | 1 0.716 0.429 |
-| 15 | 13.02 8.762 5.529 | 50.31 33.85 21.36 | 0.5136 | 1 0.673 0.425 | 11.16 7.463 3.873 | 43.11 28.84 14.96 | 0.4527 | 1 0.669 0.347 |
-| 10 | 6.353 3.739 1.91 | 36.59 21.53 11 | 0.3364 | 1 0.589 0.301 | 5.081 2.979 1.158 | 29.26 17.16 6.666 | 0.2764 | 1 0.586 0.228 |
-| 7 | 2.984 1.482 0.5804 | 24.48 12.16 4.762 | 0.2015 | 1 0.497 0.195 | 2.192 1.098 0.2926 | 17.99 9.008 2.4 | 0.1531 | 1 0.501 0.133 |
-| 5 | 1.28 0.5242 0.1403 | 14.69 6.015 1.609 | 0.1086 | 1 0.410 0.110 | 0.856 0.3549 0.05524 | 9.821 4.072 0.6337 | 0.0757 | 1 0.415 0.065 |
-| 3 | 0.2609 0.07255 0.007416 | 4.985 1.386 0.1417 | 0.0317 | 1 0.278 0.028 | 0.1595 0.04629 0.0005901 | 3.048 0.8844 0.01127 | 0.0205 | 1 0.290 0.004 |
-| 2 | 0.05797 0.011 0 | 1.66 0.315 0 | 0.0096 | 1 0.190 0.000 | 0.03752 0.007854 0 | 1.074 0.2249 0 | 0.0068 | 1 0.209 0.000 |
-| 1 | 0.003393 0.000275 0 | 0.1941 0.01574 0 | 0.0010 | 1 0.081 0.000 | 0.003706 0.0004374 0 | 0.212 0.02503 0 | 0.0012 | 1 0.118 0.000 |
+| 90 | 80.39 66.54 58.52 | 80.39 66.54 58.52 | 1.0000 | 1.174 0.972 0.854 | 77.07 63.59 51.33 | 77.07 63.59 51.33 | 1.0000 | 1.204 0.994 0.802 |
+| 80 | 79.35 65.96 57.52 | 80.57 66.97 58.4 | 1.0025 | 1.174 0.976 0.851 | 75.67 62.37 50.22 | 76.84 63.33 51 | 0.9956 | 1.206 0.994 0.800 |
+| 70 | 74.8 61.63 53.82 | 79.6 65.58 57.27 | 0.9854 | 1.179 0.972 0.849 | 71.51 58.72 46.93 | 76.1 62.49 49.94 | 0.9820 | 1.211 0.994 0.795 |
+| 60 | 68.47 56.2 48.06 | 79.06 64.9 55.5 | 0.9709 | 1.189 0.976 0.835 | 64.73 52.8 41.61 | 74.75 60.97 48.04 | 0.9571 | 1.220 0.995 0.784 |
+| 50 | 58.29 47.8 40.57 | 76.09 62.39 52.96 | 0.9319 | 1.192 0.978 0.830 | 55.57 44.82 34.5 | 72.54 58.51 45.04 | 0.9171 | 1.236 0.997 0.767 |
+| 45 | 53.17 42.77 35.83 | 75.19 60.48 50.67 | 0.9070 | 1.211 0.974 0.816 | 50.19 40.16 30.39 | 70.98 56.79 42.98 | 0.8893 | 1.247 0.998 0.755 |
+| 40 | 47.22 37.69 31.04 | 73.46 58.64 48.29 | 0.8780 | 1.222 0.975 0.803 | 44.35 35.11 26 | 69 54.63 40.44 | 0.8545 | 1.262 0.999 0.740 |
+| 30 | 34.03 26.12 20.48 | 68.06 52.24 40.96 | 0.7849 | 1.266 0.972 0.762 | 31.55 24.17 16.7 | 63.09 48.33 33.4 | 0.7543 | 1.307 1.001 0.692 |
+| 25 | 27.18 20.49 15.28 | 64.32 48.49 36.15 | 0.7251 | 1.295 0.976 0.728 | 24.76 18.46 12.06 | 58.58 43.68 28.53 | 0.6812 | 1.344 1.002 0.654 |
+| 20 | 20.08 14.4 10.15 | 58.71 42.09 29.67 | 0.6350 | 1.350 0.968 0.682 | 17.88 12.8 7.671 | 52.28 37.42 22.43 | 0.5840 | 1.399 1.001 0.600 |
+| 15 | 13.02 8.762 5.529 | 50.31 33.85 21.36 | 0.5136 | 1.430 0.962 0.607 | 11.16 7.463 3.873 | 43.11 28.84 14.96 | 0.4527 | 1.488 0.995 0.517 |
+| 10 | 6.353 3.739 1.91 | 36.59 21.53 11 | 0.3364 | 1.588 0.935 0.477 | 5.081 2.979 1.158 | 29.26 17.16 6.666 | 0.2764 | 1.654 0.970 0.377 |
+| 7 | 2.984 1.482 0.5804 | 24.48 12.16 4.762 | 0.2015 | 1.774 0.881 0.345 | 2.192 1.098 0.2926 | 17.99 9.008 2.4 | 0.1531 | 1.836 0.919 0.245 |
+| 5 | 1.28 0.5242 0.1403 | 14.69 6.015 1.609 | 0.1086 | 1.975 0.809 0.216 | 0.856 0.3549 0.05524 | 9.821 4.072 0.6337 | 0.0757 | 2.028 0.841 0.131 |
+| 3 | 0.2609 0.07255 0.007416 | 4.985 1.386 0.1417 | 0.0317 | 2.296 0.638 0.065 | 0.1595 0.04629 0.0005901 | 3.048 0.8844 0.01127 | 0.0205 | 2.319 0.673 0.009 |
+| 2 | 0.05797 0.011 0 | 1.66 0.315 0 | 0.0096 | 2.521 0.479 0.000 | 0.03752 0.007854 0 | 1.074 0.2249 0 | 0.0068 | 2.481 0.519 0.000 |
+| 1 | 0.003393 0.000275 0 | 0.1941 0.01574 0 | 0.0010 | 2.775 0.225 0.000 | 0.003706 0.0004374 0 | 0.212 0.02503 0 | 0.0012 | 2.683 0.317 0.000 |
 
 - At 0 and below the horizon (-2 and -5 rendered) the floor is black and a surface facing the sun gets less than
   0.0007 (model 4) or 0.025 (the others). The columns of models 0 to 3 are model 3's; at 45 and 10 degrees all four
   give the same sun.
 - **For a rule:** a Blender sun shines on a surface facing it, so its strength is 1500 / 683 times the facing column,
   per channel, times the intensity multiplier: the zenith mean 150.4 W/m² (model 4) or 140.6 (models 0 to 3) times
-  "strength", with a color whose channels average 1. Linear interpolation between the rows, each row left out in turn,
+  "strength" times "color". Linear interpolation between the rows, each row left out in turn,
   is off by at most 0.033 of the zenith's red (at 15 degrees; the kept table has half that spacing); interpolating
-  the logarithm is worse (0.056).
+  the logarithm is worse (0.056). This replaces the 146.4 W/m² of "Power, measured" (100 klx / 683): "strength" is
+  relative to 150.4 or 140.6, not to it.
 - **Turbidity** moves models 0 to 3 only (model 4 renders the same at 2 to 10, and with any ozone and water vapour). At
   2.5 the table; at another turbidity T each channel is multiplied by exp(-k m (T - 2.5)), k = 0.083, 0.104 and 0.137
   (red, green, blue), m the air mass 1 / (sin h + 0.50572 (h + 6.07995)^-1.6364), h in degrees: within 0.011 of the
-  zenith's red for T 2 to 10 and heights 5 to 90. The floor under model 3:
+  zenith's red for T 2 to 10 and heights 5 to 90 (model 3; model 0 gives the same at 45
+  degrees for 2, 4.5 and 10). The floor under model 3:
 
 | Turbidity | 90 degrees | 45 degrees | 20 degrees | 10 degrees |
 |---|---|---|---|---|
@@ -3147,7 +3149,7 @@ channels over the zenith's, "color" the facing value over its red.
 | 10 | 42.12 29.63 18.93 | 21.14 13.54 7.327 | 2.828 1.309 0.3666 | 0.1279 0.03393 0.0005572 |
 | 20 | 18.32 10.52 4.839 | 6.366 3.088 1.019 | 0.2169 0.05901 0.002077 | 0.0008702 7.968e-05 0 |
 
-- **Ozone** (models 0 to 3), 0, 0.35, 0.7 and 1: at 45 degrees red 53.67, 50.19, 46.91 and 44.25, green 41.71, 40.16,
+- **Ozone** (model 3), 0, 0.35, 0.7 and 1: at 45 degrees red 53.67, 50.19, 46.91 and 44.25, green 41.71, 40.16,
   38.66 and 37.42, blue within 0.2 %; at 10 degrees red 6.405, 5.081, 4.011 and 3.260, blue 1.097, 1.158, 1.203 and
   1.230. Water vapour 0 or 5: under 0.05 %. The ground albedo, the blend angle, the horizon offset and
   `lighting_units` do not change the sun.
@@ -3165,8 +3167,8 @@ channels over the zenith's, "color" the facing value over its red.
 than that around the sun and at the horizon, so without an exposure the floor it lights is too dark: at 45 degrees
 6.568, 8.651, 13.474 against 8.162, 10.530, 15.920 with the limit off, at 100 or at 1000. Under a VRayPhysicalCamera
 with exposure on (ISO 100, f/8, 1/200) the limit changes nothing (0.23181 on or off, 8.167 times the pixel of a white
-background there): it acts on the exposed value. The unlimited column is what a photographed scene shows and what a
-rule should match.
+background there): it acts on the exposed value (derived from this one exposure; a much brighter one may reach it again).
+The unlimited column is what such a scene shows and what a rule should match.
 
 **The sky alone** (the environment map, Use Map on; its sun lights nothing: affect diffuse and specular off). The
 floor, then the sky straight up (0.6 degrees wide) and 5 degrees above the horizon toward, across and away from the
@@ -3221,7 +3223,7 @@ sun. E is the floor's mean as horizontal irradiance in W/m² (1500 / 683 times i
 | 3 Hosek | 13.99, 11.5, 6.981 | 14.84, 12.17, 7.267 | 15.72, 12.83, 7.523 | 21.49, 16.83, 9.039 | 52.54, 27.77, 10.56 |
 
 - At 45 degrees, model 3 and model 4: a white ground albedo gives 1.47 and 1.46 times the floor's mean, blend angle 20
-  0.96 and 0.99, horizon offset 5 0.97 and 0.98; ozone, water vapour and the size multiplier nothing.
+  0.95 and 0.99, horizon offset 5 0.97 and 0.98; ozone, water vapour and the size multiplier nothing.
 
 **Which sun a sky follows.**
 
@@ -3232,17 +3234,18 @@ sun. E is the floor's mean as horizontal irradiance in W/m² (1500 / 683 times i
 - With several suns it follows the last one made that is on (10 degrees made after 45: 10; made before it: 45), also
   after a save and a reload; when all are off, the last one made. Hidden or not renderable does not matter. A single
   sun that is off is followed too.
-- With it on and a sun node picked, the node gives the direction only (its multiplier, turbidity and switch do not
-  matter: on, off and multiplied by 0 alike) and the sky uses its own model, turbidity and intensity multiplier.
+- With it on and a sun node picked, the node gives the direction, and its Invisible hides the disc; its multiplier,
+  turbidity and switch do not matter (on, off and multiplied by 0 alike), and the sky uses its own model, turbidity and intensity multiplier.
 - Without a sun: the sky of a sun straight above and other settings (automatic: straight up 33.77, 30.80, 31.27, the
   floor 7.908, 12.354, 19.998 with the ray clamp on). Manual with no node picked: the floor of a model 4 sun at 90
   degrees, but no disc straight up (26.80, 32.44, 43.74).
 
 The checks: the sun at 45 and 5 degrees with four times the pixels and three times the subdivisions, and from another
-azimuth, within 0.06 %; the sky at 45 and 10 degrees the same way and with the light cache as secondary engine within
-0.11 %. Not measured: the sky at heights between the table's; other pairs of settings changed together than turbidity
-and height; the sky's own filter color, size multiplier, ozone and water vapour under a manual node; a sun with an
-exclude list.
+azimuth, within 0.06 %; the sky at 45 and 10 degrees with four times the pixels and the subdivisions, at 10 also from
+another azimuth and with the light cache as secondary engine, within 0.11 %. Not measured: the sky at heights between
+the table's; other pairs of settings changed together than turbidity and height; the turbidity of the CIE skies; under
+a manual node the sky's own filter color, size multiplier, ozone, water vapour, ground albedo, blend angle, horizon
+offset and indirect illumination; a sun with an exclude list.
 
 ## Corona lights
 
