@@ -217,8 +217,8 @@ def check_extruded(label, ob, node, o, meters, plan):
 # FixtureCapExtGridHole: a holed cap is one polygon around its hole to 3ds Max, its faces to Blender (named too)
 EVAL_COUNT_DIFFERS = {"FixtureOrder", "FixtureShellUnderSymNoWeld", "FixtureSmRing", "FixtureSmSymmetryCut",
                       "FixtureCapExtHole", "FixtureCapExtGridHole"}
-# of those, the ones whose shading is 3ds Max's all the same (the holed caps: the faces differ, Smooth Result does not)
-EVAL_SHADING_SAME = {"FixtureCapExtHole", "FixtureCapExtGridHole"}
+# of those, the ones whose shading is checked all the same (the holed caps: smooth all over in both, pinned below)
+EVAL_SHADING_CHECKED = {"FixtureCapExtHole", "FixtureCapExtGridHole"}
 # the ring again; FixtureSmShell: 3ds Max's Shell moves the bent quads along their triangles' normals, Blender's along
 # the joined quads' (the report names it): its sides off by at most this, in file units
 EVAL_BOX_DIFFERS = {"FixtureSmRing": 0.7, "FixtureSmShell": 0.08}
@@ -234,7 +234,10 @@ EVAL_BOX_DIFFERS = {"FixtureSmRing": 0.7, "FixtureSmShell": 0.08}
 SMOOTHING_DIFFERS = {"FixtureShellPlane": (0, 3, 8), "FixtureShellOverride": (0, 11, 24),
                      "FixtureSymmetryTurned": (0, 7, 17),
                      # auto smooth splits the rim at the grid's four corners, as FixtureShellPlane (3ds Max 6 and 28)
-                     "FixtureSmShellOnly": (0, 3, 24)}
+                     "FixtureSmShellOnly": (0, 3, 24),
+                     # smooth all over in both; 3ds Max's subdivided polygon around the hole has edges of other than
+                     # two faces, which split its regions (4 and 152), Blender's faces hang together
+                     "FixtureCapExtHole": (0, 1, 0), "FixtureCapExtGridHole": (0, 1, 0)}
 FACING_TOLERANCE = 1e-4  # the oracle's: a winding normal's z within it faces sideways
 
 
@@ -374,7 +377,7 @@ def check_converted(label, ob, node, o, meters, desc):
         check(label + ": evaluated vertex and triangle counts = 3ds Max's", counts == (o["eval_verts"],
                                                                                        o["eval_faces"]),
               "%d, %d vs %s, %s" % (counts + (o["eval_verts"], o["eval_faces"])))
-    if o["name"] not in EVAL_COUNT_DIFFERS or o["name"] in EVAL_SHADING_SAME:
+    if o["name"] not in EVAL_COUNT_DIFFERS or o["name"] in EVAL_SHADING_CHECKED:
         sm = o["eval_mesh"]["smoothing"]
         want = (sm["flat"], sm["regions"], sm["hard_edges"])
         if o["name"] in SMOOTHING_DIFFERS:
