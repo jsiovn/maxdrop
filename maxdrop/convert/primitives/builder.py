@@ -4,16 +4,19 @@
 
 """The mesh builder of a primitive and the helpers every primitive shares (stacks, corners, grids)."""
 from ...reader import geometry
+from .. import polygons
 from .specs import PrimitiveError
 
 
 class _Builder:
-    """Points, polygons and their corners' UVs, gathered as numpy blocks in the order they are made."""
+    """Points, polygons and their corners' UVs, gathered as numpy blocks in the order they are made; each polygon in
+    a region (-1: none): 3ds Max hides the edges between two faces of one region (MeshData.hidden)."""
 
     def __init__(self, numpy):
         self.np = numpy
         self.count = 0
         self.positions, self.loops, self.uvs, self.sizes, self.mats, self.groups = [], [], [], [], [], []
+        self.regions = []
         self.flip = False  # reverse every face made from now on (with its corners' UVs)
 
     def points(self, xyz):
@@ -25,21 +28,21 @@ class _Builder:
         self.count += len(self.positions[-1])
         return np.arange(first, self.count, dtype=np.int64).reshape(xyz.shape[:-1])
 
-    def faces(self, verts, mat, group, uvs):
+    def faces(self, verts, mat, group, uvs, region=-1):
         """F faces of n corners: verts (F, n) point indices, uvs (F, n, 2); mat and group one value or one per face."""
         np = self.np
         verts = np.asarray(verts)
         self.columns((verts[:, None], np.reshape(mat, (-1, 1)), np.reshape(group, (-1, 1)),
-                      np.broadcast_to(uvs, verts.shape + (2,))[:, None]))
+                      np.broadcast_to(uvs, verts.shape + (2,))[:, None], region))
 
     def columns(self, *parts):
-        """Faces in C columns, made column after column: each part (verts (C, F, n), mat, group, uvs (C, F, n, 2))
-        puts F faces of n corners in every column, after those of the parts before it; mat and group broadcast to
-        (C, F). 3ds Max's own order where one column mixes triangles and quads."""
+        """Faces in C columns, made column after column: each part (verts (C, F, n), mat, group, uvs (C, F, n, 2)
+        and, optionally, region) puts F faces of n corners in every column, after those of the parts before it; mat,
+        group and region broadcast to (C, F). 3ds Max's own order where one column mixes triangles and quads."""
         np = self.np
         c = len(parts[0][0])
-        loops, uvs, sizes, mats, groups = [], [], [], [], []
-        for verts, mat, group, uv in parts:
+        loops, uvs, sizes, mats, groups, regions = [], [], [], [], [], []
+        for verts, mat, group, uv, *region in parts:
             verts = np.asarray(verts, dtype=np.int64)
             uv = np.asarray(uv, dtype=np.float64)
             _c, f, n = verts.shape
@@ -51,8 +54,9 @@ class _Builder:
             sizes.append(np.full((c, f), n, dtype=np.int64))
             mats.append(np.broadcast_to(np.asarray(mat, dtype=np.int64), (c, f)))
             groups.append(np.broadcast_to(np.asarray(group, dtype=np.int64), (c, f)))
+            regions.append(np.broadcast_to(np.asarray(region[0] if region else -1, dtype=np.int64), (c, f)))
         for out, blocks in ((self.loops, loops), (self.uvs, uvs), (self.sizes, sizes), (self.mats, mats),
-                            (self.groups, groups)):
+                            (self.groups, groups), (self.regions, regions)):
             out.append(np.concatenate(blocks, axis=1).reshape(-1))
 
     def data(self, mapping):
@@ -71,9 +75,11 @@ class _Builder:
         maps = {}
         if mapping:
             maps[1] = geometry.MapChannel(1, uvw, np.arange(len(loops), dtype=np.int32))
-        return geometry.MeshData(positions, loops, (np.cumsum(sizes) - sizes).astype(np.int32),
+        data = geometry.MeshData(positions, loops, (np.cumsum(sizes) - sizes).astype(np.int32),
                                  np.concatenate(self.groups).astype(np.uint32),
                                  np.concatenate(self.mats).astype(np.uint16), maps)
+        data.hidden = polygons.inside(data, np.concatenate(self.regions))
+        return data
 
 
 def _stack(np, *arrays, dtype=None):

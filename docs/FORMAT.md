@@ -1483,7 +1483,8 @@ What 3ds Max 2020 makes of it (`snapshotAsMesh`, probed on scratch scenes and ch
   or a grid past a guard, a morph cap with a line in the report. Only the caps that are on get grid points. The grid
   points lie at z 0 and the levels' heights whatever the shape's z (a rectangle at z 3: its outline at 3 and 5, its
   grid at 0 and 2); their map is the cap's box mapping. Every interior edge is hidden: 3ds Max shows the cap as one
-  polygon. No local scene has grid caps (443 scenes, 95 Extrudes, the corpus included, 2026-11-21).
+  polygon, and so a smoother sees it ([On a primitive or an extrusion](#on-a-primitive-or-an-extrusion)). No local
+  scene has grid caps (443 scenes, 95 Extrudes, the corpus included, 2026-11-21).
 - **Self-crossing outlines** (maxdrop-em3.140; 3ds Max 2020 probes, `test_extrude_caps.py` CROSS_PROBES holds
   their counts): a closed spline with two edges that do not follow each other and meet (cross, touch at a knot or
   on an edge, or run over each other: a bowtie, a pentagram, a slit whose edges overlap along the top, an edge back
@@ -1766,7 +1767,8 @@ order of the steps. The grid of quads gives 49 vertices and 72 triangles after o
    hidden edges, face after face: one that no longer fits is passed over, a later and smaller one may still fit.
 
 A polygon that meets a vertex twice (FixtureSmRing, around a hole: 3ds Max 35 vertices and 44 triangles; or a closed
-surface with every edge hidden) is no face in Blender: its triangles are smoothed, a line in the report.
+surface with every edge hidden) is no face in Blender: the faces it is made of are smoothed (an Editable Mesh's
+triangles, the faces MaxDrop built of a primitive or an extrusion), a line in the report.
 
 The edge visibility comes from an Editable Mesh's triangle flags ([Geometry](#geometry)) and goes up the stack as 3ds
 Max's does: an Edit Mesh changes it by its `0x0220` records and gives its made faces their own, and the split of an
@@ -1787,9 +1789,37 @@ but for three cases, each a line in the report:
   after the Shell or Symmetry, MaxDrop leaves it together (probed: two triangles on one vertex under a Shell and a
   TurboSmooth, 55 vertices and 80 triangles in 3ds Max, as the Shell makes an edge of four faces there).
 
-Not joined: a primitive's caps and an Extrude's grid caps. 3ds Max hides the inner edges of a Cylinder's cap fan, so a
-smoother makes one polygon of it (FixtureSmCylinder, a Cylinder collapsed to an Editable Mesh, is joined so), but the
-mesh MaxDrop builds from a primitive's or an Extrude's parameters has no edge visibility: its fan stays triangles.
+#### On a primitive or an extrusion
+
+The mesh MaxDrop builds from a primitive's or an Extrude's parameters has its polygons, not 3ds Max's triangles: the
+builder says which edges between them 3ds Max hides (`MeshData.hidden`, per loop of those polygons: an edge between
+two faces of one region, `polygons.inside`), and the join above runs on it as on an Editable Mesh, a quad going in as
+its two triangles with the split hidden. Measured on the 36 primitives of `tests/fixtures/primitives.mesh.jsonl` (each
+TriMesh's edge visibility) and on stack_smoothed_caps (`tools/fixtures/stack_smoothed_caps.ms`, 38 nodes under a
+TurboSmooth of one iteration, its sidecar as stack_smoothed's):
+
+- Cylinder and Cone: the edges between the triangles of a cap's center fan are hidden at Cap Segments 1 only (also
+  under a negative height, with Real-World Map Size, a radius of 0, a Cone's tip of radius 0): each cap is one
+  polygon, its center goes (FixtureCapCylinder: 82 vertices, 160 triangles, as the collapsed FixtureSmCylinder). At 2
+  and 3 cap segments the fan is visible (FixtureCapCylinderTwo, FixtureCapCylinderThree).
+- Cylinder and Cone with Slice: every edge inside a cut plane is hidden: each plane is one polygon, its points on the
+  axis on its outline (FixtureCapCylinderSlice, FixtureCapCylinderSliceTwo, FixtureCapConeSlice, and under a
+  negative height).
+- Tube and Torus with Slice: the spokes of each end's fan are hidden: one polygon, its center goes.
+- Box, Plane, Pyramid, Sphere (Slice, hemisphere), GeoSphere (hemisphere) and a Tube or Torus without Slice: 3ds Max
+  joins nothing MaxDrop's polygons do not already hold (`hidden` None: the mesh and its key stay as without a
+  smoother).
+- Extrude: every edge between two faces of one cap is hidden, morph or grid. A cap without a hole is one polygon:
+  a grid cap's points inside it go, so it is the morph cap (FixtureCapExtGrid: 38 vertices and 72 triangles as
+  FixtureCapExtMorph; also downwards, in several segments, two solids, Cap End off). A holed cap becomes a polygon
+  that visits the bridge to its hole twice (FixtureCapExtHole: 14 corners on 12 vertices; FixtureCapExtGridHole: 72
+  on 41), which Blender cannot hold: its faces stay as MaxDrop builds them (the morph cap's triangles, the grid cap's
+  cells and band), a line in the report.
+
+Maps: a joined fan's map seam (the cap's U from the side, a cut end's planar map) is carried over its triangles only
+in most corners (the rule's point 5): on two polygons of FixtureCapCylinder, FixtureCapCylinderDown, FixtureCapCone,
+FixtureCapConeTip, the sliced Tubes and FixtureCapTorusSlice one corner's coordinates are not 3ds Max's. The other
+nodes' corners are 3ds Max's (`tests/unit/test_polygons_caps.py`).
 
 The evaluated meshes of Blender 4.2, 4.5 and 5.2 have 3ds Max's counts, boxes and shading on the other nodes of the
 fixture (`tests/blender/run.py`; but for FixtureSmShellOnly's rim, as [a Shell's on a
@@ -1821,7 +1851,9 @@ superclass, 4), 0x0130 u32 flag}}` in the object's chunk; there is no `0x2150` w
 
 What 3ds Max builds (the TriMesh; MaxDrop merges two triangles that share an edge hidden in both, each with only that
 edge hidden, into the quad 3ds Max shows, and keeps every other triangle, so a cap's fan stays triangles around its
-center vertex and the vertex and triangle counts are 3ds Max's, which the oracle's `eval_verts` / `eval_faces` are):
+center vertex and the vertex and triangle counts are 3ds Max's, which the oracle's `eval_verts` / `eval_faces` are;
+the other edges 3ds Max hides, a fan's, a cut plane's, go with the mesh for a smoother above: [On a primitive or an
+extrusion](#on-a-primitive-or-an-extrusion)):
 
 - **Box**: a lattice of segments, each side a grid. IDs (one-based) bottom 2, top 1, front (-Y) 5, right (+X) 4,
   back 6, left 3; smoothing groups 2, 4, 8, 16, 32, 64 in that order; each side's UV 0..1 (U along +X on top and
@@ -2201,6 +2233,14 @@ ellipse H W; 16 cuboid H W L. MaxDrop gives the spot the radius of half the larg
 used and overridden (a sphere's exactly, another shape a line in the report). A VRayIES's reference 1 is a Target Light
 object of its own (no node). **Skylight** `(0x7BF61478, 0x522E4705)`: not built. **VRaySky** `(0x48480B4E, 0x62FF5A90)`
 (superclass Texmap): the environment map is RenderEnvironment's reference 5 (the lights_standard fixture).
+
+**Skylight**, block 0 (environment_sky, three Skylights; its reference 0 the block, 2 the sky color map, 1 empty): 0
+color, 1 sky color map amount (percent), 2 sky color map (a map the Skylight holds itself: `0x0013` lists it at owner
+slot 2 in every Skylight, also without a map), 3 sky color map on, 4 rays per sample, 7 sky mode (1 sky color, the
+default; 0 use scene environment), 10 multiplier, 11 ray bias, 12 cast shadows (the light's own switch,
+`baseObject.castShadows`), 13 on. `owner_slots.py` keeps the map at owner slot 2 for a file without `0x0013`
+(maxdrop-zuw.2); environment_owner's Skylight holds a Bitmap there (fixture_sky.png, spherical environment
+mapping).
 
 **Power, measured.** The calibration scene of [VRayLight](#vraylight) (a white VRayMtl floor, one light 1 m above it
 pointing down, V-Ray linear, gamma off, no GI, the mean of the 8 × 8 center pixels): V-Ray's pixel is the floor's
@@ -2828,6 +2868,150 @@ A view through no camera (a Perspective viewport active, the render view unlocke
 first camera the scene camera, a note of the report's render line; no Config stream or layout, a damaged one,
 no view index in range, an unreadable viewport record or a view through a camera not built is an issue.
 
+## Environment
+
+What a file holds as its environment, read back through `maxdrop/reader` and compared with what 3ds Max 2020 reports
+for the loaded file (the fixtures environment and environment_owner, V-Ray 5.2 the current renderer, and
+environment_sky, the default renderer; lights_standard and vray_dome too). The values the scripts set read back equal.
+
+**RenderEnvironment** `(0xEE448B23, 0)` (superclass `0x1010`), its references:
+
+| Reference | Holds |
+|---|---|
+| 0 | the current renderer (1, 2 and 12 renderers too: the Scanline Renderer in a new scene) |
+| 3, 4 | RenderElementMgr |
+| 5 | the environment map; empty when there is none |
+| 6 | ambient color, a Bezier Color `(0x2011, 0)` |
+| 7 | background color, a Bezier Color |
+| 8 | light tint, a Bezier Color |
+| 9 | light level, a Bezier Float `(0x2007, 0)` |
+
+The colors are 0 to 1 (3ds Max's 0 to 255 divided by 255), each told apart by a save that changes it alone
+(background (40, 80, 120), ambient (10, 20, 30), tint (250, 240, 200), level 1.3); a new scene's are black, black,
+white and 1.0. Chunk `0x0120` of the RenderEnvironment object, a `u32`, is Use Map: 1 on. It does not follow
+reference 5: environment_sky saves 0 with a VRaySky at reference 5. Seen in scratch saves, not in a committed
+fixture: Use Map on with no map saves 1, a new scene 0.
+
+**An environment Bitmap** (environment): a Bitmap whose coordinates are of the environment kind (MAXScript's
+`coords.mappingType` 1) in spherical mapping (`coords.mapping` 0). Where the coordinates object stores that kind and
+mapping is not decoded: see [Open](#open).
+
+**The V-Ray renderer** `(0x73BAB286, 0x77F8FD0C)` (superclass `0xF00`): 30 references, 1 its image filter, 3 to 23 and
+26 to 29 its blocks 1 to 25. Its environment overrides are in block 7 (reference 9), four of the same layout
+(environment, all on with colors and multipliers of their own; the GI map a VRayBitmap in spherical mapping, as a block
+reference the reader resolves):
+
+| Override | on | color | multiplier | map | map on |
+|---|---|---|---|---|---|
+| GI (skylight) | 60 | 61 | 62 | 63 | 64 |
+| reflection / refraction | 143 | 144 | 145 | 146 | 147 |
+| refraction | 249 | 250 | 251 | 252 | 253 |
+| secondary matte | 340 | 341 | 342 | 343 | 344 |
+
+In a scratch save, not a committed fixture, a new renderer's: all four off, GI color (0.8, 0.9, 1), the others black,
+multipliers 1, maps none and on. The environment fixture empties the image filter (`filter_kernel` undefined): blocks 2
+and 3 list it at owner slot 1 in their `0x0013` (parameter 185), which `owner_slots.py` keeps for a file without
+`0x0013` (maxdrop-zuw.2). Loading the file, 3ds Max shows a Lanczos filter again (V-Ray's doing, not the file's).
+environment_owner keeps the default filter: a VRayLanczosFilter `(0x71605479, 0x6ADF0691)` (superclass `0x10A0`) at
+the renderer's slot 1. `metadata.read` names the renderer "V-Ray 5, update 2.1".
+
+**VRaySky** `(0x48480B4E, 0x62FF5A90)` (superclass Texmap), block 0 at reference 0 (environment_sky: values of its
+own and a sun node): 0 sun node (a node reference), 1 sun turbidity, 2 manual sun node, 3 sun intensity multiplier,
+4 sun size multiplier, 5 sun ozone, 6 sun water, 7 sun invisible, 10 sky model, 11 indirect horizontal illumination,
+12 sun filter color, 13 ground albedo, 14 blend angle, 15 horizon offset; 8 and 9 are booleans MAXScript does not
+name. The sky models, in the order of the map's list (the stored value): 0 Preetham et al., 1 CIE Clear, 2 CIE
+Overcast, 3 Hosek et al., 4 PRG Clear Sky (the default). **VRaySun**, besides the parameters of [Standard and
+photometric lights](#standard-and-photometric-lights): 8 water vapour, 13 indirect horizontal illumination, 21
+ground albedo, 22 blend angle, 23 horizon offset (environment_sky's FixtureSkySun).
+
+## Corona lights
+
+The corona_lights fixture (Corona 12 the current renderer): every value its script sets reads back through
+`maxdrop/reader` equal to what 3ds Max reports for the loaded file. The lists below are the panels' own (read from
+the light's and the map's rollouts); the units are Corona's documentation's, not measured: no Corona render runs
+here.
+
+**CoronaLight** `(0x423045E5, 0x294C5879)` (superclass `0x30`), one reference, block 0:
+
+| Id | Parameter |
+|---|---|
+| 119 | visible in refractions |
+| 120 | on |
+| 121 | shape: 0 sphere, 1 rectangle, 2 disk, 3 cylinder |
+| 122 | visible directly |
+| 124 / 125 | IES on / IES file (a file name: an asset of type `Photometric`) |
+| 127 | IES keep sharp pattern |
+| 128 | visible in reflections |
+| 129 | occlude other lights |
+| 130 | color |
+| 131 | intensity |
+| 132 | color mode: 0 direct input, 1 Kelvin temperature, 2 texmap |
+| 133 | Kelvin temperature |
+| 134 / 135 | exclude list (nodes) / include mode |
+| 136 | intensity units: 0 default (W/(sr·m²), Corona's "image" units), 1 lumen, 2 candela, 3 lux |
+| 137 / 138 | targeted / target distance |
+| 139 | texmap (a map the block references itself) |
+| 141 | emit on both sides |
+| 143 | visible in caustics |
+| 160 / 161 | width / height (height for the rectangle and the cylinder) |
+| 162 | directionality (0: uniform) |
+| 163 | segments |
+
+A targeted CoronaLight is a Look At node whose target is named `<name>.Target`. **CoronaSun** `(0x7C3A3C80,
+0x09CF576F)`, block 0: 100 on, 101 intensity, 104 size multiplier, 105 visible directly, 107 color mode (0 direct
+input, 1 Kelvin temperature, 2 realistic, the default), 108 color (direct input), 109 Kelvin temperature, 114
+textured, 115 / 116 visible in reflections / refractions, 117 exclude list, 119 / 120 targeted / target distance,
+123 visible in caustics; 102, 103, 106, 112 and 113 are removed parameters 3ds Max still lists and the file does not
+hold. A targeted CoronaSun is a Look At node too.
+
+**CoronaSky** `(0x59577962, 0x4CAB7AC1)` (superclass Texmap), block 0: 101 turbidity, 102 intensity multiplier, 103
+ground color, 104 horizon blur, 107 sky model (0 Preetham et al., 1 Rawa-fake, 2 Hosek & Wilkie, 3 PRG Clear Sky,
+the default), 108 affect ground, 109 selected sun (a node), 110 sun selection (0 automatic, 1 manual), 111 the name
+of the sun it selected (a string: a node name), 112 altitude, 113 / 114 volume effect / its scale; 301 to 304 the
+Rawa-fake colors and amounts, 308 to 328 the clouds.
+
+**The Corona renderer** `(0x62A85DCC, 0x523C3604)` (superclass `0xF00`): one reference, block 0 of 406 parameters
+(their internal names hold dots: `bg.color`; MAXScript's have underscores), 163 of them removed ones the file does
+not hold. `metadata.read` names it "Corona 12". Its environment and exposure:
+
+| Id | Parameter |
+|---|---|
+| 1057 | `bg.source`, the scene environment's source (0 in a new scene; the fixture saves 1) |
+| 192 | `bg.color` |
+| 1001 / 1013 | `bg.texmap` / its use switch |
+| 151, 190, 1002, 1014 | direct visibility override: on, color, map, map switch |
+| 153, 191, 1003, 1015 | reflections override: on, color, map, map switch |
+| 172, 189, 1012, 1016 | refractions override: on, color, map, map switch |
+| 1111 / 1112 / 1113 | `bg.mapCount`, `bg.texmapList`, `bg.colorList` (the multiple maps of LightMix) |
+| 331 | `colorMap.enabled` |
+| 341 / 342 / 343 | `colorMap.iso`, `colorMap.fStop`, `colorMap.shutterSpeed` |
+| 390 | `colorMap.pipeline`: the last tone-mapping operator (a reference target) |
+| 1970 | `colorSpace` |
+
+**Tone mapping** is a chain of operator objects (superclass `0x200`), each one reference, a block of an id of its
+class. Every operator has 10001 `colorMappingOperator.nextOperator`, the operator before it (Corona's MAXScript
+page: "each operator holds the next operator (in the UI it's the one above)"; none for the first), 10002 an id
+(an integer) and 20001 enabled; Corona's documentation processes the list top to bottom. A new scene's chain, from
+the renderer's reference: ACES OT, Saturation, Contrast, Green-Magenta Tint, White Balance, Simple Exposure, so
+Simple Exposure is applied first and ACES OT last.
+
+| Operator | ClassID | Block | Its own parameter |
+|---|---|---|---|
+| SimpleExposureOperatorPlugin | `(0xD074A0D6, 0x21915CE9)` | 1002 | 340 simple exposure |
+| WhiteBalanceOperatorPlugin | `(0x1443746E, 0xE4B5F51B)` | 1010 | 333 color temperature (K) |
+| GreenMagentaTintOperatorPlugin | `(0x7376C7BD, 0x51683164)` | 1004 | 891 green-magenta tint |
+| ContrastOperatorPlugin | `(0x04007749, 0x6FEBC975)` | 1000 | 339 contrast |
+| SaturationOperatorPlugin | `(0x55331E8E, 0x277EB5F9)` | 1007 | 348 saturation |
+| AcesOtOperatorPlugin | `(0x2E5F31EB, 0x403B3C5F)` | 1019 | 20002 opacity |
+
+From Corona's documentation ("Corona Light", "Corona Sun", "Corona Sky Map", "Tone Mapping Operators", "Corona
+Camera", "MAXScript"), not measured: the default intensity unit equals Corona's image units; the sky's intensity
+multiplier 1.0 "produces physically accurate result"; the sun's size 1 is its default (not stated to be the real
+sun's size) and its intensity a multiplier; simple exposure ranges from −20 to 20 (its unit is not stated); white
+balance is in Kelvin (2000 to 99999); contrast 1 and saturation and tint 0 change nothing; Photographic Exposure
+takes the camera's ISO, f-stop and shutter speed, and the documentation gives no formula linking it to simple
+exposure.
+
 ## System unit
 
 `maxdrop/reader/units.py` reads it; `tests/unit/test_units.py` checks every fixture against the oracle's
@@ -3186,7 +3370,12 @@ Reference parameters, checked against the oracle's targets on every fixture:
   `texmap_reflection` (101) at 8, `texmap_bump` (103) at 10, `texmap_reflectionGlossiness` (104) at 11,
   `texmap_opacity` (112) at 19; Multi/Sub-Object `materialList` (0) at 1, element k at 1 + k; VRay2SidedMtl
   `frontMtl` / `backMtl` at 1 / 2; Shell `originalMaterial` / `bakedMaterial` at 1 / 2; Bitmap `output` (15) at 2.
-  A parameter missing from `0x0013` uses its stored index (Bitmap `coords`, 14: the Placement object).
+  The `coords` of Bitmap (14), Checker (7) and Gradient (19) (the Placement, UVGen `(0x100, 0)`) and of Noise (12, its
+  XYZGen) are missing from every `0x0013` (Cellular's, 21, is listed at slot 1), and the stored index is -1 in most maps
+  of the fixtures (Checkers 82 of 85, Bitmaps 42 of 53, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the
+  others, the object 3ds Max reports (maxdrop-zuw.3, corona_lights' two Checkers): `owner_slots.py` keeps slot 0 for it,
+  and a parameter a valid `0x0013` does not list takes that slot under the rule below. Dent's `coords` (9, procedurals)
+  has the same layout and is left out: no stored index there names its slot.
   A file saved in the 3ds Max 2012 format (format 14000, corpus scene A) has no `0x0013` in any block, and some
   stored indices are -1 although 3ds Max reports the map set (Color Correction `map`, Mix `map1` / `map2` /
   `mask`, Falloff `map1` / `map2`, VRayMtl `texmap_diffuse` ...). The slot is the parameter definition's reference
@@ -3195,15 +3384,18 @@ Reference parameters, checked against the oracle's targets on every fixture:
   `opacity_texmap`, `displacement_texmap` at 1, 2, 3, as corpus scene B has them; VRayMtlWrapper, Double Sided and
   Shellac at 1, 2; layered's Blend `map1`, `map2`, `mask` (5, 6, 7) at 1, 2, 3) and, for Composite and class
   `0xC90017A5` (Cellular; procedurals' `0x0013` has since given the same table; texmap_rules' Composite
-  keeps its maps as block references), from corpus scene B's (format 20000); every object of scene A agrees.
+  keeps its maps as block references), from corpus scene B's (format 20000); every object of scene A agrees. The
+  Skylight's sky color map (block 0, 2, at slot 2) and the V-Ray 5 renderer's `filter_kernel` (blocks 2 and 3, 185, at
+  slot 1) come from environment_owner's `0x0013` (environment and environment_sky list the same slots with the
+  reference empty; maxdrop-zuw.2).
   Output `map1` (0) at slot 0 comes from scene A alone (maxdrop-6n0.6.3): its 8 Output maps hold the map at owner
   slot 0 (1 the TexOutput, 2 the block), the map 3ds Max reports, and 2 of them store -1; the fixtures (3ds Max
   2020) store that index directly and list only `output` (2) at 1 in `0x0013`.
-  `test_materials.py` checks each entry against the fixtures' tables. Only a block without
-  `0x0013` uses it: for a stored -1, and for a stored index that is none of the owner's references when the owner
-  holds one at that slot (scene A stores 3704 such indices: 3702 equal the slot's, 2 are stale, a Normal Bump's
-  `normal_map` naming another Normal Bump's Bitmap and a Falloff's `map1` naming a controller, where 3ds Max
-  reports the slot's map; this rests on scene A alone, the only format-14000 scene measured);
+  `test_materials.py` checks each entry against the fixtures' tables. A block without `0x0013`, or a parameter a valid
+  one does not list, uses it (a damaged `0x0013` turns it off): for a stored -1, and for a stored index that is none of
+  the owner's references when the owner holds one at that slot (scene A stores 3704 such indices: 3702 equal the slot's,
+  2 are stale, a Normal Bump's `normal_map` naming another Normal Bump's Bitmap and a Falloff's `map1` naming a
+  controller, where 3ds Max reports the slot's map; this rests on scene A alone, the only format-14000 scene measured);
   a slot past the owner's references is an empty reference.
   `tests/unit/test_pblock.py` drops the table and the indices of every fixture block that has one and gets the
   same references.
@@ -4429,3 +4621,11 @@ Not shown by any fixture yet, so not stated above:
   Falloffs) read with the same layout, every curve; scene A saved again by 3ds Max 2020 gives the same points.
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
+- Of the environment ([Environment](#environment)): where a Bitmap's coordinates store the environment kind and its
+  spherical mapping; the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
+  while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
+  string), none read where 3ds Max shows an empty string.
+- Of Corona ([Corona lights](#corona-lights)): what each value of the renderer's `bg.source` stands for (0 in a new
+  scene, 1 in corona_lights; the panel's three choices are 3ds Max's environment, a single map and LightMix's
+  multiple maps); the Photographic Exposure, Reinhard and Filmic operators and a chain changed by script (no fixture
+  holds them).

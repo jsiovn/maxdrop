@@ -423,11 +423,16 @@ class OwnerSlotsWithoutTable(unittest.TestCase):
                    owner_class=output)
         self.assertEqual(pb.get(0), Reference(302))
 
-    def test_a_0x0013_table_always_wins(self):
+    def test_a_0x0013_table_wins_for_what_it_lists(self):
+        # 6 listed at 3: the table's slot, not the class's 1; 7 not listed: the class's slot, as a Checker's coords (7),
+        # which a file saved by 3ds Max 2020 stores as -1 and leaves out of its 0x0013 (maxdrop-zuw.3)
         pb = parse(block(scalar(6, TEXMAP, OWNERS, 0x40, i32(-1)), scalar(7, TEXMAP, OWNERS, 0x40, i32(-1)),
                          block_id=0, extra=[owner_table((6, 3, 0))]),
                    owner_refs={1: 301, 2: 302, 3: 303}, owner_class=MIX_OWNER)
-        self.assertEqual((pb.get(6), pb.get(7)), (Reference(303), Reference(None)))
+        self.assertEqual((pb.get(6), pb.get(7)), (Reference(303), Reference(302)))
+        pb = parse(block(scalar(7, TEXMAP, OWNERS, 0x40, i32(302)), block_id=0, extra=[owner_table((6, 3, 0))]),
+                   owner_refs={2: 302}, owner_class=None)
+        self.assertEqual(pb.get(7), Reference(302))  # no class: the stored index
 
     def test_a_damaged_0x0013_is_not_replaced(self):
         pb = parse(block(scalar(6, TEXMAP, OWNERS, 0x40, i32(-1)), block_id=0,
@@ -447,7 +452,8 @@ def _rebuild(chunk, blank):
 
 def _blank(chunk, listed):
     """False drops 0x0013; an owner-held reference entry listed in it gets -1 in every stored index (one it does not
-    list, Bitmap coords 14, keeps its stored index, as in a file saved by 3ds Max 2020); None keeps the chunk."""
+    list, Bitmap coords 14, keeps its stored index, -1 or the owner's slot 0 as 3ds Max 2020 saved it); None keeps the
+    chunk."""
     if chunk.id == 0x0013:
         return False
     if chunk.id not in (0x100E, 0x000E) or chunk.container:
@@ -473,7 +479,9 @@ def _blank(chunk, listed):
 
 
 class OwnerSlotsOnFixtures(unittest.TestCase):
-    """Every fixture block with a 0x0013 table, blanked like a format-14000 block, gives the same references."""
+    """Every fixture block with a 0x0013 table, blanked like a format-14000 block, gives the same references. A
+    parameter the table does not list goes through owner_slots.py in both reads, so it is not checked here: the coords
+    are (CoordinatesOnFixtures), Output's map1 against the oracle (test_materials.py)."""
 
     def test_blanked_blocks_resolve_the_same(self):
         cfb = importlib.import_module(_PKG + ".reader.cfb")
@@ -505,8 +513,111 @@ class OwnerSlotsOnFixtures(unittest.TestCase):
                         classes.add(owner_class)
         self.assertGreater(checked, 0)
         for wanted in ((0x0C10, (0x230, 0)), (0x0C10, (0x2D0, 0)), (0x0C10, (0x6EC3730C, 0)),
-                       (0x0C10, (0x2B0, 0)), (0x0C00, (0x37BF3F2F, 0x7034695C)), (0x0C00, (0x200, 0))):
+                       (0x0C10, (0x2B0, 0)), (0x0C00, (0x37BF3F2F, 0x7034695C)), (0x0C00, (0x200, 0)),
+                       (0x0030, (0x7BF61478, 0x522E4705)), (0x0F00, (0x73BAB286, 0x77F8FD0C))):
             self.assertIn(wanted, classes)
+
+
+class OwnerSlotsOfLightAndRenderer(unittest.TestCase):
+    """environment_owner's Skylight sky color map (block 0, 2: the light's slot 2, a Bitmap) and V-Ray's image filter
+    (blocks 2 and 3, 185: the renderer's slot 1, a VRayLanczosFilter), read through 0x0013 and again blanked like a
+    format-14000 block, where only owner_slots.py names the slot (maxdrop-zuw.2)."""
+
+    # owner -> {block id: (parameter id, owner slot, the target's (superclass, class id))}
+    CASES = {(0x0030, (0x7BF61478, 0x522E4705)): {0: (2, 2, (0x0C10, (0x240, 0)))},  # Skylight: a Bitmap
+             (0x0F00, (0x73BAB286, 0x77F8FD0C)): {2: (185, 1, (0x10A0, (0x71605479, 0x6ADF0691))),
+                                                  3: (185, 1, (0x10A0, (0x71605479, 0x6ADF0691)))}}  # V-Ray 5
+
+    def test_blanked_blocks_take_the_class_slot(self):
+        cfb = importlib.import_module(_PKG + ".reader.cfb")
+        scene = importlib.import_module(_PKG + ".reader.scene")
+        seen = set()
+        with cfb.CompoundFile(os.path.join(ROOT, "tests", "fixtures", "environment_owner.max")) as cf:
+            sc = scene.Scene.from_file(cf)
+            for i in range(len(sc)):
+                owner = sc.entry(i)
+                if owner is None or (owner.superclass, tuple(owner.class_id)) not in self.CASES:
+                    continue
+                owner_class = (owner.superclass, owner.class_id)
+                want = self.CASES[(owner.superclass, tuple(owner.class_id))]
+                refs = sc.refs(i)
+                for t in refs.values():
+                    te = sc.entry(t)
+                    if te is None or te.superclass != 0x82:
+                        continue
+                    chunk = sc.chunk(t)
+                    block_id = pblock.ParamBlock2.from_chunk(chunk).block_id
+                    if block_id not in want:
+                        continue
+                    pid, slot, target_class = want[block_id]
+                    target = refs.get(slot)
+                    with self.subTest(owner=i, block=block_id):
+                        self.assertIsNotNone(target)
+                        self.assertEqual((sc.entry(target).superclass, tuple(sc.entry(target).class_id)), target_class)
+                        before = pblock.ParamBlock2.from_chunk(chunk, sc.refs(t), refs, len(sc), owner_class)
+                        self.assertEqual(before.get(pid), Reference(target))  # through 0x0013
+                        data = _rebuild(chunk, lambda c: _blank(c, {pid}))
+                        after = pblock.ParamBlock2.from_chunk(chunks.index(data)[0], sc.refs(t), refs, len(sc),
+                                                              owner_class)
+                        self.assertEqual(after.get(pid), Reference(target))
+                    seen.add((owner.superclass, block_id))
+        self.assertEqual(seen, {(0x0030, 0), (0x0F00, 2), (0x0F00, 3)})
+
+
+COORDINATES = {(0x0C10, (0x200, 0)): 7, (0x0C10, (0x240, 0)): 14, (0x0C10, (0x270, 0)): 19,
+               (0x0C10, (0x234, 0)): 12}  # Checker, Bitmap, Gradient, Noise: block 0's coords parameter
+SC_UVGEN, SC_XYZGEN = 0x0C20, 0x0C30
+
+
+class CoordinatesOnFixtures(unittest.TestCase):
+    """A map's coords parameter (block 0) is an owner reference its 0x0013 does not list, mostly stored as -1: it is
+    the owner's slot 0, the UVGen (Noise: the XYZGen) 3ds Max reports (maxdrop-zuw.3)."""
+
+    def _blocks(self, path):
+        """(owner index, owner class, its block 0 as ParamBlock2, the owner's references) of every coords owner."""
+        cfb = importlib.import_module(_PKG + ".reader.cfb")
+        scene = importlib.import_module(_PKG + ".reader.scene")
+        with cfb.CompoundFile(path) as cf:
+            sc = scene.Scene.from_file(cf)
+            for i in range(len(sc)):
+                owner = sc.entry(i)
+                if owner is None or (owner.superclass, tuple(owner.class_id)) not in COORDINATES:
+                    continue
+                refs, owner_class = sc.refs(i), (owner.superclass, owner.class_id)
+                for t in refs.values():
+                    te = sc.entry(t)
+                    if te is None or te.superclass != 0x82:
+                        continue
+                    pb = pblock.ParamBlock2.from_chunk(sc.chunk(t), sc.refs(t), refs, len(sc), owner_class)
+                    if pb.block_id == 0:
+                        yield i, owner_class, pb, refs, sc
+
+    def test_corona_lights_checkers(self):
+        found = []
+        for i, owner_class, pb, refs, sc in self._blocks(os.path.join(ROOT, "tests", "fixtures", "corona_lights.max")):
+            if tuple(owner_class[1]) != (0x200, 0):
+                continue
+            coords = pb.get(7)
+            self.assertIsNotNone(coords.index, i)
+            entry = sc.entry(coords.index)
+            self.assertEqual((entry.superclass, tuple(entry.class_id)), (SC_UVGEN, (0x100, 0)))  # Placement
+            self.assertEqual(coords.index, refs[0])
+            found.append(i)
+        self.assertEqual(len(found), 2)
+
+    def test_every_fixture_map_names_its_coordinates(self):
+        counts = dict.fromkeys(COORDINATES, 0)
+        for path in sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max"))):
+            for i, owner_class, pb, refs, sc in self._blocks(path):
+                key = (owner_class[0], tuple(owner_class[1]))
+                with self.subTest(fixture=os.path.basename(path), owner=i):
+                    self.assertIsNotNone(refs.get(0))
+                    coords = pb.get(COORDINATES[key])
+                    self.assertEqual(coords, Reference(refs.get(0)))
+                    self.assertEqual(sc.entry(coords.index).superclass,
+                                     SC_XYZGEN if key[1] == (0x234, 0) else SC_UVGEN)
+                counts[key] += 1
+        self.assertTrue(all(counts.values()), counts)
 
 
 class HeaderOnFixtures(unittest.TestCase):

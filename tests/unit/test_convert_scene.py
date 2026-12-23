@@ -123,8 +123,13 @@ UV_LAYERS = {
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises are applied (approximated), FixtureNoiseUVW's UVW Map above too
     "stack_smoothed": ["UVMap"],  # grids, a box and a cylinder below TurboSmooths and MeshSmooths, their polygons joined
+    "stack_smoothed_caps": ["UVMap"],  # primitives and extrusions below TurboSmooths, their caps joined
     "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
+    "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
+    "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
+    "environment_owner": ["UVMap"],  # a box; V-Ray current with its image filter, a Skylight with a map
+    "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -165,7 +170,11 @@ SHARP_EDGES_EXTRUDE = {"FixtureExtRect": 4 * 2 + 8, "FixtureExtL": 6 + 12, "Fixt
                        # given an ID
                        "FixtureBaseEMeshExtrudeVerts": 4 + 8,
                        "FixtureBaseEMeshExtrudeDelete": 3 + 7,
-                       "FixtureBaseEMeshExtrudeMatID": 4 + 8}
+                       "FixtureBaseEMeshExtrudeMatID": 4 + 8,
+                       # stack_smoothed_caps: below a TurboSmooth (Smooth Result): none
+                       "FixtureCapExtMorph": 0, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 0,
+                       "FixtureCapExtGridHole": 0, "FixtureCapExtCircle": 0, "FixtureCapExtDown": 0,
+                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0}
 # uvwmap: boxes of 3 x 2 x 2 segments, a group per side: 28 edges; the cylinder's two rims; the sphere is smooth
 SHARP_EDGES_UVWMAP = {"FixtureUVWCyl": 32, "FixtureUVWSphere": 0, "FixtureUVWSharedB": SHARP_EDGES_POLY_BOX,
                       # uvwmap_oblique: smooth spheres, the rims of a 10-sided cylinder
@@ -208,7 +217,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 # placeholders the fixtures hold: lookat's Point helper
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
-                "stack_rest_b": {"Bone": 5}}  # stack_rest_b: the bones of its Skins
+                "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
+                "corona_lights": {"CoronaLight": 17, "CoronaSun": 1}}  # corona_lights: Corona's lights
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -325,7 +335,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # rim, a Shell on bent quads below a smoother
           "stack_smoothed": [
               "modifiers: 1 polygons below a smoother meet a vertex twice (around a hole, or with hidden edges all "
-              "around): Blender holds no such face, their triangles are smoothed instead",
+              "around): Blender holds no such face, the faces they are made of are smoothed instead",
               "modifiers: Shell below a smoother on faces bent along 8 hidden edges: 3ds Max moves it along the "
               "triangles' normals, MaxDrop along the joined faces'",
               "modifiers: Shell: auto smooth: 4 corners of the rim sharper than 45 degrees shade smooth (3ds Max "
@@ -335,6 +345,12 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_basic: the shared Noise's context per node is moved, not the identity (not measured)
           "stack_basic": ["modifiers: Noise not applied: its modifier context is not the identity (not measured)"]
           * 2,
+          # stack_smoothed_caps: the two holed caps of each holed extrusion (morph and grid) join around the hole
+          "stack_smoothed_caps": [
+              "modifiers: 2 polygons below a smoother meet a vertex twice (around a hole, or with hidden edges all "
+              "around): Blender holds no such face, the faces they are made of are smoothed instead",
+              "modifiers: 2 polygons below a smoother meet a vertex twice (around a hole, or with hidden edges all "
+              "around): Blender holds no such face, the faces they are made of are smoothed instead"],
           # stack_rest_b: its Skins and Morphers passed, not applied (a line each; the pose under an object offset
           # and the channels within their limits, switched on, told from the file)
           "stack_rest_b": ["modifiers: Morpher is not applied: channel 1 is at 150 %, channel 2 is at 30 %, channel "
@@ -343,7 +359,13 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                            "4 is at 50 %, the mesh is its base shape",
                            "modifiers: Morpher is not applied: the mesh is its base shape"]
           + ["modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its bind shape"] * 2
-          + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3}
+          + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3,
+          "environment_sky": ["light: its color is its filter color: the sky model's sun color is not imported",
+                              "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
+                              "horizon is not imported"]
+          + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3
+          + ["light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
+          "environment_owner": ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
@@ -668,6 +690,7 @@ class Fixtures(unittest.TestCase):
                     "stack_rest": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_noise": SHARP_EDGES_SEGMENTED_BOX,
                     "stack_smoothed": 0,
+                    "stack_smoothed_caps": 0,
                     "stack_soft": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_rest_b": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():

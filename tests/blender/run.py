@@ -38,8 +38,8 @@ regions and hard edges, the oracle's eval_mesh.smoothing; SMOOTHING_DIFFERS pins
 Shell rims, a weld); under a Solidify its triangles facing up, down and sideways in object space as 3ds Max's
 (stack_shell: Shells on one side of the original and inside out, their rims) (stack_convert, stack_shell,
 stack_basic, modifier_pivot; not FixtureOrder, whose seam 3ds Max leaves unwelded, nor FixtureShellUnderSymNoWeld,
-whose cut it leaves open, nor stack_smoothed's ring and cut quads: EVAL_COUNT_DIFFERS, EVAL_BOX_DIFFERS); stack_convert
-imported with Modifiers: Ignore gets none.
+whose cut it leaves open, nor stack_smoothed's ring and cut quads, nor stack_smoothed_caps' holed caps:
+EVAL_COUNT_DIFFERS, EVAL_BOX_DIFFERS); stack_convert imported with Modifiers: Ignore gets none.
 primitives (convert/primitives/): each node a mesh with 3ds Max's vertex and triangle counts (eval_verts, eval_faces)
 and world box, its UV layer (none without Generate Mapping Coords), sharp edges, the unsmoothed GeoSphere flat, normals
 outward but for the Planes (up, or down for the one of negative width) and the Box of negative width (in, as 3ds Max

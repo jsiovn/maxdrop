@@ -33,7 +33,9 @@ and the index is often -1 although it is set: the owner's slot of each such para
 then u16 param id, u16 slot, u16 unknown; a table's element k is at slot + k), which wins. A file in the 3ds Max
 2012 format has no 0x0013: an index of -1 then takes the slot of owner_slots.py for the owner's class (owner_class),
 and so does a stored index that is none of the owner's references when the owner holds one at that slot (the index
-can be stale: another map's, or a controller's).
+can be stale: another map's, or a controller's). A parameter a valid 0x0013 does not list takes owner_slots.py's
+slot the same way: a map's coords (Checker 7, Bitmap 14, ...), which 3ds Max 2020 leaves out of 0x0013 and mostly
+stores as -1.
 Without either flag there is no value: the elements take the block's own reference slots 0, 1, 2 ... in entry
 order, tables and transient entries included. A controller (an animated parameter, or one table element) takes the
 next slot in the same sequence: a VRayBlendMtl with base, coats 1-9 and blend maps 10-18 keeps an animated second
@@ -225,7 +227,8 @@ class ParamBlock2:
     def from_chunk(cls, chunk, block_refs=None, owner_refs=None, object_count=None, owner_class=None):
         """From the block's chunk, its own references and its owner's ({slot: object index}, as Scene.refs). A
         stored object index at or past object_count (when given) becomes an empty reference and an issue.
-        owner_class, the owner's (superclass, ClassId), finds the owner slots of a block without 0x0013."""
+        owner_class, the owner's (superclass, ClassId), finds the owner slots of a block without 0x0013
+        and of a parameter its 0x0013 does not list."""
         block_refs, owner_refs = block_refs or {}, owner_refs or {}
         head, skip = (chunk.first(_HEADER), 0) if chunk.container else (None, 0)
         if head is None and chunk.container:
@@ -235,7 +238,7 @@ class ParamBlock2:
         if head.payload_size < skip + _HEAD.size:
             raise ChunkError("ParamBlock2 at %d: header of %d bytes" % (chunk.offset, head.payload_size))
         _owner_class, block_id, version, count, owner = _HEAD.unpack(head.view()[skip:skip + _HEAD.size])
-        issues, slots = [], {}
+        issues, slots, damaged = [], {}, False
         table = chunk.first(_OWNER_REFS)
         if table is not None:
             try:
@@ -248,8 +251,8 @@ class ParamBlock2:
                     slots.setdefault(pid, slot)
             except _Damaged as e:
                 issues.append("0x0013: %s" % e)
-                slots = {}
-        fixed = owner_slots.slots(owner_class, block_id) if table is None else {}
+                slots, damaged = {}, True
+        fixed = {} if damaged else owner_slots.slots(owner_class, block_id)
         held = set(owner_refs.values()) if fixed else set()  # a stored index the owner holds is trusted
         raw = []
         # the elements of the entry just read that expect their asset in the chunks right after it

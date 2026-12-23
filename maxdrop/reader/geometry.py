@@ -11,7 +11,7 @@
     mesh.material_ids                   # uint16 per face, zero-based (3ds Max shows 1 for 0)
     mesh.maps[1].uvw, mesh.maps[1].indices                    # per channel: float32 (M, 3), int32 per loop
     mesh.diagonals, mesh.vertex_remap   # Editable Poly: its triangulation diagonals, stored -> live vertex (or None)
-    mesh.hidden                         # Editable Mesh: bool per loop, its edge to the next one is hidden (or None)
+    mesh.hidden                         # bool per loop, its edge to the next one is hidden (or None)
     mesh.subobject                      # SubObject: the level it was left in, its selected vertices and faces,
                                         # whether soft selection is on
 
@@ -126,9 +126,10 @@ class MeshData:
     corner indices of each face as stored (face f's at 2 (loop_starts[f] - 3 f)), None when a face of more than 3
     corners stores none; vertex_remap, int64 per stored vertex, its live index or -1 for a dead one, None when no
     vertex is dead. Both None on anything else. An Editable Mesh's also: hidden, bool per loop, whether the edge from
-    it to the next loop of its face is hidden on that face; None on anything else. subobject: the SubObject of an
-    Editable Poly or Editable Mesh as read, None on anything else (an evaluated mesh: the convert side carries the
-    selection)."""
+    it to the next loop of its face is hidden on that face; the convert side sets it on the polygons of a primitive or
+    an extrusion where 3ds Max hides edges between them (convert.polygons.inside); None on anything else. subobject:
+    the SubObject of an Editable Poly or Editable Mesh as read, None on anything else (an evaluated mesh: the convert
+    side carries the selection)."""
     __slots__ = ("positions", "loop_vertices", "loop_starts", "smoothing_groups", "material_ids", "maps",
                  "stored_vertices", "stored_faces", "diagonals", "vertex_remap", "subobject", "hidden")
 

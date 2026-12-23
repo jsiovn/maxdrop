@@ -90,8 +90,13 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_rest": ["UVMap"],  # boxes; its Skins and Morphers passed, Attribute Holders applied, the UVW Maps above too
     "stack_noise": ["UVMap"],  # boxes; its Noises applied (approximated), FixtureNoiseUVW's UVW Map above too
     "stack_smoothed": ["UVMap"],  # grids, a box and a cylinder below TurboSmooths and MeshSmooths
+    "stack_smoothed_caps": ["UVMap"],  # primitives and extrusions below TurboSmooths, their caps joined
     "stack_soft": ["UVMap"],  # boxes; the FFDs above a hard selection applied, above a soft one not
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
+    "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
+    "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
+    "environment_owner": ["UVMap"],  # a box; V-Ray current with its image filter, a Skylight with a map
+    "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -181,6 +186,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # grids of one group, smoothed; separate by smoothing groups the edges between the joined groups, a
                # Shell alone its rim
                "stack_smoothed": {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12, None: 0},
+               "stack_smoothed_caps": 0,  # every node smoothed (Smooth Result)
                # boxes of 2 x 2 x 2 segments, a group per side (its FFDs move vertices alone)
                "stack_soft": 24,
                # boxes of 2 x 2 x 2 segments, a group per side (its Skins and Morphers passed)
@@ -200,7 +206,8 @@ PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneRea
                  "FixtureShellPlane": 1.0,  # stack_shell's base plane (its Shell is a Solidify)
                  "FixtureEmitterSource": 1.0,  # vray_mesh_light's source
                  "FixtureBaseSmoothMesh": 1.0, "FixtureBaseSmoothMeshIndirect": 1.0,  # stack_bases' folded grids
-                 "FixtureFFDFlat": 1.0}  # stack_ffd_b's plane (its FFD moves its vertices in the plane)
+                 "FixtureFFDFlat": 1.0,  # stack_ffd_b's plane (its FFD moves its vertices in the plane)
+                 "FixtureCapPlane": 1.0}  # stack_smoothed_caps' plane
 # stack_smoothed's grids (not its Box, Cylinder and Three)
 PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
     "Visible", "Quads", "QuadsTwo", "Nurms", "NurmsTwo", "Mixed", "Ngon", "Inner", "IDs", "Groups", "Seam", "OneSided",
@@ -309,13 +316,15 @@ STOCK_LIGHTS = {
     "IesPower": ('SPOT',) + _WEB + (1500.0 / 683.0,), "IesOverride": ('SPOT',) + _WEB + (300.0 / 683.0,),
     "PhTPoint": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTLine": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "PhTRectangle": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTSphere": ('POINT', 0.0, 0.0, 100.0 * _CD),
-    "PhTCylinder": ('POINT', 0.0, 0.0, 100.0 * _CD)}
+    "PhTCylinder": ('POINT', 0.0, 0.0, 100.0 * _CD),
+    "FixtureSkySun": ('SUN', 0.0, 0.0, 146.4 * 0.8)}
 # swatches (0..255, decoded from sRGB: the fixtures are saved with the gamma off), the Kelvin colors 3ds Max computed
 # with the rules source's ocbaby_exsKelvinRGB; white when not listed
 STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "StdSpot": (120, 160, 255),
                 "StdDirect": (255, 240, 220), "StdSun": (255, 230, 200), "PhOff": (255, 128, 0),
                 "PhPoint": (255, 177.2, 109.917), "PhPointInst": (255, 177.2, 109.917),
-                "IesOverride": (255, 205.816, 166.081)}
+                "IesOverride": (255, 205.816, 166.081),
+                "FixtureSkySun": (255, 240, 210)}
 STOCK_GREY = ("StdOmniSquare", "StdOmniInverse", "StdOmniNegative", "StdOmniNoDiffuse", "StdOmniAmbient",
               "StdSpotRect", "StdTargetSpot", "StdTargetDirect", "FixtureSpot")  # a standard light's default 180
 STOCK_FLAGS = {"StdOmniNoDiffuse": (True, False, True, 0.0, 1.0), "StdSpotRect": (True, True, False, 1.0, 0.0),
@@ -323,7 +332,8 @@ STOCK_FLAGS = {"StdOmniNoDiffuse": (True, False, True, 0.0, 1.0), "StdSpotRect":
 # the stock lights that cast shadows (Light.use_shadow): a light MAXScript makes has them off, the scripts switch these
 # on; a VRayIES has them on but IesOverride; a VRaySun has no switch
 STOCK_SHADOWS = {"StdOmni", "StdOmniInst", "StdSpot", "StdTargetDirect", "StdSun", "PhPoint", "PhPointInst",
-                 "PhSpot", "IesPower"}
+                 "PhSpot", "IesPower",
+                 "FixtureSkySun"}
 # hollow: a tube's inner side and a torus's inner half face the box center; closed, they enclose a positive volume
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
@@ -336,6 +346,8 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
           "FixtureSphereSquash", "FixtureSphereSlice", "FixtureSphereSliceHemi", "FixtureGeoHemi",
           "FixtureGeoHemiTetra", "FixtureCylinderSlice", "FixtureCylinderSliceDown", "FixtureConeSlice",
           "FixtureTubeSlice", "FixtureTorusSlice", "FixtureEPScale"}
+HOLLOW.update({"FixtureCap" + k for k in ("Tube", "TubeSlice", "TubeSliceTwo", "TubeSliceDown", "Torus",
+                                          "TorusSlice")})  # stack_smoothed_caps' tubes and tori
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
@@ -358,7 +370,11 @@ EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"
                      "FixturePieRevExt": ["UVMap"], "FixturePieRevWrapExt": ["UVMap"], "FixturePieExt": ["UVMap"],
                      "FixtureArcRevExt": ["UVMap"], "FixtureClockwiseExt": ["UVMap"], "FixtureHoleExt": ["UVMap"],
                      "FixtureShellUnderSymExtrude": ["UVMap"],
-                     "FixtureExtDownStart": ["UVMap"], "FixtureExtDownEndReal": ["UVMap"]}
+                     "FixtureExtDownStart": ["UVMap"], "FixtureExtDownEndReal": ["UVMap"],
+                     "FixtureCapExtMorph": ["UVMap"], "FixtureCapExtHole": ["UVMap"], "FixtureCapExtGrid": ["UVMap"],
+                     "FixtureCapExtGridHole": ["UVMap"], "FixtureCapExtCircle": ["UVMap"],
+                     "FixtureCapExtDown": ["UVMap"], "FixtureCapExtGridDown": ["UVMap"],
+                     "FixtureCapExtIslands": ["UVMap"], "FixtureCapExtGridIslands": ["UVMap"]}
 EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole": 68, "FixtureExtIsland": 36,
                        "FixtureExtOpen": 0, "FixtureExtMirror": 72, "FixtureExtAdaptive": 256,
                        "FixtureExtShapeIDs": 41, "FixtureExtShapeIDsRect": 12, "FixtureUVWExtrude": 12,
@@ -374,7 +390,11 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        # triangles), a side face deleted (a corner column and a rim edge open, as in 3ds Max) or
                        # given an ID
                        "FixtureBaseEMeshExtrudeVerts": 12, "FixtureBaseEMeshExtrudeDelete": 10,
-                       "FixtureBaseEMeshExtrudeMatID": 12}
+                       "FixtureBaseEMeshExtrudeMatID": 12,
+                       # stack_smoothed_caps: below a TurboSmooth (Smooth Result): none
+                       "FixtureCapExtMorph": 0, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 0,
+                       "FixtureCapExtGridHole": 0, "FixtureCapExtCircle": 0, "FixtureCapExtDown": 0,
+                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0}
 EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "FixtureExtIsland": 2,
                  "FixtureExtOpen": None, "FixtureExtMirror": 2, "FixtureExtAdaptive": 2, "FixtureExtShapeIDs": 0,
                  "FixtureExtShapeIDsRect": 2, "FixtureUVWExtrude": 2, "FixturePieRevExt": 2,
@@ -385,7 +405,11 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  "FixtureESplExtrude": 2,
                  # stack_bases: the extrusion below the Edit Mesh, its side quads cut in two; a side face deleted
                  "FixtureBaseEMeshExtrudeVerts": 2, "FixtureBaseEMeshExtrudeDelete": None,
-                 "FixtureBaseEMeshExtrudeMatID": 2}
+                 "FixtureBaseEMeshExtrudeMatID": 2,
+                 # stack_smoothed_caps: the base meshes, caps joined (the holed ones kept: a hole through each)
+                 "FixtureCapExtMorph": 2, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 2, "FixtureCapExtGridHole": 0,
+                 "FixtureCapExtCircle": None, "FixtureCapExtDown": 2, "FixtureCapExtGridDown": 2,
+                 "FixtureCapExtIslands": 4, "FixtureCapExtGridIslands": 4}
 # stack_bases: the extrusion under an Edit Mesh whose moves are refused (3ds Max's triangles of the caps are not
 # known), the oracle's values after it: the checks it changes (the moved vertices the box)
 EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}}

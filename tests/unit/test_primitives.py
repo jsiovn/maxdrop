@@ -48,6 +48,8 @@ classids = importlib.import_module(_PKG + ".reader.classids")
 cfb = importlib.import_module(_PKG + ".reader.cfb")
 reader_scene = importlib.import_module(_PKG + ".reader.scene")
 pblock = importlib.import_module(_PKG + ".reader.pblock")
+geometry = importlib.import_module(_PKG + ".reader.geometry")
+polygons = importlib.import_module(_PKG + ".convert.polygons")
 _spec_patching = importlib.util.spec_from_file_location("maxdrop_test_patching",
                                                         os.path.join(ROOT, "tests", "patching.py"))
 patching = importlib.util.module_from_spec(_spec_patching)
@@ -253,6 +255,34 @@ class FixtureTest(unittest.TestCase):
             self.assertEqual(issues, [], name)
             problems += compare(name, data, d)
         self.assertEqual(problems, [])
+
+    def test_joined_as_3ds_max_joins(self):
+        """What a smoother subdivides: MaxDrop's polygons joined across their hidden edges (MeshData.hidden) are 3ds
+        Max's triangles joined across theirs (convert.polygons), by their corners' places and material IDs; hidden is
+        None where MaxDrop's polygons already are those (no fan, cut plane or end of 3ds Max's is joined)."""
+        for name, d in self.dump.items():
+            data, _issues = prim.mesh(self.scene, self.bases[name])
+            faces = d["faces"]
+            n = len(faces)
+            theirs = geometry.MeshData(numpy.asarray(d["verts"], dtype=numpy.float32),
+                                       numpy.asarray([f["v"] for f in faces], dtype=numpy.int32).reshape(-1),
+                                       numpy.arange(0, 3 * n, 3, dtype=numpy.int32),
+                                       numpy.asarray([f["sg"] for f in faces], dtype=numpy.uint32),
+                                       numpy.asarray([f["mat"] - 1 for f in faces], dtype=numpy.uint16), {})
+            theirs = polygons.join(theirs, [not x for f in faces for x in f["vis"]]).data
+            self.assertEqual(data.hidden is None, len(data.loop_starts) == len(theirs.loop_starts), name)
+            ours = data if data.hidden is None else polygons.join(data, data.hidden).data
+            size = max(1.0, float(numpy.abs(theirs.positions).max()))
+            places = theirs.positions.astype(numpy.float64)
+            match = [int(numpy.abs(places - p).max(axis=1).argmin()) for p in ours.positions.astype(numpy.float64)]
+            self.assertLessEqual(max(float(numpy.abs(places[k] - p).max()) for k, p in zip(match, ours.positions)),
+                                 POSITION_TOLERANCE * size, name)
+
+            def outlines(md, at):
+                return sorted((tuple(sorted(tuple(places[at[v]].round(4)) for v in md.loop_vertices[s:s + t])),
+                               int(m)) for s, t, m in zip(md.loop_starts, md.loop_totals, md.material_ids))
+            self.assertEqual(len(ours.positions), len(theirs.positions), name)
+            self.assertEqual(outlines(ours, match), outlines(theirs, range(len(places))), name)
 
     def test_mapping_off_has_no_channel(self):
         data, _issues = prim.mesh(self.scene, self.bases["FixtureBoxNoMap"])

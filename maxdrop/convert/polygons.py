@@ -6,14 +6,17 @@
 "The polygons a smoother subdivides"; measured on 3ds Max 2020, the stack_smoothed fixture and about 190 probes).
 
     joined = join(data, hidden, check)  # a Joined(data, kept, loose, edges, bent, fans, seams): reader MeshData data
-                                        # of triangles, hidden a bool per loop (MeshData.hidden)
+                                        # (triangles, or a primitive's polygons), hidden a bool per loop
+                                        # (MeshData.hidden)
     joined.data                         # the MeshData with the polygons (data itself where nothing changes)
-    joined.kept                         # polygons Blender cannot hold, left as their triangles
+    joined.kept                         # polygons Blender cannot hold, left as the faces they are made of
     joined.loose                        # triangles on an edge of more than two faces, or of two that run it one way
     joined.edges                        # the edges joined across: their vertices in data, (E, 2)
     joined.bent                         # how many of them join two triangles that are not in one plane
     joined.fans                         # vertices more where each fan of faces has its own (split False: not made)
     joined.seams                        # joins at a map seam whose corners kept their own map values (MAP_WORK)
+    hidden = inside(data, regions)      # a builder's flags: the edges between two faces of one region hidden (regions
+                                        # an int per face, -1 for none), None where none is
 
 1. A triangle that uses a vertex twice goes.
 2. Face after face: one that runs an edge in a direction an earlier face already took comes loose (its own vertices);
@@ -29,11 +32,12 @@
    in most corners). Every such join walks the polygon's corners: past MAP_WORK corners in a mesh they keep their own
    map values (seams).
 5. A polygon that meets a vertex twice (around a hole, or with nothing but hidden edges all around it) is no face in
-   Blender: its triangles stay (kept).
+   Blender: the faces of data it is made of stay (kept).
 
-A larger face in data (a cap an Edit Mesh on an extrusion passes on whole) goes in as a fan of triangles with hidden
-edges, which joins again. Two triangles on one hidden edge, nearly all there is in a modeled mesh, go through arrays;
-the rest through a loop over its hidden edges. No bpy; numpy is imported when a mesh is joined."""
+A larger face in data (a cap an Edit Mesh on an extrusion passes on whole, a primitive's quad) goes in as a fan of
+triangles with hidden edges, which joins again. Two triangles on one hidden edge, nearly all there is in a modeled
+mesh, go through arrays; the rest through a loop over its hidden edges. No bpy; numpy is imported when a mesh is
+joined."""
 import collections
 
 from ..reader import geometry
@@ -52,13 +56,14 @@ class Joined(collections.namedtuple("Joined", "data kept loose edges bent fans s
 
 
 def join(data, hidden, check=None, split=True):
-    """The Joined of reader MeshData data (triangles) across its hidden edges (bool per loop); check() between the
-    passes."""
+    """The Joined of reader MeshData data (triangles; a larger face is cut into a fan first) across its hidden edges
+    (bool per loop); check() between the passes."""
     import numpy
     check = check or _unchecked
     hidden = numpy.asarray(hidden, dtype=bool)
+    origin = None
     if (data.loop_totals != 3).any():
-        data, hidden = _fans(numpy, data, hidden)
+        data, hidden, origin = _fans(numpy, data, hidden)
     tri = numpy.asarray(data.loop_vertices, dtype=numpy.int64).reshape(-1, 3)
     whole = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 2] != tri[:, 0])
     partner, loose = _pairs(numpy, tri, whole, len(data.positions))
@@ -80,7 +85,7 @@ def join(data, hidden, check=None, split=True):
     pair = (count[first // 3] == 1) & (count[partner[first] // 3] == 1)
     quads = _quads(mesh, first[pair])
     check()
-    rest, kept, seams = _polygons(mesh, first[~pair], check)
+    rest, kept, seams = _polygons(mesh, first[~pair], check, origin)
     alone = numpy.flatnonzero(whole & (count == 0))
     single = _Faces(alone, numpy.full(len(alone), 3), (3 * alone[:, None] + half[:3]).reshape(-1),
                     data.smoothing_groups[alone])
@@ -92,8 +97,32 @@ def _unchecked():
     pass
 
 
+def inside(data, regions):
+    """A bool per loop of reader MeshData data (the edge from it to the next loop of its face is hidden): the edges
+    between two faces of one region (regions: an int per face, -1 for none); None where none is."""
+    import numpy
+    regions = numpy.asarray(regions, dtype=numpy.int64)
+    if not (regions >= 0).any():
+        return None
+    totals = numpy.asarray(data.loop_totals, dtype=numpy.int64)
+    starts = numpy.asarray(data.loop_starts, dtype=numpy.int64)
+    corners = numpy.asarray(data.loop_vertices, dtype=numpy.int64)
+    ahead = numpy.arange(1, len(corners) + 1, dtype=numpy.int64)
+    ahead[starts + totals - 1] = starts
+    a, b = corners, corners[ahead]
+    low, high, region = numpy.minimum(a, b), numpy.maximum(a, b), numpy.repeat(regions, totals)
+    live = numpy.flatnonzero(region >= 0)
+    order = live[numpy.lexsort((high[live], low[live], region[live]))]
+    same = ((region[order[1:]] == region[order[:-1]]) & (low[order[1:]] == low[order[:-1]]) &
+            (high[order[1:]] == high[order[:-1]]))
+    hidden = numpy.zeros(len(corners), dtype=bool)
+    hidden[order[1:][same]] = hidden[order[:-1][same]] = True
+    return hidden if hidden.any() else None
+
+
 def _fans(numpy, data, hidden):
-    """(data, hidden) with every face of more corners cut into triangles from its first corner, the cuts hidden."""
+    """(data, hidden, origin) with every face of more corners cut into triangles from its first corner, the cuts
+    hidden; origin, the face of data each triangle comes from."""
     starts, totals = numpy.asarray(data.loop_starts, dtype=numpy.int64), data.loop_totals
     face = numpy.repeat(numpy.arange(len(totals)), totals - 2)
     step = numpy.arange(len(face)) - numpy.repeat(numpy.cumsum(totals - 2) - (totals - 2), totals - 2)
@@ -103,7 +132,7 @@ def _fans(numpy, data, hidden):
     maps = {ch: m._replace(indices=m.indices[pick]) for ch, m in data.maps.items()}
     return geometry.MeshData(data.positions, data.loop_vertices[pick],
                              numpy.arange(0, len(pick), 3, dtype=numpy.int32), data.smoothing_groups[face],
-                             data.material_ids[face], maps), hidden[pick] | cut.reshape(-1)
+                             data.material_ids[face], maps), hidden[pick] | cut.reshape(-1), face
 
 
 def _pairs(numpy, tri, whole, nv):
@@ -396,10 +425,12 @@ class _Loop:
                 h, left = g, left - 1
 
 
-def _polygons(mesh, edges, check):
+def _polygons(mesh, edges, check, origin=None):
     """(the _Faces of the polygons joined on the half-edges edges, one side of each in the edges' order; how many of
-    them stay triangles; _Loop.seams)."""
+    them stay the faces they are made of (origin: the face each triangle was cut from, _fans; None: the triangles
+    themselves); _Loop.seams)."""
     numpy = mesh.numpy
+    cuts = None if origin is None else numpy.bincount(origin)
     faces = numpy.unique(numpy.concatenate((edges, mesh.partner[edges])) // 3).tolist()
     loop = _Loop(mesh, faces, check)
     for h in edges.tolist():
@@ -415,14 +446,15 @@ def _polygons(mesh, edges, check):
         corners = [loop.corner[h] for h in loop.ring(f)]
         if len(corners) < 3 or len(set(vertices[corners].tolist())) < len(corners):
             kept += 1
-            for t in members[f]:
-                face.append(t)
-                total.append(3)
-                loops.extend((3 * t, 3 * t + 1, 3 * t + 2))
-                groups.append(int(mesh.data.smoothing_groups[t]))
+            for piece in _pieces(members[f], origin, cuts):
+                face.append(piece[0])
+                total.append(len(piece) + 2)
+                loops.extend([3 * piece[0], 3 * piece[0] + 1] + [3 * t + 2 for t in piece])
+                groups.append(int(mesh.data.smoothing_groups[piece[0]]))
                 for given in loop.values.values():
-                    for h in range(3 * t, 3 * t + 3):
-                        given.pop(h, None)
+                    for t in piece:
+                        for h in range(3 * t, 3 * t + 3):
+                            given.pop(h, None)
             continue
         face.append(f)
         total.append(len(corners))
@@ -434,6 +466,20 @@ def _polygons(mesh, edges, check):
             mesh.moved[ch][1].append(numpy.array(list(given.values())))
     return _Faces(numpy.array(face, dtype=numpy.int64), numpy.array(total, dtype=numpy.int64),
                   numpy.array(loops, dtype=numpy.int64), numpy.array(groups, dtype=numpy.uint32)), kept, loop.seams
+
+
+def _pieces(members, origin, cuts):
+    """The triangles members (ascending) as the faces they were cut from (_fans), each a list of its triangles in
+    order; a face some of whose triangles are not among them gives them one by one."""
+    if origin is None:
+        return [[t] for t in members]
+    by_face = collections.defaultdict(list)
+    for t in members:
+        by_face[int(origin[t])].append(t)
+    out = []
+    for f, ts in by_face.items():
+        out.extend([ts] if len(ts) == cuts[f] else [[t] for t in ts])
+    return out
 
 
 def _built(mesh, parts, sources):

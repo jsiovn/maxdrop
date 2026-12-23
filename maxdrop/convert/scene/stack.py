@@ -384,7 +384,7 @@ def _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, node, offse
         if kind != _SHAPE_KIND and extrusions.tell(base, ext, shaped):  # a refused shape: _shape named it
             desc.issues.append((node, "extrude: " + ("not made: " + text if kind == _SPENT_KIND else text)))
         return None
-    carrier = stackeval.Carrier(data, None, True, stackeval.EXTRUSION)
+    carrier = stackeval.Carrier(data, None, True, stackeval.EXTRUSION, hidden=data.hidden)
     key = (base, offset) + (shaped.key if shaped is not None else ()) + (ext.index,)
     return _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges,
                         "extrude: not made")

@@ -143,9 +143,10 @@ Blender modifiers: right above what is evaluated here (the run; a UVW Map left u
 run of TurboSmooth, MeshSmooth, Shell and Symmetry that render becomes node.converted (convert.modifiers
 ModifierDescriptions, bottom first), built as Subdivision Surface, Solidify and Mirror; the first other modifier,
 or one the rules refuse, ends the run, and each of the four above it is an issue.
-Below a converted TurboSmooth or MeshSmooth an Editable Mesh's triangles are joined across their hidden edges, as 3ds
-Max joins them before it subdivides (smoothed, convert.polygons): ("polygons", ...) in the mesh key; without one the
-mesh stays triangles.
+Below a converted TurboSmooth or MeshSmooth the faces are joined across their hidden edges (an Editable Mesh's
+triangles, a primitive's or an extrusion's polygons where 3ds Max hides edges between them), as 3ds Max joins them
+before it subdivides (smoothed, convert.polygons): ("polygons", ...) in the mesh key; without one the mesh stays as
+built.
 The lowest converted smoother that changes the shading sets the mesh's, which adds ("shading", SMOOTH or CREASE) to
 the mesh key: SMOOTH leaves no sharp edge or flat face, CREASE keeps them and sets md.creases. A converted Shell
 gives its rim smoothing groups of its own in 3ds Max, hard against both surfaces: unless a smoother with Smooth
