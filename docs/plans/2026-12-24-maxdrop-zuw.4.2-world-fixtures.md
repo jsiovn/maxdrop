@@ -80,6 +80,13 @@ per-fixture table a failing test names.
       what the new files make false or show.
 - [x] **Step 2:** Commit scripts, files, oracles, tables and docs together: a fixture without its lines is a red commit.
 
+### After the review
+
+**Files:** Create `tests/unit/test_world_fixtures.py`; modify `docs/FORMAT.md`.
+
+- [x] Pin the World environment_dome gives, that the other four give none yet, and the Bitmap's spherical environment
+      mapping, which the oracle leaves out; name environment_owner as the source of V-Ray's default overrides.
+
 ### Task 5: Clean up the diff
 
 - [x] **Step 1:** Re-read `git diff ea569b6..HEAD` in full.

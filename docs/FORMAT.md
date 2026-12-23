@@ -2924,7 +2924,7 @@ reference the reader resolves):
 | refraction | 249 | 250 | 251 | 252 | 253 |
 | secondary matte | 340 | 341 | 342 | 343 | 344 |
 
-In a scratch save, not a committed fixture, a new renderer's: all four off, GI color (0.8, 0.9, 1), the others black,
+A new renderer's (environment_owner, its overrides untouched): all four off, GI color (0.8, 0.9, 1), the others black,
 multipliers 1, maps none and on. The environment fixture empties the image filter (`filter_kernel` undefined): blocks 2
 and 3 list it at owner slot 1 in their `0x0013` (parameter 185), which `owner_slots.py` keeps for a file without
 `0x0013` (maxdrop-zuw.2). Loading the file, 3ds Max shows a Lanczos filter again (V-Ray's doing, not the file's).
