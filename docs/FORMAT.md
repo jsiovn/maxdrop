@@ -3368,7 +3368,12 @@ Reference parameters, checked against the oracle's targets on every fixture:
   `texmap_reflection` (101) at 8, `texmap_bump` (103) at 10, `texmap_reflectionGlossiness` (104) at 11,
   `texmap_opacity` (112) at 19; Multi/Sub-Object `materialList` (0) at 1, element k at 1 + k; VRay2SidedMtl
   `frontMtl` / `backMtl` at 1 / 2; Shell `originalMaterial` / `bakedMaterial` at 1 / 2; Bitmap `output` (15) at 2.
-  A parameter missing from `0x0013` uses its stored index (Bitmap `coords`, 14: the Placement object).
+  A map's `coords` is missing from every `0x0013` (Bitmap 14, Checker 7, Gradient 19: the Placement, UVGen
+  `(0x100, 0)`; Noise 12: its XYZGen) and its stored index is -1 in most maps of the fixtures (Checkers 82 of 85,
+  Bitmaps 42 of 53, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the others, the object 3ds Max reports
+  (maxdrop-zuw.3, corona_lights' two Checkers): `owner_slots.py` keeps slot 0 for it, and a parameter a valid `0x0013`
+  does not list takes that slot under the rule below. Dent's `coords` (9, procedurals) has the same layout and is left
+  out: no stored index there names its slot.
   A file saved in the 3ds Max 2012 format (format 14000, corpus scene A) has no `0x0013` in any block, and some
   stored indices are -1 although 3ds Max reports the map set (Color Correction `map`, Mix `map1` / `map2` /
   `mask`, Falloff `map1` / `map2`, VRayMtl `texmap_diffuse` ...). The slot is the parameter definition's reference
@@ -3381,8 +3386,8 @@ Reference parameters, checked against the oracle's targets on every fixture:
   Output `map1` (0) at slot 0 comes from scene A alone (maxdrop-6n0.6.3): its 8 Output maps hold the map at owner
   slot 0 (1 the TexOutput, 2 the block), the map 3ds Max reports, and 2 of them store -1; the fixtures (3ds Max
   2020) store that index directly and list only `output` (2) at 1 in `0x0013`.
-  `test_materials.py` checks each entry against the fixtures' tables. Only a block without
-  `0x0013` uses it: for a stored -1, and for a stored index that is none of the owner's references when the owner
+  `test_materials.py` checks each entry against the fixtures' tables. A block without
+  `0x0013`, or a parameter a valid one does not list, uses it (a damaged `0x0013` turns it off): for a stored -1, and for a stored index that is none of the owner's references when the owner
   holds one at that slot (scene A stores 3704 such indices: 3702 equal the slot's, 2 are stale, a Normal Bump's
   `normal_map` naming another Normal Bump's Bitmap and a Falloff's `map1` naming a controller, where 3ds Max
   reports the slot's map; this rests on scene A alone, the only format-14000 scene measured);
@@ -4619,5 +4624,4 @@ Not shown by any fixture yet, so not stated above:
 - Of Corona ([Corona lights](#corona-lights)): what each value of the renderer's `bg.source` stands for (0 in a new
   scene, 1 in corona_lights; the panel's three choices are 3ds Max's environment, a single map and LightMix's
   multiple maps); the Photographic Exposure, Reinhard and Filmic operators and a chain changed by script (no fixture
-  holds them); a Checker's coordinates (block 0, parameter 7: corona_lights' two Checkers), which the reader leaves
-  empty where 3ds Max reports the map's UVGen (maxdrop-zuw.3).
+  holds them).

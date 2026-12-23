@@ -317,7 +317,8 @@ class Fixtures(unittest.TestCase):
 
     def test_owner_slots_match_the_fixtures(self):
         """Each owner_slots.py entry a fixture's 0x0013 lists says what that table says; every entry has one but
-        Composite, measured on corpus scene B only, and Output's pid 0 (map1), measured on corpus scene A only."""
+        Composite, measured on corpus scene B only, Output's pid 0 (map1), measured on corpus scene A only, and the maps'
+        coords, which no 0x0013 lists (test_pblock.CoordinatesOnFixtures checks them on the stored indices)."""
         tables = {}
         for path in FIXTURES:
             with cfb.CompoundFile(path) as cf:
@@ -343,7 +344,10 @@ class Fixtures(unittest.TestCase):
                         self.assertEqual(tables.setdefault(key, found), found, os.path.basename(path))
                 del cf
         corpus_only = {classids.COMPOSITE}  # Cellular's table: procedurals' is scene B's
-        corpus_pids = {(classids.OUTPUT_MAP, 0): 0}  # Output's map1: measured on corpus scene A only
+        tex = classids.SC_TEXMAP  # keyed by superclass too: Checker's ClassId is Multi/Sub-Object's
+        corpus_pids = {(tex, classids.OUTPUT_MAP, 0): 0,  # Output's map1: measured on corpus scene A only
+                       (tex, classids.BITMAP_TEX, 14): 0, (tex, classids.CHECKER, 7): 0,  # coords: the stored indices
+                       (tex, classids.GRADIENT, 19): 0, (tex, classids.NOISE, 12): 0}
         for (superclass, class_id), blocks in owner_slots.TABLE.items():
             for block_id, want in blocks.items():
                 with self.subTest(class_id=class_id, block=block_id):
@@ -352,10 +356,10 @@ class Fixtures(unittest.TestCase):
                         self.assertIsNone(found)
                         continue
                     self.assertIsNotNone(found, "no fixture 0x0013 for this entry")
-                    fixture = {pid: s for pid, s in want.items() if (class_id, pid) not in corpus_pids}
+                    fixture = {pid: s for pid, s in want.items() if (superclass, class_id, pid) not in corpus_pids}
                     self.assertEqual({pid: found.get(pid) for pid in fixture}, fixture)
-                    for (cid, pid), slot in corpus_pids.items():
-                        if cid == class_id:
+                    for (sc, cid, pid), slot in corpus_pids.items():
+                        if (sc, cid) == (superclass, class_id):
                             self.assertNotIn(pid, found)
                             self.assertEqual(want.get(pid), slot)
 

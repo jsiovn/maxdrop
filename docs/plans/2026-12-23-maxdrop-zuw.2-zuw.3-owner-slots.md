@@ -35,14 +35,14 @@ index witnesses the slot and the class has no rule or name.
 
 - [x] **Step 1: Reproduction** (scratch probe over `maxdrop/reader`): corona_lights.max Checkers 478 and 632, block 0
   parameter 7 = `Reference(index=None)`; their owner's slot 0 = 476 / 630, class (0xC20, (0x100, 0)) UVGen.
-- [ ] **Step 2: Red test**: `CoordinatesOnFixtures` in test_pblock.py: corona_lights' two Checkers' parameter 7 is a
+- [x] **Step 2: Red test**: `CoordinatesOnFixtures` in test_pblock.py: corona_lights' two Checkers' parameter 7 is a
   reference to an object of (SC_UVGEN, STD_UVGEN), the owner's slot 0; and on every fixture, every Bitmap 14,
   Checker 7, Gradient 19 and Noise 12 resolves to the owner's slot 0 (UVGen / XYZGen). Run, see it fail.
-- [ ] **Step 3: Fix** in pblock.py and owner_slots.py; run the test, see it pass; run test_pblock, test_materials.
-- [ ] **Step 4: Corpus check** (local, results outside the repo, numbers only): scenes A/B/C under
+- [x] **Step 3: Fix** in pblock.py and owner_slots.py; run the test, see it pass; run test_pblock, test_materials.
+- [x] **Step 4: Corpus check** (local, results outside the repo, numbers only): scenes A/B/C under
   `C:\maxdrop_fixtures\oracle\m7gate\corpus\` read with the old and the new reader: how many owner references change,
   and that each changed one is a coordinates parameter now naming the owner's slot 0 of class UVGen / XYZGen.
-- [ ] **Step 5: Docs** (pblock / owner_slots docstrings, FORMAT.md), commit with `Bead: maxdrop-zuw.3`.
+- [x] **Step 5: Docs** (pblock / owner_slots docstrings, FORMAT.md), commit with `Bead: maxdrop-zuw.3`.
 
 ### Task 2: zuw.2 entries (code part)
 
@@ -75,3 +75,11 @@ index witnesses the slot and the class has no rule or name.
   profile) before the review; after the review fixes the full matrix 4.2.23 / 4.5.16 / 5.2 in parallel, one
   profile, scratch folder and log each.
 - Re-run the Task 1 reproduction probe: parameter 7 of both Checkers names the UVGen.
+
+## Results
+
+- Task 1 red: 146 failures in test_pblock (the two corona_lights Checkers, 144 fixture maps, the table test); green
+  after the fix (53 tests OK); test_materials OK after the coords pids join its stored-index list.
+- Corpus (local, old vs new reader): A 170, B 221, C 36 owner references change, every one a coords parameter
+  (Bitmap 14, Noise 12, one Checker 7) that was empty and now names the owner's slot 0, a UVGen / XYZGen; one NaN
+  vector in B compares unequal to itself and is unchanged.
