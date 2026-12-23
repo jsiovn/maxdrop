@@ -8,6 +8,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+### Fixed
+
+- Modifiers: a TurboSmooth or MeshSmooth on a primitive or an extrusion smooths 3ds Max's polygons: the cap of a
+  Cylinder or Cone of one cap segment, the cut planes of a sliced Cylinder or Cone, the ends of a sliced Tube or Torus
+  and an Extrude's caps (morph or grid: a grid cap's inner points go) are each one polygon, as 3ds Max joins them,
+  where 1.2.0 smoothed their triangles (other counts and a slightly other shape there, no line in the report). A cap
+  with a hole, which Blender cannot hold as one polygon, keeps its faces (a line in the report).
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

@@ -1483,7 +1483,8 @@ What 3ds Max 2020 makes of it (`snapshotAsMesh`, probed on scratch scenes and ch
   or a grid past a guard, a morph cap with a line in the report. Only the caps that are on get grid points. The grid
   points lie at z 0 and the levels' heights whatever the shape's z (a rectangle at z 3: its outline at 3 and 5, its
   grid at 0 and 2); their map is the cap's box mapping. Every interior edge is hidden: 3ds Max shows the cap as one
-  polygon. No local scene has grid caps (443 scenes, 95 Extrudes, the corpus included, 2026-11-21).
+  polygon, and so a smoother sees it ([On a primitive or an extrusion](#on-a-primitive-or-an-extrusion)). No local
+  scene has grid caps (443 scenes, 95 Extrudes, the corpus included, 2026-11-21).
 - **Self-crossing outlines** (maxdrop-em3.140; 3ds Max 2020 probes, `test_extrude_caps.py` CROSS_PROBES holds
   their counts): a closed spline with two edges that do not follow each other and meet (cross, touch at a knot or
   on an edge, or run over each other: a bowtie, a pentagram, a slit whose edges overlap along the top, an edge back
@@ -1766,7 +1767,8 @@ order of the steps. The grid of quads gives 49 vertices and 72 triangles after o
    hidden edges, face after face: one that no longer fits is passed over, a later and smaller one may still fit.
 
 A polygon that meets a vertex twice (FixtureSmRing, around a hole: 3ds Max 35 vertices and 44 triangles; or a closed
-surface with every edge hidden) is no face in Blender: its triangles are smoothed, a line in the report.
+surface with every edge hidden) is no face in Blender: the faces it is made of are smoothed (an Editable Mesh's
+triangles, the faces MaxDrop built of a primitive or an extrusion), a line in the report.
 
 The edge visibility comes from an Editable Mesh's triangle flags ([Geometry](#geometry)) and goes up the stack as 3ds
 Max's does: an Edit Mesh changes it by its `0x0220` records and gives its made faces their own, and the split of an
@@ -1787,9 +1789,37 @@ but for three cases, each a line in the report:
   after the Shell or Symmetry, MaxDrop leaves it together (probed: two triangles on one vertex under a Shell and a
   TurboSmooth, 55 vertices and 80 triangles in 3ds Max, as the Shell makes an edge of four faces there).
 
-Not joined: a primitive's caps and an Extrude's grid caps. 3ds Max hides the inner edges of a Cylinder's cap fan, so a
-smoother makes one polygon of it (FixtureSmCylinder, a Cylinder collapsed to an Editable Mesh, is joined so), but the
-mesh MaxDrop builds from a primitive's or an Extrude's parameters has no edge visibility: its fan stays triangles.
+#### On a primitive or an extrusion
+
+The mesh MaxDrop builds from a primitive's or an Extrude's parameters has its polygons, not 3ds Max's triangles: the
+builder says which edges between them 3ds Max hides (`MeshData.hidden`, per loop of those polygons: an edge between
+two faces of one region, `polygons.inside`), and the join above runs on it as on an Editable Mesh, a quad going in as
+its two triangles with the split hidden. Measured on the 36 primitives of `tests/fixtures/primitives.mesh.jsonl` (each
+TriMesh's edge visibility) and on stack_smoothed_caps (`tools/fixtures/stack_smoothed_caps.ms`, 38 nodes under a
+TurboSmooth of one iteration, its sidecar as stack_smoothed's):
+
+- Cylinder and Cone: the edges between the triangles of a cap's center fan are hidden at Cap Segments 1 only (also
+  under a negative height, with Real-World Map Size, a radius of 0, a Cone's tip of radius 0): each cap is one
+  polygon, its center goes (FixtureCapCylinder: 82 vertices, 160 triangles, as the collapsed FixtureSmCylinder). At 2
+  and 3 cap segments the fan is visible (FixtureCapCylinderTwo, FixtureCapCylinderThree).
+- Cylinder and Cone with Slice: every edge inside a cut plane is hidden: each plane is one polygon, its points on the
+  axis on its outline (FixtureCapCylinderSlice, FixtureCapCylinderSliceTwo, FixtureCapConeSlice, and under a
+  negative height).
+- Tube and Torus with Slice: the spokes of each end's fan are hidden: one polygon, its center goes.
+- Box, Plane, Pyramid, Sphere (Slice, hemisphere), GeoSphere (hemisphere) and a Tube or Torus without Slice: 3ds Max
+  joins nothing MaxDrop's polygons do not already hold (`hidden` None: the mesh and its key stay as without a
+  smoother).
+- Extrude: every edge between two faces of one cap is hidden, morph or grid. A cap without a hole is one polygon:
+  a grid cap's points inside it go, so it is the morph cap (FixtureCapExtGrid: 38 vertices and 72 triangles as
+  FixtureCapExtMorph; also downwards, in several segments, two solids, Cap End off). A holed cap becomes a polygon
+  that visits the bridge to its hole twice (FixtureCapExtHole: 14 corners on 12 vertices; FixtureCapExtGridHole: 72
+  on 41), which Blender cannot hold: its faces stay as MaxDrop builds them (the morph cap's triangles, the grid cap's
+  cells and band), a line in the report.
+
+Maps: a joined fan's map seam (the cap's U from the side, a cut end's planar map) is carried over its triangles only
+in most corners (the rule's point 5): on two polygons of FixtureCapCylinder, FixtureCapCylinderDown, FixtureCapCone,
+FixtureCapConeTip, the sliced Tubes and FixtureCapTorusSlice one corner's coordinates are not 3ds Max's. The other
+nodes' corners are 3ds Max's (`tests/unit/test_polygons_caps.py`).
 
 The evaluated meshes of Blender 4.2, 4.5 and 5.2 have 3ds Max's counts, boxes and shading on the other nodes of the
 fixture (`tests/blender/run.py`; but for FixtureSmShellOnly's rim, as [a Shell's on a
@@ -1821,7 +1851,9 @@ superclass, 4), 0x0130 u32 flag}}` in the object's chunk; there is no `0x2150` w
 
 What 3ds Max builds (the TriMesh; MaxDrop merges two triangles that share an edge hidden in both, each with only that
 edge hidden, into the quad 3ds Max shows, and keeps every other triangle, so a cap's fan stays triangles around its
-center vertex and the vertex and triangle counts are 3ds Max's, which the oracle's `eval_verts` / `eval_faces` are):
+center vertex and the vertex and triangle counts are 3ds Max's, which the oracle's `eval_verts` / `eval_faces` are;
+the other edges 3ds Max hides, a fan's, a cut plane's, go with the mesh for a smoother above: [On a primitive or an
+extrusion](#on-a-primitive-or-an-extrusion)):
 
 - **Box**: a lattice of segments, each side a grid. IDs (one-based) bottom 2, top 1, front (-Y) 5, right (+X) 4,
   back 6, left 3; smoothing groups 2, 4, 8, 16, 32, 64 in that order; each side's UV 0..1 (U along +X on top and

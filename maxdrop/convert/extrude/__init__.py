@@ -34,6 +34,8 @@ clockwise seen from +Z (a turned polyline starts at its last point) before the s
 reverses the sides, so the normals point out whatever way the splines run; an open polyline keeps its own direction
 (its faces look to the right of it). A cap without holes is one n-gon, a cap with holes is ear-clipped after a bridge
 to each hole, which gives the triangle count 3ds Max gives.
+Every edge between two faces of one cap is hidden in 3ds Max (MeshData.hidden, None where no cap has two faces): a
+smoother above makes one polygon of each cap (docs/FORMAT.md "On a primitive or an extrusion").
 Grid caps (cap type 1) add 3ds Max's grid points inside each solid: a grid over the box of its outline, 20 divisions
 per axis, more for a small hole (floor(0.95 x size / half the hole's extent), at most 50), the points at 2.5 % from
 the box plus a thousandth of a division; the cells that lie wholly inside the solid are quads and the band between
