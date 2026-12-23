@@ -227,7 +227,8 @@ class ParamBlock2:
     def from_chunk(cls, chunk, block_refs=None, owner_refs=None, object_count=None, owner_class=None):
         """From the block's chunk, its own references and its owner's ({slot: object index}, as Scene.refs). A
         stored object index at or past object_count (when given) becomes an empty reference and an issue.
-        owner_class, the owner's (superclass, ClassId), finds the owner slots of a block without 0x0013."""
+        owner_class, the owner's (superclass, ClassId), finds the owner slots of a block without 0x0013
+        and of a parameter its 0x0013 does not list."""
         block_refs, owner_refs = block_refs or {}, owner_refs or {}
         head, skip = (chunk.first(_HEADER), 0) if chunk.container else (None, 0)
         if head is None and chunk.container:

@@ -63,9 +63,9 @@ index witnesses the slot and the class has no rule or name.
 
 ### Task 3: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 8f404d9..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code and unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit (`refactor: clean up maxdrop-zuw.2/zuw.3 diff`).
+- [x] **Step 1:** Re-read `git diff 8f404d9..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code and unrelated edits. (from_chunk's docstring named only a block without 0x0013: fixed)
+- [x] **Step 3:** Tick these boxes and commit (`refactor: clean up maxdrop-zuw.2/zuw.3 diff`).
 
 ## Verification
 
