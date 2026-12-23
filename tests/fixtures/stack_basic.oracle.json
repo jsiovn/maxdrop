@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "stack_basic.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -749,6 +758,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}, {"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FixtureUVW"}],
       "name": "FixtureTurbo",
@@ -787,6 +797,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x00000090", "0x00000000"], "class_name": "Twist", "context_bbox_max": [5, 5, 40], "context_bbox_min": [-5, -5, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": false, "enabled_in_views": true, "name": "Twist"}, {"class_id": ["0x00000020", "0x00000000"], "class_name": "Taper", "context_bbox_max": [18.4525, 5, 39.5482], "context_bbox_min": [-5, -5, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": false, "name": "Taper"}, {"class_id": ["0x00000010", "0x00000000"], "class_name": "Bend", "context_bbox_max": [5, 5, 40], "context_bbox_min": [-5, -5, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": false, "enabled_in_renders": true, "enabled_in_views": true, "name": "Bend"}],
       "name": "FixtureFlags",
@@ -825,6 +836,7 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0xf997b124", "0x00000000"], "class_name": "Noisemodifier", "context_bbox_max": [15, 5, 10], "context_bbox_min": [-15, -5, -10], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -10], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FixtureNoise"}],
       "name": "FixtureSharedA",
@@ -863,6 +875,7 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0xf997b124", "0x00000000"], "class_name": "Noisemodifier", "context_bbox_max": [15, 5, 10], "context_bbox_min": [-15, -5, -10], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, -10], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FixtureNoise"}],
       "name": "FixtureSharedB",
@@ -901,6 +914,7 @@
       "index": 4,
       "instances": [5, 6],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x00000020", "0x00000000"], "class_name": "Taper", "context_bbox_max": [5, 5, 30], "context_bbox_min": [-5, -5, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Taper"}],
       "name": "FixtureNested",
@@ -939,6 +953,7 @@
       "index": 5,
       "instances": [5, 6],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x00000090", "0x00000000"], "class_name": "Twist", "context_bbox_max": [5, 5, 30], "context_bbox_min": [-5, -5, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Twist"}, {"class_id": ["0x00000020", "0x00000000"], "class_name": "Taper", "context_bbox_max": [5, 5, 30], "context_bbox_min": [-5, -5, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Taper"}],
       "name": "FixtureNestedRef",
@@ -954,9 +969,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 160, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

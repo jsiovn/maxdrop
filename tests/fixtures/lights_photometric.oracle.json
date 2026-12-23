@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "lights_photometric.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -29,6 +38,102 @@
       "index": 0,
       "instances": [1, 2],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 1},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 1200},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3000},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 1},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x32375fcc", "0x0b025cf0"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhPoint",
@@ -63,6 +168,102 @@
       "index": 1,
       "instances": [1, 2],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 1},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 1200},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3000},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 1},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x32375fcc", "0x0b025cf0"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhPointInst",
@@ -97,6 +298,102 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 1},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 1},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 2000},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 1},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 50},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 40},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 70},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x32375fcc", "0x0b025cf0"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhSpot",
@@ -131,6 +428,102 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 2},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 800},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 600},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 200},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x36507d92", "0x105a1a47"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhRect",
@@ -165,6 +558,102 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 2},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 500},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 150},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x5bcc6d42", "0x0c4f430e"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhDisc",
@@ -199,6 +688,102 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 2},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 300},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1000},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x78207401", "0x357f1d58"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhLine",
@@ -233,6 +818,102 @@
       "index": 6,
       "instances": [7],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 900},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 50},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x7ca93582", "0x1abb6b32"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhSphere",
@@ -267,6 +948,102 @@
       "index": 7,
       "instances": [8],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 700},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 0},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 400},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 30},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x46f634e3", "0x0a327aaf"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhCylinder",
@@ -301,6 +1078,7 @@
       "index": 8,
       "instances": [9],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "PhWeb.Target",
@@ -335,6 +1113,102 @@
       "index": 9,
       "instances": [10],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 3},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 400},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": "fixture_web.ies"},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 80},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x38732348", "0x201758b3"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhWeb",
@@ -369,6 +1243,102 @@
       "index": 10,
       "instances": [11],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 0.501961, 0]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 1000},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x32375fcc", "0x0b025cf0"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhOff",
@@ -403,6 +1373,57 @@
       "index": 11,
       "instances": [12],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "enabled", "transient": false, "type": 4, "value": 1},
+            {"id": 16, "name": "enable_viewport_shading", "transient": false, "type": 4, "value": 1},
+            {"id": 20, "name": "show_distribution", "transient": false, "type": 4, "value": 1},
+            {"id": 11, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 12, "name": "target_distance", "transient": false, "type": 7, "value": 200},
+            {"id": 1, "name": "ies_file", "transient": false, "type": 9, "value": "fixture_web.ies"},
+            {"id": 17, "name": "rotation_X", "transient": false, "type": 0, "value": 0},
+            {"id": 18, "name": "rotation_Y", "transient": false, "type": 0, "value": 0},
+            {"id": 19, "name": "rotation_Z", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "cutoff", "transient": false, "type": 0, "value": 0.001},
+            {"id": 2, "name": "shadow_bias", "transient": false, "type": 7, "value": 0.2},
+            {"id": 4, "name": "cast_shadows", "transient": false, "type": 4, "value": 1},
+            {"id": 14, "name": "affect_diffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 30, "name": "diffuse_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 15, "name": "affect_specular", "transient": false, "type": 4, "value": 1},
+            {"id": 31, "name": "specular_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 36, "name": "affect_atmospherics", "transient": false, "type": 4, "value": 1},
+            {"id": 37, "name": "atmospherics_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 5, "name": "use_light_shape", "transient": false, "type": 1, "value": 1},
+            {"id": 21, "name": "override_shape", "transient": false, "type": 4, "value": 1},
+            {"id": 22, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 35, "name": "shape_actual", "transient": true, "type": 1, "value": 1},
+            {"id": 23, "name": "height", "transient": false, "type": 7, "value": 0},
+            {"id": 24, "name": "width", "transient": false, "type": 7, "value": 200},
+            {"id": 25, "name": "length", "transient": false, "type": 7, "value": 400},
+            {"id": 26, "name": "diameter", "transient": false, "type": 7, "value": 0},
+            {"id": 6, "name": "shape_subdivs", "transient": false, "type": 1, "value": 8},
+            {"id": 9, "name": "color_mode", "transient": false, "type": 1, "value": 0},
+            {"id": 8, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 7, "name": "color_temperature", "transient": false, "type": 0, "value": 6500},
+            {"id": 34, "name": "override_intensity", "transient": false, "type": 1, "value": 0},
+            {"id": 32, "name": "intensity_type", "transient": false, "type": 1, "value": 0},
+            {"id": 10, "name": "power", "transient": false, "type": 0, "value": 1500},
+            {"id": 33, "name": "intensity_value", "transient": true, "type": 0, "value": 1500},
+            {"id": 13, "name": "area_speculars", "transient": false, "type": 4, "value": 1},
+            {"id": 28, "name": "viewport_wire_color", "transient": false, "type": 2, "value": [1, 0.9, 0]},
+            {"id": 27, "name": "viewport_wire_color_on", "transient": false, "type": 4, "value": 0},
+            {"id": 29, "name": "icon_text", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x2eaf2f07", "0x7ec44f31"]
+      },
       "material": null,
       "modifiers": [],
       "name": "IesPower",
@@ -437,6 +1458,57 @@
       "index": 12,
       "instances": [13],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "enabled", "transient": false, "type": 4, "value": 1},
+            {"id": 16, "name": "enable_viewport_shading", "transient": false, "type": 4, "value": 1},
+            {"id": 20, "name": "show_distribution", "transient": false, "type": 4, "value": 1},
+            {"id": 11, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 12, "name": "target_distance", "transient": false, "type": 7, "value": 200},
+            {"id": 1, "name": "ies_file", "transient": false, "type": 9, "value": "fixture_web.ies"},
+            {"id": 17, "name": "rotation_X", "transient": false, "type": 0, "value": 0},
+            {"id": 18, "name": "rotation_Y", "transient": false, "type": 0, "value": 0},
+            {"id": 19, "name": "rotation_Z", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "cutoff", "transient": false, "type": 0, "value": 0.001},
+            {"id": 2, "name": "shadow_bias", "transient": false, "type": 7, "value": 0.2},
+            {"id": 4, "name": "cast_shadows", "transient": false, "type": 4, "value": 0},
+            {"id": 14, "name": "affect_diffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 30, "name": "diffuse_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 15, "name": "affect_specular", "transient": false, "type": 4, "value": 0},
+            {"id": 31, "name": "specular_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 36, "name": "affect_atmospherics", "transient": false, "type": 4, "value": 1},
+            {"id": 37, "name": "atmospherics_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 5, "name": "use_light_shape", "transient": false, "type": 1, "value": 1},
+            {"id": 21, "name": "override_shape", "transient": false, "type": 4, "value": 1},
+            {"id": 22, "name": "shape", "transient": false, "type": 1, "value": 3},
+            {"id": 35, "name": "shape_actual", "transient": true, "type": 1, "value": 3},
+            {"id": 23, "name": "height", "transient": false, "type": 7, "value": 0},
+            {"id": 24, "name": "width", "transient": false, "type": 7, "value": 0},
+            {"id": 25, "name": "length", "transient": false, "type": 7, "value": 0},
+            {"id": 26, "name": "diameter", "transient": false, "type": 7, "value": 100},
+            {"id": 6, "name": "shape_subdivs", "transient": false, "type": 1, "value": 8},
+            {"id": 9, "name": "color_mode", "transient": false, "type": 1, "value": 1},
+            {"id": 8, "name": "color", "transient": false, "type": 2, "value": [1, 0.67272, 0.373933]},
+            {"id": 7, "name": "color_temperature", "transient": false, "type": 0, "value": 4000},
+            {"id": 34, "name": "override_intensity", "transient": false, "type": 1, "value": 1},
+            {"id": 32, "name": "intensity_type", "transient": false, "type": 1, "value": 1},
+            {"id": 10, "name": "power", "transient": false, "type": 0, "value": 300},
+            {"id": 33, "name": "intensity_value", "transient": true, "type": 0, "value": 300},
+            {"id": 13, "name": "area_speculars", "transient": false, "type": 4, "value": 1},
+            {"id": 28, "name": "viewport_wire_color", "transient": false, "type": 2, "value": [1, 0.9, 0]},
+            {"id": 27, "name": "viewport_wire_color_on", "transient": false, "type": 4, "value": 0},
+            {"id": 29, "name": "icon_text", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x2eaf2f07", "0x7ec44f31"]
+      },
       "material": null,
       "modifiers": [],
       "name": "IesOverride",
@@ -471,6 +1543,7 @@
       "index": 13,
       "instances": [14],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "PhTPoint.Target",
@@ -505,6 +1578,102 @@
       "index": 14,
       "instances": [15],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 100},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x658d4f97", "0x72cd4259"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhTPoint",
@@ -539,6 +1708,7 @@
       "index": 15,
       "instances": [16],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "PhTLine.Target",
@@ -573,6 +1743,102 @@
       "index": 16,
       "instances": [17],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 100},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x45076885", "0x40791449"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhTLine",
@@ -607,6 +1873,7 @@
       "index": 17,
       "instances": [18],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "PhTRectangle.Target",
@@ -641,6 +1908,102 @@
       "index": 18,
       "instances": [19],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 100},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x71794f9d", "0x70ae52f2"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhTRectangle",
@@ -675,6 +2038,7 @@
       "index": 19,
       "instances": [20],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "PhTSphere.Target",
@@ -709,6 +2073,102 @@
       "index": 20,
       "instances": [21],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 100},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x33fc7ae9", "0x54433dc5"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhTSphere",
@@ -743,6 +2203,7 @@
       "index": 21,
       "instances": [22],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "PhTCylinder.Target",
@@ -777,6 +2238,102 @@
       "index": 22,
       "instances": [23],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 1, "name": "", "transient": false, "type": 1, "value": 0},
+            {"id": 2, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 3, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 4, "name": "rgb", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 5, "name": "rgbFilter", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 6, "name": "intensity", "transient": false, "type": 0, "value": 100},
+            {"id": 7, "name": "", "transient": true, "type": 18, "value": null},
+            {"id": 8, "name": "kelvin", "transient": false, "type": 0, "value": 3600},
+            {"id": 10, "name": "useKelvin", "transient": false, "type": 4, "value": 0},
+            {"id": 13, "name": "intensityAt", "transient": false, "type": 0, "value": 1000},
+            {"id": 14, "name": "intensityType", "transient": false, "type": 1, "value": 1},
+            {"id": 15, "name": "flux", "transient": true, "type": 0, "value": 0},
+            {"id": 16, "name": "originalIntensity", "transient": false, "type": 0, "value": 1500},
+            {"id": 17, "name": "originalFlux", "transient": true, "type": 0, "value": 0},
+            {"id": 18, "name": "useMultiplier", "transient": false, "type": 4, "value": 0},
+            {"id": 19, "name": "multiplier", "transient": false, "type": 0, "value": 100},
+            {"id": 20, "name": "shiftColorWhenDimming", "transient": false, "type": 4, "value": 0},
+            {"id": 21, "name": "useFarAttenuation", "transient": false, "type": 4, "value": 0},
+            {"id": 22, "name": "displayFarAttenuationGizmo", "transient": false, "type": 4, "value": 0},
+            {"id": 23, "name": "startFarAttenuation", "transient": false, "type": 7, "value": 80},
+            {"id": 24, "name": "endFarAttenuation", "transient": false, "type": 7, "value": 200}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": 1,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "atmosShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 1, "name": "atmosOpacity", "transient": false, "type": 0, "value": 100},
+            {"id": 2, "name": "atmosColorAmt", "transient": false, "type": 0, "value": 100},
+            {"id": 3, "name": "shadowMultiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 4, "name": "shadowColorMapEnable", "transient": false, "type": 4, "value": 0},
+            {"id": 5, "name": "shadowColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+            {"id": 6, "name": "lightAffectsShadow", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "useGlobalShadowSettings", "transient": false, "type": 4, "value": 0},
+            {"id": 8, "name": "shadowProjectorMap", "transient": false, "type": 15, "value": null}
+          ],
+          "ref": 1
+        },
+        {
+          "block_id": 2,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "hotSpot", "transient": false, "type": 0, "value": 30},
+            {"id": 1, "name": "falloff", "transient": false, "type": 0, "value": 60},
+            {"id": 2, "name": "showCone", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 2
+        },
+        {
+          "block_id": 3,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "webFile", "transient": false, "type": 9, "value": ""},
+            {"id": 1, "name": "xRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "yRotation", "transient": false, "type": 0, "value": 0},
+            {"id": 3, "name": "zRotation", "transient": false, "type": 0, "value": 0}
+          ],
+          "ref": 3
+        },
+        {
+          "block_id": 4,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 0, "name": "contrast", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "softenDiffuseEdge", "transient": false, "type": 0, "value": 0},
+            {"id": 2, "name": "projector", "transient": false, "type": 4, "value": 0},
+            {"id": 3, "name": "projectorMap", "transient": false, "type": 15, "value": null},
+            {"id": 4, "name": "affectDiffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 5, "name": "affectSpecular", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "ambientOnly", "transient": false, "type": 4, "value": 0},
+            {"id": 7, "name": "targetDistance", "transient": false, "type": 0, "value": 240},
+            {"id": 11, "name": "light_length", "transient": false, "type": 7, "value": 1220},
+            {"id": 12, "name": "light_width", "transient": false, "type": 7, "value": 610},
+            {"id": 13, "name": "light_radius", "transient": false, "type": 7, "value": 130},
+            {"id": 14, "name": "sphere_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 15, "name": "cylinder_light_radius", "transient": false, "type": 7, "value": 0},
+            {"id": 16, "name": "cylinder_light_length", "transient": false, "type": 7, "value": 0}
+          ],
+          "ref": 5
+        }
+      ],
+        "class_id": ["0x7c8b5b10", "0x4bd33e86"]
+      },
       "material": null,
       "modifiers": [],
       "name": "PhTCylinder",
@@ -792,9 +2349,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 2000, 1500, 2000]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

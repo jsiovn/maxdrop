@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "multi_uv.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -163,6 +172,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureUV",
@@ -178,9 +188,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

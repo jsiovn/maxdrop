@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": 1,
+    "tint": [1, 1, 1],
+    "use_map": true
+  },
   "file": "corona_lights.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -170,6 +179,179 @@
       "parts": [],
       "subs": [],
       "superclass": 3072
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 107, "name": "skyModel", "transient": false, "type": 1, "value": 0},
+          {"id": 102, "name": "intensityMultiplier", "transient": false, "type": 0, "value": 0.8},
+          {"id": 101, "name": "turbidity", "transient": false, "type": 0, "value": 3},
+          {"id": 103, "name": "groundColor", "transient": false, "type": 2, "value": [0.27451, 0.235294, 0.196078]},
+          {"id": 104, "name": "horizonBlur", "transient": false, "type": 0, "value": 0.2},
+          {"id": 105, "name": "removedParam", "transient": false, "type": 0, "value": 0},
+          {"id": 106, "name": "removedParam", "transient": false, "type": 0, "value": 0},
+          {"id": 108, "name": "affectGround", "transient": false, "type": 4, "value": 1},
+          {"id": 302, "name": "rawafakeZenithColor", "transient": false, "type": 2, "value": [0.0627451, 0.231373, 0.517647]},
+          {"id": 301, "name": "rawafakeHorizonColor", "transient": false, "type": 2, "value": [0.286275, 0.45098, 0.545098]},
+          {"id": 303, "name": "rawafakeSundiskAmount", "transient": false, "type": 0, "value": 1},
+          {"id": 304, "name": "rawafakeSunsideAmount", "transient": false, "type": 0, "value": 0.2},
+          {"id": 306, "name": "removedParam", "transient": false, "type": 0, "value": 0},
+          {"id": 307, "name": "removedParam", "transient": false, "type": 0, "value": 0},
+          {"id": 109, "name": "selectedSun", "transient": false, "type": 17, "value": null},
+          {"id": 110, "name": "sunSelectionMode", "transient": false, "type": 1, "value": 1},
+          {"id": 111, "name": "autoSelectedSunName", "transient": false, "type": 8, "value": "FixtureCrnSun"},
+          {"id": 112, "name": "altitude", "transient": false, "type": 0, "value": 500},
+          {"id": 113, "name": "enableVolumeEffect", "transient": false, "type": 4, "value": 0},
+          {"id": 114, "name": "volumeEffectScale", "transient": false, "type": 0, "value": 1},
+          {"id": 308, "name": "cloudsEnable", "transient": false, "type": 4, "value": 0},
+          {"id": 309, "name": "cloudsAmount", "transient": false, "type": 0, "value": 0.5},
+          {"id": 310, "name": "cloudsVariety", "transient": false, "type": 0, "value": 0.5},
+          {"id": 311, "name": "cloudsCirrusAmount", "transient": false, "type": 0, "value": 0.5},
+          {"id": 312, "name": "cloudsAltitude", "transient": false, "type": 0, "value": 1000},
+          {"id": 313, "name": "cloudsHeight", "transient": false, "type": 0, "value": 500},
+          {"id": 314, "name": "removedParam", "transient": false, "type": 3, "value": [0, 0, 0]},
+          {"id": 315, "name": "cloudsPhase", "transient": false, "type": 0, "value": 0},
+          {"id": 316, "name": "cloudsSeed", "transient": false, "type": 1, "value": 0},
+          {"id": 317, "name": "cloudsContrailsEnable", "transient": false, "type": 4, "value": 0},
+          {"id": 318, "name": "cloudsContrailsNumPlanes", "transient": false, "type": 1, "value": 5},
+          {"id": 319, "name": "cloudsContrailsTime", "transient": false, "type": 0, "value": 0},
+          {"id": 320, "name": "removedParam", "transient": false, "type": 3, "value": [0, 0, 0]},
+          {"id": 321, "name": "cloudsContrailsStrength", "transient": false, "type": 0, "value": 0.5},
+          {"id": 322, "name": "cloudsContrailsDistortion", "transient": false, "type": 0, "value": 0.5},
+          {"id": 115, "name": "volumeEffectAlphaMode", "transient": false, "type": 1, "value": 0},
+          {"id": 323, "name": "cloudsOffsetX", "transient": false, "type": 0, "value": 0},
+          {"id": 324, "name": "cloudsOffsetY", "transient": false, "type": 0, "value": 0},
+          {"id": 325, "name": "cloudsContrailsOffsetX", "transient": false, "type": 0, "value": 0},
+          {"id": 326, "name": "cloudsContrailsOffsetY", "transient": false, "type": 0, "value": 0},
+          {"id": 327, "name": "cloudsApplySunColorTint", "transient": false, "type": 4, "value": 1},
+          {"id": 328, "name": "cloudsDensityScale", "transient": false, "type": 0, "value": 1},
+          {"id": 330, "name": "showLegacyMode", "transient": false, "type": 4, "value": 0},
+          {"id": 329, "name": "legacyMode", "transient": false, "type": 4, "value": 0}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x59577962", "0x4cab7ac1"],
+      "class_name": "CoronaSky",
+      "index": 1,
+      "name": "FixtureCrnSky",
+      "parts": [],
+      "subs": [],
+      "superclass": 3088
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "soften", "transient": false, "type": 0, "value": 0},
+          {"id": 1, "name": "color1", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 2, "name": "color2", "transient": false, "type": 2, "value": [1, 1, 1]},
+          {"id": 3, "name": "map1", "transient": false, "type": 15, "value": null},
+          {"id": 4, "name": "map2", "transient": false, "type": 15, "value": null},
+          {"id": 5, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 6, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}}
+        ],
+        "ref": 1
+      }
+    ],
+      "class_id": ["0x00000200", "0x00000000"],
+      "class_name": "Checker",
+      "index": 2,
+      "name": "FixtureCrnTexMap",
+      "parts": [
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 0},
+          {"index": 1, "type": 0, "value": 0},
+          {"index": 2, "type": 0, "value": 1},
+          {"index": 3, "type": 0, "value": 1},
+          {"index": 4, "type": 0, "value": 0},
+          {"index": 5, "type": 0, "value": 0},
+          {"index": 6, "type": 0, "value": 0},
+          {"index": 7, "type": 0, "value": 1},
+          {"index": 8, "type": 0, "value": 1},
+          {"index": 9, "type": 0, "value": 1},
+          {"index": 10, "type": 1, "value": 1},
+          {"index": 11, "type": 0, "value": 0},
+          {"index": 12, "type": 0, "value": 0}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000100", "0x00000000"],
+        "ref": 0
+      }
+    ],
+      "subs": [],
+      "superclass": 3088
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "soften", "transient": false, "type": 0, "value": 0},
+          {"id": 1, "name": "color1", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 2, "name": "color2", "transient": false, "type": 2, "value": [1, 1, 1]},
+          {"id": 3, "name": "map1", "transient": false, "type": 15, "value": null},
+          {"id": 4, "name": "map2", "transient": false, "type": 15, "value": null},
+          {"id": 5, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 6, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}}
+        ],
+        "ref": 1
+      }
+    ],
+      "class_id": ["0x00000200", "0x00000000"],
+      "class_name": "Checker",
+      "index": 3,
+      "name": "FixtureCrnReflMap",
+      "parts": [
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 0},
+          {"index": 1, "type": 0, "value": 0},
+          {"index": 2, "type": 0, "value": 1},
+          {"index": 3, "type": 0, "value": 1},
+          {"index": 4, "type": 0, "value": 0},
+          {"index": 5, "type": 0, "value": 0},
+          {"index": 6, "type": 0, "value": 0},
+          {"index": 7, "type": 0, "value": 1},
+          {"index": 8, "type": 0, "value": 1},
+          {"index": 9, "type": 0, "value": 1},
+          {"index": 10, "type": 1, "value": 1},
+          {"index": 11, "type": 0, "value": 0},
+          {"index": 12, "type": 0, "value": 0}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000100", "0x00000000"],
+        "ref": 0
+      }
+    ],
+      "subs": [],
+      "superclass": 3088
     }
   ],
   "materials": [
@@ -198,6 +380,48 @@
       "index": 0,
       "instances": [1, 17],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 0},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 0.862745, 0.784314]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 10},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 5},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 5},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnSphere",
@@ -232,6 +456,48 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [0.784314, 0.862745, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 20},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 30},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnRect",
@@ -266,6 +532,48 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 2},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [0.862745, 1, 0.784314]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 15},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 8},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 8},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnDisk",
@@ -300,6 +608,48 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 3},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 0.784314]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 5},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 40},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 4},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnCyl",
@@ -334,6 +684,48 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 100},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 1},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnUnit1",
@@ -368,6 +760,48 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 800},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 2},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnUnit2",
@@ -402,6 +836,48 @@
       "index": 6,
       "instances": [7],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 50},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 3},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnUnit3",
@@ -436,6 +912,48 @@
       "index": 7,
       "instances": [8],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 12},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 1},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 3200},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnKelvin",
@@ -470,6 +988,48 @@
       "index": 8,
       "instances": [9],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 8},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 2},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": 2},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnTex",
@@ -504,6 +1064,48 @@
       "index": 9,
       "instances": [10],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 9},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0.7},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnDir",
@@ -538,6 +1140,48 @@
       "index": 10,
       "instances": [11],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 0},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 7},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 5},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 5},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": "fixture_crn.ies"},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnIes",
@@ -572,6 +1216,48 @@
       "index": 11,
       "instances": [12],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 0},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 0},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 0},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 0},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 6},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 0}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnHidden",
@@ -606,6 +1292,48 @@
       "index": 12,
       "instances": [13],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 4},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 1},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnTwoSided",
@@ -640,6 +1368,48 @@
       "index": 13,
       "instances": [14],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 0},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 3},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnOff",
@@ -674,6 +1444,48 @@
       "index": 14,
       "instances": [15],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 2},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 1},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnTargeted",
@@ -708,6 +1520,7 @@
       "index": 15,
       "instances": [16],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnTargeted.Target",
@@ -742,6 +1555,48 @@
       "index": 16,
       "instances": [1, 17],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 0},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 0.862745, 0.784314]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 10},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 5},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 5},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnInst",
@@ -776,6 +1631,48 @@
       "index": 17,
       "instances": [18],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 120, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 121, "name": "shape", "transient": false, "type": 1, "value": 1},
+            {"id": 122, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 128, "name": "visibleRefl", "transient": false, "type": 4, "value": 1},
+            {"id": 119, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 129, "name": "occludeOtherLights", "transient": false, "type": 4, "value": 1},
+            {"id": 130, "name": "color", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 131, "name": "intensity", "transient": false, "type": 0, "value": 11},
+            {"id": 132, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 136, "name": "intensityUnits", "transient": false, "type": 1, "value": 0},
+            {"id": 133, "name": "blackbodyTemp", "transient": false, "type": 0, "value": 6500},
+            {"id": 134, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 135, "name": "excludeIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 137, "name": "targeted", "transient": false, "type": 4, "value": 0},
+            {"id": 138, "name": "targetDistance", "transient": false, "type": 0, "value": 100},
+            {"id": 161, "name": "height", "transient": false, "type": 7, "value": 20},
+            {"id": 160, "name": "width", "transient": false, "type": 7, "value": 20},
+            {"id": 162, "name": "directionality", "transient": false, "type": 0, "value": 0},
+            {"id": 163, "name": "segments", "transient": false, "type": 1, "value": 16},
+            {"id": 124, "name": "iesOn", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "iesFile", "transient": false, "type": 9, "value": ""},
+            {"id": 127, "name": "iesSharpnessFake", "transient": false, "type": 4, "value": 1},
+            {"id": 126, "name": "gizmoDisplaySize", "transient": false, "type": 0, "value": 1},
+            {"id": 139, "name": "texmap", "transient": false, "type": 15, "value": null},
+            {"id": 140, "name": "shadowcatcherIlluminator", "transient": false, "type": 4, "value": 0},
+            {"id": 141, "name": "twosidedEmission", "transient": false, "type": 4, "value": 0},
+            {"id": 142, "name": "viewportWireframe", "transient": false, "type": 4, "value": 0},
+            {"id": 170, "name": "nondirectionalFake", "transient": false, "type": 4, "value": 1},
+            {"id": 143, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x423045e5", "0x294c5879"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnTurned",
@@ -810,6 +1707,44 @@
       "index": 18,
       "instances": [19],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 100, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 105, "name": "visibleDirectly", "transient": false, "type": 4, "value": 1},
+            {"id": 115, "name": "visibleRefl", "transient": false, "type": 4, "value": 0},
+            {"id": 116, "name": "visibleRefr", "transient": false, "type": 4, "value": 1},
+            {"id": 101, "name": "intensity", "transient": false, "type": 0, "value": 0.5},
+            {"id": 107, "name": "colorMode", "transient": false, "type": 1, "value": 0},
+            {"id": 108, "name": "colorDirect", "transient": false, "type": 2, "value": [1, 0.784314, 0.588235]},
+            {"id": 109, "name": "blackbodyTemperature", "transient": false, "type": 0, "value": 6500},
+            {"id": 104, "name": "sizeMultiplier", "transient": false, "type": 0, "value": 2},
+            {"id": 106, "name": "removedParam", "transient": false, "type": 0, "value": 0},
+            {"id": 112, "name": "removedParam", "transient": false, "type": 4, "value": 0},
+            {"id": 113, "name": "removedParam", "transient": false, "type": 4, "value": 0},
+            {"id": 114, "name": "textured", "transient": false, "type": 4, "value": 0},
+            {"id": 117, "name": "excludeList", "transient": false, "type": 2065, "value": []},
+            {"id": 118, "name": "excludeListIncludeMod", "transient": false, "type": 4, "value": 0},
+            {"id": 102, "name": "removedParam", "transient": false, "type": 5, "value": 0},
+            {"id": 103, "name": "removedParam", "transient": false, "type": 5, "value": 0},
+            {"id": 119, "name": "targeted", "transient": false, "type": 4, "value": 1},
+            {"id": 120, "name": "targetDistance", "transient": false, "type": 0, "value": 0},
+            {"id": 121, "name": "lightmixBakeOn", "transient": false, "type": 4, "value": 0},
+            {"id": 122, "name": "lightmixBakeColor", "transient": false, "type": 2, "value": [1, 1, 1]},
+            {"id": 123, "name": "visibleCaustics", "transient": false, "type": 4, "value": 1},
+            {"id": 125, "name": "legacyMode", "transient": false, "type": 4, "value": 0},
+            {"id": 124, "name": "legacyColor", "transient": false, "type": 4, "value": 0},
+            {"id": 126, "name": "shadowsFromClouds", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x7c3a3c80", "0x09cf576f"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnSun",
@@ -844,6 +1779,7 @@
       "index": 19,
       "instances": [20],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCrnSun.Target",
@@ -878,6 +1814,7 @@
       "index": 20,
       "instances": [21],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureCrnBox",
@@ -893,9 +1830,151 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x62a85dcc", "0x523c3604"], "class_name": "Corona"},
+  "renderer": {
+    "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 151, "name": "bg.overrideDirect", "transient": false, "type": 4, "value": 1},
+          {"id": 153, "name": "bg.overrideReflect", "transient": false, "type": 4, "value": 1},
+          {"id": 172, "name": "bg.overrideRefract", "transient": false, "type": 4, "value": 1},
+          {"id": 1015, "name": "bg.texmapUseReflect", "transient": false, "type": 4, "value": 1},
+          {"id": 1013, "name": "bg.texmapUseMain", "transient": false, "type": 4, "value": 1},
+          {"id": 1016, "name": "bg.texmapUseRefract", "transient": false, "type": 4, "value": 1},
+          {"id": 1014, "name": "bg.texmapUseDirect", "transient": false, "type": 4, "value": 1},
+          {"id": 192, "name": "bg.color", "transient": false, "type": 2, "value": [0.117647, 0.235294, 0.352941]},
+          {"id": 190, "name": "bg.colorDirect", "transient": false, "type": 2, "value": [0.352941, 0.117647, 0.235294]},
+          {"id": 191, "name": "bg.colorReflect", "transient": false, "type": 2, "value": [0.235294, 0.352941, 0.117647]},
+          {"id": 189, "name": "bg.colorRefract", "transient": false, "type": 2, "value": [0.0392157, 0.27451, 0.509804]},
+          {"id": 1001, "name": "bg.texmap", "transient": false, "type": 15, "value": null},
+          {"id": 1002, "name": "bg.texmapDirect", "transient": false, "type": 15, "value": null},
+          {"id": 1003, "name": "bg.texmapReflect", "transient": false, "type": 15, "value": 3},
+          {"id": 1012, "name": "bg.texmapRefract", "transient": false, "type": 15, "value": null},
+          {"id": 341, "name": "colorMap.iso", "transient": false, "type": 0, "value": 200},
+          {"id": 342, "name": "colorMap.fStop", "transient": false, "type": 0, "value": 5.6},
+          {"id": 343, "name": "colorMap.shutterSpeed", "transient": false, "type": 0, "value": 60},
+          {"id": 1057, "name": "bg.source", "transient": false, "type": 1, "value": 1},
+          {"id": 331, "name": "colorMap.enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 1111, "name": "bg.mapCount", "transient": false, "type": 1, "value": 2},
+          {"id": 1113, "name": "bg.colorList", "transient": false, "type": 2050, "value": [[1, 1, 1], [1, 1, 1]]},
+          {"id": 1112, "name": "bg.texmapList", "transient": false, "type": 2063, "value": [null, null]},
+          {"id": 390, "name": "colorMap.pipeline", "transient": false, "type": 18, "value": {"class_id": ["0x2e5f31eb", "0x403b3c5f"], "superclass": 512}},
+          {"id": 1970, "name": "colorSpace", "transient": false, "type": 1, "value": 2}
+        ],
+        "ref": 0
+      }
+    ],
+    "class_id": ["0x62a85dcc", "0x523c3604"],
+    "class_name": "Corona",
+    "operators": [
+      {
+      "blocks": [
+      {
+        "block_id": 1019,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 10001, "name": "colorMappingOperator.nextOperator", "transient": false, "type": 18, "value": {"class_id": ["0x55331e8e", "0x277eb5f9"], "superclass": 512}},
+          {"id": 10002, "name": "colorMappingOperator.id", "transient": false, "type": 1, "value": -285053231},
+          {"id": 20001, "name": "colorMappingOperator.enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 20002, "name": "colorMappingOperator.opacity", "transient": false, "type": 0, "value": 1}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x2e5f31eb", "0x403b3c5f"]
+    },
+      {
+      "blocks": [
+      {
+        "block_id": 1007,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 10001, "name": "colorMappingOperator.nextOperator", "transient": false, "type": 18, "value": {"class_id": ["0x04007749", "0x6febc975"], "superclass": 512}},
+          {"id": 10002, "name": "colorMappingOperator.id", "transient": false, "type": 1, "value": 976342883},
+          {"id": 20001, "name": "colorMappingOperator.enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 348, "name": "colorMappingOperator.saturation", "transient": false, "type": 0, "value": 0.3}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x55331e8e", "0x277eb5f9"]
+    },
+      {
+      "blocks": [
+      {
+        "block_id": 1000,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 10001, "name": "colorMappingOperator.nextOperator", "transient": false, "type": 18, "value": {"class_id": ["0x7376c7bd", "0x51683164"], "superclass": 512}},
+          {"id": 10002, "name": "colorMappingOperator.id", "transient": false, "type": 1, "value": -22946435},
+          {"id": 20001, "name": "colorMappingOperator.enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 339, "name": "colorMappingOperator.contrast", "transient": false, "type": 0, "value": 2}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x04007749", "0x6febc975"]
+    },
+      {
+      "blocks": [
+      {
+        "block_id": 1004,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 10001, "name": "colorMappingOperator.nextOperator", "transient": false, "type": 18, "value": {"class_id": ["0x1443746e", "0xe4b5f51b"], "superclass": 512}},
+          {"id": 10002, "name": "colorMappingOperator.id", "transient": false, "type": 1, "value": -1714956105},
+          {"id": 20001, "name": "colorMappingOperator.enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 891, "name": "colorMappingOperator.greenMagentaTint", "transient": false, "type": 0, "value": 0.1}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x7376c7bd", "0x51683164"]
+    },
+      {
+      "blocks": [
+      {
+        "block_id": 1010,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 10001, "name": "colorMappingOperator.nextOperator", "transient": false, "type": 18, "value": {"class_id": ["0xd074a0d6", "0x21915ce9"], "superclass": 512}},
+          {"id": 10002, "name": "colorMappingOperator.id", "transient": false, "type": 1, "value": -1085885292},
+          {"id": 20001, "name": "colorMappingOperator.enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 333, "name": "colorMappingOperator.colorTemperature", "transient": false, "type": 0, "value": 5000}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x1443746e", "0xe4b5f51b"]
+    },
+      {
+      "blocks": [
+      {
+        "block_id": 1002,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 10001, "name": "colorMappingOperator.nextOperator", "transient": false, "type": 18, "value": null},
+          {"id": 10002, "name": "colorMappingOperator.id", "transient": false, "type": 1, "value": 1678340185},
+          {"id": 20001, "name": "colorMappingOperator.enabled", "transient": false, "type": 4, "value": 1},
+          {"id": 340, "name": "colorMappingOperator.simpleExposure", "transient": false, "type": 0, "value": 1.5}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0xd074a0d6", "0x21915ce9"]
+    }
+    ]
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

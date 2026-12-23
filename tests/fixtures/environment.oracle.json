@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0.0392157, 0.0784314, 0.117647],
+    "background": [0.156863, 0.313726, 0.470588],
+    "exposure_control": null,
+    "level": 1.3,
+    "map": 1,
+    "tint": [0.980392, 0.941176, 0.784314],
+    "use_map": true
+  },
   "file": "environment.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -266,6 +275,232 @@
       "parts": [],
       "subs": [],
       "superclass": 3072
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "clipu", "transient": false, "type": 0, "value": 0},
+          {"id": 1, "name": "clipv", "transient": false, "type": 0, "value": 0},
+          {"id": 2, "name": "clipw", "transient": false, "type": 0, "value": 1},
+          {"id": 3, "name": "cliph", "transient": false, "type": 0, "value": 1},
+          {"id": 4, "name": "jitter", "transient": false, "type": 0, "value": 1},
+          {"id": 5, "name": "useJitter", "transient": false, "type": 4, "value": 0},
+          {"id": 6, "name": "apply", "transient": false, "type": 4, "value": 0},
+          {"id": 7, "name": "cropPlace", "transient": false, "type": 1, "value": 0},
+          {"id": 8, "name": "filtering", "transient": false, "type": 1, "value": 0},
+          {"id": 9, "name": "monoOutput", "transient": false, "type": 1, "value": 0},
+          {"id": 10, "name": "rgbOutput", "transient": false, "type": 1, "value": 0},
+          {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
+          {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
+          {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
+          {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "fixture_env.png"}
+        ],
+        "ref": 1
+      },
+      {
+        "block_id": 1,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "startTime", "transient": false, "type": 12, "value": 0},
+          {"id": 1, "name": "playBackRate", "transient": false, "type": 0, "value": 1},
+          {"id": 2, "name": "endCondition", "transient": false, "type": 1, "value": 0},
+          {"id": 3, "name": "tieTimeToMatIDs", "transient": false, "type": 4, "value": 0}
+        ],
+        "ref": 3
+      }
+    ],
+      "class_id": ["0x00000240", "0x00000000"],
+      "class_name": "Bitmaptexture",
+      "index": 1,
+      "name": "FixtureEnvBitmap",
+      "parts": [
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 0},
+          {"index": 1, "type": 0, "value": 0},
+          {"index": 2, "type": 0, "value": 1},
+          {"index": 3, "type": 0, "value": 1},
+          {"index": 4, "type": 0, "value": 0},
+          {"index": 5, "type": 0, "value": 0},
+          {"index": 6, "type": 0, "value": 0},
+          {"index": 7, "type": 0, "value": 1},
+          {"index": 8, "type": 0, "value": 1},
+          {"index": 9, "type": 0, "value": 1},
+          {"index": 10, "type": 1, "value": 1},
+          {"index": 11, "type": 0, "value": 0},
+          {"index": 12, "type": 0, "value": 0}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000100", "0x00000000"],
+        "ref": 0
+      },
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 1},
+          {"index": 1, "type": 0, "value": 0},
+          {"index": 2, "type": 0, "value": 1},
+          {"index": 3, "type": 0, "value": 1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000100", "0x00000000"],
+        "ref": 2
+      }
+    ],
+      "subs": [],
+      "superclass": 3088
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "HDRIMapName", "transient": false, "type": 9, "value": "fixture_env_gi.png"},
+          {"id": 1, "name": "multiplier", "transient": false, "type": 0, "value": 1},
+          {"id": 9, "name": "renderMultiplier", "transient": false, "type": 0, "value": 1},
+          {"id": 2, "name": "mapType", "transient": false, "type": 1, "value": 2},
+          {"id": 38, "name": "mapSource", "transient": false, "type": 15, "value": null},
+          {"id": 39, "name": "mapSource_on", "transient": false, "type": 4, "value": 1},
+          {"id": 3, "name": "horizontalRotation", "transient": false, "type": 5, "value": 0},
+          {"id": 4, "name": "verticalRotation", "transient": false, "type": 5, "value": 0},
+          {"id": 36, "name": "axialRotation", "transient": false, "type": 5, "value": 0},
+          {"id": 5, "name": "horizontalFlip", "transient": false, "type": 4, "value": 0},
+          {"id": 6, "name": "verticalFlip", "transient": false, "type": 4, "value": 0},
+          {"id": 26, "name": "ground_on", "transient": false, "type": 4, "value": 0},
+          {"id": 27, "name": "ground_position", "transient": false, "type": 3, "value": [0, 0, 0]},
+          {"id": 28, "name": "ground_radius", "transient": false, "type": 0, "value": 1000},
+          {"id": 7, "name": "mapChannel", "transient": false, "type": 1, "value": 1},
+          {"id": 8, "name": "gamma", "transient": false, "type": 0, "value": 1},
+          {"id": 25, "name": "color_space", "transient": false, "type": 1, "value": 4},
+          {"id": 12, "name": "interpType", "transient": false, "type": 1, "value": 3},
+          {"id": 16, "name": "cropplace_on", "transient": false, "type": 4, "value": 0},
+          {"id": 17, "name": "cropplace_mode", "transient": false, "type": 1, "value": 0},
+          {"id": 18, "name": "cropplace_u", "transient": false, "type": 0, "value": 0},
+          {"id": 19, "name": "cropplace_v", "transient": false, "type": 0, "value": 0},
+          {"id": 20, "name": "cropplace_width", "transient": false, "type": 0, "value": 1},
+          {"id": 21, "name": "cropplace_height", "transient": false, "type": 0, "value": 1},
+          {"id": 22, "name": "rgbOutput", "transient": false, "type": 1, "value": 0},
+          {"id": 23, "name": "monoOutput", "transient": false, "type": 1, "value": 0},
+          {"id": 24, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
+          {"id": 29, "name": "udim_u_tile", "transient": false, "type": 1, "value": 1},
+          {"id": 30, "name": "udim_v_tile", "transient": false, "type": 1, "value": 1},
+          {"id": 31, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 32, "name": "filterMode", "transient": false, "type": 1, "value": 2},
+          {"id": 34, "name": "filterSharpness", "transient": false, "type": 0, "value": 4},
+          {"id": 35, "name": "filterMaxAspect", "transient": false, "type": 0, "value": 32},
+          {"id": 40, "name": "filterMult", "transient": false, "type": 0, "value": 1},
+          {"id": 37, "name": "ocioColorSpace", "transient": false, "type": 4, "value": 0},
+          {"id": 42, "name": "viewport_useFullResolution", "transient": false, "type": 4, "value": 0},
+          {"id": 43, "name": "", "transient": false, "type": 8, "value": ""}
+        ],
+        "ref": 0
+      },
+      {
+        "block_id": 1,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 10, "name": "hdri_memLimit", "transient": false, "type": 1, "value": 1000},
+          {"id": 11, "name": "clear_memory", "transient": false, "type": 4, "value": 0}
+        ],
+        "ref": 1
+      },
+      {
+        "block_id": 2,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 13, "name": "iflStartFrame", "transient": false, "type": 12, "value": 0},
+          {"id": 14, "name": "iflEndCondition", "transient": false, "type": 1, "value": 0},
+          {"id": 15, "name": "iflPlaybackRate", "transient": false, "type": 0, "value": 1}
+        ],
+        "ref": 3
+      },
+      {
+        "block_id": 3,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 41, "name": "rgbColorSpace", "transient": false, "type": 1, "value": 0}
+        ],
+        "ref": 5
+      }
+    ],
+      "class_id": ["0x6769144b", "0x02c1017d"],
+      "class_name": "VRayBitmap",
+      "index": 2,
+      "name": "FixtureEnvGIMap",
+      "parts": [
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 0},
+          {"index": 1, "type": 0, "value": 0},
+          {"index": 2, "type": 0, "value": 1},
+          {"index": 3, "type": 0, "value": 1},
+          {"index": 4, "type": 0, "value": 0},
+          {"index": 5, "type": 0, "value": 0},
+          {"index": 6, "type": 0, "value": 0},
+          {"index": 7, "type": 0, "value": 1},
+          {"index": 8, "type": 0, "value": 1},
+          {"index": 9, "type": 0, "value": 1},
+          {"index": 10, "type": 1, "value": 1},
+          {"index": 11, "type": 0, "value": 0},
+          {"index": 12, "type": 0, "value": 0}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000100", "0x00000000"],
+        "ref": 2
+      },
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 1},
+          {"index": 1, "type": 0, "value": 0},
+          {"index": 2, "type": 0, "value": 1},
+          {"index": 3, "type": 0, "value": 1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000100", "0x00000000"],
+        "ref": 4
+      }
+    ],
+      "subs": [],
+      "superclass": 3088
     }
   ],
   "materials": [
@@ -294,6 +529,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureEnvBox",
@@ -309,9 +545,43 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x73bab286", "0x77f8fd0c"], "class_name": "V_Ray_5__update_2_1"},
+  "renderer": {
+    "blocks": [
+      {
+        "block_id": 7,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 60, "name": "environment_gi_on", "transient": false, "type": 4, "value": 1},
+          {"id": 61, "name": "environment_gi_color", "transient": false, "type": 2, "value": [0.235294, 0.431373, 0.784314]},
+          {"id": 62, "name": "environment_gi_color_multiplier", "transient": false, "type": 0, "value": 1.7},
+          {"id": 63, "name": "environment_gi_map", "transient": false, "type": 15, "value": 2},
+          {"id": 64, "name": "environment_gi_map_on", "transient": false, "type": 4, "value": 1},
+          {"id": 143, "name": "environment_rr_on", "transient": false, "type": 4, "value": 1},
+          {"id": 144, "name": "environment_rr_color", "transient": false, "type": 2, "value": [0.784314, 0.588235, 0.392157]},
+          {"id": 145, "name": "environment_rr_color_multiplier", "transient": false, "type": 0, "value": 0.6},
+          {"id": 146, "name": "environment_rr_map", "transient": false, "type": 15, "value": null},
+          {"id": 147, "name": "environment_rr_map_on", "transient": false, "type": 4, "value": 1},
+          {"id": 249, "name": "environment_refract_on", "transient": false, "type": 4, "value": 1},
+          {"id": 250, "name": "environment_refract_color", "transient": false, "type": 2, "value": [0.0784314, 0.784314, 0.352941]},
+          {"id": 251, "name": "environment_refract_color_multiplier", "transient": false, "type": 0, "value": 2.2},
+          {"id": 252, "name": "environment_refract_map", "transient": false, "type": 15, "value": null},
+          {"id": 253, "name": "environment_refract_map_on", "transient": false, "type": 4, "value": 1},
+          {"id": 340, "name": "environment_secondaryMatte_on", "transient": false, "type": 4, "value": 1},
+          {"id": 341, "name": "environment_secondaryMatte_color", "transient": false, "type": 2, "value": [0.470588, 0.156863, 0.627451]},
+          {"id": 342, "name": "environment_secondaryMatte_color_multiplier", "transient": false, "type": 0, "value": 0.9},
+          {"id": 343, "name": "environment_secondaryMatte_map", "transient": false, "type": 15, "value": null},
+          {"id": 344, "name": "environment_secondaryMatte_map_on", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 9
+      }
+    ],
+    "class_id": ["0x73bab286", "0x77f8fd0c"],
+    "class_name": "V_Ray_5__update_2_1",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

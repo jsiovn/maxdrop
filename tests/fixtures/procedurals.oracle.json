@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "procedurals.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -152,7 +161,7 @@
           {"id": 4, "name": "map2", "transient": false, "type": 15, "value": null},
           {"id": 5, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
           {"id": 6, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
-          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": null}
+          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}}
         ],
         "ref": 1
       }
@@ -340,7 +349,7 @@
           {"id": 4, "name": "map2", "transient": false, "type": 15, "value": null},
           {"id": 5, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
           {"id": 6, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
-          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": null}
+          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}}
         ],
         "ref": 1
       }
@@ -528,7 +537,7 @@
           {"id": 4, "name": "map2", "transient": false, "type": 15, "value": null},
           {"id": 5, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
           {"id": 6, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
-          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": null}
+          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}}
         ],
         "ref": 1
       }
@@ -716,7 +725,7 @@
           {"id": 4, "name": "map2", "transient": false, "type": 15, "value": 9},
           {"id": 5, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
           {"id": 6, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
-          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": null}
+          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}}
         ],
         "ref": 1
       }
@@ -774,7 +783,7 @@
           {"id": 4, "name": "map2", "transient": false, "type": 15, "value": null},
           {"id": 5, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
           {"id": 6, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
-          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": null}
+          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}}
         ],
         "ref": 1
       }
@@ -829,7 +838,7 @@
           {"id": 4, "name": "map2", "transient": false, "type": 15, "value": null},
           {"id": 5, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
           {"id": 6, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
-          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": null}
+          {"id": 7, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}}
         ],
         "ref": 1
       }
@@ -1029,8 +1038,8 @@
           {"id": 16, "name": "noiseThresholdLow", "transient": false, "type": 0, "value": 0},
           {"id": 17, "name": "noiseThresholdHigh", "transient": false, "type": 0, "value": 1},
           {"id": 18, "name": "noiseThresholdSMooth", "transient": false, "type": 0, "value": 0},
-          {"id": 19, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 20, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 19, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 20, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 1
       }
@@ -1248,8 +1257,8 @@
           {"id": 16, "name": "noiseThresholdLow", "transient": false, "type": 0, "value": 0},
           {"id": 17, "name": "noiseThresholdHigh", "transient": false, "type": 0, "value": 1},
           {"id": 18, "name": "noiseThresholdSMooth", "transient": false, "type": 0, "value": 0},
-          {"id": 19, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 20, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 19, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 20, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 1
       }
@@ -2084,7 +2093,7 @@
           {"id": 6, "name": "size", "transient": false, "type": 0, "value": 5080},
           {"id": 7, "name": "strength", "transient": false, "type": 0, "value": 20},
           {"id": 8, "name": "iterations", "transient": false, "type": 1, "value": 2},
-          {"id": 9, "name": "coords", "transient": false, "type": 18, "value": null}
+          {"id": 9, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3120}}
         ],
         "ref": 1
       }
@@ -2269,8 +2278,8 @@
           {"id": 9, "name": "thresholdLow", "transient": false, "type": 0, "value": 0.3},
           {"id": 10, "name": "thresholdHigh", "transient": false, "type": 0, "value": 0.7},
           {"id": 11, "name": "type", "transient": false, "type": 1, "value": 0},
-          {"id": 12, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 13, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 12, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3120}},
+          {"id": 13, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 1
       }
@@ -2473,8 +2482,8 @@
           {"id": 9, "name": "thresholdLow", "transient": false, "type": 0, "value": 0.3},
           {"id": 10, "name": "thresholdHigh", "transient": false, "type": 0, "value": 0.7},
           {"id": 11, "name": "type", "transient": false, "type": 1, "value": 1},
-          {"id": 12, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 13, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 12, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3120}},
+          {"id": 13, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 1
       }
@@ -2677,8 +2686,8 @@
           {"id": 9, "name": "thresholdLow", "transient": false, "type": 0, "value": 0.3},
           {"id": 10, "name": "thresholdHigh", "transient": false, "type": 0, "value": 0.7},
           {"id": 11, "name": "type", "transient": false, "type": 1, "value": 2},
-          {"id": 12, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 13, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 12, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3120}},
+          {"id": 13, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 1
       }
@@ -2890,8 +2899,8 @@
           {"id": 18, "name": "roughness", "transient": false, "type": 0, "value": 0},
           {"id": 19, "name": "smooth", "transient": false, "type": 0, "value": 0.1},
           {"id": 20, "name": "adaptive", "transient": false, "type": 4, "value": 1},
-          {"id": 21, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 22, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 21, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3120}},
+          {"id": 22, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 0
       }
@@ -3103,8 +3112,8 @@
           {"id": 18, "name": "roughness", "transient": false, "type": 0, "value": 0},
           {"id": 19, "name": "smooth", "transient": false, "type": 0, "value": 0.1},
           {"id": 20, "name": "adaptive", "transient": false, "type": 4, "value": 1},
-          {"id": 21, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 22, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 21, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3120}},
+          {"id": 22, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 0
       }
@@ -3196,6 +3205,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureCheckerDefaultBox",
@@ -3230,6 +3240,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": 1,
       "modifiers": [],
       "name": "FixtureCheckerTiledBox",
@@ -3264,6 +3275,7 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": null,
       "material": 2,
       "modifiers": [],
       "name": "FixtureCheckerSoftBox",
@@ -3298,6 +3310,7 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": null,
       "material": 3,
       "modifiers": [],
       "name": "FixtureCheckerNestedBox",
@@ -3332,6 +3345,7 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": null,
       "material": 4,
       "modifiers": [],
       "name": "FixtureGradientLinearBox",
@@ -3366,6 +3380,7 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": null,
       "material": 5,
       "modifiers": [],
       "name": "FixtureGradientRadialBox",
@@ -3400,6 +3415,7 @@
       "index": 6,
       "instances": [7],
       "layer": "0",
+      "light": null,
       "material": 6,
       "modifiers": [],
       "name": "FixtureRampLinearBox",
@@ -3434,6 +3450,7 @@
       "index": 7,
       "instances": [8],
       "layer": "0",
+      "light": null,
       "material": 7,
       "modifiers": [],
       "name": "FixtureRampRadialBox",
@@ -3468,6 +3485,7 @@
       "index": 8,
       "instances": [9],
       "layer": "0",
+      "light": null,
       "material": 8,
       "modifiers": [],
       "name": "FixtureRampTiledBox",
@@ -3502,6 +3520,7 @@
       "index": 9,
       "instances": [10],
       "layer": "0",
+      "light": null,
       "material": 9,
       "modifiers": [],
       "name": "FixtureDentBox",
@@ -3536,6 +3555,7 @@
       "index": 10,
       "instances": [11],
       "layer": "0",
+      "light": null,
       "material": 10,
       "modifiers": [],
       "name": "FixtureNoiseRegularBox",
@@ -3570,6 +3590,7 @@
       "index": 11,
       "instances": [12],
       "layer": "0",
+      "light": null,
       "material": 11,
       "modifiers": [],
       "name": "FixtureNoiseFractalBox",
@@ -3604,6 +3625,7 @@
       "index": 12,
       "instances": [13],
       "layer": "0",
+      "light": null,
       "material": 12,
       "modifiers": [],
       "name": "FixtureNoiseTurbulenceBox",
@@ -3638,6 +3660,7 @@
       "index": 13,
       "instances": [14],
       "layer": "0",
+      "light": null,
       "material": 13,
       "modifiers": [],
       "name": "FixtureCellularCircularBox",
@@ -3672,6 +3695,7 @@
       "index": 14,
       "instances": [15],
       "layer": "0",
+      "light": null,
       "material": 14,
       "modifiers": [],
       "name": "FixtureCellularChipsBox",
@@ -3687,9 +3711,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 280, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

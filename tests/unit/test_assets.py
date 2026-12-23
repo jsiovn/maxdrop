@@ -24,7 +24,7 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
                 "corona_light": 3, "vray_texmaps": 12, "texmap_wrappers": 17,
                 "falloff_curve": 2,
                 "corona_mix_blends": 1,
-                "layered": 3}  # every other fixture names no file
+                "layered": 3}  # no other fixture's material names a file
 # files no material names: lights_photometric's web and IES file (one asset for both)
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
                 "corona_lights": [("Photometric", "fixture_crn.ies")]}  # corona_lights: a CoronaLight's IES file
@@ -40,6 +40,12 @@ if _PKG not in sys.modules:
     _pkg = types.ModuleType(_PKG)
     _pkg.__path__ = [os.path.join(ROOT, "maxdrop")]
     sys.modules[_PKG] = _pkg
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests.parity_support import graph_roots  # noqa: E402 (after the loader)
 # assets.py imports ..pathnames: the reader needs its parent package
 cfb = importlib.import_module(_PKG + ".reader.cfb")
 classids = importlib.import_module(_PKG + ".reader.classids")
@@ -221,11 +227,12 @@ class FixtureTest(unittest.TestCase):
                     self.assertEqual(sorted((e.type, e.path) for e in t), DOME_ASSETS[name])
                 others = sorted((e.type, e.path) for e in t if e.type != "Bitmap")
                 self.assertEqual(others, LIGHT_ASSETS.get(name, []))
-                expected = _oracle_file_names(_oracle(path))
+                oracle = _oracle(path)
+                expected = _oracle_file_names(oracle)
                 s = scene.Scene.from_file(cf)
                 g = materials.MaterialGraph(s)
                 found = {}
-                for i in g.walk(s.node(n).material for n in s.walk()):
+                for i in g.walk(graph_roots(s, oracle)):
                     m = g.get(i)
                     entry = assets.bitmap_file(t, m)
                     if entry is not None:
@@ -241,7 +248,7 @@ class FixtureTest(unittest.TestCase):
                 self.assertEqual(found, expected)
                 checked += len(found)
                 del cf
-        self.assertEqual(checked, sum(ASSET_COUNTS.values()))
+        self.assertEqual(checked, sum(ASSET_COUNTS.values()) + sum(len(v) for v in DOME_ASSETS.values()))
 
     def test_falls_back_to_the_older_stream(self):
         data = record(G1, "Bitmap", "a.png") + record(G2, "Photometric", "b.ies")

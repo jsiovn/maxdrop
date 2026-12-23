@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": 1,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "environment_sky.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -135,6 +144,41 @@
     ],
       "subs": [],
       "superclass": 3072
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 2, "name": "manual_sun_node", "transient": false, "type": 4, "value": 1},
+          {"id": 0, "name": "sun_node", "transient": false, "type": 17, "value": null},
+          {"id": 8, "name": "", "transient": false, "type": 4, "value": 0},
+          {"id": 1, "name": "sun_turbidity", "transient": false, "type": 0, "value": 5},
+          {"id": 5, "name": "sun_ozone", "transient": false, "type": 0, "value": 0.2},
+          {"id": 6, "name": "sun_water", "transient": false, "type": 0, "value": 3},
+          {"id": 3, "name": "sun_intensity_multiplier", "transient": false, "type": 0, "value": 0.03},
+          {"id": 9, "name": "", "transient": false, "type": 4, "value": 1},
+          {"id": 4, "name": "sun_size_multiplier", "transient": false, "type": 0, "value": 1.5},
+          {"id": 12, "name": "sun_filter_color", "transient": false, "type": 2, "value": [1, 0.862745, 0.705882]},
+          {"id": 7, "name": "sun_invisible", "transient": false, "type": 4, "value": 1},
+          {"id": 10, "name": "sky_model", "transient": false, "type": 1, "value": 3},
+          {"id": 11, "name": "indirect_horiz_illum", "transient": false, "type": 0, "value": 30000},
+          {"id": 13, "name": "ground_albedo", "transient": false, "type": 2, "value": [0.235294, 0.196078, 0.156863]},
+          {"id": 14, "name": "blend_angle", "transient": false, "type": 0, "value": 4},
+          {"id": 15, "name": "horizon_offset", "transient": false, "type": 0, "value": 2}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x48480b4e", "0x62ff5a90"],
+      "class_name": "VRaySky",
+      "index": 1,
+      "name": "FixtureSkyMap",
+      "parts": [],
+      "subs": [],
+      "superclass": 3088
     }
   ],
   "materials": [
@@ -163,6 +207,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureSkySun.Target",
@@ -197,6 +242,45 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 10, "name": "", "transient": false, "type": 4, "value": 0},
+            {"id": 0, "name": "enabled", "transient": false, "type": 4, "value": 1},
+            {"id": 2, "name": "intensity_multiplier", "transient": false, "type": 0, "value": 0.8},
+            {"id": 3, "name": "size_multiplier", "transient": false, "type": 0, "value": 2},
+            {"id": 17, "name": "filter_color", "transient": false, "type": 2, "value": [1, 0.941176, 0.823529]},
+            {"id": 18, "name": "color_mode", "transient": false, "type": 1, "value": 0},
+            {"id": 12, "name": "sky_model", "transient": false, "type": 1, "value": 4},
+            {"id": 21, "name": "ground_albedo", "transient": false, "type": 2, "value": [0.352941, 0.313726, 0.27451]},
+            {"id": 13, "name": "indirect_horiz_illum", "transient": false, "type": 0, "value": 20000},
+            {"id": 22, "name": "blend_angle", "transient": false, "type": 0, "value": 6},
+            {"id": 23, "name": "horizon_offset", "transient": false, "type": 0, "value": 1},
+            {"id": 1, "name": "turbidity", "transient": false, "type": 0, "value": 4},
+            {"id": 5, "name": "ozone", "transient": false, "type": 0, "value": 0.5},
+            {"id": 9, "name": "invisible", "transient": false, "type": 4, "value": 0},
+            {"id": 14, "name": "affect_diffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 19, "name": "diffuse_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 15, "name": "affect_specular", "transient": false, "type": 4, "value": 1},
+            {"id": 20, "name": "specular_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 24, "name": "affect_atmospherics", "transient": false, "type": 4, "value": 1},
+            {"id": 25, "name": "atmospherics_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 16, "name": "cast_atmospheric_shadows", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "shadow_bias", "transient": false, "type": 0, "value": 0.2},
+            {"id": 4, "name": "shadow_subdivs", "transient": false, "type": 1, "value": 3},
+            {"id": 7, "name": "photon_emit_radius", "transient": false, "type": 7, "value": 50},
+            {"id": 8, "name": "water_vapour", "transient": false, "type": 0, "value": 1},
+            {"id": 11, "name": "lighting units", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x732c0383", "0x7d993776"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureSkySun",
@@ -231,6 +315,29 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 10, "name": "multiplier", "transient": false, "type": 0, "value": 1.5},
+            {"id": 0, "name": "color", "transient": false, "type": 2, "value": [0.784314, 0.862745, 1]},
+            {"id": 4, "name": "rays_per_sample", "transient": false, "type": 1, "value": 12},
+            {"id": 11, "name": "ray_bias", "transient": false, "type": 0, "value": 0.01},
+            {"id": 13, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 12, "name": "castShadows", "transient": false, "type": 4, "value": 1},
+            {"id": 2, "name": "sky_color_map", "transient": false, "type": 15, "value": null},
+            {"id": 3, "name": "sky_color_map_on", "transient": false, "type": 4, "value": 1},
+            {"id": 1, "name": "sky_color_map_amt", "transient": false, "type": 0, "value": 100},
+            {"id": 7, "name": "sky_mode", "transient": false, "type": 1, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x7bf61478", "0x522e4705"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureSkyLight",
@@ -265,6 +372,29 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 10, "name": "multiplier", "transient": false, "type": 0, "value": 0.8},
+            {"id": 0, "name": "color", "transient": false, "type": 2, "value": [0.95, 0.95, 1]},
+            {"id": 4, "name": "rays_per_sample", "transient": false, "type": 1, "value": 20},
+            {"id": 11, "name": "ray_bias", "transient": false, "type": 0, "value": 0.005},
+            {"id": 13, "name": "on", "transient": false, "type": 4, "value": 0},
+            {"id": 12, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 2, "name": "sky_color_map", "transient": false, "type": 15, "value": null},
+            {"id": 3, "name": "sky_color_map_on", "transient": false, "type": 4, "value": 1},
+            {"id": 1, "name": "sky_color_map_amt", "transient": false, "type": 0, "value": 100},
+            {"id": 7, "name": "sky_mode", "transient": false, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x7bf61478", "0x522e4705"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureSkyLightEnv",
@@ -299,6 +429,29 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 10, "name": "multiplier", "transient": false, "type": 0, "value": 1},
+            {"id": 0, "name": "color", "transient": false, "type": 2, "value": [0.95, 0.95, 1]},
+            {"id": 4, "name": "rays_per_sample", "transient": false, "type": 1, "value": 20},
+            {"id": 11, "name": "ray_bias", "transient": false, "type": 0, "value": 0.005},
+            {"id": 13, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 12, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 2, "name": "sky_color_map", "transient": false, "type": 15, "value": null},
+            {"id": 3, "name": "sky_color_map_on", "transient": false, "type": 4, "value": 1},
+            {"id": 1, "name": "sky_color_map_amt", "transient": false, "type": 0, "value": 60},
+            {"id": 7, "name": "sky_mode", "transient": false, "type": 1, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x7bf61478", "0x522e4705"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureSkyLightMap",
@@ -333,6 +486,7 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureSkyBox",
@@ -348,9 +502,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

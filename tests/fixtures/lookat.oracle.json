@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "lookat.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -163,6 +172,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCam.Target",
@@ -185,7 +195,33 @@
       "base_verts": null,
       "bbox_max": [116.024, -174.05, 105.414],
       "bbox_min": [81.7618, -217.664, 54.5856],
-      "camera": {"fov": 45, "hither": 1, "manual_clip": false, "ortho": false, "tdist": 0, "yon": 1000},
+      "camera": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 0, "value": 0.785398},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 0, "value": 1},
+            {"index": 3, "type": 0, "value": 1000},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 1000},
+            {"index": 6, "type": 4, "value": 0},
+            {"index": 7, "type": 4, "value": 0},
+            {"index": 8, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        }
+      ],
+        "fov": 45,
+        "hither": 1,
+        "manual_clip": false,
+        "ortho": false,
+        "tdist": 0,
+        "yon": 1000
+      },
       "cast_shadows": true,
       "eval_faces": null,
       "eval_maps": null,
@@ -197,6 +233,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCam",
@@ -231,6 +268,7 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCamRoll.Target",
@@ -253,7 +291,33 @@
       "base_verts": null,
       "bbox_max": [-95.4576, -57.9172, 87.363],
       "bbox_min": [-137.834, -92.4223, 32.637],
-      "camera": {"fov": 45, "hither": 1, "manual_clip": false, "ortho": false, "tdist": 0, "yon": 1000},
+      "camera": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 0, "value": 0.785398},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 0, "value": 1},
+            {"index": 3, "type": 0, "value": 1000},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 1000},
+            {"index": 6, "type": 4, "value": 0},
+            {"index": 7, "type": 4, "value": 0},
+            {"index": 8, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        }
+      ],
+        "fov": 45,
+        "hither": 1,
+        "manual_clip": false,
+        "ortho": false,
+        "tdist": 0,
+        "yon": 1000
+      },
       "cast_shadows": true,
       "eval_faces": null,
       "eval_maps": null,
@@ -265,6 +329,7 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCamRoll",
@@ -299,6 +364,7 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCamDown.Target",
@@ -321,7 +387,33 @@
       "base_verts": null,
       "bbox_max": [8.95069, 119.9, 223.903],
       "bbox_min": [-8.95069, 80.1004, 176.097],
-      "camera": {"fov": 45, "hither": 1, "manual_clip": false, "ortho": false, "tdist": 0, "yon": 1000},
+      "camera": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 0, "value": 0.785398},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 0, "value": 1},
+            {"index": 3, "type": 0, "value": 1000},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 1000},
+            {"index": 6, "type": 4, "value": 0},
+            {"index": 7, "type": 4, "value": 0},
+            {"index": 8, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        }
+      ],
+        "fov": 45,
+        "hither": 1,
+        "manual_clip": false,
+        "ortho": false,
+        "tdist": 0,
+        "yon": 1000
+      },
       "cast_shadows": true,
       "eval_faces": null,
       "eval_maps": null,
@@ -333,6 +425,7 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCamDown",
@@ -367,6 +460,7 @@
       "index": 6,
       "instances": [7],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureSpot.Target",
@@ -401,6 +495,50 @@
       "index": 7,
       "instances": [8],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": 1},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 43},
+            {"index": 5, "type": 0, "value": 45},
+            {"index": 6, "type": 0, "value": 1},
+            {"index": 7, "type": 0, "value": 0},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 0, "value": 80},
+            {"index": 10, "type": 0, "value": 200},
+            {"index": 11, "type": 0, "value": 40},
+            {"index": 12, "type": 2, "value": [0, 0, 0]},
+            {"index": 13, "type": 1, "value": 1},
+            {"index": 14, "type": 0, "value": 1},
+            {"index": 15, "type": 0, "value": 1},
+            {"index": 16, "type": 0, "value": 1},
+            {"index": 17, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001012", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "FixtureSpot",
@@ -435,6 +573,7 @@
       "index": 8,
       "instances": [9],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureRig",
@@ -457,7 +596,33 @@
       "base_verts": null,
       "bbox_max": [116.065, 45.6508, 106.101],
       "bbox_min": [83.0009, 20.643, 43.8992],
-      "camera": {"fov": 45, "hither": 1, "manual_clip": false, "ortho": false, "tdist": 0, "yon": 1000},
+      "camera": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 0, "value": 0.785398},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 0, "value": 1},
+            {"index": 3, "type": 0, "value": 1000},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 1000},
+            {"index": 6, "type": 4, "value": 0},
+            {"index": 7, "type": 4, "value": 0},
+            {"index": 8, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        }
+      ],
+        "fov": 45,
+        "hither": 1,
+        "manual_clip": false,
+        "ortho": false,
+        "tdist": 0,
+        "yon": 1000
+      },
       "cast_shadows": true,
       "eval_faces": null,
       "eval_maps": null,
@@ -469,6 +634,7 @@
       "index": 9,
       "instances": [11],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCamChild",
@@ -503,6 +669,7 @@
       "index": 10,
       "instances": [17],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureConstrainedAxis",
@@ -537,6 +704,7 @@
       "index": 11,
       "instances": [19],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureKeepOffset",
@@ -571,6 +739,7 @@
       "index": 12,
       "instances": [10],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureCamChild.Target",
@@ -605,6 +774,7 @@
       "index": 13,
       "instances": [12],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureAim",
@@ -639,6 +809,7 @@
       "index": 14,
       "instances": [13],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureLooker",
@@ -673,6 +844,7 @@
       "index": 15,
       "instances": [14],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureLookerY",
@@ -707,6 +879,7 @@
       "index": 16,
       "instances": [15],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureConstrained",
@@ -741,6 +914,7 @@
       "index": 17,
       "instances": [16],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureConstrainedUp",
@@ -775,6 +949,7 @@
       "index": 18,
       "instances": [18],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureOffsetAim",
@@ -809,6 +984,7 @@
       "index": 19,
       "instances": [20],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureSetOrientation",
@@ -843,6 +1019,7 @@
       "index": 20,
       "instances": [21],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureBothOffsets",
@@ -877,6 +1054,7 @@
       "index": 21,
       "instances": [22],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureOrientationOff",
@@ -911,6 +1089,7 @@
       "index": 22,
       "instances": [23],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureWeightAnimated",
@@ -945,6 +1124,7 @@
       "index": 23,
       "instances": [24],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureWeightUp",
@@ -960,9 +1140,14 @@
       "transform": [0.983078, -0.163846, 0.0819232, -0.0721218, -0.757279, -0.649097, 0.168391, 0.632204, -0.756282, -90, -20, 40]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

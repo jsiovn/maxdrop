@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "stack_convert.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -167,6 +176,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}],
       "name": "FixtureTurboOne",
@@ -205,6 +215,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}],
       "name": "FixtureTurboRender",
@@ -243,6 +254,7 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x00000032", "0x00007f9e"], "class_name": "meshsmooth", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "MeshSmooth"}],
       "name": "FixtureMeshSmooth",
@@ -281,6 +293,7 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x3b9b1a16", "0x6d84e8d0"], "class_name": "Shell", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Shell"}],
       "name": "FixtureShell",
@@ -319,6 +332,7 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x2d7e702b", "0x0be41a6e"], "class_name": "symmetry", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Symmetry"}],
       "name": "FixtureSymmetry",
@@ -357,6 +371,7 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x2d7e702b", "0x0be41a6e"], "class_name": "symmetry", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Symmetry"}],
       "name": "FixtureSymmetryTurned",
@@ -395,6 +410,7 @@
       "index": 6,
       "instances": [7],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x2d7e702b", "0x0be41a6e"], "class_name": "symmetry", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Symmetry"}],
       "name": "FixtureSymmetryNoSlice",
@@ -433,6 +449,7 @@
       "index": 7,
       "instances": [8],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [10.5774, 10.5774, 20.5774], "context_bbox_min": [-10.5774, -10.5774, -0.57735], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}, {"class_id": ["0x2d7e702b", "0x0be41a6e"], "class_name": "symmetry", "context_bbox_max": [10.5774, 10.5774, 20.5774], "context_bbox_min": [-10.5774, -10.5774, -0.57735], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Symmetry"}, {"class_id": ["0x3b9b1a16", "0x6d84e8d0"], "class_name": "Shell", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Shell"}],
       "name": "FixtureOrder",
@@ -471,6 +488,7 @@
       "index": 8,
       "instances": [9],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [13.7777, 10, 24.0986], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}, {"class_id": ["0x00000010", "0x00000000"], "class_name": "Bend", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Bend"}],
       "name": "FixtureBlocked",
@@ -509,6 +527,7 @@
       "index": 9,
       "instances": [10],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x2d7e702b", "0x0be41a6e"], "class_name": "symmetry", "context_bbox_max": [10, 10, 20], "context_bbox_min": [0, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Symmetry"}, {"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [10, 10, 20], "context_bbox_min": [0, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}],
       "name": "FixtureTurboSymHalf",
@@ -524,9 +543,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 120, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

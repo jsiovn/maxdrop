@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "corona_maps.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -186,7 +195,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_base.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 2},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 0.8},
@@ -264,7 +273,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_gloss.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -370,7 +379,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_opacity.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -485,7 +494,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_top.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -563,7 +572,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_mask.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -673,7 +682,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_normal.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -751,7 +760,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_normal_bump.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -1019,7 +1028,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_mul_top.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -1097,7 +1106,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_mul_bottom.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -1211,7 +1220,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_add_top.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -1289,7 +1298,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_legacy_gloss.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -1395,7 +1404,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_emit_off.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -1473,7 +1482,7 @@
         "kind": "pb2",
         "params": [
           {"id": 101, "name": "filename", "transient": false, "type": 9, "value": "fixture_c_legacy_bump.png"},
-          {"id": 100, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 100, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 103, "name": "uvwChannel", "transient": false, "type": 1, "value": 1},
           {"id": 102, "name": "enviroMapping", "transient": false, "type": 1, "value": 0},
           {"id": 107, "name": "filteringBlur", "transient": false, "type": 0, "value": 1},
@@ -1571,6 +1580,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureCoronaMapsBox",
@@ -1605,6 +1615,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": 1,
       "modifiers": [],
       "name": "FixtureCoronaLegacyMapsBox",
@@ -1620,9 +1631,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

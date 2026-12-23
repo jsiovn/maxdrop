@@ -18,17 +18,28 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURE_DIR = os.path.join(ROOT, "tests", "fixtures")
-TOP_KEYS = ["file", "file_version", "layers", "material_graph", "materials", "max_version", "node_count", "nodes",
-            "oracle_version", "render", "renderer", "time", "units"]
+TOP_KEYS = ["environment", "file", "file_version", "layers", "material_graph", "materials", "max_version",
+            "node_count", "nodes", "oracle_version", "render", "renderer", "time", "units"]
 NODE_KEYS = ["base_class_id", "base_class_name", "base_faces", "base_superclass", "base_verts", "bbox_max",
              "bbox_min", "camera", "cast_shadows", "eval_faces", "eval_maps", "eval_mesh", "eval_verts", "frozen",
-             "handle", "hidden", "index", "instances", "layer", "material", "modifiers", "name", "object_transform",
-             "offset_pos", "offset_rot", "offset_scale", "parent", "receive_shadows", "render_by_layer", "renderable",
-             "shape", "transform"]
+             "handle", "hidden", "index", "instances", "layer", "light", "material", "modifiers", "name",
+             "object_transform", "offset_pos", "offset_rot", "offset_scale", "parent", "receive_shadows",
+             "render_by_layer", "renderable", "shape", "transform"]
 MODIFIER_KEYS = ["class_id", "class_name", "context_bbox_max", "context_bbox_min", "context_tm", "enabled",
                  "enabled_in_renders", "enabled_in_views", "name"]
 LAYER_KEYS = ["cast_shadows", "frozen", "hidden", "name", "parent", "receive_shadows", "renderable"]
-CAMERA_KEYS = ["fov", "hither", "manual_clip", "ortho", "tdist", "yon"]
+CAMERA_KEYS = ["blocks", "fov", "hither", "manual_clip", "ortho", "tdist", "yon"]
+OWNER_KEYS = ["blocks", "class_id"]  # a light, an exposure control, a tone operator
+ENVIRONMENT_KEYS = ["ambient", "background", "exposure_control", "level", "map", "tint", "use_map"]
+RENDERER_KEYS = ["blocks", "class_id", "class_name", "operators"]
+# the renderer parameters the oracle holds: {class: {block: ids}}, any other class has none. The others hold output
+# paths and log names. As rendererLists in tools/oracle/dump_settings.ms.
+VRAY_RENDERER, CORONA_RENDERER = ("0x73bab286", "0x77f8fd0c"), ("0x62a85dcc", "0x523c3604")
+RENDERER_PARAMS = {
+    VRAY_RENDERER: {7: [60, 61, 62, 63, 64, 143, 144, 145, 146, 147, 249, 250, 251, 252, 253, 340, 341, 342, 343,
+                        344]},
+    CORONA_RENDERER: {0: [151, 153, 172, 189, 190, 191, 192, 331, 341, 342, 343, 390, 1001, 1002, 1003, 1012, 1013,
+                          1014, 1015, 1016, 1057, 1111, 1112, 1113, 1970]}}
 RENDER_KEYS = ["camera", "height", "pixel_aspect", "width"]
 SHAPE_KEYS = ["adaptive", "angle", "display_render_mesh", "length", "optimize", "rectangular", "renderable", "sides",
               "splines", "steps", "thickness", "width"]
@@ -40,6 +51,8 @@ CONTROLLER_KEYS = ["class_id", "id", "slot", "tab", "value"]
 PB2_PARAM_KEYS = ["id", "name", "transient", "type", "value"]
 PB1_PARAM_KEYS = ["index", "type", "value"]
 REF_TYPES = (14, 15)  # mtl, texmap: the value is an index into material_graph
+TARGET_TYPE = 18  # a reference target: such an index, or the target's class
+TEXT_TYPES = (8, 9)  # string, file name
 
 
 def _load(name):
@@ -122,7 +135,10 @@ class OracleFiles(unittest.TestCase):
             with self.subTest(name):
                 o = _oracle(name)
                 self.assertEqual(list(o), TOP_KEYS)
-                self.assertEqual(o["oracle_version"], 14)
+                self.assertEqual(o["oracle_version"], 15)
+                size = len(o["material_graph"])
+                self._check_environment(o["environment"], size)
+                self._check_renderer(o["renderer"], size)
                 self.assertEqual(list(o["render"]), RENDER_KEYS)
                 self.assertTrue(o["render"]["width"] > 0 and o["render"]["height"] > 0)
                 self.assertEqual(o["file"], name + ".max")
@@ -147,8 +163,16 @@ class OracleFiles(unittest.TestCase):
                         self.assertEqual(groups[h], n["instances"])
                     self.assertEqual(n["shape"] is not None, n["base_superclass"] == 64, n["name"])
                     self.assertEqual(n["camera"] is not None, n["base_superclass"] == 32, n["name"])
+                    self.assertEqual(n["light"] is not None, n["base_superclass"] == 48, n["name"])
+                    if n["light"] is not None:
+                        self._check_owner(n["light"], size)
+                        self.assertEqual(n["light"]["class_id"], n["base_class_id"], n["name"])
+                        self.assertTrue(n["light"]["blocks"], n["name"])
                     if n["camera"] is not None:
                         self.assertEqual(list(n["camera"]), CAMERA_KEYS)
+                        self.assertTrue(n["camera"]["blocks"], n["name"])
+                        for b in n["camera"]["blocks"]:
+                            self._check_block(b, size)
                         self.assertTrue(0 < n["camera"]["fov"] < 180, n["camera"])
                     if n["shape"] is not None:
                         self._check_shape(n["shape"])
@@ -178,6 +202,43 @@ class OracleFiles(unittest.TestCase):
                 camera = o["render"]["camera"]
                 self.assertTrue(camera is None or any(n["handle"] == camera and n["camera"] is not None
                                                       for n in o["nodes"]), camera)
+
+    def _check_owner(self, owner, size, text=True):
+        self.assertEqual(list(owner), OWNER_KEYS)
+        self.assertEqual(len(owner["class_id"]), 2)
+        self.assertTrue(all(CLASS_ID.match(c) for c in owner["class_id"]), owner["class_id"])
+        for b in owner["blocks"]:
+            self._check_block(b, size)
+            if not text:
+                self._check_no_text(b)
+
+    def _check_no_text(self, block):
+        """A renderer's, an operator's and an exposure control's strings and file names are left out: they may name
+        this machine."""
+        self.assertEqual([p for p in block["params"] if p["type"] & 0x7FF in TEXT_TYPES], [])
+
+    def _check_environment(self, env, size):
+        self.assertEqual(list(env), ENVIRONMENT_KEYS)
+        for key in ("ambient", "background", "tint"):
+            self.assertEqual(len(env[key]), 3, key)
+            self.assertTrue(all(isinstance(v, (int, float)) for v in env[key]), key)
+        self.assertIsInstance(env["level"], (int, float))
+        self.assertIsInstance(env["use_map"], bool)
+        self.assertTrue(env["map"] is None or 0 <= env["map"] < size, env["map"])
+        if env["exposure_control"] is not None:
+            self._check_owner(env["exposure_control"], size, text=False)
+
+    def _check_renderer(self, renderer, size):
+        self.assertEqual(list(renderer), RENDERER_KEYS)
+        class_id = tuple(renderer["class_id"])
+        self.assertEqual({b["block_id"]: sorted(p["id"] for p in b["params"]) for b in renderer["blocks"]},
+                         RENDERER_PARAMS.get(class_id, {}))
+        for b in renderer["blocks"]:
+            self._check_block(b, size)
+            self._check_no_text(b)
+        self.assertEqual(bool(renderer["operators"]), class_id == CORONA_RENDERER)
+        for operator in renderer["operators"]:
+            self._check_owner(operator, size, text=False)
 
     def _check_shape(self, shape):
         self.assertEqual(list(shape), SHAPE_KEYS)
@@ -253,6 +314,14 @@ class OracleFiles(unittest.TestCase):
                 if p["type"] & 0x7FF in REF_TYPES:
                     values = p["value"] if p["type"] & 0x800 else [p["value"]]
                     self.assertTrue(all(v is None or 0 <= v < size for v in values), p)
+                if p["type"] & 0x7FF == TARGET_TYPE:
+                    for v in p["value"] if p["type"] & 0x800 else [p["value"]]:
+                        if isinstance(v, dict):
+                            self.assertEqual(list(v), ["class_id", "superclass"])
+                            self.assertTrue(all(CLASS_ID.match(c) for c in v["class_id"]), v)
+                            self.assertNotIn(v["superclass"], (0xC00, 0xC10), "a material or map is an index")
+                        else:
+                            self.assertTrue(v is None or 0 <= v < size, p)
             params = {p["id"]: p for p in b["params"]}
             slots = [c["slot"] for c in b["controllers"]]
             self.assertEqual(len(slots), len(set(slots)), b["controllers"])
@@ -270,6 +339,35 @@ class OracleFiles(unittest.TestCase):
             for p in b["params"]:
                 self.assertEqual(list(p), PB1_PARAM_KEYS)
 
+    @staticmethod
+    def _held(blocks, types=REF_TYPES):
+        """The graph entries the parameters of blocks hold, in order."""
+        out = []
+        for b in blocks:
+            for p in b["params"]:
+                if b["kind"] == "pb2" and p["type"] & 0x7FF in types:
+                    out += [v for v in (p["value"] if p["type"] & 0x800 else [p["value"]]) if isinstance(v, int)]
+        return out
+
+    def _other_roots(self, o):
+        """Where the graph starts beside the node materials, in the order the script visits them."""
+        roots = [] if o["environment"]["map"] is None else [o["environment"]["map"]]
+        for n in o["nodes"]:
+            for owner in (n["light"], n["camera"]):
+                roots += [] if owner is None else self._held(owner["blocks"])
+        return roots + self._held(o["renderer"]["blocks"])
+
+    def _reached(self, graph, roots):
+        seen, todo = set(), list(roots)
+        while todo:
+            i = todo.pop()
+            if i not in seen:
+                seen.add(i)
+                e = graph[i]
+                blocks = e["blocks"] + [b for part in e["parts"] for b in part["blocks"]]
+                todo += [s["target"] for s in e["subs"]] + self._held(blocks, REF_TYPES + (TARGET_TYPE,))
+        return seen
+
     def test_material_graph(self):
         for path in self.oracles:
             name = _stem(path, ".oracle.json")
@@ -277,11 +375,18 @@ class OracleFiles(unittest.TestCase):
                 o = _oracle(name)
                 graph = o["material_graph"]
                 self.assertEqual([e["index"] for e in graph], list(range(len(graph))))
-                # depth first from the node materials: the first entry is the first one, each one is in it
+                # depth first from the node materials, then from the maps the environment, lights, cameras and the
+                # renderer hold: the first entry is the first of these, every material is in it
                 entries = [(e["name"], tuple(e["class_id"])) for e in graph]
                 mats = [(m["name"], tuple(m["class_id"])) for m in o["materials"]]
-                self.assertEqual(entries[:1], mats[:1])
+                if mats:
+                    self.assertEqual(entries[:1], mats[:1])
                 self.assertTrue(set(mats) <= set(entries))
+                roots = [entries.index(m) for m in mats] + self._other_roots(o)
+                order = sorted(set(roots), key=roots.index)
+                fresh = [r for k, r in enumerate(order) if r not in self._reached(graph, order[:k])]
+                self.assertEqual(fresh, sorted(fresh), "roots visited in another order")
+                self.assertEqual(self._reached(graph, roots), set(range(len(graph))), "an entry no root reaches")
                 for e in graph:
                     self.assertEqual(list(e), GRAPH_KEYS)
                     self.assertIn(e["superclass"], (0xC00, 0xC10))
@@ -320,6 +425,27 @@ class OracleFiles(unittest.TestCase):
             self.assertEqual((o["units"]["system_type"], o["units"]["system_scale"]), (unit, 1))
             self.assertEqual(o["nodes"][0]["bbox_min"], [0, -10, 0])
             self.assertEqual(o["nodes"][0]["bbox_max"], [10, 10, 30])
+
+    def test_environment(self):
+        o = _oracle("environment")
+        env, graph = o["environment"], o["material_graph"]
+        self.assertEqual((env["ambient"], env["background"], env["tint"], env["level"], env["use_map"]),
+                         ([0.0392157, 0.0784314, 0.117647], [0.156863, 0.313726, 0.470588],
+                          [0.980392, 0.941176, 0.784314], 1.3, True))
+        self.assertEqual(graph[env["map"]]["name"], "FixtureEnvBitmap")
+        # V-Ray's GI, reflection and refraction environment: their maps are entries too
+        params = {p["id"]: p for p in o["renderer"]["blocks"][0]["params"]}
+        self.assertEqual(graph[self._held(o["renderer"]["blocks"])[0]]["name"], "FixtureEnvGIMap")
+        self.assertEqual(sorted(params), RENDERER_PARAMS[VRAY_RENDERER][7])
+
+    def test_corona_lights(self):
+        """The renderer's tone operators, last to first, and a CoronaLight's map in the graph."""
+        o = _oracle("corona_lights")
+        operators = [tuple(x["class_id"]) for x in o["renderer"]["operators"]]
+        self.assertEqual(len(operators), 6)
+        self.assertEqual(len(set(operators)), 6)
+        lights = [n for n in o["nodes"] if n["light"] is not None and self._held(n["light"]["blocks"])]
+        self.assertTrue(lights)
 
     def test_instances(self):
         o = _oracle("instances")

@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "layers_flags.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -165,6 +174,7 @@
       "index": 0,
       "instances": [1],
       "layer": "FixtureLayerA",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureVisible",
@@ -199,6 +209,7 @@
       "index": 1,
       "instances": [2],
       "layer": "FixtureLayerB",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureHidden",
@@ -233,6 +244,7 @@
       "index": 2,
       "instances": [3],
       "layer": "FixtureLayerB",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureNoRender",
@@ -267,6 +279,7 @@
       "index": 3,
       "instances": [6],
       "layer": "FixtureLayerA",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "FixtureGroup",
@@ -301,6 +314,7 @@
       "index": 4,
       "instances": [4],
       "layer": "FixtureLayerA",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureGroupA",
@@ -335,6 +349,7 @@
       "index": 5,
       "instances": [5],
       "layer": "FixtureLayerA",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureGroupB",
@@ -369,6 +384,7 @@
       "index": 6,
       "instances": [7],
       "layer": "FixtureLayerA",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureNoCastShadow",
@@ -403,6 +419,7 @@
       "index": 7,
       "instances": [8],
       "layer": "FixtureLayerA",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureNoReceiveShadow",
@@ -418,9 +435,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 60, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }
