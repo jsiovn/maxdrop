@@ -22,7 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 # 3ds Max lists the environment map among the summary's materials: lights_standard's VRaySky
 SUMMARY_MAPS = {"lights_standard.max": 1,
-                "environment.max": 1}  # its Bitmap; V-Ray's GI environment map is not counted
+                "environment.max": 1,  # its Bitmap; V-Ray's GI environment map is not counted
+                "environment_sky.max": 1}  # its VRaySky
 # the renderer a fixture was saved with, when it is not the Scanline Renderer
 RENDERERS = {"environment.max": "V-Ray 5, update 2.1"}
 

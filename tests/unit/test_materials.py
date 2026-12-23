@@ -67,7 +67,8 @@ FLOORS = {"vray_lights": 0, "vray_dome": 0, "lights_standard": 0, "lights_photom
           "stack_smoothed": 120,
           "stack_soft": 120,
           "stack_rest_b": 120,
-          "environment": 190}
+          "environment": 190,
+          "environment_sky": 170}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
