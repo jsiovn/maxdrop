@@ -479,7 +479,9 @@ def _blank(chunk, listed):
 
 
 class OwnerSlotsOnFixtures(unittest.TestCase):
-    """Every fixture block with a 0x0013 table, blanked like a format-14000 block, gives the same references."""
+    """Every fixture block with a 0x0013 table, blanked like a format-14000 block, gives the same references. A
+    parameter the table does not list goes through owner_slots.py in both reads, so it is not checked here: the coords
+    are (CoordinatesOnFixtures), Output's map1 against the oracle (test_materials.py)."""
 
     def test_blanked_blocks_resolve_the_same(self):
         cfb = importlib.import_module(_PKG + ".reader.cfb")
@@ -589,7 +591,9 @@ class CoordinatesOnFixtures(unittest.TestCase):
 
     def test_corona_lights_checkers(self):
         found = []
-        for i, _cls, pb, refs, sc in self._blocks(os.path.join(ROOT, "tests", "fixtures", "corona_lights.max")):
+        for i, owner_class, pb, refs, sc in self._blocks(os.path.join(ROOT, "tests", "fixtures", "corona_lights.max")):
+            if tuple(owner_class[1]) != (0x200, 0):
+                continue
             coords = pb.get(7)
             self.assertIsNotNone(coords.index, i)
             entry = sc.entry(coords.index)
@@ -604,6 +608,7 @@ class CoordinatesOnFixtures(unittest.TestCase):
             for i, owner_class, pb, refs, sc in self._blocks(path):
                 key = (owner_class[0], tuple(owner_class[1]))
                 with self.subTest(fixture=os.path.basename(path), owner=i):
+                    self.assertIsNotNone(refs.get(0))
                     coords = pb.get(COORDINATES[key])
                     self.assertEqual(coords, Reference(refs.get(0)))
                     self.assertEqual(sc.entry(coords.index).superclass,

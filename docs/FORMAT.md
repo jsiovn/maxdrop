@@ -2910,8 +2910,8 @@ reference the reader resolves):
 In a scratch save, not a committed fixture, a new renderer's: all four off, GI color (0.8, 0.9, 1), the others black,
 multipliers 1, maps none and on. The environment fixture empties the image filter (`filter_kernel` undefined): blocks 2
 and 3 list it at owner slot 1 in their `0x0013` (parameter 185), which `owner_slots.py` keeps for a file without
-`0x0013` (maxdrop-zuw.2); no committed fixture holds the filter yet. Loading the file, 3ds Max shows a Lanczos filter again (V-Ray's doing, not the file's). `metadata.read`
-names the renderer "V-Ray 5, update 2.1".
+`0x0013` (maxdrop-zuw.2); no committed fixture holds the filter yet. Loading the file, 3ds Max shows a Lanczos
+filter again (V-Ray's doing, not the file's). `metadata.read` names the renderer "V-Ray 5, update 2.1".
 
 **VRaySky** `(0x48480B4E, 0x62FF5A90)` (superclass Texmap), block 0 at reference 0 (environment_sky: values of its
 own and a sun node): 0 sun node (a node reference), 1 sun turbidity, 2 manual sun node, 3 sun intensity multiplier,
@@ -3368,12 +3368,12 @@ Reference parameters, checked against the oracle's targets on every fixture:
   `texmap_reflection` (101) at 8, `texmap_bump` (103) at 10, `texmap_reflectionGlossiness` (104) at 11,
   `texmap_opacity` (112) at 19; Multi/Sub-Object `materialList` (0) at 1, element k at 1 + k; VRay2SidedMtl
   `frontMtl` / `backMtl` at 1 / 2; Shell `originalMaterial` / `bakedMaterial` at 1 / 2; Bitmap `output` (15) at 2.
-  A map's `coords` is missing from every `0x0013` (Bitmap 14, Checker 7, Gradient 19: the Placement, UVGen
-  `(0x100, 0)`; Noise 12: its XYZGen) and its stored index is -1 in most maps of the fixtures (Checkers 82 of 85,
-  Bitmaps 42 of 53, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the others, the object 3ds Max reports
-  (maxdrop-zuw.3, corona_lights' two Checkers): `owner_slots.py` keeps slot 0 for it, and a parameter a valid `0x0013`
-  does not list takes that slot under the rule below. Dent's `coords` (9, procedurals) has the same layout and is left
-  out: no stored index there names its slot.
+  The `coords` of Bitmap (14), Checker (7) and Gradient (19) (the Placement, UVGen `(0x100, 0)`) and of Noise (12, its
+  XYZGen) are missing from every `0x0013` (Cellular's, 21, is listed at slot 1), and the stored index is -1 in most maps
+  of the fixtures (Checkers 82 of 85, Bitmaps 42 of 53, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the
+  others, the object 3ds Max reports (maxdrop-zuw.3, corona_lights' two Checkers): `owner_slots.py` keeps slot 0 for it,
+  and a parameter a valid `0x0013` does not list takes that slot under the rule below. Dent's `coords` (9, procedurals)
+  has the same layout and is left out: no stored index there names its slot.
   A file saved in the 3ds Max 2012 format (format 14000, corpus scene A) has no `0x0013` in any block, and some
   stored indices are -1 although 3ds Max reports the map set (Color Correction `map`, Mix `map1` / `map2` /
   `mask`, Falloff `map1` / `map2`, VRayMtl `texmap_diffuse` ...). The slot is the parameter definition's reference
@@ -3386,11 +3386,11 @@ Reference parameters, checked against the oracle's targets on every fixture:
   Output `map1` (0) at slot 0 comes from scene A alone (maxdrop-6n0.6.3): its 8 Output maps hold the map at owner
   slot 0 (1 the TexOutput, 2 the block), the map 3ds Max reports, and 2 of them store -1; the fixtures (3ds Max
   2020) store that index directly and list only `output` (2) at 1 in `0x0013`.
-  `test_materials.py` checks each entry against the fixtures' tables. A block without
-  `0x0013`, or a parameter a valid one does not list, uses it (a damaged `0x0013` turns it off): for a stored -1, and for a stored index that is none of the owner's references when the owner
-  holds one at that slot (scene A stores 3704 such indices: 3702 equal the slot's, 2 are stale, a Normal Bump's
-  `normal_map` naming another Normal Bump's Bitmap and a Falloff's `map1` naming a controller, where 3ds Max
-  reports the slot's map; this rests on scene A alone, the only format-14000 scene measured);
+  `test_materials.py` checks each entry against the fixtures' tables. A block without `0x0013`, or a parameter a valid
+  one does not list, uses it (a damaged `0x0013` turns it off): for a stored -1, and for a stored index that is none of
+  the owner's references when the owner holds one at that slot (scene A stores 3704 such indices: 3702 equal the slot's,
+  2 are stale, a Normal Bump's `normal_map` naming another Normal Bump's Bitmap and a Falloff's `map1` naming a
+  controller, where 3ds Max reports the slot's map; this rests on scene A alone, the only format-14000 scene measured);
   a slot past the owner's references is an empty reference.
   `tests/unit/test_pblock.py` drops the table and the indices of every fixture block that has one and gets the
   same references.
@@ -4617,10 +4617,10 @@ Not shown by any fixture yet, so not stated above:
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): where a Bitmap's coordinates store the environment kind and its
-  spherical mapping; a Skylight's sky color map and the V-Ray renderer with its image filter in a committed fixture
-  (the `owner_slots.py` entries are in; the fixture needs 3ds Max, maxdrop-zuw.2); the V-Ray renderer's parameters 230 and 380 (its log file
-  names), which the read-back left empty while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they
-  are stored is not traced), and 378 (a string), none read where 3ds Max shows an empty string.
+  spherical mapping; a Skylight's sky color map and the V-Ray renderer with its image filter in a committed fixture (the
+  `owner_slots.py` entries are in; the fixture needs 3ds Max, maxdrop-zuw.2); the V-Ray renderer's parameters 230 and
+  380 (its log file names), which the read-back left empty while 3ds Max shows `%TEMP%` names the file's bytes also hold
+  (where they are stored is not traced), and 378 (a string), none read where 3ds Max shows an empty string.
 - Of Corona ([Corona lights](#corona-lights)): what each value of the renderer's `bg.source` stands for (0 in a new
   scene, 1 in corona_lights; the panel's three choices are 3ds Max's environment, a single map and LightMix's
   multiple maps); the Photographic Exposure, Reinhard and Filmic operators and a chain changed by script (no fixture
