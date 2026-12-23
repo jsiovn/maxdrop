@@ -7,6 +7,7 @@ import collections
 import math
 
 from ...reader import geometry
+from .. import polygons
 from .params import (
     BOTTOM_ID, CAP_GRID, CAP_GROUP, CapError, CROSS_CHUNK, ExtrudeError, GRID, GRID_DIVISIONS, GRID_MARGIN,
     GRID_MAX_DIVISIONS, GRID_SHIFT, GRID_SPAN, MAX_CAP_POINTS, MAX_CLIP_STEPS, MAX_CROSS_TESTS, MAX_GRID_CLIP_STEPS,
@@ -537,7 +538,7 @@ def extrude(shape, params):
             uvw_parts.append(uvw)
             mapped += len(uvw)
 
-    faces, cap_mats, map_faces, cap_uvw = [], [], [], []
+    faces, cap_mats, map_faces, cap_uvw, cap_regions = [], [], [], [], []
     if cap_faces:
         xs = [p[0] for j in solids for p in closed[j]]
         ys = [p[1] for j in solids for p in closed[j]]
@@ -548,8 +549,9 @@ def extrude(shape, params):
         mat = (TOP_ID if up else BOTTOM_ID) if params.material_ids else 0
         index = {}
         first = start + slot * len(grid)
-        for polys in cap_faces.values():
+        for solid, polys in enumerate(cap_faces.values()):
             for poly in polys:
+                cap_regions.append(slot * len(cap_faces) + solid)
                 loop = poly if up else poly[::-1]
                 faces.append([first + k if j == GRID else base[j] + level * len(lines[j].points) + k
                               for j, k in loop])
@@ -586,4 +588,7 @@ def extrude(shape, params):
         maps[1] = geometry.MapChannel(1, joined(uvw_parts, numpy.float32, (0, 3)), joined(map_parts, numpy.int32))
     data = geometry.MeshData(positions.astype(numpy.float32), joined(loop_parts, numpy.int32), starts,
                              joined(group_parts, numpy.uint32), joined(mat_parts, numpy.uint16), maps)
+    # 3ds Max hides every edge between two faces of one cap: each cap is one polygon to a smoother
+    sides = len(totals) - len(cap_regions)
+    data.hidden = polygons.inside(data, numpy.concatenate((numpy.full(sides, -1), cap_regions)).astype(numpy.int64))
     return data, issues

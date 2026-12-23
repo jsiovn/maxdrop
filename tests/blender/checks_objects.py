@@ -213,8 +213,10 @@ def check_extruded(label, ob, node, o, meters, plan):
 # FixtureShellUnderSymNoWeld: 3ds Max's slice drops the Shell's rim on the plane and leaves the cut open (44 vertices,
 # 64 triangles), Blender's Mirror without its weld keeps both copies of that rim (80 triangles): the report names it
 # FixtureSmRing: 3ds Max smooths a polygon around a hole, which Blender holds as its triangles; FixtureSmSymmetryCut:
-# 3ds Max keeps a point where the slice cuts a hidden edge (the report names both)
-EVAL_COUNT_DIFFERS = {"FixtureOrder", "FixtureShellUnderSymNoWeld", "FixtureSmRing", "FixtureSmSymmetryCut"}
+# 3ds Max keeps a point where the slice cuts a hidden edge (the report names both); FixtureCapExtHole and
+# FixtureCapExtGridHole: a holed cap is one polygon around its hole to 3ds Max, its faces to Blender (named too)
+EVAL_COUNT_DIFFERS = {"FixtureOrder", "FixtureShellUnderSymNoWeld", "FixtureSmRing", "FixtureSmSymmetryCut",
+                      "FixtureCapExtHole", "FixtureCapExtGridHole"}
 # the ring again; FixtureSmShell: 3ds Max's Shell moves the bent quads along their triangles' normals, Blender's along
 # the joined quads' (the report names it): its sides off by at most this, in file units
 EVAL_BOX_DIFFERS = {"FixtureSmRing": 0.7, "FixtureSmShell": 0.08}

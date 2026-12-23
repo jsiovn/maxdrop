@@ -237,9 +237,16 @@ def _cylinder(b, p, r1, r2):
     else:
         a, e = us(j, radii[-1])
         top_uv = _corners(np, (0.5, vs[-1]), (a, vs[-1]), (e, vs[-1]))
-    b.columns((_stack(np, bottom_center, rings[0][j1], rings[0][j]), 1, 1, bottom_uv),
+    fan = _cap_fans(nc)
+    b.columns((_stack(np, bottom_center, rings[0][j1], rings[0][j]), 1, 1, bottom_uv, fan[0]),
               (_stack(np, rings[k, j], rings[k, j1], rings[k + 1, j1], rings[k + 1, j]), mats, groups, ring_uv),
-              (_stack(np, top_center, rings[-1][j], rings[-1][j1]), 0, 1, top_uv))
+              (_stack(np, top_center, rings[-1][j], rings[-1][j1]), 0, 1, top_uv, fan[1]))
+
+
+def _cap_fans(cap_segs):
+    """The regions of a Cylinder's or Cone's bottom and top center fans: 3ds Max hides the edges between their
+    triangles at one cap segment only (each cap one polygon to a smoother), -1 (none) at more."""
+    return (0, 1) if cap_segs == 1 else (-1, -1)
 
 
 def _cylinder_pie(b, p, r1, r2):
@@ -304,7 +311,8 @@ def _cylinder_pie(b, p, r1, r2):
     else:
         a, e = us(radii[0])
         bottom_uv = _corners(np, (0.5, vs[0]), (e, vs[0]), (a, vs[0]))
-    b.faces(_stack(np, axis[0], rings[0][j1], rings[0][jj]), 1, 1, bottom_uv)
+    fan = _cap_fans(nc)
+    b.faces(_stack(np, axis[0], rings[0][j1], rings[0][jj]), 1, 1, bottom_uv, fan[0])
     last_dir = (math.cos(first + (ns - 1) * step), math.sin(first + (ns - 1) * step))
     along_last = radii * cos[ns] * last_dir[0] + radii * sin[ns] * last_dir[1]
     reach = along_last.max()
@@ -352,14 +360,15 @@ def _cylinder_pie(b, p, r1, r2):
         caps = _corners(np, (fu[k][:, jj], fv[k][:, jj]), (fu[k][:, j1], fv[k][:, j1]),
                         (fu[k + 1][:, j1], fv[k + 1][:, j1]), (fu[k + 1][:, jj], fv[k + 1][:, jj]))
         quad_uv = np.where(on_side[:, None, None, None], quad_uv, caps)
-    b.columns((start_v, 3, 2, start_uv), (quad_v, mats[:, None], groups[:, None], quad_uv), (end_v, 4, 4, end_uv))
+    # each cut plane one polygon to a smoother: 3ds Max hides every edge between two of its triangles
+    b.columns((start_v, 3, 2, start_uv, 2), (quad_v, mats[:, None], groups[:, None], quad_uv), (end_v, 4, 4, end_uv, 3))
     # the top fan
     if rw:
         top_uv = _corners(np, (-tx0, -ty0), (fu[-1][jj], fv[-1][jj]), (fu[-1][j1], fv[-1][j1]))
     else:
         a, e = us(radii[-1])
         top_uv = _corners(np, (0.5, vs[-1]), (a, vs[-1]), (e, vs[-1]))
-    b.faces(_stack(np, axis[-1], rings[-1][jj], rings[-1][j1]), 0, 1, top_uv)
+    b.faces(_stack(np, axis[-1], rings[-1][jj], rings[-1][j1]), 0, 1, top_uv, fan[1])
 
 
 def _tube(b, p):
@@ -427,8 +436,8 @@ def _tube(b, p):
     else:
         s_uv = _corners(np, (0.5, 1.0), ((q + 1) / m, 0.0), (q / m, 0.0))
         e_uv = _corners(np, (1.0, 0.5), (q / m, ns / across), ((q + 1) / m, ns / across))
-    b.faces(_stack(np, centers[0], grid[0][q1], grid[0][q]), 4, 1, s_uv)
-    b.faces(_stack(np, centers[1], grid[-1][q], grid[-1][q1]), 5, 1, e_uv)
+    b.faces(_stack(np, centers[0], grid[0][q1], grid[0][q]), 4, 1, s_uv, 0)  # each fan's spokes hidden (3ds Max)
+    b.faces(_stack(np, centers[1], grid[-1][q], grid[-1][q1]), 5, 1, e_uv, 1)
 
 
 def _alternate(np, k, n):
@@ -498,5 +507,5 @@ def _torus(b, p):
     else:
         s_uv = _corners(np, (0.5, 1.0), ((t + 1) / nt, 0.0), (t / nt, 0.0))
         e_uv = _corners(np, (1.0, 0.5), (t / nt, ns / across), ((t + 1) / nt, ns / across))
-    b.faces(_stack(np, centers[0], grid[0][t1], grid[0][t]), 1, 8, s_uv)
-    b.faces(_stack(np, centers[1], grid[-1][t], grid[-1][t1]), 2, 8, e_uv)
+    b.faces(_stack(np, centers[0], grid[0][t1], grid[0][t]), 1, 8, s_uv, 0)  # each fan's spokes hidden (3ds Max)
+    b.faces(_stack(np, centers[1], grid[-1][t], grid[-1][t1]), 2, 8, e_uv, 1)

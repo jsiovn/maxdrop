@@ -9,7 +9,7 @@ from .meshes import _positions
 from .rims import _reflection, _unit
 
 KEPT = ("modifiers: %d polygons below a smoother meet a vertex twice (around a hole, or with hidden edges all around): "
-        "Blender holds no such face, their triangles are smoothed instead")
+        "Blender holds no such face, the faces they are made of are smoothed instead")
 LOOSE = ("modifiers: below a smoother %d triangles lie on an edge of more than two faces and %d corners hang on a single "
          "point: 3ds Max takes the mesh apart there before it smooths, MaxDrop does not where a Shell or Symmetry lies "
          "between")

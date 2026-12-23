@@ -139,6 +139,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # stack_smoothed: a polygon around a hole, a Symmetry through hidden edges, a Shell's rim, a Shell
                   # on bent quads
                   "stack_smoothed.max": 4,
+                  "stack_smoothed_caps.max": 2,  # stack_smoothed_caps: the holed caps join around their holes
                   "stack_soft.max": 4,  # stack_soft: the FFDs above a soft selection refused (a line each)
                   "stack_rest_b.max": 8,  # stack_rest_b: its Skins and Morphers passed (a line each)
                   "stack_basic.max": 2,  # stack_basic: the shared Noise refused on each node (its context)
