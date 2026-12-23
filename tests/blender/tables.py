@@ -94,6 +94,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
     "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
     "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
+    "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims

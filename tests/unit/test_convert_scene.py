@@ -127,6 +127,7 @@ UV_LAYERS = {
     "stack_rest_b": ["UVMap"],  # boxes; its Skins and Morphers passed, the UVW Maps above too
     "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
     "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
+    "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -210,7 +211,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 # placeholders the fixtures hold: lookat's Point helper
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
-                "stack_rest_b": {"Bone": 5}}  # stack_rest_b: the bones of its Skins
+                "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
+                "corona_lights": {"CoronaLight": 17, "CoronaSun": 1}}  # corona_lights: Corona's lights
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",

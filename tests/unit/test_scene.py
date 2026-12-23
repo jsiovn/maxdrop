@@ -733,7 +733,9 @@ class TestFixtures(unittest.TestCase):
                  # stack_rest_b: its bones
                  "FixtureRestBBone": 0x804, "FixtureRestBBonePosed": 0x804, "FixtureRestBBoneMoved": 0x804,
                  "FixtureRestBBonePivot": 0x804, "FixtureRestBBonePivotPosed": 0x804,
-                 "FixtureSkySun.Target": 0x4800}  # environment_sky: its VRaySun's target
+                 "FixtureSkySun.Target": 0x4800,  # environment_sky: its VRaySun's target
+                 # corona_lights: an instance, the targets of a CoronaLight and the CoronaSun
+                 "FixtureCrnInst": 0, "FixtureCrnTargeted.Target": 0x4800, "FixtureCrnSun.Target": 0x4800}
         heads = {"Node": 16, "RootNode": 16, "Texmaps": 48, "Bezier Float": 2, "Bezier Scale": 2, "Bezier Color": 2,
                  "Bezier Position": 2, "Smooth Rotation": 2, "Linear Float": 2, "Linear Position": 2,
                  "Linear Rotation": 2, "Linear Scale": 2, "TCB Float": 2, "TCB Position": 2, "TCB Rotation": 2,
