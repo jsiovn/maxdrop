@@ -83,3 +83,10 @@ index witnesses the slot and the class has no rule or name.
 - Corpus (local, old vs new reader): A 170, B 221, C 36 owner references change, every one a coords parameter
   (Bitmap 14, Noise 12, one Checker 7) that was empty and now names the owner's slot 0, a UVGen / XYZGen; one NaN
   vector in B compares unequal to itself and is unchanged.
+- Review (code-reviewer, 8f404d9..65dbe53): no Critical; Minor 1-6 fixed in b149980; Important 1 (no oracle value
+  for a coords target) needs 3ds Max and an oracle layout change, recorded as a decision on zuw.3; Important 2 is
+  zuw.2's fixture, below.
+- After the fixes: plain tests Ran 2520, OK (skipped=12); lint clean; build exit 0; Blender 4.2.23, 4.5.16 and 5.2.0
+  in parallel (own profile and logs each): smoke_register SMOKE PASSED, smoke_import IMPORT PASSED (263 COUNTS
+  lines, equal on all three), tests/blender/run.py FIXTURES PASSED, every exit 0.
+- zuw.3 closed. zuw.2 blocked on its 3ds Max fixture (Task 2 Step 2): no 3ds Max runs here.
