@@ -13,7 +13,7 @@ from mathutils import Vector
 from .core import check, close, empty_scene, world_of
 from .tables import (
     EMITTER_BOXES, EMITTER_FLAGS, EMITTER_RADIANCE, EMITTER_SHELLED, EMITTER_SOLIDIFY, STOCK_COLORS, STOCK_FLAGS,
-    STOCK_GREY, STOCK_LIGHTS, STOCK_SHADOWS, USER_WORLD, VRAY_LIGHT_COLORS, VRAY_LIGHT_FLAGS, VRAY_LIGHT_POWER,
+    STOCK_GREY, STOCK_LIGHTS, STOCK_SHADOWS, STOCK_SUNS, USER_WORLD, VRAY_LIGHT_COLORS, VRAY_LIGHT_FLAGS, VRAY_LIGHT_POWER,
     VRAY_LIGHT_SHAPES, VRAY_LIGHT_WATTS, VRAY_NO_SHADOWS,
 )
 from .nodes import _advance, _cancel_run, _state
@@ -338,6 +338,8 @@ def check_stock_light(label, ob, ld, o):
           "%g vs %g" % (light.energy, want))
     rgb = STOCK_COLORS.get(o["name"], (180, 180, 180) if o["name"] in STOCK_GREY else (255, 255, 255))
     color = tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255.0 for v in rgb))
+    sun = STOCK_SUNS.get(o["name"], (1.0, 1.0, 1.0))
+    color = tuple(c * s / sun[0] for c, s in zip(color, sun))
     check(label + ": color", close(tuple(light.color), color, 1e-5), str(tuple(light.color)))
     rows = o["transform"]
     z = Vector(rows[6:9]).normalized()

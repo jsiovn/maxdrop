@@ -18,10 +18,11 @@ from .ids import (
     P_DIFFUSE, P_DIRECTIONAL, P_DOUBLE_SIDED, P_INVISIBLE, P_MULTIPLIER, P_ON, P_SHADOW, P_SIZE0, P_SIZE1, P_SPECULAR,
     P_TEMPERATURE, P_TEXMAP, P_TEXMAP_ON, P_TYPE, P_UNITS, PHOTOMETRIC, PLANE, POINT, RECTANGLE, RECTANGLE_CONE,
     REFERENCE_DISTANCE, SHAPE, SHAPE_CYLINDER, SHAPE_DISC, SHAPE_LINE, SHAPE_POINT, SHAPE_RECTANGLE, SHAPE_SPHERE,
-    SKYLIGHT, SPHERE, SPOT, SPOT_DISTRIBUTION, SPOTLIGHT, STANDARD, SUN, SUN_ANGLE, SUN_COLOR, SUN_IRRADIANCE,
-    SUN_LIGHT, SUN_ZENITH, TEXMAP, TYPE_NAMES, UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD,
+    SKYLIGHT, SPHERE, SPOT, SPOT_DISTRIBUTION, SPOTLIGHT, STANDARD, SUN, SUN_ANGLE, SUN_LIGHT, TEXMAP, TYPE_NAMES,
+    UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD,
     VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT, WEB_PROFILE, ZERO_START,
 )
+from .sun import strength_and_color, vray_sun
 
 
 class Profile(collections.namedtuple("Profile", "file photometry rotation lookup")):
@@ -227,6 +228,11 @@ def is_skylight(values):
     return values.get(CLASS, VRAY) == SKYLIGHT
 
 
+def is_sun(values):
+    """Whether the values are a VRaySun's: its strength and color follow its height (convert.lights.sun)."""
+    return values.get(CLASS, VRAY) == SUN
+
+
 def not_built(values):
     """Why a light of these values is not built (a type 3ds Max does not have), None when it is (a dome too:
     describe_dome; a Skylight too: convert.skylight; a mesh light too: convert.scene finds its mesh, or says why it has
@@ -239,10 +245,10 @@ def not_built(values):
     return None
 
 
-def describe(key, name, values, meters, swatches, scale=1.0):
+def describe(key, name, values, meters, swatches, scale=1.0, height=None):
     """(LightDescription of a light's values, or None, issues): None and the reason when it is not built
     (not_built; a dome: describe_dome; a Skylight: convert.skylight; a mesh light: describe_emitter). scale: area_scale
-    of its nodes."""
+    of its nodes; height: sun_height of a VRaySun's (None: not known, an issue)."""
     reason = EMITTER if is_mesh_light(values) else (
         not_built(values) or ("a dome light is the World, not a light" if is_dome(values) else
                               "a Skylight is the World, not a light" if is_skylight(values) else None))
@@ -252,7 +258,8 @@ def describe(key, name, values, meters, swatches, scale=1.0):
     if family != VRAY:
         issues = []
         try:
-            ld = _DESCRIBE[family](key, name, values, meters, swatches, issues)
+            ld = _describe_sun(key, name, values, height, swatches, issues) if family == SUN else \
+                _DESCRIBE[family](key, name, values, meters, swatches, issues)
         except OverflowError:  # a size or intensity near the float range
             ld = None
         if ld is None or not (abs(ld.watts) <= MAX_POWER and abs(ld.power) <= MAX_POWER):  # also NaN
@@ -434,15 +441,12 @@ def _describe_photometric(key, name, v, meters, swatches, issues):
     return ld
 
 
-def _describe_sun(key, name, v, meters, swatches, issues):
+def _describe_sun(key, name, v, height, swatches, issues):
     m = _nonnegative("multiplier", v["multiplier"], issues)
-    ld = LightDescription(key, name, SUN_LIGHT, watts=SUN_IRRADIANCE * m, power=SUN_IRRADIANCE * m,
-                          color=swatches.color(v["filter"]), on=bool(v["on"]), invisible=bool(v["invisible"]),
-                          angle=min(math.pi, SUN_ANGLE * abs(v["size"])))
+    strength, color = strength_and_color(vray_sun(v, height, swatches.color(v["filter"]), issues))
+    ld = LightDescription(key, name, SUN_LIGHT, watts=strength * m, power=strength * m, color=color, on=bool(v["on"]),
+                          invisible=bool(v["invisible"]), angle=min(math.pi, SUN_ANGLE * abs(v["size"])))
     _rays(ld, bool(v["diffuse"]), bool(v["specular"]), v["diffuse_contribution"], v["specular_contribution"], issues)
-    issues.append(SUN_ZENITH)
-    if v["color_mode"] == 0:
-        issues.append(SUN_COLOR)
     return ld
 
 
@@ -498,5 +502,4 @@ def _ies_radius(v, meters, issues):
     return across / 2.0
 
 
-_DESCRIBE = {STANDARD: _describe_standard, PHOTOMETRIC: _describe_photometric, SUN: _describe_sun,
-             IES: _describe_ies}
+_DESCRIBE = {STANDARD: _describe_standard, PHOTOMETRIC: _describe_photometric, IES: _describe_ies}

@@ -47,9 +47,10 @@ def _light(scene, desc, unlit, params, base, node, name, meters, swatches, world
     if lights.is_mesh_light(params[base]) or lights.is_skylight(params[base]):  # an emitter (_emitter), the World's
         return None
     scale = lights.area_scale(params[base], world)
-    key = (base, scale)
+    height = lights.sun_height(world) if lights.is_sun(params[base]) else None
+    key = (base, height) if lights.is_sun(params[base]) else (base, scale)
     if key not in desc.lights:
-        ld, issues = lights.describe(key, name, params[base], meters, swatches, scale)
+        ld, issues = lights.describe(key, name, params[base], meters, swatches, scale, height)
         desc.lights[key] = ld
         desc.issues.extend((node, "light: %s" % x) for x in issues)
     desc.lights[key].users.append(node)

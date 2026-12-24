@@ -448,11 +448,13 @@ class WebLookup(unittest.TestCase):
 
 class SunAndIes(unittest.TestCase):
     def test_sun(self):
+        """Its strength and color by its height: test_lights_sun.py."""
         ld, issues = describe(sun(multiplier=0.5, size=3.0, filter=(1.0, 0.5, 0.25), color_mode=1))
-        self.assertEqual((ld.kind, ld.watts, ld.color, issues), ("SUN", 73.2, (1.0, 0.5, 0.25), [L.SUN_ZENITH]))
+        self.assertEqual((ld.kind, ld.color, issues), ("SUN", (1.0, 0.5, 0.25), []))
+        self.assertAlmostEqual(ld.watts, 0.5 * 1500.0 / 683.0, delta=1e-12)
         self.assertAlmostEqual(ld.angle, math.radians(1.59), delta=1e-12)
         _ld, issues = describe(sun(diffuse_contribution=0.5))
-        self.assertEqual(issues, [L.CONTRIBUTION % ("diffuse", 0.5, "diffuse"), L.SUN_ZENITH, L.SUN_COLOR])
+        self.assertEqual(issues, [L.SUN_NO_DIRECTION, L.CONTRIBUTION % ("diffuse", 0.5, "diffuse")])
         ld, _ = describe(sun(size=1e9, specular=0, invisible=1))
         self.assertEqual((ld.angle, ld.glossy_rays, ld.specular, ld.invisible), (math.pi, False, 0.0, True))
 
@@ -833,13 +835,13 @@ class Fixtures(unittest.TestCase):
             "StdTargetSpot": ("SPOT", None, 0.0, 0.0, 0.0, 60.0, blend(60, 20), 3000.0 * CD, True, both),
             "StdTargetDirect": ("SUN", None, 0.0, 0.0, 0.0, 0.0, 0.0, 1500.0 * 0.8 / 683.0, True, both),
             "StdDirect": ("SUN", None, 0.0, 0.0, 0.0, 0.0, 0.0, 1500.0 * 1.2 / 683.0, True, both),
-            "StdSun": ("SUN", None, 0.0, 0.0, 0.0, 0.0, 0.0, 73.2, True, both)})
+            "StdSun": ("SUN", None, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5 * 77.338659 * 1500.0 / 683.0, True, both)})
         self.assertEqual(self.light("lights_standard", "StdOmniNegative").watts, 0.0)
         self.assertAlmostEqual(self.light("lights_standard", "StdSun").angle, math.radians(0.53 * 3), delta=1e-9)
 
     def test_standard_colors(self):
         for name, rgb in (("StdOmni", (255, 200, 150)), ("StdSpot", (120, 160, 255)), ("StdDirect", (255, 240, 220)),
-                          ("StdSun", (255, 230, 200)), ("StdOmniSquare", (180, 180, 180))):
+                          ("StdOmniSquare", (180, 180, 180))):
             for got, want in zip(self.light("lights_standard", name).color, decoded(rgb)):
                 self.assertAlmostEqual(got, want, delta=1e-5, msg=name)
 

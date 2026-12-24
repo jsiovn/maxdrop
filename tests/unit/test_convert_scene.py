@@ -254,10 +254,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
               "Max at 0.5 m",
               "light: its beam (0.8 m across) is not imported: the sun lights the whole scene",
               "light: its beam (1.4 m across) is not imported: the sun lights the whole scene",
-              "light: its color is its filter color: the sky model's sun color is not imported",
               "light: its rectangular cone is drawn round",
-              "light: its strength is the sun's at the zenith: the sky model's dimming toward the horizon is not "
-              "imported",
               "light: multiplier -1 is negative: 0 W"] + [NO_DECAY] * 6 + [
               "light: overshoot is not imported: the spot lights its cone only",
               "light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
@@ -367,10 +364,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           + ["modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its bind shape"] * 2
           + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3,
           "environment_sky": ["light: a second Skylight: not imported (the first that is on, FixtureSkyLight, is the "
-                              "one used)",
-                              "light: its color is its filter color: the sky model's sun color is not imported",
-                              "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
-                              "horizon is not imported"],  # its VRaySky: Use Map off
+                              "one used)"],  # its VRaySky: Use Map off
           "environment": ["light: V-Ray's secondary matte override is not imported: it showed no effect in V-Ray 5.2",
                           "light: the ambient color is not black: not imported (V-Ray does not use it, the Scanline "
                           "Renderer adds it to every surface)",
@@ -383,10 +377,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                                  "is later work)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"],
-          "daylight_vray": ["light: its color is its filter color: the sky model's sun color is not imported",
-                            "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
-                            "horizon is not imported",
-                            "light: the environment map is a VRaySky: not imported yet (environment -> World is later "
+          "daylight_vray": ["light: the environment map is a VRaySky: not imported yet (environment -> World is later "
                             "work)"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights

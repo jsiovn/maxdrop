@@ -8,7 +8,9 @@
     values, issues = read_params(scene, i, assets, ies_files)   # the light's values, LightError without its block
     not_built(values)                   # why an unknown VRayLight type is not built, else None
     scale = area_scale(values, world)   # what a node's scale does to the area, rounded (part of the key)
-    ld, issues = describe(key, name, values, meters, swatches, scale)   # LightDescription, or None and the reason
+    height = sun_height(world) if is_sun(values) else None   # degrees above the horizon (part of a VRaySun's key)
+    ld, issues = describe(key, name, values, meters, swatches, scale, height)   # LightDescription, or None and the
+                                        # reason
     is_dome(values)                     # a VRayLight dome: the scene's World, not a light (describe_dome)
     dd, issues = describe_dome(node, name, values, swatches, world)     # DomeDescription
     dt, issues = dome_texture(graph_ir, material_graph, source, swatches)   # DomeTexture of the converted map of a
@@ -117,9 +119,12 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   uniform diffuse -> AREA (a rectangle or disc as it is; a line a rectangle LINE_WIDTH wide, a point a disc
   LINE_WIDTH across, a sphere or cylinder a disc of its diameter). A point or spot light gets the radius of a disc,
   sphere or cylinder. The color is white, or in Kelvin mode kelvin_rgb decoded from sRGB, times the filter color.
-- VRaySun -> SUN of SUN_IRRADIANCE W/m^2 per unit of its multiplier (the rules source's 100 klx / 683; V-Ray 5.2
-  measured 102.7 klx at the zenith), angle SUN_ANGLE x its size multiplier, its filter color; the sky model's
-  dimming and color are not imported (issues).
+- VRaySun -> SUN, angle SUN_ANGLE x its size multiplier. Its strength and color are those V-Ray 5.2 renders at its
+  height (convert.lights.sun; docs/FORMAT.md, "Daylight, measured"), per unit of its multiplier: color mode 0 the sky
+  model's times the filter color, 2 the sky model's mean times the filter color, 1 the filter color alone (1500 lx per
+  unit at every height). 0 W at and below the horizon but in mode 1 (an issue). Turbidity dims the sun of the sky models 0
+  to 3; what was not measured (another ozone under these, a turbidity outside 2 to 20 or below 5 degrees) takes the
+  nearest that was, an issue.
 - VRayIES: its power in lm (V-Ray's flux with the intensity overridden, in either unit; without the override V-Ray
   scales the IES file's candelas by power over its rated lumens: with the file found (read_params' ies_files, a
   convert.ies.Lookup) the lumens are power x the file's flux / its rated lumens (convert.ies, as V-Ray reads the
@@ -150,7 +155,7 @@ hidden; affect diffuse / specular and V-Ray's contributions as for the VRayLight
 Shadows off (a standard light's chunk 0x2570, a photometric light's castShadows, a VRayIES's cast_shadows, as a
 VRayLight's 32; a VRaySun has no switch) -> shadow False; when the switch is not stored, on. A negative multiplier
 or intensity is 0 W (an issue).
-Their instances share one description (area_scale is 1 but for VRayLights).
+Their instances share one description (area_scale is 1 but for VRayLights), a VRaySun's those of one height.
 
 The file comes from anywhere: a parameter that is animated, missing or no finite number takes its default (the
 animated one an issue; for a standard light a missing one too); a block that cannot be read raises LightError (a
@@ -171,11 +176,12 @@ from .ids import (
     UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, LUMENS_PER_WATT, IMAGE_UNIT, AREA, POINT, SPOT, SUN_LIGHT, RECTANGLE, DISK,
     CLASS, VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT, OMNI, SPOTLIGHT, DIRECT, SHAPE_POINT, SHAPE_LINE,
     SHAPE_RECTANGLE, SHAPE_DISC, SHAPE_SPHERE, SHAPE_CYLINDER, _FAMILIES, _STANDARD, _PHOTOMETRIC, LUX_PER_UNIT,
-    REFERENCE_DISTANCE, SUN_IRRADIANCE, SUN_ANGLE, WEB_FALLOFF, WEB_HOTSPOT, LINE_WIDTH, MIN_CONE, DOME_LM,
+    REFERENCE_DISTANCE, SUN_ANGLE, WEB_FALLOFF, WEB_HOTSPOT, LINE_WIDTH, MIN_CONE, DOME_LM,
     DOME_RADIANCE, _ON, _DECAY, _CONE, _OVERSHOOT, _NO_DIFFUSE, _NO_SPECULAR, _AMBIENT, _SHADOW,
     DECAY_NONE, DECAY_INVERSE, DECAY_SQUARE, _OLD_COLOR, _OLD_MULTIPLIER, _OLD_HOTSPOT, _OLD_FALLOFF, _OLD_START,
     _OLD_NAMES, _OLD_DEFAULTS, ISOTROPIC, SPOT_DISTRIBUTION, DIFFUSE_DISTRIBUTION, WEB, _PHOTOMETRIC_PARAMS,
-    _PHOTOMETRIC_FILE, _SUN_PARAMS, _IES_PARAMS, _IES_FILE, SKY_ENVIRONMENT, SKY_COLOR,
+    _PHOTOMETRIC_FILE, _SUN_PARAMS, SUN_FILTER, SUN_DIRECT, SUN_OVERRIDE, _IES_PARAMS, _IES_FILE,
+    SKY_ENVIRONMENT, SKY_COLOR,
     IES_SPHERE, IES_SHAPES, P_ON, P_TYPE, P_SIZE0, P_SIZE1,
     P_COLOR, P_MULTIPLIER, P_DOUBLE_SIDED, P_INVISIBLE, P_UNITS, P_TEXMAP, P_TEXMAP_ON, P_AFFECT_DIFFUSE,
     P_AFFECT_SPECULAR, P_AFFECT_REFLECTIONS, P_DIRECTIONAL, P_TEMPERATURE, P_COLOR_MODE, P_DIFFUSE, P_SPECULAR,
@@ -187,16 +193,18 @@ from .ids import (
     DOME_SWITCH, DOME_PLACEMENT, ENV_PLACEMENT, DOME_OUTPUT, DOME_GAMMA, DOME_FLOAT_OFF, DOME_CROP, DOME_SHADOW,
     NO_DECAY,
     INVERSE, ZERO_START, BEAM, RECTANGLE_CONE, OVERSHOOT, AMBIENT, FAR, NEGATIVE, SHAPE, WEB_FILE, IES_FILE, IES_ZERO,
-    IES_RATED, IES_UNREAD, IES_DARK, IES_SHAPE, NO_FILE, SUN_ZENITH, SUN_COLOR, MISSING, DOUBLE_SIDED, TEXMAP,
+    IES_RATED, IES_UNREAD, IES_DARK, IES_SHAPE, NO_FILE, MISSING, DOUBLE_SIDED, TEXMAP,
     DIRECTIONAL, GLOSSY, NOT_FINITE, OUT_OF_RANGE, MAX_FLOAT, MAX_POWER, CONTRIBUTION, _WEB_ROTATION, IES_NODE_CD,
     IES_WATTS, WEB_PROFILE, IES_PROFILE, UPWARD, DIRECTIONAL_SPREAD, DIRECTIONAL_ABOVE,
+    SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST,
 )
 from .families import (
     LightDescription, light_class, area, area_scale, watts, light_color, is_dome, is_mesh_light, is_skylight,
     not_built, describe, _rays, _nonnegative, _cone, WEB_CONE, WEB_BLEND, point_watts, _describe_standard,
     _describe_photometric, _describe_sun, _describe_ies, _ies_radius, _DESCRIBE, Profile, _profile, _shine, _turn,
-    _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread,
+    _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread, is_sun,
 )
+from .sun import sun_height, by_height, sun_irradiance, vray_sun, strength_and_color, PRG_FACING, SKY_FACING
 from .reading import _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard
 from .emitters import EmitterDescription, emitter_radiance, _emitter_strength, spread, describe_emitter
 from .dome import (

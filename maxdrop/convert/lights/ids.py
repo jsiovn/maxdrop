@@ -45,7 +45,6 @@ _PHOTOMETRIC = {classids.FREE_POINT_LIGHT: SHAPE_POINT, classids.TARGET_POINT_LI
 # multiplier m gives it m.
 LUX_PER_UNIT = 1500.0
 REFERENCE_DISTANCE = 1.0  # m: where a standard light without decay is as bright as in V-Ray
-SUN_IRRADIANCE = 146.4  # W/m^2 per unit of a VRaySun's multiplier (the rules source's 100 klx / 683)
 SUN_ANGLE = math.radians(0.53)  # the sun's angular diameter at size multiplier 1
 WEB_FALLOFF, WEB_HOTSPOT = 170.0, 100.0  # degrees: the rules source's wide spot for a web or IES
 # The IES Texture node's output per candela of its file in Cycles (Blender 5.2, measured: docs/FORMAT.md, "The IES
@@ -83,7 +82,9 @@ _PHOTOMETRIC_FILE = (3, 0)
 _WEB_ROTATION = ((3, 1), (3, 2), (3, 3))  # the web's X, Y, Z rotation: floats in degrees (not angles: radians)
 _SUN_PARAMS = {"on": (0, 0, 1), "multiplier": (0, 2, 1.0), "size": (0, 3, 1.0), "invisible": (0, 9, 0),
                "diffuse": (0, 14, 1), "diffuse_contribution": (0, 19, 1.0), "specular": (0, 15, 1),
-               "specular_contribution": (0, 20, 1.0), "filter": (0, 17, (1.0, 1.0, 1.0)), "color_mode": (0, 18, 0)}
+               "specular_contribution": (0, 20, 1.0), "filter": (0, 17, (1.0, 1.0, 1.0)), "color_mode": (0, 18, 0),
+               "turbidity": (0, 1, 2.5), "ozone": (0, 5, 0.35), "sky_model": (0, 12, 4)}
+SUN_FILTER, SUN_DIRECT, SUN_OVERRIDE = 0, 1, 2  # a VRaySun's color mode
 _IES_PARAMS = {"on": (0, 0, 1), "temperature": (0, 7, 6500.0), "color": (0, 8, (1.0, 1.0, 1.0)),
                "color_mode": (0, 9, 0), "power": (0, 10, 1500.0), "diffuse": (0, 14, 1),
                "diffuse_contribution": (0, 30, 1.0), "specular": (0, 15, 1), "specular_contribution": (0, 31, 1.0),
@@ -199,8 +200,11 @@ IES_UNREAD = ("its power is taken as its flux: V-Ray scales the IES file's cande
 IES_DARK = "its IES file %s gives no light: 0 W"
 IES_SHAPE = "its %s light shape is a sphere %g m across"
 NO_FILE = "(no file)"
-SUN_ZENITH = "its strength is the sun's at the zenith: the sky model's dimming toward the horizon is not imported"
-SUN_COLOR = "its color is its filter color: the sky model's sun color is not imported"
+SUN_SET = "it is at or below the horizon (%.3g degrees high): 0 W, as in V-Ray"
+SUN_DIRECT_SET = ("it is below the horizon (%.3g degrees) and its color mode is direct: not measured, it keeps its "
+                  "strength")
+SUN_NO_DIRECTION = "its node's scale is 0: its direction is not known, it shines as a sun at the zenith"
+SUN_NEAREST = "the sun was not measured in V-Ray with %s: it is taken with %s"
 MISSING = "%s is animated or not stored: %r is used"
 DOUBLE_SIDED = "double-sided: Blender's area light shines on one side, with half the power"
 TEXMAP = "its texture is not imported: the light has its color"

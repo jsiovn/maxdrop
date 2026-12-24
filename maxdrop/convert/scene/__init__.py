@@ -74,7 +74,8 @@ placeholder. A group head keeps its members as children: that is how 3ds Max sto
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its
 distribution; a VRaySun a sun; a VRayIES a spot. It is keyed by its base object index and the factor the node's
-world scale puts on its area (lights.area_scale, 1 but for a VRayLight), so instances of one scale share it; the
+world scale puts on its area (lights.area_scale, 1 but for a VRayLight), so instances of one scale share it, a
+VRaySun by its base and its height above the horizon (lights.sun_height), which its strength and color follow; the
 issues of its parameters are named on its first node, those of a description on the first node of that key. A
 VRayLight's mesh light is a MESH of its emitter (node.emitter, the key into desc.emitters of its
 lights.EmitterDescription, one per light object): its mesh object's base mesh (the light's own, else the picked

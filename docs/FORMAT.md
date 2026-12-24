@@ -2266,7 +2266,8 @@ these powers render as bright as V-Ray:
   uniform diffuse one: π I / 683 W on an area light;
 - a standard Omni or Spot of multiplier m: I = 1500 m d², d the decay start with inverse-square decay (exact past
   it) or inverse decay (exact at it), 1 m without decay;
-- a standard Direct: a sun of 1500 m / 683 W/m²; a VRaySun: 146.4 m W/m² (the rules source's 100 klx / 683);
+- a standard Direct: a sun of 1500 m / 683 W/m²; a VRaySun of multiplier m: m times the sun of its
+  height, 150.4 W/m² at the zenith ([Daylight, measured](#daylight-measured));
 - a VRayIES: its lumens / 683 W, on a spot of 170° and hotspot 100° (the rules source's wide spot), as a
   photometric web.
 
@@ -3248,8 +3249,8 @@ channels over the zenith's, "color" the facing channels over their mean.
   per channel, times the intensity multiplier: the zenith mean 150.4 W/m² (model 4) or 140.6 (models 0 to 3) times
   "strength" times "color". Linear interpolation between the rows, each row left out in turn,
   is off by at most 0.033 of the zenith's red (at 15 degrees; the kept table has half that spacing); interpolating
-  the logarithm is worse (0.056). This replaces the 146.4 W/m² of "Power, measured" (100 klx / 683): "strength" is
-  relative to 150.4 or 140.6, not to it.
+  the logarithm is worse (0.056). MaxDrop's rule (`convert/lights/sun.py`, maxdrop-zuw.4.13) is this table, the facing
+  columns; up to 1.2.0 every sun had 146.4 W/m² (the rules source's 100 klx / 683) and its filter color.
 - **Turbidity** moves models 0 to 3 only (model 4 renders the same at 2 to 10, and with any ozone and water vapour). At
   2.5 the table; at another turbidity T each channel is multiplied by exp(-k m (T - 2.5)), k = 0.083, 0.104 and 0.137
   (red, green, blue), m the air mass 1 / (sin h + 0.50572 (h + 6.07995)^-1.6364), h in degrees: within 0.011 of the
@@ -3265,7 +3266,7 @@ channels over the zenith's, "color" the facing channels over their mean.
 | 10 | 42.12 29.63 18.93 | 21.14 13.54 7.327 | 2.828 1.309 0.3666 | 0.1279 0.03393 0.0005572 |
 | 20 | 18.32 10.52 4.839 | 6.366 3.088 1.019 | 0.2169 0.05901 0.002077 | 0.0008702 7.968e-05 0 |
 
-- **Ozone** (model 3), 0, 0.35, 0.7 and 1: at 45 degrees red 53.67, 50.19, 46.91 and 44.25, green 41.71, 40.16,
+- **Ozone** (model 3; MaxDrop uses 0.35's sun for any other, a line in the report), 0, 0.35, 0.7 and 1: at 45 degrees red 53.67, 50.19, 46.91 and 44.25, green 41.71, 40.16,
   38.66 and 37.42, blue within 0.2 %; at 10 degrees red 6.405, 5.081, 4.011 and 3.260, blue 1.097, 1.158, 1.203 and
   1.230. Water vapour 0 or 5: under 0.05 %. The ground albedo, the blend angle, the horizon offset and
   `lighting_units` do not change the sun.
