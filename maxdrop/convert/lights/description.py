@@ -15,7 +15,7 @@ class LightDescription:
     specular Blender's factors (EEVEE); shadow whether it casts shadows; profile the Profile of the IES file it shines
     with (a photometric web or a VRayIES whose file is found and read: it then is a POINT light, _shine), else None;
     spread (radians) an AREA's emission angle around its normal (Blender's spread), None for the whole hemisphere;
-    texture the convert.texmaps TextureGraphIR its nodes draw as its color (an AREA's), None without one;
+    texture the convert.texmaps TextureGraphIR build/ draws as its color, None without one;
     users the object indices of the nodes that share it, in walk order."""
     __slots__ = ("key", "name", "kind", "shape", "size", "size_y", "radius", "spot_size", "spot_blend", "angle",
                  "watts", "power", "color", "on", "invisible", "diffuse_rays", "glossy_rays", "transmission_rays",

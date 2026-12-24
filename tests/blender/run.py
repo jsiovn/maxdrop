@@ -134,7 +134,8 @@ nodes on a second call, both back in an emptied tree.
 Hand-made VRayLights with a directional: area lights of the description's spread (106.9 degrees at 0.5, 0 at
 1) and power; at 0 Blender's own 180 degrees, as every vray_lights area light; a hand-made description's spread.
 corona_lights beside a self-authored fixture_crn.ies: FixtureCrnIes a point light with its IES Texture, of the flux of
-its unit. FixtureCrnTex's Checker as nodes into its light's Color. Hand-made lights with a texture: an image shared
+its unit. FixtureCrnTex's Checker as nodes into its light's Color, an image
+there gone after undo(). Hand-made lights with a texture: an image shared
 with the materials; one without image data and a graph that fails leave the light its color.
 The environment's background color as the World: environment_vray_color (every ray), environment_color (Scanline: no
 diffuse rays), environment_dome (the dome's diffuse and glossy rays, the background for camera and transmission), a

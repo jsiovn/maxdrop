@@ -14,7 +14,7 @@ import bpy
 
 from .checks_lights import _ies_nodes, _lookup_rows, FIXTURE_WEB
 from .core import check, empty_scene
-from .nodes import _write_png
+from .nodes import _cancel_run, _state, _write_png
 
 
 def _painted(light):
@@ -93,9 +93,39 @@ def check_corona_map(max_path):
         empty_scene()
 
 
+def check_corona_map_undo(max_path):
+    """max_path (corona_lights) through the run's steps, the map of FixtureCrnTex converted to an image beside it: the
+    light's nodes hold its Image; undo() leaves no light, image or anything else."""
+    from maxdrop.convert import texmaps as tx
+    from maxdrop.convert import textures
+    from maxdrop.convert.lights import reading
+    empty_scene()
+    scratch = tempfile.mkdtemp(prefix="maxdrop-corona-undo-")
+    original = reading._texture
+    try:
+        dst = shutil.copy(max_path, scratch)
+        png = os.path.join(scratch, "face.png")
+        _write_png(png)
+        reading._texture = lambda *args: ("Face", tx.TextureGraphIR(
+            tx.Image(1, "face.png", png, found=textures.Found(png, "test")), tx.COLOR), [])
+        before = _state()
+        run = _cancel_run([dst])
+        for _ in run.steps():
+            pass
+        node = _painted(bpy.data.objects["FixtureCrnTex"].data)
+        check("corona map undo: the light holds the image", node is not None and node.image is not None, str(node))
+        run.undo()
+        check("corona map undo: undo() leaves nothing", _state() == before, "%s | %s" % (_state(), before))
+    finally:
+        reading._texture = original
+        empty_scene()
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def check_light_texture():
     """Hand-made area lights with a texture: an image is an Image Texture on Texture Coordinate > UV, also on another map
-    channel, the light white; two lights share its Image, and a material's builder reuses it. An image file without
+    channel, the light white; two lights share its Image, and a material's builder reuses it. A product of two colors is
+    the light's color, without nodes. An image file without
     image data and a graph whose drawing raises leave the light its color, its Emission alone in the tree, a line on
     the console."""
     from maxdrop.build import lights as build_lights
@@ -137,13 +167,19 @@ def check_light_texture():
         again = MaterialBuilder().image(image("face.png"), "test")
         check("light texture: one Image for both and for a material", images[0] is not None and
               images[0] == images[1] == again, "%s %s" % (images, again))
+        lamp, said = light("LightProduct", tx.Multiply(tx.Constant((0.5, 0.5, 0.0)), tx.Constant((0.5, 1.0, 1.0))))
+        check("light texture: a product of colors is the light's color, no nodes", _painted(lamp) is None and
+              len(lamp.node_tree.nodes) == 2 and tuple(lamp.color) == (0.25, 0.5, 0.0) and not said,
+              "%s %s" % (tuple(lamp.color), said))
+        loaded = len(bpy.data.images)
         for name, root, word in (("LightEmpty", image("empty.png"), "empty.png"),
                                  ("LightBroken", tx.ColorRamp(tx.Checker(), None), "Traceback")):
             lamp, said = light(name, root)
             kinds = sorted(n.bl_idname for n in lamp.node_tree.nodes)
             check("light texture: %s keeps its color, a line on the console" % name, _painted(lamp) is None and
                   kinds == ["ShaderNodeEmission", "ShaderNodeOutputLight"] and
-                  tuple(lamp.color) == (0.5, 0.25, 1.0) and word in said and name in said, "%s %s" % (kinds, said))
+                  tuple(lamp.color) == (0.5, 0.25, 1.0) and word in said and name in said and
+                  len(bpy.data.images) == loaded, "%s %s" % (kinds, said))
     finally:
         for lamp in made:
             bpy.data.lights.remove(lamp)

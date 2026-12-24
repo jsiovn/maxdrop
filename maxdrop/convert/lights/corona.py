@@ -15,12 +15,12 @@ import math
 from .. import texmaps
 from .description import LightDescription, _nonnegative
 from .ids import (
-    AREA, CRN_BOTH_SIDES, CRN_CAUSTICS, CRN_CD, CRN_COLOR, CRN_CYLINDER, CRN_CYLINDER_SHAPE, CRN_DEFAULT,
-    CRN_DIRECTIONALITY, CRN_DISK, CRN_IES, CRN_IES_ALONE, CRN_IES_BALLAST, CRN_IES_MISSING, CRN_IES_SHAPE, CRN_KELVIN,
-    CRN_LIST, CRN_LM, CRN_LX, CRN_MAP, CRN_MAP_ISSUE, CRN_MAP_KEPT, CRN_MAP_POINT, CRN_NO_MAP, CRN_OCCLUDE,
-    CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SPREAD, CRN_SUN_DIRECT_SET, CRN_SUN_LOW, CRN_SUN_SET,
-    CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK, LUMENS_PER_WATT, MAX_FLOAT, NO_FILE, POINT,
-    RECTANGLE, SHAPE, SUN_ANGLE, SUN_LIGHT, SUN_NO_DIRECTION, TEXMAP,
+    AREA, CRN_BOTH_DIRECTED, CRN_BOTH_SIDES, CRN_CAUSTICS, CRN_CD, CRN_COLOR, CRN_CYLINDER, CRN_CYLINDER_SHAPE,
+    CRN_DEFAULT, CRN_DIRECTIONALITY, CRN_DISK, CRN_IES, CRN_IES_ALONE, CRN_IES_BALLAST, CRN_IES_MISSING, CRN_IES_SHAPE,
+    CRN_KELVIN, CRN_LIST, CRN_LM, CRN_LX, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_ISSUE, CRN_MAP_KEPT, CRN_MAP_POINT,
+    CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SPREAD, CRN_SUN_DIRECT_SET, CRN_SUN_LOW,
+    CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK, LUMENS_PER_WATT, MAX_FLOAT,
+    NO_FILE, POINT, RECTANGLE, SHAPE, SUN_ANGLE, SUN_LIGHT, SUN_NO_DIRECTION, TEXMAP,
 )
 from .sun import air_mass, strength_and_color
 
@@ -100,14 +100,34 @@ def _no_profile(v):
     return v.get("photometry_issue") or CRN_IES_MISSING
 
 
+def _one_color(root):
+    """Whether a texture graph is made of constants alone."""
+    return all(isinstance(n, texmaps.Constant) or texmaps._children(n) for n in _nodes(root))
+
+
+def _nodes(root):
+    """Every node of a texture graph, a shared one once."""
+    seen, stack = {}, [root]
+    while stack:
+        n = stack.pop()
+        if id(n) not in seen:
+            seen[id(n)] = n
+            stack.extend(texmaps._children(n))
+    return seen.values()
+
+
 def _textured(ld, v, meters, issues):
-    """The map of a CoronaLight in color mode texmap: ld.texture, or its color when the map gives one color."""
+    """The map of a CoronaLight in color mode texmap: ld.texture, or its color when the map is one. A graph of
+    constants alone is one color too, which build/ works out: any light can take it."""
     if v["map"] is None:
         issues.append(CRN_NO_MAP)
         return
     name, graph, said = v["texture"](meters)
     if graph is not None and isinstance(graph.root, texmaps.Constant):
         ld.color = tuple(float(c) for c in graph.root.value[:3])
+    elif graph is not None and _one_color(graph.root):
+        ld.texture = graph
+        issues.append(CRN_MAP_COLOR % name)
     elif graph is not None and ld.kind == AREA:
         ld.texture = graph
         issues.append(CRN_MAP % name)
@@ -149,6 +169,8 @@ def corona_light(key, name, v, meters, swatches, scale, issues, profile=None):
         ld.shape, ld.size, ld.size_y = DISK, 2.0 * width, 2.0 * width
     if both:
         issues.append(CRN_BOTH_SIDES)
+        if directed:
+            issues.append(CRN_BOTH_DIRECTED)
     elif v["two_sided"] and shape in (CRN_RECTANGLE, CRN_DISK):
         issues.append(CRN_IES_ALONE % "emitting on both sides")
     if mode == CRN_TEXMAP:
@@ -159,8 +181,8 @@ def corona_light(key, name, v, meters, swatches, scale, issues, profile=None):
         d = v["directionality"]
         issues.append(CRN_SPREAD % ("%g" % d if d <= 1.0 else DIRECTIONAL_ABOVE % d, math.degrees(spread), factor))
     elif directed:
-        issues.append(CRN_IES_ALONE % ("directionality %g" % v["directionality"]) if profile is not None else
-                      CRN_DIRECTIONALITY % (v["directionality"], _SHAPES[shape]))
+        issues.append(CRN_DIRECTIONALITY % (v["directionality"], _SHAPES[shape]) if shape in (CRN_SPHERE, CRN_CYLINDER)
+                      else CRN_IES_ALONE % ("directionality %g" % v["directionality"]))
     _switches(ld, v, issues)
     if not v["occlude"]:
         issues.append(CRN_OCCLUDE)

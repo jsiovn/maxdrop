@@ -34,8 +34,9 @@ measured on 4.2 and 5.2).
 A light with a texture (convert.lights: a CoronaLight's map, on an area light) gets its graph drawn by the materials'
 own nodes into the Color of its Emission. Texture Coordinate > UV runs from 0 to 1 along the light's local X and Y over
 its face, a disk's too (measured on 4.2, 4.5 and 5.2; one value over a whole point light), whatever map channel the map
-asks for. Light.color multiplies what the nodes give, so it turns white, which is what EEVEE draws. A graph that gives
-no nodes (its image does not load) leaves the light its color, a line on the console.
+asks for. Light.color multiplies what the nodes give, so it turns white, which is what EEVEE draws. A graph of
+constants may need no nodes: Light.color is what it works out to. One whose image does not load leaves the light its
+color, a line on the console.
 """
 import traceback
 
@@ -81,8 +82,8 @@ def make_light(ld, strength=1.0, texts=None):
         light.use_custom_distance = True
         light.cutoff_distance = PROFILE_REACH
     light.color = ld.color
-    if ld.texture is not None and _paint(light, ld.texture):
-        light.color = (1.0, 1.0, 1.0)
+    if ld.texture is not None:
+        light.color = _paint(light, ld.texture) or ld.color
     light.diffuse_factor = ld.diffuse
     light.specular_factor = ld.specular
     light.use_shadow = ld.shadow
@@ -111,9 +112,12 @@ class _LightTree(_Tree):
 
 
 def _paint(light, graph):
-    """Draw graph, a convert.texmaps TextureGraphIR, into the Color of light's Emission; False when it gives no nodes
-    (the light's tree is then as it was) or fails: one map never costs the scene."""
+    """Draw graph, a convert.texmaps TextureGraphIR, into the Color of light's Emission. What Light.color then is:
+    white, the color the graph works out to without nodes, or None when an image does not load or drawing fails (one map
+    never costs the scene); without nodes the light's tree, and the file's images, are as they were."""
     tree, emission, _output = compat.light_nodes(light)
+    nodes = {n.as_pointer() for n in tree.nodes}
+    images = {i.as_pointer() for i in bpy.data.images}
     builder = MaterialBuilder()  # its images are in the file: the materials' builder reuses them
     try:
         drawn = _LightTree(builder, light, tree).graph(graph.root, COLOR, 0)
@@ -122,12 +126,14 @@ def _paint(light, graph):
         drawn = None
     for label, reason in builder.issues():
         print("MaxDrop: %s: %s" % (label, reason))
-    if not isinstance(drawn, bpy.types.NodeSocket):
-        tree.nodes.clear()
-        compat.light_nodes(light)
-        return False
-    tree.links.new(drawn, emission.inputs["Color"])
-    return True
+    if isinstance(drawn, bpy.types.NodeSocket):
+        tree.links.new(drawn, emission.inputs["Color"])
+        return 1.0, 1.0, 1.0
+    for node in [n for n in tree.nodes if n.as_pointer() not in nodes]:
+        tree.nodes.remove(node)
+    for image in [i for i in bpy.data.images if i.as_pointer() not in images and not i.users]:
+        bpy.data.images.remove(image)
+    return drawn if isinstance(drawn, tuple) and not builder.issues() else None
 
 
 def _lookup(tree, rows, socket):

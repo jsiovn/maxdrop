@@ -236,16 +236,22 @@ CRN_CYLINDER_SHAPE = ("a sphere of its radius where the cylinder starts (Corona'
                       "from there and gives no light off its ends)")
 CRN_IES = "its IES file %s is not used (%s): it shines as without one"
 CRN_IES_MISSING = "not found: beside the scene, in its maps or textures folder or a texture search folder it would be"
-CRN_IES_BALLAST = "its ballast factor is not above 0"
+CRN_IES_BALLAST = "its ballast or ballast-lamp factor is not above 0"
 CRN_IES_SHAPE = "a sphere %.3g m across with an IES file (not measured in Corona)"
+CRN_BOTH_DIRECTED = "both sides together with directionality: its brightness was not measured in Corona"
 CRN_IES_ALONE = "%s is not imported with an IES file"
 CRN_DIRECTIONALITY = "directionality %g is not imported on a %s: it shines as with 0"
 CRN_SPREAD = ("directionality %s: a spread of %.1f degrees and %.3f times the power; only Cycles narrows it (EEVEE "
               "shines with that power over the whole hemisphere)")
-CRN_MAP = ("its texture %s colors it through its nodes in Cycles, laid over its whole face (not measured in Corona); "
-           "EEVEE ignores a light's nodes and draws it white; an image that does not load leaves the light its color")
+CRN_MAP = ("its texture %s colors it through its nodes in Cycles, a 2D map laid over its whole face (not measured in "
+           "Corona); EEVEE ignores a light's nodes and draws it white; an image that does not load leaves the light its "
+           "color")
+CRN_MAP_COLOR = ("its texture %s gives one color, the light's; where Blender needs nodes for it only Cycles has it "
+                 "(EEVEE draws the light white)")
 CRN_MAP_KEPT = "its texture %s is not imported (%s): the light has its color"
 CRN_MAP_ISSUE = "its texture %s: %s"
+CRN_MAP_PEELED = "simplified: %s drawn as the map below it, or as its own color"
+CRN_MAP_PATTERN = "simplified: %s drawn with Blender's own pattern"
 CRN_MAP_LOST = "its image %s is not found"
 CRN_MAP_NOTHING = "it converts to nothing"
 CRN_MAP_POINT = "Blender lays none over a point light"

@@ -18,10 +18,12 @@ from .ids import (
     _CORONA_SUN_PARAMS, _DECAY, _IES_FILE, _IES_PARAMS, _NAMES, _NO_DIFFUSE, _NO_SPECULAR, _OLD_COLOR, _OLD_DEFAULTS,
     _OLD_FALLOFF, _OLD_HOTSPOT, _OLD_MULTIPLIER, _OLD_NAMES, _OLD_START, _ON, _OVERSHOOT, _PHOTOMETRIC,
     _PHOTOMETRIC_FILE, _PHOTOMETRIC_PARAMS, _SHADOW, _SKYLIGHT_MAP, _SKYLIGHT_PARAMS, _STANDARD, _SUN_PARAMS,
-    _WEB_ROTATION, ChunkError, CLASS, CORONA, CORONA_SUN, CRN_MAP_LOST, CRN_MAP_NOTHING, CRN_TEXMAP,
-    DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError, MESH_OBJECT, MISSING, OMNI,
-    P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH, SPOT_DISTRIBUTION, STANDARD, SUN,
+    _WEB_ROTATION, ChunkError, CLASS, CORONA, CORONA_SUN, CRN_MAP_LOST, CRN_MAP_NOTHING, CRN_MAP_PATTERN,
+    CRN_MAP_PEELED, CRN_TEXMAP, DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError,
+    MESH_OBJECT, MISSING, OMNI, P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH,
+    SPOT_DISTRIBUTION, STANDARD, SUN,
 )
+from .corona import _nodes
 from .families import light_class
 
 
@@ -139,8 +141,9 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
         values["ies"] = bool(values["ies_on"]) and blocks[0].get(_CORONA_FILE[1]) is not None
         values["texture"] = None
         if values["color_mode"] == CRN_TEXMAP and values["map"] is not None:
-            values["texture"] = functools.partial(_texture, scene, values["map"], assets,
-                                                  ies_files.index if ies_files is not None else None)
+            index = ies_files.index if ies_files is not None else None
+            values["texture"] = functools.lru_cache(maxsize=None)(  # described once per scale of its nodes
+                functools.partial(_texture, scene, values["map"], assets, index))
     if family in (CORONA, CORONA_SUN):
         values["listed"] = _listed(blocks[0], _CORONA_LIST if family == CORONA else _CORONA_SUN_LIST)
     entry = _asset(blocks, where, assets) if where else None
@@ -180,18 +183,11 @@ def _texture(scene, i, assets, index, meters):
     lost = next((n.name for n in _nodes(out.root) if isinstance(n, texmaps.Image) and n.found is None), None)
     if lost is not None:
         return name, None, [CRN_MAP_LOST % lost]
-    return name, out, list(out.issues)
-
-
-def _nodes(root):
-    """Every node of a texture graph, a shared one once."""
-    seen, stack = {}, [root]
-    while stack:
-        n = stack.pop()
-        if id(n) not in seen:
-            seen[id(n)] = n
-            stack.extend(texmaps._children(n))
-    return seen.values()
+    stats = converter.stats
+    simpler = [text % ", ".join(sorted(classes)) for text, classes in ((CRN_MAP_PEELED, stats.peeled),
+                                                                       (CRN_MAP_PATTERN, stats.approximated))
+               if out.approximated and classes]
+    return name, out, list(out.issues) + simpler
 
 
 class CoronaSky(collections.namedtuple("CoronaSky", "turbidity issue")):

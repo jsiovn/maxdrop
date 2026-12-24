@@ -24,6 +24,7 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests import lights_support as support  # noqa: E402 (after the loader)
+from maxdrop_unit_tests.lights_corona_support import describe, K, light  # noqa: E402 (after the loader)
 
 L, conv, colors = support.L, support.conv, support.colors
 cfb = importlib.import_module(support._PKG + ".reader.cfb")
@@ -32,20 +33,7 @@ reader_scene = importlib.import_module(support._PKG + ".reader.scene")
 assets = importlib.import_module(support._PKG + ".reader.assets")
 
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
-K = 683.0
 CORONA_LIGHT = ["0x423045e5", "0x294c5879"]
-DEFAULTS = {name: default for name, (_block, _pid, default) in L._CORONA_PARAMS.items()}
-
-
-def light(**changes):
-    v = {L.CLASS: L.CORONA, "file": None, "map": None, "ies": False, "listed": 0}
-    v.update(DEFAULTS)
-    v.update(changes)
-    return v
-
-
-def describe(scale=1.0, meters=support.MM, swatches=colors.GAMMA_ON, **changes):
-    return L.describe(1, "x", light(**changes), meters, swatches, scale)
 
 
 def oracle(name):

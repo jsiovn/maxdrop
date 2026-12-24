@@ -26,18 +26,18 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests import lights_support as support  # noqa: E402 (after the loader)
+from maxdrop_unit_tests.lights_corona_support import describe, K, light  # noqa: E402 (after the loader)
 
-L, conv, colors, tx = support.L, support.conv, support.colors, support.texmaps
+L, conv, tx = support.L, support.conv, support.texmaps
 assets = importlib.import_module(support._PKG + ".reader.assets")
 cfb = importlib.import_module(support._PKG + ".reader.cfb")
 ies = importlib.import_module(support._PKG + ".convert.ies")
+materials = importlib.import_module(support._PKG + ".reader.materials")
 reader_scene = importlib.import_module(support._PKG + ".reader.scene")
 reading = importlib.import_module(support._PKG + ".convert.lights.reading")
 textures = importlib.import_module(support._PKG + ".convert.textures")
 
 FIXTURE = os.path.join(support.ROOT, "tests", "fixtures", "corona_lights.max")
-K = 683.0
-DEFAULTS = {name: default for name, (_block, _pid, default) in L._CORONA_PARAMS.items()}
 SPHERES = (L.CRN_SPHERE, L.CRN_CYLINDER)
 UNITS = (L.CRN_DEFAULT, L.CRN_LM, L.CRN_CD, L.CRN_LX)
 
@@ -49,17 +49,6 @@ def ies_text(candelas, ballast="1 1"):
 
 
 DOWN = ies.parse(ies_text((100, 50, 0, 0, 0)))
-
-
-def light(**changes):
-    v = {L.CLASS: L.CORONA, "file": None, "map": None, "ies": False, "listed": 0, "texture": None}
-    v.update(DEFAULTS)
-    v.update(changes)
-    return v
-
-
-def describe(scale=1.0, meters=support.MM, **changes):
-    return L.describe(1, "x", light(**changes), meters, colors.GAMMA_ON, scale)
 
 
 def shining(photometry=DOWN, **changes):
@@ -197,6 +186,7 @@ class Ies(unittest.TestCase):
         self.assertEqual((ld.watts, ld.spread), (describe(shape=L.CRN_DISK)[0].power, None))
         self.assertEqual(issues[1:-1], [L.CRN_IES_ALONE % "emitting on both sides",
                                         L.CRN_IES_ALONE % "directionality 0.5"])
+        self.assertIn(L.CRN_DIRECTIONALITY % (0.5, "sphere"), shining(directionality=0.5)[1])
 
 
 class Directionality(unittest.TestCase):
@@ -216,7 +206,7 @@ class Directionality(unittest.TestCase):
                 self.assertAlmostEqual(math.degrees(ld.spread), 77.8)
                 self.assertEqual(issues, [L.CRN_SPREAD % ("0.5", 77.8, 2.679 / 1.45)])
         ld, issues = describe(shape=L.CRN_DISK, directionality=0.5, two_sided=1)
-        self.assertEqual((ld.watts, issues[0]), (2.0 * ld.power, L.CRN_BOTH_SIDES))
+        self.assertEqual((ld.watts, issues[:2]), (2.0 * ld.power, [L.CRN_BOTH_SIDES, L.CRN_BOTH_DIRECTED]))
 
     def test_above_one_and_below_zero(self):
         self.assertIn("directionality 2 (taken as 1)", describe(shape=L.CRN_DISK, directionality=2.0)[1][0])
@@ -272,6 +262,14 @@ class Texture(unittest.TestCase):
             ld, issues = self.described(tx.TextureGraphIR(tx.Constant((0.1, 0.2, 0.3)), tx.COLOR), shape=shape)
             self.assertEqual((ld.texture, ld.color, issues), (None, (0.1, 0.2, 0.3), []))
 
+    def test_a_graph_of_colors_alone(self):
+        """An RGB Multiply without maps is a Multiply of two constants: any shape takes it, build/ works it out."""
+        graph = tx.TextureGraphIR(tx.Multiply(tx.Constant((0.0, 0.0, 0.5)), tx.Constant((1.0, 1.0, 0.5))), tx.COLOR)
+        for shape in L.CRN_BUILT:
+            ld, issues = self.described(graph, shape=shape)
+            self.assertIs(ld.texture, graph)
+            self.assertIn(L.CRN_MAP_COLOR % "Softbox", issues)
+
     def test_not_drawn(self):
         for graph, said, shape, why in ((None, ["a", "b"], L.CRN_DISK, "a; b"),
                                         (self.GRAPH, [], L.CRN_SPHERE, L.CRN_MAP_POINT)):
@@ -284,9 +282,11 @@ class Texture(unittest.TestCase):
         with cfb.CompoundFile(FIXTURE) as cf:
             scene = reader_scene.Scene.from_file(cf)
         i = next(i for i in scene.walk() if scene.node(i).name == "FixtureCrnTex")
-        values, issues = L.read_params(scene, scene.object_stack(scene.node(i).object).base)
+        base = scene.object_stack(scene.node(i).object).base
+        values, issues = L.read_params(scene, base)
         self.assertEqual(issues, [])
         name, graph, said = values["texture"](support.MM)
+        self.assertIs(values["texture"](support.MM)[1], graph)  # converted once
         self.assertEqual((name, graph.kind, said), ("FixtureCrnTexMap", tx.COLOR, []))
         lost = tx.TextureGraphIR(tx.Invert(tx.Image(1, "wall.png")), tx.COLOR)
 
@@ -301,12 +301,68 @@ class Texture(unittest.TestCase):
                             (TypeError("no"), "TypeError: no")):
             original = tx.TexmapConverter.convert
             tx.TexmapConverter.convert = converting(result)
+            values, _issues = L.read_params(scene, base)
             try:
                 with contextlib.redirect_stdout(io.StringIO()) as out:
                     self.assertEqual(values["texture"](support.MM), ("FixtureCrnTexMap", None, [why]))
             finally:
                 tx.TexmapConverter.convert = original
             self.assertEqual("Traceback" in out.getvalue(), isinstance(result, Exception))
+
+
+class Conversion(unittest.TestCase):
+    """reading._texture on maps of other fixtures."""
+
+    def converted(self, fixture, wanted, meters=support.MM, beside=()):
+        """(map name, graph, issues) of the first map wanted(MtlBase) of a copy of fixture, PNG names beside it."""
+        folder = tempfile.mkdtemp(prefix="maxdrop-crn-map-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        path = shutil.copy(os.path.join(support.ROOT, "tests", "fixtures", fixture), folder)
+        for name in beside:
+            with open(os.path.join(folder, name), "wb") as f:
+                f.write(b"x")
+        with cfb.CompoundFile(path) as cf:
+            scene, table = reader_scene.Scene.from_file(cf), assets.AssetTable.from_file(cf)
+        graph = materials.MaterialGraph(scene)
+        i = next(i for i in range(len(scene)) if graph.superclass(i) == support.classids.SC_TEXMAP
+                 and wanted(graph.get(i)))
+        return reading._texture(scene, i, table, textures.TextureIndex(path, ()), meters)
+
+    def test_an_image_is_looked_up(self):
+        def bitmap(m):
+            return tuple(m.class_id) == tuple(support.classids.BITMAP_TEX)
+        name, graph, issues = self.converted("texmap_rules.max", bitmap)
+        self.assertIsNone(graph)
+        file = next(n for n in issues[0].split() if "." in n)
+        self.assertEqual(issues, [L.CRN_MAP_LOST % file])
+        name, graph, _issues = self.converted("texmap_rules.max", bitmap, beside=[file])
+        image = tx.first_image(graph.root)
+        self.assertEqual((image.name, os.path.basename(image.found.path)), (file, file))
+
+    def test_a_noise_takes_the_meters_and_says_it_is_simplified(self):
+        def noise(m):
+            return m.name and "Noise" in m.name
+        sizes = []
+        for meters in (support.MM, 1.0):
+            _name, graph, issues = self.converted("procedurals.max", noise, meters)
+            sizes.append(next(n.size for n in reading._nodes(graph.root) if isinstance(n, tx.Noise)))
+            self.assertIn(L.CRN_MAP_PATTERN % "Noise", issues)
+        self.assertAlmostEqual(sizes[1] / sizes[0], 1000.0, delta=1e-6)
+
+    def test_a_peeled_map_is_named(self):
+        with cfb.CompoundFile(FIXTURE) as cf:
+            scene = reader_scene.Scene.from_file(cf)
+        i = next(i for i in scene.walk() if scene.node(i).name == "FixtureCrnTex")
+        values, _issues = L.read_params(scene, scene.object_stack(scene.node(i).object).base)
+
+        def convert(converter, ref, kind):
+            converter.stats.peeled["Tiles"] += 1
+            return tx.TextureGraphIR(tx.Constant((1.0, 1.0, 1.0)), tx.COLOR, True)
+        original, tx.TexmapConverter.convert = tx.TexmapConverter.convert, convert
+        try:
+            self.assertEqual(values["texture"](support.MM)[2], [L.CRN_MAP_PEELED % "Tiles"])
+        finally:
+            tx.TexmapConverter.convert = original
 
 
 if __name__ == "__main__":

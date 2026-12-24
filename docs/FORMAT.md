@@ -3952,13 +3952,15 @@ file: only with a file in 125 does it mean anything. The exclude list and "visib
 line in the report each.
 "Occlude other lights" off is one too, though it is what Blender does anyway: its lights never block another's light.
 
-**The rest of a CoronaLight in MaxDrop** (maxdrop-zuw.4.16; Blender 4.2.23, 4.5.16 and 5.2 render the same; the numbers
-are Cycles 5.2 at Light Strength 1 in the setups above). A line in the report each.
+**The rest of a CoronaLight in MaxDrop** (maxdrop-zuw.4.16; the numbers are Cycles 5.2 at Light Strength 1 in the setups
+above; 4.2.23 and 4.5.16 render the same but for the IES files, 0.995 and 1.009 of Corona there). A line in the report
+each.
 
 - **Cylinder**: a point light of its radius where the node stands, the cylinder's lower end, with the flux of the units
   above from the side area 2 r n sin(π / n) h of its polygon of n = `segments` corners. Blender has no cylinder light: a
   sphere sheds the flux evenly, so the floor under the lying cylinder gets 9.910 (Corona 11.851, 0.84 of it in every
-  unit). A node's scale: X times Z, by analogy, not measured.
+  unit), and as much under the standing one, where Corona's dark end leaves 0.032310. A node's scale: X times Z on the
+  flux and its root on the radius, by analogy, not measured.
 - **IES**: a file found (as a VRayIES's) and read makes it a point light with an IES Texture, its flux the one of its
   unit whatever the file's. The isotropic file gives 0.03708 at 1000 lm and 0.11649 at 1000 cd (1.005 of Corona), a cone
   of 30 degrees puts 1.500 W on the floor (1.019). The file is turned as a photometric web of no rotation and a disk, a
@@ -3982,8 +3984,10 @@ are Cycles 5.2 at Light Strength 1 in the setups above). A line in the report ea
 - **Texmap** (color mode 2): on a rectangle and a disk the converted map drives the Color of the light's Emission, over
   Texture Coordinate > UV, whatever its map channel: Blender's runs from 0 to 1 along the light's local X and Y over the
   face, a disk's over its square. How Corona lays it was not measured. `Light.color` multiplies the nodes, so it is
-  white; EEVEE ignores the nodes and draws that white. Blender's point light has one UV all over: a sphere, a cylinder
-  and a light with an IES file keep their color. A map that converts to one color gives the light that color.
+  white; EEVEE ignores the nodes and draws that white. A 3D map in object space takes Texture Coordinate > Object: the
+  light's own space on 4.5 and 5.2, the world's on 4.2 (rendered); one in world space and a Falloff read the light's
+  face as a surface. Blender's point light has one UV all over: a sphere, a cylinder and a light with an IES file keep
+  their color. A map made of colors alone gives its color to a light of any shape.
 
 **A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier
 (the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
@@ -3998,8 +4002,9 @@ rendered): a line in the report each. Whether the CoronaSky is the one Corona us
 
 Not measured: both sides together with directionality; a map in an override or in `bg.texmap` as light; the PRG sky's
 altitude and volume effect, the clouds, the ground color, the horizon blur; a textured CoronaLight or CoronaSun;
-`nondirectionalFake`, `iesSharpnessFake`, an IES file's azimuth and one with a rectangle, a disk or a cylinder; a scaled
-CoronaLight; a system unit other than millimeters; Reinhard's and Filmic's curves.
+`nondirectionalFake`, `iesSharpnessFake`, an IES file's azimuth, one of photometric type A or B and one with a
+rectangle, a disk or a cylinder; a scaled CoronaLight; a system unit other than millimeters; Reinhard's and Filmic's
+curves.
 
 ## System unit
 
