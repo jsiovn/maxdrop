@@ -166,7 +166,8 @@ class Pick(unittest.TestCase):
 
     def test_which_renderer(self):
         nodes = [(1, "A", _values(on=0)), (2, "B", _values()), (3, "C", _values())]
-        for env, reason in ((_env(renderer=VRAY), "the current renderer is V-Ray, which renders nothing for a Skylight"),
+        for env, reason in ((_env(renderer=VRAY),
+                             "the current renderer is V-Ray, which renders nothing for a Skylight"),
                             (_env(renderer=CORONA, renderer_name="Corona 12"),
                              "the current renderer is Corona, which renders nothing for a Skylight"),
                             (_env(renderer=(1, 2), renderer_name="Arnold"), S.IN_ANOTHER % "Arnold"),

@@ -85,8 +85,9 @@ strength. Spherical off: only the half above the dome's local XY plane shines (i
 Invisible: the camera does not see it; affect diffuse / specular / reflections as a light's; cast shadows off is
 not imported (a World has no such switch: an issue). The texture
 (dome_texture): a VRayBitmap in spherical mapping (u = 0.5 + phi / 2 pi + its horizontal rotation / 2 pi, phi =
-atan2(y, x)) or a Bitmap in spherical environment mapping (u = 0.75 + phi / 2 pi), v up the image, in the world's
-frame or, locked to the dome, in the dome node's; another root is not used (the World keeps the color, an issue),
+atan2(y, x)) or a Bitmap in spherical environment mapping (u = 0.75 + phi / 2 pi - its U offset), v up the image, in the
+world's frame or, locked to the dome, in the dome node's;
+another root is not used (the World keeps the color, an issue),
 another projection is drawn as spherical (an issue), a CoronaBitmap too (V-Ray 5.2 renders it on a dome as one flat
 color, measured: an issue). Its gamma is drawn as a material's image's is (its color space, a Gamma node on a
 Linear Rec.709 image: build.world), but a float file (EXR, HDR) in a scene saved with the gamma off keeps its own
@@ -96,7 +97,7 @@ uniform sky but makes a sun orders of magnitude too bright, its own decode is th
 maxdrop-em3.166; docs/FORMAT.md, Scene gamma). The first
 dome that is on is the World; another one, or one that
 is off, is an issue (convert.scene). The environment's map takes the same way (convert.environment decides which map
-is one): its Bitmap's U offset turns it too (measured, maxdrop-zuw.4.4), and it is never drawn in another projection.
+is one), but it is never drawn in another projection.
 
 The other lights (docs/FORMAT.md, "Standard and photometric lights"): V-Ray 5.2 lights a white floor at distance d
 from a light of intensity I cd with a pixel of I / d^2 / 1500 (lx / 1500), whatever the light's class, and Blender

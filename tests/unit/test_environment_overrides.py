@@ -313,9 +313,10 @@ class Turn(unittest.TestCase):
             found = types.SimpleNamespace(find=lambda path, resolved: ("found", path))
             tex = texmaps.TexmapConverter(graph, assets.AssetTable.from_file(cf), textures=found,
                                           swatches=colors.of_scene(scene))
-            texmap = pick(E.read(scene)[0])
+            texmap = pick(scene)
             ir = tex.convert(materials.MapRef(texmap), texmaps.COLOR, GREEN)
-        wd = _world(gi=_gi(texmap=texmap), reflection=_reflection(texmap=texmap), refraction=_refraction(texmap=texmap))[0]
+        wd = _world(gi=_gi(texmap=texmap), reflection=_reflection(texmap=texmap),
+                    refraction=_refraction(texmap=texmap))[0]
         for source in (wd.diffuse, wd.glossy, wd.transmission):
             self.assertIsInstance(source, E.OverrideSource)
             dt, issues = L.dome_texture(ir, graph, source)
@@ -325,10 +326,14 @@ class Turn(unittest.TestCase):
                 self.assertAlmostEqual((got - u + 0.5) % 1.0, 0.5, delta=0.003, msg=source.label)
 
     def test_a_bitmap_and_its_u_offset(self):
-        self.check("environment_vray_map", lambda env: env.map, (0.600, 0.851, 0.098, 0.349))  # offset 0.15
+        self.check("environment_vray_map", lambda scene: E.read(scene)[0].map,  # U offset 0.15
+                   (0.600, 0.851, 0.098, 0.349))
 
     def test_a_vray_bitmap(self):
-        self.check("environment", lambda env: env.overrides.gi.map, (0.5, 0.75, 1.0, 0.25))  # horizontal rotation 0
+        self.check("environment", lambda scene: E.read(scene)[0].overrides.gi.map, (0.5, 0.75, 1.0, 0.25))
+        self.check("vray_dome", lambda scene: next(  # the dome's map: horizontal rotation 30
+            i for i in range(len(scene)) if scene.is_a(i, classids.SC_TEXMAP, classids.VRAY_BITMAP)),
+            (0.584, 0.835, 0.082, 0.333))
 
 
 class Lost(unittest.TestCase):

@@ -21,8 +21,8 @@ another renderer does no fixture shows: not built, an issue on each that is on.
 - A map is converted as the environment's is (a Bitmap or a VRayBitmap in spherical environment mapping), in the
   directions of the environment slot. Another one is an issue, and the color stands in for it.
 
-Measured (maxdrop-zuw.4.28): the multiplier multiplies the color, the map and the environment alike; a map faces as in the
-environment slot, a Bitmap's U offset and a VRayBitmap's horizontal rotation turning it; the light comes from all
+Measured (maxdrop-zuw.4.28): the multiplier multiplies the color, the map and the environment alike; a map faces as in
+the environment slot, a Bitmap's U offset and a VRayBitmap's horizontal rotation turning it; the light comes from all
 around, a surface that faces down gets as much as one that faces up; how the node is turned does not matter. No bpy.
 """
 from ..reader import classids

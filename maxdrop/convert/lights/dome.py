@@ -167,8 +167,9 @@ def dome_texture(graph_ir, material_graph, source, swatches=None):
     (None: read from material_graph's scene); source: the WorldSource. A Bitmap's
     U offset turns it: u = 0.75 + phi / 2 pi - offset in V-Ray 5.2's environment (maxdrop-zuw.4.4), on its dome light
     (maxdrop-zuw.4.26) and in its overrides (maxdrop-zuw.4.27), in Corona 12's environment (maxdrop-zuw.4.26) and as a
-    Skylight's map under the Scanline Renderer (maxdrop-zuw.4.28). V-Ray ignores the coordinates of a VRayBitmap in
-    spherical mapping (maxdrop-zuw.4.26): no issue."""
+    Skylight's map under the Scanline Renderer (maxdrop-zuw.4.28). All three ignore the coordinates of a VRayBitmap in
+    spherical mapping (maxdrop-zuw.4.26): no issue. A dome's Bitmap in another mapping is drawn as if spherical, its U
+    offset included (DOME_PROJECTION)."""
     if graph_ir is None:
         return None, [DOME_NO_TEXTURE % source.instead]
     issues = list(graph_ir.issues)

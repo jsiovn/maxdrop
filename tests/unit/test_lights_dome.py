@@ -248,6 +248,9 @@ class DomeTextureRules(unittest.TestCase):
         graph = _Graph({3: _Map(tuple(classids.BITMAP_TEX), {})})  # no Placement part: texture mapping
         dt, issues = L.dome_texture(self.ir(self.image()), graph, DOME)
         self.assertEqual((dt.turn, issues), (math.pi / 2.0, [L.DOME_PROJECTION % ("sky.hdr", "texture")]))
+        moved = self.image(mapping=texmaps.Mapping(offset=(0.25, 0.0)))  # drawn as if spherical, its offset too
+        dt, issues = L.dome_texture(self.ir(moved), graph, DOME)
+        self.assertEqual((dt.turn, issues), (0.0, [L.DOME_PROJECTION % ("sky.hdr", "texture")]))
         with self.placed(env_mapping=9) as graph:
             tiled = self.image(mapping=texmaps.Mapping(tiling=(2.0, 1.0), environment=True))
             dt, issues = L.dome_texture(self.ir(tiled), graph, DOME)
