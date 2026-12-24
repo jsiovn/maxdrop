@@ -13,11 +13,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Environment: a background color that is not black becomes the scene's World: as bright as V-Ray 5.2 renders it
   (measured) at the default Light Strength, as Corona 12 renders it (measured) at Light Strength 1. Under the Scanline
   Renderer it is seen but lights nothing. The World before is kept, with a fake user.
+- Environment: an environment map in use (Use Map) that is a Bitmap or a VRayBitmap in spherical environment mapping
+  becomes the scene's World, turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray
+  5.2 shows it (measured; under Corona not measured), over a black background too. In another mapping, or when its image
+  is not found or does not load, the background color stands in for it, with a line in the report.
 - Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
-  dome, the diffuse or glossy ones it does not affect) see the background color, as in V-Ray, where 1.2.0 left the
-  background out. The report's "World:" line names each source with its rays.
-- Report: an environment map in use that is not imported yet, an ambient color, a global light tint and a global light
-  level are a line each. A VRaySky switched off (Use Map) no longer is.
+  dome, the diffuse or glossy ones it does not affect) see the environment's map or background color, as in V-Ray,
+  where 1.2.0 left the environment out. The report's "World:" line names each source with its rays.
+- Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
+  global light level are a line each. A VRaySky switched off (Use Map) no longer is.
 
 ### Fixed
 

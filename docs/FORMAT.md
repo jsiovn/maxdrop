@@ -2911,9 +2911,11 @@ white and 1.0. Chunk `0x0120` of the RenderEnvironment object, a `u32`, is Use M
 reference 5: environment_sky saves 0 with a VRaySky at reference 5, environment_color 1 with the slot empty (Use Map
 on without a map); a new scene saves 0.
 
-**An environment Bitmap** (environment): a Bitmap whose coordinates are of the environment kind (MAXScript's
-`coords.mappingType` 1) in spherical mapping (`coords.mapping` 0). Where the coordinates object stores that kind and
-mapping is not decoded: see [Open](#open).
+**An environment Bitmap** (environment, environment_vray_map): a Bitmap whose coordinates are of the environment kind
+(MAXScript's `coords.mappingType` 1) in spherical mapping (`coords.mapping` 0). The coordinates object (superclass
+UVGen, [Materials and maps](#materials-and-maps)) stores the kind in its chunk `0x9005` (1 environment) and the mapping
+in `0x9009` (1 spherical, one more than MAXScript's number); both are 1 there and on the Bitmap of environment_owner's
+Skylight.
 
 **The V-Ray renderer** `(0x73BAB286, 0x77F8FD0C)` (superclass `0xF00`): 30 references, 1 its image filter, 3 to 23 and
 26 to 29 its blocks 1 to 25. Its environment overrides are in block 7 (reference 9), four of the same layout
@@ -3103,7 +3105,8 @@ there too).
 
 ### The World MaxDrop makes
 
-A source per kind of ray (maxdrop-zuw.4.8, `convert/environment.py`; the build `build/world.py`):
+A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment.py`; the build `build/world.py`).
+"Background" in the table is the environment: its map when that is converted, else the background color.
 
 | | Camera | Diffuse | Glossy | Transmission |
 |---|---|---|---|---|
@@ -3120,8 +3123,16 @@ A source per kind of ray (maxdrop-zuw.4.8, `convert/environment.py`; the build `
 - A black background is no source, as every new scene has one: without a dome no World is made (the scene keeps its
   own, no line), and a dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray
   shows the black there).
-- A map in use (Use Map on, a map at reference 5) is a line in the report and the background color stands in for it
-  until its rule exists; with Use Map off it counts for nothing. An ambient color, a tint, a level that are not the
+- A map in use (Use Map on, a map at reference 5) that is a Bitmap or a VRayBitmap in spherical environment mapping is
+  the environment, over a black background too. Its image is converted as a dome's texture ([VRayLight](#vraylight): the
+  turn, the Output's amount, the gamma rule), at the strength of a white background, in the world's frame. A Bitmap's
+  U offset is subtracted from u, as V-Ray does above (on a dome's Bitmap, where it is not measured, it stays a line); its
+  V offset, tiling, mirror and angles are a line. No fixture has a VRayBitmap in the slot: its rule is the measured row
+  above. Under Corona a map has the background's strength and V-Ray's directions, neither measured.
+- Another mapping (a line naming it: V-Ray shows a Bitmap in texture coordinates as its center texel, a screen one by
+  the frame) or another class of map (a line naming it) is not converted, and the background color stands in for it. So
+  it does, with a line, for an image that is not found or does not load; a black one then leaves the scene its World.
+- With Use Map off a map counts for nothing. An ambient color, a tint, a level that are not the
   defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
 - One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).
 
@@ -3133,7 +3144,11 @@ eighth of its light from the diffuse source with images (0.125, on all three), a
 5.2), none with plain colors. EEVEE has one lookup for reflections and refractions, so glass shows the mirrors'
 source; in 4.2 and 4.5 the diffuse light comes from it too. EEVEE ignores the switched-off kinds
 (`cycles_visibility`). environment_vray_color over a white diffuse plane, Cycles 5.2: 0.0612, 0.1559, 0.3514, as sRGB
-0.2745, 0.4313, 0.6274, V-Ray's (70, 110, 160) / 255 times 0.9998.
+0.2745, 0.4313, 0.6274, V-Ray's (70, 110, 160) / 255 times 0.9998. environment_vray_map, Cycles 5.2 (maxdrop-zuw.4.9):
+the sky toward +X, +Y, -X, -Y is blue, white, red, green at +20 degrees and yellow, black, cyan, magenta at -20, as in
+V-Ray, 0.9997 where that is 1; the white floor 0.4999, 0.4998, 0.4998 with the Environment Texture's Closest
+interpolation, 0.999 to 1.000 times V-Ray's 0.5006, 0.5000, 0.4997, and 0.4932, 0.4873, 0.4933 (0.985, 0.975, 0.987)
+with the Linear one MaxDrop leaves on, which darkens the borders between the colors of this 64 pixel wide image.
 
 ### Daylight, measured
 
@@ -5332,8 +5347,9 @@ Not shown by any fixture yet, so not stated above:
   Falloffs) read with the same layout, every curve; scene A saved again by 3ds Max 2020 gives the same points.
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
-- Of the environment ([Environment](#environment)): where a Bitmap's coordinates store the environment kind and its
-  spherical mapping; the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
+- Of the environment ([Environment](#environment)): a map in it under Corona (its direction and strength); an environment
+  Bitmap's V offset, tiling, mirror and angles; the V-Ray renderer's parameters 230 and 380 (its log file names), which
+  the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
 - Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
