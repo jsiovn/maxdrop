@@ -287,6 +287,8 @@ The v0.1.0 gate: drop each scene and look through its own camera. `tools/first_o
 operator's default options (Units: Auto) in a fresh headless Blender, renders one frame through `scene.camera` with
 EEVEE at 640 pixels across, the world dark so that only the imported lights light it (and once more with those
 lights off: the brightness must come from them, not from glowing materials alone), and answers the gate's questions.
+A World the import made is one of those lights: it stays as imported, goes with them for the second image, and the JSON
+says `"world": "imported"` instead of `"dark"` (since 1.3.0; no scene of the runs below has one).
 The tool renders with the view exposure the import sets (the scene camera's, the one the user gets; its JSON
 records it) and also asks whether the image is blown out: at most a small share of its pixels clipped white under
 the Standard view transform. The 0.1.0 run below and the 1.0.0 gate further down rendered at exposure 0 and did not
