@@ -146,6 +146,12 @@ class Ies(unittest.TestCase):
         self.assertEqual(shining(shape=L.CRN_DISK, width=20.0)[1],
                          [L.SHAPE % ("disk", L.CRN_IES_SHAPE % 0.04), L.IES_PROFILE % "a.ies"])
 
+    def test_a_cylinder_with_a_file(self):
+        """Its line does not claim what was measured without a file."""
+        ld, issues = shining(shape=L.CRN_CYLINDER, width=20.0, height=40.0)
+        self.assertAlmostEqual(ld.radius, 0.02)
+        self.assertEqual(issues, [L.SHAPE % ("cylinder", L.CRN_IES_SHAPE % 0.04), L.IES_PROFILE % "a.ies"])
+
     def test_a_scaled_node(self):
         """A point light's radius does not follow the object's scale in Blender: it takes it, in lm too."""
         world = ((2.0, 0.0, 0.0), (0.0, 8.0, 0.0), (0.0, 0.0, 18.0), (0.0, 0.0, 0.0))
@@ -269,6 +275,20 @@ class Texture(unittest.TestCase):
             ld, issues = self.described(graph, shape=shape)
             self.assertIs(ld.texture, graph)
             self.assertIn(L.CRN_MAP_COLOR % "Softbox", issues)
+
+    def test_a_pattern_of_colors_is_not_one_color(self):
+        """A pattern has no input of its own: whatever colors it mixes, a round light keeps its color."""
+        a, b = tx.Constant((1.0, 0.0, 0.0)), tx.Constant((0.0, 1.0, 0.0))
+        for root in (tx.Mix(a, b, mask=tx.Checker()), tx.Mix(a, b, mask=tx.Facing()), tx.Mix(a, b, mask=tx.Noise()),
+                     tx.ColorRamp(tx.Gradient(), ((0.0, (0.0,) * 3), (1.0, (1.0,) * 3))),
+                     tx.Multiply(a, tx.Cellular())):
+            graph = tx.TextureGraphIR(root, tx.COLOR)
+            ld, issues = self.described(graph, shape=L.CRN_SPHERE)
+            self.assertIsNone(ld.texture)
+            self.assertIn(L.CRN_MAP_KEPT % ("Softbox", L.CRN_MAP_POINT), issues)
+            ld, issues = self.described(graph, shape=L.CRN_RECTANGLE)
+            self.assertIs(ld.texture, graph)
+            self.assertIn(L.CRN_MAP % "Softbox", issues)
 
     def test_not_drawn(self):
         for graph, said, shape, why in ((None, ["a", "b"], L.CRN_DISK, "a; b"),

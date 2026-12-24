@@ -125,17 +125,19 @@ def check_corona_map_undo(max_path):
 def check_light_texture():
     """Hand-made area lights with a texture: an image is an Image Texture on Texture Coordinate > UV, also on another map
     channel, the light white; two lights share its Image, and a material's builder reuses it. A product of two colors is
-    the light's color, without nodes. An image file without
-    image data and a graph whose drawing raises leave the light its color, its Emission alone in the tree, a line on
-    the console."""
+    the light's color, without nodes; a point light with an IES file takes it too and keeps its IES Texture. An image
+    file without image data and a graph whose drawing raises leave the light its color, its Emission alone in the tree,
+    a line on the console."""
     from maxdrop.build import lights as build_lights
     from maxdrop.build.materials import MaterialBuilder
+    from maxdrop.convert import ies
     from maxdrop.convert import lights as L
     from maxdrop.convert import texmaps as tx
     from maxdrop.convert import textures
     empty_scene()
     scratch = tempfile.mkdtemp(prefix="maxdrop-light-texture-")
     made = []
+    texts = {}
     before = {image.as_pointer() for image in bpy.data.images}
 
     def image(name, **mapping):
@@ -171,6 +173,19 @@ def check_light_texture():
         check("light texture: a product of colors is the light's color, no nodes", _painted(lamp) is None and
               len(lamp.node_tree.nodes) == 2 and tuple(lamp.color) == (0.25, 0.5, 0.0) and not said,
               "%s %s" % (tuple(lamp.color), said))
+        ld = L.LightDescription(1, "LightWeb", L.POINT, watts=3.0, power=3.0, color=(0.5, 0.25, 1.0),
+                                profile=L.Profile("a.ies", ies.parse(FIXTURE_WEB), (0.0, 0.0, 0.0),
+                                                  L.web_lookup((0.0, 0.0, 0.0))))
+        plain = build_lights.make_light(ld, texts=texts)
+        ld.texture = tx.TextureGraphIR(tx.Multiply(tx.Constant((0.5, 0.5, 0.0)), tx.Constant((0.5, 1.0, 1.0))),
+                                       tx.COLOR)
+        lamp = build_lights.make_light(ld, texts=texts)
+        made += [plain, lamp]
+        web = _ies_nodes(lamp)
+        check("light texture: a light with an IES file takes a product of colors, its IES nodes as without one",
+              len(web) == 1 and web[0].outputs[0].is_linked and web[0].inputs["Vector"].is_linked and
+              tuple(lamp.color) == (0.25, 0.5, 0.0) and
+              len(lamp.node_tree.nodes) == len(plain.node_tree.nodes), "%s %s" % (tuple(lamp.color), web))
         loaded = len(bpy.data.images)
         for name, root, word in (("LightEmpty", image("empty.png"), "empty.png"),
                                  ("LightBroken", tx.ColorRamp(tx.Checker(), None), "Traceback")):
@@ -183,6 +198,8 @@ def check_light_texture():
     finally:
         for lamp in made:
             bpy.data.lights.remove(lamp)
+        for text in texts.values():
+            bpy.data.texts.remove(text)
         for block in [i for i in bpy.data.images if i.as_pointer() not in before]:
             bpy.data.images.remove(block)
         empty_scene()

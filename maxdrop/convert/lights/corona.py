@@ -159,7 +159,7 @@ def corona_light(key, name, v, meters, swatches, scale, issues, profile=None):
         ld.radius = (math.sqrt(width * height / math.pi) if shape == CRN_RECTANGLE else width) * math.sqrt(scale)
         if not ld.radius <= MAX_FLOAT:  # past the float32 range a Blender light's radius holds
             ld.radius = 0.0
-        if shape == CRN_CYLINDER:
+        if shape == CRN_CYLINDER and profile is None:
             issues.append(SHAPE % (_SHAPES[shape], CRN_CYLINDER_SHAPE % height))
         elif shape != CRN_SPHERE:
             issues.append(SHAPE % (_SHAPES[shape], CRN_IES_SHAPE % (2.0 * ld.radius)))
