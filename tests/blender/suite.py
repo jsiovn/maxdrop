@@ -40,6 +40,7 @@ from .checks_failures import (
     check_asset_table_once, check_conversion_failure, check_ies_header, check_ies_search_stopped,
     check_light_note_on_failure, check_reader_defect, check_renderer_reaches_converters,
 )
+from .checks_corona_exposure import check_corona_exposure
 from .checks_corona_world import (
     check_world_corona, check_world_corona_map, check_world_corona_sky, check_world_corona_sky_low,
 )
@@ -142,6 +143,7 @@ def main():
                                  ("world corona map", check_world_corona_map),
                                  ("world corona sky", check_world_corona_sky),
                                  ("world corona sky low", check_world_corona_sky_low),
+                                 ("corona exposure", check_corona_exposure),
                                  ("curve step", check_curve_step),
                                  ("crease open edges", check_crease_open_edges),
                                  ("linear fallback", check_linear_fallback),

@@ -368,9 +368,11 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                           "light: the global light level is 1.3, not 1: not imported, the lights keep their own "
                           "strength",
                           "light: the global light tint is not white: not imported, the lights keep their own colors"],
-          # corona_lights: FixtureCrnTwoSided, FixtureCrnDir, FixtureCrnIes, FixtureCrnTex, FixtureCrnCyl and the two
-          # switches of FixtureCrnHidden
-          "corona_lights": ["light: directionality 0.7: a spread of 27.1 degrees and 1.984 times the power; only "
+          # corona_lights: its tone mapping, FixtureCrnTwoSided, FixtureCrnDir, FixtureCrnIes, FixtureCrnTex,
+          # FixtureCrnCyl and the two switches of FixtureCrnHidden
+          "corona_lights": ["Corona's tone-mapping operators are not imported: White Balance 5000 K, Green-Magenta "
+                            "Tint 0.1, Contrast 2, Saturation 0.3",
+                            "light: directionality 0.7: a spread of 27.1 degrees and 1.984 times the power; only "
                             "Cycles narrows it (EEVEE shines with that power over the whole hemisphere)",
                             "light: emits on both sides: Blender's area light shines on the side it faces, as bright as "
                             "in Corona",
@@ -386,6 +388,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "light: the map of Corona's reflections override is a Checker: not imported yet "
                             "(environment -> World is later work)",
                             "light: visible in caustics off is not imported"],
+          "corona_environment": ["Corona's tone-mapping operators are not imported: Reinhard (highlight compression "
+                                 "2.5)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the

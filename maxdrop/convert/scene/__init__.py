@@ -13,6 +13,8 @@
     desc.dome                           # convert.lights DomeDescription of the first dome light that is on, or None
     desc.world                          # convert.environment WorldDescription: a source per kind of ray, or None
     desc.camera                         # the node index of the scene camera, None without a camera
+    desc.exposure                       # convert.tonemap Exposure of Corona's tone mapping, or None
+    desc.view_exposure                  # the stops the scene's view exposure takes, None to leave it
     desc.render                         # convert.cameras RenderSettings (render size), None when not stored
     desc.placeholders                   # Counter: class name -> nodes built as an empty
     desc.layers                         # LayerDescription per layer that holds a node, a parent before its children
@@ -108,7 +110,9 @@ size (None, or a size of None, when not stored: the report says so; an issue whe
 camera of the view 3ds Max renders (convert.cameras render_camera, with describe(..., views) the file's saved views;
 read() reads them), else the first camera: desc.camera_note says why when that view looks through no camera (the
 report's render line), an issue when the saved views cannot be read. Scene-level issues have the index None (the
-report labels them "scene") or a label of their own (ENVIRONMENT), a string the report uses as it is.
+report labels them "scene") or a label of their own (ENVIRONMENT, TONE_MAPPING), a string the report uses as it is.
+With Corona current the exposure of its tone mapping (convert.tonemap) is desc.exposure; the scene camera's own comes
+before it (desc.view_exposure).
 
 Look At: the matrices of a node aimed by a Look At controller or a LookAt Constraint are the ones 3ds Max computes
 at frame 0 (reader.controllers), baked. A node with a Look At controller aimed at a node also gets node.look_at, a
@@ -194,8 +198,8 @@ from .. import cameras, colors, extrude, ies, lights, modifiers as rules, primit
 from .descriptions import (
     MESH, CURVE, EMPTY, LIGHT, CAMERA, EMITTER, ADAPTIVE, UV_FIRST, UV_NAME, MAX_EDGE_MASKS, MAX_BUILT_CORNERS,
     MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE, SEAM_STAYS,
-    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, ChunkError, CurveError, MeshError,
-    Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description,
+    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, ChunkError, CurveError,
+    MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description,
     MeshDescription, SplineDescription, CurveDescription, LayerDescription, SceneDescription, blender_matrix,
     determinant3,
 )

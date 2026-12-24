@@ -67,7 +67,7 @@ def check_camera(label, ob, node, desc, o):
 def check_render(name, oracle, obs, desc):
     """Every fixture: with a camera, the scene's render size is the oracle's and scene.camera the oracle's render
     camera or else the first camera; without one, the scene's render size and camera stay as they were. The scene's
-    view exposure is the scene camera's (SCENE_EXPOSURE), else it stays as it was."""
+    view exposure is the scene camera's or Corona's (SCENE_EXPOSURE), else it stays as it was."""
     scene = bpy.context.scene
     r = oracle["render"]
     got = (scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage,
@@ -85,8 +85,9 @@ def check_render(name, oracle, obs, desc):
               got == KEPT_SIZE + (1.0,) and scene.camera is None, "%s %s" % (got, scene.camera))
     if name in SCENE_EXPOSURE:
         own, stops = SCENE_EXPOSURE[name]
-        check("%s: the scene's view exposure is %s's" % (name, own), scene.camera is not None and scene.camera.name ==
-              own and abs(scene.view_settings.exposure - stops) < 1e-3, "%g" % scene.view_settings.exposure)
+        check("%s: the scene's view exposure is %s's" % (name, own or "Corona"),
+              (scene.camera.name if scene.camera else None) == own and
+              abs(scene.view_settings.exposure - stops) < 1e-3, "%g" % scene.view_settings.exposure)
     else:
         check("%s: the scene's view exposure is kept" % name, scene.view_settings.exposure == KEPT_EXPOSURE,
               "%g" % scene.view_settings.exposure)

@@ -16,6 +16,7 @@ render aspect, lens shift, clipping and orthographic width in meters; the render
     views = saved_views(cf)             # SavedViews of the current viewport layout (Config stream), or None
     views = views_of(chunk)             # the same of the Config stream's 0x2080 chunk
     node, issue, note = render_camera(settings, views, cameras)   # the camera node of the view 3ds Max renders
+    seen = rendered_view(settings, views)   # that view: (viewport index, view type, node), None when not stored
 
 The field of view (docs/FORMAT.md, "Cameras"; checked against 3ds Max's own camera state, EvalCameraState, in the
 fixture's oracle, and against renders):
@@ -44,7 +45,8 @@ distance), fstop the f-number. Exposure (VRayPhysicalCamera; docs/FORMAT.md, "Ex
 5.2): exposure_stops, log2 of (12.5 / pi) ISO t / N^2 (mode 1, t the camera type's exposure time: 1 / shutter speed,
 shutter angle / 360 / frame rate, or 1 / frame rate + latency, the scene's frame rate 4800 / ticks per frame) or
 (1250 / pi) 2^-EV (mode 2, whatever the type), plus 2 log2(f / v) of the thin lens focused at d; mode 0 (off) gives
-None. A Physical camera's exposure belongs to the scene's exposure control, which is not read: None and no issue.
+None. A Physical camera's exposure belongs to the scene's exposure control, which is not read: None and no issue; its
+exposure_time is for Corona's Photographic Exposure (convert.tonemap).
 
 Render settings: the RenderEnvironment object's chunk 0x0110 / 0x2000: width, height, pixel aspect and, when the
 render view is locked, its viewport index. Saved views: the Config stream's current layout, each viewport's view type
@@ -109,6 +111,8 @@ _VRAY = {"targeted": (8, 1), "target_distance": (5, 200.0), "film": (0, 36.0), "
          "shutter": (12, 200.0), "iso": (16, 100.0), "ev": (56, 13.0), "vignetting": (11, 0),
          "vignetting_amount": (39, 1.0), "clip": (32, 0), "near": (33, 0.0), "far": (34, 1000.0),
          "camera_type": (13, 0), "shutter_angle": (14, 180.0), "latency": (15, 0.0)}
+# a Physical camera's shutter: its unit (0, 1 seconds; 2, 3 frames), the seconds, the frames; read apart, for Corona
+_SHUTTER_UNIT, _SHUTTER_SECONDS, _SHUTTER_FRAMES = (12, 3), (13, 0.001), (15, 0.5)
 _WHITE_BALANCE = (19, (0.999149, 0.999506, 1.0))  # VRayPhysicalCamera's white balance: a color, read apart
 _NEEDED = ("film", "focal", "fov_degrees", "zoom")
 STILL, CINEMATIC, VIDEO = 0, 1, 2
@@ -241,6 +245,8 @@ def read_params(scene, i):
                 issues.append(MISSING % (name, default))
             v = default
         values[name] = v
+    if family == PHYSICAL:
+        values["exposure_time"] = _physical_time(block, scene)
     if family == VRAY:
         values["breathing"] = 1.0
         values["frame_rate"] = reader_scene.TICKS_PER_SECOND / scene.ticks_per_frame
@@ -254,6 +260,21 @@ def read_params(scene, i):
             values["white_balance"] = default
     values["ortho"] = False
     return values, issues
+
+
+def _physical_time(block, scene):
+    """The exposure time in seconds of a Physical camera's block, as Corona 12 takes it (docs/FORMAT.md, "Corona
+    lights"); None when a value it needs is animated or no number."""
+    def held(parameter):
+        pid, default = parameter
+        raw = block.get(pid)
+        return default if raw is None else None if isinstance(raw, pblock.Animated) else _number(raw, default)
+
+    unit = held(_SHUTTER_UNIT)
+    if unit in (0, 1):
+        return held(_SHUTTER_SECONDS)
+    frames = held(_SHUTTER_FRAMES) if unit in (2, 3) else None
+    return None if frames is None else frames * scene.ticks_per_frame / reader_scene.TICKS_PER_SECOND
 
 
 def focus_target(values, target):
@@ -546,6 +567,17 @@ def views_of(holder):
     return SavedViews(viewports, active if active is not None and 0 <= active < len(viewports) else None)
 
 
+def rendered_view(settings, views):
+    """(viewport index, view type, node index or None) of the view 3ds Max renders: the locked render view, else the
+    active viewport; None when the saved views do not say (none stored, damaged ones, no index in range)."""
+    if views is None:
+        return None
+    view = settings.view if settings is not None and settings.view is not None else views.active
+    if view is None or not 0 <= view < len(views.viewports):
+        return None
+    return (view,) + tuple(views.viewports[view])
+
+
 def render_camera(settings, views, cameras, names=None):
     """(node index of the scene camera, issue, note): the camera the locked render view, else the active viewport
     looks through when it is among cameras (node indices of the camera nodes built, in walk order), with neither;
@@ -558,11 +590,10 @@ def render_camera(settings, views, cameras, names=None):
     label = (names or {}).get(first, "object %d" % first)
     if views is not None and views.damaged is not None:
         return first, DAMAGED_VIEWS % (views.damaged, label), None
-    view = settings.view if settings is not None and settings.view is not None else (
-        views.active if views is not None else None)
-    if views is None or view is None or not 0 <= view < len(views.viewports):
+    seen = rendered_view(settings, views)
+    if seen is None:
         return first, NO_VIEW % label, None
-    kind, node = views.viewports[view]
+    view, kind, node = seen
     if kind is None:  # its record cannot be read
         return first, BAD_VIEW % (view + 1, label), None
     if kind == CAMERA_VIEW:

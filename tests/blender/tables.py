@@ -272,7 +272,10 @@ CAMERA_SENSORS = {"CamVRayTarget": 30.0}
 # at its specified focus distance
 CAMERA_DOF = {"CamPhysShift": (2.92232784, 8.0), "CamVRayShift": (2.51793566, 8.0), "FixturePhysDof": (2.5, 2.8)}
 # the scene camera's exposure in stops (docs/FORMAT.md, "Cameras", "In Blender"): exposure.ms's FixtureExpPhysical
-SCENE_EXPOSURE = {"exposure": ("FixtureExpPhysical", -2.3308)}
+# (None: Corona's, the file has no camera; "Corona lights, measured": corona_lights' Simple Exposure,
+# corona_environment's Photographic Exposure, log2(5.6917 x 400 / 125 / 5.6^2))
+SCENE_EXPOSURE = {"exposure": ("FixtureExpPhysical", -2.3308), "corona_lights": (None, 1.5),
+                  "corona_environment": (None, -0.7839)}
 FOV_TOLERANCE = 0.05  # degrees
 KEPT_SIZE = (1234, 567, 50)  # the scene's render size before each import (empty_scene)
 KEPT_EXPOSURE = -0.25  # the scene's view exposure before each import (empty_scene), kept by a scene camera without one

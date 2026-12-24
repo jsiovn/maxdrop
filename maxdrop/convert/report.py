@@ -49,6 +49,7 @@ GEOMETRY = "geometry: "
 SCENE = "scene"  # the label of an issue of the whole scene (index None)
 NO_RENDER_SIZE = "not stored, Blender's kept"
 NOT_APPLIED = " (not applied: the file has no camera)"
+OWN_EXPOSURE = " (its own, in place of %s)"  # the scene camera's, over that of Corona's tone mapping
 UNKNOWN_CONTROLLER = "transform: " + controllers.UNKNOWN_CLASS  # convert.scene's wording of that issue
 
 
@@ -64,7 +65,7 @@ class Report:
                  "materials_built", "materials", "wrappers", "grey_materials", "maps_peeled", "maps_unsupported",
                  "maps_approximated",
                  "sockets_skipped", "blender", "textures_found", "textures_missing", "texture_search_stopped",
-                 "material_issues", "swatches", "world", "exposure", "exposure_others")
+                 "material_issues", "swatches", "world", "exposure", "exposure_source", "exposure_others")
 
     def __init__(self, source=""):
         self.source, self.unit, self.meters = source, None, 1.0
@@ -72,7 +73,8 @@ class Report:
         self.curves_built = self.lights_built = self.cameras_built = 0
         self.scene_camera = self.render_size = None  # the scene camera's name; "W x H" or NO_RENDER_SIZE
         self.scene_camera_note = None  # why the scene camera is the first one, when that is no issue
-        self.exposure = None  # the scene camera's exposure (stops), applied as the scene's view exposure
+        self.exposure = None  # the scene's view exposure (stops): the scene camera's, else Corona's
+        self.exposure_source = ""  # whose it is when Corona's tone mapping has one, and that it is not applied
         self.exposure_others = []  # [(camera name, its exposure or None)] of the cameras whose exposure differs
         self.hidden = self.unrenderable = self.frozen = self.groups = self.dropped_uv_layers = 0
         self.unknown_controller_nodes = 0  # their issues, listed by class in unknown_controllers instead
@@ -169,11 +171,12 @@ class Report:
                      + (", curves: %d" % self.curves_built if self.curves_built else "")
                      + (", lights: %d" % self.lights_built if self.lights_built else "")
                      + (", cameras: %d" % self.cameras_built if self.cameras_built else ""))
-        if self.render_size is not None or self.scene_camera is not None:
+        if self.render_size is not None or self.scene_camera is not None or self.exposure is not None:
             lines.append("Render size: %s; scene camera: %s" % (self.render_size or NO_RENDER_SIZE,
                                                                 self.scene_camera or "none")
                          + (", " + self.scene_camera_note if self.scene_camera_note else "")
-                         + ("; exposure: " + _stops(self.exposure) if self.exposure is not None else "")
+                         + ("; exposure: " + _stops(self.exposure) + self.exposure_source
+                            if self.exposure is not None else "")
                          + ("; other cameras' exposures, not applied: " + _names(
                              ["%s %s" % (n, _stops(e)) for n, e in self.exposure_others])
                             if self.exposure_others else ""))
@@ -372,15 +375,23 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
     rep.placeholders.update(desc.placeholders)
     rep.unknown_controllers.update(desc.unknown_controllers)
     labels = {node.index: node.name or "object %d" % node.index for node in desc.nodes}
+    corona = getattr(desc, "exposure", None)
     if camera is not None:
         rep.scene_camera = labels.get(camera, "object %d" % camera)
         rep.scene_camera_note = getattr(desc, "camera_note", None)
         cds = list(getattr(desc, "cameras", {}).values())
         own = next((cd for cd in cds if camera in cd.users), None)
         rep.exposure = own.exposure if own is not None else None
+        if corona is not None:
+            rep.exposure_source = " (%s)" % corona.source if rep.exposure is None else OWN_EXPOSURE % corona.source
+            cds = [cd for cd in cds if cd.exposure is not None]  # one without an exposure of its own gets Corona's too
+            rep.exposure = corona.stops if rep.exposure is None else rep.exposure
         shown = _stops(rep.exposure)  # compared as printed: a difference the line cannot show is none
         rep.exposure_others = [(labels.get(cd.users[0], "object %d" % cd.users[0]) if cd.users else cd.name,
                                 cd.exposure) for cd in cds if cd is not own and _stops(cd.exposure) != shown]
+    elif corona is not None:
+        rep.exposure = corona.stops
+        rep.exposure_source = " (%s)" % corona.source + (NOT_APPLIED if desc.view_exposure is None else "")
     for index, reason in desc.issues:
         label = index if isinstance(index, str) else SCENE if index is None else labels.get(index, "object %d" % index)
         if reason == UNKNOWN_CONTROLLER and desc.unknown_controllers:  # counted by class already

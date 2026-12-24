@@ -10,10 +10,10 @@ from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
 from .. import cameras, colors, coronasky, environment, ies, lights, modifiers as rules, primitives, skylight, \
-    stackeval, vraysky
+    stackeval, tonemap, vraysky
 from .descriptions import (
     _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
-    MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription,
+    MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
 )
 from .curves import sheared
 from .nodes import _camera, _curve, _light, _primitive
@@ -233,6 +233,12 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         desc.render, views, [n.index for n in desc.nodes if n.kind == CAMERA], names)
     if reason is not None:
         desc.issues.append((desc.camera, "camera: %s" % reason))
+    seen = cameras.rendered_view(desc.render, views)
+    unbuilt = seen is not None and seen[1] == cameras.CAMERA_VIEW and (seen[2] is None or seen[2] != desc.camera)
+    through = next((n.camera for n in desc.nodes if n.index == desc.camera), None)  # its key: (base object, ...)
+    desc.exposure, issues = tonemap.read(scene, env, camera_params[through[0]] if through is not None else None,
+                                         unbuilt, desc.camera_exposure is not None)
+    desc.issues.extend((TONE_MAPPING, x) for x in issues)
     env, more = vraysky.read(scene, env, suns, names, t)
     issues = env_issues + more
     env, more = coronasky.read(scene, env, corona_suns, names, t)
