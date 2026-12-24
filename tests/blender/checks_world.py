@@ -236,13 +236,14 @@ def check_world_map_dome():
               _visible(world) == (True, True, True), "%d %s" % (images(world), body[:900]))
         pipeline._dome_texture = lost
         try:
-            for made, label in ((describe, "a dome"), (unseen, "a dome that feeds no ray")):
+            for made, label, seen in ((describe, "a dome", (False, True, True)),
+                                      (unseen, "a dome that feeds no ray", (False, False, False))):
                 lights.describe_dome = made
                 body, world = _import(["vray_dome"]), bpy.context.scene.world
                 check("%s and a map without its image: the dome is the World with its texture, a line" % label,
-                      alone in body.replace("FixtureDome (transmission rays)", "FixtureDome") and images(world) == 1 and
+                      alone in body and images(world) == 1 and _visible(world) == seen and
                       body.count("maxdrop test: lost") == 1 and "feeds no ray" not in body,
-                      "%d %s" % (images(world), body[:900]))
+                      "%d %s %s" % (images(world), _visible(world), body[:900]))
         finally:
             pipeline._dome_texture, lights.describe_dome = texture, describe
         with _broken_map("vray_dome") as folder:
