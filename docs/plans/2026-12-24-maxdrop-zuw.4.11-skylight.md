@@ -1,6 +1,6 @@
 # World: a Skylight as its light Implementation Plan (maxdrop-zuw.4.11)
 
-> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** The first standard Skylight that is on lights the scene through Blender's World when the Scanline Renderer is
 current.
@@ -39,7 +39,7 @@ between V-Ray's overrides and the environment. `build/world.py` mixes a map over
   `test_convert_scene.py` (`ISSUES`), `test_lights_families.py`, `tests/test_first_open.py` (the census counts the
   World's light)
 
-- [ ] **Step 1: failing tests.** `test_environment_skylight.py`:
+- [x] **Step 1: failing tests.** `test_environment_skylight.py`:
   - `Read`: `lights.read_params` of each Skylight of the three fixtures equals the oracle's block 0.
   - `Fixtures`: environment_sky gives diffuse rays FixtureSkyLight, (200, 220, 255) decoded, 1.5 x the default unit;
     FixtureSkyLightEnv (off) no line; FixtureSkyLightMap one `SECOND` line. environment_owner: no World, one
@@ -50,8 +50,8 @@ between V-Ray's overrides and the environment. `build/world.py` mixes a map over
   - `Rays`: over a color, over black, beside a dome (hidden: `DROPPED`; affect diffuse off: the Skylight), a black one.
   - `Lost`: `without()` a Skylight's map; the environment's map shared by both.
   - the U offset turns a Skylight's Bitmap as the environment's.
-- [ ] **Step 2:** `python -I -m unittest tests/unit/test_environment_skylight.py` -> errors (no module).
-- [ ] **Step 3: code.**
+- [x] **Step 2:** `python -I -m unittest tests/unit/test_environment_skylight.py` -> errors (no module).
+- [x] **Step 3: code.**
 
 ```python
 # convert/skylight.py
@@ -66,7 +66,7 @@ def source(scene, nodes, env, swatches):
 diffuse = gi or sky or (back if back is not None and back.diffuse else None)
 ```
 
-- [ ] **Step 4:** the new file and the pinned ones -> OK. Not committed alone: the pipeline would take the source for a
+- [x] **Step 4:** the new file and the pinned ones -> OK. Not committed alone: the pipeline would take the source for a
   dome's (Task 2).
 
 ### Task 2: the build and the pipeline
@@ -75,27 +75,29 @@ diffuse = gi or sky or (back if back is not None and back.diffuse else None)
 node, `tex x cover x Output amount + (1 - cover) x color`), `maxdrop/pipeline.py` (`source.dome` where it asked for a
 node; `_drop_map` lists the World's own issues under the environment). Test `tests/blender/checks_world.py`
 (`check_world_skylight`, `check_world_skylight_map`), `suite.py`, `run.py` (docstring), `tests/smoke_import.py`
-(`FIXTURE_ISSUES["environment_sky.max"]` 5 -> 3).
+(`FIXTURE_ISSUES`: environment_sky 5 -> 3, lights_standard 17 -> 16).
 
-- [ ] **Step 1: failing checks.**
+- [x] **Step 1: failing checks.**
   - `check_world_skylight`: environment_sky: the World is named FixtureSkyLight, diffuse rays its color x 1.5, the
     others black in the tree, `cycles_visibility` (False, True, False), the "World:" line; over a background color the
     camera, mirrors and glass see that. lights_standard: x 0.7. environment_owner: UserWorld stays, its line.
   - `check_world_skylight_map`: environment_owner read as if the Scanline Renderer were current: without its image, with
     one that does not load (its color x 1.2, a line) and with an image (70 % of it over 30 % of the color).
-  - vray_dome-like and two-file cases: the later file's Skylight is named as a Skylight, not as a dome light.
-- [ ] **Step 2:** the new tests over a scratch export of `f469d61`, Blender 5.2 -> FAIL (red check).
-- [ ] **Step 3: code**, then Blender 5.2 -> pass. Commit code, tests and pins together, the pins named in the body.
+  - the environment's map a Skylight takes (scene environment mode): there, not found and not loading. Each of the two
+    sources keeps its own line of the image.
+  - two files in one run: the later file's Skylight is named as a Skylight, not as a dome light.
+- [x] **Step 2:** the new tests over a scratch export of `f469d61`, Blender 5.2 -> FAIL (red check).
+- [x] **Step 3: code**, then Blender 5.2 -> pass. Commit code, tests and pins together, the pins named in the body.
 
 ### Task 3: docs
 
 **Files:** `docs/FORMAT.md` (the Skylight's paragraph, "The World MaxDrop makes", Open), `docs/SUPPORT.md` (the
 Skylight's row in place; the background's row where it says what lights a Scanline scene), `CHANGELOG.md` (Unreleased).
 
-- [ ] **Step 1:** write them (README, the site and "What comes next" are maxdrop-zuw.4.22's).
-- [ ] **Step 2:** scratch render of environment_sky, Blender 5.2, Cycles, a white diffuse plane, center pixels: against
+- [x] **Step 1:** write them (README, the site and "What comes next" are maxdrop-zuw.4.22's).
+- [x] **Step 2:** scratch render of environment_sky, Blender 5.2, Cycles, a white diffuse plane, center pixels: against
   color x multiplier, as the file imports and with the gamma-on swatch rule. Numbers to FORMAT.md and the closeout note.
-- [ ] **Step 3:** a max-lane bead for what is not measured (`--parent maxdrop-zuw.4 --labels tech-debt,max-lane -p 4`,
+- [x] **Step 3:** a max-lane bead for what is not measured (`--parent maxdrop-zuw.4 --labels tech-debt,max-lane -p 4`,
   then `bd dep add maxdrop-zuw.4.23 <id>`). Commit.
 
 ### Task 4: Clean up the diff

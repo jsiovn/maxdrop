@@ -2236,7 +2236,7 @@ with the sizes the panel enables (H W L D): 0 point; 1 rectangle H W L; 2 circle
 elliptic cylinder, 12 / 13 horizontal elliptic cylinder (length / width) H W L; 14 vertical circle W; 15 vertical
 ellipse H W; 16 cuboid H W L. MaxDrop gives the spot the radius of half the largest of those sizes when the shape is
 used and overridden (a sphere's exactly, another shape a line in the report). A VRayIES's reference 1 is a Target Light
-object of its own (no node). **Skylight** `(0x7BF61478, 0x522E4705)`: not built. **VRaySky** `(0x48480B4E, 0x62FF5A90)`
+object of its own (no node). **Skylight** `(0x7BF61478, 0x522E4705)`: [Environment](#environment). **VRaySky** `(0x48480B4E, 0x62FF5A90)`
 (superclass Texmap): the environment map is RenderEnvironment's reference 5 (the lights_standard fixture).
 
 **Skylight**, block 0 (environment_sky, three Skylights; its reference 0 the block, 2 the sky color map, 1 empty): 0
@@ -2245,7 +2245,7 @@ slot 2 in every Skylight, also without a map), 3 sky color map on, 4 rays per sa
 default; 0 use scene environment), 10 multiplier, 11 ray bias, 12 cast shadows (the light's own switch,
 `baseObject.castShadows`), 13 on. `owner_slots.py` keeps the map at owner slot 2 for a file without `0x0013`
 (maxdrop-zuw.2); environment_owner's Skylight holds a Bitmap there (fixture_sky.png, spherical environment
-mapping).
+mapping). What it lights: [The World MaxDrop makes](#the-world-maxdrop-makes).
 
 **Power, measured.** The calibration scene of [VRayLight](#vraylight) (a white VRayMtl floor, one light 1 m above it
 pointing down, V-Ray linear, gamma off, no GI, the mean of the 8 × 8 center pixels): V-Ray's pixel is the floor's
@@ -3105,7 +3105,8 @@ there too).
 
 ### The World MaxDrop makes
 
-A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment.py`; the build `build/world.py`).
+A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment.py`, a Skylight
+`convert/skylight.py`; the build `build/world.py`).
 "Background" in the table is the environment: its map when that is converted, else the background color.
 
 | | Camera | Diffuse | Glossy | Transmission |
@@ -3119,6 +3120,7 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 | V-Ray current, GI override on | background | the override | background | background |
 | V-Ray current, reflection / refraction override on | background | background | the override | the override |
 | the same with the refraction override on | background | background | reflection / refraction | refraction |
+| the Scanline Renderer current, a Skylight on | background | the Skylight | background | background |
 
 - The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
   ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
@@ -3144,7 +3146,18 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   override are black no World is made. A line each: the secondary matte override, a refraction override without the
   reflection / refraction one, an override a dome hides. A block without an override's five ids at their types (bool,
   color, float, texture map, bool) has none.
-- With an override over a black environment and no dome the rays without a source see black.
+- With an override or a Skylight over a black environment and no dome the rays without a source see black.
+- A Skylight (maxdrop-zuw.4.11, `convert/skylight.py`) with the Scanline Renderer current feeds the diffuse rays, as
+  measured above; a dome that serves them comes first (a line). The first Skylight node that is on is the light, another
+  one, an instance too, a line, one that is off nothing. Its strength: the color x the multiplier in a white background's
+  unit. Its map, a Bitmap or a VRayBitmap in spherical environment mapping, is mixed over the color by its amount a,
+  a x map + (1 - a) x color (the 70 % row above); another map, or an image that is not there, is a line, and the color
+  stands in for it. In scene environment mode the environment's map or background color x the multiplier, its own color
+  and map left out. A black one is a line and no source. With V-Ray current, which renders nothing for a Skylight, and
+  with Corona or another renderer, where what it does is not known, each Skylight that is on is not built (a line).
+- Not measured on a Skylight: the multiplier beside a map or in scene environment mode (it multiplies both here), the
+  directions of its map (the environment slot's here, a Bitmap's U offset too) and whether it lights a surface from below
+  (here it does, all around as a spherical dome).
 - With Use Map off a map counts for nothing. An ambient color, a tint, a level that are not the
   defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
 - One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).
@@ -3178,6 +3191,13 @@ the colors are decoded and the multiplier stays linear, as a dome's: the floor i
 0.552, 0.992 where V-Ray shows 0.4, 0.733, 1.333; at multiplier 1 the two agree. EEVEE: in 5.2 the floor has the GI
 override's light (0.0762, 0.2617, 0.9688) and glass the mirrors' source; in 4.2 and 4.5 the floor has the mirrors'
 source too (0.344, 0.182, 0.076), so a GI override alone over a black environment lights nothing there.
+
+The Skylights, Cycles 5.2 (maxdrop-zuw.4.11), a white diffuse plane. Read as with the gamma on: environment_sky's floor
+is 1.1761, 1.2937, 1.4995 against (200, 220, 255) / 255 x 1.5 = 1.1765, 1.2941, 1.5, lights_standard's 0.6648, 0.6648,
+0.6998 against (0.95, 0.95, 1) x 0.7 = 0.665, 0.665, 0.7, 0.9997 of it; the camera sees black. As the files are, with the
+gamma off, the color is decoded and the multiplier stays linear, as a dome's: 0.8661, 1.0732, 1.4995, as sRGB 0.939,
+1.032, 1.194 where the Scanline rule gives 1.1765, 1.2941, 1.5 (it clips at 1), and 0.6228, 0.6228, 0.6998, as sRGB
+0.811, 0.811, 0.854 where it gives 0.665, 0.665, 0.7. A map is mixed in as light there too.
 
 ### Daylight, measured
 
@@ -5380,6 +5400,8 @@ Not shown by any fixture yet, so not stated above:
   Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in spherical mapping
   by its own coordinates (its offset, tiling and angles are not used, without a line), none in this slot in a
   fixture; the directions of a map in one of V-Ray's overrides, and whether a Bitmap's U offset turns it there;
+  a Skylight under the Scanline Renderer with a multiplier beside a map or the scene environment, which way its map
+  faces, whether it lights a surface from below, and a Skylight under Corona;
   the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
