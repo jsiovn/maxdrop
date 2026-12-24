@@ -33,46 +33,46 @@ test logic, no fixture. Text is edited in place: no neighbor is re-wrapped or mo
 
 ### Task 1: docs/SUPPORT.md
 
-- [ ] Audit: every "measured" of this part's rows has its number under a FORMAT.md heading that cites a bead (the
+- [x] Audit: every "measured" of this part's rows has its number under a FORMAT.md heading that cites a bead (the
       table goes into the closeout note); a row that says more is corrected.
-- [ ] Trust paragraph: lights checked against V-Ray 5.2 and Corona 12.
-- [ ] Dome row: a Bitmap's offset, tiling and angle.
-- [ ] New row "Exposure control" below Corona's exposure: Not yet, no line in the report, what the import then lacks;
+- [x] Trust paragraph: lights checked against V-Ray 5.2 and Corona 12.
+- [x] Dome row: a Bitmap's offset, tiling and angle.
+- [x] New row "Exposure control" below Corona's exposure: Not yet, no line in the report, what the import then lacks;
       the Cameras row points to it.
-- [ ] "What comes next" item 2: the exposure control and the lines the part left.
-- [ ] Commit.
+- [x] "What comes next" item 2: the exposure control and the lines the part left.
+- [x] Commit.
 
 ### Task 2: README.md
 
-- [ ] Intro quote, Lights bullet, a World bullet, Cameras bullet, "Not yet" paragraph, the Light Strength option.
-- [ ] Commit.
+- [x] Intro quote, Lights bullet, a World bullet, Cameras bullet, "Not yet" paragraph, the Light Strength option.
+- [x] Commit.
 
 ### Task 3: site/index.html, site/vi.html, tests/test_site.py
 
-- [ ] Pins first: the new phrases in the needle lists of both pages, the outdated ones in the "gone" lists; run
+- [x] Pins first: the new phrases in the needle lists of both pages, the outdated ones in the "gone" lists; run
       `python -I -m unittest discover tests -p test_site.py`: FAILED on the two tests.
-- [ ] Both pages alike: the status paragraph, "Lights and cameras", a new "Environment" item, "Some lights" ->
+- [x] Both pages alike: the status paragraph, "Lights and cameras", a new "Environment" item, "Some lights" ->
       "Some light and camera settings", Light Strength. Blender's labels stay English on vi.html.
-- [ ] The same command: OK. Commit.
+- [x] The same command: OK. Commit.
 
 ### Task 4: docs/FORMAT.md "Open", the docstring
 
-- [ ] `grep` of `bg.source`, `0x9005`, Photographic, Reinhard, Filmic below "## Open": only `bg.source` 3 is left.
-- [ ] VRayLight item corrected; an item for the daylight (VRaySun, VRaySky) and Blender's Sky Texture; the additions to
+- [x] `grep` of `bg.source`, `0x9005`, Photographic, Reinhard, Filmic below "## Open": only `bg.source` 3 is left.
+- [x] VRayLight item corrected; an item for the daylight (VRaySun, VRaySky) and Blender's Sky Texture; the additions to
       the environment's and Corona's items. A section that ends in "Not measured" is pointed to, not copied.
-- [ ] The docstring's sentence.
-- [ ] Commit.
+- [x] The docstring's sentence.
+- [x] Commit.
 
 ### Task 5: CHANGELOG.md
 
-- [ ] Merge the background color and the environment map, and the two CoronaLight lines; no new fact, the others stay.
-- [ ] Commit.
+- [x] Merge the background color and the environment map, and the two CoronaLight lines; no new fact, the others stay.
+- [x] Commit.
 
 ### Task 6: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 41b42b7..HEAD` in full.
-- [ ] **Step 2:** Remove edits unrelated to this bead, claims no source backs, doubled statements.
-- [ ] **Step 3:** Tick and commit.
+- [x] **Step 1:** Re-read `git diff 41b42b7..HEAD` in full.
+- [x] **Step 2:** Remove edits unrelated to this bead, claims no source backs, doubled statements.
+- [x] **Step 3:** Tick and commit.
 
 ## Verification
 

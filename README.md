@@ -47,9 +47,9 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
 - **Lights**: V-Ray plane, disc and sphere lights, standard and photometric lights, VRaySun, VRayIES, CoronaLight and
   CoronaSun as Blender area, point, spot and sun lights, V-Ray mesh lights as glowing meshes and the V-Ray dome light
   as the World, as bright as V-Ray or Corona renders them (the import option **Light Strength** scales them all: its
-  default fits V-Ray, 1 fits Corona). A VRaySun or CoronaSun has the strength and color of its height above the
-  horizon. In Cycles a VRayIES, photometric web light or CoronaLight whose IES file is found shines with the file's
-  distribution, and the directional of a V-Ray plane or disc light, or the directionality of a CoronaLight, narrows its
+  default fits V-Ray, 1 fits Corona). A VRaySun or CoronaSun has, by default, the strength and color of its
+  height above the horizon. In Cycles a VRayIES, photometric web light or CoronaLight whose IES file is found shines
+  with the file's distribution, and the directional of a V-Ray plane or disc light, or the directionality of a CoronaLight, narrows its
   beam.
 - **Environment** as the World: the background color, a Bitmap or VRayBitmap in spherical mapping, a VRaySky or
   CoronaSky (as Blender's Sky Texture; V-Ray's and Corona's default sky as the nearest model), V-Ray's environment
