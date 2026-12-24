@@ -1,0 +1,39 @@
+{"node":"FixtureDVControl","move":5}
+{"node":"FixtureDVType1","bands":[0,0.191,0.878,2.143,4]}
+{"node":"FixtureDVType2","not_measured":"its top is not flat: its middle moves up by 0.878"}
+{"node":"FixtureDVType0","bands":[0,0.191,0.878,2.143,4]}
+{"node":"FixtureDVShift","bands":[1.5,1.691,2.378,3.643,5.5]}
+{"node":"FixtureDVRange","bands":[1,1,1,2.143,3]}
+{"node":"FixtureDVType0Shift","bands":[1.5,1.691,2.378,3.643,5.5]}
+{"node":"FixtureDVType0Range","bands":[0,0.191,0.878,2.143,4]}
+{"node":"FixtureDVType0Channel","bands":[0,0.191,0.878,2.143,4]}
+{"node":"FixtureDVRel10","bands":[0,0.165,0.76,1.855,3.464]}
+{"node":"FixtureDVRel20","bands":[0,0.331,1.521,3.711,6.928]}
+{"node":"FixtureDVRelTurned","bands":[0,0.165,0.76,1.855,3.464]}
+{"node":"FixtureDVRelScaled","bands":[0,0.331,1.521,3.711,6.928]}
+{"node":"FixtureDVRelTurbo","not_measured":"its top is not flat: its middle moves up by 0.76"}
+{"node":"FixtureDVObjectMtl","bands":[0,0.096,0.439,1.071,2]}
+{"node":"FixtureDVNoMap","move":0}
+{"node":"FixtureDVOffRender","bands":[0,0.191,0.878,2.143,4]}
+{"node":"FixtureDVOff","move":0}
+{"node":"FixtureDVTurbo","not_measured":"its top is not flat: its middle moves up by 0.877"}
+{"node":"FixtureDVFFD","bands":[0,0.191,0.878,2.143,4]}
+{"node":"FixtureDVUneven","bands":[0,0.191,0.878,2.143,4]}
+{"node":"FixtureDVZero","move":2}
+{"node":"FixtureDVWater","not_measured":"a water level cuts the surface away"}
+{"node":"FixtureDVVector","not_measured":"vector displacement moves the surface sideways"}
+{"node":"FixtureDVChecker","not_measured":"a Checker has no bands"}
+{"node":"FixtureDVSharedA","bands":[0,0.165,0.76,1.855,3.464]}
+{"node":"FixtureDVSharedB","bands":[0,0.331,1.521,3.711,6.928]}
+{"node":"FixtureDVMtlSharedA","bands":[0,0.041,0.19,0.464,0.866]}
+{"node":"FixtureDVMtlSharedB","bands":[0,0.083,0.38,0.928,1.732]}
+{"node":"FixtureDVMtlInstA","bands":[0,0.041,0.19,0.464,0.866]}
+{"node":"FixtureDVMtlInstB","bands":[0,0.083,0.38,0.928,1.732]}
+{"node":"FixtureDVMtlUneven","bands":[0,0.064,0.296,0.721,1.346]}
+{"node":"FixtureDVMtlPlane","bands":[0,0.135,0.621,1.515,2.828]}
+{"node":"FixtureDVMtlConst","move":0.866}
+{"node":"FixtureDVMtlOff","move":0}
+{"node":"FixtureDVMtlStandard","bands":[0,0.041,0.19,0.464,0.866]}
+{"node":"FixtureDVMtlPhysical","bands":[0,0.041,0.19,0.464,0.866]}
+{"node":"FixtureDVMtlLight","bands":[0,0.041,0.19,0.464,0.866]}
+{"node":"FixtureDVMtlMulti","bands":[0,0.041,0.19,0.464,0.866]}

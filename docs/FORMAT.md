@@ -4434,6 +4434,56 @@ values are good to about 0.03 mm. d is the move along the normal in scene units,
 - **A material's slot in Corona** (CoronaPhysicalMtl, CoronaLegacyMtl): the same rule with the material's own two
   levels. For 3ds Max's Physical Material in Corona, an amount of 1 is one unit.
 
+`displacement_vray` and `displacement_vray_dense`, measured in V-Ray 5.2 (maxdrop-r9a.7): each node alone from straight
+above, an orthographic camera and a VRayZDepth element, a height per pixel at the middle of each grey band, as the
+difference to the same view with nothing displaced. `tools/fixtures/displacement_heights.ms` writes
+`<name>.heights.jsonl` (five moves, dark to light, in scene units); two runs give the same bytes. The control (a white
+map at amount 5) moves 5; a side view, 1600 pixels wide, agreed within 0.03 on nine nodes where a band is not hidden
+behind another. Rows marked *session* were changed in the session, the fixture does not hold them.
+
+| Case | Moves at grey 0, 64, 128, 192, 255 | Rule |
+|---|---|---|
+| amount 4, 3D (Type1), and subdivision on the dense plane (Plane) | 0, 0.191, 0.878, 2.143, 4 | amount x m, m the **decoded** value, (byte / 255) ^ 2.2 with the gamma on 2.2 |
+| shift 1.5 (Shift, Type0Shift) | 1.5, 1.691, 2.378, 3.643, 5.5 | + shift |
+| range 0.25 to 0.75, 3D (Range) | 1, 1, 1, 2.143, 3 | m clamped to the range, not mapped onto it |
+| amount 4, 2D (Type0) | 0, 0.191, 0.878, 2.143, 4 | **follows the rule**, but without the clamp |
+| range 0.25 to 0.75, 2D (Type0Range) | 0, 0.191, 0.878, 2.143, 4 | the 2D type ignores the range |
+| 2D, texmapChannel 2, the Bitmap on channel 1, tiled 2 x 2 (Type0Channel) | the bands along Y, twice | the modifier's channel, not the map's; the map's own tiling |
+| relativeToBBox, amount 2, boxes of 10 and 20 (Rel10, Rel20, SharedA, SharedB) | 3.464 and 6.928 at 255 | amount x m x diagonal / 10; one modifier on two nodes: each by its own box |
+| the same, turned 30 degrees; the node scaled by 2 (RelTurned, RelScaled) | 3.464; 6.928 | the object's own box, not the world's; scaled |
+| the same, an FFD above that raises the top by 3 (*session*) | 0, 0.184, 0.843, 2.058, 3.842 | the box after the whole stack (diagonal 19.21) |
+| below an FFD whose top points are raised by 3 (FFD) | as Type1, from the raised top | the mesh the whole stack gives is displaced |
+| useObjectMtl, amount 4, the material's slot at 50 (ObjectMtl) | 0, 0.096, 0.439, 1.071, 2 | amount x multiplier / 100 x m; slot at 100: 4, slot off: 0 (*session*) |
+| no map over a displacing material (NoMap); switched off (Off) | 0 | the material's slot is silent; nothing |
+| off in renders (OffRender) | as Type1 | V-Ray does not look at it |
+| node scaled 1, 1.5, 2 (Uneven) | as Type1 | the node's scale does not count, in the world |
+| amount 0, shift 2 (Zero) | 2 | |
+| slot at 50, boxes of 10 and 20; instances at scales 1 and 2 (MtlShared, MtlInst) | 0.866 and 1.732 at 255 | multiplier / 100 x m x diagonal / 10, the scaled box of each node |
+| slot at 50, node scaled 1, 1.5, 2 (MtlUneven) | 0, 0.064, 0.296, 0.721, 1.346 | the same with the box 10 x 15 x 20 |
+| slot at 50, a plane of 40 x 40 (MtlPlane) | 0, 0.135, 0.621, 1.515, 2.828 | the same |
+| slot at 100, a VRayColor of 0.5 (MtlConst) | 0.866 everywhere | a constant map moves the whole top; the color is not decoded |
+| Standard, Physical, VRayLightMtl at half; a sub-material at 50 (MtlStandard, MtlPhysical, MtlLight, MtlMulti) | as MtlSharedA | the same; a Multi/Sub-Object's sub-material by the whole object's box |
+
+More on the cases, all *session*:
+
+- texmapChannel 2 changes nothing for the 3D type: there the map's own channel counts. relativeToBBox works for the 2D
+  type (6.928 on the box of 10 at amount 4). A white map at twice its color moves 5 at amount 5 with texmap_max 1 and
+  10 with texmap_max 3 in 3D, and 10 with either in 2D.
+- useObjectMtl with the 2D type: 0.06, 0.419, 0.391, 0.212, 0.103, not decoded.
+- Without keepContinuity a box whose sides have a corner per side comes apart: each side moves along its own normal. With
+  it the corners stay together and move along the averaged normal: the white map at amount 5 raises the box of 12
+  faces by 2.887 (5 / the square root of 3). The 2D type ignores it.
+- Subdivision rounds a box of 12 faces, displaced or not, so its nodes and those below a TurboSmooth have no five heights;
+  the middle of the top moves as the rule says (0.878, 0.877; relative 0.76).
+- The global switch off stops both the modifiers and the slots. *Override Max's settings*, 233 and 234 change no
+  modifier with a map of its own. For the slots 233 at 2.0 doubles the move; 234 off gives 233 x multiplier / 100 x m in
+  scene units (0.5 at 255 for a slot at 50).
+- *Override Max's settings* off, the slots: not decoded. 233 and 234 do nothing then. On the box of 10 a constant m x
+  multiplier / 100 of 0.125, 0.25, 0.5, 1 and 2 moved the top by about 0.35, 0.71, 1.47, 3.21 and 8.1, not the same
+  across it; with the Bitmap at 50 every band moved by about 0.71, and by twice that on the box of 20.
+- A CoronaDisplacementMod (a white map, levels 0 to 5) moves nothing under V-Ray and leaves the material's slot as it
+  is.
+
 | Material | Displacement slot |
 |---|---|
 | VRayMtl | block 4: 106 map, 156 on, 206 multiplier (100 is full) |
@@ -6087,7 +6137,6 @@ Not shown by any fixture yet, so not stated above:
   the unit of channel 7, parts of channel 12, the channels of a point cloud (10, 100, 200, 300 and 3000 upwards) and of
   hair; an Alembic file named by a VRayProxy; the names behind `display` 5 to 7; a `.cgeo` version other than 8, its
   hair and point data.
-- Of displacement ([Displacement](#displacement)): VRayDisplacementMod's 2D type in detail, useAverage, texmapChannel,
-  vectorDisplacement, what keepContinuity does at a hard edge; the V-Ray slots while *Override Max's settings* is off
-  (the result differed); a CoronaDisplacementMod under a node scaled unevenly (one probe fitted d x the axis' scale /
+- Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type with
+  useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); a CoronaDisplacementMod under a node scaled unevenly (one probe fitted d x the axis' scale /
   the mean scale); a constant black CoronaColor as map gave 0 where a black Checker gave levelMin.
