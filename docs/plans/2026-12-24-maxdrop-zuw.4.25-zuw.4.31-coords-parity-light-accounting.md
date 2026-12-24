@@ -93,10 +93,10 @@ parameters").
 
 ### Task 3: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 17ed19d..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead or commented-out code, guards nobody asked for, and
-  edits unrelated to the two beads.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff 17ed19d..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead or commented-out code, guards nobody asked for, and
+  edits unrelated to the two beads. Clean.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 
