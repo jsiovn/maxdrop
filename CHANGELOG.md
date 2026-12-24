@@ -13,8 +13,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Environment: 3ds Max's environment becomes the scene's World: a background color that is not black, as bright as V-Ray
   5.2 renders it (measured) at the default Light Strength, as Corona 12 renders it (measured) at Light Strength 1; or,
   over a black background too, a map in use (Use Map) that is a Bitmap or a VRayBitmap in spherical environment mapping,
-  turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray 5.2 shows it (measured; under
-  Corona not measured). In a scene saved with the gamma off the light of an 8-bit image is brighter than V-Ray's. In
+  turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray 5.2 and Corona 12 show it
+  (measured). In a scene saved with the gamma off the light of an 8-bit image is brighter than V-Ray's. In
   another mapping, or when its image is not found or does not load, the background color stands in for the map, with a
   line in the report. Under the Scanline Renderer the environment is seen but lights nothing. The World before is kept,
   with a fake user.
@@ -82,6 +82,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ### Fixed
 
+- V-Ray dome light: the U offset of its Bitmap turns the World, as V-Ray 5.2 turns it on a dome (measured). It was a line
+  in the report, and the light came from another side.
 - Modifiers: a TurboSmooth or MeshSmooth on a primitive or an extrusion smooths 3ds Max's polygons: the cap of a
   Cylinder or Cone of one cap segment, the cut planes of a sliced Cylinder or Cone, the ends of a sliced Tube or Torus
   and an Extrude's caps (morph or grid: a grid cap's inner points go) are each one polygon, as 3ds Max joins them,

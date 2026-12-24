@@ -10,6 +10,7 @@ Blender.
 import contextlib
 import importlib
 import importlib.util
+import itertools
 import math
 import os
 import sys
@@ -262,28 +263,35 @@ class DomeTextureRules(unittest.TestCase):
         with mock.patch.object(materials, "placement", return_value=place):
             yield _Graph({3: _Map(tuple(classids.BITMAP_TEX), {}, {0: part})})
 
-    def test_the_environments_u_offset_turns_it(self):
-        """V-Ray 5.2 (maxdrop-zuw.4.4): u = 0.75 + phi / 2 pi - offset; u toward +X, +Y, -X, -Y at offset 0.15 are
-        0.600, 0.851, 0.098, 0.349. On a dome it is not measured: a line."""
+    def test_a_bitmaps_u_offset_turns_it(self):
+        """V-Ray 5.2, in the environment (maxdrop-zuw.4.4) and on a dome (maxdrop-zuw.4.26): u = 0.75 + phi / 2 pi -
+        offset; u toward +X, +Y, -X, -Y at offset 0.15 are 0.600, 0.851, 0.098, 0.349."""
         with self.placed() as graph:
             moved = self.ir(self.image(mapping=texmaps.Mapping(offset=(0.15, 0.0), environment=True)))
-            dt, issues = L.dome_texture(moved, graph, ENVIRONMENT)
-            self.assertEqual(issues, [])
-            for quarter, u in enumerate((0.600, 0.851, 0.098, 0.349)):
-                self.assertAlmostEqual((0.5 + quarter / 4.0 + dt.turn / (2.0 * math.pi)) % 1.0, u, delta=0.003)
-            dt, issues = L.dome_texture(moved, graph, DOME)
-            self.assertEqual((dt.turn, issues), (math.pi / 2.0, [L.DOME_PLACEMENT % "sky.hdr"]))
+            for source in (ENVIRONMENT, DOME):
+                dt, issues = L.dome_texture(moved, graph, source)
+                self.assertEqual(issues, [], source)
+                for quarter, u in enumerate((0.600, 0.851, 0.098, 0.349)):
+                    self.assertAlmostEqual((0.5 + quarter / 4.0 + dt.turn / (2.0 * math.pi)) % 1.0, u, delta=0.003)
 
-    def test_what_else_places_the_environments_bitmap_is_a_line(self):
+    def test_a_vray_bitmaps_own_coordinates_do_nothing(self):
+        """V-Ray 5.2 ignores them in spherical mapping (maxdrop-zuw.4.26): no turn, no line."""
+        for changes in ({"offset": (0.15, 0.1)}, {"tiling": (2.0, 1.0)}, {"angle": (0.0, 0.0, 0.5)}):
+            img = self.image(mapping=texmaps.Mapping(**changes))
+            for source in (ENVIRONMENT, DOME):
+                dt, issues = L.dome_texture(self.ir(img), self.vray({L.VB_H_ROTATION: 0.5}), source)
+                self.assertEqual((dt.turn, issues), (0.5, []), changes)
+
+    def test_what_else_places_a_bitmap_is_a_line(self):
+        cases = (({}, 0), ({"mirror": (True, False)}, 1), ({"tiling": (2.0, 1.0)}, 1), ({"offset": (0.0, 0.1)}, 1),
+                 ({"angle": (0.0, 0.0, 0.5)}, 1), ({"tile": (False, False)}, 0),  # one image all round, as tiled
+                 ({"tile": (False, True), "offset": (0.1, 0.0)}, 1), ({"real_world": True}, 0),
+                 ({"real_world": True, "offset": (0.1, 0.0)}, 1))  # a length: no turn
         with self.placed() as graph:
-            for changes, lines in (({}, 0), ({"mirror": (True, False)}, 1), ({"tiling": (2.0, 1.0)}, 1),
-                                   ({"offset": (0.0, 0.1)}, 1), ({"angle": (0.0, 0.0, 0.5)}, 1),
-                                   ({"tile": (False, False)}, 0),  # one image all round, as tiled
-                                   ({"tile": (False, True), "offset": (0.1, 0.0)}, 1), ({"real_world": True}, 0),
-                                   ({"real_world": True, "offset": (0.1, 0.0)}, 1)):  # a length: no turn
+            for source, (changes, lines) in itertools.product((ENVIRONMENT, DOME), cases):
                 img = self.image(mapping=texmaps.Mapping(environment=True, **changes))
-                dt, issues = L.dome_texture(self.ir(img), graph, ENVIRONMENT)
-                self.assertEqual(issues, [L.ENV_PLACEMENT % "sky.hdr"] * lines, changes)
+                dt, issues = L.dome_texture(self.ir(img), graph, source)
+                self.assertEqual(issues, [L.DOME_PLACEMENT % "sky.hdr"] * lines, changes)
                 self.assertEqual(dt.turn == math.pi / 2.0, "offset" not in changes or changes["offset"][0] == 0.0
                                  or "real_world" in changes, changes)
 

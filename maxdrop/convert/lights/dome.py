@@ -12,7 +12,7 @@ from ..params import finite
 from .ids import (
     DOME_AXIAL, DOME_CORONA, DOME_CROP, DOME_FLAT, DOME_FLOAT_OFF, DOME_GAMMA, DOME_MIRRORED, DOME_NO_TEXTURE,
     DOME_NOT_FOUND, DOME_OUTPUT, DOME_PLACEMENT, DOME_PROJECTION, DOME_RADIANCE, DOME_ROOT, DOME_SHADOW, DOME_SWITCH,
-    DOME_VERTICAL, ENV_PLACEMENT, GLOSSY, MAX_POWER, OUT_OF_RANGE, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS,
+    DOME_VERTICAL, GLOSSY, MAX_POWER, OUT_OF_RANGE, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS,
     P_AFFECT_SPECULAR, P_DOME_LOCKED, P_DOME_SPHERICAL, P_INVISIBLE, P_MULTIPLIER, P_SHADOW, P_TEXMAP, P_TEXMAP_ON,
     P_UNITS, UNITS_DEFAULT,
 )
@@ -76,8 +76,8 @@ class DomeDescription(WorldSource):
 
 class DomeTexture:
     """The image of a dome's texture: image (convert.texmaps.Image, its file found), turn (radians: what V-Ray adds to
-    phi before u = 0.5 + phi / 2 pi, its horizontal rotation; a Bitmap's spherical environment pi / 2, less the
-    environment map's U offset x 2 pi), amount (its Output's amount, a VRayBitmap's multipliers: a factor on the
+    phi before u = 0.5 + phi / 2 pi, its horizontal rotation; a Bitmap's spherical environment pi / 2, less its
+    U offset x 2 pi), amount (its Output's amount, a VRayBitmap's multipliers: a factor on the
     strength) and shown (a float image of a gamma-off scene: camera rays see the sky's value, the image times the
     strength, through the sRGB curve, as V-Ray 5.2 shows it; other rays the image as it is, maxdrop-6n0.6.21)."""
     __slots__ = ("image", "turn", "amount", "shown")
@@ -164,9 +164,11 @@ def dome_texture(graph_ir, material_graph, source, swatches=None):
     converts to nothing), or None: source.instead, issues). material_graph (reader.materials
     MaterialGraph) reads the map's projection, a parameter a controller holds at frame 0 (params.at_frame_zero; what
     that meets in the issues, a line the conversion gave already not again); swatches: the scene's colors.Swatches
-    (None: read from material_graph's scene); source: the WorldSource; a Bitmap's
-    U offset turns it (V-Ray 5.2's environment: u = 0.75 + phi / 2 pi - offset, maxdrop-zuw.4.4), but not a dome's (not
-    measured: an issue there)."""
+    (None: read from material_graph's scene); source: the WorldSource. A Bitmap's
+    U offset turns it: u = 0.75 + phi / 2 pi - offset in V-Ray 5.2's environment (maxdrop-zuw.4.4), on its dome light
+    (maxdrop-zuw.4.26) and in its overrides (maxdrop-zuw.4.27), in Corona 12's environment (maxdrop-zuw.4.26) and as a
+    Skylight's map under the Scanline Renderer (maxdrop-zuw.4.28). V-Ray ignores the coordinates of a VRayBitmap in
+    spherical mapping (maxdrop-zuw.4.26): no issue."""
     if graph_ir is None:
         return None, [DOME_NO_TEXTURE % source.instead]
     issues = list(graph_ir.issues)
@@ -208,11 +210,8 @@ def dome_texture(graph_ir, material_graph, source, swatches=None):
         turn = math.pi / 2.0
         mp = img.mapping
         plain = (mp.tiling, mp.angle) == ((1.0, 1.0), (0.0, 0.0, 0.0))
-        if not source.dome:
-            turn -= 2.0 * math.pi * (mp.offset[0] % 1.0) if not mp.real_world else 0.0  # there a length, not a part
-            if not plain or mp.offset[1] or any(mp.mirror) or (mp.offset[0] and (mp.real_world or not mp.tile[0])):
-                issues.append(ENV_PLACEMENT % img.name)
-        elif not plain or mp.offset != (0.0, 0.0):
+        turn -= 2.0 * math.pi * (mp.offset[0] % 1.0) if not mp.real_world else 0.0  # there a length, not a part
+        if not plain or mp.offset[1] or any(mp.mirror) or (mp.offset[0] and (mp.real_world or not mp.tile[0])):
             issues.append(DOME_PLACEMENT % img.name)
     out = img.output
     amount, shown = 1.0, False

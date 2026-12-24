@@ -2055,7 +2055,8 @@ makes](#the-world-maxdrop-makes)); affect diffuse / specular / reflections as a 
 The texture: a VRayBitmap in spherical mapping (`mapType` 2; block 0: 3 horizontal rotation, 4 vertical rotation, 36
 axial rotation, in radians; 5 horizontal flip, 6 vertical flip, 26 ground projection, read from a probe scene) gives u = 0.5 + φ / 2π + h / 360 (φ = atan2(y, x) of the direction in the texture's frame, h the horizontal
 rotation in degrees) and v up the image; a Bitmap in spherical environment mapping (UVGen `0x9005` 1, `0x9009` 1, see
-[Materials and maps](#materials-and-maps)) u = 0.75 + φ / 2π, as a VRayBitmap of h = 90. Lock to dome 0: the world's frame; 1: the dome
+[Materials and maps](#materials-and-maps)) u = 0.75 + φ / 2π − its U offset, as a VRayBitmap of h = 90 (the offset:
+maxdrop-zuw.4.26); a VRayBitmap's own coordinates V-Ray ignores in this mapping. Lock to dome 0: the world's frame; 1: the dome
 node's rotation (turned 90° about Z, the texture turns with it). Measured with a self-authored image of eight
 colored blocks seen through cameras at ±X, ±Y and ±20° elevation. Blender's Environment Texture runs the other way
 round (u = 0.5 − φ / 2π): the direction (Texture Coordinate Generated) goes through a Mapping node of scale
@@ -2065,8 +2066,8 @@ with Y up give the same texels as V-Ray's renders. Other projections are drawn a
 dome is too, with a line in the report: V-Ray 5.2 does not project it (a camera at the dome's center sees one flat
 color in every direction, for every `enviroMapping`, a U offset and a filtering blur of 0.01: 0.5 grey with the
 eight-block image, its mean; W angle 30°: 0.65, 0.41, 0.41). The vertical and axial
-rotation, the flips, the ground projection, an Output other than its amount, crop or placement and a Bitmap's offset, tiling
-or angle are left out (a line each); a root other than an image map or a file not found leaves the World its color
+rotation, the flips, the ground projection, an Output other than its amount, crop or placement and a Bitmap's V offset,
+tiling, mirror or angle are left out (a line each); a root other than an image map or a file not found leaves the World its color
 (a line).
 
 **Calibration of Light Strength (1.43).** A scratch scene (not committed): a white Lambert floor (VRayMtl diffuse
@@ -2983,9 +2984,14 @@ With GI off the floor is black and the other three stay: the environment lights 
 | Bitmap, shrink-wrap | 0.5, 0.305, 0.5, 0.695 above and 0.5, 0.193, 0.5, 0.807 below | 0.697, 0.502, 0.307, 0.502 above and 0.809, 0.502, 0.195, 0.502 below |
 | Bitmap, screen | 0.5 at the center of the frame, whatever the direction | 0.5 |
 | Bitmap, texture coordinates (not an environment) | 0.5, its center texel, in all eight directions | 0.5 |
+| VRayBitmap, spherical, its own coordinates moved: U offset 0.15, V offset 0.1, U tiling 2 or W angle 30, all of them as environment coordinates too (maxdrop-zuw.4.26) | as untouched: V-Ray ignores them; its horizontal rotation still turns it | the same |
+| a dome light's Bitmap, spherical, U offset 0; 0.15 (maxdrop-zuw.4.26) | as in the slot: 0.751, the seam, 0.249, 0.500; 0.600, 0.851, 0.098, 0.349 | the same |
+| a dome light's VRayBitmap, its own U offset 0.15, U tiling 2 or W angle 30 (maxdrop-zuw.4.26) | as untouched | the same |
 
 The Bitmap's directions are a dome texture's ([VRayLight](#vraylight)). fixture_dome.png at U offset 0.15 shows
-blue, white, red, green toward +X, +Y, -X, -Y above the horizon and yellow, black, cyan, magenta below. The Scanline
+blue, white, red, green toward +X, +Y, -X, -Y above the horizon and yellow, black, cyan, magenta below, in the slot and
+on a dome light alike; locked to a dome turned 90 degrees about Z it turns along (green, blue, white, red above). A dome's
+Bitmap of tiling 2 or W angle 30 is drawn otherwise too (its line in the report stays). The Scanline
 Renderer draws the five projections the same way. A script that puts a Bitmap into the environment slot gets spherical
 environment coordinates whatever it set before; set afterwards they stay.
 
@@ -3075,6 +3081,16 @@ same on the floor and in the sky:
 | Bitmap in the slot or in the GI override | 0.50196 | 0.21952 |
 | VRayBitmap Auto | 0.21586 | 0.21586 |
 
+A map of light and dark parts (maxdrop-zuw.4.26), the white floor under a Bitmap in the slot; its directions are the same
+in both:
+
+| Bitmap | gamma off | gamma on (input 2.2) |
+|---|---|---|
+| fixture_dome.png (each channel 0 or 1), U offset 0.15 | 0.4998, 0.5002, 0.5000 | the same |
+| a ramp, red u, green v | 0.4996, 0.7529, 0 | 0.3135, 0.5504, 0 |
+
+With the gamma on V-Ray decodes the image first and adds up the light, as the World does.
+
 **What that means for the World** (one source per kind of ray; the values are V-Ray's pixels, and a Cycles floor under a
 World of strength S is S: [VRayLight](#vraylight), derived here, not rendered):
 
@@ -3100,8 +3116,8 @@ World of strength S is S: [VRayLight](#vraylight), derived here, not rendered):
 The checks: fixture_dome.png lights the floor 0.5006, 0.5000, 0.4997 with brute force, the same with V-Ray's default
 engines (brute force and light cache), 0.4965, 0.4966, 0.4980 with the irradiance map, and 0.4999, 0.5000, 0.4999 with
 four times the pixels and the subdivisions; the background (51, 102, 153) 0.2, 0.4, 0.6 with that sampling and with the
-light cache. Not measured: the secondary matte override where it does something; a rough reflection; a Skylight under
-Corona; a map in the environment other than an image and a
+light cache. Not measured: a Bitmap's V offset, mirror and real-world scale in the environment; the secondary matte
+override where it does something; a rough reflection; a Skylight under Corona; a map in the environment other than an image and a
 [VRaySky](#daylight-measured) (one in the GI override, x 3, lights the floor as in the slot: the multiplier is ignored
 there too).
 
@@ -3136,9 +3152,10 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - A map in use (Use Map on, a map at reference 5) that is a Bitmap or a VRayBitmap in spherical environment mapping is
   the environment, over a black background too. Its image is converted as a dome's texture ([VRayLight](#vraylight): the
   turn, the Output's amount, the gamma rule), at the strength of a white background, in the world's frame. A Bitmap's
-  U offset is subtracted from u, as V-Ray does above (on a dome's Bitmap, where it is not measured, it stays a line); its
-  V offset, tiling, mirror and angles are a line. No fixture has a VRayBitmap in the slot: its rule is the measured row
-  above. Under Corona a map has the background's strength and V-Ray's directions, neither measured.
+  U offset is subtracted from u, as V-Ray does above, on a dome's Bitmap too (maxdrop-zuw.4.26); its V offset, tiling,
+  mirror and angles are a line. No fixture has a VRayBitmap in the slot: its rule is the measured row above, its own
+  coordinates, which V-Ray ignores, are not used and no line. Under Corona a map has the background's strength and
+  V-Ray's directions, as Corona 12 renders it ([Corona lights, measured](#corona-lights-measured), maxdrop-zuw.4.26).
 - Another mapping (a line naming it: V-Ray shows a Bitmap in texture coordinates as its center texel, a screen one by
   the frame) or another class of map (a line naming it) is not converted, and the background color stands in for it. So
   it does, with a line, for an image that is not found or does not load; a black one then leaves the scene its World.
@@ -3245,8 +3262,13 @@ Texture's Closest interpolation (the Linear one, which MaxDrop leaves on, darken
 gamma is off, so V-Ray's 0.5 is a displayed value, 0.214 as light: against that the World's floor is 2.3 times as bright
 (0.735 as sRGB). It is the difference of [Scene gamma](#scene-gamma): V-Ray adds up the stored values, the World the
 decoded ones, which agree for an image of one value and not for one of light and dark parts. The sky, mirror and glass
-agree. With the gamma on V-Ray decodes the image first ([Scene gamma](#scene-gamma)), so its floor should be the World's:
-this map was not rendered so.
+agree. With the gamma on V-Ray decodes the image first ([Scene gamma](#scene-gamma)), so its floor is the World's
+(maxdrop-zuw.4.26): 0.4998, 0.5002, 0.5000 under this image, and under a ramp 0.3135, 0.5504 where Cycles 5.2 gives the
+import 0.3102, 0.5431 (V-Ray decodes by the power 2.2, Blender by the sRGB curve).
+
+A dome light's Bitmap of U offset 0.15 (fixture_dome.png), Cycles 5.2 (maxdrop-zuw.4.26): the sky toward +X, +Y, -X, -Y
+is blue, white, red, green above and yellow, black, cyan, magenta below, and locked to the dome turned 90 degrees about Z
+green, blue, white, red above, as in V-Ray.
 
 The fixture environment, Cycles 5.2 (maxdrop-zuw.4.10), a white diffuse plane, a mirror, an IOR 1 refraction and the
 sky, the images of its maps missing, so each source is a color. Read as with the gamma on (the swatches at their stored
@@ -3980,6 +4002,25 @@ patch, a mirror (Fresnel IOR 999) and a refracting patch of IOR 1, with the back
 The three overrides do the same with `bg.source` 0 over 3ds Max's background (0.2, 0.4, 0.6). Over a black environment
 the three together show in the camera, the mirror and the refraction and give the diffuse patch 0: an override lights
 no diffuse surface.
+
+**A map in 3ds Max's environment under Corona 12** (`bg.source` 0; maxdrop-zuw.4.26; the images, the directions and the
+rows of [Environment, measured](#environment-measured), 3ds Max's gamma off):
+
+| Map | Corona 12 |
+|---|---|
+| a Bitmap, spherical, U offset 0; 0.15: u toward +X, +Y, -X, -Y | 0.751, the seam, 0.249, 0.500; 0.600, 0.851, 0.098, 0.349; v 0.614 and 0.390 at +20 and -20 degrees |
+| fixture_dome.png at U offset 0.15 | blue, white, red, green above, yellow, black, cyan, magenta below |
+| a VRayBitmap, spherical, horizontal rotation 0; 30 | 0.5, 0.751, the seam, 0.249; 0.584, 0.835, 0.082, 0.333 |
+| the white floor under a white Bitmap; 128 grey; (51, 102, 153) | 0.9999; 0.5020; 0.2000, 0.4000, 0.6001 |
+| the same under fixture_dome.png, U offset 0; 0.15 | 0.5004, 0.5008, 0.5013; 0.5003, 0.5015, 0.5005 |
+| the same under the ramp | 0.5014, 0.7551, 0 |
+| a VRayBitmap (Auto) of the 128 grey: the floor | 0.2159 |
+
+So a map there faces as in V-Ray, the U offset included, and is worth a background of its color: the unit above. With the
+gamma on the grey Bitmap's floor is 0.2195: Corona decodes it as V-Ray does ([Scene gamma](#scene-gamma)), and with the
+gamma off the light of a map of light and dark parts differs from the World's as V-Ray's does. A 3dsmaxbatch session that
+had not switched the gamma on before switching it off rendered every Bitmap decoded, as in maxdrop-6n0.6.18: a 128 grey
+Bitmap (0.502 with the gamma off) is the control to render first.
 
 **A CoronaLight in MaxDrop** (`maxdrop/convert/lights/corona.py`, maxdrop-zuw.4.15). A sphere is a point light of its
 radius, a rectangle and a disk an area light of their whole size where the node stands. Blender's power per side,
@@ -5671,11 +5712,9 @@ Not shown by any fixture yet, so not stated above:
   Falloffs) read with the same layout, every curve; scene A saved again by 3ds Max 2020 gives the same points.
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
-- Of the environment ([Environment](#environment)): a map in it under Corona (its direction and strength); an environment
-  Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in spherical mapping
-  by its own coordinates (its offset, tiling and angles are not used, without a line), none in this slot in a
-  fixture; the directions of a map in one of V-Ray's overrides, and whether a Bitmap's U offset turns it there;
-  whether a U offset turns the Bitmap of a dome light; the floor under a map of light and dark parts with the gamma on;
+- Of the environment ([Environment](#environment)): a Bitmap's V offset, tiling, mirror, angles and real-world scale in
+  it or on a dome light (a line each, not drawn); a VRayBitmap in this slot, none in a fixture;
+  the directions of a map in one of V-Ray's overrides, and whether a Bitmap's U offset turns it there;
   a Skylight under the Scanline Renderer with a multiplier beside a map or the scene environment, which way its map
   faces, whether it lights a surface from below, and a Skylight under Corona;
   what else no render measured: the end of [Environment, measured](#environment-measured);
