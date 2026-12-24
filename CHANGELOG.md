@@ -8,6 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-24
+
 ### Added
 
 - Environment: 3ds Max's environment becomes the scene's World: a background color that is not black, as bright as V-Ray
@@ -16,8 +18,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray 5.2 and Corona 12 show it
   (measured). In a scene saved with the gamma off the light of an 8-bit image is brighter than V-Ray's. In
   another mapping, or when its image is not found or does not load, the background color stands in for the map, with a
-  line in the report. Under the Scanline Renderer the environment is seen but lights nothing. The World before is kept,
-  with a fake user.
+  line in the report. Under the Scanline Renderer the environment, a VRaySky too, is seen but lights nothing. The World
+  before is kept, with a fake user.
 - Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
   dome, the diffuse or glossy ones it does not affect) see what they would without it, as in V-Ray: the override that
   serves them, else the environment's map, sky or a background color that is not black, where 1.2.0 left the
@@ -26,18 +28,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   reflection / refraction override is what mirrors and glass show, the refraction override what glass shows while that
   one is on, at their color times their multiplier or by their map alone, turned as in the environment, as V-Ray 5.2
   renders them (measured). A scene lit through its GI override imported dark. A dome light comes first; the secondary
-  matte override is a line in the report. In the EEVEE of Blender 4.2 and 4.5 the GI override does not light the scene.
+  matte override is a line in the report. In the EEVEE of Blender 4.2 and 4.5 neither the GI override nor a Skylight
+  (next line) lights the scene.
 - Lights: a Skylight lights the scene through its World when the Scanline Renderer is current: its color, its sky color
   map laid over it by its amount, or the scene environment, times its multiplier, as bright and from the sides as 3ds Max
   renders it (measured). The camera, mirrors and glass see the environment, as there. A scene lit by a Skylight imported
-  dark. V-Ray and Corona render nothing for a Skylight: a line in the report there. In the EEVEE of Blender 4.2 and 4.5
-  it does not light the scene.
+  dark. V-Ray and Corona render nothing for a Skylight: a line in the report there.
 - Environment: a VRaySky as the environment map (Use Map on) becomes the scene's World: Blender's Sky Texture, its sun
   where the VRaySun it follows is (or its manual sun node), as bright on the ground as V-Ray 5.2 renders it (measured)
   times the intensity multiplier. Preetham and Hosek are the same models; PRG Clear Sky (V-Ray's default) and the CIE
-  skies become Blender's physical sky, with a line in the report. A daylight scene had a sun and a black sky. Under the
-  Scanline Renderer the sky is only seen. Blend angle, horizon offset and other settings without a counterpart are a
-  line each.
+  skies become Blender's physical sky, with a line in the report. A daylight scene had a sun and a black sky. Blend
+  angle, horizon offset and other settings without a counterpart are a line each.
 - Lights: a CoronaLight becomes a point light (a sphere, or a cylinder as a sphere of its radius) or an area light
   (rectangle, disk) with the power Corona 12 renders in each intensity unit (measured) at Light Strength 1, its color
   or temperature, on / off, its visibility directly, in reflections and in refractions, its target and instances. Its
@@ -83,6 +84,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   none at or below the horizon (a line in the report), and it turns from slightly to deeply orange; the other sky models
   have a sun of their own, which turbidity dims; in color mode direct it has 0.015 times (V-Ray's 1500 lx per unit).
   Its two lines in the report are gone.
+- Import options: the tooltip of Light Strength says that it scales the World too, and that 1 gives Corona's
+  brightness.
 
 ### Fixed
 

@@ -35,13 +35,14 @@ bead (then a small fix commit naming that bead, else this bead is blocked).
 
 **Files:** `maxdrop/blender_manifest.toml`, `CHANGELOG.md`, `docs/SUPPORT.md`, this plan.
 
-- [ ] **Step 1:** `maxdrop/blender_manifest.toml`: `version = "1.3.0"`.
-- [ ] **Step 2:** `CHANGELOG.md`: `## [Unreleased]` -> `## [1.3.0] - 2026-12-24`, a new empty `## [Unreleased]` above
+- [x] **Step 1:** `maxdrop/blender_manifest.toml`: `version = "1.3.0"`.
+- [x] **Step 2:** `CHANGELOG.md`: `## [Unreleased]` -> `## [1.3.0] - 2026-12-24`, a new empty `## [Unreleased]` above
   it. The first bullet's Scanline sentence names a VRaySky too and the VRaySky bullet's goes; the EEVEE sentence of the
-  overrides' bullet names a Skylight too and the Skylight bullet's goes; a line under Changed for the Light Strength
-  tooltip (it scales the World too, 1 gives Corona's brightness). Nothing else is re-wrapped; every class, number and
+  overrides' bullet names a Skylight (next line) too and the Skylight bullet's goes; a line under Changed: "Import
+  options: the tooltip of Light Strength says that it scales the World too, and that 1 gives Corona's brightness."
+  (1.2.0 already scaled a dome's World: only the text changed). Nothing else is re-wrapped; every class, number and
   refusal named today stays named (`git diff --word-diff`).
-- [ ] **Step 3:** `docs/SUPPORT.md`, the four places:
+- [x] **Step 3:** `docs/SUPPORT.md`, the four places:
   - the header: "This page describes version 1.3.0.";
   - after the 1.2.0 sentence: "From 1.3.0 a scene's environment becomes its World (the background color, a map in
     spherical mapping, a VRaySky or CoronaSky, V-Ray's overrides, Corona's own environment and overrides, a Skylight
@@ -51,7 +52,7 @@ bead (then a small fix commit naming that bead, else this bead is blocked).
     an Extrude smooths 3ds Max's polygons.";
   - the parity sentence: "From 1.0.2 to 1.3.0, which read both ...";
   - the timing line: "about 18 s and 1.5 GB, and 21 s and 1.4 GB (..., 1.3.0 on an Intel i5-9400)".
-- [ ] **Step 4:** Commit `Release 1.3.0` (Bead: maxdrop-zuw.4.24).
+- [x] **Step 4:** Commit `Release 1.3.0` (Bead: maxdrop-zuw.4.24).
 
 ### Task 2: Clean up the diff
 
@@ -66,8 +67,8 @@ Run from the repository root. `S` = this session's scratchpad. `B52` = the insta
 review's fixes: all of it, 4 and 5 on the three versions.
 
 1. D1: `python -I -m unittest discover tests` -> `OK` (12 skips, as at the gate), or the same files split over several
-   runs side by side with `test_perf.py` alone (2823 tests at the gate); `python -I tools/lint.py` ->
-   `All checks passed!`.
+   runs side by side with `test_perf.py` alone (every file covered, the sums 2823 tests and 12 skipped);
+   `python -I tools/lint.py` -> `All checks passed!`.
 2. The Publish workflow's CHANGELOG guard, in Git Bash; read `release_notes.md`, the release's public text:
 
    ```bash
@@ -91,13 +92,14 @@ review's fixes: all of it, 4 and 5 on the three versions.
      --command extension server-generate --repo-dir $S/rel` -> `index.json` beside it.
    - `$S/v2` = a copy of `dist/index.json` and `dist/maxdrop-1.3.0.zip`.
    - Per version its own served folder (filled from `$S/rel`), free port and `http.server` started with the real
-     interpreter, its id kept; a fresh profile; then the D6 `upgrade.py` of the skill with `OLD=1.2.0`, `NEW=1.3.0`
-     (`--online-mode`, `update.REPO_URL` pointed at the local index, `check_updates()` then `update._upgrade(index)`),
+     interpreter, its id kept per version; a fresh profile; then the D6 `upgrade.py` of the skill with
+     `OLD=1.2.0`, `NEW=1.3.0` (`--online-mode`, `update.REPO_URL` pointed at the local index, `check_updates()` then `update._upgrade(index)`),
      `ROOT` as a sixth argument after `--`, with two additions. Before the upgrade it imports `environment_vray_color`
      (1.2.0 keeps the scene's World: the red check) and `vray_dome` (a World: 1.2.0's World modules are then loaded).
      After it, `environment_vray_color` gives the World "Environment" with a light of its background color, the report
-     has the line "World: the background color, in place of ...", and `sys.modules[module + ".convert.environment"]`
-     lies in the installed package's folder.
+     has the line "World: the background color, in place of ...", `sys.modules[module + ".build.world"]` (loaded by
+     1.2.0) lies in the installed package's folder and has `make_split_world`, new in 1.3.0, and `environment_dome`,
+     which needs it, gives a World of a dome and the background color.
    - Pass: `UPGRADE PASSED` on each, no `FAIL`, no traceback.
 6. Cleanup: the servers stopped by their kept ids (no `Listen` entry left), scratch folders removed.
 
