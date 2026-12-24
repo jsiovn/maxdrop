@@ -40,10 +40,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Lights: a CoronaLight (sphere, rectangle, disk) becomes a point or area light with the power Corona 12 renders in each
   intensity unit (measured) at Light Strength 1, its color or temperature, on / off, its visibility directly, in
   reflections and in refractions, its target and instances. A Corona scene imported without its lights. An IES file, a
-  texture, directionality, the cylinder shape and the exclude list are a line each in the report.
+  texture, directionality, the cylinder shape, the exclude list, both sides, and visible in caustics or occlude other
+  lights off are a line each in the report.
 - Lights: a CoronaSun becomes a sun with the strength and color Corona 12 renders (measured) at Light Strength 1: in
   color mode realistic by its height and the turbidity of the CoronaSky in use, in direct and Kelvin its color or
-  temperature; its size as the angle, its switches and target. What was not measured is a line in the report.
+  temperature; its size as the angle, its switches and target. A sun lower than 5 degrees and a turbidity outside 1.7
+  to 5 are a line in the report.
 - Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
   global light level are a line each. A VRaySky switched off (Use Map) no longer is.
 

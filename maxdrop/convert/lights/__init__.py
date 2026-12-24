@@ -10,8 +10,8 @@
     not_built(values)                   # why an unknown type or shape is not built, else None
     scale = area_scale(values, world)   # what a node's scale does to the area, rounded (part of the key)
     height = sun_height(world) if follows_height(values) else None   # degrees above the horizon (part of a sun's key)
-    turbidity = corona_turbidity(scene, env)   # of the CoronaSky in use, which dims a CoronaSun, or None
-    ld, issues = describe(key, name, values, meters, swatches, scale, height, turbidity)   # LightDescription, or None
+    sky = corona_sky(scene, env)        # CoronaSky: the one in use, which dims a CoronaSun, or None
+    ld, issues = describe(key, name, values, meters, swatches, scale, height, sky)   # LightDescription, or None
                                         # and the reason
     is_dome(values)                     # a VRayLight dome: the scene's World, not a light (describe_dome)
     dd, issues = describe_dome(node, name, values, swatches, world)     # DomeDescription
@@ -165,7 +165,7 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   multiplier. Color mode direct and Kelvin: its color or temperature at DIRECT_IRRADIANCE per unit of intensity, at
   every height. Realistic: what Corona renders at its height, less under a CoronaSky of more turbidity
   (realistic_irradiance); 0 W at and below the horizon; an issue below 5 degrees and for a turbidity that was not
-  measured. Its switches and lists as a CoronaLight's.
+  measured or cannot be read. Its switches and lists as a CoronaLight's.
 
 Every light shines along its local -Z, as Blender's spot, area and sun lights do: the node transform stays. Off ->
 hidden; affect diffuse / specular and V-Ray's contributions as for the VRayLight; ambient only, far attenuation: issues.
@@ -217,7 +217,7 @@ from .ids import (
     IES_WATTS, WEB_PROFILE, IES_PROFILE, UPWARD, DIRECTIONAL_SPREAD, DIRECTIONAL_ABOVE,
     CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER, CRN_BUILT, CRN_DEFAULT, CRN_LM, CRN_CD, CRN_LX, CRN_COLOR,
     CRN_KELVIN, CRN_TEXMAP, _CORONA_PARAMS, _CORONA_FILE, _CORONA_MAP, _CORONA_LIST, CRN_NO_CYLINDER, CRN_NO_SHAPE,
-    CRN_UNKNOWN, CRN_NO_MAP, CRN_IES, CRN_DIRECTIONALITY, CRN_LIST, CRN_CAUSTICS, CRN_OCCLUDE,
+    CRN_UNKNOWN, CRN_NO_MAP, CRN_BOTH_SIDES, CRN_IES, CRN_DIRECTIONALITY, CRN_LIST, CRN_CAUSTICS, CRN_OCCLUDE,
     CRN_REALISTIC, _CORONA_SUN_PARAMS, _CORONA_SUN_LIST, _CORONA_SKY_TURBIDITY, CRN_SUN_SET, CRN_SUN_DIRECT_SET,
     CRN_SUN_LOW, CRN_SUN_TURBIDITY,
     SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST, SUN_OZONE, SUN_LOW,
@@ -232,7 +232,7 @@ from .families import (
 )
 from .sun import air_mass, sun_height, by_height, sun_irradiance, vray_sun, strength_and_color
 from .reading import (
-    corona_turbidity, _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard,
+    CoronaSky, corona_sky, _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard,
 )
 from .emitters import EmitterDescription, emitter_radiance, _emitter_strength, spread, describe_emitter
 from .dome import (

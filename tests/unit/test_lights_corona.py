@@ -26,6 +26,7 @@ from maxdrop_unit_tests import lights_support as support  # noqa: E402 (after th
 
 L, conv, colors = support.L, support.conv, support.colors
 cfb = importlib.import_module(support._PKG + ".reader.cfb")
+pblock = importlib.import_module(support._PKG + ".reader.pblock")
 reader_scene = importlib.import_module(support._PKG + ".reader.scene")
 assets = importlib.import_module(support._PKG + ".reader.assets")
 
@@ -84,6 +85,18 @@ class Values(unittest.TestCase):
                     self.assertEqual(values["ies"], bool(want[124] and want[125]), node.name)
                     seen += 1
         self.assertEqual(seen, 18)
+
+    def test_the_nodes_of_an_exclude_list(self):
+        """Every list in the fixtures is empty: a block with two nodes and the place of a deleted one."""
+        for family, spec, pid in ((L.CORONA, L._CORONA_PARAMS, 134), (L.CORONA_SUN, L._CORONA_SUN_PARAMS, 117)):
+            for nodes, want in (((4, None, 7), 2), ((), 0), (None, 0)):
+                values = tuple(map(pblock.Reference, nodes)) if nodes is not None else None
+                block = pblock.ParamBlock2(0, 1, 0, {pid: pblock.Param(pid, 17 | pblock.TABLE, 0, values, b"", None)})
+                with support.patching.patch_all(L, "light_class", lambda scene, i, family=family: family), \
+                        support.patching.patch_all(L, "_blocks", lambda scene, i, block=block: ({0: block}, [])):
+                    got, _issues = L.read_params(None, 0)
+                self.assertEqual(got["listed"], want, (family, nodes))
+                self.assertEqual(set(spec) - set(got), set())
 
 
 @unittest.skipIf(conv is None, "convert.scene needs numpy")
@@ -147,7 +160,7 @@ class Fixture(unittest.TestCase):
         one = math.pi * 4.0 * 0.02 ** 2
         self.assertAlmostEqual(ld.power, one)
         self.assertAlmostEqual(ld.watts, 2.0 * one)
-        self.assertEqual(self.lines("FixtureCrnTwoSided"), ["light: " + L.DOUBLE_SIDED])
+        self.assertEqual(self.lines("FixtureCrnTwoSided"), ["light: " + L.CRN_BOTH_SIDES])
 
     def test_what_is_not_imported_yet(self):
         for name, line in (("FixtureCrnTex", L.TEXMAP), ("FixtureCrnDir", L.CRN_DIRECTIONALITY % 0.7),
@@ -208,7 +221,7 @@ class Rule(unittest.TestCase):
             for shape in (L.CRN_RECTANGLE, L.CRN_DISK):
                 one, _ = describe(shape=shape, units=units)
                 two, issues = describe(shape=shape, units=units, two_sided=1)
-                self.assertEqual((two.power, two.watts, issues), (one.power, 2.0 * one.power, [L.DOUBLE_SIDED]))
+                self.assertEqual((two.power, two.watts, issues), (one.power, 2.0 * one.power, [L.CRN_BOTH_SIDES]))
         ball, issues = describe(two_sided=1)
         self.assertEqual((ball.watts, issues), (ball.power, []))
 

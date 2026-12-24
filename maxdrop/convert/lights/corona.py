@@ -6,7 +6,7 @@
 
     ld = corona_light(key, name, values, meters, swatches, scale, issues)   # LightDescription of a CoronaLight
     side_flux(units, intensity, area)       # W that one side of it emits
-    ld = corona_sun(key, name, values, height, turbidity, swatches, issues)   # of a CoronaSun at a height in degrees
+    ld = corona_sun(key, name, values, height, sky, swatches, issues)   # of a CoronaSun at a height in degrees
     rgb = realistic_irradiance(height, turbidity)    # W/m^2 per channel on a surface that faces the sun
 """
 import math
@@ -14,10 +14,10 @@ import math
 from .. import texmaps
 from .description import LightDescription, _nonnegative
 from .ids import (
-    AREA, CRN_CAUSTICS, CRN_CD, CRN_COLOR, CRN_DEFAULT, CRN_DIRECTIONALITY, CRN_DISK, CRN_IES, CRN_KELVIN, CRN_LIST,
-    CRN_LM, CRN_LX, CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SUN_DIRECT_SET, CRN_SUN_LOW,
-    CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DISK, DOUBLE_SIDED, LUMENS_PER_WATT, MAX_FLOAT, NO_FILE,
-    POINT, RECTANGLE, SUN_ANGLE, SUN_LIGHT, SUN_NO_DIRECTION, TEXMAP,
+    AREA, CRN_BOTH_SIDES, CRN_CAUSTICS, CRN_CD, CRN_COLOR, CRN_DEFAULT, CRN_DIRECTIONALITY, CRN_DISK, CRN_IES,
+    CRN_KELVIN, CRN_LIST, CRN_LM, CRN_LX, CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE,
+    CRN_SUN_DIRECT_SET, CRN_SUN_LOW, CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DISK, LUMENS_PER_WATT,
+    MAX_FLOAT, NO_FILE, POINT, RECTANGLE, SUN_ANGLE, SUN_LIGHT, SUN_NO_DIRECTION, TEXMAP,
 )
 from .sun import air_mass, strength_and_color
 
@@ -97,7 +97,7 @@ def corona_light(key, name, v, meters, swatches, scale, issues):
         if not ld.radius <= MAX_FLOAT:  # past the float32 range a Blender light's radius holds
             ld.radius = 0.0
     if both:
-        issues.append(DOUBLE_SIDED)
+        issues.append(CRN_BOTH_SIDES)
     if mode == CRN_TEXMAP:
         issues.append(CRN_NO_MAP if v["map"] is None else TEXMAP)
     if v["ies"]:
@@ -123,7 +123,7 @@ def realistic_irradiance(height, turbidity=None):
     return tuple(a * (b / a) ** f * math.exp(-k * mass * over) for a, b, k in zip(upper[1], lower[1], _EXTINCTION))
 
 
-def _facing(v, height, turbidity, swatches, issues):
+def _facing(v, height, sky, swatches, issues):
     """W/m^2 per channel of a CoronaSun of intensity 1 and the values v on a surface facing it."""
     mode = _known(v, "color_mode", "color mode", (CRN_COLOR, CRN_KELVIN, CRN_REALISTIC), CRN_REALISTIC, issues)
     if mode != CRN_REALISTIC:
@@ -139,18 +139,20 @@ def _facing(v, height, turbidity, swatches, issues):
         return 0.0, 0.0, 0.0
     if height < LOWEST:
         issues.append(CRN_SUN_LOW % (height, LOWEST))
-    if turbidity is not None:
-        used = min(max(turbidity, TURBIDITIES[0]), TURBIDITIES[1])
-        if used != turbidity:
-            issues.append(CRN_SUN_TURBIDITY % (turbidity, used))
-        turbidity = used
-    return realistic_irradiance(height, turbidity)
+    if sky is None:
+        return realistic_irradiance(height)
+    if sky.issue is not None:
+        issues.append(sky.issue)
+    used = min(max(sky.turbidity, TURBIDITIES[0]), TURBIDITIES[1])
+    if used != sky.turbidity:
+        issues.append(CRN_SUN_TURBIDITY % (sky.turbidity, used))
+    return realistic_irradiance(height, used)
 
 
-def corona_sun(key, name, v, height, turbidity, swatches, issues):
+def corona_sun(key, name, v, height, sky, swatches, issues):
     """The LightDescription of a CoronaSun's values v (read_params), height degrees above the horizon (None: not known)
-    under a CoronaSky of this turbidity (None: no sky in use)."""
-    strength, color = strength_and_color(_facing(v, height, turbidity, swatches, issues))
+    under the CoronaSky sky (reading.corona_sky; None: no sky in use)."""
+    strength, color = strength_and_color(_facing(v, height, sky, swatches, issues))
     strength *= _nonnegative("intensity", v["intensity"], issues)
     ld = LightDescription(key, name, SUN_LIGHT, watts=strength, power=strength, color=color, on=bool(v["on"]),
                           angle=min(math.pi, SUN_ANGLE * abs(v["size"])))

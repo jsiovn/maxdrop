@@ -23,11 +23,11 @@ def _dome(desc, values, node, name, swatches, world):
 
 
 def _light(scene, desc, unlit, params, base, node, name, meters, swatches, world, assets=None, ies_files=None,
-           turbidity=None):
+           sky=None):
     """The key in desc.lights of light base on node (world: its reader world matrix), made on first use; None when it is
     not built (unlit caches the reason, an issue on every node), for a dome (_dome) and for a Skylight (describe()).
     params caches the light's values, whose issues are named on the first node; a description's on the first node of its
-    key. turbidity: lights.corona_turbidity of the scene."""
+    key. sky: lights.corona_sky of the scene."""
     if base not in params and base not in unlit:
         try:
             values, issues = lights.read_params(scene, base, assets, ies_files)
@@ -51,7 +51,7 @@ def _light(scene, desc, unlit, params, base, node, name, meters, swatches, world
     height = lights.sun_height(world) if lights.follows_height(params[base]) else None
     key = (base, height) if lights.follows_height(params[base]) else (base, scale)
     if key not in desc.lights:
-        ld, issues = lights.describe(key, name, params[base], meters, swatches, scale, height, turbidity)
+        ld, issues = lights.describe(key, name, params[base], meters, swatches, scale, height, sky)
         desc.lights[key] = ld
         desc.issues.extend((node, "light: %s" % x) for x in issues)
     desc.lights[key].users.append(node)

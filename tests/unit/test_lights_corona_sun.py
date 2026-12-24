@@ -28,6 +28,7 @@ from maxdrop_unit_tests import lights_support as support  # noqa: E402 (after th
 L, conv, colors = support.L, support.conv, support.colors
 cfb = importlib.import_module(support._PKG + ".reader.cfb")
 environment = importlib.import_module(support._PKG + ".convert.environment")
+pblock = importlib.import_module(support._PKG + ".reader.pblock")
 reader_scene = importlib.import_module(support._PKG + ".reader.scene")
 
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
@@ -47,7 +48,8 @@ def sun(**changes):
 
 
 def describe(height, turbidity=None, swatches=colors.GAMMA_ON, **changes):
-    return L.describe(1, "x", sun(**changes), support.MM, swatches, 1.0, height, turbidity)
+    sky = None if turbidity is None else L.CoronaSky(turbidity, None)
+    return L.describe(1, "x", sun(**changes), support.MM, swatches, 1.0, height, sky)
 
 
 def irradiance(ld):
@@ -170,8 +172,25 @@ class Rule(unittest.TestCase):
         self.assertFalse(L.is_sun(sun()))
 
 
-class Turbidity(unittest.TestCase):
-    """corona_turbidity: of the CoronaSky in the environment slot, when Use Map is on."""
+@unittest.skipIf(conv is None, "convert.scene needs numpy")
+class Nodes(unittest.TestCase):
+    def test_one_light_per_height(self):
+        """Instances of one height share a light, of two heights do not; each under the scene's sky."""
+        desc, sky = conv.SceneDescription(support.MM), L.CoronaSky(5.0, None)
+        params = {}
+        with mock.patch.object(L, "read_params", lambda *args: (sun(), [])):
+            keys = [conv._light(None, desc, {}, params, 0, node, "n", support.MM, colors.GAMMA_ON,
+                                ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), z, (0.0, 0.0, 0.0)), sky=sky)
+                    for node, z in ((1, (0.0, 0.0, 1.0)), (2, (1.0, 0.0, 1.0)), (3, (0.0, 3.0, 3.0)))]
+        self.assertEqual(keys, [(0, 90.0), (0, 45.0), (0, 45.0)])
+        self.assertEqual([ld.users for ld in desc.lights.values()], [[1], [2, 3]])
+        for height in (90.0, 45.0):
+            self.assertEqual(desc.lights[(0, height)].power, describe(height, 5.0)[0].power)
+        self.assertEqual(desc.issues, [])
+
+
+class Sky(unittest.TestCase):
+    """corona_sky: the CoronaSky in the environment slot, when Use Map is on."""
 
     @classmethod
     def setUpClass(cls):
@@ -180,23 +199,31 @@ class Turbidity(unittest.TestCase):
 
     def read(self, **env):
         env = dict({"use_map": True, "map": self.sky}, **env)
-        return L.corona_turbidity(self.scene, types.SimpleNamespace(**env))
+        return L.corona_sky(self.scene, types.SimpleNamespace(**env))
 
     def test_which_sky(self):
-        self.assertAlmostEqual(self.read(), 3.5)
+        self.assertEqual(self.read(), L.CoronaSky(3.5, None))
         self.assertIsNone(self.read(use_map=False))
         self.assertIsNone(self.read(map=None))
-        self.assertIsNone(L.corona_turbidity(self.scene, None))
+        self.assertIsNone(L.corona_sky(self.scene, None))
         self.assertIsNone(self.read(map=_light(self.scene, L.CORONA)))
 
-    def test_a_sky_without_its_values(self):
-        with support.patching.patch_all(L, "_blocks", lambda scene, i: ({}, [])):
-            self.assertEqual(self.read(), 2.5)
-
+    def test_a_turbidity_that_cannot_be_read(self):
+        """The default, and a line on the realistic sun that uses it."""
         def broken(scene, i):
             raise L.ChunkError("x")
-        with support.patching.patch_all(L, "_blocks", broken):
-            self.assertEqual(self.read(), 2.5)
+
+        def block(value):
+            held = {101: pblock.Param(101, 0, 0, (value,), b"", None)}
+            return lambda scene, i: ({0: pblock.ParamBlock2(0, 1, 0, held)}, [])
+        line = L.MISSING % ("the turbidity of its CoronaSky", 2.5)
+        for blocks in (broken, lambda scene, i: ({}, []), block(pblock.Animated(3)), block(math.nan)):
+            with support.patching.patch_all(L, "_blocks", blocks):
+                sky = self.read()
+            self.assertEqual(sky, L.CoronaSky(2.5, line))
+            ld, issues = L.describe(1, "x", sun(), support.MM, colors.GAMMA_ON, 1.0, 45.0, sky)
+            self.assertEqual((ld.power, issues), (describe(45.0, 2.5)[0].power, [line]))
+            self.assertEqual(L.describe(1, "x", sun(color_mode=0), support.MM, colors.GAMMA_ON, 1.0, 45.0, sky)[1], [])
 
 
 class Values(unittest.TestCase):

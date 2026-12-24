@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """A light's parameter blocks read into one dictionary: read_params(); the sky a CoronaSun shines through."""
+import collections
+
 from ... import pathnames
 from ...reader import classids, pblock
 from ..params import finite
@@ -145,18 +147,26 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
     return values, issues
 
 
-def corona_turbidity(scene, env):
-    """The turbidity of the CoronaSky in use as the environment map of env (convert.environment Environment, or None),
-    which dims a realistic CoronaSun; None without such a sky."""
+class CoronaSky(collections.namedtuple("CoronaSky", "turbidity issue")):
+    """The CoronaSky a CoronaSun shines through; issue: why its turbidity is only the default, or None."""
+    __slots__ = ()
+
+
+def corona_sky(scene, env):
+    """The CoronaSky in use as the environment map of env (convert.environment Environment, or None), None without
+    one."""
     if env is None or not env.use_map or env.map is None or \
             not scene.is_a(env.map, classids.SC_TEXMAP, classids.CORONA_SKY):
         return None
     pid, default = _CORONA_SKY_TURBIDITY
     try:
         blocks, _issues = _blocks(scene, env.map)
-    except ChunkError:  # the sky's own references: the environment's issue
-        return default
-    return _value(blocks[0], pid, [], default, "turbidity") if 0 in blocks else default
+    except ChunkError:
+        blocks = {}
+    v = blocks[0].get(pid) if 0 in blocks else None
+    if finite(v):
+        return CoronaSky(float(v), None)
+    return CoronaSky(default, MISSING % ("the turbidity of its CoronaSky", default))
 
 
 def _u16(chunk, cid, default):

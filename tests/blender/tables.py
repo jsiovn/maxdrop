@@ -321,9 +321,6 @@ def _corona(kind, intensity, area):
 
 
 _WEB = (170.0, _blend(170.0, 100.0))
-# the pixel of a white surface facing each VRaySun at multiplier 1, by hand between the rows of docs/FORMAT.md,
-# "Daylight, measured" (sky model 4): 54.204 degrees high (60 and 50), 15.008 (20 and 15); a
-# color of STOCK_COLORS times it
 
 
 def _corona_day(height, turbidity):
@@ -336,6 +333,9 @@ def _corona_day(height, turbidity):
 
 
 CRN_DAY = _corona_day(19.996, 3.5)  # FixtureCrnDaySun: the oracle's Z axis, in the thousandths MaxDrop keeps
+# the pixel of a white surface facing each VRaySun at multiplier 1, by hand between the rows of docs/FORMAT.md,
+# "Daylight, measured" (sky model 4): 54.204 degrees high (60 and 50), 15.008 (20 and 15); a
+# color of STOCK_COLORS times it. A CoronaSun's row is W/m^2: only the ratios of a row are used for the color
 STOCK_SUNS = {"StdSun": (77.338588, 63.445204, 54.027816), "FixtureSkySun": (77.338588, 63.445204, 54.027816),
               "FixtureDaySun": (50.32344, 33.863184, 21.373296),
               "FixtureCrnDaySun": CRN_DAY}

@@ -74,7 +74,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     skylights = []  # (node, its name, its values) of each Skylight
     suns = []  # (node, its base object, its values) of each VRaySun
     env, env_issues = environment.read(scene)
-    turbidity = lights.corona_turbidity(scene, env)
+    corona_sky = lights.corona_sky(scene, env)
     unseen = {}  # camera base object index -> why it is not built
     camera_params = {}  # camera base object index -> its values (convert.cameras.read_params)
     mm = unit.meters * 1000.0 if unit is not None else meters * 1000.0  # the thin lens is in the file's own unit
@@ -137,7 +137,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 if swatches is None:
                     swatches = colors.of_scene(scene)
                 light = _light(scene, desc, unlit, light_params, base, i, name, meters, swatches, world, assets,
-                               ies_files, turbidity)
+                               ies_files, corona_sky)
                 kind = LIGHT if light is not None else EMPTY
                 if base in light_params and lights.is_skylight(light_params[base]):
                     skylights.append((i, name, light_params[base]))

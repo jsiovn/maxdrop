@@ -10,8 +10,7 @@ from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
     _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, CLASS, CONTRIBUTION, CORONA, CORONA_SUN, CRN_BUILT,
-    CRN_CD,
-    CRN_CYLINDER, CRN_LM, CRN_NO_CYLINDER, CRN_NO_SHAPE, CRN_SPHERE, DECAY_NONE, DECAY_SQUARE,
+    CRN_CD, CRN_CYLINDER, CRN_LM, CRN_NO_CYLINDER, CRN_NO_SHAPE, CRN_SPHERE, DECAY_NONE, DECAY_SQUARE,
     DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
     EMITTER, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
     IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
@@ -234,11 +233,11 @@ def not_built(values):
     return None
 
 
-def describe(key, name, values, meters, swatches, scale=1.0, height=None, turbidity=None):
+def describe(key, name, values, meters, swatches, scale=1.0, height=None, sky=None):
     """(LightDescription of a light's values, or None, issues): None and the reason when it is not built
     (not_built; a dome: describe_dome; a Skylight: convert.skylight; a mesh light: describe_emitter). scale: area_scale
-    of its nodes; height: sun_height of a VRaySun's or CoronaSun's (None: not known, an issue); turbidity: that of the
-    CoronaSky a CoronaSun shines through (corona_turbidity)."""
+    of its nodes; height: sun_height of a VRaySun's or CoronaSun's (None: not known, an issue); sky: the CoronaSky a
+    CoronaSun shines through (corona_sky), or None."""
     reason = EMITTER if is_mesh_light(values) else (
         not_built(values) or ("a dome light is the World, not a light" if is_dome(values) else
                               "a Skylight is the World, not a light" if is_skylight(values) else None))
@@ -253,7 +252,7 @@ def describe(key, name, values, meters, swatches, scale=1.0, height=None, turbid
             elif family == CORONA:
                 ld = corona_light(key, name, values, meters, swatches, scale, issues)
             elif family == CORONA_SUN:
-                ld = corona_sun(key, name, values, height, turbidity, swatches, issues)
+                ld = corona_sun(key, name, values, height, sky, swatches, issues)
             else:
                 ld = _DESCRIBE[family](key, name, values, meters, swatches, issues)
         except OverflowError:  # a size or intensity near the float range

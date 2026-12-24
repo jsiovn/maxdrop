@@ -223,7 +223,7 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 # placeholders the fixtures hold: lookat's Point helper
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
-                "stack_rest_b": {"Bone": 5},}  # stack_rest_b: the bones of its Skins
+                "stack_rest_b": {"Bone": 5}}  # stack_rest_b: the bones of its Skins
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -370,10 +370,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                           "light: the global light tint is not white: not imported, the lights keep their own colors"],
           # corona_lights: FixtureCrnTwoSided, FixtureCrnDir, FixtureCrnIes, FixtureCrnTex, FixtureCrnCyl and the two
           # switches of FixtureCrnHidden
-          "corona_lights": ["light: directionality 0.7 is not imported yet: it shines over the whole hemisphere",
-                            "light: double-sided: Blender's area light shines on one side, with half the power",
-                            "light: its IES file fixture_crn.ies is not imported yet: it shines over the whole "
-                            "hemisphere of its shape",
+          "corona_lights": ["light: directionality 0.7 is not imported yet: it shines as with 0",
+                            "light: emits on both sides: Blender's area light shines on the side it faces, as bright as "
+                            "in Corona",
+                            "light: its IES file fixture_crn.ies is not imported yet: it shines as without one",
                             "light: its texture is not imported: the light has its color",
                             "light: not built: a CoronaLight's cylinder is not imported yet",
                             "light: occlude other lights off: no Blender light blocks another's light, whatever this "

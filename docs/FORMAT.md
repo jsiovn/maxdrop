@@ -3712,9 +3712,9 @@ values read back equal too.
 A targeted CoronaLight is a Look At node whose target is named `<name>.Target`. **CoronaSun** `(0x7C3A3C80,
 0x09CF576F)`, block 0: 100 on, 101 intensity, 104 size multiplier, 105 visible directly, 107 color mode (0 direct
 input, 1 Kelvin temperature, 2 realistic, the default), 108 color (direct input), 109 Kelvin temperature, 114
-textured, 115 / 116 visible in reflections / refractions, 117 exclude list, 119 / 120 targeted / target distance,
-123 visible in caustics; 102, 103, 106, 112 and 113 are removed parameters 3ds Max still lists and the file does not
-hold. A targeted CoronaSun is a Look At node too.
+textured, 115 / 116 visible in reflections / refractions, 117 / 118 exclude list / include mode, 119 / 120 targeted /
+target distance, 123 visible in caustics; 102, 103, 106, 112 and 113 are removed parameters 3ds Max still lists and
+the file does not hold. A targeted CoronaSun is a Look At node too.
 
 **CoronaSky** `(0x59577962, 0x4CAB7AC1)` (superclass Texmap), block 0: 101 turbidity, 102 intensity multiplier, 103
 ground color, 104 horizon blur, 107 sky model (0 Preetham et al., 1 Rawa-fake, 2 Hosek & Wilkie, 3 PRG Clear Sky,
@@ -3939,29 +3939,29 @@ the three together show in the camera, the mirror and the refraction and give th
 no diffuse surface.
 
 **A CoronaLight in MaxDrop** (`maxdrop/convert/lights/corona.py`, maxdrop-zuw.4.15). A sphere is a point light of its
-radius, a rectangle and a disk an area light of their whole size where the node stands. Blender's power per side, times
-Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in lx, with A in m², a disk's that of
-its polygon of `segments` corners. So Corona's brightness is met at Light Strength 1. Emitting on both sides, the
-side Blender's area light has keeps its whole power (Corona doubles the flux in every unit; a VRayLight in lm and W halves
-the side's). The node's scale is taken as a VRayLight's ([VRayLight](#vraylight), **A scaled node**): X times Y on the
-area of a rectangle and a disk in the default unit and in lx, X on a sphere's radius; that is an analogy, not
-measured. The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959), linear whatever the scene's
-gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility to camera, glossy and
-transmission rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also without a file: only with a
-file in 125 does it mean anything. The cylinder, the IES file, the texmap and the directionality are not converted yet, the
-exclude list and "visible in caustics" off are not imported: a line in the report each. "Occlude other lights" off
-is one too, though it is what Blender does anyway: its lights never block another's light.
+radius, a rectangle and a disk an area light of their whole size where the node stands. Blender's power per side,
+times Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in lx, with A in m², a
+disk's that of its polygon of `segments` corners. So Corona's brightness is met at Light Strength 1. Emitting on both
+sides, the side Blender's area light has keeps its whole power (Corona doubles the flux in every unit; a VRayLight in
+lm and W halves the side's). The node's scale is taken as a VRayLight's ([VRayLight](#vraylight), **A scaled node**):
+X times Y on the area of a rectangle and a disk in the default unit and in lx, X on a sphere's radius; that is an
+analogy, not measured. The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959), linear whatever
+the scene's gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility to camera,
+glossy and transmission rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also without a
+file: only with a file in 125 does it mean anything. The cylinder, the IES file, the texmap and the directionality are
+not converted yet, the exclude list and "visible in caustics" off are not imported: a line in the report each.
+"Occlude other lights" off is one too, though it is what Blender does anyway: its lights never block another's light.
 
-**A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier,
-its strength E above, in W/m², times the intensity, met at Light Strength 1 too. Color mode 0 and 1: 39.577 π = 124.3 at
-every height, times the color or `texmaps.corona_kelvin`. Mode 2: the row of its height; between two rows, and below 5
-degrees, ln E is linear in the air mass (Kasten and Young; the inner rows are found from their neighbors within 3 %).
-Without a CoronaSky in the environment slot, or with Use Map off, the rows without a sky; with one, those of
-turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and k 0.0757, 0.0966, 0.129 red green blue, fitted on the
-pixels at 45 degrees (within 3 % of all five); that it holds at other heights is an assumption. A turbidity outside 1.7
-to 5 takes the nearest of the two, a height below 5 degrees is extrapolated, and at and below the horizon a realistic
-sun is 0 W (not rendered): a line in the report each. Whether the CoronaSky is the one Corona uses (`bg.source`) is not
-looked at yet.
+**A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier
+(the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
+Strength 1 too. Color mode 0 and 1: 39.577 π = 124.3 at every height, times the color or `texmaps.corona_kelvin`. Mode
+2: the row of its height; between two rows, and below 5 degrees, ln E is linear in the air mass (Kasten and Young; the
+inner rows are found from their neighbors within 3 %). Without a CoronaSky in the environment slot, or with Use Map
+off, the rows without a sky; with one, those of turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and k 0.0757,
+0.0966, 0.129 red green blue, fitted on the pixels at 45 degrees (within 3 % of all five); that it holds at other
+heights is an assumption. A turbidity outside 1.7 to 5 takes the nearest of the two, one that is animated or not
+stored is 2.5, a height below 5 degrees is extrapolated, and at and below the horizon a realistic sun is 0 W (not
+rendered): a line in the report each. Whether the CoronaSky is the one Corona uses (`bg.source`) is not looked at yet.
 
 Not measured: both sides together with directionality; a map in an override or in `bg.texmap` as light; the PRG sky's
 altitude and volume effect, the clouds, the ground color, the horizon blur; a textured CoronaLight or CoronaSun;
