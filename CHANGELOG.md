@@ -19,8 +19,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   line in the report. Under the Scanline Renderer the environment is seen but lights nothing. The World before is kept,
   with a fake user.
 - Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
-  dome, the diffuse or glossy ones it does not affect) see the environment's map or background color, as in V-Ray,
-  where 1.2.0 left the environment out. The report's "World:" line names each source with its rays.
+  dome, the diffuse or glossy ones it does not affect) see what they would without it, as in V-Ray: the override that
+  serves them, else the environment's map, sky or a background color that is not black, where 1.2.0 left the
+  environment out. The report's "World:" line names each source with its rays.
 - Environment: V-Ray's environment overrides, with V-Ray the current renderer: the GI override lights the scene, the
   reflection / refraction override is what mirrors and glass show, the refraction override what glass shows while that
   one is on, at their color times their multiplier or by their map alone, as V-Ray 5.2 renders them (measured). A scene
