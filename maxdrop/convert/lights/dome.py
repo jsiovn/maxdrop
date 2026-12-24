@@ -12,8 +12,9 @@ from ..params import finite
 from .ids import (
     DOME_AXIAL, DOME_CORONA, DOME_CROP, DOME_FLAT, DOME_FLOAT_OFF, DOME_GAMMA, DOME_MIRRORED, DOME_NO_TEXTURE,
     DOME_NOT_FOUND, DOME_OUTPUT, DOME_PLACEMENT, DOME_PROJECTION, DOME_RADIANCE, DOME_ROOT, DOME_SHADOW, DOME_SWITCH,
-    DOME_VERTICAL, GLOSSY, MAX_POWER, OUT_OF_RANGE, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR,
-    P_DOME_LOCKED, P_DOME_SPHERICAL, P_INVISIBLE, P_MULTIPLIER, P_SHADOW, P_TEXMAP, P_TEXMAP_ON, P_UNITS, UNITS_DEFAULT,
+    DOME_VERTICAL, ENV_PLACEMENT, GLOSSY, MAX_POWER, OUT_OF_RANGE, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS,
+    P_AFFECT_SPECULAR, P_DOME_LOCKED, P_DOME_SPHERICAL, P_INVISIBLE, P_MULTIPLIER, P_SHADOW, P_TEXMAP, P_TEXMAP_ON,
+    P_UNITS, UNITS_DEFAULT,
 )
 from .families import _nonnegative, light_color
 
@@ -41,7 +42,7 @@ class WorldSource:
 
     @property
     def label(self):
-        return "the background color"
+        return "the environment map" if self.texmap is not None else "the background color"
 
     def __repr__(self):
         return "%s(%r, %g W/m2/sr%s)" % (type(self).__name__, self.name, self.radiance,
@@ -59,10 +60,10 @@ class DomeDescription(WorldSource):
 
 class DomeTexture:
     """The image of a dome's texture: image (convert.texmaps.Image, its file found), turn (radians: what V-Ray adds to
-    phi before u = 0.5 + phi / 2 pi, its horizontal rotation; a Bitmap's spherical environment pi / 2), amount (its
-    Output's amount, a VRayBitmap's multipliers: a factor on the strength) and shown (a float image of a gamma-off
-    scene: camera rays see the sky's value, the image times the strength, through the sRGB curve, as V-Ray 5.2 shows
-    it; other rays the image as it is, maxdrop-6n0.6.21)."""
+    phi before u = 0.5 + phi / 2 pi, its horizontal rotation; a Bitmap's spherical environment pi / 2, less the
+    environment map's U offset x 2 pi), amount (its Output's amount, a VRayBitmap's multipliers: a factor on the
+    strength) and shown (a float image of a gamma-off scene: camera rays see the sky's value, the image times the
+    strength, through the sRGB curve, as V-Ray 5.2 shows it; other rays the image as it is, maxdrop-6n0.6.21)."""
     __slots__ = ("image", "turn", "amount", "shown")
 
     def __init__(self, image, turn=0.0, amount=1.0, shown=False):
@@ -128,12 +129,27 @@ ENV_SPHERICAL = 1  # a Placement's env_mapping: 1 spherical, 2 cylindrical, 3 sh
 _ENV_PROJECTIONS = {2: "cylindrical environment", 3: "shrink-wrap environment", 4: "screen environment"}
 
 
-def dome_texture(graph_ir, material_graph, swatches=None):
+def projection(m, scene):
+    """The name of the mapping of m, a Bitmap or VRayBitmap (reader.materials MtlBase of scene): None for spherical
+    environment mapping."""
+    if classids.ClassId(*m.class_id) == classids.VRAY_BITMAP:
+        kind = m.param(texmaps.VB_MAP_TYPE, 0)
+        return None if kind == VB_SPHERICAL else _VB_PROJECTIONS.get(kind, "type %r" % (kind,))
+    uv = next((p for _s, p in sorted(m.parts.items()) if p.superclass == classids.SC_UVGEN), None)
+    place = reader_materials.placement(scene, uv.index) if uv is not None else None
+    if place is None or not place.environment:
+        return "texture"
+    return None if place.env_mapping == ENV_SPHERICAL else _ENV_PROJECTIONS.get(place.env_mapping,
+                                                                                "an unknown environment mapping")
+
+
+def dome_texture(graph_ir, material_graph, swatches=None, environment=False):
     """(DomeTexture of a WorldSource's converted texture map (convert.texmaps.TextureGraphIR of kind COLOR, None when it
     converts to nothing), or None: the World keeps the color, issues). material_graph (reader.materials
     MaterialGraph) reads the map's projection, a parameter a controller holds at frame 0 (params.at_frame_zero; what
     that meets in the issues, a line the conversion gave already not again); swatches: the scene's colors.Swatches
-    (None: read from material_graph's scene)."""
+    (None: read from material_graph's scene); environment: the map is the environment's, whose Bitmap's U offset turns
+    it (V-Ray 5.2: u = 0.75 + phi / 2 pi - offset, maxdrop-zuw.4.4; not measured on a dome: an issue there)."""
     if graph_ir is None:
         return None, [DOME_NO_TEXTURE]
     issues = list(graph_ir.issues)
@@ -153,10 +169,10 @@ def dome_texture(graph_ir, material_graph, swatches=None):
         return None, issues + [DOME_NOT_FOUND % img.name]
     cid = classids.ClassId(*m.class_id)
     turn = 0.0
+    other = projection(m, material_graph.scene) if cid != classids.CORONA_BITMAP else None
+    if other is not None:
+        issues.append(DOME_PROJECTION % (img.name, other))
     if cid == classids.VRAY_BITMAP:
-        kind = m.param(texmaps.VB_MAP_TYPE, 0)
-        if kind != VB_SPHERICAL:
-            issues.append(DOME_PROJECTION % (img.name, _VB_PROJECTIONS.get(kind, "type %r" % (kind,))))
         h, v = (m.param(pid, 0) for pid in (VB_H_ROTATION, VB_V_ROTATION))
         turn = float(h) if finite(h) else 0.0
         if finite(v) and v != 0:
@@ -171,14 +187,14 @@ def dome_texture(graph_ir, material_graph, swatches=None):
     elif cid == classids.CORONA_BITMAP:
         issues.append(DOME_CORONA % img.name)
     else:
-        uv = next((p for _s, p in sorted(m.parts.items()) if p.superclass == classids.SC_UVGEN), None)
-        env = reader_materials.placement(material_graph.scene, uv.index).env_mapping if uv is not None else None
-        if not img.mapping.environment or env != ENV_SPHERICAL:
-            issues.append(DOME_PROJECTION % (img.name, _ENV_PROJECTIONS.get(env, "an unknown environment mapping") if
-                                             img.mapping.environment else "texture"))
         turn = math.pi / 2.0
         mp = img.mapping
-        if (mp.tiling, mp.offset, mp.angle) != ((1.0, 1.0), (0.0, 0.0), (0.0, 0.0, 0.0)):
+        plain = (mp.tiling, mp.angle) == ((1.0, 1.0), (0.0, 0.0, 0.0))
+        if environment:
+            turn -= 2.0 * math.pi * (mp.offset[0] % 1.0)
+            if not plain or mp.offset[1] or any(mp.mirror) or (mp.offset[0] and not mp.tile[0]):
+                issues.append(ENV_PLACEMENT % img.name)
+        elif not plain or mp.offset != (0.0, 0.0):
             issues.append(DOME_PLACEMENT % img.name)
     out = img.output
     amount, shown = 1.0, False

@@ -373,13 +373,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3,  # Use Map off
           "environment": ["light: the ambient color is not black: not imported (V-Ray does not use it, the Scanline "
                           "Renderer adds it to every surface)",
-                          "light: the environment map is a Bitmap: not imported yet (environment -> World is later "
-                          "work)",
                           "light: the global light level is 1.3, not 1: not imported, the lights keep their own "
                           "strength",
                           "light: the global light tint is not white: not imported, the lights keep their own colors"],
-          "environment_vray_map": ["light: the environment map is a Bitmap: not imported yet (environment -> World is "
-                                   "later work)"],
           "corona_lights": ["light: the environment map is a CoronaSky: not imported yet (environment -> World is "
                             "later work)"],
           "corona_environment": ["light: the environment map is a CoronaSky: not imported yet (environment -> World "

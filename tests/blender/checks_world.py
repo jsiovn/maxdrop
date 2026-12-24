@@ -2,11 +2,13 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks of the World made from the environment's background color, alone or beside a dome light
+"""Checks of the World made from the environment's map or background color, alone or beside a dome light
 (convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray (its
 tree), undo and failures, two files in one run."""
 import math
 import os
+import shutil
+import tempfile
 
 import bpy
 
@@ -60,11 +62,10 @@ def _visible(world):
     return rays.camera, rays.diffuse, rays.glossy
 
 
-def _import(names):
-    """Import fixtures into an emptied scene in one run: the report's text."""
+def _import(names, folder=os.path.join(ROOT, "tests", "fixtures")):
+    """Import fixtures (or their copies in another folder) into an emptied scene in one run: the report's text."""
     empty_scene()
-    folder = os.path.join(ROOT, "tests", "fixtures")
-    bpy.ops.import_scene.maxdrop(filepath=_path(names[0]), directory=folder,
+    bpy.ops.import_scene.maxdrop(filepath=os.path.join(folder, names[0] + ".max"), directory=folder,
                                  files=[{"name": n + ".max"} for n in names])
     text = bpy.data.texts.get("MaxDrop Report")
     return text.as_string() if text is not None else ""
@@ -96,6 +97,75 @@ def check_world_background():
     check("box_poly_standard: a black background leaves the scene's World alone",
           bpy.context.scene.world.name == USER_WORLD and len(bpy.data.worlds) == 1 and "\nWorld:" not in body,
           body[:600])
+
+
+def check_world_map():
+    """environment_vray_map: its Bitmap is the World for every ray, turned a quarter less the U offset 0.15, at the
+    strength of a white background, its values as an 8-bit image's of a material are."""
+    body = _import(["environment_vray_map"])
+    world, user = bpy.context.scene.world, bpy.data.worlds.get(USER_WORLD)
+    check("environment_vray_map: its map is the World, UserWorld kept with a fake user", world is not None and
+          world.name == "Environment" and user is not None and user.use_fake_user, world.name if world else "none")
+    check("environment_vray_map: the report says so",
+          "\nWorld: the environment map, in place of %s (kept)\n" % USER_WORLD in body, body[:900])
+    if world is None or world.name != "Environment":
+        return
+    seen = {_background(world, ray) for ray in RAYS}
+    links = [n.inputs["Color"].links for n in seen]
+    env = links[0][0].from_node if len(seen) == 1 and links[0] else None
+    check("environment_vray_map: one Background, an Environment Texture of fixture_dome.png in sRGB",
+          env is not None and env.bl_idname == "ShaderNodeTexEnvironment" and env.image is not None and
+          env.image.name.startswith("fixture_dome") and env.image.colorspace_settings.name == "sRGB",
+          "%d %s" % (len(seen), env and env.bl_idname))
+    if env is None or not env.inputs["Vector"].links:
+        return
+    strength, turn = seen.pop().inputs["Strength"].default_value, env.inputs["Vector"].links[0].from_node
+    check("environment_vray_map: strength 1500 / (683 pi) x Light Strength",
+          abs(strength - DEFAULT_UNIT * _strength()) < 1e-5, str(strength))
+    check("environment_vray_map: turned 36 degrees (a quarter less 0.15 of a turn), mirrored",
+          close(tuple(turn.inputs["Rotation"].default_value), (0.0, 0.0, math.radians(-36.0)), 1e-5) and
+          close(tuple(turn.inputs["Scale"].default_value), (1.0, -1.0, 1.0), 1e-6),
+          str(tuple(turn.inputs["Rotation"].default_value)))
+    check("environment_vray_map: every ray sees it", _visible(world) == (True, True, True), str(_visible(world)))
+
+
+def check_world_map_lost():
+    """An environment map without its image: the background color is the World, a black one leaves the scene's World
+    alone; the image not found (environment's file does not exist) or not an image (found at build)."""
+    from maxdrop.convert import environment
+    read = environment.read
+
+    def black(scene):
+        env, issues = read(scene)
+        return env._replace(background=environment.BLACK), issues
+
+    folder = tempfile.mkdtemp(prefix="maxdrop-world-")
+    try:
+        shutil.copy(_path("environment_vray_map"), folder)
+        with open(os.path.join(folder, "fixture_dome.png"), "wb") as f:
+            f.write(b"not an image")
+        for name, where, swatch, line in (
+                ("environment", os.path.dirname(_path("environment")), (40, 80, 120),
+                 "environment: light: its texture fixture_env.png is not found: its color is used"),
+                ("environment_vray_map", folder, (200, 120, 40), "World: texture not loaded: fixture_dome.png")):
+            body = _import([name], where)
+            world, value = bpy.context.scene.world, DEFAULT_UNIT * _strength()
+            made = world.name == "Environment"
+            got = _light(_background(world, "diffuse")) if made else ()
+            check("%s without its image: the background color is the World, a line" % name,
+                  made and close(got, tuple(c * value for c in _linear(swatch)), 1e-5) and body.count(line) == 1 and
+                  "\nWorld: the background color, in place of %s (kept)\n" % USER_WORLD in body,
+                  "%s %s" % (got, body[:900]))
+            environment.read = black
+            try:
+                body = _import([name], where)
+            finally:
+                environment.read = read
+            check("%s without its image over a black background: the scene's World stays, a line" % name,
+                  bpy.context.scene.world.name == USER_WORLD and len(bpy.data.worlds) == 1 and
+                  body.count(line) == 1 and "\nWorld: the" not in body, body[:900])
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def check_world_split():

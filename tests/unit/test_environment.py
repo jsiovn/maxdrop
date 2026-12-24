@@ -15,6 +15,7 @@ import struct
 import sys
 import types
 import unittest
+from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
 if _TESTS not in sys.modules:
@@ -29,18 +30,21 @@ texmaps = support.texmaps
 cfb = importlib.import_module(support._PKG + ".reader.cfb")
 chunks = importlib.import_module(support._PKG + ".reader.chunks")
 reader_scene = importlib.import_module(support._PKG + ".reader.scene")
+reader_materials = importlib.import_module(support._PKG + ".reader.materials")
 
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
 DEFAULT_UNIT = L.DOME_RADIANCE[L.UNITS_DEFAULT]
 VRAY, CORONA, SCANLINE = classids.VRAY_RENDERER, texmaps.CORONA_RENDERER, classids.SCANLINE_RENDERER
 SKY = E.MAP % "VRaySky"
-# fixture -> (camera, diffuse, glossy, transmission): "dome", "color" (the background's) or None; its lines
+COLOR, MAP = "the background color", "the environment map"  # the sources' labels
+# fixture -> (camera, diffuse, glossy, transmission): "dome", "map" (the environment's), "color" (the background's) or
+# None; its lines
 WORLDS = {
     "environment_color": (("color", None, "color", "color"), []),
     "environment_vray_color": (("color",) * 4, []),
     "environment_dome": (("color", "dome", "dome", "color"), []),
-    "environment": (("color",) * 4, [E.MAP % "Bitmap", E.AMBIENT, E.TINT, E.LEVEL % 1.3]),
-    "environment_vray_map": (("color",) * 4, [E.MAP % "Bitmap"]),
+    "environment": (("map",) * 4, [E.AMBIENT, E.TINT, E.LEVEL % 1.3]),
+    "environment_vray_map": (("map",) * 4, []),
     "vray_dome": ((None, "dome", "dome", "dome"), []),
     "vray_lights": (("dome",) * 4, []),
     "lights_standard": (None, [SKY]),
@@ -57,8 +61,11 @@ def _open(name):
 
 def _env(**changes):
     """An Environment with V-Ray current and a red background, else 3ds Max's defaults."""
-    env = E.Environment(VRAY, "V-Ray", None, "", False, (0.5, 0.0, 0.0), E.BLACK, E.WHITE, 1.0)
+    env = E.Environment(VRAY, "V-Ray", None, "", "", False, (0.5, 0.0, 0.0), E.BLACK, E.WHITE, 1.0)
     return env._replace(**changes)
+
+
+BITMAP = dict(map=3, map_name="Bitmap", use_map=True)  # a map that is converted
 
 
 def _dome(**switches):
@@ -67,7 +74,7 @@ def _dome(**switches):
 
 def _kinds(wd):
     return None if wd is None else tuple(
-        None if s is None else "dome" if isinstance(s, L.DomeDescription) else "color"
+        None if s is None else "dome" if isinstance(s, L.DomeDescription) else "color" if s.texmap is None else "map"
         for s in (wd.camera, wd.diffuse, wd.glossy, wd.transmission))
 
 
@@ -119,6 +126,47 @@ class Read(unittest.TestCase):
         self.assertEqual(E._value(scene, None, "global light level", 1.0, []), 1.0)
 
 
+class WhichMap(unittest.TestCase):
+    """Which map in use is converted (Environment.map_issue): by its class and its mapping."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scene = _open("environment")
+        cls.bitmap = E.read(cls.scene)[0].map
+
+    def test_a_bitmap_in_spherical_environment_mapping_alone(self):
+        place = reader_materials.placement
+        for changes, mapping in (({}, None), ({"env_mapping": 2}, "cylindrical environment"),
+                                 ({"env_mapping": 3}, "shrink-wrap environment"),
+                                 ({"env_mapping": 4}, "screen environment"), ({"environment": False}, "texture"),
+                                 ({"env_mapping": 9}, "an unknown environment mapping")):
+            with mock.patch.object(reader_materials, "placement",
+                                   lambda *args, changes=changes: place(*args)._replace(**changes)):
+                self.assertEqual(E.read(self.scene)[0].map_issue,
+                                 "" if mapping is None else E.MAP_MAPPING % ("Bitmap", mapping))
+
+    def test_a_vray_bitmap_in_spherical_mapping_alone(self):
+        """The fixture's one, of V-Ray's GI override; no fixture has a VRayBitmap in the environment slot."""
+        i = next(i for i in range(len(self.scene)) if self.scene.is_a(i, classids.SC_TEXMAP, classids.VRAY_BITMAP))
+        self.assertEqual(E._map_issue(self.scene, i, "VRayBitmap"), "")
+        for kind, mapping in ((0, "angular"), (4, "3ds Max standard"), (None, "type None")):
+            with mock.patch.object(reader_materials.MtlBase, "param", lambda *args, kind=kind: kind):
+                self.assertEqual(E._map_issue(self.scene, i, "VRayBitmap"), E.MAP_MAPPING % ("VRayBitmap", mapping))
+
+    def test_another_class_or_what_is_no_map(self):
+        material = next(i for i in range(len(self.scene)) if (self.scene.entry(i) or self.scene.classes[0]).superclass
+                        == classids.SC_MATERIAL)
+        self.assertEqual(E._map_issue(self.scene, material, "VRayMtl"), E.MAP % "VRayMtl")
+        renderer = next(i for i in range(len(self.scene)) if self.scene.entry(i) is not None
+                        and self.scene.entry(i).class_id == VRAY)
+        self.assertEqual(E._map_issue(self.scene, renderer, "V-Ray"),
+                         E.MAP_UNREAD % ("object %d is not a material or map" % renderer))
+
+    def test_a_map_switched_off_is_not_looked_at(self):
+        env = E.read(_open("environment_sky"))[0]
+        self.assertEqual((env.map_name, env.map_issue, env.use_map), ("VRaySky", "", False))
+
+
 class _Leaf:
     container = False
 
@@ -158,7 +206,8 @@ class _Stub:
 class Damaged(unittest.TestCase):
     def test_without_references_the_defaults(self):
         env, issues = E.read(_Stub())
-        self.assertEqual((env, issues), (E.Environment(None, "", None, "", True, E.BLACK, E.BLACK, E.WHITE, 1.0), []))
+        self.assertEqual((env, issues),
+                         (E.Environment(None, "", None, "", "", True, E.BLACK, E.BLACK, E.WHITE, 1.0), []))
 
     def test_damaged_references_cost_the_environment_and_a_line(self):
         self.assertEqual(E.read(_Stub(damaged=True)), (None, [E.UNREAD % "damaged references"]))
@@ -216,8 +265,8 @@ class Precedence(unittest.TestCase):
     def test_which_renderer_lights_with_it(self):
         for renderer, name, diffuse, lines in (
                 (VRAY, "V-Ray", "color", []), (CORONA, "Corona", "color", []), (SCANLINE, "Scanline", None, []),
-                (classids.ClassId(1, 2), "Other", None, [E.RENDERER % "Other"]),
-                (None, "", None, [E.RENDERER % "not known"])):
+                (classids.ClassId(1, 2), "Other", None, [E.RENDERER % ("Other", COLOR)]),
+                (None, "", None, [E.RENDERER % ("not known", COLOR)])):
             with self.subTest(name):
                 wd, issues = self.world(renderer=renderer, renderer_name=name)
                 self.assertEqual((_kinds(wd), issues), (("color", diffuse, "color", "color"), lines))
@@ -227,7 +276,8 @@ class Precedence(unittest.TestCase):
     def test_a_dome_that_lights_under_another_renderer(self):
         """The renderer's line speaks of the background alone: the invisible dome is the diffuse rays' source."""
         wd, issues = self.world(_dome(camera=False), renderer=None, renderer_name="")
-        self.assertEqual((_kinds(wd), issues), (("color", "dome", "dome", "color"), [E.RENDERER % "not known"]))
+        self.assertEqual((_kinds(wd), issues),
+                         (("color", "dome", "dome", "color"), [E.RENDERER % ("not known", COLOR)]))
         self.assertIn("the background color is not seen by diffuse rays", issues[0])
 
     def test_a_dome_over_a_background(self):
@@ -256,11 +306,50 @@ class Precedence(unittest.TestCase):
         self.assertEqual(_kinds(E.world(_dome(), None, colors.GAMMA_ON)[0]), ("dome",) * 4)
 
     def test_a_map_counts_with_use_map_on(self):
-        self.assertEqual(self.world(map=3, map_name="Noise", use_map=True)[1], [E.MAP % "Noise"])
-        self.assertEqual(self.world(map=3, map_name="Noise")[1], [])
-        self.assertEqual(self.world(use_map=True)[1], [])
-        self.assertEqual(self.world(map=3, map_name="Noise", use_map=True, background=E.BLACK), (None,
-                                                                                               [E.MAP % "Noise"]))
+        noise = dict(map=3, map_name="Noise", map_issue=E.MAP % "Noise", use_map=True)
+        wd, issues = self.world(**noise)
+        self.assertEqual((_kinds(wd), issues), (("color",) * 4, [E.MAP % "Noise"]))
+        self.assertEqual(self.world(background=E.BLACK, **noise), (None, [E.MAP % "Noise"]))
+        for changes in ({"map": 3, "map_name": "Bitmap"}, {"use_map": True}):  # switched off; an empty slot
+            wd, issues = self.world(**changes)
+            self.assertEqual((_kinds(wd), issues, wd.without_map), (("color",) * 4, [], None))
+
+    def test_a_map_is_the_environment_whatever_the_background(self):
+        """At its own values, the background's strength; an HDRI's background is usually black."""
+        for renderer, diffuse, radiance in ((VRAY, "map", DEFAULT_UNIT), (SCANLINE, None, DEFAULT_UNIT),
+                                            (CORONA, "map", 1.0)):
+            for back in (E.BLACK, (0.5, 0.0, 0.0)):
+                wd, issues = self.world(renderer=renderer, background=back, **BITMAP)
+                self.assertEqual((_kinds(wd), issues), (("map", diffuse, "map", "map"), []))
+                source = wd.main
+                self.assertEqual((source.name, source.texmap, source.radiance, source.label, source.locked),
+                                 ("Environment", 3, radiance, MAP, False))
+        issues = self.world(renderer=None, renderer_name="", **BITMAP)[1]
+        self.assertEqual(issues, [E.RENDERER % ("not known", MAP)])
+
+    def test_a_map_beside_a_dome(self):
+        """The rays a dome leaves see the map, also over a black background; a visible dome hides it."""
+        for back in (E.BLACK, (0.5, 0.0, 0.0)):
+            wd, issues = self.world(_dome(camera=False), background=back, **BITMAP)
+            self.assertEqual((_kinds(wd), issues), (("map", "dome", "dome", "map"), []))
+            wd, issues = self.world(_dome(), background=back, **BITMAP)
+            self.assertEqual((_kinds(wd), issues, wd.without_map),
+                             (("dome",) * 4, [E.DROPPED % (MAP, "the dome light Dome")], None))
+
+    def test_without_the_map(self):
+        """What the World is when the map's image is not there: the background color, no World over a black one, the
+        dome alone; the lines are that decision's."""
+        wd, issues = self.world(renderer=None, renderer_name="", **BITMAP)
+        self.assertEqual(wd.issues, issues)
+        other, lines = wd.without_map
+        self.assertEqual((_kinds(other), other.main.label, lines, other.without_map),
+                         (("color", None, "color", "color"), COLOR, [E.RENDERER % ("not known", COLOR)], None))
+        self.assertEqual(self.world(background=E.BLACK, **BITMAP)[0].without_map, (None, []))
+        dome = _dome(camera=False, diffuse=False, glossy=False)
+        wd, issues = self.world(dome, background=E.BLACK, **BITMAP)
+        self.assertEqual((_kinds(wd), issues), (("map",) * 4, [E.NO_RAY % ("the dome light Dome", MAP)]))
+        other, lines = wd.without_map
+        self.assertEqual((_kinds(other), lines), ((None, None, None, "dome"), []))
 
     def test_sources_and_rays(self):
         dome = _dome(camera=False)

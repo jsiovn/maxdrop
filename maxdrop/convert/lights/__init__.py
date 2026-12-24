@@ -89,7 +89,8 @@ which no decode of each texel matches; the display decode V-Ray shows on a mater
 uniform sky but makes a sun orders of magnitude too bright, its own decode is the nearest (measured,
 maxdrop-em3.166; docs/FORMAT.md, Scene gamma). The first
 dome that is on is the World; another one, or one that
-is off, is an issue (convert.scene).
+is off, is an issue (convert.scene). The environment's map takes the same way (convert.environment decides which map
+is one): its Bitmap's U offset turns it too (measured, maxdrop-zuw.4.4), and it is never drawn in another projection.
 
 The other lights (docs/FORMAT.md, "Standard and photometric lights"): V-Ray 5.2 lights a white floor at distance d
 from a light of intensity I cd with a pixel of I / d^2 / 1500 (lx / 1500), whatever the light's class, and Blender
@@ -180,7 +181,8 @@ from .ids import (
     NO_MESH, EMITTER, EMITTER_CLASS, EMITTER_UNREAD, EMITTER_MODIFIERS, EMITTER_TEXMAP, EMITTER_CONTRIBUTION,
     EMITTER_GLOSSY, EMITTER_SHADOW, SPREAD_UNITS, EMITTER_FLAT, NOT_SKYLIGHT, DOME_OFF, SECOND_DOME, DOME_MIRRORED,
     DOME_FLAT, DOME_NO_TEXTURE, DOME_ROOT, DOME_NOT_FOUND, DOME_PROJECTION, DOME_CORONA, DOME_VERTICAL, DOME_AXIAL,
-    DOME_SWITCH, DOME_PLACEMENT, DOME_OUTPUT, DOME_GAMMA, DOME_FLOAT_OFF, DOME_CROP, DOME_SHADOW, NO_DECAY,
+    DOME_SWITCH, DOME_PLACEMENT, ENV_PLACEMENT, DOME_OUTPUT, DOME_GAMMA, DOME_FLOAT_OFF, DOME_CROP, DOME_SHADOW,
+    NO_DECAY,
     INVERSE, ZERO_START, BEAM, RECTANGLE_CONE, OVERSHOOT, AMBIENT, FAR, NEGATIVE, SHAPE, WEB_FILE, IES_FILE, IES_ZERO,
     IES_RATED, IES_UNREAD, IES_DARK, IES_SHAPE, NO_FILE, SUN_ZENITH, SUN_COLOR, MISSING, DOUBLE_SIDED, TEXMAP,
     DIRECTIONAL, GLOSSY, NOT_FINITE, OUT_OF_RANGE, MAX_FLOAT, MAX_POWER, CONTRIBUTION, _WEB_ROTATION, IES_NODE_CD,
@@ -196,5 +198,6 @@ from .reading import _value, read_params, _blocks, _asset, _file_name, _read_blo
 from .emitters import EmitterDescription, emitter_radiance, _emitter_strength, spread, describe_emitter
 from .dome import (
     WorldSource, DomeDescription, DomeTexture, _rotation, describe_dome, VB_H_ROTATION, VB_V_ROTATION, VB_SPHERICAL,
-    VB_H_FLIP, VB_V_FLIP, VB_GROUND, VB_AXIAL, _VB_PROJECTIONS, ENV_SPHERICAL, _ENV_PROJECTIONS, dome_texture,
+    VB_H_FLIP, VB_V_FLIP, VB_GROUND, VB_AXIAL, _VB_PROJECTIONS, ENV_SPHERICAL, _ENV_PROJECTIONS, projection,
+    dome_texture,
 )

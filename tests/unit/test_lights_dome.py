@@ -7,6 +7,7 @@ Blender.
 
     python -I -m unittest discover tests
 """
+import contextlib
 import importlib
 import importlib.util
 import math
@@ -243,10 +244,42 @@ class DomeTextureRules(unittest.TestCase):
         graph = _Graph({3: _Map(tuple(classids.BITMAP_TEX), {})})  # no Placement part: texture mapping
         dt, issues = L.dome_texture(self.ir(self.image()), graph)
         self.assertEqual((dt.turn, issues), (math.pi / 2.0, [L.DOME_PROJECTION % ("sky.hdr", "texture")]))
-        tiled = self.image(mapping=texmaps.Mapping(tiling=(2.0, 1.0), environment=True))
-        dt, issues = L.dome_texture(self.ir(tiled), graph)
+        with self.placed(env_mapping=9) as graph:
+            tiled = self.image(mapping=texmaps.Mapping(tiling=(2.0, 1.0), environment=True))
+            dt, issues = L.dome_texture(self.ir(tiled), graph)
         self.assertEqual(issues, [L.DOME_PROJECTION % ("sky.hdr", "an unknown environment mapping"),
                                   L.DOME_PLACEMENT % "sky.hdr"])
+
+    @contextlib.contextmanager
+    def placed(self, env_mapping=L.ENV_SPHERICAL):
+        """A graph of a Bitmap whose coordinates are of the environment kind in that mapping."""
+        materials = importlib.import_module(_PKG + ".reader.materials")
+        place = types.SimpleNamespace(environment=True, env_mapping=env_mapping)
+        part = types.SimpleNamespace(superclass=classids.SC_UVGEN, index=5)
+        with mock.patch.object(materials, "placement", return_value=place):
+            yield _Graph({3: _Map(tuple(classids.BITMAP_TEX), {}, {0: part})})
+
+    def test_the_environments_u_offset_turns_it(self):
+        """V-Ray 5.2 (maxdrop-zuw.4.4): u = 0.75 + phi / 2 pi - offset; u toward +X, +Y, -X, -Y at offset 0.15 are
+        0.600, 0.851, 0.098, 0.349. On a dome it is not measured: a line."""
+        with self.placed() as graph:
+            moved = self.ir(self.image(mapping=texmaps.Mapping(offset=(0.15, 0.0), environment=True)))
+            dt, issues = L.dome_texture(moved, graph, environment=True)
+            self.assertEqual(issues, [])
+            for quarter, u in enumerate((0.600, 0.851, 0.098, 0.349)):
+                self.assertAlmostEqual((0.5 + quarter / 4.0 + dt.turn / (2.0 * math.pi)) % 1.0, u, delta=0.003)
+            dt, issues = L.dome_texture(moved, graph)
+            self.assertEqual((dt.turn, issues), (math.pi / 2.0, [L.DOME_PLACEMENT % "sky.hdr"]))
+
+    def test_what_else_places_the_environments_bitmap_is_a_line(self):
+        with self.placed() as graph:
+            for changes, lines in (({}, 0), ({"mirror": (True, False)}, 1), ({"tiling": (2.0, 1.0)}, 1),
+                                   ({"offset": (0.0, 0.1)}, 1), ({"angle": (0.0, 0.0, 0.5)}, 1),
+                                   ({"tile": (False, False)}, 0),  # one image all round, as tiled
+                                   ({"tile": (False, True), "offset": (0.1, 0.0)}, 1)):
+                img = self.image(mapping=texmaps.Mapping(environment=True, **changes))
+                _dt, issues = L.dome_texture(self.ir(img), graph, environment=True)
+                self.assertEqual(issues, [L.ENV_PLACEMENT % "sky.hdr"] * lines, changes)
 
     def test_a_corona_bitmap_is_drawn_spherical_with_a_line(self):
         """V-Ray 5.2 renders a CoronaBitmap on a dome as one flat color (measured): drawn as V-Ray's spherical, the

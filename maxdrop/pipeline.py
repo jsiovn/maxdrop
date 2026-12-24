@@ -4,7 +4,8 @@
 
 # Modified for MaxDrop, 2026-11-25 (jsiovn). Moved here unchanged from ops.py, whose notes above its code record
 # the earlier changes.
-# Modified for MaxDrop, 2026-12-24 (jsiovn). The World is made from the environment's background color too.
+# Modified for MaxDrop, 2026-12-24 (jsiovn). The World is made from the environment's background
+# color or map too.
 
 """The import pipeline: a file read (in a worker thread from a window), its scene built in steps, and _Run,
 which drains them, reports and removes what a cancelled run made."""
@@ -67,11 +68,10 @@ def _material_slots(sc, desc, table, index, meters=None, renderer=None):
     return slots, (conv.stats, tex.stats, index.report, swatches)
 
 
-def _dome_texture(sc, texmap, color, table, index, renderer=None):
-    """(convert.lights DomeTexture of the texture map at object index texmap, or None, issues), for a source of the
-    World of this color: the map converted as a color input with a converter of its own (the materials' counters stay
-    theirs), its file looked up by index (a share of the import's convert.textures.TextureIndex: its counts are its
-    own)."""
+def _dome_texture(sc, source, table, index, renderer=None):
+    """(convert.lights DomeTexture of the texture map of source, a WorldSource, or None, issues): the map converted as a
+    color input with a converter of its own (the materials' counters stay theirs), its file looked up by index (a share
+    of the import's convert.textures.TextureIndex: its counts are its own)."""
     from .convert import colors as convert_colors
     from .convert import lights as convert_lights
     from .convert import materials as convert_materials
@@ -80,22 +80,59 @@ def _dome_texture(sc, texmap, color, table, index, renderer=None):
     graph = reader_materials.MaterialGraph(sc)
     tex = convert_texmaps.TexmapConverter(graph, table, textures=index, swatches=convert_colors.of_scene(sc),
                                           renderer=renderer)
-    graph_ir = tex.convert(convert_materials.MapRef(texmap), convert_texmaps.COLOR, color)
-    return convert_lights.dome_texture(graph_ir, graph)
+    graph_ir = tex.convert(convert_materials.MapRef(source.texmap), convert_texmaps.COLOR, source.color)
+    return convert_lights.dome_texture(graph_ir, graph, environment=source.node is None)
 
 
-def _make_world(scene, wd, builder, strength, axis, state):
-    """Make the World of wd, a convert.environment.WorldDescription (build.world), and assign it to scene: a source's
-    texture through the import's MaterialBuilder (None when it does not load: its color). The World before gets a fake
+def _world_textures(sc, desc, table, files, renderer, name):
+    """Convert the texture of each source of desc.world (WorldSource.texture), its issues into desc's; an environment
+    map without an image leaves the World (_drop_environment_map), and what then is a source is converted too."""
+    done = []
+    while True:
+        source = next((s for s in (desc.world.sources() if desc.world is not None else ())
+                       if s.texmap is not None and s not in done), None)
+        if source is None:
+            return
+        done.append(source)
+        try:
+            source.texture, issues = _dome_texture(sc, source, table, files.share(), renderer)
+        except Exception as e:  # a texture rule's bug costs the World its texture, never the scene
+            print("MaxDrop: World texture of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
+            issues = ["its texture is not converted (%s: %s): its color is used" % (type(e).__name__, e)]
+        desc.issues.extend((_world_label(source), "light: %s" % x) for x in issues)
+        if source.texture is None and source.node is None:
+            _drop_environment_map(desc)
+
+
+def _drop_environment_map(desc):
+    """The image of the environment's map is not there: desc.world is what it is without the map (its background color
+    in its place, no World when that is black and nothing else gives one), with that decision's issues."""
+    label = _world_label(None)
+    for x in desc.world.issues:
+        desc.issues.remove((label, "light: %s" % x))
+    desc.world, issues = desc.world.without_map
+    desc.issues.extend((label, "light: %s" % x) for x in issues)
+
+
+def _make_world(scene, desc, builder, strength, axis, state):
+    """Make the World of desc.world, a convert.environment.WorldDescription (build.world), and assign it to scene: a
+    source's texture through the import's MaterialBuilder (None when it does not load: a dome's color, for the
+    environment's map what the World is without it, which may be none). The World before gets a fake
     user when it would be left without one, so that saving keeps it. state, the run's world state (_world_state): records
     the World made and the one faked. None, or the reason the World is not built: a failure removes what it made
     (one World never costs the scene)."""
     from .build import world as build_world
     worlds = {w.as_pointer() for w in bpy.data.worlds}
     images = {i.as_pointer() for i in bpy.data.images}
+    wd = desc.world
     try:
-        sources = wd.sources()
-        drawn = [builder.image(s.texture.image, "World") if s.texture is not None else None for s in sources]
+        sources, drawn = wd.sources(), _world_images(wd, builder)
+        if any(s.node is None and s.texture is not None and image is None for s, image in zip(sources, drawn)):
+            _drop_environment_map(desc)
+            wd = desc.world
+            if wd is None:
+                return None
+            sources, drawn = wd.sources(), _world_images(wd, builder)
         world = (build_world.make_world(sources[0], drawn[0], strength, axis) if len(sources) == 1 else
                  build_world.make_split_world(wd, drawn, strength, axis))
     except Exception as e:
@@ -114,10 +151,15 @@ def _make_world(scene, wd, builder, strength, axis, state):
     return None
 
 
+def _world_images(wd, builder):
+    """The bpy Image of each source of wd, None for one without a texture or whose image does not load."""
+    return [builder.image(s.texture.image, "World") if s.texture is not None else None for s in wd.sources()]
+
+
 def _world_label(source):
-    """What an issue of a World's source is listed under: its node's object index, or the environment."""
+    """What an issue of a World's source is listed under: its node's object index, or the environment (None: its)."""
     from .convert.scene import ENVIRONMENT
-    return source.node if source.node is not None else ENVIRONMENT
+    return source.node if source is not None and source.node is not None else ENVIRONMENT
 
 
 def _world_state():
@@ -282,15 +324,7 @@ def _read_file(max_path, opts, dirs, cancel):
                                       assets=table, views=cameras.saved_views(cf), cancel=cancel,
                                       files=files.share())
         read.slots, read.counts, read.failed = None, None, []
-        for source in desc.world.sources() if desc.world is not None else ():
-            if source.texmap is None:
-                continue
-            try:
-                source.texture, issues = _dome_texture(sc, source.texmap, source.color, table, files.share(), renderer)
-            except Exception as e:  # a texture rule's bug costs the World its texture, never the scene
-                print("MaxDrop: World texture of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
-                issues = ["its texture is not converted (%s: %s): the World has its color" % (type(e).__name__, e)]
-            desc.issues.extend((_world_label(source), "light: %s" % x) for x in issues)
+        _world_textures(sc, desc, table, files, renderer, name)
         if 'MATERIAL' in opts.object_filter:
             # asked here, not inside: the except below would take a Cancelled for a material rule's bug
             if cancel is not None and cancel():
@@ -387,7 +421,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
         kept = build_objects.track_targets(desc, built) if opts.keep_targets else []
         build_collections.finish(cols, view_layer)
         if desc.world is not None and earlier is None:
-            world_issue = _make_world(scene, desc.world, builder, opts.light_strength, axis.to_3x3(), world)
+            world_issue = _make_world(scene, desc, builder, opts.light_strength, axis.to_3x3(), world)
         build_cameras.set_render(scene, desc, built)  # last: a failed build leaves the scene's alone
     except BaseException:
         if earlier is None and world.get("made") is not None:  # this file's World: put the one before back first,
@@ -422,8 +456,8 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
             rep.issues.append((sources[0][0], "light: " + world_issue))
         else:
             rep.world = convert_report.world_line(desc.world, world_before.name if world_before is not None else None)
-        if not materials:  # with materials the builder's issues come with theirs
-            rep.issues.extend(x for x in builder.issues() if x[0] == "World")
+    if not materials:  # with materials the builder's issues come with theirs
+        rep.issues.extend(x for x in builder.issues() if x[0] == "World")
     if materials:
         conv_stats, tex_stats, lookup, swatches = counts or (None, None, None, None)
         made_materials = sum(m is not None for m in built.materials.values())
