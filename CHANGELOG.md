@@ -61,6 +61,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   PRG Clear Sky (Corona's default) and Rawa-fake become Blender's physical sky, with a line in the report. A Corona
   daylight scene imported without its sky. Horizon blur, altitude, clouds and other settings without a counterpart are a
   line each.
+- Cameras: with Corona the current renderer and its tone mapping on, its Simple Exposure or Photographic Exposure
+  becomes the scene's view exposure, as bright as Corona 12 renders it (measured) at Light Strength 1; a scene camera
+  with an exposure of its own comes first. A file without a camera sets it too, unless it is 0 stops. The report's
+  render line names the stops and their source; the other operators (White Balance, Contrast, Reinhard and the rest)
+  are named in one line when they are not at Corona's defaults. A Corona scene imported without its exposure.
 - Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
   global light level are a line each. A VRaySky switched off (Use Map) no longer is.
 

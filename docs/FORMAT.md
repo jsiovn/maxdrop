@@ -3801,7 +3801,8 @@ class. Every operator has 10001 `colorMappingOperator.nextOperator`, the operato
 page: "each operator holds the next operator (in the UI it's the one above)"; none for the first), 10002 an id
 (an integer) and 20001 enabled; Corona's documentation processes the list top to bottom. A new scene's chain, from
 the renderer's reference: ACES OT, Saturation, Contrast, Green-Magenta Tint, White Balance, Simple Exposure, so
-Simple Exposure is applied first and ACES OT last.
+Simple Exposure is applied first and ACES OT last. Their values as made (corona_environment, where the script leaves
+them alone): white balance 6500 K, tint 0, contrast 1, saturation 0, opacity 1.
 
 | Operator | ClassID | Block | Its own parameter |
 |---|---|---|---|
@@ -4042,6 +4043,17 @@ heights is an assumption. A turbidity outside 1.7 to 5 takes the nearest of the 
 stored is 2.5, a height below 5 degrees is extrapolated, and at and below the horizon a realistic sun is 0 W (not
 rendered): a line in the report each. The sky is the one in use (`bg.source`: the environment slot's, or
 `bg.texmap`'s); that a sky Corona does not use leaves the sun alone was not measured.
+
+**Corona's exposure in MaxDrop** (`maxdrop/convert/tonemap.py`, maxdrop-zuw.4.20). With Corona at reference 0 of the
+RenderEnvironment and 331 on, the chain from 390 is walked over 10001 to its start, at most 64 operators, none twice;
+an operator with 20001 off is absent. `scene.view_settings.exposure` is the sum of Simple Exposure's stops and
+log2(5.6917 · ISO · t / N²) of Photographic Exposure, not lowered by Light Strength: corona_lights 1.5,
+corona_environment −0.7839. N and t are the renderer's, under a Physical camera the camera's. A scene camera with an
+exposure of its own comes first; under a VRayPhysicalCamera without one the renderer's values are taken (not measured, a
+line). Seen through a camera that is not built, a CoronaCam for one, Photographic Exposure is a line and no exposure; so
+is a chain that breaks before its start, since the operator lost may be an exposure. A file without a camera sets the
+exposure too (neither fixture has one), but for 0 stops. The other operators that are on are one line, those at the
+values above left out.
 
 Not measured: both sides together with directionality; a map in an override or in `bg.texmap` as light; the PRG sky's
 altitude and volume effect, the clouds, the ground color, the horizon blur; a textured CoronaLight or CoronaSun;
