@@ -5684,7 +5684,9 @@ Not shown by any fixture yet, so not stated above:
 - Of the daylight ([Daylight, measured](#daylight-measured)): no fixture holds a VRaySun of sky models 0 to 3, in color
   mode 1 or 2, without a target, or at or below the horizon (its rules are tested on made-up values), nor two suns
   under one VRaySky (the last one made was rendered, in scenes that are not committed); the sun under more ozone at
-  other heights than 45 and 10 degrees, and under a turbidity with the sun below 5 degrees; a VRaySky under Corona;
+  other heights than 45 and 10 degrees, and under a turbidity with the sun below 5 degrees or outside 2 to 20; the sun
+  of sky models 0 to 2 at other heights than 45 and 10 degrees (model 3's is used); a sun in color mode 1 below the
+  horizon; the settings of the sky V-Ray draws without a VRaySun; a VRaySky under Corona;
   what else no render measured: the end of that section, and for Blender's side the end of [Blender's Sky Texture,
   measured](#blenders-sky-texture-measured).
 - Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
@@ -5697,7 +5699,8 @@ Not shown by any fixture yet, so not stated above:
   Photographic Exposure under a VRayPhysicalCamera without an exposure of its own and in a view through no camera; an
   exclude or include list that holds nodes (none seen in a file: its reading is tested on made-up values); a
   CoronaLight's directionality between the measured values; the size of a CoronaSun's disc, the realistic sun below 5
-  degrees, and under a turbidity other than 2.5 at other heights than 45 degrees; which of several CoronaSuns a
+  degrees, and under a turbidity outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; a sun in color
+  mode direct or Kelvin below the horizon; which of several CoronaSuns a
   CoronaSky follows, what it follows with none picked by hand or a node that is no CoronaSun, and without a CoronaSun;
   its floor below 5 degrees, by the turbidity but for PRG Clear Sky at 45 degrees, and Rawa-fake's with its sun on;
   whether a CoronaSky that `bg.source` leaves unused dims the sun; the visibility overrides with `bg.source` 2; what
