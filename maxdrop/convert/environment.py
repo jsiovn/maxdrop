@@ -47,10 +47,10 @@ else its background color (measured, maxdrop-zuw.4.4: docs/FORMAT.md, "Environme
 - A black background is no source: a scene without another one, or with black overrides alone, gets no World.
 
 The radiance: V-Ray's white background, and a map at its own values, is a dome of multiplier 1 in the default units
-(DOME_RADIANCE); Corona 12 renders the background as 1 W/m2/sr (maxdrop-zuw.4.6), the unit of its lights, a map in
-3ds Max's slot at its own values too (maxdrop-zuw.4.26). The color goes through the scene's swatch rule and, with the gamma off, is shown as a dome's
-color is (WorldSource.shown). The ambient color, the light tint and the light level are not imported: an issue each when
-not 3ds Max's defaults. No bpy.
+(DOME_RADIANCE); Corona 12 renders the background as 1 W/m2/sr (maxdrop-zuw.4.6), the unit of its lights, a map
+in 3ds Max's slot at its own values too (maxdrop-zuw.4.26). The color goes through the scene's swatch rule and, with the
+gamma off, is shown as a dome's color is (WorldSource.shown). The ambient color, the light tint and the light level are
+not imported: an issue each when not 3ds Max's defaults. No bpy.
 """
 import collections
 
