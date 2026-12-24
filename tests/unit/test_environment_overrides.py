@@ -165,8 +165,19 @@ class Read(unittest.TestCase):
         found, issues = read(REFLECTION, {GI: 0, MATTE: 0})
         self.assertEqual((found, issues), (E.Overrides(), [E.OVERRIDE_UNREAD % (REFLECTION_NAME, "cut short"),
                                                            E.REFRACTION_ALONE]))
-        found, issues = read(MATTE + 2, _only(GI))  # not one in use
-        self.assertEqual((bool(found.gi), issues), (True, []))
+        found, issues = read(MATTE + 3, _only(REFLECTION))  # after the map in use, an empty slot: nothing is lost
+        self.assertEqual((bool(found.reflection), issues), (True, []))
+
+    def test_a_controller_of_another_kind(self):
+        """A float controller for the color, a color one for the switches and the multiplier: the default and a line."""
+        holder = next(i for i in range(len(self.scene)) if self.scene.is_a(
+            i, classids.SC_RENDER_ENVIRONMENT, classids.RENDER_ENVIRONMENT))
+        refs = self.scene.refs(holder)
+        number, color = pblock.Animated(refs[E.LEVEL_SLOT]), pblock.Animated(refs[E.BACKGROUND_SLOT])
+        for at, new, what in ((1, number, "color"), (2, color, "multiplier"), (4, color, "map switch")):
+            found, issues = self.read({**_only(GI), GI + at: new})
+            self.assertEqual((bool(found.gi), E.KIND % ("%s of %s" % (what, GI_NAME)) in issues), (True, True), what)
+        self.assertEqual(self.read({**_only(GI), GI: color}), (E.Overrides(), [E.KIND % ("switch of " + GI_NAME)]))
 
     def test_a_negative_multiplier_is_zero(self):
         found, issues = self.read({**_only(REFLECTION), REFLECTION + 2: -2.0})

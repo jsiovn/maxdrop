@@ -266,9 +266,11 @@ def _override(scene, block, key, issues):
         texmap = held[3].values[0].index
         if texmap is not None:
             issue = _map_issue(scene, texmap, _class_of(scene, texmap)[1])
-        else:  # an empty slot, or a reference the block lost
-            lost = next((x for x in block.issues if x.startswith(("parameter %d: " % (first + 3), "block references"))),
-                        None)
+        else:  # an empty slot, or a reference the block lost: its own, or all after a damaged entry before it
+            ids = block.ids()
+            before = {str(pid) for pid in ids[:ids.index(first + 3)]}
+            lost = next((x for x in block.issues if x.startswith("parameter %d: " % (first + 3)) or
+                         x.startswith("block references") and x.split()[-2] in before), None)
             issue = MAP_UNREAD % lost if lost else ""
     if issue:
         issues.append(issue.replace(THE_MAP, "the map of " + label, 1))
