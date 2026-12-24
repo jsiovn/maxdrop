@@ -4423,10 +4423,11 @@ Reference parameters, checked against the oracle's targets on every fixture:
   `frontMtl` / `backMtl` at 1 / 2; Shell `originalMaterial` / `bakedMaterial` at 1 / 2; Bitmap `output` (15) at 2.
   The `coords` of Bitmap (14), Checker (7) and Gradient (19) (the Placement, UVGen `(0x100, 0)`) and of Noise (12, its
   XYZGen) are missing from every `0x0013` (Cellular's, 21, is listed at slot 1), and the stored index is -1 in most maps
-  of the fixtures (Checkers 82 of 85, Bitmaps 42 of 53, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the
+  of the fixtures (Checkers 82 of 85, Bitmaps 42 of 55, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the
   others, the object 3ds Max reports (maxdrop-zuw.3, corona_lights' two Checkers): `owner_slots.py` keeps slot 0 for it,
   and a parameter a valid `0x0013` does not list takes that slot under the rule below. Dent's `coords` (9, procedurals)
   is the same: stored -1, the oracle's target is an XYZGen, which the map holds at slot 0 (maxdrop-zuw.4.1).
+  `tests/unit/test_materials_coords.py` compares every one with the oracle's target (maxdrop-zuw.4.25).
   A file saved in the 3ds Max 2012 format (format 14000, corpus scene A) has no `0x0013` in any block, and some
   stored indices are -1 although 3ds Max reports the map set (Color Correction `map`, Mix `map1` / `map2` /
   `mask`, Falloff `map1` / `map2`, VRayMtl `texmap_diffuse` ...). The slot is the parameter definition's reference

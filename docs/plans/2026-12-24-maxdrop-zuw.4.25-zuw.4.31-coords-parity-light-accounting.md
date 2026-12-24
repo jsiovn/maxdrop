@@ -44,7 +44,7 @@ is dropped without a word still answers no.
 **Files:** create `tests/unit/test_materials_coords.py`; modify `docs/FORMAT.md` (the coords paragraph under "Reference
 parameters").
 
-- [ ] **Step 1:** write the test. For every fixture, every parameter named `coords` in the oracle's `material_graph`:
+- [x] **Step 1:** write the test. For every fixture, every parameter named `coords` in the oracle's `material_graph`:
   its type is 18 and its value a class and superclass; the map holds exactly one reference of that pair; the reader's
   value is `Reference(that object)`. Count per (map class, parameter id) and compare with `==`:
 
@@ -52,11 +52,11 @@ parameters").
   COMPARED = {(classids.BITMAP_TEX, 14): 55, (classids.VRAY_BITMAP, 31): 14, (classids.CHECKER, 7): 85,
               (classids.GRADIENT, 19): 7, (classids.NOISE, 12): 17, (classids.CELLULAR, 21): 2, (classids.DENT, 9): 1}
   ```
-- [ ] **Step 2:** `python -I -m unittest discover tests/unit -p test_materials_coords.py` -> `OK` (no table fix is
+- [x] **Step 2:** `python -I -m unittest discover tests/unit -p test_materials_coords.py` -> `OK` (no table fix is
   expected; a failure is a mismatch to fix in `owner_slots.py`).
-- [ ] **Step 3:** show that it bites, in a scratch export of the tree: with Bitmap 14 at slot 2, and with each of the
+- [x] **Step 3:** show that it bites, in a scratch export of the tree: with Bitmap 14 at slot 2, and with each of the
   entries Bitmap 14, Checker 7, Gradient 19, Noise 12 removed, the test fails.
-- [ ] **Step 4:** correct `FORMAT.md`'s count. Commit (`Bead: maxdrop-zuw.4.25`).
+- [x] **Step 4:** correct `FORMAT.md`'s count. Commit (`Bead: maxdrop-zuw.4.25`).
 
 ### Task 2 (maxdrop-zuw.4.31): the light count
 
