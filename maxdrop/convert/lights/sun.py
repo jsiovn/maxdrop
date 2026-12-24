@@ -95,8 +95,9 @@ def _air_mass(height):
 
 
 def sun_irradiance(height, model=MODEL_PRG, turbidity=TURBIDITY):
-    """W/m^2 per channel that a VRaySun of multiplier 1 with a white filter gives a surface facing it, black at and below
-    the horizon. The turbidity dims the sun of every model but PRG Clear Sky, below TURBIDITY_HEIGHT as it does there."""
+    """W/m^2 per channel that a VRaySun of multiplier 1 with a white filter gives a surface facing it, black at and
+    below the horizon. The turbidity dims the sun of every model but PRG Clear Sky, below TURBIDITY_HEIGHT as it does
+    there."""
     if model == MODEL_PRG:
         return tuple(PIXEL_IRRADIANCE * c for c in by_height(PRG_FACING, height))
     mass = _air_mass(max(height, TURBIDITY_HEIGHT))

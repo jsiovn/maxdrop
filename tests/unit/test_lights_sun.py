@@ -72,8 +72,8 @@ class Height(unittest.TestCase):
     def test_a_free_sun(self):
         """It shines along its local -Z: the axis decides, not the place; a scale or a mirror does not."""
         r = math.sqrt(0.5)
-        for z, want in (((0.0, 0.0, 1.0), 90.0), ((0.0, 0.0, 0.01), 90.0), ((r, 0.0, r), 45.0), ((-3.0, 0.0, 3.0), 45.0),
-                        ((0.0, 2.0, 0.0), 0.0), ((0.0, math.sqrt(0.75), -0.5), -30.0), ((0.0, 0.0, -1.0), -90.0)):
+        for z, want in (((0.0, 0.0, 1.0), 90.0), ((0.0, 0.0, 0.01), 90.0), ((r, 0.0, r), 45.0),
+                        ((-3.0, 0.0, 3.0), 45.0), ((0.0, 2.0, 0.0), 0.0), ((0.0, math.sqrt(0.75), -0.5), -30.0), ((0.0, 0.0, -1.0), -90.0)):
             self.assertAlmostEqual(L.sun_height(world(z)), want, delta=1e-6, msg=z)
         self.assertEqual(L.sun_height(world((0.0, 0.0, 1.0), at=(5000.0, 0.0, 5000.0))), 90.0)
         mirrored = (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (r, 0.0, r), (0.0, 0.0, 0.0)
@@ -89,8 +89,8 @@ class Height(unittest.TestCase):
 
 class Table(Case):
     def test_the_rows_and_between_them(self):
-        for height, pixel in ((90.0, (80.39, 66.54, 58.52)), (45.0, (75.19, 60.48, 50.67)), (15.0, (50.31, 33.85, 21.36)),
-                              (12.5, (43.45, 27.69, 16.18)), (1.0, (0.1941, 0.01574, 0.0)),
+        for height, pixel in ((90.0, (80.39, 66.54, 58.52)), (45.0, (75.19, 60.48, 50.67)),
+                              (15.0, (50.31, 33.85, 21.36)), (12.5, (43.45, 27.69, 16.18)), (1.0, (0.1941, 0.01574, 0.0)),
                               (0.5, (0.09705, 0.00787, 0.0))):
             ld, issues = describe(height)
             self.assertLit(ld, pixel)
@@ -214,8 +214,8 @@ class Nodes(unittest.TestCase):
         desc, params = conv.SceneDescription(support.MM), {}
         with mock.patch.object(L, "read_params", lambda *args: (sun(), [])):
             keys = [conv._light(None, desc, {}, params, 0, node, "n", support.MM, colors.GAMMA_ON, world(z))
-                    for node, z in ((1, (0.0, 0.0, 1.0)), (2, (1.0, 0.0, 1.0)), (3, (0.0, 3.0, 3.0)), (4, (0.0, 1.0, 0.0)),
-                                    (5, (0.0, 0.0, 0.0)))]
+                    for node, z in ((1, (0.0, 0.0, 1.0)), (2, (1.0, 0.0, 1.0)), (3, (0.0, 3.0, 3.0)),
+                                    (4, (0.0, 1.0, 0.0)), (5, (0.0, 0.0, 0.0)))]
         self.assertEqual(keys, [(0, 90.0), (0, 45.0), (0, 45.0), (0, 0.0), (0, None)])
         self.assertEqual([ld.users for ld in desc.lights.values()], [[1], [2, 3], [4], [5]])
         self.assertLess(desc.lights[(0, 45.0)].power, desc.lights[(0, 90.0)].power)

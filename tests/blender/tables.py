@@ -316,8 +316,8 @@ def _blend(falloff, hotspot):
 
 
 _WEB = (170.0, _blend(170.0, 100.0))
-# the pixel of a white surface facing each VRaySun at multiplier 1, by hand between the rows of docs/FORMAT.md, "Daylight,
-# measured" (sky model 4): 54.20424 degrees high (60 and 50), 15.00797 (20 and 15); a color of STOCK_COLORS times it
+# the pixel of a white surface facing each VRaySun at multiplier 1, by hand between the rows of docs/FORMAT.md,
+# "Daylight, measured" (sky model 4): 54.20424 degrees high (60 and 50), 15.00797 (20 and 15); a color of STOCK_COLORS times it
 STOCK_SUNS = {"StdSun": (77.338659, 63.445264, 54.027877), "FixtureSkySun": (77.338659, 63.445264, 54.027877),
               "FixtureDaySun": (50.32339, 33.863135, 21.373246)}
 STOCK_LIGHTS = {

@@ -122,9 +122,9 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
 - VRaySun -> SUN, angle SUN_ANGLE x its size multiplier. Its strength and color are those V-Ray 5.2 renders at its
   height (convert.lights.sun; docs/FORMAT.md, "Daylight, measured"), per unit of its multiplier: color mode 0 the sky
   model's times the filter color, 2 the sky model's mean times the filter color, 1 the filter color alone (1500 lx per
-  unit at every height). 0 W at and below the horizon but in mode 1 (an issue). Turbidity dims the sun of the sky models 0
-  to 3; what was not measured (another ozone under these, a turbidity outside 2 to 20 or below 5 degrees) takes the
-  nearest that was, an issue.
+  unit at every height). 0 W at and below the horizon but in mode 1 (an issue). Turbidity dims the sun of the sky
+  models 0 to 3; what was not measured (another ozone under these, a turbidity outside 2 to 20 or below 5 degrees)
+  takes the nearest that was, an issue.
 - VRayIES: its power in lm (V-Ray's flux with the intensity overridden, in either unit; without the override V-Ray
   scales the IES file's candelas by power over its rated lumens: with the file found (read_params' ies_files, a
   convert.ies.Lookup) the lumens are power x the file's flux / its rated lumens (convert.ies, as V-Ray reads the
