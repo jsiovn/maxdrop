@@ -107,7 +107,9 @@ setting. Copy it into `tests/fixtures/` only then, regenerate its oracle (`MaxDr
 [docs/ORACLE.md](docs/ORACLE.md)) and commit both files together. `tests/test_fixtures.py` runs the same check
 over every committed fixture. Keep each file under 1 MB and give every object and material a neutral name. The
 tools know how 3ds Max 2020 stores the two names; a file from another version that they cannot read is refused
-(`identity slots not found`) and needs the tools taught first.
+(`identity slots not found`) and needs the tools taught first. A file that is not a `.max` (a `.vrmesh`, a
+`.cgeo`) goes through `tools/check_fixture.py` alone, which also looks inside its compressed blocks and refuses a
+`.cgeo` that states its creation date.
 
 A committed `.max` is the file its script saved then. A later change to the script that leaves the scene as it was
 (a guard, a comment) is committed without saving the file again, once a run of the changed script gives the same

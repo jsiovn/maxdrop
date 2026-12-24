@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of the fixture tools (tools/cfb.py, tools/sanitize_fixture.py, tools/check_fixture.py) and the scan of
-every committed tests/fixtures/*.max for user names, computer names and user paths: no Blender, no network.
+every committed tests/fixtures/*.max and proxy file for user names, computer names and user paths: no Blender, no
+network.
 
     python -I -m unittest discover tests
 """
@@ -12,14 +13,19 @@ import glob
 import importlib.util
 import io
 import os
+import random
 import shutil
 import struct
 import sys
 import tempfile
 import unittest
+import zlib
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
+PROXIES = sorted(p for ext in ("vrmesh", "cgeo")
+                 for p in glob.glob(os.path.join(ROOT, "tests", "fixtures", "*." + ext)))
 BOX = os.path.join(ROOT, "tests", "fixtures", "box_poly_standard.max")
 
 
@@ -397,6 +403,136 @@ class Check(unittest.TestCase):
             if sys.version_info >= (3, 11):  # CI's Python; glob cannot match hidden names before 3.11
                 self.assertIn(".marker.json: drive path (ASCII)", err.getvalue())
                 self.assertIn("inner: drive path (ASCII)", err.getvalue())
+
+
+def cgeo_head(date="Date created: 0000-00-00 00:00:00", length=None):
+    """The start of a .cgeo as Corona 12 writes it (version 8), with this line as its date."""
+    text = ("\nChaos Corona Proxy file.\nThis file contains an animated Mesh object.\nThis file is BINARY.\n"
+            "Version: 8\n%s\nNumber of faces: 12\nNumber of vertices: 8\n"
+            "Bounding box size (original units) : 20 30 10\nBounding box size (millimeters) : 508 762 254\n"
+            "Original material name: [none]\nOriginal object name: FixtureProxySource\n"
+            "Animation snapshot count: 1\nTime per animation snapshot [microseconds]: 33333\n"
+            "Animation time start: 0\nScale: 0.0393700786\nCompressed: True\n\n" % date).encode("utf-8")
+    return b"C" + struct.pack("<I", len(text) if length is None else length) + text
+
+
+class ProxyFiles(unittest.TestCase):
+    """Files that are not compound files: a .vrmesh and a .cgeo hold their data in zlib streams."""
+    NAMES = {"user name": ["jdoe7"], "computer name": ["box-42"]}
+    HEAD = b"vrmesh\0" + struct.pack("<I", 0x1000)
+    TOO_LARGE = "unreadable: too large to scan"
+
+    def block(self, content):
+        packed = zlib.compress(content)
+        return struct.pack("<I", len(packed)) + packed
+
+    def test_a_string_inside_a_stream_is_found_at_its_offset(self):
+        plain = self.HEAD + self.block(b"\0" * 300)
+        self.assertEqual(check_fixture.problems(plain, self.NAMES), [])
+        where = "at offset %d" % (len(plain) + 4)
+        for kind, text, encoding, label in (
+                ("user name", "JDOE7", "ascii", "ASCII"), ("user name", "jdoe7", "utf-16-le", "UTF-16LE"),
+                ("computer name", "Box-42", "ascii", "ASCII"), ("user folder", "/Users/abc", "utf-16-le", "UTF-16LE"),
+                ("drive path", "D:\\scenes\\a.max", "ascii", "ASCII"),
+                ("network path", "\\\\fileserver\\share", "ascii", "ASCII")):
+            with self.subTest(kind=kind, encoding=encoding):
+                raw = text.encode(encoding)
+                data = plain + self.block(b"\0" * 300 + raw + b"\0" * 300) + b"\0" * 4
+                self.assertNotIn(raw, data)
+                self.assertEqual(check_fixture.problems(data, self.NAMES), [(kind, label, where)])
+        accented = plain + self.block("J\u00dcRGEN".encode("utf-8") * 3)
+        self.assertEqual(check_fixture.problems(accented, {"user name": ["j\u00fcrgen"]}),
+                         [("user name", "UTF-8", where)])
+
+    def test_packed_bytes_that_spell_a_path_are_no_finding(self):
+        # Which seed gives such bytes depends on the zlib build; the content holds no ASCII, so no path
+        for seed in range(100):
+            content = random.Random(seed).getrandbits(8 << 20).to_bytes(1 << 20, "little")
+            content = content.translate(bytes(128 + b % 128 for b in range(256)))
+            packed = self.block(content)
+            if any(pattern.search(packed.decode("latin-1").casefold()) for _kind, pattern in check_fixture.PATTERNS):
+                break
+        else:
+            self.fail("no seed gives packed bytes that read as a path")
+        self.assertEqual(check_fixture.problems(self.HEAD + packed, {}), [])
+        beside = self.HEAD + packed + b"D:\\scenes\\a.max"
+        self.assertEqual(check_fixture.problems(beside, {}), [("drive path", "ASCII", None)])
+
+    def test_a_damaged_or_cut_stream_is_skipped(self):
+        whole = zlib.compress(b"\0" * 300 + b"jdoe7" + bytes(range(256)))
+        wrong_sum = whole[:-1] + bytes([whole[-1] ^ 1])
+        for bad in (wrong_sum, whole[:-6], whole[:2], b"\x78"):
+            with self.subTest(length=len(bad)):
+                self.assertEqual(check_fixture.problems(self.HEAD + bad, self.NAMES), [])
+                data = self.HEAD + bad + b"\xff" * 8
+                found = check_fixture.problems(data + whole, self.NAMES)
+                self.assertEqual(found, [("user name", "ASCII", "at offset %d" % len(data))])
+
+    def test_a_stream_over_the_cap_is_a_finding_and_the_next_is_scanned(self):
+        first = self.HEAD + self.block(b"\0" * 5000)
+        data = first + self.block(b"jdoe7" * 20)
+        with mock.patch.object(check_fixture, "GZIP_CAP", 5000):
+            self.assertEqual(check_fixture.problems(first, self.NAMES), [], "as large as the cap")
+        with mock.patch.object(check_fixture, "GZIP_CAP", 4999):
+            self.assertEqual(check_fixture.problems(data, self.NAMES), [
+                (self.TOO_LARGE, "-", "at offset %d" % (len(self.HEAD) + 4)),
+                ("user name", "ASCII", "at offset %d" % (len(first) + 4))])
+
+    def test_a_spent_cap_on_the_whole_file_is_a_finding(self):
+        first = self.HEAD + self.block(b"\0" * 5000)
+        data = first + self.block(b"\0" * 5000)
+        second = (self.TOO_LARGE, "-", "at offset %d" % (len(first) + 4))
+        for cap, enough in (("INFLATE_CAP", 10000), ("ZLIB_TRIES", 2)):
+            with self.subTest(cap=cap):
+                with mock.patch.object(check_fixture, cap, enough):
+                    self.assertEqual(check_fixture.problems(data, {}), [])
+                with mock.patch.object(check_fixture, cap, enough // 2):
+                    self.assertEqual(check_fixture.problems(data, {}), [second])
+
+    def test_the_date_in_the_head_of_a_cgeo(self):
+        blocks = b"\xa1\xcc\xd0\xfa" + self.block(b"\0" * 300)
+        dated = ("creation date", "-", None)
+        self.assertEqual(check_fixture.problems(cgeo_head() + blocks, {}), [])
+        for line in ("Date created: 2026-12-24 23:47:27", "Date created: 0000-00-00 00:00:01", "Date: 1798156047",
+                     "Created: Thu Dec 24 2026", "Created: 24 december", "Written: 24/12/26", "Written: 24.12.2026",
+                     "Written: 23:47"):
+            with self.subTest(line=line):
+                self.assertEqual(check_fixture.problems(cgeo_head(line) + blocks, {}), [dated])
+        for line in ("Created: 00 Dec 0000 00:00", "Date created:", "Objects: 3 -4 5", "Decimals: 3", "Maya: 1"):
+            with self.subTest(line=line):
+                self.assertEqual(check_fixture.problems(cgeo_head(line) + blocks, {}), [])
+
+    def test_a_head_that_is_no_cgeo_head(self):
+        date = "Date created: 2026-12-24 23:47:27"
+        cut = cgeo_head(date, length=1 << 20)
+        self.assertEqual(check_fixture.problems(cut, {}), [("creation date", "-", None)], "longer than the file")
+        for data in (b"", b"C", b"C\1\0\0", b"C\0\0\0\0", ("Created\n" + date).encode(), cgeo_head(date)[1:]):
+            with self.subTest(start=data[:8]):
+                self.assertEqual(check_fixture.problems(data, {}), [])
+
+    def test_every_committed_proxy_file_is_clean(self):
+        self.assertTrue(PROXIES)
+        for path in PROXIES:
+            with open(path, "rb") as f:
+                self.assertEqual(check_fixture.problems(f.read()), [], os.path.basename(path))
+
+    def test_cli_says_where_and_keeps_the_notice_of_a_short_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clean, dirty_path = os.path.join(tmp, "clean.vrmesh"), os.path.join(tmp, "dirty.vrmesh")
+            for path, content in ((clean, b"\0" * 300), (dirty_path, b"\0" * 300 + b"Q:\\private\\a.max")):
+                with open(path, "wb") as f:
+                    f.write(self.HEAD + self.block(content))
+            out, err = io.StringIO(), io.StringIO()
+            short = (("user name", {"jo"}), ("computer name", {"box-42"}))
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                    mock.patch.object(check_fixture, "_local", return_value=short):
+                self.assertEqual(check_fixture.main(["check_fixture", clean]), 0)
+                self.assertIn("clean.vrmesh: clean", out.getvalue())
+                self.assertIn("the local user name is shorter than 3 characters and is not searched for",
+                              err.getvalue())
+                self.assertEqual(check_fixture.main(["check_fixture", dirty_path]), 1)
+            self.assertIn("dirty.vrmesh: drive path (ASCII, stream at offset 15)", err.getvalue())
+            self.assertNotIn("private", err.getvalue())
 
 
 if __name__ == "__main__":
