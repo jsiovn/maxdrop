@@ -53,13 +53,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Environment: with Corona the current renderer the World is the environment Corona 12 uses: 3ds Max's, or Corona's own
   color or map when the render settings say so, at 1 W/m²/sr for white as Corona renders it (measured) at Light Strength
   1. Corona's visibility overrides are what the camera (direct), mirrors (reflections) and glass (refractions) see, over
-  either one; they light nothing. Such a scene got 3ds Max's environment, or none. LightMix's multiple maps are a line in
-  the report.
+  either one; they light nothing. A Corona scene imported without its environment. LightMix's multiple maps are a line
+  in the report.
 - Environment: a CoronaSky in use (as the environment map, or as Corona's own) becomes the scene's World with Corona the
   current renderer: Blender's Sky Texture, its sun where the CoronaSun it follows is, as bright on the ground as Corona 12
   renders it (measured at turbidity 2.5) times the intensity multiplier. Preetham and Hosek & Wilkie are the same models;
   PRG Clear Sky (Corona's default) and Rawa-fake become Blender's physical sky, with a line in the report. A Corona
-  daylight scene had a sun and a black sky. Horizon blur, altitude, clouds and other settings without a counterpart are a
+  daylight scene imported without its sky. Horizon blur, altitude, clouds and other settings without a counterpart are a
   line each.
 - Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
   global light level are a line each. A VRaySky switched off (Use Map) no longer is.

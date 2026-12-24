@@ -3131,8 +3131,8 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
   1 (1.43 times it at the default). With the gamma off the camera sees the value decoded, as a dome's.
 - A black background is no source, as every new scene has one: without a dome, a converted map, one of
-  V-Ray's overrides or a Skylight that lights no World is made (the scene keeps its own, no line), and a dome's World is
-  what its switches say, glass showing the dome also when it is invisible (V-Ray shows the black there).
+  V-Ray's or Corona's overrides or a Skylight that lights no World is made (the scene keeps its own, no line), and a
+  dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray shows the black there).
 - A map in use (Use Map on, a map at reference 5) that is a Bitmap or a VRayBitmap in spherical environment mapping is
   the environment, over a black background too. Its image is converted as a dome's texture ([VRayLight](#vraylight): the
   turn, the Output's amount, the gamma rule), at the strength of a white background, in the world's frame. A Bitmap's
@@ -3208,9 +3208,10 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - A CoronaSky in use under Corona (maxdrop-zuw.4.19, `convert/coronasky.py`), in the environment slot or in `bg.texmap`,
   is the environment as a VRaySky is: Blender's Sky Texture without a disc, turned to its sun. Automatic (110 is 0):
   the first CoronaSun in scene order that is on; several are a line (which one Corona takes was not rendered; the name
-  in 111 is not read). By hand: the node in 109, none there as automatic (Corona's documentation, a line). A CoronaSun
-  that is off, all of them when automatic, is a sun straight above, as measured, a line. A scene without a CoronaSun
-  was not rendered: no sky, the color stands in for it, a line. Under another renderer a CoronaSky is a line.
+  in 111 is not read). By hand: the node in 109, none there as automatic (Corona's documentation, a line); a node that
+  is no CoronaSun gives the direction of its +Z, an assumption. A CoronaSun that is off, all of them when automatic, is
+  a sun straight above, as measured, a line. A scene without a CoronaSun (or with none that can be read) was not
+  rendered: no sky, the color stands in for it, a line. Under another renderer a CoronaSky is a line.
 - Its strength: a white environment's unit x the intensity multiplier x (Corona's floor / Blender's at strength 1).
   Preetham is 16.67 to 16.72 and Hosek & Wilkie 108.0 to 109.1 times Blender's at 5, 20, 45 and 90 degrees (turbidity
   2.5, ground color 0.2): the same skies in other units, so the turbidity (2 to 10) and Hosek's ground albedo (the mean of
@@ -4034,8 +4035,8 @@ each.
 (the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
 Strength 1 too. Color mode 0 and 1: 39.577 π = 124.3 at every height, times the color or `texmaps.corona_kelvin`. Mode
 2: the row of its height; between two rows, and below 5 degrees, ln E is linear in the air mass (Kasten and Young; the
-inner rows are found from their neighbors within 3 %). Without a CoronaSky in the environment slot, or with Use Map
-off, the rows without a sky; with one, those of turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and k 0.0757,
+inner rows are found from their neighbors within 3 %). Without a CoronaSky in use the rows without a sky; with one,
+those of turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and k 0.0757,
 0.0966, 0.129 red green blue, fitted on the pixels at 45 degrees (within 3 % of all five); that it holds at other
 heights is an assumption. A turbidity outside 1.7 to 5 takes the nearest of the two, one that is animated or not
 stored is 2.5, a height below 5 degrees is extrapolated, and at and below the horizon a realistic sun is 0 W (not

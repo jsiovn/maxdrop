@@ -41,8 +41,9 @@ else its background color (measured, maxdrop-zuw.4.4: docs/FORMAT.md, "Environme
   times its multiplier stands in.
 - A VRaySky in use, and with Corona current a CoronaSky, is the environment too, over any background (sky:
   convert.vraysky and convert.coronasky, which find the sun it follows, or say why the background color stands in for
-  it). Its radiance is a white background's times its intensity multiplier. The camera sees it as light also with the gamma off, as the sun beside it is. What the World makes otherwise is in
-  sky.issues, the report's only once it is built.
+  it). Its radiance is a white background's times its intensity multiplier. The camera sees it as light also with the
+  gamma off, as the sun beside it is. What the World makes otherwise is in sky.issues, the report's only once it is
+  built.
 - A black background is no source: a scene without another one, or with black overrides alone, gets no World.
 
 The radiance: V-Ray's white background, and a map at its own values, is a dome of multiplier 1 in the default units
@@ -106,6 +107,7 @@ REFRACTION_ALONE = ("V-Ray's refraction override is not imported: V-Ray uses it 
 MATTE = "V-Ray's secondary matte override is not imported: it showed no effect in V-Ray 5.2"
 CORONA_UNREAD = "Corona's environment settings cannot be read (%s): 3ds Max's environment is used"
 CORONA_ELSEWHERE = "this Corona holds them elsewhere"
+NO_CONTROLLER = "a controller is missing"
 LIGHTMIX = "Corona's environment is LightMix's multiple maps: not imported"
 SOURCE = "Corona's environment source %d is not imported: it is not known"
 WITH_SOURCE = "%s is not imported: the environment it overrides is not"
@@ -298,22 +300,29 @@ def _corona(scene, renderer, env, issues):
     except ChunkError as exc:
         block, why = None, exc
     held = block.param(CORONA_SOURCE) if block is not None else None
+    if held is not None and held.type == SOURCE_TYPE and held.values and held.values[0] == pblock.Animated(None):
+        held, why = None, NO_CONTROLLER
     if held is None or held.error or held.type != SOURCE_TYPE:
         issues.append(CORONA_UNREAD % (held.error if held is not None and held.error else why))
         return env
     source = held.values[0]
     if isinstance(source, pblock.Animated):
-        value = _value(scene, source.index, "source of Corona's environment", 0.0, issues)
-        source = int(value) if params.finite(value) else -1
-    met = []
-    overrides = Overrides(**{key: _override(scene, block, spec, met) for key, spec in _CORONA_OVERRIDES.items()})
+        source = int(_value(scene, source.index, "source of Corona's environment", 0.0, issues))
+    met, unread, found = [], [], {}
+    for key, spec in _CORONA_OVERRIDES.items():
+        lines = []
+        found[key] = _override(scene, block, spec, lines)
+        met.extend(lines)
+        if found[key] is None:
+            unread.extend(lines)
+    overrides = Overrides(**found)
     if source in FROM_MAX:
         issues.extend(met)
         return env._replace(overrides=overrides)
     none = env._replace(background=BLACK, map=None, map_name="", map_issue="", use_map=False)
     if source != FROM_CORONA:
         issues.append(LIGHTMIX if source == FROM_LIGHTMIX else SOURCE % source)
-        issues.extend(WITH_SOURCE % x.label for x in overrides if x is not None)
+        issues.extend([WITH_SOURCE % x.label for x in overrides if x is not None] + unread)
         return none
     before = len(issues)
     own = _setting(scene, block, _CORONA_OWN, issues)
@@ -354,7 +363,7 @@ def _setting(scene, block, spec, issues):
         return None
 
     def damage(some):
-        return next((p.error or "a controller is missing" for p in some if p is not None and
+        return next((p.error or NO_CONTROLLER for p in some if p is not None and
                      (p.error or isinstance(p.values[0], pblock.Animated) and p.values[0].index is None)), None)
 
     def value(k, what, default):

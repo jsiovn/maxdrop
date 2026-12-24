@@ -14,10 +14,12 @@ In use: the map of the environment Corona uses (environment.read), 3ds Max's slo
 
 Its sun (docs/FORMAT.md, "Corona lights, measured"):
 
-- sun selection manual: the node picked. None picked: as automatic (Corona's documentation).
+- sun selection manual: the node picked; one that is no CoronaSun gives the direction of its +Z (assumed). None picked:
+  as automatic (Corona's documentation).
 - automatic: the first CoronaSun of the scene that is on; several are an issue.
 - a CoronaSun that is off, or every one off when automatic: the sky of a sun straight above (measured), an issue.
-- no CoronaSun: what Corona draws was not rendered, so no sky: the background color stands in for it, an issue.
+- no CoronaSun that can be read: what Corona draws without one was not rendered, so no sky: the background color stands
+  in for it, an issue.
 
 Preetham et al. and Hosek & Wilkie are Blender's skies in other units (the quotient of the two is the same at every
 height measured), with Blender's own turbidity and, for Hosek, ground albedo. PRG Clear Sky and Rawa-fake become
@@ -62,7 +64,8 @@ _CALLED = {"multiplier": "intensity multiplier", "ground": "ground color", "blur
 THE_SKY = "the CoronaSky"
 ELSEWHERE = "the environment map is a CoronaSky: not imported (the current renderer is not Corona)"
 UNREAD = THE_SKY + " cannot be read (%s): not imported"
-NO_SUN = THE_SKY + " has no CoronaSun to follow: not imported (what Corona draws then is not known)"
+NO_SUN = (THE_SKY + " has no CoronaSun that can be read to follow: not imported (what Corona draws without one is not "
+          "known)")
 SEVERAL = THE_SKY + " follows one of the scene's %d CoronaSuns: %s, the first that is on"
 SUN_OFF = THE_SKY + "'s CoronaSun is off: its sun stands straight above, as in Corona"
 NO_NODE = THE_SKY + "'s sun is to be picked by hand and none is: a CoronaSun of the scene is taken, as in Corona"
@@ -70,6 +73,7 @@ NO_DIRECTION = "the node of " + THE_SKY + "'s sun has no usable direction (a sca
 MODEL = THE_SKY + "'s sky model %d is not known: PRG Clear Sky, Corona's default, is taken"
 STANDS_IN = (THE_SKY + "'s sky model is %s, which Blender does not have: its physical sky is used, as bright on the "
              "ground as Corona's")
+RAWA_STANDS_IN = STANDS_IN % "Rawa-fake" + " with a sun straight above, the only one rendered"
 NOT_IMPORTED = THE_SKY + "'s %s is not imported"
 TURBIDITY_LIGHT = THE_SKY + "'s turbidity %g changes how bright it is, not its colors: Blender's physical sky has none"
 GROUND_LEFT = "ground color, a mean of %.3g (Blender's sky of its model has none: the light is that of 0.2)"
@@ -77,8 +81,8 @@ GROUND_GRAY = THE_SKY + "'s ground color is not grey: its mean, %.3g, is used"
 
 
 def read(scene, env, suns, names, t):
-    """(env with the sky of the CoronaSky in use, or with why there is none as its map_issue, issues); env as it is, None
-    too, when another map or none is in use."""
+    """(env with the sky of the CoronaSky in use, or with why there is none as its map_issue, issues); env as it is,
+    None too, when another map or none is in use."""
     if env is None or not env.use_map or env.map is None or \
             not scene.is_a(env.map, classids.SC_TEXMAP, classids.CORONA_SKY):
         return env, []
@@ -125,7 +129,7 @@ def _describe(v, sun, height, issues, notes):
         model = MODEL_PRG
     name, asked = MODELS[model]
     if asked == PHYSICAL:
-        notes.append(STANDS_IN % name)
+        notes.append(RAWA_STANDS_IN if model == RAWA_FAKE else STANDS_IN % name)
     if model == MODEL_PRG and _differs(v, "turbidity"):
         notes.append(TURBIDITY_LIGHT % v["turbidity"])
     if model == RAWA_FAKE:

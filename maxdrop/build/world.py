@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The scene's World from its sources (convert.lights WorldSource: a dome light, V-Ray's overrides, a Skylight, the
-environment's map or color).
+"""The scene's World from its sources (convert.lights WorldSource: a dome light, V-Ray's or Corona's overrides, a
+Skylight, the environment's map, sky or color).
 
     world = make_world(dd, image, strength, axis)   # a new World of one source; image: the bpy Image of dd.texture, or
                                                     # None
@@ -30,7 +30,7 @@ transmission rays) the texture as it is (maxdrop-6n0.6.21). An untextured dome o
 the camera's sky is V-Ray's value at the default one.
 
 A source with a sky (dd.sky, a convert.vraysky SkyDescription) gets a Sky Texture in place of the color
-(compat.sky_texture), its sun turned by axis, at the strength that lights the ground as V-Ray's sky
+(compat.sky_texture), its sun turned by axis, at the strength that lights the ground as V-Ray's or Corona's sky
 (build.sky.matching). Its horizon is Blender's, whatever axis is. dd.sky.used and dd.sky.notes then say which model this
 Blender has and what it made otherwise.
 
@@ -40,7 +40,7 @@ that is not one color in every direction (an image, a hemisphere) as a light, wi
 takes the last branch, so the diffuse source is there, and a rough reflection gets a part of its light from it (an
 eighth to a fifth at roughness 0.4; none with plain colors). EEVEE asks the World once for reflections and refractions,
 with both outputs 1: glass shows the glossy source there. Camera, glossy and transmission rays that no source feeds
-(one of V-Ray's overrides, or a Skylight, over a black environment) get a black Background: Cycles has no switch set
+(a renderer's override, or a Skylight, over a black environment) get a black Background: Cycles has no switch set
 here for transmission rays, and EEVEE has none at all.
 """
 import bpy

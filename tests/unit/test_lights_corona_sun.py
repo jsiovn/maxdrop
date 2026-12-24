@@ -190,7 +190,7 @@ class Nodes(unittest.TestCase):
 
 
 class Sky(unittest.TestCase):
-    """corona_sky: the CoronaSky in the environment slot, when Use Map is on."""
+    """corona_sky: the CoronaSky that is the map in use of the environment Corona uses."""
 
     @classmethod
     def setUpClass(cls):
@@ -207,6 +207,15 @@ class Sky(unittest.TestCase):
         self.assertIsNone(self.read(map=None))
         self.assertIsNone(L.corona_sky(self.scene, None))
         self.assertIsNone(self.read(map=_light(self.scene, L.CORONA)))
+
+    def test_the_one_corona_uses(self):
+        """corona_lights: the slot holds one with Use Map on, but bg.source is 1; as bg.texmap it counts."""
+        scene = _open("corona_lights")
+        env = environment.read(scene)[0]
+        self.assertIsNone(L.corona_sky(scene, env))
+        sky = next(i for i in range(len(scene)) if scene.is_a(i, support.classids.SC_TEXMAP,
+                                                                 support.classids.CORONA_SKY))
+        self.assertEqual(L.corona_sky(scene, env._replace(map=sky, use_map=True)), L.CoronaSky(3.0, None))
 
     def test_a_turbidity_that_cannot_be_read(self):
         """The default, and a line on the realistic sun that uses it."""

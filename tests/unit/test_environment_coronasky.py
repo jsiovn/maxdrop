@@ -30,6 +30,7 @@ C = importlib.import_module(support._PKG + ".convert.coronasky")
 V = importlib.import_module(support._PKG + ".convert.vraysky")
 cfb = importlib.import_module(support._PKG + ".reader.cfb")
 chunks = importlib.import_module(support._PKG + ".reader.chunks")
+controllers = importlib.import_module(support._PKG + ".reader.controllers")
 pblock = importlib.import_module(support._PKG + ".reader.pblock")
 reader_scene = importlib.import_module(support._PKG + ".reader.scene")
 _spec = importlib.util.spec_from_file_location("maxdrop_test_build_sky", os.path.join(support.ROOT, "maxdrop", "build",
@@ -41,7 +42,7 @@ patch_all = support.patching.patch_all
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
 CORONA = classids.CORONA_RENDERER
 SUN_AT = (-3000.0, -2000.0, 1312.0)  # FixtureCrnDaySun from its target, tools/fixtures/corona_environment.ms
-PRG, RAWA = C.STANDS_IN % "PRG Clear Sky", C.STANDS_IN % "Rawa-fake"
+PRG, RAWA = C.STANDS_IN % "PRG Clear Sky", C.RAWA_STANDS_IN
 
 
 def _open(name):
@@ -140,9 +141,9 @@ class Fixtures(unittest.TestCase):
         sky = desc.world.main.sky
         self.assertEqual((_labels(desc.world), desc.world.main.radiance > 0.79), ((C.THE_SKY,) * 4, True))
         self.assertEqual((sky.model, sky.turbidity), (C.PREETHAM, 3.0))
+        scene = _open("corona_lights")
         sun = next(ld for ld in desc.lights.values() if ld.kind == L.SUN_LIGHT)
-        self.assertEqual(sun.users, [602])
-        self.assertTrue(0.0 < sky.height < 90.0)
+        self.assertEqual((sky.sun, sky.height), V.toward(controllers.Transforms(scene).world(sun.users[0])))
         self.assertEqual(sky.issues, [C.NOT_IMPORTED % (C.GROUND_LEFT % (180 / 765)),
                                       C.NOT_IMPORTED % "horizon blur 0.2", C.NOT_IMPORTED % "altitude 500"])
 
@@ -277,7 +278,8 @@ class Floors(unittest.TestCase):
 
     def test_prg_by_turbidity(self):
         """45 degrees: 1.7, 5 and 10 (past the ends of its range as at them)."""
-        for turbidity, rgb in ((1.7, (3.492, 4.769, 8.182)), (5.0, (10.40, 11.36, 14.00)), (10.0, (10.40, 11.36, 14.00))):
+        clear, hazy = (3.492, 4.769, 8.182), (10.40, 11.36, 14.00)
+        for turbidity, rgb in ((1.7, clear), (5.0, hazy), (10.0, hazy)):
             for name in self.BLENDER[3]:
                 self.assertAlmostEqual(self.pixel(name, 3, 45, turbidity), sum(rgb) / 3, delta=2e-3)
 

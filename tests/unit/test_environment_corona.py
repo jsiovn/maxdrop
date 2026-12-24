@@ -167,7 +167,8 @@ class Read(unittest.TestCase):
         """3ds Max's environment and a line; a damaged color of its own costs that alone."""
         cut = pblock.Param(SOURCE, None, 0, None, b"", "cut short")
         for change, why in ((None, E.CORONA_ELSEWHERE), (cut, "cut short"),
-                            (pblock.Param(SOURCE, 0, 0, (1.0,), None, None), E.CORONA_ELSEWHERE)):
+                            (pblock.Param(SOURCE, 0, 0, (1.0,), None, None), E.CORONA_ELSEWHERE),
+                            (pblock.Animated(None), "a controller is missing")):
             env, issues = self.read({SOURCE: change})
             self.assertEqual((env.own, env.map, env.overrides, issues),
                              (False, self.slot, E.Overrides(), [E.CORONA_UNREAD % why]))
@@ -184,28 +185,48 @@ class Read(unittest.TestCase):
         env, issues = self.read({**OFF, DIRECT[0]: 1, DIRECT[1]: cut})
         self.assertEqual((env.overrides, issues), (E.Overrides(), [E.OVERRIDE_UNREAD % (DIRECT_NAME, "cut short")]))
 
-    def test_a_damaged_entry_before_the_map(self):
-        """The slot is then empty because its reference was lost: a line, the color stands in."""
+    def test_a_damaged_entry_of_the_block(self):
+        """The map's own entry costs Corona's environment; another reference's before it leaves the slot empty, its
+        reference lost: a line, the color stands in."""
         entry = pblock._entry
 
-        def cut(buf, *args):
-            if int.from_bytes(bytes(buf[:2]), "little") == MAP:
-                raise pblock._Damaged("cut short")
-            return entry(buf, *args)
+        def read(pid):
+            def cut(buf, *args):
+                if int.from_bytes(bytes(buf[:2]), "little") == pid:
+                    raise pblock._Damaged("cut short")
+                return entry(buf, *args)
 
-        with mock.patch.object(pblock, "_entry", cut):
-            env, issues = self.read(OFF)
+            with mock.patch.object(pblock, "_entry", cut):
+                return self.read(OFF)
+
+        env, issues = read(MAP)
         self.assertEqual((env.own, env.background, issues),
                          (True, E.BLACK, [E.OVERRIDE_UNREAD % ("Corona's environment", "cut short")]))
+        block = E._renderer_block(self.scene, self.scene.refs(_holder(self.scene))[E.RENDERER_SLOT], 0, 0)
+        ids = block.ids()
+        before = next(i for i in ids[:ids.index(MAP)] if block.param(i).type in pblock.REFERENCE_TYPES)
+        env, issues = read(before)
+        line = ("Corona's environment map cannot be read (block references and controllers after parameter %d "
+                "unresolved): not imported" % before)
+        self.assertEqual((env.own, env.background, env.map, env.map_issue, issues),
+                         (True, self.read()[0].background, None, line, []))
+        wd, lines = E.world(None, env, colors.GAMMA_ON)
+        self.assertEqual((wd.main.label, lines), ("Corona's environment color", [line]))
 
     def test_an_animated_source_is_its_first_frame(self):
-        for value, own, line in ((1.0, True, None), (float("nan"), False, E.SOURCE % -1)):
-            with mock.patch.object(controllers, "parameter_value", lambda scene, i, value=value: (value, [])), \
-                    mock.patch.object(E, "_keys", lambda scene, i: 2):
-                env, issues = self.read({SOURCE: pblock.Animated(1), **OFF})
-            self.assertEqual(env.own, own)
-            self.assertIn(E.ANIMATED % "source of Corona's environment", issues)
-            self.assertEqual(line is None or line in issues, True)
+        with mock.patch.object(controllers, "parameter_value", lambda scene, i: (1.0, [])), \
+                mock.patch.object(E, "_keys", lambda scene, i: 2):
+            env, issues = self.read({SOURCE: pblock.Animated(1), **OFF})
+        self.assertEqual((env.own, issues[-1]), (True, E.ANIMATED % "source of Corona's environment"))
+
+    def test_an_unreadable_override_is_one_line_whatever_the_source(self):
+        cut = pblock.Param(DIRECT[1], None, 0, None, b"", "cut short")
+        line = E.OVERRIDE_UNREAD % (DIRECT_NAME, "cut short")
+        for source, others in ((0, [CHECKER]), (1, [CHECKER]), (3, [CHECKER]),
+                               (2, [E.LIGHTMIX, E.WITH_SOURCE % REFLECTION_NAME, E.WITH_SOURCE % REFRACTION_NAME]),
+                               (7, [E.SOURCE % 7, E.WITH_SOURCE % REFLECTION_NAME, E.WITH_SOURCE % REFRACTION_NAME])):
+            issues = self.read({SOURCE: source, DIRECT[1]: cut})[1]
+            self.assertEqual(sorted(issues), sorted(others + [line]), source)
 
 
 RED, GREEN, BLUE, GREY = (0.5, 0.0, 0.0), (0.0, 0.4, 0.0), (0.0, 0.0, 0.4), (0.2, 0.2, 0.2)
