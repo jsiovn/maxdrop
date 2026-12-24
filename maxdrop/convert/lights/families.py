@@ -13,7 +13,7 @@ from .ids import (
     DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
     EMITTER, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
     IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
-    LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE, NOT_SKYLIGHT,
+    LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE,
     OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE,
     P_DIFFUSE, P_DIRECTIONAL, P_DOUBLE_SIDED, P_INVISIBLE, P_MULTIPLIER, P_ON, P_SHADOW, P_SIZE0, P_SIZE1, P_SPECULAR,
     P_TEMPERATURE, P_TEXMAP, P_TEXMAP_ON, P_TYPE, P_UNITS, PHOTOMETRIC, PLANE, POINT, RECTANGLE, RECTANGLE_CONE,
@@ -222,13 +222,16 @@ def is_mesh_light(values):
     return values.get(CLASS, VRAY) == VRAY and values[P_TYPE] == MESH
 
 
+def is_skylight(values):
+    """Whether the values are a Skylight's: a source of the World, not a light (convert.skylight)."""
+    return values.get(CLASS, VRAY) == SKYLIGHT
+
+
 def not_built(values):
-    """Why a light of these values is not built (a type 3ds Max does not have, a Skylight), None when it is (a dome
-    too: describe_dome; a mesh light too: convert.scene finds its mesh, or says why it has none, NO_MESH)."""
-    family = values.get(CLASS, VRAY)
-    if family == SKYLIGHT:
-        return NOT_SKYLIGHT
-    if family != VRAY:
+    """Why a light of these values is not built (a type 3ds Max does not have), None when it is (a dome too:
+    describe_dome; a Skylight too: convert.skylight; a mesh light too: convert.scene finds its mesh, or says why it has
+    none, NO_MESH)."""
+    if values.get(CLASS, VRAY) != VRAY:
         return None
     kind = values[P_TYPE]
     if kind not in TYPE_NAMES:
@@ -238,9 +241,11 @@ def not_built(values):
 
 def describe(key, name, values, meters, swatches, scale=1.0):
     """(LightDescription of a light's values, or None, issues): None and the reason when it is not built
-    (not_built; a dome: describe_dome; a mesh light: describe_emitter). scale: area_scale of its nodes."""
+    (not_built; a dome: describe_dome; a Skylight: convert.skylight; a mesh light: describe_emitter). scale: area_scale
+    of its nodes."""
     reason = EMITTER if is_mesh_light(values) else (
-        not_built(values) or ("a dome light is the World, not a light" if is_dome(values) else None))
+        not_built(values) or ("a dome light is the World, not a light" if is_dome(values) else
+                              "a Skylight is the World, not a light" if is_skylight(values) else None))
     if reason is not None:
         return None, [reason]
     family = values.get(CLASS, VRAY)

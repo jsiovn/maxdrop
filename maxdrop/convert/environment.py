@@ -5,7 +5,7 @@
 """The scene's environment, and which source gives Blender's World to each kind of ray.
 
     env, issues = read(scene)           # Environment of a reader Scene's RenderEnvironment, None without a readable one
-    wd, more = world(dome, env, swatches)   # WorldDescription, None when nothing gives a World
+    wd, more = world(dome, env, swatches, sky)   # WorldDescription, None when nothing gives a World
     wd.camera, wd.diffuse, wd.glossy, wd.transmission   # a convert.lights WorldSource each, or None
     wd.sources(), wd.rays(source)       # each source once, the main one first; the kinds of ray it feeds
 
@@ -13,9 +13,9 @@ RenderEnvironment (docs/FORMAT.md, "Environment"): reference 0 the current rende
 controllers of the ambient color, the background color, the light tint and the light level; chunk 0x0120 is Use Map. A
 map counts only with Use Map on. With V-Ray current, block 7 of the renderer (its reference 9) holds V-Ray's overrides.
 
-Each kind of ray takes the first source that applies: a V-Ray dome light, then V-Ray's override for it, then the
-environment, its map or else its background color (measured in V-Ray 5.2, maxdrop-zuw.4.4: docs/FORMAT.md,
-"Environment, measured").
+Each kind of ray takes the first source that applies: a V-Ray dome light, then V-Ray's override for it, then, for
+diffuse rays alone, a Skylight (sky, from convert.skylight; a black one is an issue), then the environment, its map or
+else its background color (measured, maxdrop-zuw.4.4: docs/FORMAT.md, "Environment, measured").
 
 - A dome feeds the rays its switches name. Those it leaves go to the environment: an invisible dome's camera and
   transmission rays, the diffuse ones of a dome that does not affect diffuse, the glossy ones of a dome that affects
@@ -86,6 +86,7 @@ REFRACTION_ALONE = ("V-Ray's refraction override is not imported: V-Ray uses it 
 MATTE = "V-Ray's secondary matte override is not imported: it showed no effect in V-Ray 5.2"
 DROPPED = "%s is not imported: %s is the World"
 NO_RAY = "%s feeds no ray (invisible, it affects nothing): %s is the World"
+DARK = "%s gives no light: it is black"
 
 
 class Override(collections.namedtuple("Override", "label color multiplier map")):
@@ -154,7 +155,7 @@ class WorldDescription:
 
     def without(self, source):
         """(WorldDescription or None, issues): what the World is when the image of source's map is not there. The map is
-        taken from source, an environment's or an override's; every source stays the same object."""
+        taken from source, which is not a dome's; every source stays the same object."""
         source.texmap = source.texture = None
         if isinstance(source, OverrideSource):
             source.radiance = source.plain
@@ -332,31 +333,35 @@ def environment_source(env, swatches):
     return source
 
 
-def world(dome, env, swatches):
+def world(dome, env, swatches, sky=None):
     """(WorldDescription, issues) of the scene's dome light (a convert.lights DomeDescription, or None) and its
-    Environment (or None) under its colors.Swatches; (None, issues) when neither gives a World."""
+    Environment (or None) under its colors.Swatches, and of its Skylight (a convert.skylight SkylightSource, or None);
+    (None, issues) when none gives a World."""
     if env is None:
-        return _world(dome, None, None, Overrides())
+        return _world(dome, None, None, Overrides(), sky)
     return _world(dome, env, environment_source(env, swatches),
-                  Overrides(*(x and OverrideSource(x, swatches) for x in env.overrides)))
+                  Overrides(*(x and OverrideSource(x, swatches) for x in env.overrides)), sky)
 
 
 def _dark(source):
     return source.texmap is None and not (source.radiance and any(source.color))
 
 
-def _world(dome, env, back, overrides):
+def _world(dome, env, back, overrides, sky):
     """world() of its sources: back the environment's (None without env), overrides the OverrideSource of each."""
     issues = _left_out(env) if env is not None else []
-    used = [s for s in overrides if s is not None]
-    parts = dome, env, back, overrides
+    parts = dome, env, back, overrides, sky
+    if sky is not None and _dark(sky):
+        issues.append(DARK % sky.label)
+        sky = None
+    used = [s for s in (*overrides, sky) if s is not None]
     if back is not None and _dark(back):
         back = None
     if dome is None and back is None and all(map(_dark, used)):
         return None, issues
     lead = back or next((s for s in used if not _dark(s)), used[0] if used else None)  # the main one without a dome
     gi, reflection, refraction = overrides
-    diffuse = gi or (back if back is not None and back.diffuse else None)
+    diffuse = gi or sky or (back if back is not None and back.diffuse else None)
     glossy = reflection or back
     transmission = refraction or glossy
     if dome is None:

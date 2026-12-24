@@ -21,17 +21,18 @@ from .families import _nonnegative, light_color
 
 class WorldSource:
     """What gives the World its light, for all rays or some (convert.environment.WorldDescription): node (object index,
-    None for the environment's) and name; color linear RGB; radiance in W/m^2/sr (the World's strength before the Light
+    None for the environment's and V-Ray's) and name; color linear RGB; radiance in W/m^2/sr (the World's strength before the Light
     Strength); hemisphere: only the half above the source's local XY plane shines; rotation its world rotation (3 rows
     of 3, Blender's convention: the columns are its local axes in world space, in the file's frame); locked: its texture
-    turns with it; texmap the object index of its texture map, None without one (or switched off); camera, diffuse,
-    glossy: which rays see it; texture: the DomeTexture the pipeline sets (dome_texture), None: the color; shown: the
+    turns with it; texmap the object index of its texture map, None without one (or switched off); cover: the part of
+    the texture in the light, the rest color; camera, diffuse, glossy: which rays see it; texture: the DomeTexture the pipeline sets (dome_texture), None: the color; shown: the
     scene's gamma is off, so camera rays see the color's value (the swatch as stored times the strength) through the
     sRGB curve, as V-Ray 5.2 shows it (maxdrop-6n0.6.21: an untextured dome at multiplier 0.5, sky 0.5, target 0.214).
-    label: what the import report calls it; instead: what it says stands in for a texture without an image; notes: the
+    dome: it is a dome light's; label: what the import report calls it; instead: what it says stands in for a texture without an image; notes: the
     issues of its texture, as the pipeline gave them."""
     __slots__ = ("notes", "node", "name", "color", "radiance", "hemisphere", "rotation", "locked", "texmap", "camera",
-                 "diffuse", "glossy", "texture", "shown")
+                 "diffuse", "glossy", "texture", "shown", "cover")
+    dome = False
 
     def __init__(self, node, name, color=(1.0, 1.0, 1.0), radiance=0.0, hemisphere=False,
                  rotation=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), locked=False, texmap=None,
@@ -39,7 +40,7 @@ class WorldSource:
         self.node, self.name, self.color, self.radiance = node, name, color, radiance
         self.hemisphere, self.rotation, self.locked, self.texmap = hemisphere, rotation, locked, texmap
         self.camera, self.diffuse, self.glossy = camera, diffuse, glossy
-        self.texture, self.shown, self.notes = None, False, []
+        self.texture, self.shown, self.notes, self.cover = None, False, [], 1.0
 
     @property
     def label(self):
@@ -57,6 +58,7 @@ class WorldSource:
 class DomeDescription(WorldSource):
     """A dome light as a source of the World: node and rotation are its node's."""
     __slots__ = ()
+    dome = True
 
     @property
     def label(self):
@@ -157,9 +159,9 @@ def dome_texture(graph_ir, material_graph, source, swatches=None):
     converts to nothing), or None: source.instead, issues). material_graph (reader.materials
     MaterialGraph) reads the map's projection, a parameter a controller holds at frame 0 (params.at_frame_zero; what
     that meets in the issues, a line the conversion gave already not again); swatches: the scene's colors.Swatches
-    (None: read from material_graph's scene); source: the WorldSource; the U offset of
-    the environment's Bitmap turns it (V-Ray 5.2: u = 0.75 + phi / 2 pi - offset, maxdrop-zuw.4.4; not measured on a
-    dome: an issue there)."""
+    (None: read from material_graph's scene); source: the WorldSource; a Bitmap's
+    U offset turns it (V-Ray 5.2's environment: u = 0.75 + phi / 2 pi - offset, maxdrop-zuw.4.4), but not a dome's (not
+    measured: an issue there)."""
     if graph_ir is None:
         return None, [DOME_NO_TEXTURE % source.instead]
     issues = list(graph_ir.issues)
@@ -201,7 +203,7 @@ def dome_texture(graph_ir, material_graph, source, swatches=None):
         turn = math.pi / 2.0
         mp = img.mapping
         plain = (mp.tiling, mp.angle) == ((1.0, 1.0), (0.0, 0.0, 0.0))
-        if source.node is None:
+        if not source.dome:
             turn -= 2.0 * math.pi * (mp.offset[0] % 1.0) if not mp.real_world else 0.0  # there a length, not a part
             if not plain or mp.offset[1] or any(mp.mirror) or (mp.offset[0] and (mp.real_world or not mp.tile[0])):
                 issues.append(ENV_PLACEMENT % img.name)

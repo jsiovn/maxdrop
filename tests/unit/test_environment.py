@@ -38,7 +38,7 @@ VRAY, CORONA, SCANLINE = classids.VRAY_RENDERER, texmaps.CORONA_RENDERER, classi
 SKY = E.MAP % "VRaySky"
 COLOR, MAP = "the background color", "the environment map"  # the sources' labels
 # fixture -> (camera, diffuse, glossy, transmission): "dome", "map" (the environment's), "color" (the background's),
-# the name of V-Ray's override or None; its lines
+# the name of V-Ray's override or of the Skylight, or None; its lines
 WORLDS = {
     "environment_color": (("color", None, "color", "color"), []),
     "environment_vray_color": (("color",) * 4, []),
@@ -48,7 +48,8 @@ WORLDS = {
     "environment_vray_map": (("map",) * 4, []),
     "vray_dome": ((None, "dome", "dome", "dome"), []),
     "vray_lights": (("dome",) * 4, []),
-    "lights_standard": (None, [SKY]),
+    "lights_standard": ((None, "the Skylight StdSky", None, None), [SKY]),
+    "environment_sky": ((None, "the Skylight FixtureSkyLight", None, None), []),
     "daylight_vray": (None, [SKY]),
     "corona_lights": (None, [E.MAP % "CoronaSky"]),
     "corona_environment": (None, [E.MAP % "CoronaSky"]),
@@ -76,7 +77,7 @@ def _dome(**switches):
 def _kinds(wd):
     return None if wd is None else tuple(
         None if s is None else "dome" if isinstance(s, L.DomeDescription) else s.label
-        if isinstance(s, E.OverrideSource) else "color" if s.texmap is None else "map"
+        if isinstance(s, E.OverrideSource) or s.node is not None else "color" if s.texmap is None else "map"
         for s in (wd.camera, wd.diffuse, wd.glossy, wd.transmission))
 
 
@@ -240,7 +241,7 @@ class Damaged(unittest.TestCase):
 @unittest.skipIf(conv is None, "numpy missing")
 class Fixtures(unittest.TestCase):
     def test_the_source_of_each_kind_of_ray(self):
-        """Every other fixture (a black background, no dome) gives no World and no line."""
+        """Every other fixture (a black background, no dome, no Skylight that lights) gives no World and no line."""
         for path in sorted(glob.glob(os.path.join(FIXTURES, "*.max"))):
             name = os.path.basename(path)[:-len(".max")]
             with self.subTest(name):

@@ -633,8 +633,9 @@ class SunAndIes(unittest.TestCase):
         ld, _ = describe(ies(color=(0.5, 0.5, 0.5)))
         self.assertEqual(ld.color, (0.5, 0.5, 0.5))
 
-    def test_skylight_is_not_built(self):
-        self.assertEqual(describe({L.CLASS: L.SKYLIGHT}), (None, [L.NOT_SKYLIGHT]))
+    def test_a_skylight_is_no_light(self):
+        self.assertEqual(describe({L.CLASS: L.SKYLIGHT}), (None, ["a Skylight is the World, not a light"]))
+        self.assertIsNone(L.not_built({L.CLASS: L.SKYLIGHT}))
         self.assertEqual(L.area_scale({L.CLASS: L.SKYLIGHT}, ((2.0, 0.0, 0.0),) * 4), 1.0)
 
 

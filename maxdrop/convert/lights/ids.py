@@ -92,6 +92,10 @@ _IES_PARAMS = {"on": (0, 0, 1), "temperature": (0, 7, 6500.0), "color": (0, 8, (
                "length": (0, 25, 0.0), "diameter": (0, 26, 0.0), "rotation_x": (0, 17, 0.0),
                "rotation_y": (0, 18, 0.0), "rotation_z": (0, 19, 0.0)}  # rotation_X / Y / Z: floats in degrees
 _IES_FILE = (0, 1)
+SKY_ENVIRONMENT, SKY_COLOR = 0, 1  # a Skylight's mode: the scene's environment, or its own color and map
+_SKYLIGHT_PARAMS = {"color": (0, 0, (0.95, 0.95, 1.0)), "map_amount": (0, 1, 100.0), "map_on": (0, 3, 1),
+                    "mode": (0, 7, SKY_COLOR), "multiplier": (0, 10, 1.0), "on": (0, 13, 1)}
+_SKYLIGHT_MAP = 2  # block 0: the sky color map, a percentage of it (map_amount) over the color
 # a VRayIES shape: (name, the sizes V-Ray's panel enables for it); a sphere is what Blender's radius draws
 IES_SPHERE = 3
 IES_SHAPES = {0: ("point", ()), 1: ("rectangle", ("height", "width", "length")), 2: ("circle", ("diameter",)),
@@ -141,7 +145,6 @@ EMITTER_GLOSSY = ("affect specular %s, affect reflections %s: Blender has one sw
 EMITTER_SHADOW = "cast shadows off is not imported: what the emitter lights casts shadows"
 SPREAD_UNITS = (UNITS_LM, UNITS_W)  # the units modes whose flux a mesh light spreads over its mesh's area
 EMITTER_FLAT = "its mesh has no area: 0 W/m2/sr (V-Ray spreads its %s over the mesh's area)"
-NOT_SKYLIGHT = "a Skylight is not imported yet (Skylight -> World is later work)"
 DOME_OFF = "dome light off: not imported"
 SECOND_DOME = "a second dome light: not imported (Blender has one World, %s's)"
 DOME_MIRRORED = "the dome node is mirrored: its rotation without the mirror is used"

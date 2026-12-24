@@ -84,12 +84,13 @@ its users; its area (mesh_area, object space) sets the radiance in lm and W. The
 above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
 node.converted, with the light node's offset; build.emitters spreads the radiance over the mesh under them); the
 rest are an issue. A mesh light without such a
-mesh, a Skylight (not built yet), or a light whose parameters cannot be read, is an EMPTY with the reason as an
+mesh, or a light whose parameters cannot be read, is an EMPTY with the reason as an
 issue, on every node, not counted as a placeholder. A VRayLight dome is an EMPTY too (its children
 stay placed), not a placeholder: the first dome node that is on (in walk order) gives desc.dome
 (lights.describe_dome), a source of the World build/ makes; any other dome node, an instance of it too, and one that is
-off are an issue each (Blender has one World). desc.world is what each kind of ray gets, the dome, V-Ray's
-override or the environment's map or background color (convert.environment); what the World leaves out of the
+off are an issue each (Blender has one World). A Skylight is an EMPTY alike, and the first that is on a source of the
+World (convert.skylight). desc.world is what each kind of ray gets, the dome, V-Ray's override, the Skylight or the
+environment's map or background color (convert.environment); what the World leaves out of the
 environment is an issue labelled ENVIRONMENT.
 describe(..., assets) takes the scene's reader.assets.AssetTable for the names of the web and IES files (read()
 reads it); describe(..., files), a convert.textures.TextureIndex, finds the IES file of a VRayIES or a photometric

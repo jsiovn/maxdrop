@@ -74,7 +74,7 @@ diffuse and glossy visibility; the mesh light without a mesh an empty; FixtureEm
 on its emitter, the radiance spread over the shelled area, measured the same with the emitter hidden or its
 collection excluded. lights_standard, lights_photometric (and lookat's
 target spot): each light of the type, spot cone, power and color of the rules (STOCK_LIGHTS), its -Z axis along the
-oracle's, its flags, its shadow switch (STOCK_SHADOWS); the Skylight an empty.
+oracle's, its flags, its shadow switch (STOCK_SHADOWS); the Skylight an empty (it lights through the World, below).
 Cameras (cameras, lookat, exposure): each camera node a camera object of the description's type, sensor fit HORIZONTAL,
 sensor, lens, shift, clipping and orthographic width, Blender's horizontal field of view (angle_x) within 0.05 degrees
 of 3ds Max's (the oracle's EvalCameraState), depth of field and exposure as the description, its -Z axis and +Y up along
@@ -138,7 +138,8 @@ diffuse rays), environment_dome (the dome's diffuse and glossy rays, the backgro
 black one leaving the scene's World alone. The environment's map: environment_vray_map (its Environment Texture,
 turn and strength); a map whose image is not found or does not load gives way to the background color, or over a black
 one to the scene's World. V-Ray's overrides: environment (a source per kind of ray, its maps' images there or not), one
-alone over a black background. A World of a source per kind of ray by its tree; undo, a build that fails after the World
+alone over a black background. A Skylight: environment_sky, lights_standard (the diffuse rays), environment_owner (none
+under V-Ray; read as a Scanline one, its map over its color, the image there or not, and the environment's). A World of a source per kind of ray by its tree; undo, a build that fails after the World
 and a World that cannot be built; two files in one run.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).

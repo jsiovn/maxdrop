@@ -5,7 +5,7 @@
 # Modified for MaxDrop, 2026-11-25 (jsiovn). Moved here unchanged from ops.py, whose notes above its code record
 # the earlier changes.
 # Modified for MaxDrop, 2026-12-24 (jsiovn). The World is made from the environment's background
-# color or map and from V-Ray's environment overrides too.
+# color or map, V-Ray's environment overrides and a Skylight too.
 
 """The import pipeline: a file read (in a worker thread from a window), its scene built in steps, and _Run,
 which drains them, reports and removes what a cancelled run made."""
@@ -85,9 +85,9 @@ def _dome_texture(sc, source, table, index, renderer=None):
 
 
 def _world_textures(sc, desc, table, files, renderer, name):
-    """Convert the texture of each source of desc.world (WorldSource.texture), its issues into desc's; the map of the
-    environment or of a V-Ray override without an image leaves the World (_drop_map), and what then is a source is
-    converted too."""
+    """Convert the texture of each source of desc.world (WorldSource.texture), its issues into desc's; the map of a
+    source that is not a dome's leaves the World without an image (_drop_map), and what then is a source is converted
+    too."""
     done = []
     while True:
         source = next((s for s in (desc.world.sources() if desc.world is not None else ())
@@ -102,15 +102,14 @@ def _world_textures(sc, desc, table, files, renderer, name):
             issues = ["its texture is not converted (%s: %s): %s" % (type(e).__name__, e, source.instead)]
         source.notes = [(_world_label(source), "light: %s" % x) for x in issues]
         desc.issues.extend(source.notes)
-        if source.texture is None and source.node is None:
+        if source.texture is None and not source.dome:
             _drop_map(desc, source)
 
 
 def _drop_map(desc, source):
-    """The image of source's map, the environment's or a V-Ray override's, is not there: desc.world is what it is
-    without the map (source's color in its place, no World when that is black and nothing else gives one), with that
-    decision's issues."""
-    label = _world_label(source)
+    """The image of source's map (not a dome's) is not there: desc.world is what it is without the map (source's color
+    in its place, no World when that is black and nothing else gives one), with that decision's issues."""
+    label = _world_label(None)
     for x in desc.world.issues:
         desc.issues.remove((label, "light: %s" % x))
     desc.world, issues = desc.world.without(source)
@@ -119,11 +118,11 @@ def _drop_map(desc, source):
 
 def _make_world(scene, desc, builder, strength, axis, state):
     """Make the World of desc.world, a convert.environment.WorldDescription (build.world), and assign it to scene: a
-    source's texture through the import's MaterialBuilder (None when it does not load: a dome's color, for the map of
-    the environment or of a V-Ray override what the World is without it, which may be none). The World before gets a
-    fake user when it would be left without one, so that saving keeps it. state, the run's world state (_world_state):
-    records the World made and the one faked. None, or the reason the World is not built: a failure removes what it made
-    (one World never costs the scene)."""
+    source's texture through the import's MaterialBuilder (None when it does not load: a dome's color, for another
+    source's map what the World is without it, which may be none). The World before gets a fake user when it
+    would be left without one, so that saving keeps it. state, the run's world state (_world_state): records the World
+    made and the one faked. None, or the reason the World is not built: a failure removes what it made (one World never
+    costs the scene)."""
     from .build import world as build_world
     from .convert.lights import DOME_NOT_LOADED
     worlds = {w.as_pointer() for w in bpy.data.worlds}
@@ -133,7 +132,7 @@ def _make_world(scene, desc, builder, strength, axis, state):
         while True:
             sources, drawn = wd.sources(), _world_images(wd, builder)
             lost = next((s for s, image in zip(sources, drawn)
-                         if s.node is None and s.texture is not None and image is None), None)
+                         if not s.dome and s.texture is not None and image is None), None)
             if lost is None:
                 break
             for x in lost.notes:  # they say how the image is drawn
@@ -144,8 +143,8 @@ def _make_world(scene, desc, builder, strength, axis, state):
             wd = desc.world
             if wd is None:
                 return None
-        # a lone dome's switches say which rays see it; an override alone leaves the others black
-        alone = len(sources) == 1 and (sources[0].node is not None or
+        # a lone dome's switches say which rays see it; an override or a Skylight alone leaves the others black
+        alone = len(sources) == 1 and (sources[0].dome or
                                        None not in (wd.camera, wd.glossy, wd.transmission))
         world = (build_world.make_world(sources[0], drawn[0], strength, axis) if alone else
                  build_world.make_split_world(wd, drawn, strength, axis))
@@ -464,7 +463,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
                    for s in desc.world.sources()]
         if earlier is not None:
             rep.issues.extend((label, "light: %s not imported: an earlier file of this import gave the World (%s)"
-                               % ("dome light" if s.node is not None else s.label, _name_of(earlier)))
+                               % ("dome light" if s.dome else s.label, _name_of(earlier)))
                               for label, s in sources)
         elif world_issue is not None:
             rep.issues.append((sources[0][0], "light: " + world_issue))

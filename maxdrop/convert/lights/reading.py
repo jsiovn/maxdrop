@@ -9,9 +9,10 @@ from ..params import finite
 from .ids import (
     _AMBIENT, _CONE, _DECAY, _IES_FILE, _IES_PARAMS, _NAMES, _NO_DIFFUSE, _NO_SPECULAR, _OLD_COLOR, _OLD_DEFAULTS,
     _OLD_FALLOFF, _OLD_HOTSPOT, _OLD_MULTIPLIER, _OLD_NAMES, _OLD_START, _ON, _OVERSHOOT, _PHOTOMETRIC,
-    _PHOTOMETRIC_FILE, _PHOTOMETRIC_PARAMS, _SHADOW, _STANDARD, _SUN_PARAMS, _WEB_ROTATION, ChunkError, CLASS,
-    DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError, MESH_OBJECT, MISSING, OMNI,
-    P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH, SPOT_DISTRIBUTION, STANDARD, SUN,
+    _PHOTOMETRIC_FILE, _PHOTOMETRIC_PARAMS, _SHADOW, _SKYLIGHT_MAP, _SKYLIGHT_PARAMS, _STANDARD, _SUN_PARAMS,
+    _WEB_ROTATION, ChunkError, CLASS, DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError,
+    MESH_OBJECT, MISSING, OMNI, P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH,
+    SPOT_DISTRIBUTION, STANDARD, SUN,
 )
 from .families import light_class
 
@@ -41,9 +42,7 @@ def read_params(scene, i, assets=None, ies_files=None):
     family = light_class(scene, i)
     if family == STANDARD:
         return _read_standard(scene, i)
-    if family == SKYLIGHT:
-        return {CLASS: SKYLIGHT}, []
-    if family in (PHOTOMETRIC, SUN, IES):
+    if family in (PHOTOMETRIC, SUN, IES, SKYLIGHT):
         return _read_blocks(scene, i, family, assets, ies_files)
     entry = scene.entry(i)
     refs = scene.refs(i)
@@ -98,9 +97,10 @@ def _file_name(entry):
 
 
 def _read_blocks(scene, i, family, assets, ies_files=None):
-    """The values of a photometric light, VRaySun or VRayIES: its parameters by name, its file's name."""
+    """The values of a photometric light, VRaySun, VRayIES or Skylight: its parameters by name, its file's name; a
+    Skylight's "map" the object index of its sky color map, None without one."""
     spec, where = {PHOTOMETRIC: (_PHOTOMETRIC_PARAMS, _PHOTOMETRIC_FILE), SUN: (_SUN_PARAMS, None),
-                   IES: (_IES_PARAMS, _IES_FILE)}[family]
+                   IES: (_IES_PARAMS, _IES_FILE), SKYLIGHT: (_SKYLIGHT_PARAMS, None)}[family]
     blocks, issues = _blocks(scene, i)
     if 0 not in blocks:
         raise LightError("no parameter block 0" + ("".join("; " + x for x in issues)))
@@ -113,6 +113,9 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
         issues.append("parameter block %d is missing: its defaults are used" % bid)
     if family == PHOTOMETRIC:
         values["shape"] = _PHOTOMETRIC[scene.entry(i).class_id]
+    if family == SKYLIGHT:
+        ref = blocks[0].get(_SKYLIGHT_MAP)
+        values["map"] = ref.index if isinstance(ref, pblock.Reference) else None
     entry = _asset(blocks, where, assets) if where else None
     values["file"] = _file_name(entry)
     web = family == PHOTOMETRIC and values["distribution"] not in (ISOTROPIC, SPOT_DISTRIBUTION, DIFFUSE_DISTRIBUTION)

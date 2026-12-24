@@ -259,7 +259,6 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
               "light: its strength is the sun's at the zenith: the sky model's dimming toward the horizon is not "
               "imported",
               "light: multiplier -1 is negative: 0 W"] + [NO_DECAY] * 6 + [
-              "light: not built: a Skylight is not imported yet (Skylight -> World is later work)",
               "light: overshoot is not imported: the spot lights its cone only",
               "light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
           "lights_photometric": [
@@ -367,10 +366,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                            "modifiers: Morpher is not applied: the mesh is its base shape"]
           + ["modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its bind shape"] * 2
           + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3,
-          "environment_sky": ["light: its color is its filter color: the sky model's sun color is not imported",
+          "environment_sky": ["light: a second Skylight: not imported (Blender has one World, FixtureSkyLight's)",
+                              "light: its color is its filter color: the sky model's sun color is not imported",
                               "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
-                              "horizon is not imported"]
-          + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3,  # Use Map off
+                              "horizon is not imported"],  # its VRaySky: Use Map off
           "environment": ["light: V-Ray's secondary matte override is not imported: it showed no effect in V-Ray 5.2",
                           "light: the ambient color is not black: not imported (V-Ray does not use it, the Scanline "
                           "Renderer adds it to every surface)",
@@ -381,7 +380,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "later work)"],
           "corona_environment": ["light: the environment map is a CoronaSky: not imported yet (environment -> World "
                                  "is later work)"],
-          "environment_owner": ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"],
+          "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a Skylight"],
           "daylight_vray": ["light: its color is its filter color: the sky model's sun color is not imported",
                             "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
                             "horizon is not imported",
@@ -397,7 +396,7 @@ LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0
                  ("0x45076885", "0x40791449"), ("0x71794f9d", "0x70ae52f2"), ("0x38732348", "0x201758b3"),
                  ("0x33fc7ae9", "0x54433dc5"), ("0x7c8b5b10", "0x4bd33e86")}
 # not built as lights: vray_lights' mesh light without a mesh and the domes (a dome is the World), vray_mesh_light's
-# mesh light without a mesh, lights_standard's Skylight (not in LIGHT_CLASSES)
+# mesh light without a mesh, lights_standard's Skylight (the World too, not in LIGHT_CLASSES)
 UNBUILT_LIGHTS = {"FixtureMesh", "FixtureDome", "FixtureDomeColor", "FixtureEmitterNone",
                   "FixtureEnvDome"}  # environment_dome: its dome is the World
 # mesh lights built as emitters: MESH nodes whose 3ds Max counts and box are the light's icon, not the mesh

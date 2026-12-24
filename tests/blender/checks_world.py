@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks of the World made from the environment's map or background color and V-Ray's overrides, alone or beside a
-dome light (convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray
+"""Checks of the World made from the environment's map or background color, V-Ray's overrides and a Skylight, alone or
+beside a dome light (convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray
 (its tree), undo and failures, two files in one run."""
 import contextlib
 import math
@@ -357,6 +357,135 @@ def check_world_override_alone():
           len(bpy.data.worlds) == 1 and "\nWorld:" not in body, body[:900])
 
 
+def _colors(world):
+    """{kind of ray: color x strength of the Background it reaches}, for messages."""
+    return {ray: tuple(round(c, 4) for c in _light(_background(world, ray))) for ray in RAYS}
+
+
+def check_world_skylight():
+    """environment_sky and lights_standard (Scanline): the first Skylight that is on lights, the camera, mirrors and
+    glass see the environment, black or not; environment_owner: V-Ray ignores one."""
+    value = DEFAULT_UNIT * _strength()
+    default = (0.95 * 255.0, 0.95 * 255.0, 255.0)  # a new Skylight's color
+    for name, node, swatch, times in (("environment_sky", "FixtureSkyLight", (200, 220, 255), 1.5),
+                                      ("lights_standard", "StdSky", default, 0.7)):
+        light = tuple(c * times * value for c in _linear(swatch))
+        body, world = _import([name]), bpy.context.scene.world
+        black = dict.fromkeys(("camera", "glossy", "transmission"), (0.0, 0.0, 0.0))
+        check("%s: its Skylight lights the diffuse rays, the others see black" % name,
+              world.name == node and _is_lit(world, dict(black, diffuse=light)) and
+              _visible(world) == (False, True, False), "%s %s" % (world.name, _visible(world)))
+        check("%s: the report says so, the node is an empty" % name,
+              "\nWorld: the Skylight %s (diffuse rays), in place of %s (kept)\n" % (node, USER_WORLD) in body and
+              bpy.data.objects[node].type == 'EMPTY', body[:900])
+        with _environment(background=(1.0, 0.0, 0.0)):
+            body, world = _import([name]), bpy.context.scene.world
+        red = dict.fromkeys(("glossy", "transmission"), (value, 0.0, 0.0))
+        check("%s over a red background: the camera, mirrors and glass see that" % name,
+              world.name == "Environment" and _is_lit(world, dict(red, diffuse=light)) and
+              close(_light(_background(world, "camera")), _shown((255, 0, 0), value), 1e-5) and
+              _visible(world) == (True, True, True) and
+              "\nWorld: the background color (camera, glossy and transmission rays), the Skylight %s (diffuse rays), "
+              "in place of" % node in body, "%s %s" % (_colors(world), body[:900]))
+    body = _import(["environment_owner"])
+    check("environment_owner: V-Ray renders nothing for its Skylight: the scene's World stays, a line",
+          bpy.context.scene.world.name == USER_WORLD and len(bpy.data.worlds) == 1 and "\nWorld:" not in body and
+          "FixtureOwnerSkyLight: light: not built: the current renderer is V-Ray" in body, body[:900])
+
+
+@contextlib.contextmanager
+def _sky_folder(image):
+    """A folder with environment_owner and its Skylight's map: a PNG file, or a file that is no image."""
+    folder = tempfile.mkdtemp(prefix="maxdrop-world-")
+    try:
+        shutil.copy(_path("environment_owner"), folder)
+        path = os.path.join(folder, "fixture_sky.png")
+        if image:
+            made = bpy.data.images.new("fixture_sky.png", 8, 4)
+            made.filepath_raw, made.file_format = path, 'PNG'
+            made.save()
+            bpy.data.images.remove(made)
+        else:
+            with open(path, "wb") as f:
+                f.write(b"not an image")
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def _skylights(**changes):
+    """What an import reads of each Skylight, changed."""
+    from maxdrop.convert import lights
+    read = lights.read_params
+
+    def changed(*args):
+        values, issues = read(*args)
+        return (dict(values, **changes) if lights.is_skylight(values) else values), issues
+
+    lights.read_params = changed
+    try:
+        yield
+    finally:
+        lights.read_params = read
+
+
+def check_world_skylight_map():
+    """environment_owner read as if the Scanline Renderer were current: its Skylight's map covers 70 % of its color;
+    without its image, or with one that does not load, the color alone and a line. In scene environment mode with that
+    map as the environment's: the map for every ray, or the background color for every ray and a line for each of the
+    two sources."""
+    from maxdrop.convert import lights
+    from maxdrop.reader import classids
+    fixtures = os.path.join(ROOT, "tests", "fixtures")
+    value, sky = DEFAULT_UNIT * _strength(), _linear((200, 220, 255))
+    said = "\nWorld: the Skylight FixtureOwnerSkyLight (diffuse rays), in place of %s (kept)\n" % USER_WORLD
+
+    def bitmap(scene):
+        return next(i for i in range(len(scene)) if (scene.entry(i) or _NONE).name == "Bitmap")
+
+    def drawn(node):
+        """The image of the Environment Texture a socket's link comes from."""
+        env = node.links[0].from_node if node.links else None
+        return env.image.name if env is not None and env.bl_idname == "ShaderNodeTexEnvironment" else ""
+
+    shared = dict(use_map=True, map=bitmap, map_issue="", background=(0.0, 1.0, 0.0))
+    with _environment(renderer=classids.SCANLINE_RENDERER), _sky_folder(False) as broken, _sky_folder(True) as folder:
+        for where, how in ((fixtures, "is not found"), (broken, "does not load")):
+            lost = "light: its texture fixture_sky.png %s: " % how
+            body, world = _import(["environment_owner"], where), bpy.context.scene.world
+            check("a Skylight's map whose image %s: its color by its multiplier, a line" % how,
+                  world.name == "FixtureOwnerSkyLight" and said in body and
+                  _is_lit(world, {"diffuse": tuple(c * 1.2 * value for c in sky)}) and
+                  body.count("FixtureOwnerSkyLight: %sits color is used" % lost) == 1, body[:900])
+            with _environment(**shared), _skylights(mode=lights.SKY_ENVIRONMENT):
+                body, world = _import(["environment_owner"], where), bpy.context.scene.world
+            check("the environment's map a Skylight takes, whose image %s: the background color for both, a line each"
+                  % how, world.name == "Environment" and
+                  _is_lit(world, {"diffuse": (0.0, 1.2 * value, 0.0), "glossy": (0.0, value, 0.0)}) and
+                  all(body.count("%s: %sthe background color is used" % (label, lost)) == 1
+                      for label in ("environment", "FixtureOwnerSkyLight")), body[:900])
+        body, world = _import(["environment_owner"], folder), bpy.context.scene.world
+        node = _background(world, "diffuse")
+        links = node.inputs["Color"].links
+        mix = links[0].from_node if links else None
+        made = mix is not None and mix.bl_idname == "ShaderNodeVectorMath" and mix.operation == 'MULTIPLY_ADD'
+        check("a Skylight's map at 70 %: over 30 % of its color, by its multiplier",
+              made and said in body and drawn(mix.inputs[0]).startswith("fixture_sky.png") and
+              close(tuple(mix.inputs[1].default_value), (0.7,) * 3, 1e-6) and
+              close(tuple(mix.inputs[2].default_value), tuple(0.3 * c for c in sky), 1e-5) and
+              abs(node.inputs["Strength"].default_value - 1.2 * value) < 1e-5, body[:900])
+        with _environment(**shared), _skylights(mode=lights.SKY_ENVIRONMENT):
+            body, world = _import(["environment_owner"], folder), bpy.context.scene.world
+        seen = {ray: _background(world, ray) for ray in RAYS}
+        check("the environment's map a Skylight takes: the whole map for every ray, by the multiplier for diffuse ones",
+              all(drawn(n.inputs["Color"]).startswith("fixture_sky.png") for n in seen.values()) and
+              abs(seen["diffuse"].inputs["Strength"].default_value - 1.2 * value) < 1e-5 and
+              abs(seen["glossy"].inputs["Strength"].default_value - value) < 1e-5 and
+              "\nWorld: the environment map (camera, glossy and transmission rays), the Skylight FixtureOwnerSkyLight "
+              "(diffuse rays), in place of" in body, body[:900])
+
+
 def check_world_split():
     """environment_dome: the invisible dome lights and is reflected, camera and transmission rays see the background."""
     body = _import(["environment_dome"])
@@ -465,13 +594,15 @@ def check_world_undo():
 
 
 def check_world_two_files():
-    """The first file of a run that gives a World gives it, a dome's or a background's; the later one's is a line."""
+    """The first file of a run that gives a World gives it, a dome's, a background's or a Skylight's; the later one's is a line."""
     earlier = "an earlier file of this import gave the World"
     for names, world, line in (
             (("environment_vray_color", "vray_dome"), "Environment",
              "FixtureDome: light: dome light not imported: %s (Environment)" % earlier),
             (("vray_dome", "environment_vray_color"), "FixtureDome",
              "environment: light: the background color not imported: %s (FixtureDome)" % earlier),
+            (("environment_vray_color", "environment_sky"), "Environment",
+             "FixtureSkyLight: light: the Skylight FixtureSkyLight not imported: %s (Environment)" % earlier),
             (("box_poly_standard", "environment_vray_color"), "Environment", "")):
         body = _import(names)
         got = sorted(w.name for w in bpy.data.worlds)

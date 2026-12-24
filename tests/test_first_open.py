@@ -313,7 +313,8 @@ class FileCensus(unittest.TestCase):
         built = sum(1 for n in desc.nodes if n.kind == convert_scene.LIGHT)
         not_built = sum(1 for _i, reason in desc.issues if reason.startswith("light: not built"))
         placed = sum(desc.placeholders.get(c, 0) for c in census["light_classes"])
-        self.assertEqual(census["light_nodes"], built + not_built + placed)
+        world = sum(1 for s in desc.world.sources() if s.node is not None)  # its Skylight
+        self.assertEqual(census["light_nodes"], built + not_built + placed + world)
 
     def test_cameras(self):
         census, desc = self.census("cameras.max")

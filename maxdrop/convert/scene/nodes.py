@@ -24,7 +24,7 @@ def _dome(desc, values, node, name, swatches, world):
 
 def _light(scene, desc, unlit, params, base, node, name, meters, swatches, world, assets=None, ies_files=None):
     """The key in desc.lights of light base on node (world: its reader world matrix), made on first use; None when it
-    is not built (unlit caches the reason, an issue on every node) and for a dome (_dome). params caches the light's
+    is not built (unlit caches the reason, an issue on every node), for a dome (_dome) and for a Skylight (describe()). params caches the light's
     values, whose issues are named on the first node; a description's on the first node of its key."""
     if base not in params and base not in unlit:
         try:
@@ -43,7 +43,7 @@ def _light(scene, desc, unlit, params, base, node, name, meters, swatches, world
     if lights.is_dome(params[base]):
         _dome(desc, params[base], node, name, swatches, world)
         return None
-    if lights.is_mesh_light(params[base]):  # an emitter (_emitter)
+    if lights.is_mesh_light(params[base]) or lights.is_skylight(params[base]):  # an emitter (_emitter), the World's
         return None
     scale = lights.area_scale(params[base], world)
     key = (base, scale)

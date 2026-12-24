@@ -6,7 +6,7 @@
 
     light_class(scene, i)               # VRAY, STANDARD, PHOTOMETRIC, SUN, IES or SKYLIGHT; None: not one read here
     values, issues = read_params(scene, i, assets, ies_files)   # the light's values, LightError without its block
-    not_built(values)                   # why a Skylight or an unknown VRayLight type is not built, else None
+    not_built(values)                   # why an unknown VRayLight type is not built, else None
     scale = area_scale(values, world)   # what a node's scale does to the area, rounded (part of the key)
     ld, issues = describe(key, name, values, meters, swatches, scale)   # LightDescription, or None and the reason
     is_dome(values)                     # a VRayLight dome: the scene's World, not a light (describe_dome)
@@ -143,7 +143,7 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   WEB_FILE or IES_FILE, UPWARD appended when the file sends light upward; a file without light, also with the
   override on, IES_DARK and 0 W. A file whose ballast-lamp factor is not above 0 gives no Profile, nor a web's file
   whose ballast factor is not.
-- Skylight: not built (the reason; its World is later work).
+- Skylight (ParamBlock2 0): a source of the World, not a light: convert.skylight.
 
 Every light shines along its local -Z, as Blender's spot, area and sun lights do: the node transform stays. Off ->
 hidden; affect diffuse / specular and V-Ray's contributions as for the VRayLight; ambient only, far attenuation: issues.
@@ -175,12 +175,12 @@ from .ids import (
     DOME_RADIANCE, _ON, _DECAY, _CONE, _OVERSHOOT, _NO_DIFFUSE, _NO_SPECULAR, _AMBIENT, _SHADOW,
     DECAY_NONE, DECAY_INVERSE, DECAY_SQUARE, _OLD_COLOR, _OLD_MULTIPLIER, _OLD_HOTSPOT, _OLD_FALLOFF, _OLD_START,
     _OLD_NAMES, _OLD_DEFAULTS, ISOTROPIC, SPOT_DISTRIBUTION, DIFFUSE_DISTRIBUTION, WEB, _PHOTOMETRIC_PARAMS,
-    _PHOTOMETRIC_FILE, _SUN_PARAMS, _IES_PARAMS, _IES_FILE, IES_SPHERE, IES_SHAPES, P_ON, P_TYPE, P_SIZE0, P_SIZE1,
+    _PHOTOMETRIC_FILE, _SUN_PARAMS, _IES_PARAMS, _IES_FILE, SKY_ENVIRONMENT, SKY_COLOR, IES_SPHERE, IES_SHAPES, P_ON, P_TYPE, P_SIZE0, P_SIZE1,
     P_COLOR, P_MULTIPLIER, P_DOUBLE_SIDED, P_INVISIBLE, P_UNITS, P_TEXMAP, P_TEXMAP_ON, P_AFFECT_DIFFUSE,
     P_AFFECT_SPECULAR, P_AFFECT_REFLECTIONS, P_DIRECTIONAL, P_TEMPERATURE, P_COLOR_MODE, P_DIFFUSE, P_SPECULAR,
     P_DOME_SPHERICAL, P_MESH_SOURCE, P_DOME_LOCKED, P_SHADOW, P_MESH_FLIP, SLOT_MESH, MESH_OBJECT, DEFAULTS, _NAMES,
     NO_MESH, EMITTER, EMITTER_CLASS, EMITTER_UNREAD, EMITTER_MODIFIERS, EMITTER_TEXMAP, EMITTER_CONTRIBUTION,
-    EMITTER_GLOSSY, EMITTER_SHADOW, SPREAD_UNITS, EMITTER_FLAT, NOT_SKYLIGHT, DOME_OFF, SECOND_DOME, DOME_MIRRORED,
+    EMITTER_GLOSSY, EMITTER_SHADOW, SPREAD_UNITS, EMITTER_FLAT, DOME_OFF, SECOND_DOME, DOME_MIRRORED,
     DOME_FLAT, DOME_NO_TEXTURE, DOME_ROOT, DOME_NOT_FOUND, DOME_NOT_LOADED, DOME_PROJECTION, DOME_CORONA, DOME_VERTICAL,
     DOME_AXIAL,
     DOME_SWITCH, DOME_PLACEMENT, ENV_PLACEMENT, DOME_OUTPUT, DOME_GAMMA, DOME_FLOAT_OFF, DOME_CROP, DOME_SHADOW,
@@ -191,7 +191,7 @@ from .ids import (
     IES_WATTS, WEB_PROFILE, IES_PROFILE, UPWARD, DIRECTIONAL_SPREAD, DIRECTIONAL_ABOVE,
 )
 from .families import (
-    LightDescription, light_class, area, area_scale, watts, light_color, is_dome, is_mesh_light,
+    LightDescription, light_class, area, area_scale, watts, light_color, is_dome, is_mesh_light, is_skylight,
     not_built, describe, _rays, _nonnegative, _cone, WEB_CONE, WEB_BLEND, point_watts, _describe_standard,
     _describe_photometric, _describe_sun, _describe_ies, _ies_radius, _DESCRIBE, Profile, _profile, _shine, _turn,
     _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread,

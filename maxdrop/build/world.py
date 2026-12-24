@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The scene's World from its sources (convert.lights WorldSource: a dome light, V-Ray's overrides, the environment's
-map or color).
+"""The scene's World from its sources (convert.lights WorldSource: a dome light, V-Ray's overrides, a Skylight, the
+environment's map or color).
 
     world = make_world(dd, image, strength, axis)   # a new World of one source; image: the bpy Image of dd.texture, or
                                                     # None
@@ -12,10 +12,11 @@ map or color).
 
 The World's Background has the dome's color, or with a texture an Environment Texture of its image, and the
 strength dd.radiance x strength (the import's Light Strength) x the texture's amount; an image the converter made
-Linear Rec.709 for its gamma gets a Gamma node, as a material's image does (texmaps.drawn_gamma). Directions:
-Texture Coordinate Generated is the direction in Blender's world; axis (a 3x3 mathutils Matrix: the import's axis
-conversion, file to Blender) and dd.rotation take it into the dome's frame. A hemisphere multiplies the strength by (local Z > 0). The
-texture is looked up as V-Ray does (convert.lights, "A dome light"): V-Ray's u = 0.5 + (phi + turn) / 2 pi runs the
+Linear Rec.709 for its gamma gets a Gamma node, as a material's image does (texmaps.drawn_gamma). A texture that covers
+a part of the source's color (dd.cover, a Skylight's) is mixed over it, texture x amount x cover + color x (1 - cover),
+in a Vector Math node. Directions: Texture Coordinate Generated is the direction in Blender's world; axis (a 3x3
+mathutils Matrix: the import's axis conversion, file to Blender) and dd.rotation take it into the dome's frame. A
+hemisphere multiplies the strength by (local Z > 0). The texture is looked up as V-Ray does (convert.lights, "A dome light"): V-Ray's u = 0.5 + (phi + turn) / 2 pi runs the
 other way round from Blender's equirectangular u = 0.5 - phi / 2 pi, so the direction is mirrored in Y and turned
 by -turn about Z: a Mapping node of scale (1, -1, 1), whose rotation R' = Rz(-turn) F T F (F the mirror, T the
 direction's turn into the texture's frame) makes R' (F d) = Rz(-turn) F T d (checked against V-Ray renders at
@@ -34,7 +35,7 @@ that is not one color in every direction (an image, a hemisphere) as a light, wi
 takes the last branch, so the diffuse source is there, and a rough reflection gets a part of its light from it (an
 eighth to a fifth at roughness 0.4; none with plain colors). EEVEE asks the World once for reflections and refractions,
 with both outputs 1: glass shows the glossy source there. Camera, glossy and transmission rays that no source feeds
-(one of V-Ray's overrides over a black environment) get a black Background: Cycles has no switch set here for
+(one of V-Ray's overrides, or a Skylight, over a black environment) get a black Background: Cycles has no switch set here for
 transmission rays, and EEVEE has none at all.
 """
 import bpy
@@ -57,7 +58,7 @@ def _turn_z(angle):
 
 def make_world(dd, image=None, strength=1.0, axis=None):
     """A new World named after its one source (not assigned to any scene)."""
-    world, nodes, links, out = _new_world(dd.name or "Dome")
+    world, nodes, links, out = _new_world(dd)
     bg, seen = _source(nodes, links, dd, image, strength, axis)
     shader = bg.outputs["Background"]
     if seen is not None:
@@ -73,7 +74,7 @@ def make_world(dd, image=None, strength=1.0, axis=None):
 
 def make_split_world(wd, images, strength=1.0, axis=None):
     """A new World named after wd.main (not assigned to any scene), each kind of ray reaching its own source."""
-    world, nodes, links, out = _new_world(wd.main.name or "Dome")
+    world, nodes, links, out = _new_world(wd.main)
     drawn = {}  # source -> (the shader of the camera's rays, the one of the others)
     for k, (source, image) in enumerate(zip(wd.sources(), images)):
         bg, seen = _source(nodes, links, source, image, strength, axis, source is wd.camera, -k * SOURCE_STEP)
@@ -103,9 +104,9 @@ def make_split_world(wd, images, strength=1.0, axis=None):
     return world
 
 
-def _new_world(name):
-    """(a new World with a World Output alone, its nodes, its links, that output)."""
-    world = bpy.data.worlds.new(name)
+def _new_world(source):
+    """(a new World named after source with a World Output alone, its nodes, its links, that output)."""
+    world = bpy.data.worlds.new(source.name or ("Dome" if source.dome else "Skylight"))
     tree = compat.node_tree(world)
     tree.nodes.clear()
     out = tree.nodes.new("ShaderNodeOutputWorld")
@@ -137,7 +138,8 @@ def _source(nodes, links, dd, image, strength, axis, camera=True, y=0.0):
     dome = Matrix(dd.rotation)  # the dome's axes in the file's frame
     to_file = (axis if axis is not None else Matrix.Identity(3)).transposed()  # a rotation: its inverse
     texture = dd.texture if image is not None else None
-    value = dd.radiance * strength * (texture.amount if texture is not None else 1.0)
+    mixed = texture is not None and dd.cover < 1.0
+    value = dd.radiance * strength * (texture.amount if texture is not None and not mixed else 1.0)
     coords = seen = None
     if texture is not None or dd.hemisphere:
         coords = nodes.new("ShaderNodeTexCoord")
@@ -162,6 +164,14 @@ def _source(nodes, links, dd, image, strength, axis, camera=True, y=0.0):
             power.inputs["Gamma"].default_value = gamma
             links.new(color, power.inputs["Color"])
             color = power.outputs["Color"]
+        if mixed:
+            over = nodes.new("ShaderNodeVectorMath")
+            over.operation = 'MULTIPLY_ADD'
+            over.location = (-X_STEP, 0.0)
+            links.new(color, over.inputs[0])
+            over.inputs[1].default_value = (dd.cover * texture.amount,) * 3
+            over.inputs[2].default_value = tuple(c * (1.0 - dd.cover) for c in dd.color)
+            color = over.outputs["Vector"]
         links.new(color, bg.inputs["Color"])
         if texture.shown and camera:
             seen = _camera_background(nodes, links, color, value)
