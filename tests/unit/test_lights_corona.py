@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of a CoronaLight (maxdrop/convert/lights/corona.py): the values of the two Corona fixtures against their
-oracles, each light's description, the units, both sides, a scaled node, what is not imported. No Blender.
+oracles, each light's description, the units, both sides, a scaled node. No Blender. Its IES file, map,
+directionality and cylinder: test_lights_corona_more.py.
 
 The expected powers are the rows of docs/FORMAT.md, "Corona lights, measured".
 
@@ -162,14 +163,6 @@ class Fixture(unittest.TestCase):
         self.assertAlmostEqual(ld.watts, 2.0 * one)
         self.assertEqual(self.lines("FixtureCrnTwoSided"), ["light: " + L.CRN_BOTH_SIDES])
 
-    def test_what_is_not_imported_yet(self):
-        for name, line in (("FixtureCrnTex", L.TEXMAP), ("FixtureCrnDir", L.CRN_DIRECTIONALITY % 0.7),
-                           ("FixtureCrnIes", L.CRN_IES % "fixture_crn.ies"),
-                           ("FixtureCrnCyl", "not built: " + L.CRN_NO_CYLINDER)):
-            self.assertEqual(self.lines(name), ["light: " + line])
-        cylinder = self.nodes["FixtureCrnCyl"]
-        self.assertEqual((cylinder.kind, cylinder.class_name, cylinder.light), (conv.EMPTY, "CoronaLight", None))
-
     def test_nodes(self):
         """The targeted one is a Look At node; the instance shares its light; the scaled one has twice the area."""
         aimed = self.nodes["FixtureCrnTargeted"]
@@ -255,13 +248,10 @@ class Rule(unittest.TestCase):
                                        (0, 1, ("include", 0, "s"))):
             self.assertEqual(describe(listed=listed, include=include)[1], [L.CRN_LIST % words])
 
-    def test_an_ies_file_without_a_name(self):
-        self.assertEqual(describe(ies=True)[1], [L.CRN_IES % L.NO_FILE])
-
     def test_unknown_values(self):
         self.assertEqual(L.not_built(light(shape=9)), L.CRN_NO_SHAPE % 9)
         self.assertEqual(L.not_built(light(shape=-1)), L.CRN_NO_SHAPE % -1)
-        self.assertEqual(L.not_built(light(shape=L.CRN_CYLINDER)), L.CRN_NO_CYLINDER)
+        self.assertIsNone(L.not_built(light(shape=L.CRN_CYLINDER)))
         ld, issues = describe(units=7, color_mode=5)
         self.assertEqual((ld.power, ld.color), (describe()[0].power, (1.0, 1.0, 1.0)))
         self.assertEqual(issues, [L.CRN_UNKNOWN % ("intensity unit", 7, 0), L.CRN_UNKNOWN % ("color mode", 5, 0)])
@@ -271,7 +261,7 @@ class Rule(unittest.TestCase):
         self.assertEqual((ld.power, issues), (0.0, [L.NEGATIVE % ("intensity", -2.0)]))
         for shape in L.CRN_BUILT:
             ld, issues = describe(shape=shape, width=3e38, height=3e38, intensity=3e38, meters=1000.0)
-            self.assertEqual((ld.power, ld.watts, issues), (0.0, 0.0, [L.OUT_OF_RANGE]), shape)
+            self.assertEqual((ld.power, ld.watts, issues[-1:]), (0.0, 0.0, [L.OUT_OF_RANGE]), shape)
         self.assertEqual(describe(width=0.0, units=L.CRN_LM)[0].radius, 0.0)
         self.assertEqual(describe(width=3e38, meters=1000.0, units=L.CRN_LM)[0].radius, 0.0)
 

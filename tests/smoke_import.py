@@ -147,7 +147,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # its environment Bitmap's and GI override's missing files, ambient color, light tint and level,
                   # V-Ray's secondary matte override
                   "environment.max": 6,
-                  # its CoronaSky, both sides, directionality, IES file, map, cylinder, two switches of the hidden one
+                  # its CoronaSky, both sides, directionality, IES file not found, map, cylinder, two switches of the
+                  # hidden one
                   "corona_lights.max": 8,
                   "corona_environment.max": 1,  # its CoronaSky
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)

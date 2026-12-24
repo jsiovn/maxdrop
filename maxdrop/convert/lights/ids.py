@@ -100,7 +100,7 @@ _SKYLIGHT_PARAMS = {"color": (0, 0, (0.95, 0.95, 1.0)), "map_amount": (0, 1, 100
                     "mode": (0, 7, SKY_COLOR), "multiplier": (0, 10, 1.0), "on": (0, 13, 1)}
 _SKYLIGHT_MAP = 2  # block 0: the sky color map, a percentage of it (map_amount) over the color
 CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER = 0, 1, 2, 3  # a CoronaLight's shape
-CRN_BUILT = (CRN_SPHERE, CRN_RECTANGLE, CRN_DISK)
+CRN_BUILT = (CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER)
 CRN_DEFAULT, CRN_LM, CRN_CD, CRN_LX = 0, 1, 2, 3  # its intensity units
 CRN_COLOR, CRN_KELVIN, CRN_TEXMAP = 0, 1, 2  # its color mode
 # the defaults of intensity, width and height are MaxDrop's (the fixtures set them), the others a new light's
@@ -228,13 +228,27 @@ SUN_NO_DIRECTION = "its node has no usable direction (a scale of 0): it shines a
 SUN_NEAREST = "the sun was not measured in V-Ray with %s: it is taken with %s"
 SUN_OZONE = "its ozone %.3g is not imported: it has the light of ozone %g (more ozone dims it, most when it is low)"
 SUN_LOW = ("the dimming by its turbidity was not measured this low (%g degrees high): it is dimmed as at %g degrees")
-CRN_NO_CYLINDER = "a CoronaLight's cylinder is not imported yet"
 CRN_NO_SHAPE = "shape %d is not a CoronaLight shape"
 CRN_UNKNOWN = "its %s %d is not known: %d is used"
 CRN_NO_MAP = "its color mode is a texture map and it has none: the light has its color"
 CRN_BOTH_SIDES = "emits on both sides: Blender's area light shines on the side it faces, as bright as in Corona"
-CRN_IES = "its IES file %s is not imported yet: it shines as without one"
-CRN_DIRECTIONALITY = "directionality %g is not imported yet: it shines as with 0"
+CRN_CYLINDER_SHAPE = ("a sphere of its radius where the cylinder starts (Corona's runs %.3g m along the light's own Z "
+                      "from there and gives no light off its ends)")
+CRN_IES = "its IES file %s is not used (%s): it shines as without one"
+CRN_IES_MISSING = "not found: beside the scene, in its maps or textures folder or a texture search folder it would be"
+CRN_IES_BALLAST = "its ballast factor is not above 0"
+CRN_IES_SHAPE = "a sphere %.3g m across with an IES file (not measured in Corona)"
+CRN_IES_ALONE = "%s is not imported with an IES file"
+CRN_DIRECTIONALITY = "directionality %g is not imported on a %s: it shines as with 0"
+CRN_SPREAD = ("directionality %s: a spread of %.1f degrees and %.3f times the power; only Cycles narrows it (EEVEE "
+              "shines with that power over the whole hemisphere)")
+CRN_MAP = ("its texture %s colors it through its nodes in Cycles, laid over its whole face (not measured in Corona); "
+           "EEVEE ignores a light's nodes and draws it white; an image that does not load leaves the light its color")
+CRN_MAP_KEPT = "its texture %s is not imported (%s): the light has its color"
+CRN_MAP_ISSUE = "its texture %s: %s"
+CRN_MAP_LOST = "its image %s is not found"
+CRN_MAP_NOTHING = "it converts to nothing"
+CRN_MAP_POINT = "Blender lays none over a point light"
 CRN_LIST = "its %s list (%d object%s) is not imported: it lights every object"
 CRN_CAUSTICS = "visible in caustics off is not imported"
 CRN_OCCLUDE = "occlude other lights off: no Blender light blocks another's light, whatever this switch says"

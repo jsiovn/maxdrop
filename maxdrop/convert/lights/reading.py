@@ -4,18 +4,23 @@
 
 """A light's parameter blocks read into one dictionary: read_params(); the sky a CoronaSun shines through."""
 import collections
+import functools
+import traceback
 
 from ... import pathnames
 from ...reader import classids, pblock
+from ...reader import materials as reader_materials
+from .. import texmaps
+from ..materials import MapRef
 from ..params import finite
 from .ids import (
     _AMBIENT, _CONE, _CORONA_FILE, _CORONA_LIST, _CORONA_MAP, _CORONA_PARAMS, _CORONA_SKY_TURBIDITY, _CORONA_SUN_LIST,
     _CORONA_SUN_PARAMS, _DECAY, _IES_FILE, _IES_PARAMS, _NAMES, _NO_DIFFUSE, _NO_SPECULAR, _OLD_COLOR, _OLD_DEFAULTS,
     _OLD_FALLOFF, _OLD_HOTSPOT, _OLD_MULTIPLIER, _OLD_NAMES, _OLD_START, _ON, _OVERSHOOT, _PHOTOMETRIC,
     _PHOTOMETRIC_FILE, _PHOTOMETRIC_PARAMS, _SHADOW, _SKYLIGHT_MAP, _SKYLIGHT_PARAMS, _STANDARD, _SUN_PARAMS,
-    _WEB_ROTATION, ChunkError, CLASS, CORONA, CORONA_SUN, DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES,
-    ISOTROPIC, LightError, MESH_OBJECT, MISSING, OMNI, P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK,
-    SLOT_MESH, SPOT_DISTRIBUTION, STANDARD, SUN,
+    _WEB_ROTATION, ChunkError, CLASS, CORONA, CORONA_SUN, CRN_MAP_LOST, CRN_MAP_NOTHING, CRN_TEXMAP,
+    DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError, MESH_OBJECT, MISSING, OMNI,
+    P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH, SPOT_DISTRIBUTION, STANDARD, SUN,
 )
 from .families import light_class
 
@@ -38,10 +43,11 @@ def _value(block, pid, issues, default=None, name=None):
 def read_params(scene, i, assets=None, ies_files=None):
     """(values of light object i, issues); LightError without its block. A VRayLight's are {parameter id: value} of
     every id of DEFAULTS, the others' {name: value} with CLASS; assets (reader.assets.AssetTable) names the file of
-    a web or IES light; ies_files (convert.ies.Lookup) reads the IES file of a VRayIES and of a photometric web
-    light: values "ies_name" (the base name of the file found, or None), "photometry" (convert.ies.Photometry, or
-    None) and "photometry_issue" (why a file found is not read, or None); a web light's also "rotation" (block 3,
-    parameters 1 to 3: X, Y, Z in degrees, an animated one 0, an issue)."""
+    a web, IES or Corona light; ies_files (convert.ies.Lookup) reads the IES file of a VRayIES, of a photometric
+    web light and of a CoronaLight that uses one: values "ies_name" (the base name of the file found, or
+    None), "photometry" (convert.ies.Photometry, or None) and "photometry_issue" (why a file found is not read, or
+    None); a web light's also "rotation" (block 3, parameters 1 to 3: X, Y, Z in degrees, an animated one 0, an
+    issue)."""
     family = light_class(scene, i)
     if family == STANDARD:
         return _read_standard(scene, i)
@@ -108,7 +114,8 @@ def _listed(block, pid):
 def _read_blocks(scene, i, family, assets, ies_files=None):
     """The values of a photometric light, VRaySun, VRayIES, Skylight, CoronaLight or CoronaSun: its parameters by
     name, its file's name; a Skylight's and a CoronaLight's "map" the object index of its map, None without one; a
-    CoronaLight's "ies" whether it holds an IES file and uses it; Corona's "listed" how many nodes the exclude list
+    CoronaLight's "ies" whether it holds an IES file and uses it, its "texture" the function _texture for its meters
+    when its color is that map, else None; Corona's "listed" how many nodes the exclude list
     holds."""
     spec, where = {PHOTOMETRIC: (_PHOTOMETRIC_PARAMS, _PHOTOMETRIC_FILE), SUN: (_SUN_PARAMS, None),
                    IES: (_IES_PARAMS, _IES_FILE), SKYLIGHT: (_SKYLIGHT_PARAMS, None),
@@ -130,6 +137,10 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
         values["map"] = ref.index if isinstance(ref, pblock.Reference) else None
     if family == CORONA:
         values["ies"] = bool(values["ies_on"]) and blocks[0].get(_CORONA_FILE[1]) is not None
+        values["texture"] = None
+        if values["color_mode"] == CRN_TEXMAP and values["map"] is not None:
+            values["texture"] = functools.partial(_texture, scene, values["map"], assets,
+                                                  ies_files.index if ies_files is not None else None)
     if family in (CORONA, CORONA_SUN):
         values["listed"] = _listed(blocks[0], _CORONA_LIST if family == CORONA else _CORONA_SUN_LIST)
     entry = _asset(blocks, where, assets) if where else None
@@ -139,12 +150,48 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
         block = blocks.get(_WEB_ROTATION[0][0])
         values["rotation"] = tuple(0.0 if block is None else _value(block, pid, issues, 0.0, "web %s rotation" % axis)
                                    for (_bid, pid), axis in zip(_WEB_ROTATION, "XYZ"))
-    if family == IES or web:
+    if family == IES or web or values.get("ies"):
         values["ies_name"] = values["photometry"] = values["photometry_issue"] = None
         if ies_files is not None and entry is not None:
             values["ies_name"], values["photometry"], values["photometry_issue"] = ies_files.found(entry.path,
                                                                                                    entry.resolved)
     return values, issues
+
+
+def _texture(scene, i, assets, index, meters):
+    """(name, graph, issues) of map object i as the color of a CoronaLight: its convert.texmaps TextureGraphIR, its
+    image files looked up by index (a convert.textures.TextureIndex), meters per file unit; graph None and the reason in
+    issues when it converts to nothing, an image is not found or a texture rule fails (it costs the light its map, never
+    the scene)."""
+    name = "object %d" % i
+    try:
+        graph = reader_materials.MaterialGraph(scene)
+        name = graph.get(i).name or name
+        converter = texmaps.TexmapConverter(graph, assets, textures=index, renderer=texmaps.CORONA_RENDERER,
+                                            meters=meters)
+        out = converter.convert(MapRef(i), texmaps.COLOR)
+    except ChunkError as exc:
+        return name, None, [str(exc)]
+    except Exception as exc:
+        print("MaxDrop: texture %s of a CoronaLight not converted:\n%s" % (name, traceback.format_exc()), end="")
+        return name, None, ["%s: %s" % (type(exc).__name__, exc)]
+    if out is None:
+        return name, None, [reason for _index, reason in converter.stats.issues] or [CRN_MAP_NOTHING]
+    lost = next((n.name for n in _nodes(out.root) if isinstance(n, texmaps.Image) and n.found is None), None)
+    if lost is not None:
+        return name, None, [CRN_MAP_LOST % lost]
+    return name, out, list(out.issues)
+
+
+def _nodes(root):
+    """Every node of a texture graph, a shared one once."""
+    seen, stack = {}, [root]
+    while stack:
+        n = stack.pop()
+        if id(n) not in seen:
+            seen[id(n)] = n
+            stack.extend(texmaps._children(n))
+    return seen.values()
 
 
 class CoronaSky(collections.namedtuple("CoronaSky", "turbidity issue")):

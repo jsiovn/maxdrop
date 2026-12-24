@@ -31,10 +31,20 @@ Those watts are small for a narrow beam, and EEVEE culls a light where its estim
 below the scene's light threshold (0.01 by default: a narrow file's light of 2.5 W went dark about 2 m away), so a
 profile light gets a custom distance of PROFILE_REACH instead (Light.use_custom_distance; Cycles ignores it,
 measured on 4.2 and 5.2).
+A light with a texture (convert.lights: a CoronaLight's map, on an area light) gets its graph drawn by the materials'
+own nodes into the Color of its Emission. Texture Coordinate > UV runs from 0 to 1 along the light's local X and Y over
+its face, a disk's too (measured on 4.2, 4.5 and 5.2; one value over a whole point light), whatever map channel the map
+asks for. Light.color multiplies what the nodes give, so it turns white, which is what EEVEE draws. A graph that gives
+no nodes (its image does not load) leaves the light its color, a line on the console.
 """
+import traceback
+
 import bpy
 
 from .. import compat
+from .materials.builder import MaterialBuilder
+from .materials.sockets import COLOR, _in
+from .materials.tree import _Tree
 
 PROFILE_REACH = 100.0  # m: EEVEE's cutoff for a light with a profile, past any room
 
@@ -71,10 +81,53 @@ def make_light(ld, strength=1.0, texts=None):
         light.use_custom_distance = True
         light.cutoff_distance = PROFILE_REACH
     light.color = ld.color
+    if ld.texture is not None and _paint(light, ld.texture):
+        light.color = (1.0, 1.0, 1.0)
     light.diffuse_factor = ld.diffuse
     light.specular_factor = ld.specular
     light.use_shadow = ld.shadow
     return light
+
+
+class _LightTree(_Tree):
+    """The nodes of a texture graph in a light's tree: a material's tree without a material."""
+
+    def __init__(self, builder, light, tree):  # not _Tree's: it would clear the tree and add a Principled BSDF
+        self.builder, self.label = builder, "light %s" % light.name
+        self.nodes, self.links = tree.nodes, tree.links
+        self.memo, self.uvs, self.texture_nodes = {}, {}, {}
+        self.clip_masks, self.clipped = {}, {}
+        self.columns, self.row = {}, 0.0
+
+    def uv(self, channel, depth):
+        return super().uv(1, depth)
+
+    def texture_node(self, img, depth):
+        tex = super().texture_node(img, depth)
+        vector = _in(tex, "Vector")
+        if not vector.is_linked:
+            self.links.new(self.uv(1, depth + 1), vector)
+        return tex
+
+
+def _paint(light, graph):
+    """Draw graph, a convert.texmaps TextureGraphIR, into the Color of light's Emission; False when it gives no nodes
+    (the light's tree is then as it was) or fails: one map never costs the scene."""
+    tree, emission, _output = compat.light_nodes(light)
+    builder = MaterialBuilder()  # its images are in the file: the materials' builder reuses them
+    try:
+        drawn = _LightTree(builder, light, tree).graph(graph.root, COLOR, 0)
+    except Exception:
+        print("MaxDrop: texture of light %s not built:\n%s" % (light.name, traceback.format_exc()), end="")
+        drawn = None
+    for label, reason in builder.issues():
+        print("MaxDrop: %s: %s" % (label, reason))
+    if not isinstance(drawn, bpy.types.NodeSocket):
+        tree.nodes.clear()
+        compat.light_nodes(light)
+        return False
+    tree.links.new(drawn, emission.inputs["Color"])
+    return True
 
 
 def _lookup(tree, rows, socket):

@@ -16,6 +16,7 @@ from .checks_objects import check_camera_settings, check_ignore_option
 from .checks_lights import (
     check_dome_undo, check_ies_cleanup, check_ies_light, check_light_nodes, check_light_spread, check_spread_cancel,
 )
+from .checks_corona import check_corona_ies, check_corona_map, check_light_texture
 from .checks_maps import check_builder_volume, check_curve_step
 from .checks_operator import check_mesh_steps, check_read_cancel, check_worker_errors
 from .checks_builder import (
@@ -170,6 +171,11 @@ def main():
                                  ("ies light", check_ies_light),
                                  ("ies cleanup", lambda: check_ies_cleanup(
                                      os.path.join(ROOT, "tests", "fixtures", "lights_photometric.max"))),
+                                 ("corona ies", lambda: check_corona_ies(
+                                     os.path.join(ROOT, "tests", "fixtures", "corona_lights.max"))),
+                                 ("corona map", lambda: check_corona_map(
+                                     os.path.join(ROOT, "tests", "fixtures", "corona_lights.max"))),
+                                 ("light texture", check_light_texture),
                                  ("spread cancel", lambda: check_spread_cancel(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_mesh_light.max"))),
                                  ("benchmark", lambda: _bench().run(check))):

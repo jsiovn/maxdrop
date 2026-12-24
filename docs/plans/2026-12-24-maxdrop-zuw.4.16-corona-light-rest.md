@@ -37,12 +37,12 @@ disk area light, and is one value over a whole point light; `Light.color` multip
 **Files:** `maxdrop/convert/lights/{ids,reading,corona,families,description,__init__}.py`,
 `tests/unit/test_lights_corona_more.py` (new), `tests/unit/test_lights_corona.py`, `tests/unit/test_convert_scene.py`
 
-- [ ] Tests first: each unit's flux with a file, the profile's lookup, radius per shape, the lines of a missing and an
+- [x] Tests first: each unit's flux with a file, the profile's lookup, radius per shape, the lines of a missing and an
   unread file, a dark file; the directionality rows and a value between two; the cylinder's flux, radius and scale; the
   map: drawn, one color, not found, not converted, a rule that raises, on a point light
-- [ ] Run them: they fail
-- [ ] Implement; move the pins `test_what_is_not_imported_yet`, ISSUES and UNBUILT_LIGHTS
-- [ ] Plain tests of the lights and the scene pass
+- [x] Run them: they fail
+- [x] Implement; move the pins `test_what_is_not_imported_yet`, ISSUES and UNBUILT_LIGHTS
+- [x] Plain tests of the lights and the scene pass
 
 ### Task 2: The light's nodes
 
@@ -50,19 +50,19 @@ disk area light, and is one value over a whole point light; `Light.color` multip
 `tests/blender/run.py` (docstring), `tests/blender/tables.py`, `tests/blender/checks_lights.py`,
 `tests/smoke_import.py`
 
-- [ ] Checks: FixtureCrnTex's nodes reach the Emission's Color; an image that loads, one that does not; a file written
+- [x] Checks: FixtureCrnTex's nodes reach the Emission's Color; an image that loads, one that does not; a file written
   beside a copy of corona_lights gives FixtureCrnIes its IES Texture; FixtureCrnDir's spread; FixtureCrnCyl's radius
-- [ ] Implement `_paint()` on a `_Tree` for lights; Blender 5.2 passes
+- [x] Implement `_paint()` on a `_Tree` for lights; Blender 5.2 passes
 
 ### Task 3: Docs
 
 **Files:** `docs/SUPPORT.md`, `docs/FORMAT.md`, `CHANGELOG.md`
 
-- [ ] What is imported, what is a line, what is not measured
+- [x] What is imported, what is a line, what is not measured
 
 ### Task 4: Clean up the diff
 
-- [ ] Read `git diff <BASE>`: no leftovers, no path or name of this machine, no file over 1000 lines
+- [x] Read `git diff <BASE>`: no leftovers, no path or name of this machine, no file over 1000 lines
 
 ## Verification
 

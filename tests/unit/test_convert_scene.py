@@ -370,12 +370,17 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                           "light: the global light tint is not white: not imported, the lights keep their own colors"],
           # corona_lights: FixtureCrnTwoSided, FixtureCrnDir, FixtureCrnIes, FixtureCrnTex, FixtureCrnCyl and the two
           # switches of FixtureCrnHidden
-          "corona_lights": ["light: directionality 0.7 is not imported yet: it shines as with 0",
+          "corona_lights": ["light: directionality 0.7: a spread of 27.1 degrees and 1.984 times the power; only "
+                            "Cycles narrows it (EEVEE shines with that power over the whole hemisphere)",
                             "light: emits on both sides: Blender's area light shines on the side it faces, as bright as "
                             "in Corona",
-                            "light: its IES file fixture_crn.ies is not imported yet: it shines as without one",
-                            "light: its texture is not imported: the light has its color",
-                            "light: not built: a CoronaLight's cylinder is not imported yet",
+                            "light: its IES file fixture_crn.ies is not used (not found: beside the scene, in its maps "
+                            "or textures folder or a texture search folder it would be): it shines as without one",
+                            "light: its cylinder shape is a sphere of its radius where the cylinder starts (Corona's "
+                            "runs 0.04 m along the light's own Z from there and gives no light off its ends)",
+                            "light: its texture FixtureCrnTexMap colors it through its nodes in Cycles, laid over its "
+                            "whole face (not measured in Corona); EEVEE ignores a light's nodes and draws it white; an "
+                            "image that does not load leaves the light its color",
                             "light: occlude other lights off: no Blender light blocks another's light, whatever this "
                             "switch says",
                             "light: the environment map is a CoronaSky: not imported yet (environment -> World is "
@@ -398,8 +403,7 @@ LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
 # not built as lights: vray_lights' mesh light without a mesh and the domes (a dome is the World), vray_mesh_light's
 # mesh light without a mesh, lights_standard's Skylight (the World too, not in LIGHT_CLASSES)
 UNBUILT_LIGHTS = {"FixtureMesh", "FixtureDome", "FixtureDomeColor", "FixtureEmitterNone",
-                  "FixtureEnvDome",  # environment_dome: its dome is the World
-                  "FixtureCrnCyl"}  # corona_lights: a cylinder
+                  "FixtureEnvDome"}  # environment_dome: its dome is the World
 # mesh lights built as emitters: MESH nodes whose 3ds Max counts and box are the light's icon, not the mesh
 EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmitterOwn"}
 # meshes under a converted smoother with Smooth Result: no sharp edge (modifier_pivot's reference, stack_basic's box)

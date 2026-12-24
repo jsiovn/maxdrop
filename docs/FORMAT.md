@@ -3948,9 +3948,42 @@ X times Y on the area of a rectangle and a disk in the default unit and in lx, X
 analogy, not measured. The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959), linear whatever
 the scene's gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility to camera,
 glossy and transmission rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also without a
-file: only with a file in 125 does it mean anything. The cylinder, the IES file, the texmap and the directionality are
-not converted yet, the exclude list and "visible in caustics" off are not imported: a line in the report each.
+file: only with a file in 125 does it mean anything. The exclude list and "visible in caustics" off are not imported: a
+line in the report each.
 "Occlude other lights" off is one too, though it is what Blender does anyway: its lights never block another's light.
+
+**The rest of a CoronaLight in MaxDrop** (maxdrop-zuw.4.16; Blender 4.2.23, 4.5.16 and 5.2 render the same; the numbers
+are Cycles 5.2 at Light Strength 1 in the setups above). A line in the report each.
+
+- **Cylinder**: a point light of its radius where the node stands, the cylinder's lower end, with the flux of the units
+  above from the side area 2 r n sin(π / n) h of its polygon of n = `segments` corners. Blender has no cylinder light: a
+  sphere sheds the flux evenly, so the floor under the lying cylinder gets 9.910 (Corona 11.851, 0.84 of it in every
+  unit). A node's scale: X times Z, by analogy, not measured.
+- **IES**: a file found (as a VRayIES's) and read makes it a point light with an IES Texture, its flux the one of its
+  unit whatever the file's. The isotropic file gives 0.03708 at 1000 lm and 0.11649 at 1000 cd (1.005 of Corona), a cone
+  of 30 degrees puts 1.500 W on the floor (1.019). The file is turned as a photometric web of no rotation and a disk, a
+  cylinder and a rectangle become a sphere (of their radius; of the disk of the rectangle's area): neither was measured
+  in Corona. Directionality, both sides and a texture are left out with a file; "keep sharp pattern" (127) is not read.
+  A file that is not found, not read or has a ballast factor of 0: the light as without one.
+- **Directionality** of a rectangle and a disk: Blender's spread and a factor on the power, linear between these rows
+  (between them: not measured; Corona jumps between 0.25 and 0.5). The factor is Corona's flux over that at 0.
+
+  | Directionality | Spread, degrees | Factor | Below | 15 degrees | 30 degrees | 45 degrees |
+  |---|---|---|---|---|---|---|
+  | 0 | 180 | 1 | 0.1464 | 0.1279 | 0.0832 | 0.0372 |
+  | 0.25 | 180 | 1.005 | 0.1471 | 0.1285 | 0.0836 | 0.0374 |
+  | 0.5 | 77.8 | 1.848 | 1.544 | 0.989 | 0.279 | 0 |
+  | 0.75 | 14.4 | 2.019 | 22.16 | 0 | 0 | 0 |
+  | 0.9 | 4 | 2.019 | 23.54 | 0 | 0 | 0 |
+  | 1 | 0 | 1.994 | 23.23 | 0 | 0 | 0 |
+
+  Below the light within 1.3 % of Corona's; at 0.5 Blender's cone ends at 38.9 degrees, so 30 degrees is 1.21 times
+  Corona's and 45 is dark. EEVEE ignores the spread.
+- **Texmap** (color mode 2): on a rectangle and a disk the converted map drives the Color of the light's Emission, over
+  Texture Coordinate > UV, whatever its map channel: Blender's runs from 0 to 1 along the light's local X and Y over the
+  face, a disk's over its square. How Corona lays it was not measured. `Light.color` multiplies the nodes, so it is
+  white; EEVEE ignores the nodes and draws that white. Blender's point light has one UV all over: a sphere, a cylinder
+  and a light with an IES file keep their color. A map that converts to one color gives the light that color.
 
 **A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier
 (the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
@@ -3965,8 +3998,8 @@ rendered): a line in the report each. Whether the CoronaSky is the one Corona us
 
 Not measured: both sides together with directionality; a map in an override or in `bg.texmap` as light; the PRG sky's
 altitude and volume effect, the clouds, the ground color, the horizon blur; a textured CoronaLight or CoronaSun;
-`nondirectionalFake`, `iesSharpnessFake` and the IES file with a rectangle or a disk; a scaled CoronaLight; a system
-unit other than millimeters; Reinhard's and Filmic's curves.
+`nondirectionalFake`, `iesSharpnessFake`, an IES file's azimuth and one with a rectangle, a disk or a cylinder; a scaled
+CoronaLight; a system unit other than millimeters; Reinhard's and Filmic's curves.
 
 ## System unit
 

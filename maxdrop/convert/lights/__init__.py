@@ -152,15 +152,20 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   whose ballast factor is not.
 - Skylight (ParamBlock2 0): a source of the World, not a light: convert.skylight.
 - CoronaLight (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py): sphere -> POINT with its radius,
-  rectangle and disk -> AREA with its whole width and height, or its radius; a cylinder is not built yet. For
-  intensity I and the emitting area A of a side (a disk's is a polygon's of its segments) the flux is pi I A W in the
+  rectangle and disk -> AREA with its whole width and height, or its radius, cylinder -> POINT with its radius where the
+  cylinder starts (an issue). For intensity I and the emitting area A of a side (a disk's and a cylinder's side are a
+  polygon's of its segments) the flux is pi I A W in the
   default unit, I / 683 in lm, pi I / 683 in cd, I A / 683 in lx: at Light Strength 1 a surface is as bright as in
   Corona. Emitting on both sides doubles it in every unit, so the side Blender lights keeps it whole (an issue). The
   node's scale as a VRayLight's (not measured), the flux following the area in the default unit and lx. Its color, or
   Corona's own of its temperature (texmaps.corona_kelvin). Visible directly, in reflections and in refractions: the
-  light's visibility to camera, glossy and transmission rays. An issue each: a texture map, an IES file (3ds Max keeps
-  IES on without one: no issue), directionality, an exclude or include list, visible in caustics off, occlude other
-  lights off.
+  light's visibility to camera, glossy and transmission rays. An IES file found and read: a POINT light with its Profile
+  (a web's of no rotation), the flux its unit's (the file gives the shape only, measured); else the light as without
+  one, an issue (3ds Max keeps IES on without a file: no issue). A rectangle's or disk's directionality: Blender's
+  spread and a factor on the power (corona_spread, measured), an issue; on another shape or with a file not imported, an
+  issue. A texture map: LightDescription.texture, the converted map build/ draws on a rectangle or disk (an issue); its
+  color when it gives one color; else the light's own color, an issue that names the map. An issue each: an exclude or
+  include list, visible in caustics off, occlude other lights off.
 - CoronaSun (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py) -> SUN, angle SUN_ANGLE x its size
   multiplier. Color mode direct and Kelvin: its color or temperature at DIRECT_IRRADIANCE per unit of intensity, at
   every height. Realistic: what Corona renders at its height, less under a CoronaSky of more turbidity
@@ -216,14 +221,17 @@ from .ids import (
     DIRECTIONAL, GLOSSY, NOT_FINITE, OUT_OF_RANGE, MAX_FLOAT, MAX_POWER, CONTRIBUTION, _WEB_ROTATION, IES_NODE_CD,
     IES_WATTS, WEB_PROFILE, IES_PROFILE, UPWARD, DIRECTIONAL_SPREAD, DIRECTIONAL_ABOVE,
     CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER, CRN_BUILT, CRN_DEFAULT, CRN_LM, CRN_CD, CRN_LX, CRN_COLOR,
-    CRN_KELVIN, CRN_TEXMAP, _CORONA_PARAMS, _CORONA_FILE, _CORONA_MAP, _CORONA_LIST, CRN_NO_CYLINDER, CRN_NO_SHAPE,
+    CRN_KELVIN, CRN_TEXMAP, _CORONA_PARAMS, _CORONA_FILE, _CORONA_MAP, _CORONA_LIST, CRN_NO_SHAPE,
     CRN_UNKNOWN, CRN_NO_MAP, CRN_BOTH_SIDES, CRN_IES, CRN_DIRECTIONALITY, CRN_LIST, CRN_CAUSTICS, CRN_OCCLUDE,
     CRN_REALISTIC, _CORONA_SUN_PARAMS, _CORONA_SUN_LIST, _CORONA_SKY_TURBIDITY, CRN_SUN_SET, CRN_SUN_DIRECT_SET,
-    CRN_SUN_LOW, CRN_SUN_TURBIDITY,
+    CRN_SUN_LOW, CRN_SUN_TURBIDITY, CRN_CYLINDER_SHAPE, CRN_IES_MISSING, CRN_IES_BALLAST, CRN_IES_SHAPE, CRN_IES_ALONE,
+    CRN_SPREAD, CRN_MAP, CRN_MAP_KEPT, CRN_MAP_ISSUE, CRN_MAP_LOST, CRN_MAP_NOTHING, CRN_MAP_POINT,
     SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST, SUN_OZONE, SUN_LOW,
 )
 from .description import LightDescription, _nonnegative
-from .corona import corona_light, corona_sun, DIRECT_IRRADIANCE, realistic_irradiance, side_flux
+from .corona import (
+    corona_light, corona_spread, corona_sun, DIRECT_IRRADIANCE, realistic_irradiance, side_flux, SPREADS,
+)
 from .families import (
     light_class, area, area_scale, watts, light_color, is_dome, is_mesh_light, is_skylight,
     not_built, describe, _rays, _cone, WEB_CONE, WEB_BLEND, point_watts, _describe_standard,

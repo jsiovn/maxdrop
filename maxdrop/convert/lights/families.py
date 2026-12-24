@@ -10,7 +10,7 @@ from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
     _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, CLASS, CONTRIBUTION, CORONA, CORONA_SUN, CRN_BUILT,
-    CRN_CD, CRN_CYLINDER, CRN_LM, CRN_NO_CYLINDER, CRN_NO_SHAPE, CRN_SPHERE, DECAY_NONE, DECAY_SQUARE,
+    CRN_CD, CRN_CYLINDER, CRN_LM, CRN_NO_SHAPE, CRN_SPHERE, DECAY_NONE, DECAY_SQUARE,
     DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
     EMITTER, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
     IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
@@ -114,6 +114,12 @@ def _shine(ld, s, line, file, issues):
     issues.append(line % file + (UPWARD % ("%.3g" % (100.0 * p.up)) if p.up > 0 else ""))
 
 
+def _corona_profile(v):
+    """The Profile of the IES file a CoronaLight's values use, None without a usable one: read as a web's of no rotation
+    (which way Corona turns the file about the axis was not measured)."""
+    return _profile(v, (0.0, 0.0, 0.0)) if v["ies"] else None
+
+
 def light_class(scene, i):
     """The family of light object i (VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT, CORONA, CORONA_SUN), None for any
     other object."""
@@ -147,11 +153,17 @@ def area_scale(values, world):
     """The factor a node's world matrix (reader rows: the local axes in world space) puts on the emitting area of the
     light of values, rounded to 9 digits: a plane's or disc's X times Y scale, 1 in lm and W (its flux does not
     follow the area, and Blender scales the area light's size itself); a sphere's X scale squared in every units mode
-    (its radius takes the root: describe); a CoronaLight's alike, 1 in lm and cd; 1 when that is no finite positive
-    number."""
+    (its radius takes the root: describe); a CoronaLight's alike, 1 in lm and cd, but in every unit when it becomes a
+    point light: a cylinder's X times Z scale, a rectangle's or disk's with an IES file X times Y; 1 when that is no
+    finite positive number."""
     family = values.get(CLASS, VRAY)
+    second = 1
     if family == CORONA:
         sphere, fixed = values["shape"] == CRN_SPHERE, values["units"] in (CRN_LM, CRN_CD)
+        if values["shape"] == CRN_CYLINDER:
+            second, fixed = 2, False
+        elif _corona_profile(values) is not None:
+            fixed = False
     elif family == VRAY:
         sphere, fixed = values[P_TYPE] == SPHERE, values[P_UNITS] in (UNITS_LM, UNITS_W)
     else:
@@ -159,7 +171,7 @@ def area_scale(values, world):
     if not sphere and fixed:
         return 1.0
     lengths = [math.sqrt(sum(c * c for c in world[r][:3])) for r in range(3)]
-    f = lengths[0] ** 2 if sphere else lengths[0] * lengths[1]
+    f = lengths[0] ** 2 if sphere else lengths[0] * lengths[second]
     return float("%.9g" % f) if math.isfinite(f) and f > 0 else 1.0
 
 
@@ -219,12 +231,12 @@ def follows_height(values):
 
 
 def not_built(values):
-    """Why a light of these values is not built (a type 3ds Max does not have, a CoronaLight's cylinder), None when it
-    is (a dome too: describe_dome; a Skylight too: convert.skylight; a mesh light too: convert.scene finds its mesh, or
-    says why it has none, NO_MESH)."""
+    """Why a light of these values is not built (a type or shape its plugin does not have), None when it is (a dome
+    too: describe_dome; a Skylight too: convert.skylight; a mesh light too: convert.scene finds its mesh, or says why it
+    has none, NO_MESH)."""
     family = values.get(CLASS, VRAY)
     if family == CORONA and values["shape"] not in CRN_BUILT:
-        return CRN_NO_CYLINDER if values["shape"] == CRN_CYLINDER else CRN_NO_SHAPE % values["shape"]
+        return CRN_NO_SHAPE % values["shape"]
     if family != VRAY:
         return None
     kind = values[P_TYPE]
@@ -250,7 +262,7 @@ def describe(key, name, values, meters, swatches, scale=1.0, height=None, sky=No
             if family == SUN:
                 ld = _describe_sun(key, name, values, height, swatches, issues)
             elif family == CORONA:
-                ld = corona_light(key, name, values, meters, swatches, scale, issues)
+                ld = _describe_corona(key, name, values, meters, swatches, scale, issues)
             elif family == CORONA_SUN:
                 ld = corona_sun(key, name, values, height, sky, swatches, issues)
             else:
@@ -435,6 +447,19 @@ def _describe_sun(key, name, v, height, swatches, issues):
     ld = LightDescription(key, name, SUN_LIGHT, watts=strength * m, power=strength * m, color=color, on=bool(v["on"]),
                           invisible=bool(v["invisible"]), angle=min(math.pi, SUN_ANGLE * abs(v["size"])))
     _rays(ld, bool(v["diffuse"]), bool(v["specular"]), v["diffuse_contribution"], v["specular_contribution"], issues)
+    return ld
+
+
+def _describe_corona(key, name, v, meters, swatches, scale, issues):
+    """corona_light() and, with an IES file, the light shining with it: the file gives the shape, the unit the flux
+    (measured: docs/FORMAT.md, "Corona lights, measured")."""
+    ld = corona_light(key, name, v, meters, swatches, scale, issues, _corona_profile(v))
+    if ld.profile is not None:
+        file, flux = v["file"] or NO_FILE, ld.profile.flux
+        if flux <= 0 and ld.watts > 0:
+            issues.append(IES_DARK % file)
+            ld.watts = 0.0
+        _shine(ld, ld.watts * LUMENS_PER_WATT / flux if flux > 0 else 0.0, IES_PROFILE, file, issues)
     return ld
 
 

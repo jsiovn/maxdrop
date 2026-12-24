@@ -329,6 +329,8 @@ def check_stock_light(label, ob, ld, o):
         got = (light.shape, light.size, light.size_y if light.shape == 'RECTANGLE' else light.size)
         check(label + ": area shape and size", got[0] == ld.shape and close(got[1:], (ld.size, ld.size_y), 1e-7),
               str(got))
+        want = math.radians(27.08) if o["name"] == "FixtureCrnDir" else math.pi
+        check(label + ": spread", abs(light.spread - want) < 1e-6, "%g vs %g" % (light.spread, want))
     elif light.type == 'SUN':
         check(label + ": sun angle", abs(light.angle - ld.angle) < 1e-7, "%g" % light.angle)
     else:
