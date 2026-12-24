@@ -3123,9 +3123,9 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
   ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
   1 (1.43 times it at the default). With the gamma off the camera sees the value decoded, as a dome's.
-- A black background is no source, as every new scene has one: without a dome or a converted map no World is made (the scene keeps its
-  own, no line), and a dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray
-  shows the black there).
+- A black background is no source, as every new scene has one: without a dome, a converted map or one
+  of V-Ray's overrides no World is made (the scene keeps its own, no line), and a dome's World is what
+  its switches say, glass showing the dome also when it is invisible (V-Ray shows the black there).
 - A map in use (Use Map on, a map at reference 5) that is a Bitmap or a VRayBitmap in spherical environment mapping is
   the environment, over a black background too. Its image is converted as a dome's texture ([VRayLight](#vraylight): the
   turn, the Output's amount, the gamma rule), at the strength of a white background, in the world's frame. A Bitmap's
@@ -3168,8 +3168,8 @@ decoded ones, which agree for an image of one value and not for one of light and
 agree. With the gamma on V-Ray decodes the image first ([Scene gamma](#scene-gamma)), so its floor should be the World's:
 this map was not rendered so.
 
-The fixture environment, Cycles 5.2 (maxdrop-zuw.4.10), a white diffuse plane, a mirror, an IOR 1 refraction and the sky,
-the images of its maps missing, so each source is a color. Read as with the gamma on (the swatches at their stored
+The fixture environment, Cycles 5.2 (maxdrop-zuw.4.10), a white diffuse plane, a mirror, an IOR 1 refraction and the
+sky, the images of its maps missing, so each source is a color. Read as with the gamma on (the swatches at their stored
 values, V-Ray's pixels): the floor 0.3999, 0.7331, 1.3329 against (60, 110, 200) / 255 x 1.7 = 0.4, 0.7333, 1.3333;
 the mirror 0.4704, 0.3528, 0.2352 against 0.4706, 0.3529, 0.2353; the refraction 0.1724, 1.7241, 0.7758 against 0.1725,
 1.7255, 0.7765; the sky 0.1568, 0.3136, 0.4704, the background. With a (51, 102, 153) image as the GI map the floor is
@@ -5378,8 +5378,8 @@ Not shown by any fixture yet, so not stated above:
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): a map in it under Corona (its direction and strength); an environment
   Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in spherical mapping
-  by its own coordinates (its offset, tiling and angles are not used, without a line), none in this slot in a fixture; the directions of a map in
-  one of V-Ray's overrides, and whether a Bitmap's U offset turns it there;
+  by its own coordinates (its offset, tiling and angles are not used, without a line), none in this slot in a
+  fixture; the directions of a map in one of V-Ray's overrides, and whether a Bitmap's U offset turns it there;
   the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.

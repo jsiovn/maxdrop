@@ -120,9 +120,9 @@ def _drop_map(desc, source):
 def _make_world(scene, desc, builder, strength, axis, state):
     """Make the World of desc.world, a convert.environment.WorldDescription (build.world), and assign it to scene: a
     source's texture through the import's MaterialBuilder (None when it does not load: a dome's color, for the map of
-    the environment or of a V-Ray override what the World is without it, which may be none). The World before gets a fake
-    user when it would be left without one, so that saving keeps it. state, the run's world state (_world_state): records
-    the World made and the one faked. None, or the reason the World is not built: a failure removes what it made
+    the environment or of a V-Ray override what the World is without it, which may be none). The World before gets a
+    fake user when it would be left without one, so that saving keeps it. state, the run's world state (_world_state):
+    records the World made and the one faked. None, or the reason the World is not built: a failure removes what it made
     (one World never costs the scene)."""
     from .build import world as build_world
     from .convert.lights import DOME_NOT_LOADED

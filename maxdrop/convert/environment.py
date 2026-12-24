@@ -65,9 +65,10 @@ _OVERRIDE_TYPES = (4, 2, 0, pblock.TEXMAP, 4)  # of the five: bool, color, float
 _LIT_BY_IT = (classids.VRAY_RENDERER, texmaps.CORONA_RENDERER)  # the renderers whose environment lights surfaces
 
 UNREAD = "the environment cannot be read: %s"
-MAP = "the environment map is a %s: not imported yet (environment -> World is later work)"
-MAP_MAPPING = ("the environment map is a %s that is not in spherical environment mapping (%s): not imported")
-MAP_UNREAD = "the environment map cannot be read (%s): not imported"
+THE_MAP = "the environment map"  # how a map's lines begin (an override's name theirs: _override)
+MAP = THE_MAP + " is a %s: not imported yet (environment -> World is later work)"
+MAP_MAPPING = THE_MAP + " is a %s that is not in spherical environment mapping (%s): not imported"
+MAP_UNREAD = THE_MAP + " cannot be read (%s): not imported"
 KIND = "the %s is held by a controller of another kind: 3ds Max's default is used"
 SWITCH = "Use Map cannot be read (%s): it counts as off"
 ANIMATED = "the %s is animated: its value at frame 0 is used"
@@ -77,11 +78,11 @@ AMBIENT = ("the ambient color is not black: not imported (V-Ray does not use it,
            "every surface)")
 TINT = "the global light tint is not white: not imported, the lights keep their own colors"
 LEVEL = "the global light level is %g, not 1: not imported, the lights keep their own strength"
-OVERRIDES_UNREAD = "V-Ray's environment overrides: %s"
+OVERRIDES_UNREAD = "V-Ray's environment overrides cannot be read (%s): not imported"
 OVERRIDE_UNREAD = "%s cannot be read (%s): not imported"
 OVERRIDE_NEGATIVE = "the multiplier of %s is %g, negative: 0 is used"
-REFRACTION_ALONE = ("V-Ray's refraction override is not imported: V-Ray uses it only while the reflection / refraction "
-                    "override is on")
+REFRACTION_ALONE = ("V-Ray's refraction override is not imported: V-Ray uses it only with the reflection / refraction "
+                    "override, which is off or cannot be read")
 MATTE = "V-Ray's secondary matte override is not imported: it showed no effect in V-Ray 5.2"
 DROPPED = "%s is not imported: %s is the World"
 NO_RAY = "%s feeds no ray (invisible, it affects nothing): %s is the World"
@@ -229,10 +230,7 @@ def _overrides(scene, renderer, issues):
     issues.extend(met)
     if _override(scene, block, "matte", []) is not None:
         issues.append(MATTE)
-    found = Overrides(gi, reflection, refraction)
-    if any(found):
-        issues.extend(OVERRIDES_UNREAD % x for x in block.issues)
-    return found
+    return Overrides(gi, reflection, refraction)
 
 
 def _override(scene, block, key, issues):
@@ -241,29 +239,40 @@ def _override(scene, block, key, issues):
     held = [block.param(first + k) for k in range(len(_OVERRIDE_TYPES))]
     if any(p is None or not p.error and p.type != kind for p, kind in zip(held, _OVERRIDE_TYPES)):
         return None
-    why = next((p.error or "a controller is missing" for p in held
-                if p.error or isinstance(p.values[0], pblock.Animated) and p.values[0].index is None), None)
-    if why is not None:
-        issues.append(OVERRIDE_UNREAD % (label, why))
-        return None
+
+    def damage(some):
+        return next((p.error or "a controller is missing" for p in some
+                     if p.error or isinstance(p.values[0], pblock.Animated) and p.values[0].index is None), None)
 
     def value(k, what, default):
         v = held[k].values[0]
         return v if not isinstance(v, pblock.Animated) else _value(scene, v.index, "%s of %s" % (what, label), default,
                                                                    issues)
 
-    if not value(0, "switch", 0.0):
+    why = damage(held[:1])
+    if why is None:
+        if not value(0, "switch", 0.0):
+            return None
+        why = damage(held)
+    if why is None:
+        color, multiplier = value(1, "color", default), value(2, "multiplier", 1.0)
+        if not all(params.finite(x) for x in (multiplier, *color)):
+            why = "a value that is not a number"
+    if why is not None:
+        issues.append(OVERRIDE_UNREAD % (label, why))
         return None
-    color, multiplier = value(1, "color", default), value(2, "multiplier", 1.0)
-    if not all(params.finite(x) for x in (multiplier, *color)):
-        issues.append(OVERRIDE_UNREAD % (label, "a value that is not a number"))
-        return None
-    texmap = held[3].values[0].index if value(4, "map switch", 1.0) else None
-    if texmap is not None:
-        issue = _map_issue(scene, texmap, _class_of(scene, texmap)[1])
-        if issue:
-            issues.append(issue.replace("the environment map", "the map of " + label, 1))
-            texmap = None
+    texmap, issue = None, ""
+    if value(4, "map switch", 1.0):
+        texmap = held[3].values[0].index
+        if texmap is not None:
+            issue = _map_issue(scene, texmap, _class_of(scene, texmap)[1])
+        else:  # an empty slot, or a reference the block lost
+            lost = next((x for x in block.issues if x.startswith(("parameter %d: " % (first + 3), "block references"))),
+                        None)
+            issue = MAP_UNREAD % lost if lost else ""
+    if issue:
+        issues.append(issue.replace(THE_MAP, "the map of " + label, 1))
+        texmap = None
     if texmap is None and multiplier < 0:
         issues.append(OVERRIDE_NEGATIVE % (label, multiplier))
     return Override(label, color, max(0.0, multiplier), texmap)
@@ -343,18 +352,19 @@ def _world(dome, env, back, overrides):
         back = None
     if dome is None and back is None and all(map(_dark, used)):
         return None, issues
+    lead = back or next((s for s in used if not _dark(s)), used[0] if used else None)  # the main one without a dome
     gi, reflection, refraction = overrides
     diffuse = gi or (back if back is not None and back.diffuse else None)
     glossy = reflection or back
     transmission = refraction or glossy
     if dome is None:
-        wd = WorldDescription(back or used[0], back, diffuse, glossy, transmission)
+        wd = WorldDescription(lead, back, diffuse, glossy, transmission)
     else:
         wd = WorldDescription(dome, dome if dome.camera else back, dome if dome.diffuse else diffuse,
                               dome if dome.glossy else glossy, dome if dome.camera else transmission or dome)
         if not wd.rays(dome):
-            wd.main = back or used[0]
-            issues.append(NO_RAY % (dome.label, wd.main.label))
+            wd.main = lead
+            issues.append(NO_RAY % (dome.label, lead.label))
         issues.extend(DROPPED % (s.label, dome.label) for s in ([back] if back is not None else []) + used
                       if not wd.rays(s))
     if back is not None and wd.rays(back) and env.renderer not in _LIT_BY_IT + (classids.SCANLINE_RENDERER,):

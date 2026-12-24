@@ -131,9 +131,42 @@ class Read(unittest.TestCase):
                             ({GI + 1: (0.0, float("inf"), 0.0)}, "a value that is not a number")):
             with self.subTest(why):
                 self.assertEqual(self.read({**only, **change}), (E.Overrides(), [E.OVERRIDE_UNREAD % (GI_NAME, why)]))
+        self.assertEqual(self.read({**only, GI: pblock.Animated(None)})[1],
+                         [E.OVERRIDE_UNREAD % (GI_NAME, "a controller is missing")])  # on or off: not known
         with mock.patch.object(pblock.ParamBlock2, "from_chunk", side_effect=chunks.ChunkError("no header")):
             self.assertEqual(E._overrides(self.scene, self.renderer, issues := []), E.Overrides())
         self.assertEqual(issues, [E.OVERRIDES_UNREAD % "no header"])
+
+    def test_a_damaged_override_that_is_off_is_no_line(self):
+        for change in (pblock.Param(GI + 2, None, 0, None, b"", "cut short"), pblock.Animated(None), float("nan")):
+            self.assertEqual(self.read({**_only(None), GI + 2: change}), (E.Overrides(), []))
+
+    def test_a_damaged_entry_of_the_block(self):
+        """The block read with one entry cut short: a line for its override. A map's entry leaves the references after
+        it empty: a line too for a later override in use, whose map is then not known. Nothing for other settings."""
+        entry = pblock._entry
+
+        def read(pid, changes):
+            def cut(buf, *args):
+                if int.from_bytes(bytes(buf[:2]), "little") == pid:
+                    raise pblock._Damaged("cut short")
+                return entry(buf, *args)
+
+            with mock.patch.object(pblock, "_entry", cut), _block(changes):
+                issues = []
+                return E._overrides(self.scene, self.renderer, issues), issues
+
+        found, issues = read(GI + 3, _only(REFLECTION))
+        self.assertEqual((found.gi, found.reflection.map, issues), (
+            None, None, ["the map of %s cannot be read (block references and controllers after parameter %d "
+                         "unresolved): not imported" % (REFLECTION_NAME, GI + 3)]))
+        found, issues = read(GI + 3, {MATTE: 0, REFRACTION: 0})
+        self.assertEqual((found.gi, issues[0], len(issues)), (None, E.OVERRIDE_UNREAD % (GI_NAME, "cut short"), 2))
+        found, issues = read(REFLECTION, {GI: 0, MATTE: 0})
+        self.assertEqual((found, issues), (E.Overrides(), [E.OVERRIDE_UNREAD % (REFLECTION_NAME, "cut short"),
+                                                           E.REFRACTION_ALONE]))
+        found, issues = read(MATTE + 2, _only(GI))  # not one in use
+        self.assertEqual((bool(found.gi), issues), (True, []))
 
     def test_a_negative_multiplier_is_zero(self):
         found, issues = self.read({**_only(REFLECTION), REFLECTION + 2: -2.0})
@@ -155,6 +188,10 @@ class Read(unittest.TestCase):
         self.assertEqual((other.gi, other.gi.map), (found.gi._replace(map=None), None))
         self.assertEqual(lines[0], "the map of V-Ray's GI override is a VRayBitmap: not imported yet (environment -> "
                                    "World is later work)")
+        for line in (E.MAP_MAPPING % ("VRayBitmap", "angular"), E.MAP_UNREAD % "cut short"):
+            with mock.patch.object(E, "_map_issue", lambda *args, line=line: line):
+                E._overrides(self.scene, self.renderer, issues := [])
+            self.assertEqual(issues[0], "the map of V-Ray's GI override" + line[len("the environment map"):])
 
     def test_another_renderer_is_not_asked(self):
         with mock.patch.object(classids, "VRAY_RENDERER", classids.ClassId(1, 2)):
@@ -212,6 +249,8 @@ class Rays(unittest.TestCase):
         self.assertEqual(_labels(wd), (None, None, REFLECTION_NAME, REFLECTION_NAME))
         self.assertEqual(_labels(_world(background=E.BLACK, gi=_gi(E.BLACK), reflection=_reflection())[0]),
                          (None, GI_NAME, REFLECTION_NAME, REFLECTION_NAME))
+        wd, _issues = _world(background=E.BLACK, gi=_gi(E.BLACK), reflection=_reflection())
+        self.assertIs(wd.main, wd.glossy)  # not named after the black one
         for dark in (_gi(E.BLACK), _gi(multiplier=0.0)):
             self.assertEqual(_world(background=E.BLACK, gi=dark, reflection=_reflection(E.BLACK)), (None, []))
 

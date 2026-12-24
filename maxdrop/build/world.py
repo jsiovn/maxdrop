@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The scene's World from its sources (convert.lights WorldSource: a dome light, the environment's map or color).
+"""The scene's World from its sources (convert.lights WorldSource: a dome light, V-Ray's overrides, the environment's
+map or color).
 
     world = make_world(dd, image, strength, axis)   # a new World of one source; image: the bpy Image of dd.texture, or
                                                     # None
