@@ -3364,6 +3364,117 @@ the table's; other pairs of settings changed together than turbidity and height;
 a manual node the sky's own filter color, size multiplier, ozone, water vapour, ground albedo, blend angle, horizon
 offset and indirect illumination; a sun with an exclude list.
 
+### Blender's Sky Texture, measured
+
+The node a World of a sky is made of (maxdrop-zuw.4.12; Blender 4.2.23, 4.5.16 and 5.2.0, headless, scratch scripts not
+committed). `compat.sky_texture` makes it on all three, `build/sky.py` has its brightness. The setup: a World that is
+the Sky Texture alone into a Background of strength 1; a white Diffuse BSDF floor 40 m square, an orthographic camera
+above it, no bounces; a 16 x 16 float EXR, the mean of the 8 x 8 center pixels; Cycles CPU, 1024 samples (256 for the
+heights between the table's, the turbidity and the albedo: within 0.03 % of 1024). A World of plain white 1 renders 1. A
+pixel p is π p W/m² on the floor, by channel; **E** is that of the mean of the three, as in "Daylight, measured".
+
+**The node** (`ShaderNodeTexSky`, read from Blender):
+
+| | 4.2.23 and 4.5.16 | 5.2.0 |
+|---|---|---|
+| `sky_type` | PREETHAM, HOSEK_WILKIE, NISHITA (default) | SINGLE_SCATTERING, MULTIPLE_SCATTERING (default), PREETHAM, HOSEK_WILKIE (both "Legacy") |
+| haze | `dust_density` 1 | `aerosol_density` 1 |
+| `altitude` | 0 (0 to 60000) | 100 (0 to 100000) |
+| on both | `sun_elevation` 15 degrees, `sun_rotation` 0, `sun_direction` (0, 0, 1), `sun_disc` on, `sun_size` 0.545 degrees, `sun_intensity` 1, `air_density` 1, `ozone_density` 1, `turbidity` 2.2 (1 to 10), `ground_albedo` 0.3 | the same |
+
+- **The sun's direction:** Preetham and Hosek / Wilkie read `sun_direction` (a vector toward the sun) and ignore
+  `sun_elevation` and `sun_rotation`; the physical models (Nishita, Single and Multiple Scattering) the other way
+  round. `sun_rotation` 0 puts the sun over +Y, 90 degrees over +X: atan2(x, y) of the direction. The heading does not
+  change the floor.
+- **`altitude`** is in meters on all three, whatever the scene's unit scale (1 or 0.01: the same). At 45 degrees E is
+  9.844 at 0, 9.616 at 100, 7.988 at 1000, 3.434 at 8000 and 0 at 60000 (Nishita); Multiple Scattering 15.48, 15.07,
+  12.55 and 5.476 at the first four.
+- `turbidity` counts for Preetham and Hosek / Wilkie, `ground_albedo` for Hosek / Wilkie alone; the disc, the altitude
+  and the densities for the physical models alone (each set on the others: no change). `sun_intensity` scales the disc alone (0.5: half of it, the sky the
+  same). `sun_size` moves the light by under 1 % from 0.29 to 11 degrees; at 0.11 and below the disc gives 5 % more.
+- Looking below the horizon Preetham and Hosek / Wilkie go on (at -30 degrees, the sun at 45, Hosek / Wilkie is 0.126
+  0.151 0.142, brighter than its zenith, 0.020 0.036 0.076); the physical ones are black there.
+
+**The floor by the sun's height** in degrees, altitude 0, the densities 1, without the disc, then what the disc adds
+(red, green, blue; the floor's pixels, not E):
+
+| Height | Nishita (4.2, 4.5) | its disc adds | Single Scattering (5.2) | its disc adds | Multiple Scattering (5.2) | its disc adds |
+|---|---|---|---|---|---|---|
+| 90 | 2.471 3.117 4.608 | 48.59 40.58 33 | 2.451 3.1 4.593 | 48.21 40.26 32.73 | 3.009 5.16 9.083 | 52.01 45.06 36.2 |
+| 60 | 2.419 3.036 4.419 | 41.24 34.18 27.22 | 2.419 3.037 4.42 | 41.25 34.18 27.21 | 2.836 4.838 8.472 | 44.39 38.12 30.03 |
+| 45 | 2.328 2.912 4.16 | 33 26.99 20.75 | 2.334 2.918 4.166 | 33.01 26.99 20.75 | 2.621 4.44 7.719 | 35.38 29.93 22.82 |
+| 30 | 2.145 2.681 3.72 | 22.3 17.71 12.58 | 2.154 2.69 3.728 | 22.3 17.71 12.58 | 2.305 3.86 6.628 | 23.69 19.38 13.72 |
+| 20 | 1.909 2.394 3.213 | 14.2 10.77 6.762 | 1.918 2.402 3.221 | 14.2 10.76 6.761 | 2.003 3.306 5.597 | 14.89 11.55 7.284 |
+| 10 | 1.441 1.817 2.264 | 5.821 3.846 1.671 | 1.448 1.824 2.27 | 5.822 3.846 1.67 | 1.513 2.379 3.835 | 5.903 3.916 1.737 |
+| 5 | 1.015 1.251 1.417 | 1.968 1.029 0.2205 | 1.02 1.255 1.42 | 1.968 1.029 0.2204 | 1.086 1.537 2.25 | 1.95 0.9834 0.2175 |
+| 2 | 0.6381 0.7328 0.7681 | 0.3327 0.1161 0.0006944 | 0.6407 0.7352 0.7697 | 0.3327 0.1161 0.0007037 | 0.7082 0.858 1.181 | 0.3537 0.1089 0.0003908 |
+| 0 | 0.3185 0.3545 0.3845 | 0.000936 0.0001681 2.888e-06 | 0.3197 0.3556 0.3853 | 0.001079 0.0002004 3.795e-06 | 0.3905 0.4113 0.6057 | 0.0014 0.0001868 9.34e-06 |
+| -2 | 0.0992 0.1095 0.1335 | 0 | 0.09953 0.1098 0.1338 | 0 | 0.1174 0.1236 0.244 | 0 |
+| -5 | 0.005023 0.005987 0.008221 | 0 | 0.005042 0.006007 0.008242 | 0 | 0.004815 0.01474 0.05848 | 0 |
+
+| Height | Preetham, 4.2 and 4.5 | Preetham, 5.2 | Hosek / Wilkie, 4.2 and 4.5 | Hosek / Wilkie, 5.2 |
+|---|---|---|---|---|
+| 90 | 0.4236 0.6476 1.186 | 0.4235 0.6473 1.185 | 0.0516 0.08107 0.1366 | 0.0516 0.08106 0.1366 |
+| 60 | 0.3604 0.5262 0.9122 | 0.3605 0.5262 0.912 | 0.04258 0.07246 0.1309 | 0.04259 0.07246 0.1309 |
+| 45 | 0.3454 0.5013 0.8824 | 0.3454 0.5013 0.8822 | 0.04138 0.06909 0.1201 | 0.04139 0.06909 0.1201 |
+| 30 | 0.3157 0.4393 0.737 | 0.3158 0.4393 0.7368 | 0.03944 0.06215 0.1001 | 0.03944 0.06215 0.1001 |
+| 20 | 0.2859 0.3744 0.5682 | 0.2859 0.3744 0.5681 | 0.03539 0.05352 0.08051 | 0.0354 0.05352 0.0805 |
+| 10 | 0.2449 0.2948 0.3745 | 0.2449 0.2948 0.3744 | 0.02812 0.03974 0.05252 | 0.02813 0.03974 0.05251 |
+| 5 | 0.2194 0.2517 0.2818 | 0.2195 0.2517 0.2817 | 0.02222 0.02855 0.03253 | 0.02222 0.02855 0.03253 |
+| 2 | 0.2026 0.2254 0.2304 | 0.2026 0.2254 0.2303 | 0.01695 0.01866 0.0175 | 0.01696 0.01866 0.0175 |
+
+The second table at turbidity 2.5 and ground albedo 0.2; these two models have no disc (`sun_disc` on changes nothing,
+on the floor or toward the sun).
+
+- 4.2 and 4.5 render the same (within 0.002 %). Preetham and Hosek / Wilkie are the same on all three (within 0.1 %), and
+  Single Scattering is Nishita: E within 0.5 %, a channel within 0.9 %.
+- The models differ in strength: at 45 degrees E is 0.241 (Hosek / Wilkie), 1.81 (Preetham), 9.86 (Single
+  Scattering) and 15.5 (Multiple Scattering), where V-Ray's PRG Clear Sky gives 25.3. So a strength belongs to a model.
+- **The physical model MaxDrop uses** is Nishita on 4.x and Single Scattering on 5.x, not 5.2's default. Its light at 45
+  degrees is red 1 : 1.25 : 1.79; V-Ray's PRG Clear Sky is 1 : 1.29 : 1.95, Corona's 1 : 1.24 : 1.86, Multiple Scattering
+  1 : 1.69 : 2.95.
+
+**Turbidity and ground albedo**, E in W/m² (5.2; 4.2 and 4.5, rendered at eight such settings, agree within 0.03 %):
+
+| Model, height | 1 | 1.7 | 2 | 2.5 | 3 | 5 | 7 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| Preetham, 90 | 0 | 3.219 | 1.958 | 2.362 | 2.81 | 4.235 | 5.339 | 6.841 |
+| Preetham, 45 | 2.473 | 3.795 | 1.778 | 1.811 | 1.99 | 2.697 | 3.278 | 3.974 |
+| Preetham, 10 | 8.929 | 3.343 | 1.205 | 0.9573 | 0.8918 | 0.8514 | 0.8773 | 0.9227 |
+| Hosek / Wilkie, albedo 0.2, 90 | 0.2427 | 0.2582 | 0.2647 | 0.282 | 0.2968 | 0.3914 | 0.4632 | 0.7184 |
+| Hosek / Wilkie, albedo 0.2, 45 | 0.2103 | 0.2221 | 0.2273 | 0.2414 | 0.2563 | 0.3475 | 0.4318 | 0.7377 |
+| Hosek / Wilkie, albedo 0.2, 10 | 0.1145 | 0.1199 | 0.1211 | 0.1261 | 0.1305 | 0.1568 | 0.1719 | 0.1829 |
+| Hosek / Wilkie, albedo 0, 45 | 0.181 | 0.1925 | 0.1975 | 0.2113 | 0.2254 | 0.3142 | 0.396 | 0.7061 |
+| Hosek / Wilkie, albedo 1, 45 | 0.3231 | 0.335 | 0.3403 | 0.3547 | 0.3702 | 0.4638 | 0.5482 | 0.8474 |
+
+- Preetham's formula does not hold below 2: E falls to 0 with the sun overhead and rises as the sun sets. MaxDrop uses 2
+  to 10 for both models, with a line for another turbidity.
+- With the sun below the horizon Preetham fades and is black at 5 degrees below at turbidity 6 and up; Hosek / Wilkie
+  does not change below 0. The helper puts such a sun on the horizon for these two.
+
+**EEVEE** (EEVEE Next on 4.x) renders every model on all three versions. The sky itself is Cycles' (within 0.2 %, toward
+the sun, across, away and straight up), but it has no disc: `sun_disc` changes nothing, on the floor either. The floor is
+not quite Cycles', though the plain white World gives 0.99 (without the disc, the mean of the channels):
+
+| EEVEE / Cycles, the floor | 90 | 60 | 45 | 30 | 20 | 10 | 5 | 2 |
+|---|---|---|---|---|---|---|---|---|
+| Preetham, all three | 0.97 | 1.00 | 1.05 | 1.10 | 1.14 | 1.18 | 1.20 | 1.20 |
+| Hosek / Wilkie, all three | 1.03 | 1.05 | 1.12 | 1.22 | 1.28 | 1.35 | 1.34 | 1.32 |
+| Nishita, 4.2 and 4.5 | 0.89 | 0.95 | 1.04 | 1.15 | 1.18 | 1.19 | 1.19 | 1.15 |
+| Single Scattering, 5.2 | 0.99 | 1.05 | 1.12 | 1.20 | 1.23 | 1.26 | 1.26 | 1.26 |
+| Multiple Scattering, 5.2 | 1.32 | 1.26 | 1.24 | 1.21 | 1.19 | 1.19 | 1.21 | 1.22 |
+
+- **For a rule:** the strength for a wanted E is E over the table's (`build.sky.strength`). The kept rows are the
+  heights -5 to 90 (0 to 90 for Preetham and Hosek / Wilkie), turbidity 2, 2.25, 2.5, 3, 4, 5, 7 and 10 (Preetham) or 2
+  to 10 by one (Hosek / Wilkie), and the albedos 0, 0.5 and 1. Interpolated linearly, renders between them are met
+  within 3.2 % with the sun up (the worst: Preetham at turbidity 8.5 on the horizon; with the heights alone 1.1 % for
+  the physical models), within 5 % for Hosek / Wilkie above turbidity 7 and within 14 % for a sun below the horizon.
+- The check: the helper's node at the strength for 25 W/m² renders 24.99 to 25.30 on all three versions, for each model
+  at 45, 12 and 2 degrees and the two others at 33 degrees, turbidity 6.5 and albedo 0.3.
+
+Not measured: other densities (haze 3 at 45 degrees makes E 1.40 times Nishita's and 1.27 times Multiple
+Scattering's), a linked Vector input, 4.3, 4.4, 5.0 and 5.1, GPU rendering.
+
 ## Exposure control
 
 What a file stores for the scene's exposure control (Rendering > Environment > Exposure Control), and what V-Ray 5.2
