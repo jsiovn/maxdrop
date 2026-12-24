@@ -10,18 +10,19 @@
 
 Blender runs headless with --factory-startup and its own profile (--profile becomes BLENDER_USER_RESOURCES) and
 runs this file inside it: the dev package of this checkout imports the file with the operator's default options
-(Units: Auto), the scene is rendered through scene.camera with EEVEE (the world dark, so only the imported lights
-light it; Standard view transform, so a missing texture's magenta stays magenta and clipping is judged without a
-highlight roll-off; the view exposure the import set, the scene camera's, the one the user gets) at --size pixels
-along the long side, once as imported and once with the imported lights switched off (the same exposure), and the
-result is written as <out>/<label>-<tag>.json
-beside the images (.png, -lights-off.png) and Blender's console log (.log). --tag tells runs of several Blender
-versions apart: a run replaces the files of the same label and tag. The answers, yes or no:
+(Units: Auto), the scene is rendered through scene.camera with EEVEE (a World the import made is one of the imported
+lights and stays as it is, any other is set dark, so only the imported lights light the scene; Standard view transform,
+so a missing texture's magenta stays magenta and clipping is judged without a highlight roll-off; the view exposure the
+import set, the scene camera's, the one the user gets) at --size pixels along the long side, once as imported and once
+with the imported lights switched off, an imported World among them (the same exposure), and the result is written as
+<out>/<label>-<tag>.json beside the images (.png, -lights-off.png) and Blender's console log (.log). --tag tells runs
+of several Blender versions apart: a run replaces the files of the same label and tag. The answers, yes or no:
 
     traceback   Blender finished and its log holds no Python traceback
     magenta     at most MAGENTA_MAX of the pixels are magenta (a texture that did not load)
     lit         the mean luminance of the image is at least LIT_MEAN_MIN, and at least LIGHTS_SHARE_MIN of it goes
-                when the imported lights are switched off (the lights work, not only emissive materials)
+                when the imported lights, an imported World among them, are switched off (the lights work, not only
+                emissive materials)
     exposed     at most CLIPPED_MAX of the pixels are clipped white (every channel at least CLIPPED): the imported
                 exposure and lights do not blow the image out
     closed      rays from the camera through each quadrant of its frame hit geometry, at least CLOSED_MIN of them
@@ -29,11 +30,12 @@ versions apart: a run replaces the files of the same label and tag. The answers,
     report      the report accounts for every node, light, camera and modifier class of the file read again, and
                 every texture was found and loaded (accounting())
 
-The JSON holds counts, class names, issue kinds (names, file names and numbers removed: issue_kind()), the image's
-statistics and the exposure it was rendered with (image.exposure, in stops) only; read it before quoting it anywhere
-public, as a name the rules miss can slip through. The images and the log show and name the scene: keep all of them
-outside the repository for scenes that are not yours. Exit 0 when every answer is yes. Unlike tools/baseline.py there
-is no memory watch, only the time limit. Standard library only outside Blender.
+The JSON holds counts, class names, issue kinds (names, file names and numbers removed: issue_kind()), whose World the
+image shows (world: imported, or dark), the image's statistics and the exposure it was rendered with (image.exposure,
+in stops) only; read it before quoting it anywhere public, as a name the rules miss can slip through. The images and
+the log show and name the scene: keep all of them outside the repository for scenes that are not yours. Exit 0 when
+every answer is yes. Unlike tools/baseline.py there is no memory watch, only the time limit. Standard library only
+outside Blender.
 """
 import argparse
 import json
@@ -97,6 +99,12 @@ def issue_kind(reason):
     return ": ".join(parts[:keep]).strip()
 
 
+def imported_world(before, after, reports):
+    """The scene's World after the import when the import made it (it is not the one before, and a report has its
+    "World:" line), else None."""
+    return after if after is not None and after != before and any(rep.world for rep in reports) else None
+
+
 def verdict(result):
     """{gate question: yes / no} and "passed" from a result of inside()."""
     image, rays, height = result.get("image"), result.get("rays"), result.get("room_height_m")
@@ -156,6 +164,7 @@ def inside(root, path, png, size, pack_scene=""):
         reports.append(rep)
         return publish(rep)
     build_report.publish = keep
+    world_before = bpy.context.scene.world
     start = time.perf_counter()
     try:
         result = bpy.ops.import_scene.maxdrop(filepath=path, **({"pack_scene": pack_scene} if pack_scene else {}))
@@ -168,6 +177,8 @@ def inside(root, path, png, size, pack_scene=""):
         found["error"] = "nothing imported"
         return found
     rep = reports[-1]
+    world = imported_world(world_before, scene.world, reports)
+    found["world"] = "imported" if world is not None else "dark"
     objects = list(bpy.data.objects)
     types = {}
     for ob in objects:
@@ -191,7 +202,7 @@ def inside(root, path, png, size, pack_scene=""):
         depsgraph = bpy.context.evaluated_depsgraph_get()
         found["rays"] = _quadrant_rays(scene, depsgraph, camera, Vector)
         found["room_height_m"] = _room_height(scene, depsgraph, camera, Vector)
-        found["image"] = _render(bpy, scene, png, size)
+        found["image"] = _render(bpy, scene, png, size, world)
     return found
 
 
@@ -339,7 +350,9 @@ def _room_height(scene, depsgraph, camera, Vector):
     return round(heights[len(heights) // 2], 3)
 
 
-def _render(bpy, scene, png, size):
+def _render(bpy, scene, png, size, imported):
+    """Render scene to png and, when it has lights or imported (the World the import made, or None), once more without
+    them: the statistics of the image."""
     engines = {item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in engines else 'BLENDER_EEVEE'
     scene.eevee.taa_render_samples = 16
@@ -348,7 +361,7 @@ def _render(bpy, scene, png, size):
     # The view exposure stays as the import set it (the scene camera's): the gate measures the exposure the user gets.
     scene.view_settings.gamma = 1.0
     world = scene.world
-    if world is not None:
+    if world is not None and imported is None:
         world.color = (0.0, 0.0, 0.0)
         tree = world.node_tree if getattr(world, "use_nodes", True) else None
         for node in (tree.nodes if tree else ()):
@@ -367,13 +380,17 @@ def _render(bpy, scene, png, size):
     # Again without the imported lights: an emissive material alone must not pass for working lights.
     lights = [ob for ob in scene.objects if ob.type == 'LIGHT' and not ob.hide_render]
     stats["lights_off_mean_luminance"] = None
-    if lights:
+    if lights or imported is not None:
         for ob in lights:
             ob.hide_render = True
+        if imported is not None:  # taken off, not set to 0: a hemisphere dome's Background has its strength linked
+            scene.world = None
         off = os.path.splitext(png)[0] + "-lights-off.png"
         stats["lights_off_mean_luminance"] = _render_still(bpy, scene, off)["mean_luminance"]
         for ob in lights:
             ob.hide_render = False
+        if imported is not None:
+            scene.world = imported
     return stats
 
 

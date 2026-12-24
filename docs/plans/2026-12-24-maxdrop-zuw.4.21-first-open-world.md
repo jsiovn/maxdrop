@@ -30,17 +30,17 @@ today; otherwise the World stays for the first image and is taken off the scene 
 
 **Files:** Modify `tests/test_first_open.py`, `tools/first_open.py`
 
-- [ ] **Step 1:** Class `ImportedWorld`: `imported_world(before, after, reports)` is `after` when it is another World and a
+- [x] **Step 1:** Class `ImportedWorld`: `imported_world(before, after, reports)` is `after` when it is another World and a
   report has a World line; None when the World is the one before, when there is none, when no report has the line.
-- [ ] **Step 2:** Class `RenderedWorlds`: `_render` on stand-ins for bpy and the scene, `_render_still` replaced by one
+- [x] **Step 2:** Class `RenderedWorlds`: `_render` on stand-ins for bpy and the scene, `_render_still` replaced by one
   that records the scene's World, its Background's strength and the visible lights per image:
   - an imported World and a light: first image that World at its strength and the light, second neither, both back after;
   - an imported World without a light object: still two images;
   - a World found, with a light: strength 0 in both images, the World stays the scene's;
   - a World found, no light: one image, `lights_off_mean_luminance` None.
-- [ ] **Step 3:** `python -I -m unittest tests/test_first_open.py` -> the new classes fail (no `imported_world`, `_render`
+- [x] **Step 3:** `python -I -m unittest discover -s tests -p test_first_open.py` -> the new classes fail (no `imported_world`, `_render`
   takes no World).
-- [ ] **Step 4:** Implement:
+- [x] **Step 4:** Implement:
 
 ```python
 def imported_world(before, after, reports):
@@ -55,12 +55,12 @@ def imported_world(before, after, reports):
   `_render(bpy, scene, png, size, imported)`. In `_render`: `world = scene.world if imported is None else None` for the
   darkening; the second image when `lights or imported is not None`, with `scene.world = None` before it and
   `scene.world = imported` after it when the World is the import's.
-- [ ] **Step 5:** The docstring: the first paragraph (the World), the answer "lit", the JSON's `world`.
-- [ ] **Step 6:** The test file passes; commit.
+- [x] **Step 5:** The docstring: the first paragraph (the World), the answer "lit", the JSON's `world`.
+- [x] **Step 6:** The test file passes; commit.
 
 ### Task 2: docs/BASELINE.md
 
-- [ ] **Step 1:** "First open": the sentence that says the World is dark. The runs recorded there had no imported World:
+- [x] **Step 1:** "First open": the sentence that says the World is dark. The runs recorded there had no imported World:
   their numbers stay. Commit.
 
 ### Task 3: Clean up the diff

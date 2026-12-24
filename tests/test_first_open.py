@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""tools/first_open.py: the parts that need no Blender (pixel statistics, issue kinds, the verdict, the log)."""
+"""tools/first_open.py: the parts that need no Blender (pixel statistics, issue kinds, the verdict, which World the
+images are rendered under, the log)."""
 import collections
 import importlib
 import importlib.util
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("first_open", os.path.join(ROOT, "tools", "first_open.py"))
@@ -340,6 +342,70 @@ class FileCensus(unittest.TestCase):
             expected.update(set(node.modifiers) | set(node.applied) | {m.class_name for m in node.converted})
         self.assertTrue(census["modifier_nodes_by_class"])
         self.assertEqual(census["modifier_nodes_by_class"], dict(expected))
+
+
+class ImportedWorld(unittest.TestCase):
+    LINE = types.SimpleNamespace(world="the background color, in place of World (kept)")
+    NO_LINE = types.SimpleNamespace(world="")
+
+    def test_a_new_world_with_its_line(self):
+        self.assertEqual(first_open.imported_world("found", "made", [self.LINE]), "made")
+        self.assertEqual(first_open.imported_world(None, "made", [self.LINE]), "made")
+        self.assertEqual(first_open.imported_world("found", "made", [self.LINE, self.NO_LINE]), "made")
+
+    def test_the_world_found_is_not_the_imports(self):
+        self.assertIsNone(first_open.imported_world("found", "found", [self.NO_LINE]))
+        self.assertIsNone(first_open.imported_world("found", "found", [self.LINE]))
+        self.assertIsNone(first_open.imported_world(None, None, [self.NO_LINE]))
+
+    def test_a_world_without_a_line_is_not_the_imports(self):
+        self.assertIsNone(first_open.imported_world("found", "other", [self.NO_LINE]))
+
+
+class RenderedWorlds(unittest.TestCase):
+    """What each image is rendered under, on stand-ins for bpy's scene, World and lights."""
+
+    def render(self, imported, light_count):
+        """([(whether the scene has its World, that one's strength, the lights that show) per image], the image's
+        statistics)."""
+        strength = types.SimpleNamespace(default_value=2.0)
+        world = types.SimpleNamespace(color=(1.0, 1.0, 1.0), node_tree=types.SimpleNamespace(
+            nodes=[types.SimpleNamespace(type='BACKGROUND', inputs={"Strength": strength})]))
+        lights = [types.SimpleNamespace(type='LIGHT', hide_render=False) for _k in range(light_count)]
+        engines = types.SimpleNamespace(enum_items=[types.SimpleNamespace(identifier='BLENDER_EEVEE')])
+        scene = types.SimpleNamespace(
+            world=world, objects=lights, eevee=types.SimpleNamespace(),
+            view_settings=types.SimpleNamespace(exposure=0.0),
+            render=types.SimpleNamespace(bl_rna=types.SimpleNamespace(properties={"engine": engines}),
+                                         resolution_x=640, resolution_y=480, image_settings=types.SimpleNamespace()))
+        images = []
+
+        def still(_bpy, scene, _png):
+            images.append((scene.world is world, strength.default_value, sum(not ob.hide_render for ob in lights)))
+            return {"mean_luminance": 0.1 * len(images)}
+        with mock.patch.object(first_open, "_render_still", still):
+            stats = first_open._render(None, scene, "x.png", 640, world if imported else None)
+        self.assertIs(scene.world, world)
+        self.assertFalse(any(ob.hide_render for ob in lights))
+        return images, stats
+
+    def test_an_imported_world_goes_with_the_lights(self):
+        images, stats = self.render(True, 1)
+        self.assertEqual(images, [(True, 2.0, 1), (False, 2.0, 0)])
+        self.assertEqual(stats["lights_off_mean_luminance"], 0.2)
+
+    def test_an_imported_world_alone_has_a_lights_off_image(self):
+        images, stats = self.render(True, 0)
+        self.assertEqual(images, [(True, 2.0, 0), (False, 2.0, 0)])
+        self.assertEqual(stats["lights_off_mean_luminance"], 0.2)
+
+    def test_a_world_found_is_dark(self):
+        self.assertEqual(self.render(False, 1)[0], [(True, 0.0, 1), (True, 0.0, 0)])
+
+    def test_nothing_imported_that_lights_has_no_lights_off_image(self):
+        images, stats = self.render(False, 0)
+        self.assertEqual(images, [(True, 0.0, 0)])
+        self.assertIsNone(stats["lights_off_mean_luminance"])
 
 
 class ReadLog(unittest.TestCase):
