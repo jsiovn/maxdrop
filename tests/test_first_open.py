@@ -278,7 +278,9 @@ class Accounting(unittest.TestCase):
 
     def test_a_dome_is_counted_where_the_report_names_it(self):
         with open(os.path.join(ROOT, "maxdrop", "pipeline.py"), encoding="utf-8") as f:
-            self.assertIn('"%s"' % EARLIER, f.read())
+            text = f.read()
+        self.assertIn('"%s"' % EARLIER, text)
+        self.assertIn('("dome light" if s.dome else ', text)
         for reason in ("light: " + lights.DOME_OFF, "light: " + lights.SECOND_DOME % "Sky",
                        EARLIER % ("dome light", "a.max"),
                        "light: " + environment.NO_RAY % ("the dome light Sky", "the background color")):
