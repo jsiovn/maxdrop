@@ -50,7 +50,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   are the exclude list, both sides, and visible in caustics or occlude other lights off.
 - Lights: a CoronaSun becomes a sun with the strength and color Corona 12 renders (measured) at Light Strength 1: in
   color mode realistic by its height and the turbidity of the CoronaSky in use, in direct and Kelvin its color or
-  temperature; its size as the angle, its switches and target. A sun at or below the horizon and a turbidity outside
+  temperature; its size as the angle, its switches and target. A sun below the horizon and a turbidity outside
   1.7 to 5 are a line in the report.
 - Environment: with Corona the current renderer the World is the environment Corona 12 uses: 3ds Max's, or Corona's own
   color or map when the render settings say so, at 1 W/m²/sr for white as Corona renders it (measured) at Light Strength

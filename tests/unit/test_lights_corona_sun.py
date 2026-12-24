@@ -128,7 +128,7 @@ class Rule(unittest.TestCase):
             self.assertClose(irradiance(ld), (full, full * 0.5157, full * 0.1940), 0.011)
 
     def test_the_horizon(self):
-        for height in (0.0, -30.0):
+        for height in (-0.25, -30.0):
             ld, issues = describe(height)
             self.assertEqual((ld.power, issues), (0.0, [L.CRN_SUN_SET % height]))
         ld, issues = describe(-30.0, color_mode=0)
@@ -136,7 +136,8 @@ class Rule(unittest.TestCase):
         self.assertEqual(issues, [L.CRN_SUN_DIRECT_SET % -30.0])
 
     def test_a_low_sun(self):
-        """Measured: the floor's pixels at 3, 2 and 1 degrees; half as much of that at half a degree."""
+        """Measured: the floor's pixels at 3, 2 and 1 degrees, below that those of a white surface facing it, which still
+        has light with the sun at the horizon."""
         for turbidity, rows in ((None, {3: (0.4545, 0.1733, 0.0227), 2: (0.1735, 0.0509, 0.00162),
                                         1: (0.0325, 0.00624, 0)}),
                                 (2.5, {3: (0.1904, 0.0588, 0.00356), 2: (0.0499, 0.0109, 0),
@@ -145,7 +146,15 @@ class Rule(unittest.TestCase):
                 ld, issues = describe(float(height), turbidity)
                 self.assertEqual(issues, [])
                 self.assertClose(irradiance(ld), [math.pi * p / math.sin(math.radians(height)) for p in pixel], 0.005)
-        self.assertClose(irradiance(describe(0.5)[0]), (5.85 / 2, 1.123 / 2, 0.0), 1e-6)
+        for turbidity, rows in ((None, {0.5: (0.84145, 0.115593, 0), 0.25: (0.465126, 0.0525343, 0),
+                                        0.0: (0.146028, 0.0139704, 0)}),
+                                (2.5, {0.5: (0.0503757, 0.00304511, 0), 0.0: (0.00316793, 0.000061727, 0)})):
+            for height, pixel in rows.items():
+                ld, issues = describe(height, turbidity)
+                self.assertEqual(issues, [])
+                for got, want in zip(irradiance(ld), pixel):
+                    self.assertAlmostEqual(got, math.pi * want, delta=0.005 * math.pi * want + 2e-5)
+        self.assertEqual(L.realistic_irradiance(-40.0), (0.0, 0.0, 0.0))
 
     def test_no_direction(self):
         ld, issues = describe(None)

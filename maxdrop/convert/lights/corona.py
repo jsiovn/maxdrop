@@ -37,10 +37,13 @@ TURBIDITIES = (1.7, 5.0)  # rendered, 45 degrees high
 # under a CoronaSky of turbidity 2.5
 NO_SKY_FACING = ((90.0, (165.4, 140.8, 123.9)), (45.0, (156.5, 130.7, 109.4)), (20.0, (128.3, 99.31, 69.99)),
                  (5.0, (49.91, 25.52, 7.364)), (3.0, (27.28, 10.40, 1.363)), (2.0, (15.62, 4.582, 0.146)),
-                 (1.0, (5.850, 1.123, 0.0)), (0.0, (0.0, 0.0, 0.0)))
+                 (1.0, (5.850, 1.123, 0.0)), (0.5, (2.643, 0.363, 0.0)), (0.25, (1.461, 0.165, 0.0)),
+                 (0.0, (0.459, 0.0439, 0.0)), (-0.25, (0.0, 0.0, 0.0)))
 SKY_FACING = ((90.0, (158.2, 133.1, 114.9)), (45.0, (146.7, 120.4, 98.21)), (20.0, (112.1, 83.78, 55.99)),
               (5.0, (29.38, 13.09, 2.906)), (3.0, (11.43, 3.530, 0.214)), (2.0, (4.492, 0.981, 0.0)),
-              (1.0, (0.758, 0.086, 0.0)), (0.0, (0.0, 0.0, 0.0)))
+              (1.0, (0.758, 0.086, 0.0)), (0.5, (0.158, 0.0096, 0.0)), (0.25, (0.0519, 0.0019, 0.0)),
+              (0.0, (0.0100, 0.0002, 0.0)), (-0.25, (0.0, 0.0, 0.0)))
+SET = -0.25  # degrees: the height from which down a realistic sun gives nothing
 _EXTINCTION = (0.0757, 0.0966, 0.129)  # per air mass and unit of turbidity over SKY_TURBIDITY, from 45 degrees
 
 
@@ -205,7 +208,7 @@ def realistic_irradiance(height, turbidity=None):
     logarithm is linear in the air mass, as the rows from 5 degrees up are within 3 %; toward a row of 0 the light is
     linear in the height."""
     rows = NO_SKY_FACING if turbidity is None else SKY_FACING
-    height = min(max(height, 0.0), 90.0)
+    height = min(max(height, SET), 90.0)
     mass = air_mass(height)
     upper, lower = next((a, b) for a, b in zip(rows, rows[1:]) if height >= b[0])
     start, end = air_mass(upper[0]), air_mass(lower[0])
@@ -226,7 +229,7 @@ def _facing(v, height, sky, swatches, issues):
     if height is None:
         issues.append(SUN_NO_DIRECTION)
         height = 90.0
-    if height <= 0:
+    if height <= SET:
         issues.append(CRN_SUN_SET % height)
         return 0.0, 0.0, 0.0
     if sky is None:

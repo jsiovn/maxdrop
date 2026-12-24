@@ -4049,8 +4049,12 @@ surface that faces the sun, is π times the pixel / sin(height):
 | 3 | 0.4545 0.1733 0.0227 | 27.28 10.40 1.363 | 0.1904 0.0588 0.0036 | 11.43 3.530 0.214 |
 | 2 | 0.1735 0.0509 0.0016 | 15.62 4.582 0.146 | 0.0499 0.0109 0 | 4.492 0.981 0 |
 | 1 | 0.0325 0.0062 0 | 5.850 1.123 0 | 0.0042 0.0005 0 | 0.758 0.086 0 |
-| 0 | 0.0001 0 0 | | 0 0 0 | |
-| -2 | 0 0 0 | | 0 0 0 | |
+| 0 | 0.0001 0 0 | 0.459 0.044 0 | 0 0 0 | 0.010 0.0002 0 |
+| -2 | 0 0 0 | 0 0 0 | 0 0 0 | 0 0 0 |
+
+A white surface that faces the sun, the floor away (E = pixel x π; maxdrop-zuw.4.30), at 1, 0.5, 0.25, 0 and -0.25
+degrees: red 1.864 0.841 0.465 0.146 0.0004, green 0.358 0.116 0.0525 0.0140 0, blue 0; under the sky red 0.242 0.0504
+0.0165 0.0032 0, green 0.0275 0.0030 0.0006 0.0001 0; from -0.5 down nothing.
 
 - The sky's turbidity (its own light multiplied by 0) dims and reddens the realistic sun: at 45 degrees 35.60 29.81
   25.05 at 1.7, 34.85 29.00 24.16 at 2, 29.64 23.62 18.40 at 3.5, 25.32 19.29 14.02 at 5. The sky model (0, 2, 3) does
@@ -4061,7 +4065,8 @@ surface that faces the sun, is π times the pixel / sin(height):
   in an override it does not.
 - Color mode 0 (direct) and 1 (Kelvin) do not depend on the height: white is 39.577 sin(height), E 124.3 W/m² (39.577,
   27.985, 3.4493 at 90, 45 and 5 degrees); under a sky of turbidity 5 the direct white is the same (27.991 at 45
-  degrees; Kelvin was not rendered under a sky); the color multiplies (255 200 150 at 45 degrees: 27.985 21.949
+  degrees; Kelvin was not rendered under a sky); below the horizon too (a surface facing it, 0, -2 and -20 degrees); the
+  color multiplies (255 200 150 at 45 degrees: 27.985 21.949
   16.462).
 - The intensity multiplies (2: twice). The size multiplier changes no brightness (4 at 45 degrees: 35.19 29.39 24.63).
 
@@ -4252,12 +4257,14 @@ each.
 **A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier
 (the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
 Strength 1 too. Color mode 0 and 1: 39.577 π = 124.3 at every height, times the color or `texmaps.corona_kelvin`. Mode
-2: the row of its height; between two rows ln E is linear in the air mass (Kasten and Young; the inner rows are found
-from their neighbors within 3 %), toward a row of 0 E is linear in the height. Without a CoronaSky in use the rows
-without a sky; with one, those of turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and k 0.0757,
+2: the row of its height; between two rows ln E is linear in the air mass (Kasten and Young; the rows of 45
+and 20 degrees are found from their neighbors within 3 %), toward a row of 0 E is linear in the height. Without a
+CoronaSky in use the rows without a sky; with one, those of turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and
+k 0.0757,
 0.0966, 0.129 red green blue, fitted on the pixels at 45 degrees (within 3 % of all five); that it holds at other
 heights is an assumption. A turbidity outside 1.7 to 5 takes the nearest of the two, one that is animated or not
-stored is 2.5, and at and below the horizon a realistic sun is 0 W, as rendered: a line in the report each. The sky is
+stored is 2.5, and from 0.25 degrees below the horizon a realistic sun is 0 W, as rendered (at the horizon it
+still has 0.459 W/m² of red): a line in the report each. The sky is
 the one in use (`bg.source`: the environment slot's, or `bg.texmap`'s), as measured; one in LightMix's list, which dims
 the sun in Corona, is not read.
 
@@ -4274,8 +4281,9 @@ file without a camera sets the exposure too (neither fixture has one), but for 0
 same import gave the exposure or the scene camera. The other operators that are on are one line, those at the
 values above left out.
 
-Not measured: the sky's altitude and horizon blur each alone, its volume effect and clouds, "affect ground" off; the
-realistic sun under another turbidity at other heights than 45 degrees; a textured CoronaSun;
+Not measured: PRG Clear Sky's ground color with the sun below the horizon; two CoronaSuns of the name in 111 (the first
+in scene order is taken); the sky's altitude and horizon blur each alone, its volume effect and clouds, "affect ground"
+off; the realistic sun under another turbidity at other heights than 45 degrees; a textured CoronaSun;
 `nondirectionalFake`, an IES file of photometric type A or B; a system unit other than millimeters; Reinhard's and
 Filmic's curves.
 
@@ -5913,5 +5921,5 @@ Not shown by any fixture yet, so not stated above:
   exclude or include list that holds nodes (none seen in a file: its reading is tested on made-up values); a
   cylinder's light with a narrow IES file (lower than its open tube accounts for); by what rule Corona takes one of
   several CoronaSuns before it stores the name; the size of a CoronaSun's disc, and the realistic sun under a turbidity
-  outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; a sun in color mode direct or Kelvin below the
-  horizon; what else no render measured: the end of [Corona lights, measured](#corona-lights-measured).
+  outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; what else no render measured: the end of
+  [Corona lights, measured](#corona-lights-measured).

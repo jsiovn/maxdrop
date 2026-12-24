@@ -173,7 +173,7 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
 - CoronaSun (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py) -> SUN, angle SUN_ANGLE x its size
   multiplier. Color mode direct and Kelvin: its color or temperature at DIRECT_IRRADIANCE per unit of intensity, at
   every height. Realistic: what Corona renders at its height, less under a CoronaSky of more turbidity
-  (realistic_irradiance, measured down to the horizon); 0 W at and below it; an issue for a turbidity that was not
+  (realistic_irradiance, measured down to the horizon); 0 W below it; an issue for a turbidity that was not
   measured or cannot be read. Its switches and lists as a CoronaLight's.
 
 Every light shines along its local -Z, as Blender's spot, area and sun lights do: the node transform stays. Off ->
