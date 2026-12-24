@@ -3266,6 +3266,14 @@ checks the units, the wiring and Blender's table), the sun of the same file move
 at 60, 0.9999 and 0.9997 with Preetham at 30 and with turbidity 10 at 60, 0.9996 with CIE Clear at 30. By channel PRG
 Clear Sky at 45 degrees is 5.144, 6.433, 9.184 against 0.6 x (8.162, 10.53, 15.92) = 4.897, 6.318, 9.552.
 
+The Corona fixtures, Cycles 5.2, Light Strength 1, every object and light hidden. corona_lights (maxdrop-zuw.4.18), a
+white diffuse plane, a mirror, an IOR 1 refraction and the sky: 1.000 of `bg.color`, the reflections, the refractions and
+the direct override, decoded (the file's gamma is off), in every channel. corona_environment's floor
+(maxdrop-zuw.4.19), the sun at 20 degrees, a row, x 0.7: the mean is 1.0028 of Corona's Hosek & Wilkie with the turbidity
+and the ground color read as 2.5 and 0.2, 0.9989 of its PRG Clear Sky, 1.0004 of its Preetham; by channel Hosek is 2.691,
+4.066, 6.109 against 2.697, 4.082, 6.052, PRG Clear Sky 2.783, 3.485, 4.671 against 2.756, 3.366, 4.831. As the file is
+(turbidity 3.5, a ground of 0.301) the floor is 3.516, 4.776, 6.521, which was not rendered in Corona.
+
 The Skylights, Cycles 5.2 (maxdrop-zuw.4.11), a white diffuse plane. Read as with the gamma on: environment_sky's floor
 is 1.1761, 1.2937, 1.4995 against (200, 220, 255) / 255 x 1.5 = 1.1765, 1.2941, 1.5, lights_standard's 0.6648, 0.6648,
 0.6998 against (0.95, 0.95, 1) x 0.7 = 0.665, 0.665, 0.7, 0.9997 of it; the camera sees black. As the files are, with the
