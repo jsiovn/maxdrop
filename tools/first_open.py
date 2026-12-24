@@ -220,11 +220,12 @@ def report_counts(rep):
 
 
 def file_census(path, cfb, classids, reader_scene, chunk_error):
-    """What the file holds, read again with MaxDrop's reader (plain Python): its nodes, the nodes whose base object
-    is a light or a camera (by superclass) and their classes, and per modifier class the nodes whose stack holds it.
-    A node whose record or stack cannot be read counts as a node only: the import names it as a node issue."""
-    census = {"nodes": 0, "light_nodes": 0, "camera_nodes": 0, "light_classes": [], "camera_classes": [],
-              "modifier_nodes_by_class": {}}
+    """What the file holds, read again with MaxDrop's reader (plain Python): its nodes, the nodes whose base object is
+    a light (the Skylights among them) or a camera (by superclass) and their classes, and per modifier class the nodes
+    whose stack holds it. A node whose record or stack cannot be read counts as a node only: the import names it as a
+    node issue."""
+    census = {"nodes": 0, "light_nodes": 0, "skylight_nodes": 0, "camera_nodes": 0, "light_classes": [],
+              "camera_classes": [], "modifier_nodes_by_class": {}}
     light_classes, camera_classes, modifier_nodes = set(), set(), census["modifier_nodes_by_class"]
     with cfb.CompoundFile(path) as cf:
         sc = reader_scene.Scene.from_file(cf)
@@ -241,6 +242,7 @@ def file_census(path, cfb, classids, reader_scene, chunk_error):
             entry = sc.entry(stack.base) if stack.base is not None else None
             if entry is not None and entry.superclass == classids.SC_LIGHT:
                 census["light_nodes"] += 1
+                census["skylight_nodes"] += entry.class_id == classids.SKYLIGHT
                 light_classes.add(entry.name)
             elif entry is not None and entry.superclass == classids.SC_CAMERA:
                 census["camera_nodes"] += 1
@@ -254,14 +256,16 @@ def file_census(path, cfb, classids, reader_scene, chunk_error):
 def accounting(rep, census, types, missing_files):
     """Whether the report (a convert.report.Report) accounts for what census says the file holds. types: {Blender
     object type: count} of the import; missing_files: loaded images whose file is not on disk. Each light or camera
-    node must be a Blender light or camera, a placeholder of its class or a "not built" issue; each modifier class of
-    a node counted as applied, converted or not applied (a node may count once under each); every texture found and
-    loaded. ({check: yes / no}, {counter: value})."""
+    node must be a Blender light or camera, a placeholder of its class or a "not built" issue, but a Skylight, which
+    lights the World, not as an object, and is left out here with its own such issues; each modifier class of a node
+    counted as applied, converted or not applied (a node may count once under each); every texture found and loaded.
+    ({check: yes / no}, {counter: value})."""
     not_built = {"light": 0, "camera": 0}
     for _label, reason in rep.issues:
         for what in not_built:
             if reason.startswith(what + ": not built"):
                 not_built[what] += 1
+    sky_lines = sum(1 for _label, reason in rep.issues if reason.startswith("light: not built") and "Skylight" in reason)
     placed = {what: sum(rep.placeholders.get(c, 0) for c in census[what + "_classes"]) for what in not_built}
     counted = {name: rep.modifiers_applied.get(name, 0) + rep.modifiers_converted.get(name, 0)
                + rep.modifiers.get(name, 0) for name in census["modifier_nodes_by_class"]}
@@ -271,7 +275,8 @@ def accounting(rep, census, types, missing_files):
                 "textures_not_found": len(rep.textures_missing), "textures_not_loaded": not_loaded}
     checks = {
         "nodes": census["nodes"] == rep.nodes == rep.objects_built,
-        "lights": census["light_nodes"] == types.get("LIGHT", 0) + placed["light"] + not_built["light"],
+        "lights": census["light_nodes"] - census["skylight_nodes"] ==
+        types.get("LIGHT", 0) + placed["light"] + not_built["light"] - sky_lines,
         "cameras": census["camera_nodes"] == types.get("CAMERA", 0) + placed["camera"] + not_built["camera"],
         "modifiers": all(counted[name] >= n for name, n in census["modifier_nodes_by_class"].items()),
         "textures": not rep.textures_missing and not not_loaded and missing_files == 0,

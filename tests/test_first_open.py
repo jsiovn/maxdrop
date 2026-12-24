@@ -237,8 +237,8 @@ def report(**fields):
     return rep
 
 
-CENSUS = {"nodes": 10, "light_nodes": 3, "camera_nodes": 1, "light_classes": ["VRayLight", "Omni"],
-          "camera_classes": ["Targetcamera"], "modifier_nodes_by_class": {"UVW Map": 2, "Edit Mesh": 1}}
+CENSUS = {"nodes": 10, "light_nodes": 3, "skylight_nodes": 0, "camera_nodes": 1,
+          "light_classes": ["VRayLight", "Omni"], "camera_classes": ["Targetcamera"], "modifier_nodes_by_class": {"UVW Map": 2, "Edit Mesh": 1}}
 MODIFIERS = dict(modifiers_applied=collections.Counter({"UVW Map": 1}),
                  modifiers=collections.Counter({"UVW Map": 1, "Edit Mesh": 1}))
 TYPES = {"LIGHT": 3, "CAMERA": 1, "MESH": 6}
@@ -315,6 +315,18 @@ class FileCensus(unittest.TestCase):
         placed = sum(desc.placeholders.get(c, 0) for c in census["light_classes"])
         world = sum(1 for s in desc.world.sources() if s.node is not None)  # its Skylight
         self.assertEqual(census["light_nodes"], built + not_built + placed + world)
+
+    def test_a_skylight_that_is_no_light_object_still_balances(self):
+        """The one that lights the World, a second one, one that is off, one V-Ray ignores; another light dropped
+        beside them does not."""
+        for name, skies in (("lights_standard.max", 1), ("environment_sky.max", 3), ("environment_owner.max", 1)):
+            with self.subTest(name):
+                census, desc = self.census(name)
+                built = sum(1 for n in desc.nodes if n.kind == convert_scene.LIGHT)
+                rep = report(issues=desc.issues, placeholders=desc.placeholders)
+                self.assertEqual(census["skylight_nodes"], skies)
+                self.assertTrue(first_open.accounting(rep, census, {"LIGHT": built}, 0)[0]["lights"])
+                self.assertFalse(first_open.accounting(rep, census, {"LIGHT": built - 1}, 0)[0]["lights"])
 
     def test_cameras(self):
         census, desc = self.census("cameras.max")
