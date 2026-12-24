@@ -22,7 +22,8 @@ of several Blender versions apart: a run replaces the files of the same label an
     magenta     at most MAGENTA_MAX of the pixels are magenta (a texture that did not load)
     lit         the mean luminance of the image is at least LIT_MEAN_MIN, and at least LIGHTS_SHARE_MIN of it goes
                 when the imported lights, an imported World among them, are switched off (the lights work, not only
-                emissive materials)
+                emissive materials; with an imported World, yes does not show that the light objects work: EEVEE is
+                also lit by a World that Cycles only shows)
     exposed     at most CLIPPED_MAX of the pixels are clipped white (every channel at least CLIPPED): the imported
                 exposure and lights do not blow the image out
     closed      rays from the camera through each quadrant of its frame hit geometry, at least CLOSED_MIN of them
@@ -30,8 +31,8 @@ of several Blender versions apart: a run replaces the files of the same label an
     report      the report accounts for every node, light, camera and modifier class of the file read again, and
                 every texture was found and loaded (accounting())
 
-The JSON holds counts, class names, issue kinds (names, file names and numbers removed: issue_kind()), whose World the
-image shows (world: imported, or dark), the image's statistics and the exposure it was rendered with (image.exposure,
+The JSON holds counts, class names, issue kinds (names, file names and numbers removed: issue_kind()), whether the
+import made the scene's World (world: imported, or dark), the image's statistics and the exposure it was rendered with (image.exposure,
 in stops) only; read it before quoting it anywhere public, as a name the rules miss can slip through. The images and
 the log show and name the scene: keep all of them outside the repository for scenes that are not yours. Exit 0 when
 every answer is yes. Unlike tools/baseline.py there is no memory watch, only the time limit. Standard library only
