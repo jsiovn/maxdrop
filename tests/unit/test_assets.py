@@ -27,7 +27,9 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
                 "layered": 3}  # no other fixture's material names a file
 # files no material names: lights_photometric's web and IES file (one asset for both)
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
-                "corona_lights": [("Photometric", "fixture_crn.ies")]}  # corona_lights: a CoronaLight's IES file
+                "corona_lights": [("Photometric", "fixture_crn.ies")],  # corona_lights: a CoronaLight's IES file
+                # a Corona proxy's file, and one record for the two VRayProxy nodes that name the same file
+                "proxies": [("ExternalLink", "proxies.cgeo"), ("ExternalLink", "proxies.vrmesh")]}
 # images no material names: vray_dome's dome texture
 DOME_ASSETS = {"vray_dome": [("Bitmap", "fixture_dome.png")],
                # environment: its environment map and V-Ray's GI environment map
