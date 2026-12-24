@@ -233,8 +233,8 @@ CRN_UNKNOWN = "its %s %d is not known: %d is used"
 CRN_NO_MAP = "its color mode is a texture map and it has none: the light has its color"
 CRN_BOTH_SIDES = "emits on both sides: Blender's area light shines on the side it faces, as bright as in Corona"
 CRN_CYLINDER_SHAPE = ("a sphere of its radius where the cylinder starts (Corona's runs %.3g m along the light's own Z "
-                      "from there) that sheds its light from the side, as Corona's does; only Cycles does (EEVEE shines "
-                      "with the same power in every direction)")
+                      "from there) that sheds its light from the side, as Corona's does; only Cycles does (EEVEE "
+                      "shines with the same power in every direction)")
 CRN_IES = "its IES file %s is not used (%s): it shines as without one"
 CRN_IES_MISSING = "not found: beside the scene, in its maps or textures folder or a texture search folder it would be"
 CRN_IES_BALLAST = "its ballast or ballast-lamp factor is not above 0"

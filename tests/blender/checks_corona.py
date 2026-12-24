@@ -64,8 +64,9 @@ def _check_cylinder(ob):
     sources = _behind(links[0].from_node) if links else []
     parts = [n for n in sources if n.type == 'VECT_MATH' and n.operation == 'MULTIPLY']
     times = [n for n in sources if n.type == 'MATH']
-    check("corona cylinder: its side sheds the light", ob is not None and ob.data.type == 'POINT' and len(parts) == 1 and
-          not _ies_nodes(ob.data) and tuple(parts[0].inputs[1].default_value) == (1, 1, 0) and len(times) == 1 and
+    check("corona cylinder: its side sheds the light", ob is not None and ob.data.type == 'POINT' and
+          len(parts) == 1 and not _ies_nodes(ob.data) and len(times) == 1 and
+          tuple(parts[0].inputs[1].default_value) == (1, 1, 0) and
           times[0].operation == 'MULTIPLY' and abs(times[0].inputs[1].default_value - 4.0 / math.pi) < 1e-6 and
           any(n.type == 'VECT_MATH' and n.operation == 'LENGTH' for n in sources) and
           any(n.bl_idname == "ShaderNodeTexCoord" and n.outputs["Normal"].is_linked for n in sources), str(sources))
@@ -75,8 +76,8 @@ def check_corona_ies(max_path):
     """max_path (corona_lights) copied beside a self-authored fixture_crn.ies (100 cd in every direction, one plane):
     FixtureCrnIes, a sphere of radius 5 mm and intensity 7 in the default unit, is a point light with an IES Texture of
     that file, turned as a VRayIES of no rotation; its energy the flux of its unit x Light Strength, times the node's
-    Strength that flux over the file's x IES_WATTS over 4.x's one-plane gain 35/32. No other light gets one. FixtureCrnCyl's
-    side sheds its light through nodes too."""
+    Strength that flux over the file's x IES_WATTS over 4.x's one-plane gain 35/32. No other light gets one.
+    FixtureCrnCyl's side sheds its light through nodes too."""
     from maxdrop import options
     from maxdrop.convert import lights
     empty_scene()

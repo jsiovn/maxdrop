@@ -136,7 +136,8 @@ Hand-made VRayLights with a directional: area lights of the description's spread
 corona_lights beside a self-authored fixture_crn.ies: FixtureCrnIes a point light with its IES Texture, of the flux of
 its unit; the same light as a flat face and a cylinder's side shed it; FixtureCrnCyl without a file shed by its side.
 FixtureCrnTex's Checker as nodes into its light's Color, an image there gone after undo().
-Hand-made lights with a texture: an image shared with the materials; one without image data and a graph that fails leave the light its color.
+Hand-made lights with a texture: an image shared with the materials; one without image data and a graph that
+fails leave the light its color.
 The environment's background color as the World: environment_vray_color (every ray), environment_color (Scanline: no
 diffuse rays), environment_dome (the dome's diffuse and glossy rays, the background for camera and transmission), a
 black one leaving the scene's World alone. The environment's map: environment_vray_map (its Environment Texture, turn
