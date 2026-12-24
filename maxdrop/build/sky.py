@@ -117,11 +117,14 @@ def _at(x, points, values):
 
 def irradiance(sky_type, height, turbidity=2.5, albedo=0.2):
     """W/m2 on the ground under the sky at strength 1, the sun height degrees up. sky_type: the one compat.sky_texture
-    used; turbidity and albedo: as given to it (the physical skies have neither, Preetham no albedo)."""
+    used, not the one asked for (another name is a KeyError); turbidity and albedo: as given to it (the physical skies
+    have neither, Preetham no albedo)."""
     if sky_type in PHYSICAL:
         return _at(height, HEIGHTS, PHYSICAL[sky_type])
     if sky_type == "PREETHAM":
         return _at(turbidity, tuple(PREETHAM), [_at(height, DAY_HEIGHTS, row) for row in PREETHAM.values()])
+    if sky_type != "HOSEK_WILKIE":
+        raise KeyError(sky_type)
     return _at(turbidity, tuple(HOSEK_WILKIE), [_at(albedo, ALBEDOS, [_at(height, DAY_HEIGHTS, row) for row in rows])
                                                 for rows in HOSEK_WILKIE.values()])
 

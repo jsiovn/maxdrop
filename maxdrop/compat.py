@@ -62,7 +62,7 @@ def ies_gain(horizontal):
 
 
 SKY_PHYSICAL = "PHYSICAL"  # sky_texture's request for the sky a version computes from an atmosphere
-SKY_TURBIDITY = (2.0, 10.0)  # from where Preetham's formula holds to the node's limit
+SKY_TURBIDITY = (2.0, 10.0)  # from where Preetham's formula holds to the node's limit; for both models
 _SKY_NAMES = {"PREETHAM": "Preetham", "HOSEK_WILKIE": "Hosek / Wilkie", "NISHITA": "Nishita",
               "SINGLE_SCATTERING": "Single Scattering", "MULTIPLE_SCATTERING": "Multiple Scattering"}
 _PHYSICAL_SKIES = ("SINGLE_SCATTERING", "NISHITA", "MULTIPLE_SCATTERING")
@@ -74,7 +74,7 @@ _SKY_ORDER = {"PREETHAM": ("PREETHAM", "HOSEK_WILKIE") + _PHYSICAL_SKIES,
 def sky_type(wanted, available):
     """(the sky_type to use for the model wanted, a note or None): wanted is 'PREETHAM', 'HOSEK_WILKIE' or SKY_PHYSICAL,
     available the node's own sky_type identifiers. The note says which model stands in for one this Blender lacks.
-    Physical is Nishita on 4.x and Single Scattering on 5.x, the same sky within 0.5 %; 5.x's own default, Multiple
+    Physical is Nishita on 4.x and Single Scattering on 5.x, the same sky within 0.6 %; 5.x's own default, Multiple
     Scattering, is bluer than the skies of V-Ray and Corona (docs/FORMAT.md, "Blender's Sky Texture, measured")."""
     order = _SKY_ORDER[wanted]
     used = next(t for t in order if t in available)
@@ -94,7 +94,7 @@ def sky_texture(tree, wanted, sun, turbidity=2.5, albedo=0.2):
 
     Preetham and Hosek / Wilkie read sun_direction, the physical skies sun_elevation and sun_rotation (0 is +Y, 90
     degrees +X); both are set, so the sun stays when the model is changed by hand. The first two end at the horizon: a
-    sun below it is put on it, as Preetham goes black there and Hosek / Wilkie does not change."""
+    sun below it is put on it, with a note, as Preetham goes black there and Hosek / Wilkie does not change."""
     node = tree.nodes.new("ShaderNodeTexSky")
     used, note = sky_type(wanted, [item.identifier for item in node.bl_rna.properties["sky_type"].enum_items])
     notes = [note] if note else []
@@ -103,13 +103,16 @@ def sky_texture(tree, wanted, sun, turbidity=2.5, albedo=0.2):
     values = {"sky_type": used, "sun_elevation": height, "sun_rotation": turn, "sun_disc": False, "sun_intensity": 1.0,
               "altitude": 0.0, "air_density": 1.0, "dust_density": 1.0, "aerosol_density": 1.0, "ozone_density": 1.0}
     if used not in _PHYSICAL_SKIES:
+        if height < -0.001:  # radians: a sun on the horizon but for rounding is no note
+            notes.append("the %s sky ends at the horizon: its sun, %.1f degrees below, is put on it" % (
+                _SKY_NAMES[used], -math.degrees(height)))
         height = max(height, 0.0)
         low, high = SKY_TURBIDITY
         values["turbidity"] = min(max(turbidity, low), high)
         values["ground_albedo"] = albedo
         if values["turbidity"] != turbidity:
-            notes.append("the %s sky has a turbidity of %g to %g: %g is used for %g" % (
-                _SKY_NAMES[used], low, high, values["turbidity"], turbidity))
+            notes.append("a turbidity of %g is outside the %g to %g MaxDrop uses for the %s sky: %g is used" % (
+                turbidity, low, high, _SKY_NAMES[used], values["turbidity"]))
     values["sun_direction"] = (math.cos(height) * math.sin(turn), math.cos(height) * math.cos(turn), math.sin(height))
     for name, value in values.items():
         if hasattr(node, name):

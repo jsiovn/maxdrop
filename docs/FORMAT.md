@@ -3427,7 +3427,7 @@ The second table at turbidity 2.5 and ground albedo 0.2; these two models have n
 on the floor or toward the sun).
 
 - 4.2 and 4.5 render the same (within 0.002 %). Preetham and Hosek / Wilkie are the same on all three (within 0.1 %), and
-  Single Scattering is Nishita: E within 0.5 %, a channel within 0.9 %.
+  Single Scattering is Nishita: E within 0.6 %, a channel within 0.9 %.
 - The models differ in strength: at 45 degrees E is 0.241 (Hosek / Wilkie), 1.81 (Preetham), 9.86 (Single
   Scattering) and 15.5 (Multiple Scattering), where V-Ray's PRG Clear Sky gives 25.3. So a strength belongs to a model.
 - **The physical model MaxDrop uses** is Nishita on 4.x and Single Scattering on 5.x, not 5.2's default. Its light at 45
@@ -3448,13 +3448,14 @@ on the floor or toward the sun).
 | Hosek / Wilkie, albedo 1, 45 | 0.3231 | 0.335 | 0.3403 | 0.3547 | 0.3702 | 0.4638 | 0.5482 | 0.8474 |
 
 - Preetham's formula does not hold below 2: E falls to 0 with the sun overhead and rises as the sun sets. MaxDrop uses 2
-  to 10 for both models, with a line for another turbidity.
+  to 10 for both models, with a line for another turbidity (Hosek / Wilkie would go down to 1; its E changes by 2 % from
+  2 to 1.7).
 - With the sun below the horizon Preetham fades and is black at 5 degrees below at turbidity 6 and up; Hosek / Wilkie
-  does not change below 0. The helper puts such a sun on the horizon for these two.
+  does not change below 0. The helper puts such a sun on the horizon for these two, with a line.
 
 **EEVEE** (EEVEE Next on 4.x) renders every model on all three versions. The sky itself is Cycles' (within 0.2 %, toward
 the sun, across, away and straight up), but it has no disc: `sun_disc` changes nothing, on the floor either. The floor is
-not quite Cycles', though the plain white World gives 0.99 (without the disc, the mean of the channels):
+0.89 to 1.35 times Cycles', where the plain white World gives 0.99 (without the disc, the mean of the channels):
 
 | EEVEE / Cycles, the floor | 90 | 60 | 45 | 30 | 20 | 10 | 5 | 2 |
 |---|---|---|---|---|---|---|---|---|
@@ -3468,7 +3469,9 @@ not quite Cycles', though the plain white World gives 0.99 (without the disc, th
   heights -5 to 90 (0 to 90 for Preetham and Hosek / Wilkie), turbidity 2, 2.25, 2.5, 3, 4, 5, 7 and 10 (Preetham) or 2
   to 10 by one (Hosek / Wilkie), and the albedos 0, 0.5 and 1. Interpolated linearly, renders between them are met
   within 3.2 % with the sun up (the worst: Preetham at turbidity 8.5 on the horizon; with the heights alone 1.1 % for
-  the physical models), within 5 % for Hosek / Wilkie above turbidity 7 and within 14 % for a sun below the horizon.
+  the physical models), within 5 % for Hosek / Wilkie above turbidity 7 and within 14 % for a sun 0 to 5 degrees below
+  the horizon. Lower than 5 degrees the row of 5 counts, so the World gets darker than E, as the sky does (at 8 degrees
+  Nishita has a hundredth of that row, Multiple Scattering a third).
 - The check: the helper's node at the strength for 25 W/m² renders 24.99 to 25.30 on all three versions, for each model
   at 45, 12 and 2 degrees and the two others at 33 degrees, turbidity 6.5 and albedo 0.3.
 

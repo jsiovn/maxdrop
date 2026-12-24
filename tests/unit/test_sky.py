@@ -102,12 +102,20 @@ class Node(unittest.TestCase):
 
     def test_a_sun_below_the_horizon(self):
         sun = (1.0, 0.0, -1.0)
-        for wanted, low in (("PREETHAM", 0.0), ("HOSEK_WILKIE", 0.0), (compat.SKY_PHYSICAL, -math.sqrt(0.5))):
+        said = "the %s sky ends at the horizon: its sun, 45.0 degrees below, is put on it"
+        for wanted, low, notes in (("PREETHAM", 0.0, [said % "Preetham"]),
+                                   ("HOSEK_WILKIE", 0.0, [said % "Hosek / Wilkie"]),
+                                   (compat.SKY_PHYSICAL, -math.sqrt(0.5), [])):
             with self.subTest(wanted=wanted):
-                node = compat.sky_texture(_tree(BLENDER_4), wanted, sun)[0]
+                node, _, found = compat.sky_texture(_tree(BLENDER_4), wanted, sun)
+                self.assertEqual(notes, found)
                 self.assertAlmostEqual(low, node.sun_direction[2])
                 self.assertAlmostEqual(math.hypot(*node.sun_direction[:2]), math.sqrt(1.0 - low * low))
                 self.assertAlmostEqual(-45.0, math.degrees(node.sun_elevation))
+
+    def test_a_sun_on_the_horizon_but_for_rounding(self):
+        node, _, notes = compat.sky_texture(_tree(BLENDER_4), "PREETHAM", (1.0, 0.0, -1e-7))
+        self.assertEqual((0.0, []), (node.sun_direction[2], notes))
 
     def test_turbidity_and_albedo(self):
         for given, used in ((1.7, 2.0), (2.5, 2.5), (10.0, 10.0), (20.0, 10.0)):
@@ -115,7 +123,8 @@ class Node(unittest.TestCase):
                 node, _, notes = compat.sky_texture(_tree(BLENDER_5), "HOSEK_WILKIE", (0, 0, 1), given, 0.6)
                 self.assertEqual((used, 0.6), (node.turbidity, node.ground_albedo))
                 self.assertEqual([] if given == used else [
-                    "the Hosek / Wilkie sky has a turbidity of 2 to 10: %g is used for %g" % (used, given)], notes)
+                    "a turbidity of %g is outside the 2 to 10 MaxDrop uses for the Hosek / Wilkie sky: %g is used"
+                    % (given, used)], notes)
 
     def test_a_physical_sky_has_no_turbidity(self):
         node, _, notes = compat.sky_texture(_tree(BLENDER_5), compat.SKY_PHYSICAL, (0, 0, 1), 20.0, 0.6)
@@ -133,6 +142,11 @@ class Irradiance(unittest.TestCase):
             turbidities = list(table)
             self.assertEqual(sorted(turbidities), turbidities)
             self.assertEqual(compat.SKY_TURBIDITY, (turbidities[0], turbidities[-1]))
+
+    def test_a_name_without_a_table(self):
+        for name in (compat.SKY_PHYSICAL, "FUTURE_SKY"):
+            with self.subTest(name=name), self.assertRaises(KeyError):
+                sky.strength(name, 25.0, 45)
 
     def test_the_rows_fit_their_heights(self):
         for heights, rows in ((sky.HEIGHTS, sky.PHYSICAL.values()), (sky.DAY_HEIGHTS, sky.PREETHAM.values()),
