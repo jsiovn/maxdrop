@@ -74,8 +74,9 @@ describes the mesh below the modifiers MaxDrop converts, build/ measures it unde
 Invisible: not seen by the camera and no occluder (a visible one shadows other lights, measured); affect diffuse / specular / reflections as a light's; its texture,
 directional spread, contributions and cast shadows off are not imported (issues). convert.scene builds the mesh.
 
-A dome light is a source of the scene's World (convert.environment: the rays it leaves go to the environment's
-background; describe_dome; docs/FORMAT.md, "VRayLight"): V-Ray 5.2 lights a white floor under
+A dome light is a source of the scene's World (convert.environment: the rays it leaves go to the renderer's override
+that serves them, else to the environment, its map, sky or background color; describe_dome; docs/FORMAT.md,
+"VRayLight"): V-Ray 5.2 lights a white floor under
 a white dome of multiplier m with m in the default units, m x 0.00213024 in lm and lm/m2/sr, m x 1.43109 in W and
 W/m2/sr (a dome has no area: the flux and radiance units agree), and Cycles with S under a World of strength S. So the
 dome's radiance in W/m2/sr is m x DOME_RADIANCE[units] and the World's strength that times the Light Strength (1.43:

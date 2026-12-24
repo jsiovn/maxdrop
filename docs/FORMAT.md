@@ -5511,11 +5511,9 @@ blur does (renderMap with `filter:false` does not blur); which point Object XYZ 
 
 Not shown by any fixture yet, so not stated above:
 
-- Of VRayLight ([VRayLight](#vraylight)): the dome's parameters, size2, the texmap's use, the light units of a
+- Of VRayLight ([VRayLight](#vraylight)): size2, a plane's, disc's or sphere's texmap, the light units of a
   scene unit other than millimeters (the rules
-  scale lengths by the unit; the fixture is in millimeters), an animated parameter (its default is taken); a sphere
-  scaled with Y or Z larger than X (taken as the largest scale), and whether a scaled sphere's radius in Blender
-  follows the object's scale as V-Ray's does.
+  scale lengths by the unit; the fixture is in millimeters), an animated parameter (its default is taken).
 
 - Asset metadata seen only in the corpus (`assets.py` relies on it): scene A (saved as 3ds Max 2012) has
   `FileAssetMetaData2` instead, its records without the third string (155 records: `Bitmap` and `Photometric`);
@@ -5676,16 +5674,31 @@ Not shown by any fixture yet, so not stated above:
   Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in spherical mapping
   by its own coordinates (its offset, tiling and angles are not used, without a line), none in this slot in a
   fixture; the directions of a map in one of V-Ray's overrides, and whether a Bitmap's U offset turns it there;
+  whether a U offset turns the Bitmap of a dome light; the floor under a map of light and dark parts with the gamma on;
   a Skylight under the Scanline Renderer with a multiplier beside a map or the scene environment, which way its map
   faces, whether it lights a surface from below, and a Skylight under Corona;
+  what else no render measured: the end of [Environment, measured](#environment-measured);
   the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
+- Of the daylight ([Daylight, measured](#daylight-measured)): no fixture holds a VRaySun of sky models 0 to 3, in color
+  mode 1 or 2, without a target, or at or below the horizon (its rules are tested on made-up values), nor two suns
+  under one VRaySky (the last one made was rendered, in scenes that are not committed); the sun under more ozone at
+  other heights than 45 and 10 degrees, and under a turbidity with the sun below 5 degrees; a VRaySky under Corona;
+  what else no render measured: the end of that section, and for Blender's side the end of [Blender's Sky Texture,
+  measured](#blenders-sky-texture-measured).
 - Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
   Camera one's (526.49) are measured, where they come from is not known; why under the global value V-Ray takes a
   Physical camera's white balance for some of its types and the control's for others; what no render measured: the end
   of that section.
 - Of Corona ([Corona lights](#corona-lights)): `bg.source` 3 (renders as 0; whether Corona ever writes it); the
   operators no fixture holds (Curves, LUT, Vignette, Tint, Advanced Filmic, Tone Curve and the others of Corona's
-  list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam); what no
-  render measured: the end of [Corona lights, measured](#corona-lights-measured).
+  list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam);
+  Photographic Exposure under a VRayPhysicalCamera without an exposure of its own and in a view through no camera; an
+  exclude or include list that holds nodes (none seen in a file: its reading is tested on made-up values); a
+  CoronaLight's directionality between the measured values; the size of a CoronaSun's disc, the realistic sun below 5
+  degrees, and under a turbidity other than 2.5 at other heights than 45 degrees; which of several CoronaSuns a
+  CoronaSky follows, what it follows with none picked by hand or a node that is no CoronaSun, and without a CoronaSun;
+  its floor below 5 degrees, by the turbidity but for PRG Clear Sky at 45 degrees, and Rawa-fake's with its sun on;
+  whether a CoronaSky that `bg.source` leaves unused dims the sun; the visibility overrides with `bg.source` 2; what
+  else no render measured: the end of [Corona lights, measured](#corona-lights-measured).
