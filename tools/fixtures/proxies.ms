@@ -4,7 +4,8 @@
 
 -- Proxies and displacement modifiers (docs/FORMAT.md, "Proxies" and "Displacement"). Millimeters:
 -- FixtureProxySource: the source mesh, an Editable Mesh box of 20 x 30 x 40 with material IDs 2 and 5, some hidden
--- edges, two smoothing groups, one face of none, mapping channels 1 (the box's) and 3 (planar, 0.1 per unit).
+-- edges, two smoothing groups, one face of none, mapping channels 1 (the box's) and 3 (planar, 0.1 per unit);
+-- channel 2 comes with channel 3 and is not in the sidecar.
 -- FixtureProxy, FixtureProxyFlip: two VRayProxy nodes that name V-Ray's export of the source, proxies.vrmesh; the
 -- second with Flip axis and Scale 2.5. Both are displayed as a bounding box: 8 vertices whether the file is found or
 -- not, so the scene's vertex count is the same when it is saved and when the oracle is dumped.
@@ -17,10 +18,12 @@
 -- default renderer.
 -- It also writes, beside the scene:
 -- - proxies.export.vrmesh, V-Ray's export: copy it into tests/fixtures as proxies.vrmesh. It must not have that name
---   here: 3ds Max looks for a scene's files in its folder and the folders below, and would store the absolute path.
+--   here: 3ds Max looks for a scene's files in its folder and the folders below, and would store the absolute
+--   path it found.
 -- - proxies.mesh.jsonl, 3ds Max's own answers: the source mesh and the two proxies as V-Ray shows them with their
 --   whole mesh (object space; a line per mesh as in primitives.mesh.jsonl, "uv3" the corners of channel 3), then the
---   parameters of the proxies and the modifiers as stored ([id, name, type, value]).
+--   parameters of the proxies and the modifiers ([id, name, type, value]; a file as its name alone). The .max stores
+--   all of them but the Corona proxy's 2, removedParam.
 -- Authored for MaxDrop's tests (see CONTRIBUTING.md, "Test files"): it resets the scene, so run it in a 3ds Max
 -- session with nothing to keep, then sanitize and check the saved file before it goes into tests/fixtures/.
 (
