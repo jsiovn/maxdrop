@@ -7,9 +7,10 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
 > **Stable, not complete.** MaxDrop is a fork of [io_scene_max](https://github.com/nrgsille76/io_scene_max). It
 > imports editable meshes with their UVs, smoothing, instances, hierarchy, layers and scene units, the room shell
 > (shapes, Extrude, UVW Map), nine of the standard primitives, V-Ray, Corona, Standard and Physical materials with
-> their texture maps, and the lights and cameras: a dropped V-Ray interior scene opens through its own camera, lit by
-> its own lights, and evaluates the modifier stack up to the first modifier it does not apply. An import shows its
-> progress and Esc cancels it. Some modifiers are not applied yet and some lights and maps are simplified.
+> their texture maps, the lights and cameras, and the environment as the World: a dropped V-Ray interior scene opens
+> through its own camera, lit by its own lights. The modifier stack is evaluated up to the first modifier MaxDrop does
+> not apply. An import shows its progress and Esc cancels it. Some modifiers are not applied yet and some lights, skies
+> and maps are simplified.
 > [docs/SUPPORT.md](docs/SUPPORT.md) is the honest list.
 
 > **Independent.** Not affiliated with, endorsed by or supported by Autodesk or Chaos. Autodesk and 3ds Max are
@@ -43,20 +44,25 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   CoronaVolumeMtl as a volume.
 - **Textures** that are plain image files, next to the `.max` file, in a `maps` or `textures` folder beside it, or
   in folders you add in the preferences.
-- **Lights**: V-Ray plane, disc and sphere lights, standard and photometric lights, VRaySun and VRayIES as Blender
-  area, point, spot and sun lights, V-Ray mesh lights as glowing meshes and the V-Ray dome light as the World, as
-  bright as V-Ray renders them (the import option **Light Strength** scales them all). In Cycles a VRayIES or
-  photometric web light whose IES file is found shines with the file's distribution, and a plane or disc light's
-  directional narrows its beam.
+- **Lights**: V-Ray plane, disc and sphere lights, standard and photometric lights, VRaySun, VRayIES, CoronaLight and
+  CoronaSun as Blender area, point, spot and sun lights, V-Ray mesh lights as glowing meshes and the V-Ray dome light
+  as the World, as bright as V-Ray or Corona renders them (the import option **Light Strength** scales them all: its
+  default fits V-Ray, 1 fits Corona). A VRaySun or CoronaSun has the strength and color of its height above the
+  horizon. In Cycles a VRayIES, photometric web light or CoronaLight whose IES file is found shines with the file's
+  distribution, and the directional of a V-Ray plane or disc light, or the directionality of a CoronaLight, narrows its
+  beam.
+- **Environment** as the World: the background color, a Bitmap or VRayBitmap in spherical mapping, a VRaySky or
+  CoronaSky (as Blender's Sky Texture; V-Ray's and Corona's default sky as the nearest model), V-Ray's environment
+  overrides and Corona's own environment and overrides, and a Skylight when the Scanline Renderer is current.
 - **Cameras** (Free, Target, Physical, VRayPhysicalCamera) with 3ds Max's framing, Physical and VRayPhysicalCamera
-  with their depth of field; the camera the file renders becomes the scene camera (a VRayPhysicalCamera's exposure
-  the scene's view exposure) and the file's render size Blender's.
+  with their depth of field; the camera the file renders becomes the scene camera (a VRayPhysicalCamera's exposure,
+  or else Corona's, the scene's view exposure) and the file's render size Blender's.
 
 Not yet, in the order they are planned: the other modifiers (Bend, Taper, Twist, the Edit Poly operations that
-build new topology, Physique…: the object arrives as it was before them), Corona lights, the sky and Skylight,
-proxies and displacement, Teapot, other shapes (Star, Text, Helix, Donut…), other procedural maps (Gradient Ramp,
-VRayDirt…: simplified to the image below them), animation, bones. EEVEE draws an IES light without its
-distribution. See [docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).
+build new topology, Physique…: the object arrives as it was before them), the scene's exposure control (a Physical
+camera's exposure) and CoronaCam, proxies and displacement, Teapot, other shapes (Star, Text, Helix, Donut…), other
+procedural maps (Gradient Ramp, VRayDirt…: simplified to the image below them), animation, bones. EEVEE draws an IES
+light without its distribution. See [docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).
 
 ## Install
 
@@ -98,7 +104,8 @@ above.
    - **Object Filter** picks whether materials and UV maps come along; **Forward** and **Up** turn the scene.
    - **Modifiers**: **Keep as Blender Modifiers** turns TurboSmooth, MeshSmooth, Shell and Symmetry into Subdivision
      Surface, Solidify and Mirror; **Ignore** leaves them out.
-   - **Light Strength** scales every light (default 1.43: Cycles then renders them as bright as V-Ray).
+   - **Light Strength** scales every light and the World (default 1.43: Cycles then renders them as bright as V-Ray;
+     use 1 for a Corona scene).
    - **Keep Targets** aims target cameras and lights at their targets with a Track To constraint, so they follow
      when a target moves; off, they keep the rotation 3ds Max gives them.
    - Every import makes a collection named after the file, with one collection per 3ds Max layer below it.
