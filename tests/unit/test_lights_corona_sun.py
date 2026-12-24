@@ -136,8 +136,8 @@ class Rule(unittest.TestCase):
         self.assertEqual(issues, [L.CRN_SUN_DIRECT_SET % -30.0])
 
     def test_a_low_sun(self):
-        """Measured: the floor's pixels at 3, 2 and 1 degrees, below that those of a white surface facing it, which still
-        has light with the sun at the horizon."""
+        """Measured: the floor's pixels at 3, 2 and 1 degrees, below that those of a white surface facing it,
+        which still has light with the sun at the horizon."""
         for turbidity, rows in ((None, {3: (0.4545, 0.1733, 0.0227), 2: (0.1735, 0.0509, 0.00162),
                                         1: (0.0325, 0.00624, 0)}),
                                 (2.5, {3: (0.1904, 0.0588, 0.00356), 2: (0.0499, 0.0109, 0),

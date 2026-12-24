@@ -25,8 +25,8 @@ the shaded point in the light's local frame), one Vector Math dot product per ro
 reads the file where 3ds Max does and the nodes of the light keep sharing it; a profile that a flat face or a
 cylinder's side sheds (Profile.face, a CoronaLight's) is weighted by that Normal too (_face). EEVEE ignores a light's
 nodes and draws the plain light (measured: docs/FORMAT.md, "The IES Texture node in Blender, measured"), so its energy
-is the description's watts (the flux it sheds) and the node's Strength input, which Cycles multiplies in, carries the rest
-of its power over those watts, divided by the gain at which Blender 4.x reads the file (compat.ies_gain). One Text
+is the description's watts (the flux it sheds) and the node's Strength input, which Cycles multiplies in, carries the
+rest of its power over those watts, divided by the gain at which Blender 4.x reads the file (compat.ies_gain). One Text
 per file: texts, a dict the build keeps ({(file name, text): Text}), gives it to every light of that file.
 Those watts are small for a narrow beam, and EEVEE culls a light where its estimate of the light's influence falls
 below the scene's light threshold (0.01 by default: a narrow file's light of 2.5 W went dark about 2 m away), so a
