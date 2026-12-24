@@ -372,7 +372,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # FixtureCrnCyl and the two switches of FixtureCrnHidden
           "corona_lights": ["Corona's tone-mapping operators are not imported: White Balance 5000 K, Green-Magenta "
                             "Tint 0.1, Contrast 2, Saturation 0.3",
-                            "light: directionality 0.7: a spread of 27.1 degrees and 1.984 times the power; only "
+                            "light: directionality 0.7: a spread of 19.1 degrees and 2.011 times the power; only "
                             "Cycles narrows it (EEVEE shines with that power over the whole hemisphere)",
                             "light: emits on both sides: Blender's area light shines on the side it faces, as bright as "
                             "in Corona",
@@ -381,7 +381,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "light: its cylinder shape is a sphere of its radius where the cylinder starts (Corona's "
                             "runs 0.04 m along the light's own Z from there and gives no light off its ends)",
                             "light: its texture FixtureCrnTexMap colors it through its nodes in Cycles, a 2D map laid "
-                            "over its whole face (not measured in Corona); EEVEE ignores a light's nodes and draws it white; "
+                            "over its whole face; EEVEE ignores a light's nodes and draws it white; "
                             "an image that does not load leaves the light its color",
                             "light: occlude other lights off: no Blender light blocks another's light, whatever this "
                             "switch says",

@@ -70,12 +70,12 @@ class Fixture(unittest.TestCase):
         return [text for i, text in self.desc.issues if i == self.nodes[name].index]
 
     def test_the_directed_one(self):
-        """0.7: linear between the rows of 0.5 and 0.75."""
+        """0.7: linear between the rows of 0.65 and 0.75."""
         ld = self.ld("FixtureCrnDir")
-        self.assertAlmostEqual(math.degrees(ld.spread), 77.8 + 0.8 * (14.4 - 77.8), delta=1e-5)
-        factor = (2.679 + 0.8 * (2.927 - 2.679)) / 1.45
+        self.assertAlmostEqual(math.degrees(ld.spread), (23.7 + 14.4) / 2.0, delta=1e-5)
+        factor = (2.905 + 2.927) / 2.0 / 1.45
         self.assertAlmostEqual(ld.power, math.pi * 9.0 * 0.02 ** 2 * factor, delta=1e-7)
-        self.assertEqual(self.lines("FixtureCrnDir"), ["light: " + L.CRN_SPREAD % ("0.7", 27.08, factor)])
+        self.assertEqual(self.lines("FixtureCrnDir"), ["light: " + L.CRN_SPREAD % ("0.7", 19.05, factor)])
         self.assertIsNone(self.ld("FixtureCrnRect").spread)
 
     def test_the_cylinder(self):
@@ -132,8 +132,26 @@ class Ies(unittest.TestCase):
                 self.assertEqual(issues, [L.IES_PROFILE % "a.ies"])
         self.assertAlmostEqual(shining(units=L.CRN_LM, intensity=1000.0)[0].watts, 1000.0 / K)
 
-    def test_the_lookup(self):
-        self.assertEqual(shining()[0].profile.lookup, L.web_lookup((0.0, 0.0, 0.0)))
+    def test_the_azimuth(self):
+        """Measured: a file of 1000, 700, 400, 100 cd at 0, 90, 180, 270 degrees lights the floor's +X, +Y, -X, -Y in
+        that order. Blender reads v at theta = acos(-v_z), phi = atan2(v_x, v_y) + 180."""
+        lookup = shining()[0].profile.lookup
+        for phi, toward in ((0.0, (1.0, 0.0, -1.0)), (90.0, (0.0, 1.0, -1.0)), (180.0, (-1.0, 0.0, -1.0)),
+                            (270.0, (0.0, -1.0, -1.0))):
+            v = [sum(a * b for a, b in zip(row, toward)) for row in lookup]
+            self.assertAlmostEqual((math.degrees(math.atan2(v[0], v[1])) + 180.0) % 360.0, phi)
+            self.assertLess(v[2], 0.0)
+
+    def test_each_shape_sheds_the_file_its_way(self):
+        """Measured: a file even in every direction gives a flat light 1.4495 W on the floor on each side at 1000 lm, twice
+        the sphere's in all; EEVEE's plain light gets that flux, Cycles' nodes weigh the file's own."""
+        even = ies.parse(ies_text((100, 100, 100, 100, 100)))
+        for shape, face, factor in ((L.CRN_SPHERE, None, 1.0), (L.CRN_RECTANGLE, L.FACE_FLAT, 2.0),
+                                    (L.CRN_DISK, L.FACE_FLAT, 2.0), (L.CRN_CYLINDER, L.FACE_SIDE, 1.0)):
+            ld = shining(even, shape=shape, units=L.CRN_LM, intensity=1000.0)[0]
+            self.assertEqual(ld.profile.face, face)
+            self.assertAlmostEqual(ld.watts, factor * 1000.0 / K, delta=1e-9)
+            self.assertAlmostEqual(ld.power, 1000.0 / even.flux * L.IES_WATTS, delta=1e-9)
 
     def test_the_radius_of_each_shape(self):
         """width 20, height 30 mm; a rectangle's the disk of its area."""
@@ -156,16 +174,12 @@ class Ies(unittest.TestCase):
         """A point light's radius does not follow the object's scale in Blender: it takes it, in lm too."""
         world = ((2.0, 0.0, 0.0), (0.0, 8.0, 0.0), (0.0, 0.0, 18.0), (0.0, 0.0, 0.0))
         used = dict(ies=True, photometry=DOWN)
-        for shape, units, more, want in ((L.CRN_DISK, L.CRN_LM, used, 16.0), (L.CRN_DISK, L.CRN_LM, {}, 1.0),
-                                         (L.CRN_DISK, L.CRN_LM, dict(ies=True, photometry=None), 1.0),
-                                         (L.CRN_RECTANGLE, L.CRN_DEFAULT, used, 16.0),
-                                         (L.CRN_CYLINDER, L.CRN_LM, {}, 36.0), (L.CRN_CYLINDER, L.CRN_LX, used, 36.0),
-                                         (L.CRN_SPHERE, L.CRN_LM, used, 4.0)):
-            self.assertEqual(L.area_scale(light(shape=shape, units=units, **more), world), want, (shape, units))
+        for more in (used, {}, dict(ies=True, photometry=None)):
+            self.assertEqual(L.area_scale(light(shape=L.CRN_DISK, units=L.CRN_LM, **more), world), 16.0)
         plain, scaled = shining(shape=L.CRN_DISK, units=L.CRN_LM)[0], shining(scale=16.0, shape=L.CRN_DISK,
                                                                               units=L.CRN_LM)[0]
         self.assertAlmostEqual(scaled.radius, 4.0 * plain.radius)
-        self.assertEqual(scaled.watts, plain.watts)
+        self.assertAlmostEqual(scaled.watts, 16.0 * plain.watts)
 
     def test_a_file_that_is_not_used(self):
         """The light as without one, and why."""
@@ -187,17 +201,19 @@ class Ies(unittest.TestCase):
         self.assertEqual(issues, [L.IES_DARK % "a.ies", L.IES_PROFILE % "a.ies"])
         self.assertEqual(shining(dark, intensity=0.0)[1], [L.IES_PROFILE % "a.ies"])
 
-    def test_what_a_file_leaves_out(self):
-        ld, issues = shining(shape=L.CRN_DISK, two_sided=1, directionality=0.5)
-        self.assertEqual((ld.watts, ld.spread), (describe(shape=L.CRN_DISK)[0].power, None))
-        self.assertEqual(issues[1:-1], [L.CRN_IES_ALONE % "emitting on both sides",
-                                        L.CRN_IES_ALONE % "directionality 0.5"])
+    def test_both_sides_and_directionality_change_nothing_with_a_file(self):
+        """As in Corona, measured on a rectangle and a disk: no line."""
+        for shape in (L.CRN_RECTANGLE, L.CRN_DISK):
+            ld, issues = shining(shape=shape, two_sided=1, directionality=0.5)
+            plain, said = shining(shape=shape)
+            self.assertEqual((ld.watts, ld.power, ld.spread, issues), (plain.watts, plain.power, None, said))
         self.assertIn(L.CRN_DIRECTIONALITY % (0.5, "sphere"), shining(directionality=0.5)[1])
 
 
 class Directionality(unittest.TestCase):
     def test_the_measured_rows(self):
-        for d, spread, flux in ((0.0, 180.0, 1.45), (0.25, 180.0, 1.457), (0.5, 77.8, 2.679), (0.75, 14.4, 2.927),
+        for d, spread, flux in ((0.0, 180.0, 1.45), (0.25, 180.0, 1.457), (0.35, 170.7, 1.633), (0.4, 150.2, 1.966),
+                                (0.45, 114.9, 2.386), (0.5, 77.8, 2.679), (0.6, 34.1, 2.882), (0.75, 14.4, 2.927),
                                 (0.9, 4.0, 2.928), (1.0, 0.0, 2.891), (3.0, 0.0, 2.891), (-1.0, 180.0, 1.45)):
             got, factor = L.corona_spread(d)
             self.assertAlmostEqual(math.degrees(got), spread, msg=d)
@@ -212,7 +228,8 @@ class Directionality(unittest.TestCase):
                 self.assertAlmostEqual(math.degrees(ld.spread), 77.8)
                 self.assertEqual(issues, [L.CRN_SPREAD % ("0.5", 77.8, 2.679 / 1.45)])
         ld, issues = describe(shape=L.CRN_DISK, directionality=0.5, two_sided=1)
-        self.assertEqual((ld.watts, issues[:2]), (2.0 * ld.power, [L.CRN_BOTH_SIDES, L.CRN_BOTH_DIRECTED]))
+        self.assertEqual((ld.watts, issues),
+                         (2.0 * ld.power, [L.CRN_BOTH_SIDES, L.CRN_SPREAD % ("0.5", 77.8, 2.679 / 1.45)]))
 
     def test_above_one_and_below_zero(self):
         self.assertIn("directionality 2 (taken as 1)", describe(shape=L.CRN_DISK, directionality=2.0)[1][0])

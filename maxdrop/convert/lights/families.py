@@ -10,9 +10,9 @@ from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
     _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, CLASS, CONTRIBUTION, CORONA, CORONA_SUN, CRN_BUILT,
-    CRN_CD, CRN_CYLINDER, CRN_LM, CRN_NO_SHAPE, CRN_SPHERE, DECAY_NONE, DECAY_SQUARE,
+    CRN_CYLINDER, CRN_DISK, CRN_NO_SHAPE, CRN_RECTANGLE, DECAY_NONE, DECAY_SQUARE,
     DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
-    EMITTER, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
+    EMITTER, FACE_FLAT, FACE_SIDE, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
     IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
     LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NO_DECAY, NO_FILE, NOT_FINITE,
     OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE,
@@ -23,17 +23,18 @@ from .ids import (
     UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD, VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT,
     WEB_PROFILE, ZERO_START,
 )
-from .corona import corona_light, corona_sun
+from .corona import area_factor, corona_light, corona_sun
 from .description import LightDescription, _nonnegative
 from .sun import strength_and_color, vray_sun
 
 
-class Profile(collections.namedtuple("Profile", "file photometry rotation lookup")):
+class Profile(collections.namedtuple("Profile", "file photometry rotation lookup face", defaults=(None,))):
     """The IES file a light shines with: file the base name of the file found; photometry its convert.ies.Photometry
     (one per file, shared); rotation a photometric web's X, Y, Z rotation, or a VRayIES's own rotation_X, _Y, _Z, in
     degrees as stored; lookup the matrix (3 rows) that turns a direction of the light's local frame into the vector
-    Blender's IES Texture reads the file with (web_lookup, ies_lookup). text, peak, nadir, flux and up are the
-    photometry's."""
+    Blender's IES Texture reads the file with (web_lookup, ies_lookup); face how a surface sheds the file's light, None
+    alike in every direction: FACE_FLAT by 4 |cos t|, FACE_SIDE by 4 / pi sin t, t the angle from the light's axis.
+    text, peak, nadir, flux and up are the photometry's."""
     __slots__ = ()
 
     text = property(lambda self: self.photometry.text)
@@ -114,10 +115,14 @@ def _shine(ld, s, line, file, issues):
     issues.append(line % file + (UPWARD % ("%.3g" % (100.0 * p.up)) if p.up > 0 else ""))
 
 
+_FACES = {CRN_RECTANGLE: FACE_FLAT, CRN_DISK: FACE_FLAT, CRN_CYLINDER: FACE_SIDE}
+
+
 def _corona_profile(v):
-    """The Profile of the IES file a CoronaLight's values use, None without a usable one: read as a web's of no rotation
-    (which way Corona turns the file about the axis was not measured)."""
-    return _profile(v, (0.0, 0.0, 0.0)) if v["ies"] else None
+    """The Profile of the IES file a CoronaLight's values use, None without a usable one: turned as a VRayIES's of no
+    rotation, shed by the light's shape (measured: docs/FORMAT.md, "Corona lights, measured")."""
+    p = _profile(v, (0.0, 0.0, 0.0)) if v["ies"] else None
+    return p and p._replace(lookup=IES_LOOKUP, face=_FACES.get(v["shape"]))
 
 
 def light_class(scene, i):
@@ -153,25 +158,19 @@ def area_scale(values, world):
     """The factor a node's world matrix (reader rows: the local axes in world space) puts on the emitting area of the
     light of values, rounded to 9 digits: a plane's or disc's X times Y scale, 1 in lm and W (its flux does not
     follow the area, and Blender scales the area light's size itself); a sphere's X scale squared in every units mode
-    (its radius takes the root: describe); a CoronaLight's alike, 1 in lm and cd, but in every unit when it becomes a
-    point light: a cylinder's X times Z scale, a rectangle's or disk's with an IES file X times Y; 1 when that is no
-    finite positive number."""
+    (its radius takes the root: describe); a CoronaLight's corona.area_factor in every unit, as measured; 1 when that is
+    no finite positive number."""
     family = values.get(CLASS, VRAY)
-    second = 1
-    if family == CORONA:
-        sphere, fixed = values["shape"] == CRN_SPHERE, values["units"] in (CRN_LM, CRN_CD)
-        if values["shape"] == CRN_CYLINDER:
-            second, fixed = 2, False
-        elif _corona_profile(values) is not None:
-            fixed = False
-    elif family == VRAY:
-        sphere, fixed = values[P_TYPE] == SPHERE, values[P_UNITS] in (UNITS_LM, UNITS_W)
-    else:
+    if family not in (CORONA, VRAY):
         return 1.0
-    if not sphere and fixed:
+    sphere = family == VRAY and values[P_TYPE] == SPHERE
+    if family == VRAY and not sphere and values[P_UNITS] in (UNITS_LM, UNITS_W):
         return 1.0
-    lengths = [math.sqrt(sum(c * c for c in world[r][:3])) for r in range(3)]
-    f = lengths[0] ** 2 if sphere else lengths[0] * lengths[second]
+    x, y, z = (math.sqrt(sum(c * c for c in world[r][:3])) for r in range(3))
+    try:
+        f = area_factor(values["shape"], x, y, z) if family == CORONA else x * (x if sphere else y)
+    except OverflowError:
+        f = math.inf
     return float("%.9g" % f) if math.isfinite(f) and f > 0 else 1.0
 
 
@@ -465,6 +464,8 @@ def _describe_corona(key, name, v, meters, swatches, scale, issues):
             issues.append(IES_DARK % file)
             ld.watts = 0.0
         _shine(ld, ld.watts * LUMENS_PER_WATT / flux if flux > 0 else 0.0, IES_PROFILE, file, issues)
+        photometry = ld.profile.photometry
+        ld.watts *= {FACE_FLAT: photometry.flat, FACE_SIDE: photometry.side}.get(ld.profile.face, 1.0)
     return ld
 
 

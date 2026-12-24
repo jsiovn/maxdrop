@@ -67,6 +67,31 @@ class Parse(unittest.TestCase):
         p = ies.parse(ies_file(horizontal=(0, 90), candelas=[100, 100, 100, 300, 300, 300]))
         self.assertAlmostEqual(p.flux, 4.0 * math.pi * 200.0, delta=1e-9)
 
+    def test_what_a_flat_face_and_a_cylinder_shed(self):
+        """The means of 4 |cos t| and 4 / pi sin t over the flux: 2 and 1 for an even file, whatever its steps; a cone
+        of 60 degrees 4 x 3/4 and, sin^2 integrated, (2/3 pi - sin 120) / pi."""
+        for vertical in ((0, 90, 180), (0, 60, 120, 180), (0, 20, 100, 180)):
+            p = ies.parse(ies_file(vertical=vertical, horizontal=(0, 90)))
+            self.assertAlmostEqual(p.flat, 2.0, delta=1e-9, msg=vertical)
+            self.assertAlmostEqual(p.side, 1.0, delta=1e-9, msg=vertical)
+        p = ies.parse(ies_file(vertical=(0, 60, 60, 180), candelas=(100, 100, 0, 0)))
+        self.assertAlmostEqual(p.flat, 3.0, delta=1e-9)
+        self.assertAlmostEqual(p.side, 2.0 / math.pi * (math.radians(60) - 0.5 * math.sin(math.radians(120))) / 0.5,
+                               delta=1e-9)
+        for p in (ies.parse(ies_file(candela=0.0)), ies.parse(ies_file(vertical=(-90, 0, 90), horizontal=(-90, 0, 90),
+                                                                       kind=2))):
+            self.assertEqual((p.flat, p.side), (1.0, 1.0))
+        # a zone of varying candelas, against a sum of 20000 steps
+        p = ies.parse(ies_file(vertical=(10, 80, 130), candelas=(100, 300, 50)))
+        n, light, flat, side = 20000, 0.0, 0.0, 0.0
+        for i in range(n):
+            a = 10.0 + 120.0 * (i + 0.5) / n
+            t = math.radians(a)
+            c = (100.0 + 200.0 * (a - 10.0) / 70.0 if a < 80 else 300.0 - 250.0 * (a - 80.0) / 50.0) * math.sin(t)
+            light, flat, side = light + c, flat + 4.0 * abs(math.cos(t)) * c, side + 4.0 / math.pi * math.sin(t) * c
+        self.assertAlmostEqual(p.flat, flat / light, delta=1e-6)
+        self.assertAlmostEqual(p.side, side / light, delta=1e-6)
+
     def test_a_cosine_distribution_down(self):
         """I = I0 cos(theta) over the lower hemisphere: flux pi I0, approached as the steps get finer."""
         vertical = [i * 0.5 for i in range(181)]

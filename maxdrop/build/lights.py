@@ -22,7 +22,8 @@ A light with a profile (an IES file, convert.lights: a POINT light) gets a node 
 Texture node in internal mode, its Text the profile's text, into the Strength of the Emission; its Vector the
 profile's lookup times Texture Coordinate > Normal (the node's own default when unlinked, measured: the direction of
 the shaded point in the light's local frame), one Vector Math dot product per row into a Combine XYZ, so that it
-reads the file where 3ds Max does and the nodes of the light keep sharing it. EEVEE ignores a light's nodes and
+reads the file where 3ds Max does and the nodes of the light keep sharing it; a profile that a flat face or a
+cylinder's side sheds (Profile.face, a CoronaLight's) is weighted by that Normal too (_face). EEVEE ignores a light's nodes and
 draws the plain light (measured: docs/FORMAT.md, "The IES Texture node in Blender, measured"), so its energy is the
 description's watts (the flux it sheds) and the node's Strength input, which Cycles multiplies in, carries the rest
 of its power over those watts, divided by the gain at which Blender 4.x reads the file (compat.ies_gain). One Text
@@ -38,11 +39,13 @@ asks for. Light.color multiplies what the nodes give, so it turns white, which i
 constants may need no nodes: Light.color is what it works out to. One whose image does not load leaves the light its
 color, a line on the console.
 """
+import math
 import traceback
 
 import bpy
 
 from .. import compat
+from ..convert.lights.ids import FACE_FLAT
 from .materials.builder import MaterialBuilder
 from .materials.sockets import COLOR, _in
 from .materials.tree import _Tree
@@ -77,7 +80,10 @@ def make_light(ld, strength=1.0, texts=None):
         node.ies = _text(ld.profile, {} if texts is None else texts)
         gain = compat.ies_gain(ld.profile.photometry.horizontal)
         node.inputs["Strength"].default_value = ld.power / (ld.watts * gain) if ld.watts else 0.0
-        tree.links.new(node.outputs[0], emission.inputs["Strength"])  # Fac on 4.x, Factor on 5.x
+        shed = node.outputs[0]  # Fac on 4.x, Factor on 5.x
+        if ld.profile.face is not None:
+            shed = _face(tree, ld.profile.face, shed)
+        tree.links.new(shed, emission.inputs["Strength"])
         _lookup(tree, ld.profile.lookup, node.inputs["Vector"])
         light.use_custom_distance = True
         light.cutoff_distance = PROFILE_REACH
@@ -147,6 +153,30 @@ def _lookup(tree, rows, socket):
         tree.links.new(normal, dot.inputs[0])
         tree.links.new(dot.outputs["Value"], combine.inputs[axis])
     tree.links.new(combine.outputs["Vector"], socket)
+
+
+def _face(tree, face, candelas):
+    """The candelas times what a surface of convert.lights' Profile.face sheds in each direction: 4 |z| of the light's
+    local direction, or 4 / pi times its distance from the axis."""
+    flat = face == FACE_FLAT
+    part = tree.nodes.new("ShaderNodeVectorMath")
+    part.operation = 'MULTIPLY'
+    part.inputs[1].default_value = (0.0, 0.0, 1.0) if flat else (1.0, 1.0, 0.0)
+    tree.links.new(tree.nodes.new("ShaderNodeTexCoord").outputs["Normal"], part.inputs[0])
+    length = tree.nodes.new("ShaderNodeVectorMath")
+    length.operation = 'LENGTH'
+    tree.links.new(part.outputs["Vector"], length.inputs[0])
+    out = length.outputs["Value"]
+    for factor in (4.0 if flat else 4.0 / math.pi, candelas):
+        times = tree.nodes.new("ShaderNodeMath")
+        times.operation = 'MULTIPLY'
+        tree.links.new(out, times.inputs[0])
+        if isinstance(factor, float):
+            times.inputs[1].default_value = factor
+        else:
+            tree.links.new(factor, times.inputs[1])
+        out = times.outputs[0]
+    return out
 
 
 def _text(profile, texts):

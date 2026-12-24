@@ -101,6 +101,7 @@ _SKYLIGHT_PARAMS = {"color": (0, 0, (0.95, 0.95, 1.0)), "map_amount": (0, 1, 100
 _SKYLIGHT_MAP = 2  # block 0: the sky color map, a percentage of it (map_amount) over the color
 CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER = 0, 1, 2, 3  # a CoronaLight's shape
 CRN_BUILT = (CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER)
+FACE_FLAT, FACE_SIDE = "FLAT", "SIDE"  # what sheds an IES file's light (families.Profile)
 CRN_DEFAULT, CRN_LM, CRN_CD, CRN_LX = 0, 1, 2, 3  # its intensity units
 CRN_COLOR, CRN_KELVIN, CRN_TEXMAP = 0, 1, 2  # its color mode
 # the defaults of intensity, width and height are MaxDrop's (the fixtures set them), the others a new light's
@@ -236,15 +237,12 @@ CRN_CYLINDER_SHAPE = ("a sphere of its radius where the cylinder starts (Corona'
 CRN_IES = "its IES file %s is not used (%s): it shines as without one"
 CRN_IES_MISSING = "not found: beside the scene, in its maps or textures folder or a texture search folder it would be"
 CRN_IES_BALLAST = "its ballast or ballast-lamp factor is not above 0"
-CRN_IES_SHAPE = "a sphere %.3g m across with an IES file (not measured in Corona)"
-CRN_BOTH_DIRECTED = "both sides together with directionality: its brightness was not measured in Corona"
-CRN_IES_ALONE = "%s is not imported with an IES file"
+CRN_IES_SHAPE = "a sphere %.3g m across that sheds its IES file's light as that shape does (in Cycles)"
 CRN_DIRECTIONALITY = "directionality %g is not imported on a %s: it shines as with 0"
 CRN_SPREAD = ("directionality %s: a spread of %.1f degrees and %.3f times the power; only Cycles narrows it (EEVEE "
               "shines with that power over the whole hemisphere)")
-CRN_MAP = ("its texture %s colors it through its nodes in Cycles, a 2D map laid over its whole face (not measured in "
-           "Corona); EEVEE ignores a light's nodes and draws it white; an image that does not load leaves the light its "
-           "color")
+CRN_MAP = ("its texture %s colors it through its nodes in Cycles, a 2D map laid over its whole face; EEVEE "
+           "ignores a light's nodes and draws it white; an image that does not load leaves the light its color")
 CRN_MAP_COLOR = ("its texture %s gives one color, the light's; where Blender needs nodes for it only Cycles has it "
                  "(EEVEE draws the light white)")
 CRN_MAP_KEPT = "its texture %s is not imported (%s): the light has its color"

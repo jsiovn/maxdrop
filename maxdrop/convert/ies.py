@@ -74,12 +74,14 @@ class IesError(ValueError):
 
 
 class Photometry(collections.namedtuple("Photometry", "lamps rated multiplier flux ballast ballast_lamp horizontal "
-                                                       "peak nadir up text")):
+                                                       "peak nadir up text flat side")):
     """lamps: the number of lamps; rated: lumens per lamp (-1: absolute photometry); multiplier: the candela
     multiplier; flux: lumens of the candela table times the multiplier and the ballast factor; ballast: the ballast
     factor; ballast_lamp: the ballast-lamp photometric factor; horizontal: the horizontal angles (a tuple); peak,
     nadir: the largest candela and the one at the nadir, times the multiplier; up: the share of the flux above the
-    horizontal, 0 to 1; text: the file up to its last candela (Latin-1: a character per byte)."""
+    horizontal, 0 to 1; text: the file up to its last candela (Latin-1: a character per byte); flat, side: the means
+    over the flux of 4 |cos t| and of 4 / pi sin t, t the angle from the axis: the flux over the file's own when a flat face
+    or an upright cylinder's side sheds it (Corona's lights, convert.lights); 1 for types A and B and without flux."""
     __slots__ = ()
 
     def __repr__(self):  # the text can be megabytes
@@ -208,7 +210,15 @@ def parse(data):
     if kind == TYPE_C and table > 0:
         up = min(1.0, max(0.0, _flux(vertical, horizontal, candelas, above=90.0) / table))
     return Photometry(lamps, rated, multiplier, flux, ballast, ballast_lamp, tuple(horizontal), peak, nadir, up,
-                      data[:n.at].decode("latin-1"))
+                      data[:n.at].decode("latin-1"), *_shed(vertical, horizontal, candelas, kind, table))
+
+
+def _shed(vertical, horizontal, candelas, kind, table):
+    """(flat, side) of a Photometry."""
+    if kind != TYPE_C or not table > 0:
+        return 1.0, 1.0
+    return tuple(min(most, max(0.0, _flux(vertical, horizontal, candelas, zone=zone) / table))
+                 for zone, most in ((_flat_zone, 4.0), (_side_zone, 4.0 / math.pi)))
 
 
 def _at(xs, ys, x):
@@ -233,6 +243,28 @@ def _nadir(vertical, horizontal, candelas, kind):
 def _c_zone(a, b, ia, ib):
     """The integral of sin t over [a, b] (radians from the nadir) times the intensity linear in t from ia to ib."""
     return ia * math.cos(a) - ib * math.cos(b) + (ib - ia) * (math.sin(b) - math.sin(a)) / (b - a) if b > a else 0.0
+
+
+def _flat_zone(a, b, ia, ib):
+    """_c_zone times 4 |cos t|."""
+    half = 0.5 * math.pi
+    if a < half < b:
+        im = ia + (ib - ia) * (half - a) / (b - a)
+        return _flat_zone(a, half, ia, im) + _flat_zone(half, b, im, ib)
+    if not b > a:
+        return 0.0
+    whole = ia * math.cos(2.0 * a) - ib * math.cos(2.0 * b) + \
+        0.5 * (ib - ia) * (math.sin(2.0 * b) - math.sin(2.0 * a)) / (b - a)
+    return whole if b <= half else -whole
+
+
+def _side_zone(a, b, ia, ib):
+    """_c_zone times 4 / pi sin t."""
+    if not b > a:
+        return 0.0
+    whole = (ia + ib) * (b - a) + ia * math.sin(2.0 * a) - ib * math.sin(2.0 * b) - \
+        0.5 * (ib - ia) * (math.cos(2.0 * b) - math.cos(2.0 * a)) / (b - a)
+    return whole / math.pi
 
 
 def _ab_zone(a, b, ia, ib):
@@ -264,9 +296,9 @@ def _trapezoid(planes, horizontal):
                for p, q, a, b in zip(planes, planes[1:], horizontal, horizontal[1:]))
 
 
-def _flux(vertical, horizontal, candelas, above=None):
+def _flux(vertical, horizontal, candelas, above=None, zone=_c_zone):
     """Lumens of a type C candela table (candelas: one run of len(vertical) per horizontal angle); above: those of
-    the vertical angles past that one (degrees) only."""
+    the vertical angles past that one (degrees) only; zone: what integrates a segment of a plane."""
     if vertical[0] < 0 or vertical[-1] > 180:
         raise IesError("its vertical angles are not in order from 0 to 180 degrees")
     if horizontal[0] < 0 or horizontal[-1] > 360:
@@ -279,7 +311,7 @@ def _flux(vertical, horizontal, candelas, above=None):
     if horizontal[0] not in (0, 90) or span not in _SPANS or (len(horizontal) > 1) != (span > 0):
         raise IesError("its horizontal angles run from %g to %g degrees: not one of LM-63's symmetries"
                        % (horizontal[0], horizontal[-1]))
-    planes = _planes(vertical, horizontal, candelas, _c_zone, above)
+    planes = _planes(vertical, horizontal, candelas, zone, above)
     if len(planes) == 1:
         return 2.0 * math.pi * planes[0]
     return _trapezoid(planes, horizontal) * 360.0 / span

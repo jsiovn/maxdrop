@@ -41,9 +41,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Lights: a CoronaLight becomes a point light (a sphere, or a cylinder as a sphere of its radius) or an area light
   (rectangle, disk) with the power Corona 12 renders in each intensity unit (measured) at Light Strength 1, its color
   or temperature, on / off, its visibility directly, in reflections and in refractions, its target and instances. Its
-  IES file shines through an IES Texture in Cycles (the file gives the shape, the intensity the amount, as in Corona
-  12), its directionality is the area light's spread with the power Corona gives it (measured), and its texture map
-  colors a rectangle or disk through the light's nodes in Cycles (a map of one color a light of any shape). A Corona
+  IES file shines through an IES Texture in Cycles (the file gives the shape, the intensity the amount, turned and shed
+  by a flat light's two faces as in Corona 12), its directionality is the area light's spread with the power Corona
+  gives it (measured), a scaled one gives as much more as its emitting area grows, and its texture map colors a
+  rectangle or disk through the light's nodes in Cycles (a map of one color a light of any shape). A Corona
   scene imported without its lights. The cylinder, an IES file, a directionality and a texture are a line each in the
   report, which says what Blender does otherwise and names a file or map not imported and a map that is simplified; so
   are the exclude list, both sides, and visible in caustics or occlude other lights off.

@@ -35,10 +35,31 @@ def _behind(node):
     return found
 
 
+def _check_faces(L, build_lights, ld, texts, made):
+    """The light of ld as a flat face and as a cylinder's side shed its file: the IES Texture's candelas reach the
+    Emission's Strength times the length of Normal x (0, 0, 1) and 4, of Normal x (1, 1, 0) and 4 / pi."""
+    from maxdrop import compat
+    profile = ld.profile
+    for face, mask, factor in ((L.FACE_FLAT, (0, 0, 1), 4.0), (L.FACE_SIDE, (1, 1, 0), 4.0 / math.pi)):
+        ld.profile = profile._replace(face=face)
+        lamp = build_lights.make_light(ld, texts=texts)
+        made.append(lamp)
+        links = compat.light_nodes(lamp)[1].inputs["Strength"].links
+        sources = _behind(links[0].from_node) if links else []
+        parts = [n for n in sources if getattr(n, "operation", "") == 'MULTIPLY' and n.type == 'VECT_MATH']
+        times = [n for n in sources if n.type == 'MATH']
+        check("corona ies: %s weighs the file by the direction" % face,
+              len(_ies_nodes(lamp)) == 1 and _ies_nodes(lamp)[0] in sources and len(parts) == 1 and
+              tuple(parts[0].inputs[1].default_value) == mask and len(times) == 2 and
+              any(not n.inputs[1].is_linked and abs(n.inputs[1].default_value - factor) < 1e-6 for n in times) and
+              any(getattr(n, "operation", "") == 'LENGTH' for n in sources), "%s %s %s" % (parts, times, sources))
+    ld.profile = profile
+
+
 def check_corona_ies(max_path):
     """max_path (corona_lights) copied beside a self-authored fixture_crn.ies (100 cd in every direction, one plane):
     FixtureCrnIes, a sphere of radius 5 mm and intensity 7 in the default unit, is a point light with an IES Texture of
-    that file, turned as a web of no rotation; its energy the flux of its unit x Light Strength, times the node's
+    that file, turned as a VRayIES of no rotation; its energy the flux of its unit x Light Strength, times the node's
     Strength that flux over the file's x IES_WATTS over 4.x's one-plane gain 35/32. No other light gets one."""
     from maxdrop import options
     from maxdrop.convert import lights
@@ -65,8 +86,8 @@ def check_corona_ies(max_path):
         check("corona ies: the energy the flux of its unit, times the node's Strength that over the file's",
               all(abs(a - b) <= b * 1e-5 for a, b in zip(got, (watts, cycles))), "%s vs %s" % (got, (watts, cycles)))
         rows = _lookup_rows(nodes[0])
-        want = lights.web_lookup((0.0, 0.0, 0.0))
-        check("corona ies: its Vector a web's lookup of no rotation", rows is not None and
+        want = lights.IES_LOOKUP
+        check("corona ies: its Vector a VRayIES's lookup of no rotation", rows is not None and
               all(abs(a - b) <= 1e-6 for row, w in zip(rows, want) for a, b in zip(row, w)), str(rows))
     finally:
         empty_scene()
@@ -177,6 +198,7 @@ def check_light_texture():
                                 profile=L.Profile("a.ies", ies.parse(FIXTURE_WEB), (0.0, 0.0, 0.0),
                                                   L.web_lookup((0.0, 0.0, 0.0))))
         plain = build_lights.make_light(ld, texts=texts)
+        _check_faces(L, build_lights, ld, texts, made)
         ld.texture = tx.TextureGraphIR(tx.Multiply(tx.Constant((0.5, 0.5, 0.0)), tx.Constant((0.5, 1.0, 1.0))),
                                        tx.COLOR)
         lamp = build_lights.make_light(ld, texts=texts)

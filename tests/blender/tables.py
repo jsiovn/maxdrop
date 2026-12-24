@@ -374,7 +374,7 @@ STOCK_LIGHTS = {
     "FixtureCrnTex": _corona('AREA', 8.0, 0.0004),
     # directionality 0.7: the flux of the measured rows 0.5 and 0.75, linear between them; the side of the cylinder's
     # polygon of 16 corners, radius 4 and height 40 mm
-    "FixtureCrnDir": _corona('AREA', 9.0, 0.0004 * (0.2 * 2.679 + 0.8 * 2.927) / 1.45),
+    "FixtureCrnDir": _corona('AREA', 9.0, 0.0004 * (2.905 + 2.927) / 2.0 / 1.45),
     "FixtureCrnCyl": _corona('POINT', 5.0, 32.0 * math.sin(math.pi / 16.0) * 0.004 * 0.04),
     "FixtureCrnIes": _corona('POINT', 7.0, 4.0 * math.pi * 0.005 ** 2),
     "FixtureCrnHidden": _corona('AREA', 6.0, 0.0004), "FixtureCrnTwoSided": _corona('AREA', 4.0, 0.0004),

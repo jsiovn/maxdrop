@@ -207,17 +207,23 @@ class Rule(unittest.TestCase):
         self.assertEqual((ball.watts, issues), (ball.power, []))
 
     def test_a_scaled_node(self):
-        world = ((2.0, 0.0, 0.0), (0.0, 1.5, 0.0), (0.0, 0.0, 7.0), (0.0, 0.0, 0.0))
-        for shape, units, want in ((L.CRN_RECTANGLE, L.CRN_DEFAULT, 3.0), (L.CRN_DISK, L.CRN_LX, 3.0),
-                                   (L.CRN_RECTANGLE, L.CRN_LM, 1.0), (L.CRN_DISK, L.CRN_CD, 1.0),
-                                   (L.CRN_SPHERE, L.CRN_DEFAULT, 4.0), (L.CRN_SPHERE, L.CRN_LM, 4.0)):
-            values = light(shape=shape, units=units)
-            scale = L.area_scale(values, world)
-            self.assertEqual(scale, want, (shape, units))
-            plain, scaled = describe(shape=shape, units=units)[0], describe(scale, shape=shape, units=units)[0]
-            flux = 1.0 if units in (L.CRN_LM, L.CRN_CD) else want
-            self.assertAlmostEqual(scaled.power, plain.power * flux)
-            self.assertEqual(scaled.radius, plain.radius * (2.0 if shape == L.CRN_SPHERE else 1.0))
+        """Measured (docs/FORMAT.md, "CoronaLight, a scaled node"): the flux follows the emitting area in every unit; the
+        round ones' within 1 % of the areas of an ellipsoid and an elliptic cylinder."""
+        for shape, scales in ((L.CRN_RECTANGLE, {(2.0, 1.5, 7.0): 3.0, (1.0, 1.0, 2.0): 1.0}),
+                              (L.CRN_DISK, {(1.0, 2.0, 1.0): 2.0, (2.0, 2.0, 2.0): 4.0}),
+                              (L.CRN_SPHERE, {(2.0, 1.0, 1.0): 1.709, (1.0, 1.0, 2.0): 1.709, (2.0, 2.0, 2.0): 4.0}),
+                              (L.CRN_CYLINDER, {(2.0, 1.0, 1.0): 1.542, (1.0, 1.0, 2.0): 2.0, (3.0, 3.0, 1.0): 3.0})):
+            for (x, y, z), want in scales.items():
+                for units in (L.CRN_DEFAULT, L.CRN_LM, L.CRN_CD, L.CRN_LX):
+                    values = light(shape=shape, units=units)
+                    scale = L.area_scale(values, ((x, 0.0, 0.0), (0.0, y, 0.0), (0.0, 0.0, z), (0.0, 0.0, 0.0)))
+                    self.assertAlmostEqual(scale, want, delta=want * 1e-3, msg=(shape, x, y, z, units))
+                    plain, scaled = describe(shape=shape, units=units)[0], describe(scale, shape=shape, units=units)[0]
+                    self.assertAlmostEqual(scaled.power, plain.power * scale, delta=plain.power * 1e-6)
+                    self.assertAlmostEqual(scaled.radius, plain.radius * math.sqrt(scale), delta=1e-9)
+        huge = ((1e200, 0.0, 0.0),) * 4
+        for shape in L.CRN_BUILT:
+            self.assertEqual(L.area_scale(light(shape=shape), huge), 1.0)
 
     def test_the_color(self):
         half = (0.5, 1.0, 0.25)
