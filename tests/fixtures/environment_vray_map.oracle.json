@@ -479,6 +479,31 @@
           {"id": 344, "name": "environment_secondaryMatte_map_on", "transient": false, "type": 4, "value": 1}
         ],
         "ref": 9
+      },
+      {
+        "block_id": 14,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 153, "name": "options_displacement", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 16
+      },
+      {
+        "block_id": 16,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 192, "name": "displacement_overrideMax", "transient": false, "type": 4, "value": 1},
+          {"id": 193, "name": "displacement_edgeLength", "transient": false, "type": 0, "value": 4},
+          {"id": 194, "name": "displacement_viewDependent", "transient": false, "type": 4, "value": 1},
+          {"id": 195, "name": "displacement_maxSubdivs", "transient": false, "type": 1, "value": 256},
+          {"id": 196, "name": "displacement_tightBounds", "transient": false, "type": 4, "value": 1},
+          {"id": 233, "name": "displacement_amount", "transient": false, "type": 0, "value": 1},
+          {"id": 234, "name": "displacement_relative", "transient": false, "type": 4, "value": 1},
+          {"id": 399, "name": "displacement_stdMode", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 18
       }
     ],
     "class_id": ["0x73bab286", "0x77f8fd0c"],

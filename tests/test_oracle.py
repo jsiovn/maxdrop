@@ -37,7 +37,8 @@ RENDERER_KEYS = ["blocks", "class_id", "class_name", "operators"]
 VRAY_RENDERER, CORONA_RENDERER = ("0x73bab286", "0x77f8fd0c"), ("0x62a85dcc", "0x523c3604")
 RENDERER_PARAMS = {
     VRAY_RENDERER: {7: [60, 61, 62, 63, 64, 143, 144, 145, 146, 147, 249, 250, 251, 252, 253, 340, 341, 342, 343,
-                        344]},
+                        344],
+                    14: [153], 16: [192, 193, 194, 195, 196, 233, 234, 399]},
     CORONA_RENDERER: {0: [151, 153, 172, 189, 190, 191, 192, 331, 341, 342, 343, 390, 1001, 1002, 1003, 1012, 1013,
                           1014, 1015, 1016, 1057, 1111, 1112, 1113, 1970]}}
 RENDER_KEYS = ["camera", "height", "pixel_aspect", "width"]
@@ -437,7 +438,7 @@ class OracleFiles(unittest.TestCase):
                           [0.980392, 0.941176, 0.784314], 1.3, True))
         self.assertEqual(graph[env["map"]]["name"], "FixtureEnvBitmap")
         # V-Ray's GI, reflection and refraction environment: their maps are entries too
-        params = {p["id"]: p for p in o["renderer"]["blocks"][0]["params"]}
+        params = {p["id"] for b in o["renderer"]["blocks"] if b["block_id"] == 7 for p in b["params"]}
         self.assertEqual(graph[self._held(o["renderer"]["blocks"])[0]]["name"], "FixtureEnvGIMap")
         self.assertEqual(sorted(params), RENDERER_PARAMS[VRAY_RENDERER][7])
 

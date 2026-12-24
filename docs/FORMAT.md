@@ -4390,6 +4390,22 @@ Both have superclass `0x810` and their ParamBlock2 (block 0) at reference 0. Cor
 is held by the modifier at reference 1, as its `0x0013` table says (the fixture's slot is empty, a filled one is
 *probe*): `owner_slots.py` has no entry for it, so in a file without `0x0013` it is not found.
 
+V-Ray 5.2's renderer keeps its displacement settings in two of its blocks. The names are its MAXScript properties, the
+values those of a new scene; the seven fixtures saved with V-Ray current hold the same, and their oracles list them
+(maxdrop-r9a.3). Each property was changed by script and the parameter that followed it noted.
+
+| Block | Parameter | Name | As created |
+|---|---|---|---|
+| 14 (reference 16) | 153 | options_displacement: the global switch (Global switches, *Displacement*) | on |
+| 16 (reference 18) | 192 | displacement_overrideMax: *Override Max's settings* | on |
+| | 193 | displacement_edgeLength | 4.0 |
+| | 194 | displacement_viewDependent | on |
+| | 195 | displacement_maxSubdivs | 256 |
+| | 196 | displacement_tightBounds | on |
+| | 233 | displacement_amount | 1.0 |
+| | 234 | displacement_relative: *Relative to bbox* | on |
+| | 399 | displacement_stdMode | on |
+
 ### Displacement, measured
 
 Side views of a self-lit box under an orthographic camera, rendered in V-Ray 5.2 and Corona 12, 0.25 mm per pixel; the

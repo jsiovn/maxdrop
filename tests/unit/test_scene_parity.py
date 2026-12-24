@@ -4,7 +4,8 @@
 
 """The reader against 3ds Max's oracle (tests/fixtures/<name>.oracle.json, docs/ORACLE.md) outside the material graph,
 on every committed fixture: every parameter of every light's and camera's blocks, the environment, the exposure
-control, the renderer's environment and exposure parameters and Corona's tone-mapping operators. No Blender.
+control, the renderer's environment, exposure and displacement parameters and Corona's tone-mapping operators. No
+Blender.
 
     python -I -m unittest discover tests
 """
@@ -52,8 +53,8 @@ COUNTS = {
     "controllers": {"Targetcamera": (9, 0, 0)},
     "corona_lights": {"CoronaLight": (510, 0, 0), "CoronaSun": (23, 0, 5), "renderer": (39, 0, 0),
                       "operators": (24, 0, 0)},
-    "environment": {"renderer": (28, 0, 0)},
-    "environment_owner": {"Skylight": (12, 0, 0), "renderer": (28, 0, 0)},
+    "environment": {"renderer": (37, 0, 0)},
+    "environment_owner": {"Skylight": (12, 0, 0), "renderer": (37, 0, 0)},
     "environment_sky": {"VRaySun": (30, 0, 0), "Skylight": (36, 0, 0)},
     "exposure": {"VRayPhysicalCamera": (305, 0, 0), "Physical": (56, 0, 0)},
     "lights_photometric": {"Free_Light": (192, 12, 16), "Free_Area": (48, 3, 4), "Free_Disc": (48, 3, 4),
@@ -68,14 +69,14 @@ COUNTS = {
     "vray_dome": {"VRayLight": (384, 18, 0)},
     "vray_lights": {"VRayLight": (832, 39, 0)},
     "vray_mesh_light": {"VRayLight": (256, 12, 0)},
-    "environment_vray_color": {"renderer": (28, 0, 0)},
-    "environment_vray_map": {"renderer": (28, 0, 0)},
-    "environment_dome": {"VRayLight": (64, 3, 0), "renderer": (28, 0, 0)},
-    "daylight_vray": {"VRaySun": (30, 0, 0), "renderer": (28, 0, 0)},
+    "environment_vray_color": {"renderer": (37, 0, 0)},
+    "environment_vray_map": {"renderer": (37, 0, 0)},
+    "environment_dome": {"VRayLight": (64, 3, 0), "renderer": (37, 0, 0)},
+    "daylight_vray": {"VRaySun": (30, 0, 0), "renderer": (37, 0, 0)},
     "corona_environment": {"CoronaLight": (30, 0, 0), "CoronaSun": (23, 0, 5), "renderer": (39, 0, 0),
                            "operators": (32, 0, 0)},
     # skipped: active, processBG, use_physical_camera_controls and the two white balance previews (transient)
-    "exposure_control": {"Physical": (112, 0, 0), "exposure_control": (18, 5, 0), "renderer": (28, 0, 0)},
+    "exposure_control": {"Physical": (112, 0, 0), "exposure_control": (18, 5, 0), "renderer": (37, 0, 0)},
 }
 
 
