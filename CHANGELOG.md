@@ -15,8 +15,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   Renderer it is seen but lights nothing. The World before is kept, with a fake user.
 - Environment: an environment map in use (Use Map) that is a Bitmap or a VRayBitmap in spherical environment mapping
   becomes the scene's World, turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray
-  5.2 shows it (measured; under Corona not measured), over a black background too. In another mapping, or when its image
-  is not found or does not load, the background color stands in for it, with a line in the report.
+  5.2 shows it (measured; under Corona not measured), over a black background too; in a scene saved with the gamma off
+  the light of an 8-bit image is brighter than V-Ray's. In another mapping, or when its image is not found or does not
+  load, the background color stands in for it, with a line in the report.
 - Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
   dome, the diffuse or glossy ones it does not affect) see the environment's map or background color, as in V-Ray,
   where 1.2.0 left the environment out. The report's "World:" line names each source with its rays.

@@ -5351,11 +5351,12 @@ Not shown by any fixture yet, so not stated above:
   Falloffs) read with the same layout, every curve; scene A saved again by 3ds Max 2020 gives the same points.
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
-- Of the environment ([Environment](#environment)): a map in it under Corona (its direction and strength); an environment
-  Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in spherical mapping
-  by its own coordinates (its offset, tiling and angles are not used, without a line); the V-Ray renderer's
-  parameters 230 and 380 (its log file names), which the read-back left empty while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
-  string), none read where 3ds Max shows an empty string.
+- Of the environment ([Environment](#environment)): a map in it under Corona (its direction and strength); an
+  environment Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in
+  spherical mapping by its own coordinates (its offset, tiling and angles are not used, without a line); the V-Ray
+  renderer's parameters 230 and 380 (its log file names), which the read-back left empty while 3ds Max shows `%TEMP%`
+  names the file's bytes also hold (where they are stored is not traced), and 378 (a string), none read where 3ds Max
+  shows an empty string.
 - Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
   Camera one's (526.49) are measured, where they come from is not known; why under the global value V-Ray takes a
   Physical camera's white balance for some of its types and the control's for others; what no render measured: the end
