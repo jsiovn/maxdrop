@@ -39,9 +39,9 @@ else its background color (measured, maxdrop-zuw.4.4: docs/FORMAT.md, "Environme
   class or mapping is an issue, and the background color stands in for it. So it does for an image that is not there,
   which only the conversion or the build finds out: WorldDescription.without(). An override's map alike: its color
   times its multiplier stands in.
-- A VRaySky in use is the environment too, over any background (sky: convert.vraysky, which finds the sun it follows, or
-  says why the background color stands in for it). Its radiance is a white background's times its intensity multiplier.
-  The camera sees it as light also with the gamma off, as the sun beside it is. What the World makes otherwise is in
+- A VRaySky in use, and with Corona current a CoronaSky, is the environment too, over any background (sky:
+  convert.vraysky and convert.coronasky, which find the sun it follows, or say why the background color stands in for
+  it). Its radiance is a white background's times its intensity multiplier. The camera sees it as light also with the gamma off, as the sun beside it is. What the World makes otherwise is in
   sky.issues, the report's only once it is built.
 - A black background is no source: a scene without another one, or with black overrides alone, gets no World.
 
@@ -136,11 +136,6 @@ class Environment(collections.namedtuple("Environment", "renderer renderer_name 
     current; sky the convert.vraysky SkyDescription of a VRaySky or CoronaSky in use, which read() leaves None; own:
     background, map and use_map are Corona's own environment's."""
     __slots__ = ()
-
-    @property
-    def the_map(self):
-        """How the lines on its map begin."""
-        return OWN_MAP if self.own else THE_MAP
 
     @property
     def unit(self):

@@ -59,15 +59,15 @@ with a fourth place, `direct`. `convert/coronasky.py` (new, no bpy) fills `Envir
 `maxdrop/convert/vraysky.py` (SkyDescription's name, the direction toward a node), `maxdrop/convert/scene/walk.py`,
 `maxdrop/pipeline.py` (the sky's name before the build's notes), `tests/blender/checks_corona_world.py`.
 
-- [ ] **Step 1:** Tests: corona_environment (Hosek, turbidity 3.5, x 0.7, 20.0 degrees, every ray, its lines), the
+- [x] **Step 1:** Tests: corona_environment (Hosek, turbidity 3.5, x 0.7, 20.0 degrees, every ray, its lines), the
   oracle's values, corona_lights without a sky; a sky in `bg.texmap`; which sun (first on, several, all off, manual on,
   off, none, another object); each model, turbidity, ground color, each setting that is a line; black; damaged; another
   renderer. `build.sky.matching` meets every row of Corona's table.
-- [ ] **Step 2:** Run them on the base: they fail (the CoronaSky is a line).
-- [ ] **Step 3:** Implement; the tests pass.
-- [ ] **Step 4:** Blender check: corona_environment's Sky Texture, its sun the imported CoronaSun's direction, the
+- [x] **Step 2:** Run them on the base: they fail (the CoronaSky is a line).
+- [x] **Step 3:** Implement; the tests pass.
+- [x] **Step 4:** Blender check: corona_environment's Sky Texture, its sun the imported CoronaSun's direction, the
   strength, the report; PRG through a patched value gives the version's physical model.
-- [ ] **Step 5:** Pins, FORMAT.md, SUPPORT.md, CHANGELOG.md. Commit.
+- [x] **Step 5:** Pins, FORMAT.md, SUPPORT.md, CHANGELOG.md. Commit.
 
 ### Task: Clean up the diff
 

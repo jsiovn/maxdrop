@@ -237,7 +237,7 @@ from .families import (
     light_class, area, area_scale, watts, light_color, is_dome, is_mesh_light, is_skylight,
     not_built, describe, _rays, _cone, WEB_CONE, WEB_BLEND, point_watts, _describe_standard,
     _describe_photometric, _describe_sun, _describe_ies, _ies_radius, _DESCRIBE, Profile, _profile, _shine, _turn,
-    _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread, is_sun, follows_height,
+    _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread, is_sun, is_corona_sun, follows_height,
 )
 from .sun import air_mass, sun_height, by_height, sun_irradiance, vray_sun, strength_and_color
 from .reading import (

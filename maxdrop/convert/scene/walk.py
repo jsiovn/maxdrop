@@ -9,8 +9,8 @@ import math
 from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
-from .. import cameras, colors, environment, ies, lights, modifiers as rules, primitives, skylight, stackeval, \
-    vraysky
+from .. import cameras, colors, coronasky, environment, ies, lights, modifiers as rules, primitives, skylight, \
+    stackeval, vraysky
 from .descriptions import (
     _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
     MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription,
@@ -73,6 +73,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     swatches = None  # the scene's swatch rule, read for the first light
     skylights = []  # (node, its name, its values) of each Skylight
     suns = []  # (node, its base object, its values) of each VRaySun
+    corona_suns = []  # (node, its values) of each CoronaSun
     env, env_issues = environment.read(scene)
     corona_sky = lights.corona_sky(scene, env)
     unseen = {}  # camera base object index -> why it is not built
@@ -143,6 +144,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     skylights.append((i, name, light_params[base]))
                 if base in light_params and lights.is_sun(light_params[base]):
                     suns.append((i, base, light_params[base]))
+                if base in light_params and lights.is_corona_sun(light_params[base]):
+                    corona_suns.append((i, light_params[base]))
                 if light is None and base in light_params and lights.is_mesh_light(light_params[base]):
                     refused = (base, _offset(t, i))
                     if refused in emitter_refused:  # not described again for each node
@@ -232,6 +235,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         desc.issues.append((desc.camera, "camera: %s" % reason))
     env, more = vraysky.read(scene, env, suns, names, t)
     issues = env_issues + more
+    env, more = coronasky.read(scene, env, corona_suns, names, t)
+    issues += more
     if swatches is None:
         swatches = colors.of_scene(scene)
     sky, unlit_skies = skylight.source(scene, skylights, env, swatches)

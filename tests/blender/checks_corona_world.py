@@ -2,8 +2,13 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The World of a scene saved with Corona current: Corona's own environment and its overrides."""
+"""The World of a scene saved with Corona current: Corona's own environment and its overrides, a CoronaSky."""
+import contextlib
+import math
+
 import bpy
+
+from .checks_sky import _physical, _sky_node, _toward
 
 from .checks_world import (
     _background, _broken_map, _environment, _import, _is_lit, _light, _linear, _shown, _strength, _visible, RAYS,
@@ -53,3 +58,67 @@ def check_world_corona_map():
           back is not None and close(_light(back), light, 1e-5) and
           body.count("does not load: Corona's environment color is used") == 1 and
           "\nWorld: Corona's environment color, in place of" in body, body[:900])
+
+
+@contextlib.contextmanager
+def _sky_values(**changes):
+    """What an import reads as the CoronaSky's values, changed."""
+    from maxdrop.convert import vraysky
+    read = vraysky.held
+
+    def changed(*args):
+        return dict(read(*args), **changes)
+
+    vraysky.held = changed
+    try:
+        yield
+    finally:
+        vraysky.held = read
+
+
+def check_world_corona_sky():
+    """corona_environment: every ray sees one Sky Texture, Hosek / Wilkie with the CoronaSky's turbidity and ground
+    color, its sun where the CoronaSun is (with another Forward too), at the strength that gives Corona's ground. As PRG
+    Clear Sky: this version's physical sky."""
+    from maxdrop.build import sky
+    from maxdrop.convert import coronasky
+    model, name = _physical()
+    for label, options, changes, asked, called in (
+            ("corona_environment", {}, {}, "HOSEK_WILKIE", "Hosek / Wilkie"),
+            ("corona_environment, Forward X", {"axis_forward": 'X'}, {}, "HOSEK_WILKIE", "Hosek / Wilkie"),
+            ("corona_environment as PRG Clear Sky", {}, {"sky_model": 3}, model, name)):
+        with _sky_values(**changes):
+            body, world = _import(["corona_environment"], **options), bpy.context.scene.world
+        seen = {_background(world, ray) for ray in RAYS} if world.name == "Environment" else set()
+        back = next(iter(seen)) if len(seen) == 1 else None
+        node = _sky_node(back) if back is not None else None
+        check(label + ": its CoronaSky is the World of every ray, a Sky Texture without a disc",
+              node is not None and node.sky_type == asked and node.sun_disc is False and
+              _visible(world) == (True, True, True), "%s %d %s" % (world.name, len(seen), node and node.sky_type))
+        if node is None:
+            continue
+        check(label + ": its sun is where the CoronaSun is", _toward(node, bpy.data.objects["FixtureCrnDaySun"]) and
+              abs(math.degrees(node.sun_elevation) - 20.0) < 0.05, str(tuple(node.sun_direction)))
+        if not changes:
+            check(label + ": its turbidity and ground color",
+                  close((node.turbidity, node.ground_albedo), (3.5, 230.0 / 765.0), 1e-5),
+                  "%s %s" % (node.turbidity, node.ground_albedo))
+        strength = back.inputs["Strength"].default_value
+        want = 0.7 * _strength() * sky.matching(asked, coronasky.FLOORS[changes.get("sky_model", 2)],
+                                                math.degrees(node.sun_elevation), 3.5)
+        check(label + ": Corona's light on the ground", math.isclose(strength, want, rel_tol=1e-4),
+              "%s %s" % (strength, want))
+        check(label + ": the report names the model and what is left out",
+              "\nWorld: the CoronaSky as Blender's %s sky, in place of %s (kept)\n" % (called, USER_WORLD) in body and
+              body.count("environment: light: %s" % coronasky.STANDS_IN % "PRG Clear Sky") == bool(changes) and
+              "environment: light: the CoronaSky's altitude 300 is not imported" in body and
+              "environment: light: the CoronaSky's horizon blur 0.1 is not imported" in body, body[:1400])
+
+
+def check_world_corona_sky_low():
+    """A turbidity Blender's model does not have is said of the CoronaSky, not of a VRaySky."""
+    with _sky_values(turbidity=1.7):
+        body = _import(["corona_environment"])
+    check("a CoronaSky of turbidity 1.7: the node's limit, a line that names it",
+          body.count("environment: light: the CoronaSky: a turbidity of 1.7 is outside the 2 to 10") == 1 and
+          "VRaySky" not in body, body[:1200])

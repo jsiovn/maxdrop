@@ -86,19 +86,21 @@ ALBEDO_GRAY = THE_SKY + "'s ground albedo is colored: its mean, %.3g, is used"
 class SkyDescription:
     """The sky of a World: sun the direction toward its sun in the file's frame, height that direction's degrees above
     the horizon; model what compat.sky_texture is asked for, with turbidity and albedo (the ground's); multiplier the
-    sky's intensity; floors {turbidity: ((height, pixel), ...)} V-Ray's white floor at multiplier 1 (FLOORS), one pair
-    when it is the same from that height up; issues what of it the World does not have. The build sets used, the name
-    of Blender's model, and notes, its own issues."""
-    __slots__ = ("sun", "height", "model", "turbidity", "albedo", "multiplier", "floors", "issues", "used", "notes")
+    sky's intensity; floors {turbidity: ((height, pixel), ...)} its renderer's white floor at multiplier 1 (FLOORS), one
+    pair when it is the same from that height up; issues what of it the World does not have; name what the report calls
+    it (convert.coronasky has another). The build sets used, the name of Blender's model, and notes, its own issues."""
+    __slots__ = ("sun", "height", "model", "turbidity", "albedo", "multiplier", "floors", "issues", "name", "used",
+                 "notes")
 
-    def __init__(self, sun, height, model, floors, turbidity=TURBIDITY, albedo=ALBEDO, multiplier=1.0, issues=()):
+    def __init__(self, sun, height, model, floors, turbidity=TURBIDITY, albedo=ALBEDO, multiplier=1.0, issues=(),
+                 name=THE_SKY):
         self.sun, self.height, self.model, self.floors = sun, height, model, floors
         self.turbidity, self.albedo, self.multiplier, self.issues = turbidity, albedo, multiplier, list(issues)
-        self.used, self.notes = "", []
+        self.name, self.used, self.notes = name, "", []
 
     @property
     def label(self):
-        return THE_SKY + (" as Blender's %s sky" % self.used if self.used else "")
+        return self.name + (" as Blender's %s sky" % self.used if self.used else "")
 
     def __repr__(self):
         return "SkyDescription(%s, %g degrees, x %g)" % (self.model, self.height, self.multiplier)
@@ -127,19 +129,27 @@ def read(scene, env, suns, names, t):
         lit = [s for s in suns if s[2]["on"]]
         node, base, sun = max(lit or suns, key=lambda sun: (scene.handle(sun[0]), sun[0]))
         blocks, _known = lights._blocks(scene, base)  # its issues are the light's
-        values = dict(sun, **_held(blocks[0], _SUN_PARAMS, issues))
+        values = dict(sun, **held(blocks[0], _SUN_PARAMS, issues))
         if len(suns) > 1:
             notes.append(SEVERAL % (len(suns), names[node], " that is on" if lit else " (all are off)"))
     sun, height = UP, 90.0
     if node is not None:
-        world = t.world(node)
-        found = lights.sun_height(world)
+        found = toward(t.world(node))
         if found is None:
             notes.append(NO_DIRECTION)
         else:
-            length = math.hypot(*world[2][:3])
-            sun, height = tuple(c / length for c in world[2][:3]), found
+            sun, height = found
     return env._replace(map_issue="", sky=_describe(values, sun, height, issues, notes)), issues
+
+
+def toward(world):
+    """(the direction a sun of this world matrix shines from, a unit vector, its degrees above the horizon); None
+    without one (a scale of 0)."""
+    height = lights.sun_height(world)
+    if height is None:
+        return None
+    length = math.hypot(*world[2][:3])
+    return tuple(c / length for c in world[2][:3]), height
 
 
 def _values(scene, i):
@@ -150,18 +160,19 @@ def _values(scene, i):
         raise ChunkError("; ".join(["no parameter block 0"] + issues))
     block = blocks[0]
     issues = ["%s: %s" % (THE_SKY, x) for x in issues + list(block.issues)]
-    manual = _held(block, {"manual": _PARAMS["manual"]}, issues)["manual"]
-    values = dict(_held(block, _PARAMS, issues if manual else []), manual=manual)
+    manual = held(block, {"manual": _PARAMS["manual"]}, issues)["manual"]
+    values = dict(held(block, _PARAMS, issues if manual else []), manual=manual)
     node = block.get(_SUN_NODE)
     return values, node.index if isinstance(node, pblock.Reference) else None, issues
 
 
-def _held(block, params, issues):
-    """{name: value} of the params {name: (parameter, default)} of a block."""
+def held(block, params, issues, sky=THE_SKY, called=_CALLED):
+    """{name: value} of the params {name: (parameter, default)} of a block; what they meet in issues, sky's, with the
+    names of called."""
     met = []
-    values = {name: lights._value(block, pid, met, default, _CALLED.get(name, name))
+    values = {name: lights._value(block, pid, met, default, called.get(name, name))
               for name, (pid, default) in params.items()}
-    issues.extend("%s: %s" % (THE_SKY, x) for x in met)
+    issues.extend("%s: %s" % (sky, x) for x in met)
     return values
 
 

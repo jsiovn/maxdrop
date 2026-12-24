@@ -150,7 +150,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # its reflections override's Checker, both sides, directionality, IES file not found, map, cylinder,
                   # two switches of the hidden one
                   "corona_lights.max": 8,
-                  "corona_environment.max": 1,  # its CoronaSky
+                  "corona_environment.max": 3,  # its CoronaSky's ground color, horizon blur and altitude
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
                   "daylight_vray.max": 1}  # its VRaySky's sky model
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and

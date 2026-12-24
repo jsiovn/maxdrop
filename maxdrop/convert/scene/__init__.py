@@ -91,8 +91,8 @@ stay placed), not a placeholder: the first dome node that is on (in walk order) 
 (lights.describe_dome), a source of the World build/ makes; any other dome node, an instance of it too, and one that is
 off are an issue each (Blender has one World). A Skylight is an EMPTY alike, and the first that is on a source of the
 World (convert.skylight). desc.world is what each kind of ray gets: the dome, the renderer's override, the Skylight or
-the environment's map, VRaySky (convert.vraysky) or background color (convert.environment); what the World leaves out
-of the environment is an issue labelled ENVIRONMENT.
+the environment's map, VRaySky (convert.vraysky), CoronaSky (convert.coronasky) or background color
+(convert.environment); what the World leaves out of the environment is an issue labelled ENVIRONMENT.
 describe(..., assets) takes the scene's reader.assets.AssetTable for the names of the web and IES files (read()
 reads it); describe(..., files), a convert.textures.TextureIndex, finds the IES file of a VRayIES or a photometric
 web light, read once per file (convert.ies.Lookup): the light's profile, and a VRayIES's power when it depends on it;

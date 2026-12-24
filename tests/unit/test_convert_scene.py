@@ -386,8 +386,6 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "light: the map of Corona's reflections override is a Checker: not imported yet "
                             "(environment -> World is later work)",
                             "light: visible in caustics off is not imported"],
-          "corona_environment": ["light: the environment map is a CoronaSky: not imported yet (environment -> World "
-                                 "is later work)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the

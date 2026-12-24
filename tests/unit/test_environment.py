@@ -55,7 +55,7 @@ WORLDS = {
                        "Corona's reflections override", "Corona's refractions override"),
                       ["the map of Corona's reflections override is a Checker: not imported yet (environment -> World "
                        "is later work)"]),
-    "corona_environment": (None, [E.MAP % "CoronaSky"]),
+    "corona_environment": (("sky",) * 4, []),
 }
 
 

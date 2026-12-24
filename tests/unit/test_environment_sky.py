@@ -203,7 +203,7 @@ class WhichSun(unittest.TestCase):
         want = {p["id"]: p["value"] for p in sun["light"]["blocks"][0]["params"]}
         scene, issues = _open("environment_sky"), []
         blocks, _issues = L._blocks(scene, scene.object_stack(scene.node(391).object).base)
-        for name, value in V._held(blocks[0], V._SUN_PARAMS, issues).items():
+        for name, value in V.held(blocks[0], V._SUN_PARAMS, issues).items():
             pid, default = V._SUN_PARAMS[name]
             self.assertNotEqual(value, default, name)
             for a, b in zip(*(v if isinstance(v, (tuple, list)) else [v] for v in (value, want[pid]))):

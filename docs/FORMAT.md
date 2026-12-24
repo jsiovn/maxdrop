@@ -3205,6 +3205,25 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   the environment's; its strength, its direction and what an override's map does in Corona were not measured. Another
   map, or an image that is not there: the color, a line. A renderer whose block has no 1057 of type 1 (another Corona)
   is a line, and 3ds Max's environment is used, without overrides.
+- A CoronaSky in use under Corona (maxdrop-zuw.4.19, `convert/coronasky.py`), in the environment slot or in `bg.texmap`,
+  is the environment as a VRaySky is: Blender's Sky Texture without a disc, turned to its sun. Automatic (110 is 0):
+  the first CoronaSun in scene order that is on; several are a line (which one Corona takes was not rendered; the name
+  in 111 is not read). By hand: the node in 109, none there as automatic (Corona's documentation, a line). A CoronaSun
+  that is off, all of them when automatic, is a sun straight above, as measured, a line. A scene without a CoronaSun
+  was not rendered: no sky, the color stands in for it, a line. Under another renderer a CoronaSky is a line.
+- Its strength: a white environment's unit x the intensity multiplier x (Corona's floor / Blender's at strength 1).
+  Preetham is 16.67 to 16.72 and Hosek & Wilkie 108.0 to 109.1 times Blender's at 5, 20, 45 and 90 degrees (turbidity
+  2.5, ground color 0.2): the same skies in other units, so the turbidity (2 to 10) and Hosek's ground albedo (the mean of
+  the ground color) are left to Blender's model; how Corona's change with them was not rendered. PRG Clear Sky gets the
+  physical sky (a line) at Corona's floor by height; its turbidity changes the strength alone (a line), by the floors
+  rendered at 45 degrees and held at the ends of its range, 1.81 and 4.89 (Corona's documentation; the floors at 5 and
+  10 are the same); that the other heights change alike is an assumption. Rawa-fake gets the physical sky at the one
+  floor rendered, of a sun straight above, and fades with the height as Blender's sky. Between the heights the quotient
+  is interpolated, below 5 degrees that row's counts (not rendered).
+- A line each when the World shows the sky: a horizon blur, an altitude, a volume effect, clouds, contrails or an "affect
+  ground" that is not a new CoronaSky's (0, 0, off, off, off, on: the class dump of maxdrop-zuw.1, Corona 12), a ground
+  color other than 0.2 without Hosek & Wilkie or a colored one with it, Rawa-fake's turbidity, colors and amounts. A
+  CoronaSky in one of Corona's overrides or in LightMix's list is not converted.
 - With Use Map off a map counts for nothing. An ambient color, a tint, a level that are not the
   defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
 - One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).

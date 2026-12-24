@@ -125,7 +125,6 @@ def _make_world(scene, desc, builder, strength, axis, state):
     costs the scene)."""
     from .build import world as build_world
     from .convert.lights import DOME_NOT_LOADED
-    from .convert.vraysky import THE_SKY
     worlds = {w.as_pointer() for w in bpy.data.worlds}
     images = {i.as_pointer() for i in bpy.data.images}
     wd = desc.world
@@ -157,7 +156,7 @@ def _make_world(scene, desc, builder, strength, axis, state):
                 blocks.remove(block)
         return "the World is not built (%s: %s): the scene keeps its World" % (type(e).__name__, e)
     said = dict.fromkeys(x for s in sources if s.sky is not None
-                         for x in s.sky.issues + ["%s: %s" % (THE_SKY, x) for x in s.sky.notes])
+                         for x in s.sky.issues + ["%s: %s" % (s.sky.name, x) for x in s.sky.notes])
     desc.issues.extend((_world_label(None), "light: " + x) for x in said)  # once per sky, whatever rays see it
     before = scene.world
     scene.world = world

@@ -224,6 +224,11 @@ def is_sun(values):
     return values.get(CLASS, VRAY) == SUN
 
 
+def is_corona_sun(values):
+    """Whether the values are a CoronaSun's: a CoronaSky follows it (convert.coronasky)."""
+    return values.get(CLASS, VRAY) == CORONA_SUN
+
+
 def follows_height(values):
     """Whether a light of these values has a key and a description per height above the horizon: a VRaySun and a
     CoronaSun."""

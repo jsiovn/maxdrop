@@ -40,7 +40,9 @@ from .checks_failures import (
     check_asset_table_once, check_conversion_failure, check_ies_header, check_ies_search_stopped,
     check_light_note_on_failure, check_reader_defect, check_renderer_reaches_converters,
 )
-from .checks_corona_world import check_world_corona, check_world_corona_map
+from .checks_corona_world import (
+    check_world_corona, check_world_corona_map, check_world_corona_sky, check_world_corona_sky_low,
+)
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
 from .checks_two_sided import check_builder_two_sided
@@ -138,6 +140,8 @@ def main():
                                  ("world sky not made", check_world_sky_not_made),
                                  ("world corona", check_world_corona),
                                  ("world corona map", check_world_corona_map),
+                                 ("world corona sky", check_world_corona_sky),
+                                 ("world corona sky low", check_world_corona_sky_low),
                                  ("curve step", check_curve_step),
                                  ("crease open edges", check_crease_open_edges),
                                  ("linear fallback", check_linear_fallback),
