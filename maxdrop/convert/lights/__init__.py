@@ -204,7 +204,7 @@ from .families import (
     _describe_photometric, _describe_sun, _describe_ies, _ies_radius, _DESCRIBE, Profile, _profile, _shine, _turn,
     _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread, is_sun,
 )
-from .sun import sun_height, by_height, sun_irradiance, vray_sun, strength_and_color, PRG_FACING, SKY_FACING
+from .sun import sun_height, by_height, sun_irradiance, vray_sun, strength_and_color
 from .reading import _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard
 from .emitters import EmitterDescription, emitter_radiance, _emitter_strength, spread, describe_emitter
 from .dome import (

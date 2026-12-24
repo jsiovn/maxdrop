@@ -38,7 +38,7 @@ the node's world matrix and puts it into the light's key.
 - Modify (pins moved on purpose): `tests/unit/test_lights_families.py`, `tests/unit/test_convert_scene.py`,
   `tests/blender/tables.py`, `tests/blender/checks_lights.py`, `tests/smoke_import.py`
 
-- [ ] **Step 1: failing tests** in `tests/unit/test_lights_sun.py`, the expected numbers by hand from FORMAT.md's rows:
+- [x] **Step 1: failing tests** in `tests/unit/test_lights_sun.py`, the expected numbers by hand from FORMAT.md's rows:
   - height: a free sun (hand-made matrices: straight down 90, 45, level 0, from below -30; scaled, mirrored), length 0
     and inf -> None; 45 degrees up in place but pointing straight down is 90.
   - table: the rows, halfway between two rows, strictly falling from 80 degrees to the horizon in every channel until
@@ -48,8 +48,8 @@ the node's world matrix and puts it into the light's key.
   - the three color modes, multiplier, a set sun (a line), each "not measured" line, model 4 without lines.
   - the fixtures: StdSun and FixtureSkySun at 54.204 degrees, FixtureDaySun at 15.008, power x color per channel; no sun
     line left; two nodes of one sun at two heights are two lights, at one height one.
-- [ ] **Step 2:** `python -I -m unittest discover tests/unit -p "test_lights_sun.py"` -> fails.
-- [ ] **Step 3: code.**
+- [x] **Step 2:** `python -I -m unittest discover tests/unit -p "test_lights_sun.py"` -> fails.
+- [x] **Step 3: code.**
 
 ```python
 def sun_height(world):                                  # degrees, 6 decimals; None without a direction
@@ -58,18 +58,18 @@ def sun_irradiance(height, model=4, turbidity=2.5):     # W/m^2 per channel on a
 def strength_and_color(rgb):                            # (the brightest channel, rgb over it); white when black
 ```
 
-- [ ] **Step 4:** the plain tests and lint -> OK. Commit with the pins.
+- [x] **Step 4:** the plain tests and lint -> OK. Commit with the pins.
 
 ### Task 2: docs
 
-- [ ] docs/SUPPORT.md (the VRaySun row), docs/FORMAT.md ("Standard and photometric lights", "Daylight, measured": what
+- [x] docs/SUPPORT.md (the VRaySun row), docs/FORMAT.md ("Standard and photometric lights", "Daylight, measured": what
   MaxDrop does), CHANGELOG.md ("Changed", the factor by height). Commit.
 
 ### Task 3: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 07d0e25..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code, unasked abstractions, unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff 07d0e25..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code, unasked abstractions, unrelated edits.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 
