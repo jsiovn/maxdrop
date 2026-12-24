@@ -238,14 +238,41 @@ class Matching(unittest.TestCase):
             for height, _pixel in rows:
                 self.assertAlmostEqual(182.0, sky.matching("HOSEK_WILKIE", FLOORS[3], height, turbidity), delta=1.2)
 
+    def light(self, name, floors, height, turbidity=2.5):
+        """The white floor's pixel under the sky at its strength: V-Ray's own at a row."""
+        return sky.matching(name, floors, height, turbidity) * sky.irradiance(name, height, turbidity) / math.pi
+
     def test_a_height_left_out(self):
-        """What a height between the rows is off by, at most: each inner row from its two neighbours."""
+        """What a height between the rows is off by, at most (docs/FORMAT.md): each inner row from its two
+        neighbours, at every turbidity."""
         for model, names in self.MODELS.items():
-            rows = [row for row in FLOORS[model][2.5] if row[0] >= 0]
-            for i, name in ((i, name) for i in range(1, len(rows) - 1) for name in names):
-                height, pixel = rows[i]
-                got = sky.matching(name, {2.5: rows[:i] + rows[i + 1:]}, height) * sky.irradiance(name, height)
-                self.assertAlmostEqual(1.0, got / (math.pi * pixel), delta=0.05)
+            for turbidity, rows in FLOORS[model].items():
+                for i, name in ((i, name) for i in range(1, len(rows) - 1) for name in names):
+                    height, pixel = rows[i]
+                    got = self.light(name, {turbidity: rows[:i] + rows[i + 1:]}, height, turbidity) / pixel
+                    limit = {-2: 0.26, 0: 0.09}.get(height, 0.05 if model or turbidity == 2.5 else 0.06)
+                    self.assertAlmostEqual(1.0, got, delta=limit, msg="%s %g %g" % (name, height, turbidity))
+
+    def test_a_turbidity_left_out(self):
+        for model in (0, 3):
+            for left in (2.5, 3.0, 5.0):
+                floors = {t: rows for t, rows in FLOORS[model].items() if t != left}
+                for height, pixel in FLOORS[model][left]:
+                    got = self.light(self.MODELS[model][0], floors, height, left) / pixel
+                    self.assertAlmostEqual(1.0, got, delta=0.055, msg="%s %g %g" % (model, height, left))
+
+    def test_a_sinking_sun_never_brightens_the_ground(self):
+        for name in self.MODELS[4]:
+            light = [self.light(name, FLOORS[4], h / 4.0) for h in range(-24, 361)]
+            self.assertEqual(sorted(light), light)
+
+    def test_a_floor_that_is_the_same_at_every_height(self):
+        """A CIE sky's: exact from its one row's height up, fading below it."""
+        floors = {2.5: ((2, 16.7),)}
+        for name in self.MODELS[4]:
+            for height in (2, 3.4, 7, 15, 52, 90):
+                self.assertAlmostEqual(16.7, self.light(name, floors, height), places=9)
+            self.assertLess(self.light(name, floors, 0), 16.7)
 
     def test_past_the_rows_the_strength_stays(self):
         for args, end in (((-3, 2.5), (2, 2.5)), ((45, 1.0), (45, 2.0)), ((45, 20.0), (45, 10.0))):

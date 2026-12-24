@@ -145,7 +145,7 @@ in one run.
 compat.sky_texture makes each sky model of this version with the values it was measured at, and names the one that
 stands in for a model taken out. A VRaySky as the World: daylight_vray (every ray, its sun over the imported sun light,
 also with another Forward), lights_standard (the Skylight keeps the diffuse rays), environment_sky read as in use (its
-manual sun node, Hosek / Wilkie).
+manual sun node, Hosek / Wilkie), one that gets no World.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 """

@@ -3170,17 +3170,23 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   Single Scattering on 5.x), a line. No disc: the VRaySun is a light.
 - The sky's strength: a white background's unit x the intensity multiplier x (V-Ray's floor / Blender's at strength 1),
   so the ground gets V-Ray's light, E above, whatever the model; the two CIE skies' is the indirect horizontal
-  illumination at every height. Between the measured heights and turbidities that quotient is interpolated, not V-Ray's
-  light: with each row left out in turn the light is met within 5 % (interpolating the light itself: within 21 %). For
-  Hosek the quotient is the same at every height and turbidity (181.1 to 183.1), and a white ground raises the floor at
-  45 degrees 1.47 times in both: it is V-Ray's sky in other units. Below the lowest measured height (2 degrees for
-  Preetham and Hosek, -5 for PRG Clear Sky) the quotient of that row counts. Only the mean of the three channels is
-  met.
+  illumination at every height from 2 degrees up, the lowest rendered. Between the measured heights with the sun up,
+  and between the turbidities, that quotient is interpolated, not V-Ray's light: with each row from 2 to 60 degrees
+  left out in turn the light is met within 5 % at turbidity 2.5 (PRG Clear Sky, Preetham; the light itself
+  interpolated: within 21 %), Preetham's row of 30 degrees within 6 % at the others, with a turbidity left out within
+  5.5 %; the row at 0 within 9 %. Below the horizon the logarithm of V-Ray's light is interpolated (the quotient there
+  rises from 1.7 at -2 degrees to 9.8 at -5 and would brighten the ground as the sun sinks): with the row at -2 left
+  out it is met within 26 %. Below the lowest measured height (2 degrees for Preetham, Hosek and CIE, 10 for the
+  turbidities other than 2.5, -5 for PRG Clear Sky) and above the highest (60 for those turbidities) that row's
+  quotient counts. For Hosek the quotient is the same at every height and turbidity (181.1 to 183.1), and a white
+  ground raises the floor at 45 degrees 1.47 times in both: it is V-Ray's sky in other units. Only the mean of the
+  three channels is met.
 - A line each when the World shows the sky: a blend angle, a horizon offset, a ground albedo other than 0.2 without
   Hosek (V-Ray's PRG floor is 1.46 times as bright over a white ground), a colored one with it, the turbidity of a CIE
   sky, the own filter color of a sky with a manual node. A sky that follows no sun, as the scene has none, is not made
   (V-Ray draws one whose settings are not known) and the background color stands in for it, a line; a manual node with
-  none picked is a sun straight above, a line. An intensity multiplier of 0 is a black sky: no World.
+  none picked is a sun straight above, a line. An intensity multiplier of 0, or a CIE sky without illumination, is a
+  black sky: no World.
 - With the gamma off the camera sees the sky as light, not decoded as a color is: the sun and the ground it lights are
   light too, and a sky's values (up to some hundreds) decoded before the camera's exposure would be white. A VRaySky in
   one of V-Ray's overrides or as a Skylight's own map is not converted. Under Corona a VRaySky is taken as the
@@ -3221,9 +3227,10 @@ source too (0.344, 0.182, 0.076), so a GI override alone over a black environmen
 
 The sky of daylight_vray, Cycles 5.2 (maxdrop-zuw.4.14), its sun light hidden, a white diffuse plane, Light Strength
 1.43: 3.020, 3.797, 4.953, the mean 3.923. V-Ray's floor at 15 degrees is not measured; half way between its rows of 10
-and 20, x 0.6, is 3.860 (1.016 of it). At measured heights, the sun of the same file moved: the mean is 0.9997, 0.9996
-and 0.9997 of V-Ray's at 10, 20 and 45 degrees (PRG Clear Sky), 1.0006 with Hosek at 30, 1.0063 with Hosek of turbidity
-5 at 60, 0.9999 and 0.9997 with Preetham at 30 and with turbidity 10 at 60, 0.9996 with CIE Clear at 30. By channel PRG
+and 20, x 0.6, is 3.860 (1.016 of it). At measured heights, where the rule meets V-Ray's row by construction (this
+checks the units, the wiring and Blender's table), the sun of the same file moved: the mean is 0.9997, 0.9996 and
+0.9997 of V-Ray's at 10, 20 and 45 degrees (PRG Clear Sky), 1.0006 with Hosek at 30, 1.0063 with Hosek of turbidity 5
+at 60, 0.9999 and 0.9997 with Preetham at 30 and with turbidity 10 at 60, 0.9996 with CIE Clear at 30. By channel PRG
 Clear Sky at 45 degrees is 5.144, 6.433, 9.184 against 0.6 x (8.162, 10.53, 15.92) = 4.897, 6.318, 9.552.
 
 The Skylights, Cycles 5.2 (maxdrop-zuw.4.11), a white diffuse plane. Read as with the gamma on: environment_sky's floor

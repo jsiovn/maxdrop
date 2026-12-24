@@ -156,8 +156,9 @@ def _make_world(scene, desc, builder, strength, axis, state):
             for block in [b for b in blocks if b.as_pointer() not in known and not b.users]:
                 blocks.remove(block)
         return "the World is not built (%s: %s): the scene keeps its World" % (type(e).__name__, e)
-    notes = dict.fromkeys(x for s in sources if s.sky is not None for x in s.sky.notes)
-    desc.issues.extend((_world_label(None), "light: %s: %s" % (THE_SKY, x)) for x in notes)
+    said = dict.fromkeys(x for s in sources if s.sky is not None
+                         for x in s.sky.issues + ["%s: %s" % (THE_SKY, x) for x in s.sky.notes])
+    desc.issues.extend((_world_label(None), "light: " + x) for x in said)  # once per sky, whatever rays see it
     before = scene.world
     scene.world = world
     state["made"] = world

@@ -369,8 +369,8 @@ def _colors(world):
 
 
 def check_world_skylight():
-    """environment_sky and lights_standard (Scanline; its VRaySky read as switched off): the first Skylight that is on lights, the camera, mirrors and
-    glass see the environment, black or not; environment_owner: V-Ray ignores one."""
+    """environment_sky and lights_standard (Scanline; its VRaySky read as switched off): the first Skylight that is on
+    lights, the camera, mirrors and glass see the environment, black or not; environment_owner: V-Ray ignores one."""
     value = DEFAULT_UNIT * _strength()
     default = (0.95 * 255.0, 0.95 * 255.0, 255.0)  # a new Skylight's color
     for name, node, swatch, times in (("environment_sky", "FixtureSkyLight", (200, 220, 255), 1.5),

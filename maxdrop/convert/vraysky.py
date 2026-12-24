@@ -5,23 +5,28 @@
 """A VRaySky in the environment slot as the sky of the World.
 
     env, issues = read(scene, env, suns, names, t)   # env (convert.environment Environment) with its sky, a
-                                                     # SkyDescription; suns: (object index, convert.lights.read_params
-                                                     # values) of each VRaySun node; names {node: name} of every node;
-                                                     # t: the scene's reader.controllers.Transforms
+                                                     # SkyDescription; suns: (object index, its base's, convert.lights
+                                                     # read_params values) of each VRaySun node; names {node: name} of
+                                                     # every node; t: the scene's reader.controllers.Transforms
 
 Which sun it follows (V-Ray 5.2, measured in maxdrop-zuw.4.5: docs/FORMAT.md, "Daylight, measured"):
 
 - "manual sun node" off, the default: the last VRaySun made that is on, or the last one made when none is on. The last
-  made has the highest node handle. Everything comes from that sun but its filter color; the sky's own values
-  do not count. Without a sun V-Ray draws a sky whose settings are not known: no sky here, the background color stands in
-  for it.
+  made has the highest node handle. Everything comes from that sun but its filter color; the sky's own values do not
+  count. Without a sun V-Ray draws a sky whose settings are not known: no sky here, the background color stands in for
+  it.
 - on: the direction of the node picked, the sky's own values. No node picked: a sun straight above.
 
 build.world makes the sky with Blender's Sky Texture: Preetham et al. and Hosek et al. are Blender's too, the other
-models its physical sky, which has no turbidity and no ground albedo. Its light on the ground is V-Ray's: FLOORS, for a ground
-albedo of 0.2 (build.sky.matching). The sun's disc is left out: the VRaySun is a light of its own. Ozone, water vapour and
-the size multiplier do not change V-Ray's sky. No bpy.
+models its physical sky, which has no turbidity and no ground albedo. Its light on the ground is V-Ray's: FLOORS, for
+a ground albedo of 0.2 (build.sky.matching). The sun's disc is left out: the VRaySun is a light of its own. Ozone,
+water vapour and the size multiplier do not change V-Ray's sky. No bpy.
+
+A SkyDescription's issues say what the World makes of the sky, so they are the report's once there is a World (the
+pipeline adds them); read()'s are there with or without one.
 """
+import math
+
 from ..reader import classids, pblock
 from ..reader.chunks import ChunkError
 from . import environment, lights
@@ -50,13 +55,19 @@ FLOORS = {
     MODEL_PRG: {TURBIDITY: ((-5, 0.06304), (-2, 0.19127), (0, 0.5821), (2, 1.3677), (5, 2.8007), (10, 4.957),
                             (20, 7.911), (30, 9.77), (45, 11.537), (60, 12.598), (90, 13.385))},
 }
-CIE_HEIGHTS = (2, 5, 10, 20, 30, 45, 60, 90)  # the floor of a CIE sky is the same at every height
+CIE_HEIGHT = 2  # the floor of a CIE sky is the same from here up, the lowest sun measured
 
-# block 0 of a VRaySky: name -> (block, parameter, default); the names of the sun's values are read_params'
-_PARAMS = {"manual": (0, 2, 0), "turbidity": (0, 1, TURBIDITY), "multiplier": (0, 3, 1.0),
-           "sky_model": (0, 10, MODEL_PRG), "horizontal": (0, 11, 25000.0), "filter": (0, 12, (1.0, 1.0, 1.0)),
-           "albedo": (0, 13, (ALBEDO,) * 3), "blend": (0, 14, BLEND), "horizon": (0, 15, HORIZON)}
+# block 0 of a VRaySky: name -> (parameter, default); the names of the sun's values are read_params'
+_PARAMS = {"manual": (2, 0), "turbidity": (1, TURBIDITY), "multiplier": (3, 1.0), "sky_model": (10, MODEL_PRG),
+           "horizontal": (11, 25000.0), "filter": (12, (1.0, 1.0, 1.0)), "albedo": (13, (ALBEDO,) * 3),
+           "blend": (14, BLEND), "horizon": (15, HORIZON)}
 _SUN_NODE = 0
+# block 0 of a VRaySun: what only a sky takes from it
+_SUN_PARAMS = {"horizontal": (13, 25000.0), "albedo": (21, (ALBEDO,) * 3), "blend": (22, BLEND),
+               "horizon": (23, HORIZON)}
+_CALLED = {"manual": "manual sun node", "multiplier": "intensity multiplier", "sky_model": "sky model",
+           "horizontal": "indirect horizontal illumination", "filter": "filter color", "albedo": "ground albedo",
+           "blend": "blend angle", "horizon": "horizon offset"}  # in an issue, where it is not the name
 
 THE_SKY = "the VRaySky"
 NO_SUN = (THE_SKY + " has no VRaySun to follow: not imported (V-Ray draws one of a sun straight above, with settings "
@@ -75,8 +86,9 @@ ALBEDO_GRAY = THE_SKY + "'s ground albedo is colored: its mean, %.3g, is used"
 class SkyDescription:
     """The sky of a World: sun the direction toward its sun in the file's frame, height that direction's degrees above
     the horizon; model what compat.sky_texture is asked for, with turbidity and albedo (the ground's); multiplier the
-    sky's intensity; floors {turbidity: ((height, pixel), ...)} V-Ray's white floor at multiplier 1 (FLOORS); issues what
-    of it the World does not have. The build sets used, the name of Blender's model, and notes, its own issues."""
+    sky's intensity; floors {turbidity: ((height, pixel), ...)} V-Ray's white floor at multiplier 1 (FLOORS), one pair
+    when it is the same from that height up; issues what of it the World does not have. The build sets used, the name
+    of Blender's model, and notes, its own issues."""
     __slots__ = ("sun", "height", "model", "turbidity", "albedo", "multiplier", "floors", "issues", "used", "notes")
 
     def __init__(self, sun, height, model, floors, turbidity=TURBIDITY, albedo=ALBEDO, multiplier=1.0, issues=()):
@@ -112,8 +124,10 @@ def read(scene, env, suns, names, t):
     else:
         if not suns:
             return env._replace(map_issue=NO_SUN), issues
-        lit = [s for s in suns if s[1]["on"]]
-        node, values = max(lit or suns, key=lambda sun: (scene.handle(sun[0]), sun[0]))
+        lit = [s for s in suns if s[2]["on"]]
+        node, base, sun = max(lit or suns, key=lambda sun: (scene.handle(sun[0]), sun[0]))
+        blocks, _known = lights._blocks(scene, base)  # its issues are the light's
+        values = dict(sun, **_held(blocks[0], _SUN_PARAMS, issues))
         if len(suns) > 1:
             notes.append(SEVERAL % (len(suns), names[node], " that is on" if lit else " (all are off)"))
     sun, height = UP, 90.0
@@ -123,23 +137,32 @@ def read(scene, env, suns, names, t):
         if found is None:
             notes.append(NO_DIRECTION)
         else:
-            sun, height = tuple(world[2][:3]), found
+            length = math.hypot(*world[2][:3])
+            sun, height = tuple(c / length for c in world[2][:3]), found
     return env._replace(map_issue="", sky=_describe(values, sun, height, issues, notes)), issues
 
 
 def _values(scene, i):
-    """(the values of the VRaySky i by the names of _PARAMS, the node index its manual sun node holds or None, issues);
-    a ChunkError without its block."""
+    """(the values of the VRaySky i by the names of _PARAMS, the node index its manual sun node holds or None, issues,
+    of its values only when they count: manual); a ChunkError without its block."""
     blocks, issues = lights._blocks(scene, i)
     if 0 not in blocks:
         raise ChunkError("; ".join(["no parameter block 0"] + issues))
     block = blocks[0]
     issues = ["%s: %s" % (THE_SKY, x) for x in issues + list(block.issues)]
-    met = []
-    values = {name: lights._value(block, pid, met, default, name) for name, (_b, pid, default) in _PARAMS.items()}
-    issues.extend("%s: %s" % (THE_SKY, x) for x in met)
+    manual = _held(block, {"manual": _PARAMS["manual"]}, issues)["manual"]
+    values = dict(_held(block, _PARAMS, issues if manual else []), manual=manual)
     node = block.get(_SUN_NODE)
     return values, node.index if isinstance(node, pblock.Reference) else None, issues
+
+
+def _held(block, params, issues):
+    """{name: value} of the params {name: (parameter, default)} of a block."""
+    met = []
+    values = {name: lights._value(block, pid, met, default, _CALLED.get(name, name))
+              for name, (pid, default) in params.items()}
+    issues.extend("%s: %s" % (THE_SKY, x) for x in met)
+    return values
 
 
 def _describe(v, sun, height, issues, notes):
@@ -156,7 +179,9 @@ def _describe(v, sun, height, issues, notes):
     turbidity, floors = TURBIDITY, FLOORS.get(model)
     if model in (CIE_CLEAR, CIE_OVERCAST):
         horizontal = lights._nonnegative("indirect horizontal illumination", v["horizontal"], met)
-        floors = {TURBIDITY: tuple((h, horizontal / lights.LUX_PER_UNIT) for h in CIE_HEIGHTS)}
+        floors = {TURBIDITY: ((CIE_HEIGHT, horizontal / lights.LUX_PER_UNIT),)}
+        if not horizontal:
+            multiplier = 0.0
         if abs(v["turbidity"] - TURBIDITY) > TOLERANCE:
             notes.append(NOT_IMPORTED % ("turbidity %g" % v["turbidity"]))
     elif model != MODEL_PRG:  # which renders the same at every turbidity

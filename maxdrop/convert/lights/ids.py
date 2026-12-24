@@ -83,10 +83,7 @@ _WEB_ROTATION = ((3, 1), (3, 2), (3, 3))  # the web's X, Y, Z rotation: floats i
 _SUN_PARAMS = {"on": (0, 0, 1), "multiplier": (0, 2, 1.0), "size": (0, 3, 1.0), "invisible": (0, 9, 0),
                "diffuse": (0, 14, 1), "diffuse_contribution": (0, 19, 1.0), "specular": (0, 15, 1),
                "specular_contribution": (0, 20, 1.0), "filter": (0, 17, (1.0, 1.0, 1.0)), "color_mode": (0, 18, 0),
-               "turbidity": (0, 1, 2.5), "ozone": (0, 5, 0.35), "sky_model": (0, 12, 4),
-               # a VRaySky's alone (convert.vraysky)
-               "horizontal": (0, 13, 25000.0), "albedo": (0, 21, (0.2, 0.2, 0.2)), "blend": (0, 22, 0.5),
-               "horizon": (0, 23, 0.0)}
+               "turbidity": (0, 1, 2.5), "ozone": (0, 5, 0.35), "sky_model": (0, 12, 4)}
 SUN_FILTER, SUN_DIRECT, SUN_OVERRIDE = 0, 1, 2  # a VRaySun's color mode
 _IES_PARAMS = {"on": (0, 0, 1), "temperature": (0, 7, 6500.0), "color": (0, 8, (1.0, 1.0, 1.0)),
                "color_mode": (0, 9, 0), "power": (0, 10, 1500.0), "diffuse": (0, 14, 1),

@@ -34,7 +34,8 @@ else its background color (measured, maxdrop-zuw.4.4: docs/FORMAT.md, "Environme
   times its multiplier stands in.
 - A VRaySky in use is the environment too, over any background (sky: convert.vraysky, which finds the sun it follows, or
   says why the background color stands in for it). Its radiance is a white background's times its intensity multiplier.
-  The camera sees it as light also with the gamma off, as the sun beside it is.
+  The camera sees it as light also with the gamma off, as the sun beside it is. What the World makes otherwise is in
+  sky.issues, the report's only once it is built.
 - A black background is no source: a scene without another one, or with black overrides alone, gets no World.
 
 The radiance: V-Ray's white background, and a map at its own values, is a dome of multiplier 1 in the default units
@@ -386,7 +387,6 @@ def _world(dome, env, back, overrides, sky):
                       if not wd.rays(s))
     if back is not None and wd.rays(back) and env.renderer not in _LIT_BY_IT + (classids.SCANLINE_RENDERER,):
         issues.append(RENDERER % (env.renderer_name or "not known", back.label))
-    issues.extend(dict.fromkeys(x for s in wd.sources() if s.sky is not None for x in s.sky.issues))
     wd.issues, wd.parts = issues, parts
     return wd, issues
 

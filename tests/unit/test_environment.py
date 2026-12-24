@@ -35,8 +35,6 @@ reader_materials = importlib.import_module(support._PKG + ".reader.materials")
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
 DEFAULT_UNIT = L.DOME_RADIANCE[L.UNITS_DEFAULT]
 VRAY, CORONA, SCANLINE = classids.VRAY_RENDERER, texmaps.CORONA_RENDERER, classids.SCANLINE_RENDERER
-V = importlib.import_module(support._PKG + ".convert.vraysky")
-PRG = V.STANDS_IN % "PRG Clear Sky"
 COLOR, MAP = "the background color", "the environment map"  # the sources' labels
 # fixture -> (camera, diffuse, glossy, transmission): "dome", "map" (the environment's), "sky" (its VRaySky's),
 # "color" (the background's),
@@ -50,9 +48,9 @@ WORLDS = {
     "environment_vray_map": (("map",) * 4, []),
     "vray_dome": ((None, "dome", "dome", "dome"), []),
     "vray_lights": (("dome",) * 4, []),
-    "lights_standard": (("sky", "the Skylight StdSky", "sky", "sky"), [PRG]),
+    "lights_standard": (("sky", "the Skylight StdSky", "sky", "sky"), []),
     "environment_sky": ((None, "the Skylight FixtureSkyLight", None, None), []),
-    "daylight_vray": (("sky",) * 4, [PRG]),
+    "daylight_vray": (("sky",) * 4, []),
     "corona_lights": (None, [E.MAP % "CoronaSky"]),
     "corona_environment": (None, [E.MAP % "CoronaSky"]),
 }
@@ -76,11 +74,18 @@ def _dome(**switches):
     return L.DomeDescription(7, "Dome", radiance=1.0, **switches)
 
 
+def _kind(s):
+    if s is None or isinstance(s, L.DomeDescription):
+        return None if s is None else "dome"
+    if isinstance(s, E.OverrideSource) or s.node is not None:
+        return s.label
+    if s.sky is not None:
+        return "sky"
+    return "color" if s.texmap is None else "map"
+
+
 def _kinds(wd):
-    return None if wd is None else tuple(
-        None if s is None else "dome" if isinstance(s, L.DomeDescription) else s.label
-        if isinstance(s, E.OverrideSource) or s.node is not None else "sky" if s.sky is not None else "color" if s.texmap is None else "map"
-        for s in (wd.camera, wd.diffuse, wd.glossy, wd.transmission))
+    return None if wd is None else tuple(_kind(s) for s in (wd.camera, wd.diffuse, wd.glossy, wd.transmission))
 
 
 class Read(unittest.TestCase):

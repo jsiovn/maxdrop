@@ -73,8 +73,12 @@ def source(scene, nodes, env, swatches):
         radiance = 0.0
     if values["mode"] == lights.SKY_ENVIRONMENT:
         back = environment.environment_source(env, swatches)
-        times = env.sky.multiplier if env.sky is not None else 1.0
-        sky = SkylightSource(node, name, back.color, radiance * times, back.texmap, from_scene=True)
+        if env.sky is not None:
+            radiance *= env.sky.multiplier
+            if not radiance <= lights.MAX_POWER:
+                issues.append(lights.OUT_OF_RANGE)
+                radiance = 0.0
+        sky = SkylightSource(node, name, back.color, radiance, back.texmap, from_scene=True)
         sky.sky = back.sky
     else:
         if values["mode"] != lights.SKY_COLOR:

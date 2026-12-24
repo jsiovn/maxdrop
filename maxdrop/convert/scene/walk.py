@@ -72,7 +72,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     ies_files = ies.Lookup(files) if files is not None else None
     swatches = None  # the scene's swatch rule, read for the first light
     skylights = []  # (node, its name, its values) of each Skylight
-    suns = []  # (node, its values) of each VRaySun
+    suns = []  # (node, its base object, its values) of each VRaySun
     unseen = {}  # camera base object index -> why it is not built
     camera_params = {}  # camera base object index -> its values (convert.cameras.read_params)
     mm = unit.meters * 1000.0 if unit is not None else meters * 1000.0  # the thin lens is in the file's own unit
@@ -140,7 +140,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 if base in light_params and lights.is_skylight(light_params[base]):
                     skylights.append((i, name, light_params[base]))
                 if base in light_params and lights.is_sun(light_params[base]):
-                    suns.append((i, light_params[base]))
+                    suns.append((i, base, light_params[base]))
                 if light is None and base in light_params and lights.is_mesh_light(light_params[base]):
                     refused = (base, _offset(t, i))
                     if refused in emitter_refused:  # not described again for each node

@@ -114,12 +114,36 @@ def check_world_sky():
               "not imported yet" not in body, body[:900])
     body, world = _import(["lights_standard"]), bpy.context.scene.world
     nodes = [_sky_node(_background(world, ray)) for ray in ("camera", "glossy", "transmission")]
-    said = "\nWorld: the VRaySky as Blender's %s sky (camera, glossy and transmission rays), the Skylight StdSky " % name
+    said = "\nWorld: the VRaySky as Blender's %s sky (camera, glossy and transmission rays), " % name
     lit = tuple(c * 0.7 * DEFAULT_UNIT * _strength() for c in _linear((0.95 * 255.0, 0.95 * 255.0, 255.0)))
     check("lights_standard: the camera, mirrors and glass see its VRaySky, the Skylight lights",
           None not in nodes and len(set(nodes)) == 1 and _toward(nodes[0], bpy.data.objects["StdSun"]) and
           _is_lit(world, {"diffuse": lit}) and
-          said + "(diffuse rays), in place of" in body, body[:900])
+          said + "the Skylight StdSky (diffuse rays), in place of" in body, body[:900])
+
+
+def check_world_sky_not_made():
+    """daylight_vray after a file that gave the World, and with a World that cannot be built: the report does not say
+    what the World makes of the sky."""
+    from maxdrop.build import world as build_world
+    make_world = build_world.make_world
+
+    def refused(*args, **kwargs):
+        make_world(*args, **kwargs)
+        raise RuntimeError("maxdrop test: no World")
+
+    body = _import(["environment_vray_color", "daylight_vray"])
+    check("a VRaySky after a file that gave the World: one line",
+          "environment: light: the VRaySky not imported: an earlier file of this import gave the World" in body and
+          "its physical sky is used" not in body, body[-900:])
+    build_world.make_world = refused
+    try:
+        body = _import(["daylight_vray"])
+    finally:
+        build_world.make_world = make_world
+    check("a VRaySky whose World is not built: one line, the scene's World kept",
+          "maxdrop test: no World" in body and "its physical sky is used" not in body and
+          bpy.context.scene.world.name == USER_WORLD, body[:900])
 
 
 def check_world_sky_manual():

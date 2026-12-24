@@ -139,11 +139,21 @@ def strength(sky_type, wanted, height, turbidity=2.5, albedo=0.2):
 def matching(sky_type, floors, height, turbidity=2.5):
     """The strength at which the sky lights the ground as another renderer's, for a radiance of 1 W/m2/sr: floors
     {turbidity: ((height, pixel), ...)}, all rising, is a white floor under the other sky at the default ground albedo
-    of irradiance(), 1 under a white environment (of radiance R, which gives the ground pi R W/m2).
+    of irradiance(), 1 under a white environment (of radiance R, which gives the ground pi R W/m2); one pair when it is
+    the same from that height up.
 
-    Between the rows and the turbidities the strength is interpolated, not the light: the two skies change alike with
-    the sun's height, so V-Ray's floors are met within 5 % with a row left out (the light itself within 21 %). Past them
-    the first or the last one's strength counts, so a sky whose sun sinks lower fades as Blender's does."""
-    strengths = [_at(height, [h for h, _pixel in rows],
-                     [strength(sky_type, math.pi * pixel, h, t) for h, pixel in rows]) for t, rows in floors.items()]
-    return _at(turbidity, tuple(floors), strengths)
+    Between two heights with the sun up, and between turbidities, the strength is interpolated, not the light: the two
+    skies change alike. Below the horizon they do not, and the light falls by orders of magnitude: its logarithm is
+    interpolated. Past the first and the last height that one's strength counts, so a sky whose sun sinks lower fades as
+    Blender's does. How near V-Ray's floors that comes: docs/FORMAT.md, "The World MaxDrop makes"."""
+    return _at(turbidity, tuple(floors), [_matching(sky_type, rows, height, t) for t, rows in floors.items()])
+
+
+def _matching(sky_type, rows, height, turbidity):
+    heights = [h for h, _pixel in rows]
+    if len(rows) == 1:
+        return strength(sky_type, math.pi * rows[0][1], max(height, heights[0]), turbidity)
+    if heights[0] < height < 0:
+        light = math.pi * math.exp(_at(height, heights, [math.log(pixel) for _h, pixel in rows]))
+        return strength(sky_type, light, height, turbidity)
+    return _at(height, heights, [strength(sky_type, math.pi * pixel, h, turbidity) for h, pixel in rows])
