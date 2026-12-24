@@ -3125,9 +3125,9 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
   ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
   1 (1.43 times it at the default). With the gamma off the camera sees the value decoded, as a dome's.
-- A black background is no source, as every new scene has one: without a dome, a converted map or one
-  of V-Ray's overrides no World is made (the scene keeps its own, no line), and a dome's World is what
-  its switches say, glass showing the dome also when it is invisible (V-Ray shows the black there).
+- A black background is no source, as every new scene has one: without a dome, a converted map, one of
+  V-Ray's overrides or a Skylight that lights no World is made (the scene keeps its own, no line), and a dome's World is
+  what its switches say, glass showing the dome also when it is invisible (V-Ray shows the black there).
 - A map in use (Use Map on, a map at reference 5) that is a Bitmap or a VRayBitmap in spherical environment mapping is
   the environment, over a black background too. Its image is converted as a dome's texture ([VRayLight](#vraylight): the
   turn, the Output's amount, the gamma rule), at the strength of a white background, in the world's frame. A Bitmap's
@@ -3148,13 +3148,14 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   color, float, texture map, bool) has none.
 - With an override or a Skylight over a black environment and no dome the rays without a source see black.
 - A Skylight (maxdrop-zuw.4.11, `convert/skylight.py`) with the Scanline Renderer current feeds the diffuse rays, as
-  measured above; a dome that serves them comes first (a line). The first Skylight node that is on is the light, another
-  one, an instance too, a line, one that is off nothing. Its strength: the color x the multiplier in a white background's
-  unit. Its map, a Bitmap or a VRayBitmap in spherical environment mapping, is mixed over the color by its amount a,
-  a x map + (1 - a) x color (the 70 % row above); another map, or an image that is not there, is a line, and the color
-  stands in for it. In scene environment mode the environment's map or background color x the multiplier, its own color
-  and map left out. A black one is a line and no source. With V-Ray current, which renders nothing for a Skylight, and
-  with Corona or another renderer, where what it does is not known, each Skylight that is on is not built (a line).
+  measured above; a dome that serves them comes first (a line). The first Skylight node that is on is the light (a black
+  one too: the next one is not used in its place), another one, an instance too, a line, one that is off nothing. Its
+  strength: the color x the multiplier in a white background's unit. Its map, a Bitmap or a VRayBitmap in spherical
+  environment mapping, is mixed over the color by its amount a, a x map + (1 - a) x color (the 70 % row above); another
+  map, or an image that is not there, is a line, and the color stands in for it. In scene environment mode the
+  environment's map or background color x the multiplier, its own color and map left out. A black one is a line and no
+  source. With V-Ray current, which renders nothing for a Skylight, and with Corona or another renderer, where what it
+  does is not known, each Skylight that is on is not built (a line).
 - Not measured on a Skylight: the multiplier beside a map or in scene environment mode (it multiplies both here), the
   directions of its map (the environment slot's here, a Bitmap's U offset too) and whether it lights a surface from below
   (here it does, all around as a spherical dome).

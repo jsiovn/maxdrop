@@ -6,6 +6,7 @@
 beside a dome light (convert.environment, build.world): the fixtures through the operator, a World of a source per kind
 of ray (its tree), undo and failures, two files in one run."""
 import contextlib
+import importlib.util
 import math
 import os
 import shutil
@@ -17,6 +18,11 @@ import bpy
 from .core import check, close, empty_scene, ROOT
 from .nodes import _cancel_run, _state
 from .tables import USER_WORLD
+
+_spec = importlib.util.spec_from_file_location("maxdrop_test_patching", os.path.join(ROOT, "tests", "patching.py"))
+_patching = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_patching)
+patch_all = _patching.patch_all  # a name of a split package, in each module that reads it
 
 DEFAULT_UNIT = 1500.0 / (683.0 * math.pi)  # W/m2/sr of the background color 1 (docs/FORMAT.md, "Environment")
 # kind of ray -> the Light Path outputs that are 1 for it (Cycles)
@@ -423,11 +429,8 @@ def _skylights(**changes):
         values, issues = read(*args)
         return (dict(values, **changes) if lights.is_skylight(values) else values), issues
 
-    lights.read_params = changed
-    try:
+    with patch_all(lights, "read_params", changed):
         yield
-    finally:
-        lights.read_params = read
 
 
 def check_world_skylight_map():

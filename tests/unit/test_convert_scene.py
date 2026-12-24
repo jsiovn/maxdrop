@@ -366,7 +366,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                            "modifiers: Morpher is not applied: the mesh is its base shape"]
           + ["modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its bind shape"] * 2
           + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3,
-          "environment_sky": ["light: a second Skylight: not imported (Blender has one World, FixtureSkyLight's)",
+          "environment_sky": ["light: a second Skylight: not imported (the first that is on, FixtureSkyLight, is the "
+                              "one used)",
                               "light: its color is its filter color: the sky model's sun color is not imported",
                               "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
                               "horizon is not imported"],  # its VRaySky: Use Map off

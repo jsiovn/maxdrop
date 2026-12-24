@@ -9,6 +9,7 @@ map without its image. No Blender.
     python -I -m unittest discover tests
 """
 import importlib
+import importlib.util
 import json
 import math
 import os
@@ -24,12 +25,19 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests import lights_support as support  # noqa: E402 (after the loader)
 
+_spec = importlib.util.spec_from_file_location("maxdrop_test_patching",
+                                               os.path.join(support.ROOT, "tests", "patching.py"))
+_patching = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_patching)
+patch_all = _patching.patch_all
+
 L, conv, classids, colors, texmaps = support.L, support.conv, support.classids, support.colors, support.texmaps
 E = importlib.import_module(support._PKG + ".convert.environment")
 S = importlib.import_module(support._PKG + ".convert.skylight")
 materials = importlib.import_module(support._PKG + ".convert.materials")
 assets = importlib.import_module(support._PKG + ".reader.assets")
 cfb = importlib.import_module(support._PKG + ".reader.cfb")
+pblock = importlib.import_module(support._PKG + ".reader.pblock")
 reader_materials = importlib.import_module(support._PKG + ".reader.materials")
 reader_scene = importlib.import_module(support._PKG + ".reader.scene")
 
@@ -102,6 +110,24 @@ class Read(unittest.TestCase):
                     found += 1
         self.assertEqual(found, 5)
 
+    def test_a_damaged_block(self):
+        """Values that are animated or of another kind take the default; without block 0 it is not read."""
+        def read(blocks):
+            with patch_all(L, "_blocks", lambda scene, i: (blocks, [])):
+                return L._read_blocks(None, 0, L.SKYLIGHT, None)
+
+        def block(stored):
+            return types.SimpleNamespace(issues=(), get=lambda pid, tab=0, default=None: stored.get(pid, default))
+
+        nan, new = float("nan"), dict(color=(0.95, 0.95, 1.0), multiplier=1.0, on=1, map_on=1, map_amount=100.0,
+                                      mode=L.SKY_COLOR, map=None)
+        for stored, lines in (({}, []), ({0: (nan, 0.0, 0.0), 1: nan, 2: 5, 3: "x", 7: None, 10: "x", 13: ()}, []),
+                              ({10: pblock.Animated(3)}, ["multiplier is animated: 1.0 is used"])):
+            values, issues = read({0: block(stored)})
+            self.assertEqual(({key: values[key] for key in new}, issues), (new, lines), stored)
+        with self.assertRaises(L.LightError):
+            read({})
+
 
 @unittest.skipIf(conv is None, "numpy missing")
 class Fixtures(unittest.TestCase):
@@ -155,6 +181,17 @@ class Pick(unittest.TestCase):
                          (2, "the Skylight object 2", [(3, S.SECOND % "object 2"), (5, S.SECOND % "object 2")]))
         for nodes in ([], [(1, "A", _values(on=0))]):
             self.assertEqual(S.source(None, nodes, _env(), colors.GAMMA_ON), (None, []))
+
+    def test_a_black_first_one_is_still_the_one_used(self):
+        sky, issues = S.source(None, [(1, "A", _values(multiplier=0.0)), (2, "B", _values())], _env(background=E.BLACK),
+                               colors.GAMMA_ON)
+        self.assertEqual((sky.node, issues), (1, [
+            (2, "a second Skylight: not imported (the first that is on, A, is the one used)")]))
+        self.assertEqual(E.world(None, _env(background=E.BLACK), colors.GAMMA_ON, sky), (None, [E.DARK % sky.label]))
+
+    def test_a_mode_that_is_not_known_is_its_color_and_a_line(self):
+        sky, issues = _source(_env(**BITMAP), mode=5)
+        self.assertEqual((sky.color, sky.texmap, issues), (GREEN, None, [(7, S.MODE % 5)]))
 
     def test_the_color_by_the_multiplier(self):
         for swatches in (colors.GAMMA_ON, colors.GAMMA_OFF):
@@ -262,6 +299,17 @@ class Lost(unittest.TestCase):
         whole, issues = half.without(sky)
         self.assertEqual((_labels(whole), sky.color, issues, sky.instead),
                          ((BACK, SKY, BACK, BACK), RED, [], "the background color is used"))
+
+    def test_the_environments_map_it_takes_over_black(self):
+        """Lost for both, in either order: no World, one line for the black Skylight."""
+        for first in ("camera", "diffuse"):
+            wd, _issues = _world(sky={"mode": L.SKY_ENVIRONMENT}, background=E.BLACK, **BITMAP)
+            sources = [getattr(wd, ray) for ray in ("camera", "diffuse")]
+            if first == "diffuse":
+                sources.reverse()
+            half, _issues = wd.without(sources[0])
+            self.assertEqual(half.without(sources[1]), (None, [E.DARK % SKY]), first)
+            self.assertEqual({s.instead for s in sources if s.node == 7}, {"the background color is black"})
 
 
 class Turn(unittest.TestCase):

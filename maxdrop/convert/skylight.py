@@ -7,14 +7,15 @@
     sky, issues = source(scene, nodes, env, swatches)   # nodes: (object index, name, convert.lights.read_params values)
                                                         # of each Skylight node; issues: (object index, text) each
 
-The first Skylight node that is on is the light; another one, an instance of it too, is an issue, one that is off gives
-nothing. convert.environment.world() gives it the diffuse rays: 3ds Max's Scanline Renderer lights surfaces with it, and
-the camera, mirrors and glass see the environment (measured, maxdrop-zuw.4.4: docs/FORMAT.md, "Environment, measured").
-V-Ray 5.2 renders nothing for it, and what Corona and other renderers do no fixture shows: not built, an issue on each
-that is on.
+The first Skylight node that is on is the light, a black one too; another one, an instance of it too, is an issue, one
+that is off gives nothing. convert.environment.world() gives it the diffuse rays: 3ds Max's Scanline Renderer lights
+surfaces with it, and the camera, mirrors and glass see the environment (measured, maxdrop-zuw.4.4: docs/FORMAT.md,
+"Environment, measured"). V-Ray 5.2 renders nothing for it, and what Corona and other renderers do no fixture shows: not
+built, an issue on each that is on.
 
 - Sky color mode: its color x its multiplier, a white one of multiplier 1 as bright as a white dome light of multiplier
   1 in the default units. A sky color map covers map_amount percent of the color (measured with a white map at 70 %).
+  A mode 3ds Max does not have is read as this one, an issue.
 - Scene environment mode: the environment's map, else its background color, x the multiplier; the Skylight's own color
   and map do not count.
 - A map is converted as the environment's is (a Bitmap or a VRayBitmap in spherical environment mapping), in the
@@ -29,17 +30,18 @@ from . import environment, lights
 NOT_BUILT = "not built: "
 IN_VRAY = "the current renderer is V-Ray, which renders nothing for a Skylight"
 IN_ANOTHER = "the current renderer is %s: whether a Skylight lights its scene is not known"
-SECOND = "a second Skylight: not imported (Blender has one World, %s's)"
+SECOND = "a second Skylight: not imported (the first that is on, %s, is the one used)"
+MODE = "its sky mode %d is not known: its sky color is used"
 
 
 class SkylightSource(lights.WorldSource):
     """A Skylight as a source of the World: node and name are its node's; cover the part of its map in its light;
-    environment: its color and map are the scene environment's."""
-    __slots__ = ("environment",)
+    from_scene: its color and map are the scene environment's."""
+    __slots__ = ("from_scene",)
 
-    def __init__(self, node, name, color, radiance, texmap=None, cover=1.0, environment=False):
+    def __init__(self, node, name, color, radiance, texmap=None, cover=1.0, from_scene=False):
         super().__init__(node, name, color, radiance, texmap=texmap, camera=False, glossy=False)
-        self.cover, self.environment = cover, environment
+        self.cover, self.from_scene = cover, from_scene
 
     @property
     def label(self):
@@ -47,7 +49,7 @@ class SkylightSource(lights.WorldSource):
 
     @property
     def instead(self):
-        return "%s is %s" % ("the background color" if self.environment else "its color",
+        return "%s is %s" % ("the background color" if self.from_scene else "its color",
                              "used" if any(self.color) else "black")
 
 
@@ -71,8 +73,10 @@ def source(scene, nodes, env, swatches):
         radiance = 0.0
     if values["mode"] == lights.SKY_ENVIRONMENT:
         back = environment.environment_source(env, swatches)
-        sky = SkylightSource(node, name, back.color, radiance, back.texmap, environment=True)
+        sky = SkylightSource(node, name, back.color, radiance, back.texmap, from_scene=True)
     else:
+        if values["mode"] != lights.SKY_COLOR:
+            issues.append(MODE % values["mode"])
         texmap, cover = _own_map(scene, values, issues)
         sky = SkylightSource(node, name, swatches.color(values["color"]), radiance, texmap, cover)
     if not radiance:
