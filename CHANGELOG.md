@@ -18,8 +18,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray 5.2 and Corona 12 show it
   (measured). In a scene saved with the gamma off the light of an 8-bit image is brighter than V-Ray's. In
   another mapping, or when its image is not found or does not load, the background color stands in for the map, with a
-  line in the report. Under the Scanline Renderer the environment, a VRaySky too, is seen but lights nothing. The World
-  before is kept, with a fake user.
+  line in the report. Under the Scanline Renderer the environment, a VRaySky too, is seen but lights nothing in Cycles
+  (EEVEE is lit by it). The World before is kept, with a fake user.
 - Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
   dome, the diffuse or glossy ones it does not affect) see what they would without it, as in V-Ray: the override that
   serves them, else the environment's map, sky or a background color that is not black, where 1.2.0 left the
@@ -59,8 +59,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Environment: with Corona the current renderer the World is the environment Corona 12 uses: 3ds Max's, or Corona's own
   color or map when the render settings say so, at 1 W/m²/sr for white as Corona renders it (measured) at Light Strength
   1. Corona's visibility overrides are what the camera (direct), mirrors (reflections) and glass (refractions) see, over
-  either one; they light nothing. A Corona scene imported without its environment. LightMix's multiple maps are a line
-  in the report; the overrides over them are kept.
+  either one; they light nothing in Cycles (in the EEVEE of Blender 4.2 and 4.5 the reflections' does). A Corona scene
+  imported without its environment. LightMix's multiple maps are a line in the report; the overrides over them are kept.
 - Environment: a CoronaSky in use (as the environment map, or as Corona's own) becomes the scene's World with Corona the
   current renderer: Blender's Sky Texture, its sun where the CoronaSun it follows is, as bright on the ground as Corona 12
   renders it (measured down to a sun below the horizon) times the intensity multiplier. Of several suns it follows the
