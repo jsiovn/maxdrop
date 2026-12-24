@@ -50,6 +50,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   color mode realistic by its height and the turbidity of the CoronaSky in use, in direct and Kelvin its color or
   temperature; its size as the angle, its switches and target. A sun lower than 5 degrees and a turbidity outside 1.7
   to 5 are a line in the report.
+- Environment: with Corona the current renderer the World is the environment Corona 12 uses: 3ds Max's, or Corona's own
+  color or map when the render settings say so, at 1 W/m²/sr for white as Corona renders it (measured) at Light Strength
+  1. Corona's visibility overrides are what the camera (direct), mirrors (reflections) and glass (refractions) see, over
+  either one; they light nothing. Such a scene got 3ds Max's environment, or none. LightMix's multiple maps are a line in
+  the report.
 - Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
   global light level are a line each. A VRaySky switched off (Use Map) no longer is.
 

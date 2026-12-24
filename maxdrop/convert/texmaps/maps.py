@@ -177,9 +177,7 @@ def _vray_dirt(conv, m, kind, walk, depth, chain):
 
 WHITE = (1.0, 1.0, 1.0)
 C2B_EMPTY = (0.5, 0.5, 1.0)  # what a VRayColor2Bump without a map renders: a flat normal's color
-# Corona's renderer ClassID (Corona 12), as the summary stream names a scene's renderer (Renderer ClassIDA / B,
-# reader.metadata); not a class of the class directory, so not in reader.classids
-CORONA_RENDERER = (0x62A85DCC, 0x523C3604)
+CORONA_RENDERER = classids.CORONA_RENDERER  # also as the summary stream names a scene's renderer (reader.metadata)
 
 
 def _wrapped(conv, m, map_pid, on_pid, kind, walk, depth, chain, empty=WHITE):

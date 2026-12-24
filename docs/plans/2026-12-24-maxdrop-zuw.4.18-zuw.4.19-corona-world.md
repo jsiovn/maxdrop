@@ -38,20 +38,19 @@ with a fourth place, `direct`. `convert/coronasky.py` (new, no bpy) fills `Envir
 ## Chunk 1: maxdrop-zuw.4.18, Corona's own environment
 
 **Files:** modify `maxdrop/reader/classids.py`, `maxdrop/convert/texmaps/maps.py` (its constant is the class id now),
-`maxdrop/convert/environment.py`, `maxdrop/build/world.py`; create `tests/unit/test_environment_corona.py`,
+`maxdrop/convert/environment.py`; create `tests/unit/test_environment_corona.py`,
 `tests/blender/checks_corona_world.py`; tests and docs named below.
 
-- [ ] **Step 1:** Tests in `test_environment_corona.py`: the oracle's values of both fixtures; each source value (0 to 3,
+- [x] **Step 1:** Tests in `test_environment_corona.py`: the oracle's values of both fixtures; each source value (0 to 3,
   7) and each override through a patched renderer block (scoped to the renderer's ids, block 0 of a light is another);
   the map and its switch, a map that is not converted; the rays (each override alone, over black, at source 0, beside a
   dome); the unit 1 W/m2/sr and `shown`; `without()`; damaged and foreign blocks.
-- [ ] **Step 2:** Run them on the base: they fail (corona_lights has no World).
-- [ ] **Step 3:** `CORONA_RENDERER` into classids with the name "Corona"; `_setting()` out of `_override()` with ids that
+- [x] **Step 2:** Run them on the base: they fail (corona_lights has no World).
+- [x] **Step 3:** `CORONA_RENDERER` into classids with the name "Corona"; `_setting()` out of `_override()` with ids that
   may be missing (no switch, no multiplier); `_corona()`; `Overrides.direct`; `Environment.own`; `CoronaSource`'s label;
   `_world()`: camera = direct or environment, transmission = refraction, else the environment under Corona.
-- [ ] **Step 4:** `build/world.py`: a source only the camera sees leaves no unused Background.
-- [ ] **Step 5:** Blender check: corona_lights' World by ray, the report's lines; undo is the shared path.
-- [ ] **Step 6:** Pins: WORLDS and the oracle test of `test_environment.py`, ISSUES of `test_convert_scene.py`,
+- [x] **Step 4:** Blender check: corona_lights' World by ray, the report's lines; undo is the shared path.
+- [x] **Step 5:** Pins: WORLDS and the oracle test of `test_environment.py`, ISSUES of `test_convert_scene.py`,
   FIXTURE_ISSUES of `smoke_import.py` if the count moves. FORMAT.md, SUPPORT.md, CHANGELOG.md. Commit.
 
 ## Chunk 2: maxdrop-zuw.4.19, a CoronaSky

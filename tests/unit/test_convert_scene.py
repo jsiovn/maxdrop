@@ -383,8 +383,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "an image that does not load leaves the light its color",
                             "light: occlude other lights off: no Blender light blocks another's light, whatever this "
                             "switch says",
-                            "light: the environment map is a CoronaSky: not imported yet (environment -> World is "
-                            "later work)",
+                            "light: the map of Corona's reflections override is a Checker: not imported yet "
+                            "(environment -> World is later work)",
                             "light: visible in caustics off is not imported"],
           "corona_environment": ["light: the environment map is a CoronaSky: not imported yet (environment -> World "
                                  "is later work)"],

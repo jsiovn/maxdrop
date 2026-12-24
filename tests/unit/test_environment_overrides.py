@@ -95,8 +95,8 @@ class Read(unittest.TestCase):
                          (classids.VRAY_BITMAP, None, None))
 
     def test_each_alone(self):
-        self.assertEqual([bool(x) for x in self.read(_only(GI))[0]], [True, False, False])
-        self.assertEqual([bool(x) for x in self.read(_only(REFLECTION))[0]], [False, True, False])
+        self.assertEqual([bool(x) for x in self.read(_only(GI))[0]], [True, False, False, False])
+        self.assertEqual([bool(x) for x in self.read(_only(REFLECTION))[0]], [False, True, False, False])
         self.assertEqual(self.read(_only(REFRACTION)), (E.Overrides(), [E.REFRACTION_ALONE]))
         self.assertEqual(self.read(_only(MATTE)), (E.Overrides(), [E.MATTE]))
         self.assertEqual(self.read(_only(None)), (E.Overrides(), []))

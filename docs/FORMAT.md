@@ -3123,6 +3123,9 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 | V-Ray current, reflection / refraction override on | background | background | the override | the override |
 | the same with the refraction override on | background | background | reflection / refraction | refraction |
 | the Scanline Renderer current, a Skylight on | background | the Skylight | background | background |
+| Corona current, its direct override on | the override | background | background | background |
+| Corona current, its reflections override on | background | background | the override | background |
+| Corona current, its refractions override on | background | background | background | the override |
 
 - The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
   ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
@@ -3191,6 +3194,17 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   light too, and a sky's values (up to some hundreds) decoded before the camera's exposure would be white. A VRaySky in
   one of V-Ray's overrides or as a Skylight's own map is not converted. Under Corona a VRaySky is taken as the
   background is, not measured.
+- Under Corona (maxdrop-zuw.4.18; the renderer's block 0, [Corona lights](#corona-lights)) "background" is what
+  `bg.source` names: 0 and 3 3ds Max's environment, 1 Corona's own (`bg.color`, or the map in `bg.texmap` when 1013 is
+  on), and then 3ds Max's color and slot map count for nothing, without a line. 2, LightMix's multiple maps, and a value
+  that is not known give no World and a line; an override that is on is then a line too (not measured). The three
+  overrides count over 3ds Max's environment as over Corona's own, as measured
+  ([Corona lights, measured](#corona-lights-measured)); each serves its own rays alone, unlike V-Ray's reflection /
+  refraction one, and none lights a surface. White, the environment's and an override's, is 1 W/m²/sr x Light Strength;
+  the camera sees a direct override with the gamma off as a background, the value decoded. A map there is converted as
+  the environment's; its strength, its direction and what an override's map does in Corona were not measured. Another
+  map, or an image that is not there: the color, a line. A renderer whose block has no 1057 of type 1 (another Corona)
+  is a line, and 3ds Max's environment is used, without overrides.
 - With Use Map off a map counts for nothing. An ambient color, a tint, a level that are not the
   defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
 - One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).
@@ -3998,7 +4012,8 @@ off, the rows without a sky; with one, those of turbidity 2.5 times exp(−k m (
 0.0966, 0.129 red green blue, fitted on the pixels at 45 degrees (within 3 % of all five); that it holds at other
 heights is an assumption. A turbidity outside 1.7 to 5 takes the nearest of the two, one that is animated or not
 stored is 2.5, a height below 5 degrees is extrapolated, and at and below the horizon a realistic sun is 0 W (not
-rendered): a line in the report each. Whether the CoronaSky is the one Corona uses (`bg.source`) is not looked at yet.
+rendered): a line in the report each. The sky is the one in use (`bg.source`: the environment slot's, or
+`bg.texmap`'s); that a sky Corona does not use leaves the sun alone was not measured.
 
 Not measured: both sides together with directionality; a map in an override or in `bg.texmap` as light; the PRG sky's
 altitude and volume effect, the clouds, the ground color, the horizon blur; a textured CoronaLight or CoronaSun;

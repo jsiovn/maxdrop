@@ -49,6 +49,7 @@ ROOT_NODE = ClassId(0x00000002, 0)
 SCENE = ClassId(0x00002222, 0)
 RENDER_ENVIRONMENT = ClassId(0xEE448B23, 0)
 VRAY_RENDERER = ClassId(0x73BAB286, 0x77F8FD0C)  # V-Ray 5's renderer (environment, environment_owner)
+CORONA_RENDERER = ClassId(0x62A85DCC, 0x523C3604)  # Corona 12 (corona_lights, corona_environment)
 SCANLINE_RENDERER = ClassId(0x00000001, 0)  # a new scene's (environment_color and every fixture not named here)
 BASE_LAYER = ClassId(0x7E9858FE, 0x1DBA1DF0)
 LAYER_MANAGER = ClassId(0x0D7374FC, 0x51FF028E)
@@ -237,6 +238,7 @@ CLASSES = {
     (SC_REF_MAKER, SCENE): "Scene",
     (SC_RENDER_ENVIRONMENT, RENDER_ENVIRONMENT): "RenderEnvironment",
     (SC_RENDERER, VRAY_RENDERER): "V-Ray 5, update 2.1",
+    (SC_RENDERER, CORONA_RENDERER): "Corona",
     (SC_RENDERER, SCANLINE_RENDERER): "Scanline Renderer",
     (SC_LAYER, BASE_LAYER): "Base Layer",
     (SC_REF_TARGET, LAYER_MANAGER): "Layer Manager",
