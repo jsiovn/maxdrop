@@ -65,9 +65,9 @@ def imported_world(before, after, reports):
 
 ### Task 3: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff abd13ea..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code and unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff abd13ea..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code and unrelated edits. Clean.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 
