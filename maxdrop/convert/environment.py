@@ -78,7 +78,7 @@ _OVERRIDE_TYPES = (4, 2, 0, pblock.TEXMAP, 4)  # of the five: bool, color, float
 CORONA_SLOT, CORONA_BLOCK = 0, 0  # the Corona renderer's reference, the id of the block there
 CORONA_SOURCE, SOURCE_TYPE = 1057, 1  # bg.source, an int
 FROM_MAX, FROM_CORONA, FROM_LIGHTMIX = (0, 3), 1, 2  # its values
-CORONA_MAPS = 1111  # bg.mapCount, an int: how many maps LightMix's list has
+CORONA_MAPS, MAX_MAPS = 1111, 100  # bg.mapCount, an int: how many maps LightMix's list has; the most that is believed
 # as _OVERRIDES, None for what Corona does not have: a multiplier, and a switch for its own environment
 _CORONA_OWN = ((None, 192, None, 1001, 1013), "Corona's environment", BLACK)
 _CORONA_OVERRIDES = {"direct": ((151, 190, None, 1002, 1014), "Corona's direct visibility override", BLACK),
@@ -111,6 +111,8 @@ CORONA_UNREAD = "Corona's environment settings cannot be read (%s): 3ds Max's en
 CORONA_ELSEWHERE = "this Corona holds them elsewhere"
 NO_CONTROLLER = "a controller is missing"
 LIGHTMIX = "Corona's environment is LightMix's multiple maps: not imported (its overrides are)"
+LIGHTMIX_EMPTY = "Corona's environment is LightMix's multiple maps and lists none: no light, and no override shows"
+MAPS_UNREAD = "the number of LightMix's environment maps cannot be read: its overrides are as bright as with one"
 SOURCE = "Corona's environment source %d is not imported: it is not known"
 WITH_SOURCE = "%s is not imported: the environment it overrides is not"
 DROPPED = "%s is not imported: %s is the World"
@@ -324,12 +326,18 @@ def _corona(scene, renderer, env, issues):
         issues.extend(met)
         return env._replace(overrides=overrides)
     none = env._replace(background=BLACK, map=None, map_name="", map_issue="", use_map=False)
-    if source == FROM_LIGHTMIX:  # each of its maps adds the overrides once more (measured with 1, 2 and 3)
+    if source == FROM_LIGHTMIX:  # each of its maps adds the overrides once more (measured with 0 to 3)
         maps = block.param(CORONA_MAPS)
         count = maps.values[0] if maps is not None and maps.values else None
-        scale = float(max(1, count)) if isinstance(count, int) else 1.0
-        issues.extend([LIGHTMIX] + met)
-        return none._replace(overrides=Overrides(*(x and x._replace(scale=scale) for x in overrides)))
+        if count == 0:
+            issues.append(LIGHTMIX_EMPTY)
+            return none
+        issues.append(LIGHTMIX)
+        if not isinstance(count, int) or not 0 < count <= MAX_MAPS:
+            issues.append(MAPS_UNREAD)
+            count = 1
+        issues.extend(met)
+        return none._replace(overrides=Overrides(*(x and x._replace(scale=float(count)) for x in overrides)))
     if source != FROM_CORONA:
         issues.append(SOURCE % source)
         issues.extend([WITH_SOURCE % x.label for x in overrides if x is not None] + unread)

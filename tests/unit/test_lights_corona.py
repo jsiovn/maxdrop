@@ -208,7 +208,7 @@ class Rule(unittest.TestCase):
 
     def test_a_scaled_node(self):
         """Measured (docs/FORMAT.md, "CoronaLight, a scaled node"): the flux follows the emitting area in every unit;
-        the round ones' within 1 % of the areas of an ellipsoid and an elliptic cylinder."""
+        the round ones' within 3 % of the areas of an ellipsoid and an elliptic cylinder."""
         for shape, scales in ((L.CRN_RECTANGLE, {(2.0, 1.5, 7.0): 3.0, (1.0, 1.0, 2.0): 1.0}),
                               (L.CRN_DISK, {(1.0, 2.0, 1.0): 2.0, (2.0, 2.0, 2.0): 4.0}),
                               (L.CRN_SPHERE, {(2.0, 1.0, 1.0): 1.709, (1.0, 1.0, 2.0): 1.709, (2.0, 2.0, 2.0): 4.0}),

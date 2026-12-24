@@ -60,10 +60,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Environment: a CoronaSky in use (as the environment map, or as Corona's own) becomes the scene's World with Corona the
   current renderer: Blender's Sky Texture, its sun where the CoronaSun it follows is, as bright on the ground as Corona 12
   renders it (measured down to a sun below the horizon) times the intensity multiplier. Of several suns it follows the
-  one Corona took. Preetham and Hosek & Wilkie are the same models;
-  PRG Clear Sky (Corona's default) and Rawa-fake become Blender's physical sky, with a line in the report. A Corona
-  daylight scene imported without its sky. Horizon blur, altitude, clouds and other settings without a counterpart are a
-  line each.
+  one Corona took at its last render. Preetham and Hosek & Wilkie are the same models; PRG Clear Sky (Corona's default)
+  and Rawa-fake become Blender's physical sky, with a line in the report. A Corona daylight scene imported without its
+  sky. Horizon blur, altitude, clouds and other settings without a counterpart are a line each.
 - Cameras: with Corona the current renderer and its tone mapping on, its Simple Exposure or Photographic Exposure
   becomes the scene's view exposure, as bright as Corona 12 renders it (measured) at Light Strength 1; a scene camera
   with an exposure of its own comes first. A file without a camera sets it too, unless it is 0 stops. The report's

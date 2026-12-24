@@ -3259,21 +3259,22 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   `bg.source` names: 0 and 3 3ds Max's environment, 1 Corona's own (`bg.color`, or the map in `bg.texmap` when 1013 is
   on), and then 3ds Max's color and slot map count for nothing, without a line. 2, LightMix's multiple maps, and a value
   that is not known are a line and no source; LightMix keeps the overrides, each `bg.mapCount` times as bright, as
-  measured (maxdrop-zuw.4.30), with an unknown value they are a line too. The three overrides count over 3ds Max's
-  environment as over Corona's own, as measured ([Corona lights, measured](#corona-lights-measured)); each serves its
-  own rays alone, unlike V-Ray's reflection / refraction one, and none lights a surface. White, the environment's and an
-  override's, is 1 W/m²/sr x Light Strength; the camera sees a direct override with the gamma off as a background, the
-  value decoded. A map there and in an override is converted as the environment's, as bright and turned as Corona
-  renders it (maxdrop-zuw.4.30). Another map, or an image that is not there: the color, a line. A renderer whose block
-  has no 1057 of type 1 (another Corona) is a line, and 3ds Max's environment is used, without overrides.
+  measured (maxdrop-zuw.4.30), with an unknown value they are a line too. A count of 0 is no World; one that cannot be
+  read, is negative or above 100 counts as 1. A line each. The three overrides count over 3ds Max's environment as over
+  Corona's own, as measured ([Corona lights, measured](#corona-lights-measured)); each serves its own rays alone, unlike
+  V-Ray's reflection / refraction one, and none lights a surface. White, the environment's and an override's, is 1
+  W/m²/sr x Light Strength; the camera sees a direct override with the gamma off as a background, the value decoded. A
+  map there and in an override is converted as the environment's, as bright and turned as Corona renders it
+  (maxdrop-zuw.4.30). Another map, or an image that is not there: the color, a line. A renderer whose block has no 1057
+  of type 1 (another Corona) is a line, and 3ds Max's environment is used, without overrides.
 - A CoronaSky in use under Corona (maxdrop-zuw.4.19, `convert/coronasky.py`), in the environment slot or in `bg.texmap`,
-  is the environment as a VRaySky is: Blender's Sky Texture without a disc, turned to its sun, the one Corona takes
-  (measured, maxdrop-zuw.4.30). Automatic (110 is 0): of the CoronaSuns that are on, the hidden ones (the node's flag,
-  its layer's or that of a layer above, which was not rendered) only when no other is, the one 111 names; when it names
-  none of them the first in scene order, a line with several. By hand: the CoronaSun in
-  109; none there, or a node that is none, as automatic, a line. A CoronaSun that is off, all of them when automatic,
-  and a scene without one (or with none that can be read) are a sun straight above, a line. Under another renderer a
-  CoronaSky is a line.
+  is the environment as a VRaySky is: Blender's Sky Texture without a disc, turned to its sun, the one Corona took when
+  it last rendered (measured, maxdrop-zuw.4.30). Automatic (110 is 0): of the CoronaSuns that are on, the hidden ones
+  (the node's flag, its layer's or that of a layer above, which was not rendered) only when no other is, the one 111
+  names; when it names none of them the first in scene order, a line with several. A sun switched on or off after that
+  render can change Corona's pick, which the file does not show. By hand: the CoronaSun in 109; none there, or a node
+  that is none, as automatic, a line. A CoronaSun that is off, all of them when automatic, and a scene without one (or
+  with none that can be read) are a sun straight above, a line. Under another renderer a CoronaSky is a line.
 - Its strength: a white environment's unit x the intensity multiplier x (Corona's floor / Blender's at strength 1).
   Preetham is 16.64 to 16.73 and Hosek & Wilkie 108.0 to 109.1 times Blender's from 90 degrees to below the horizon and
   at turbidity 2, 2.5, 3.5, 5 and 10: the same skies in other units, so the turbidity (2 to 10) and Hosek's ground
@@ -3987,8 +3988,8 @@ Between them (maxdrop-zuw.4.29, the same cameras):
 With both sides on, each side gives what one side alone gives (0.14559, 1.4985 and 23.3 below the light at 0, 0.5 and
 1).
 
-**CoronaLight, a scaled node** (maxdrop-zuw.4.29; intensity 1000; the flux on the floor in W over that at scale 1, the
-same in the default unit, lm and lx within 0.1 %):
+**CoronaLight, a scaled node** (maxdrop-zuw.4.29; intensity 1000; the flux on the floor in W over that at scale 1 in lm,
+the same in the default unit, cd and lx within 0.1 %, but the sphere's in the default unit and lx within 0.8 %):
 
 | Shape | 2, 1, 1 | 1, 2, 1 | 1, 1, 2 | 2, 2, 2 | The emitting area |
 |---|---|---|---|---|---|
@@ -4033,7 +4034,8 @@ three colors as light on the floor): on a rectangle and a disk u runs along loca
 face, a disk's over its square, and turns with the node. The color swatch does not count (white over red is white), and
 the floor follows the mean of the map, in the default unit and in lm. A sphere wears it spherically (u 0.055 toward +X,
 0.249 +Y, 0.5 -X, 0.751 -Y; v from below to above), a cylinder around its axis (u 0.043, 0.124, 0.249, 0.375, v along
-its height), and both light with it, with an IES file too.
+its height), seen by the camera; the sphere lights the floor with it, with an IES file too (a cylinder's light with a
+map was not rendered).
 
 **CoronaSun** alone (intensity 1, size 1, targeted; the floor's pixel, red green blue). E, the irradiance in W/m² on a
 surface that faces the sun, is π times the pixel / sin(height):
@@ -4151,9 +4153,9 @@ the three together show in the camera, the mirror and the refraction and give th
 no diffuse surface.
 
 With `bg.source` 2 the overrides count too, each once per map of LightMix's list (`bg.mapCount`, 1111;
-maxdrop-zuw.4.30): with 1, 2 and 3 maps, whatever their colors, the camera sees a direct override of 0.8 as 0.8, 1.6 and
-2.4, the mirror and the refraction theirs alike, and none lights the floor. A map in an override: a Bitmap of (0.2, 0.4,
-0.6) shows as 0.4 0.8 1.2 with two.
+maxdrop-zuw.4.30): with 1, 2 and 3 maps, whatever their colors (3 with one color in the list too), the camera sees a
+direct override of 0.8 as 0.8, 1.6 and 2.4, the mirror and the refraction theirs alike, and none lights the floor. With
+`bg.mapCount` 0 all three show black. A map in an override: a Bitmap of (0.2, 0.4, 0.6) shows as 0.4 0.8 1.2 with two.
 
 **A map in 3ds Max's environment under Corona 12** (`bg.source` 0; maxdrop-zuw.4.26; the images, the directions and the
 rows of [Environment, measured](#environment-measured), 3ds Max's gamma off):

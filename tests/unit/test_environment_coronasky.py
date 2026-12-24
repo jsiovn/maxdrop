@@ -72,14 +72,16 @@ def _env(**changes):
 
 
 def _read(suns=((5, 45, 1),), node=None, env=None, others=(), named="", **values):
-    """(env, issues) of read(): suns (node, height, on, hidden or left out) in scene order, others (node, height) that are no CoronaSun;
-    node: what the sky's sun slot holds; named: the sun's name in it; values by C._PARAMS' names."""
+    """(env, issues) of read(): suns (node, height, on, hidden or left out) in scene order, others (node, height)
+    that are no CoronaSun; node: what the sky's sun slot holds; named: the sun's name in it; values by
+    C._PARAMS' names."""
     held = {C._PARAMS[name][0]: value for name, value in values.items()}
     held[C._SUN_NODE], held[C._SUN_NAME] = pblock.Reference(node), named
     block = types.SimpleNamespace(block_id=0, issues=[], get=held.get)
     worlds = {i: _world(height) for i, height, *_on in (*suns, *others)}
     with patch_all(L, "_blocks", lambda sc, i: ({0: block}, [])):
-        return C.read(_Scene(), env or _env(), [(i, {"on": on, "hidden": bool(hidden)}) for i, _height, on, *hidden in suns],
+        return C.read(_Scene(), env or _env(),
+                      [(i, {"on": on, "hidden": bool(hidden)}) for i, _height, on, *hidden in suns],
                       {i: "Node%d" % i for i in worlds}, types.SimpleNamespace(world=worlds.get))
 
 
@@ -192,7 +194,10 @@ class WhichSun(unittest.TestCase):
                 sky = _read(suns, others=((3, 20),), named=named, **values)[0].sky
                 self.assertAlmostEqual(sky.height, height)
                 self.assertNotIn(C.SEVERAL % (3, "Node9"), sky.issues)
-        sky = _read(((9, 10, 0), (5, 45, 1), (7, 60, 1)), named="Node9")[0].sky  # named and off: no sun
+        # a name older than the scene: a sun switched on since the last render is not seen, one switched off is
+        sky = _read(((9, 10, 1), (5, 45, 1)), named="Node5")[0].sky
+        self.assertEqual((round(sky.height), sky.issues), (45, [PRG]))
+        sky = _read(((9, 10, 0), (5, 45, 1), (7, 60, 1)), named="Node9")[0].sky
         self.assertAlmostEqual(sky.height, 45)
         self.assertEqual(sky.issues, [C.SEVERAL % (2, "Node5"), PRG])
 

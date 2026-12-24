@@ -136,16 +136,20 @@ class Read(unittest.TestCase):
 
     def test_lightmix_keeps_the_overrides(self):
         """Measured with lists of 1, 2 and 3 maps: each override is that many times as bright, its color and its map."""
-        for maps, scale in ((1, 1.0), (2, 2.0), (3, 3.0), (0, 1.0), (pblock.Animated(None), 1.0)):
+        for maps, scale, more in ((1, 1.0, []), (2, 2.0, []), (3, 3.0, []), (-1, 1.0, [E.MAPS_UNREAD]),
+                                  (2 ** 31 - 1, 1.0, [E.MAPS_UNREAD]), (pblock.Animated(None), 1.0, [E.MAPS_UNREAD])):
             env, issues = self.read({SOURCE: 2, MAPS: maps})
             self.assertEqual([x and (x.label, x.scale) for x in env.overrides],
                              [None, (REFLECTION_NAME, scale), (REFRACTION_NAME, scale), (DIRECT_NAME, scale)])
-            self.assertEqual((env.background, env.map, issues), (E.BLACK, None, [E.LIGHTMIX, CHECKER]))
+            self.assertEqual((env.background, env.map, issues), (E.BLACK, None, [E.LIGHTMIX, *more, CHECKER]))
             wd, _issues = E.world(None, env, colors.GAMMA_ON)
             self.assertEqual((wd.diffuse, wd.camera.radiance, wd.camera.color),
                              (None, scale, env.overrides.direct.color))
-        source = E.OverrideSource(E.Override("x", E.WHITE, 1.0, 5, 3.0), colors.GAMMA_ON, 3.0)
-        self.assertEqual((source.radiance, source.plain), (3.0, 3.0))
+        mapped = env._replace(overrides=E.Overrides(direct=E.Override("x", E.WHITE, 1.0, 5, 3.0)))
+        self.assertEqual(E.world(None, mapped, colors.GAMMA_ON)[0].camera.radiance, 3.0)
+        env, issues = self.read({SOURCE: 2, MAPS: 0})  # measured: every ray sees black
+        self.assertEqual((env.background, env.overrides, issues), (E.BLACK, E.Overrides(), [E.LIGHTMIX_EMPTY]))
+        self.assertEqual(E.world(None, env, colors.GAMMA_ON), (None, []))
 
     def test_its_own_map(self):
         """A Bitmap is the source, of its class and mapping; switched off, the color; another one a line."""

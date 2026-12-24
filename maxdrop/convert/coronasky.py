@@ -15,9 +15,9 @@ In use: the map of the environment Corona uses (environment.read), 3ds Max's slo
 Its sun (docs/FORMAT.md, "Corona lights, measured"):
 
 - sun selection manual: the CoronaSun picked. None picked, or a node that is no CoronaSun: as automatic, an issue.
-- automatic: of the CoronaSuns that are on, the hidden ones only when no other is, the one whose name the sky holds (111,
-  always the one Corona renders; which it takes follows no order of the scene); when it names none of them, the first,
-  an issue with several.
+- automatic: of the CoronaSuns that are on, the hidden ones only when no other is, the one whose name the sky holds
+  (111, the one Corona took when it last rendered; which it takes follows no order of the scene, so a sun switched on or
+  off since then can change it unseen); when it names none of them, the first, an issue with several.
 - a CoronaSun picked by hand that is off, every one off when automatic, or none in the scene: the sky of a sun straight
   above, an issue.
 
@@ -76,7 +76,8 @@ NO_SUN = THE_SKY + " has no CoronaSun that can be read to follow: its sun stands
 SEVERAL = THE_SKY + " names none of the scene's %d CoronaSuns that are on: it follows %s, the first"
 SUN_OFF = THE_SKY + "'s CoronaSun is off: its sun stands straight above, as in Corona"
 NO_NODE = THE_SKY + "'s sun is to be picked by hand and none is: a CoronaSun of the scene is taken, as in Corona"
-NOT_A_SUN = THE_SKY + "'s sun picked by hand, %s, is no CoronaSun that can be read: one of the scene is taken, as in Corona"
+NOT_A_SUN = (THE_SKY + "'s sun picked by hand, %s, is no CoronaSun that can be read: one of the scene is taken, as in "
+             "Corona")
 NO_DIRECTION = "the node of " + THE_SKY + "'s sun has no usable direction (a scale of 0): its sun stands straight above"
 MODEL = THE_SKY + "'s sky model %d is not known: PRG Clear Sky, Corona's default, is taken"
 STANDS_IN = (THE_SKY + "'s sky model is %s, which Blender does not have: its physical sky is used, as bright on the "

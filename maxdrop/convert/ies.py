@@ -81,7 +81,8 @@ class Photometry(collections.namedtuple("Photometry", "lamps rated multiplier fl
     nadir: the largest candela and the one at the nadir, times the multiplier; up: the share of the flux above the
     horizontal, 0 to 1; text: the file up to its last candela (Latin-1: a character per byte); flat, side: the means
     over the flux of 4 |cos t| and of 4 / pi sin t, t the angle from the axis: the flux over the file's own when a flat
-    face or an upright cylinder's side sheds it (Corona's lights, convert.lights); 1 for types A and B and without flux."""
+    face or an upright cylinder's side sheds it (Corona's lights, convert.lights); 1 for types A and B and without
+    flux."""
     __slots__ = ()
 
     def __repr__(self):  # the text can be megabytes
