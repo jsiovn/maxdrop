@@ -94,7 +94,7 @@ def check_world_sky():
         body, world = _import(["daylight_vray"], **options), bpy.context.scene.world
         seen = {_background(world, ray) for ray in RAYS}
         node = _sky_node(next(iter(seen))) if world.name == "Environment" and len(seen) == 1 else None
-        label = "daylight_vray %s" % (options or "")
+        label = ("daylight_vray %s" % (options or "")).strip()
         check(label + ": its VRaySky is the World of every ray, a Sky Texture of this version's physical model",
               node is not None and node.sky_type == model and node.sun_disc is False and
               _visible(world) == (True, True, True), "%s %d %s" % (world.name, len(seen), node and node.sky_type))

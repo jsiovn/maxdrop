@@ -19,7 +19,7 @@ World line of the report names it there.
 - The strength is radiance x pi x V-Ray's floor pixel / Blender's floor (W/m2). Between the measured heights and
   turbidities that quotient is interpolated, not V-Ray's light: leaving out each row in turn it is met within 5 %; Hosek's
   is 181.1 to 183.1 at every height and turbidity, the same sky. Below the lowest row that row's quotient counts.
-- Automatic: the settings of the VRaySun of the highest object index that is on (all off: the highest); several: a line.
+- Automatic: the settings of the VRaySun of the highest node handle that is on (all off: the highest); several: a line.
   None: no sky, a line, the background color stands in. Manual: the node's direction, the sky's own settings; no node
   picked: a sun straight above, a line.
 - CIE Clear and Overcast: the floor is the indirect horizontal illumination / 1500 at every height.

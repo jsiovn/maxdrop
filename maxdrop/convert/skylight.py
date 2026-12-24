@@ -16,8 +16,8 @@ built, an issue on each that is on.
 - Sky color mode: its color x its multiplier, a white one of multiplier 1 as bright as a white dome light of multiplier
   1 in the default units. A sky color map covers map_amount percent of the color (measured with a white map at 70 %).
   A mode 3ds Max does not have is read as this one, an issue.
-- Scene environment mode: the environment's map (a VRaySky's sky too), else its background color, x the multiplier; the Skylight's own color
-  and map do not count.
+- Scene environment mode: the environment's map (a VRaySky's sky too), else its background color, x the multiplier; the
+  Skylight's own color and map do not count.
 - A map is converted as the environment's is (a Bitmap or a VRayBitmap in spherical environment mapping), in the
   directions of the environment slot. Another one is an issue, and the color stands in for it.
 

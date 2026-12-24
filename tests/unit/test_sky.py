@@ -36,7 +36,8 @@ def _load(name, *path):
 
 compat = _load("maxdrop_sky_test_compat", "compat.py")
 sky = _load("maxdrop_sky_test_sky", "build", "sky.py")
-FLOORS = importlib.import_module(support._PKG + ".convert.vraysky").FLOORS
+vraysky = importlib.import_module(support._PKG + ".convert.vraysky")
+FLOORS = vraysky.FLOORS
 
 BLENDER_4 = ("PREETHAM", "HOSEK_WILKIE", "NISHITA")
 BLENDER_5 = ("SINGLE_SCATTERING", "MULTIPLE_SCATTERING", "PREETHAM", "HOSEK_WILKIE")
@@ -216,6 +217,9 @@ class Matching(unittest.TestCase):
                     with self.subTest(name=name, height=height):
                         got = radiance * sky.matching(name, FLOORS[model], height) * sky.irradiance(name, height)
                         self.assertAlmostEqual(1.0, got / wanted, delta=0.005)
+
+    def test_the_models_asked_for_are_the_helpers(self):
+        self.assertEqual(set(compat._SKY_ORDER), {asked for _name, asked in vraysky.MODELS.values()})
 
     def test_every_row_and_turbidity(self):
         for model, names in self.MODELS.items():
