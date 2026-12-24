@@ -49,6 +49,7 @@ decoded ([Scene gamma] in docs/FORMAT.md).
       directionality, texture, a scaled node.
 - [x] Skies: daylight_vray and corona_environment as they are; supplementary, labeled so: moved to measured rows.
 - [x] Each miss: fixed (one commit naming the rule's bead, with a red-green test) or put back to a line; Task 2 again.
+      The cylinder was neither: the owner accepted it (Task 4).
 
 ## Task 3: the corpus on the final HEAD, one import at a time
 
