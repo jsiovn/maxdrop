@@ -40,6 +40,7 @@ from .checks_failures import (
     check_light_note_on_failure, check_reader_defect, check_renderer_reaches_converters,
 )
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
+from .checks_sky import check_sky_texture
 from .checks_two_sided import check_builder_two_sided
 from .checks_world import (
     check_split_tree, check_world_background, check_world_map, check_world_map_dome, check_world_map_lost,
@@ -130,6 +131,7 @@ def main():
                                  ("world split", check_world_split), ("split tree", check_split_tree),
                                  ("world undo", check_world_undo),
                                  ("world two files", check_world_two_files),
+                                 ("sky texture", check_sky_texture),
                                  ("curve step", check_curve_step),
                                  ("crease open edges", check_crease_open_edges),
                                  ("linear fallback", check_linear_fallback),

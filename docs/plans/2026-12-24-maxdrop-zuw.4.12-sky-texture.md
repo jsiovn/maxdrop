@@ -36,18 +36,19 @@ docs/FORMAT.md, Task 3):
 - Test: `tests/unit/test_sky.py` (new), `tests/blender/checks_sky.py` (new), `tests/blender/suite.py`,
   `tests/blender/run.py` (docstring)
 
-- [ ] **Step 1: failing tests.** `tests/unit/test_sky.py` loads `maxdrop/compat.py` and `maxdrop/build/sky.py` by path
-  (neither needs bpy).
+- [x] **Step 1: failing tests.** `tests/unit/test_sky.py` loads `maxdrop/compat.py` by path (it needs no bpy;
+  `maxdrop/build/sky.py` joins in Task 2).
   - `Pick`: `compat.sky_type(wanted, available)` with the items of 4.x and of 5.2 gives (PREETHAM, HOSEK_WILKIE,
     NISHITA or SINGLE_SCATTERING) and no note; with a model taken out, the nearest and a note naming both.
   - `Node`: `compat.sky_texture` on a made-up tree whose node has only 4.x's, 5.2's or neither's density property
     (`__slots__`: setting another one raises): the values set, the sun's direction as elevation and rotation, a legacy
-    sun below the horizon put on it, turbidity 1.7 and 20 used as 2 and 10 with a note.
+    sun below the horizon put on it, turbidity 1.7 and 20 used as 2 and 10 with a note (the physical skies have no
+    turbidity and no albedo: ignored, no note).
   - `checks_sky.check_sky_texture` in Blender: every requested model on a World's tree: the type of this version, no
     note, each value read back, the disc off; and with the requested type taken out of the node's own items, the
     fallback accepted by the node.
-- [ ] **Step 2:** `python -I -m unittest tests/unit/test_sky.py` -> errors (no `sky_type`).
-- [ ] **Step 3: code.**
+- [x] **Step 2:** `python -I -m unittest discover tests -p "test_sky.py"` -> errors (no `sky_type`).
+- [x] **Step 3: code.**
 
 ```python
 SKY_PHYSICAL = "PHYSICAL"
@@ -63,7 +64,7 @@ def sky_type(wanted, available):   # -> (sky_type, note or None)
 def sky_texture(tree, wanted, sun, turbidity=2.5, albedo=0.2):   # -> (node, sky_type, [notes])
 ```
 
-- [ ] **Step 4:** the tests -> OK; `tests/blender/run.py` on 5.2 -> FIXTURES PASSED. Commit.
+- [x] **Step 4:** the tests -> OK; `tests/blender/run.py` on 5.2 -> FIXTURES PASSED. Commit.
 
 ### Task 2: the strength
 
@@ -72,27 +73,30 @@ def sky_texture(tree, wanted, sun, turbidity=2.5, albedo=0.2):   # -> (node, sky
 - Create: `maxdrop/build/sky.py`
 - Test: `tests/unit/test_sky.py`
 
-- [ ] **Step 1: failing tests.** `Irradiance`: a value of each table at a row, halfway between two heights, two
+- [x] **Step 1: failing tests.** `Irradiance`: a value of each table at a row, halfway between two heights, two
   turbidities and two albedos, clamped past the ends, positive everywhere; every type of `compat._SKY_NAMES` has a
   table; the turbidity ends are `compat.SKY_TURBIDITY`; `strength(...) * irradiance(...)` is the wanted value.
-- [ ] **Step 2:** run -> errors (no module).
-- [ ] **Step 3: code.** The tables are written by a scratch script from the measurement's files, not typed.
+- [x] **Step 2:** run -> errors (no module).
+- [x] **Step 3: code.** The tables are written by a scratch script from the measurement's files, not typed.
 
 ```python
-def irradiance(sky_type, height, turbidity=2.5, albedo=0.2):   # W/m2 at Background strength 1, height in degrees
+# W/m2 at Background strength 1, the mean of red, green and blue (as E in FORMAT.md's "Daylight, measured"), height in
+# degrees
+def irradiance(sky_type, height, turbidity=2.5, albedo=0.2):
 def strength(sky_type, wanted, height, turbidity=2.5, albedo=0.2):   # wanted / irradiance
 ```
 
-- [ ] **Step 4:** the tests -> OK. Commit.
-- [ ] **Step 5:** scratch render on 4.2.23, 4.5.16 and 5.2: the helper's node at `strength(type, 25, height)` for each
-  model at heights 45, 12 and 2: the white floor x pi is 25 W/m2 within the interpolation's error.
+- [x] **Step 4:** the tests -> OK. Commit.
+- [x] **Step 5:** scratch render on 4.2.23, 4.5.16 and 5.2: the helper's node at `strength(type, 25, height)` for each
+  model at heights 45, 12 and 2 (turbidity 2.5, albedo 0.2) and, for the two with a turbidity, at 33 degrees, turbidity
+  6.5, albedo 0.3: the white floor x pi, the mean of its channels, is 25 W/m2 within 2 %.
 
 ### Task 3: docs/FORMAT.md
 
-- [ ] **Step 1:** "### Blender's Sky Texture, measured" after "Daylight, measured": the setup, the node's properties per
+- [x] **Step 1:** "### Blender's Sky Texture, measured" after "Daylight, measured": the setup, the node's properties per
   version, the tables per version (written by the scratch script), the sun's direction, altitude, turbidity and albedo,
   the disc, EEVEE, the rule. No CHANGELOG or SUPPORT.md line: nothing a user sees yet.
-- [ ] **Step 2:** commit.
+- [x] **Step 2:** commit.
 
 ### Task 4: Clean up the diff
 

@@ -142,6 +142,8 @@ over a black background. A Skylight: environment_sky, lights_standard (the diffu
 V-Ray; read as a Scanline one, its map over its color, the image there or not, and the environment's). A World of a
 source per kind of ray by its tree; undo, a build that fails after the World and a World that cannot be built; two files
 in one run.
+compat.sky_texture makes each sky model of this version with the values it was measured at, and names the one that
+stands in for a model taken out.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 """
