@@ -307,6 +307,7 @@ class PhysicalTime(unittest.TestCase):
                          [0.01, round(0.5 * scene.ticks_per_frame / reader_scene.TICKS_PER_SECOND, 7)])
 
 
+@unittest.skipIf(conv is None, "numpy missing")
 class Described(unittest.TestCase):
     """What describe() asks for and which exposure the scene gets."""
 
