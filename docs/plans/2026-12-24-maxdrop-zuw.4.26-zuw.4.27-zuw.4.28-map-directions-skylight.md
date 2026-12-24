@@ -39,12 +39,12 @@ image under each candidate direction, computed in Python.
 
 ### Task 1: The environment map, measured
 
-- [ ] **Step 1 (Corona):** the ramp and `fixture_dome.png` in the slot, `bg.source` 0, U offset 0 and 0.15: the eight
+- [x] **Step 1 (Corona):** the ramp and `fixture_dome.png` in the slot, `bg.source` 0, U offset 0 and 0.15: the eight
       directions; the floor under `fixture_dome.png` and under a one-color image. The session starts with the controls.
-- [ ] **Step 2 (V-Ray):** a VRayBitmap (transfer function None) in spherical mapping with its coordinates untouched, then
+- [x] **Step 2 (V-Ray):** a VRayBitmap (transfer function None) in spherical mapping with its coordinates untouched, then
       U offset 0.15, U tiling 2 and W angle 30, one at a time: the eight directions, in the slot and on a dome light.
-- [ ] **Step 3 (V-Ray):** a dome light whose Bitmap (spherical environment) has U offset 0 and 0.15: the eight directions.
-- [ ] **Step 4 (V-Ray):** `fixture_dome.png` in the slot, gamma on and off, the image loaded after the switch: the floor
+- [x] **Step 3 (V-Ray):** a dome light whose Bitmap (spherical environment) has U offset 0 and 0.15: the eight directions.
+- [x] **Step 4 (V-Ray):** `fixture_dome.png` in the slot, gamma on and off, the image loaded after the switch: the floor
       and the eight directions.
 
 ### Task 2: The environment map, wired
@@ -64,48 +64,48 @@ Decision table, today's rule first:
 | a dome's Bitmap, U offset | a line, not turned | turned as the environment's, no line for it alone |
 | gamma on, the floor | the World's 0.5, not rendered | the docs say what was rendered |
 
-- [ ] **Step 1:** For each rule that changes: the unit test with the measured u, red on the base, then the rule.
-- [ ] **Step 2:** FORMAT.md: the rows with this bead's id in "Environment, measured", the sentences of "The World MaxDrop
+- [x] **Step 1:** For each rule that changes: the unit test with the measured u, red on the base, then the rule.
+- [x] **Step 2:** FORMAT.md: the rows with this bead's id in "Environment, measured", the sentences of "The World MaxDrop
       makes" and "VRayLight" they change, the Open list; SUPPORT.md's dome and map rows; the CHANGELOG's entries.
-- [ ] **Step 3:** Commit (`Bead: maxdrop-zuw.4.26`).
+- [x] **Step 3:** Commit (`Bead: maxdrop-zuw.4.26`).
 
 ## Part B: maxdrop-zuw.4.27
 
 ### Task 3: A map in V-Ray's overrides, measured
 
-- [ ] **Step 1:** The slot holds a one-color image of another color, so an override that does nothing shows. Reflection /
+- [x] **Step 1:** The slot holds a one-color image of another color, so an override that does nothing shows. Reflection /
       refraction override: a mirror turned toward each of the eight directions and seen along its normal; a Bitmap at U
       offset 0 and 0.15, a VRayBitmap at horizontal rotation 0 and 30.
-- [ ] **Step 2:** Refraction override (the reflection / refraction one on with another color): the IOR 1 patch in front of a
+- [x] **Step 2:** Refraction override (the reflection / refraction one on with another color): the IOR 1 patch in front of a
       camera in the eight directions, the same four maps.
-- [ ] **Step 3:** GI override: a white plane turned toward +X, +Y, -X, -Y, seen from its front, `fixture_dome.png` at U
+- [x] **Step 3:** GI override: a white plane turned toward +X, +Y, -X, -Y, seen from its front, `fixture_dome.png` at U
       offset 0 and 0.15; the same plane under the same map in the slot.
 
 ### Task 4: A map in V-Ray's overrides, wired
 
 **Files:** as Task 2, and `tests/unit/test_environment_overrides.py`.
 
-- [ ] **Step 1:** As the slot: the code stays, and a test pins a Bitmap's turn in an `OverrideSource` (U offset 0.15)
+- [x] **Step 1:** As the slot: the code stays, and a test pins a Bitmap's turn in an `OverrideSource` (U offset 0.15)
       so that the rule cannot change unseen. Else: the turn measured, per override, with its test red on the base.
-- [ ] **Step 2:** FORMAT.md, SUPPORT.md's row on V-Ray's overrides, CHANGELOG; commit (`Bead: maxdrop-zuw.4.27`).
+- [x] **Step 2:** FORMAT.md, SUPPORT.md's row on V-Ray's overrides, CHANGELOG; commit (`Bead: maxdrop-zuw.4.27`).
 
 ## Part C: maxdrop-zuw.4.28
 
 ### Task 5: The Skylight, measured
 
-- [ ] **Step 1 (Scanline):** cast shadows and rays per sample logged. A Skylight of multiplier 0.5 with a one-color map at
+- [x] **Step 1 (Scanline):** cast shadows and rays per sample logged. A Skylight of multiplier 0.5 with a one-color map at
       100 % and at 70 %, and in "use scene environment" over a color and over a Bitmap; the same at multiplier 1.
-- [ ] **Step 2 (Scanline):** a white surface alone, seen from its front, under a white Skylight x 1: facing up, sideways,
+- [x] **Step 2 (Scanline):** a white surface alone, seen from its front, under a white Skylight x 1: facing up, sideways,
       down; the same in "use scene environment"; the Skylight's node turned over (does its orientation matter).
-- [ ] **Step 3 (Scanline):** `fixture_dome.png` as its map, U offset 0 and 0.15: the surface toward +X, +Y, -X, -Y and up,
+- [x] **Step 3 (Scanline):** `fixture_dome.png` as its map, U offset 0 and 0.15: the surface toward +X, +Y, -X, -Y and up,
       more rays per sample.
-- [ ] **Step 4 (Corona):** a Skylight (0, 0.4, 0): the floor, the camera, a mirror and an IOR 1 patch, over black and over
+- [x] **Step 4 (Corona):** a Skylight (0, 0.4, 0): the floor, the camera, a mirror and an IOR 1 patch, over black and over
       a red background; without it as the reference.
 
 ### Task 6: The Skylight, wired
 
-**Files:** `maxdrop/convert/skylight.py`, `tests/unit/test_environment_skylight.py`, `tests/blender/checks_world.py`,
-`docs/FORMAT.md`, `docs/SUPPORT.md`, `CHANGELOG.md`.
+**Files:** `maxdrop/convert/skylight.py`, `tests/unit/test_environment_skylight.py`, `tests/blender/checks_world.py`
+and `maxdrop/convert/lights/dome.py` (where a map's `turn` is, on its `DomeTexture`), `docs/FORMAT.md`, `docs/SUPPORT.md`, `CHANGELOG.md`.
 
 | Case | Today | If the render says otherwise |
 |---|---|---|
@@ -115,21 +115,41 @@ Decision table, today's rule first:
 | the map's direction | the slot's | the turn measured |
 | under Corona | not built, "not known" | dark: the reason says so; lit: a source for the rays that see it |
 
-- [ ] **Step 1:** For each rule that changes: the unit test, red on the base, then the rule; `checks_world.py` where the
+- [x] **Step 1:** For each rule that changes: the unit test, red on the base, then the rule; `checks_world.py` where the
       World's nodes change.
-- [ ] **Step 2:** The module's "Not measured" paragraph, FORMAT.md, SUPPORT.md's Skylight row, CHANGELOG.
-- [ ] **Step 3:** Commit (`Bead: maxdrop-zuw.4.28`).
+- [x] **Step 2:** The module's "Not measured" paragraph, FORMAT.md, SUPPORT.md's Skylight row, CHANGELOG.
+- [x] **Step 3:** Commit (`Bead: maxdrop-zuw.4.28`).
 
 ### Task 7: A changed World rule in Cycles
 
-- [ ] **Step 1:** Each changed rule rendered once in Cycles 5.2 (a scratch script, not committed) against the measured
+- [x] **Step 1:** Each changed rule rendered once in Cycles 5.2 (a scratch script, not committed) against the measured
       number; the result in FORMAT.md or the bead's closeout note.
 
 ### Task 8: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff c6b1e8e..HEAD` in full; every number against the result files.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to these beads.
-- [ ] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
+- [x] **Step 1:** Re-read `git diff c6b1e8e..HEAD` in full; every number against the result files.
+- [x] **Step 2:** Remove narration comments, debug output, dead code and edits unrelated to these beads.
+- [x] **Step 3:** Tick these boxes and commit, or write "clean" next to Step 2.
+
+## What was measured
+
+Every session's controls were within 1 %. A Corona session that had not switched the gamma on before switching it off
+rendered Bitmaps decoded; its rows were rendered again with a 128 grey Bitmap as one more control, and only those count.
+
+| Case | Result | Rule |
+|---|---|---|
+| Corona, slot | V-Ray's directions and offset, a white background's unit | stays |
+| VRayBitmap's coordinates | V-Ray ignores them, in the slot and on a dome | stays |
+| a dome's Bitmap, U offset | turned as the environment's | **changed**: turned, no line |
+| gamma on, the floor | the World's | stays |
+| a map in each override | the slot's directions, offset included | stays, pinned by a test |
+| Skylight: multiplier beside a map, scene environment | multiplies both | stays |
+| Skylight: a surface that faces down | lit, the node's place and turn do not matter | stays |
+| Skylight: the map's direction | the slot's | stays |
+| Skylight under Corona | renders nothing | not built as before, **its line changed** |
+
+A missed or culled plane shows as the background's color, which each facing row sets to another one than the light's. No
+World node changed, so `tests/blender/checks_world.py` stays as it is.
 
 ## Verification
 

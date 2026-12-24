@@ -3021,8 +3021,8 @@ environment coordinates whatever it set before; set afterwards they stay.
   override without effect shows). The mirror and the refraction under the reflection / refraction override, and the
   refraction under the refraction override, read u 0.751, the seam, 0.249, 0.500 toward +X, +Y, -X, -Y of a Bitmap,
   0.600, 0.851, 0.098, 0.349 at U offset 0.15, and a VRayBitmap's 0.5, 0.751, the seam, 0.249 at horizontal rotation 0 and
-  0.584, 0.835, 0.082, 0.333 at 30. Under the GI override a white plane tilted 45 degrees up toward each side is lit as
-  by the same map in the slot, fixture_dome.png:
+  0.584, 0.835, 0.082, 0.333 at 30. Under the GI override a white plane tilted 45 degrees up toward each side gets the
+  cosine integral of fixture_dome.png turned that way (the Bitmap rows the same with the map in the slot):
 
   | Map in the GI override | +X | +Y | -X | -Y |
   |---|---|---|---|---|
