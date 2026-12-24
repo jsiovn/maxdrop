@@ -596,7 +596,9 @@ The World from a scene's environment, the VRaySun by its height, and Corona's li
 machine of 1.2.0's gate. Scenes A, B and C have a black environment and no Corona light, so they show that nothing else
 changed; the new rules are measured on the fixtures.
 
-The answer is no, for one rule: a CoronaLight of cylinder shape is not within 5 % of Corona. Everything else passed.
+The answer is yes, by the owner's acceptance of one miss (2026-12-24): a CoronaLight of cylinder shape did not pass. It
+is still outside 5 % of Corona, and 1.3.0 ships it as a documented approximation ([SUPPORT.md](SUPPORT.md), and a line
+in the report for each). A better version is the bead maxdrop-em3.172, after 1.3.0. Everything else passed.
 
 ### Scenes A, B and C
 
@@ -660,11 +662,12 @@ not 1 where a multiplier is not 1, nor under an image of light and dark parts; [
 | | CoronaSun, direct | 1.000 | 1.000 | |
 | corona_environment | CoronaSky, 20 degrees, the mean | 1.008 | | |
 
-- The cylinder is the miss. It is a point light, which shines evenly, and has the right power in all; Corona's shines
-  from its side only. In Corona's own setup (radius 50, height 400 mm, 1 m above the floor) the floor under a lying
-  one gets 0.83 of Corona's light in every unit, under a standing one 9.869 for 0.0323. Weighing the light by the sine
-  of the angle from the axis was tried and taken back: 1.06 lying, but still 0.730 for 0.0323 standing, and a node
-  scaled unevenly then loses the power it has now (0.80 of it at 1, 1, 2). The report has a line for each cylinder.
+- The cylinder is the miss the owner accepted. It is a point light, which shines evenly, and has the right power in all;
+  Corona's shines from its side only. In Corona's own setup (radius 50, height 400 mm, 1 m above the floor) the floor
+  under a lying one gets 0.83 of Corona's light in every unit, under a standing one 9.869 for 0.0323. Weighing the light
+  by the sine of the angle from the axis was tried and taken back: 1.06 lying, but still 0.730 for 0.0323 standing, and
+  a node scaled unevenly then loses the power it has now (0.80 of it at 1, 1, 2). The report has a line for each
+  cylinder.
 - Not judged. daylight_vray's sky: 15 degrees is not a measured height; its floor is 1.016 of the value half way between
   10 and 20 degrees, and with its sun moved to 10, 20 and 45 degrees 1.000 of V-Ray's. Straight up it is 0.941 1.498
   2.496 (V-Ray about 0.98 1.42 2.46). corona_environment's sky by channel is 5.018 6.820 9.318 against 5.125 6.843

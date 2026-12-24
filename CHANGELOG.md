@@ -45,9 +45,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   by a flat light's two faces as in Corona 12), its directionality is the area light's spread with the power Corona
   gives it (measured), a scaled one gives as much more as its emitting area grows, and its texture map colors a
   rectangle or disk through the light's nodes in Cycles (a map of one color a light of any shape). A Corona
-  scene imported without its lights. The cylinder, an IES file, a directionality and a texture are a line each in the
-  report, which says what Blender does otherwise and names a file or map not imported and a map that is simplified; so
-  are the exclude list, both sides, and visible in caustics or occlude other lights off.
+  scene imported without its lights. A cylinder has Corona's power but sheds it evenly, where Corona's shines from its
+  side only: the floor under a lying one is about a fifth too dark, straight under a standing one far too bright (19 and
+  about 300 times in the two sizes measured). The cylinder, an IES file, a directionality and a texture are a line each
+  in the report, which says what Blender does otherwise and names a file or map not imported and a map that is
+  simplified; so are the exclude list, both sides, and visible in caustics or occlude other lights off.
 - Lights: a CoronaSun becomes a sun with the strength and color Corona 12 renders (measured) at Light Strength 1: in
   color mode realistic by its height and the turbidity of the CoronaSky in use, in direct and Kelvin its color or
   temperature; its size as the angle, its switches and target. A sun below the horizon and a turbidity outside

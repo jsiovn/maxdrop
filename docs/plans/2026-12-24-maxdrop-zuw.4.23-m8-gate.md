@@ -60,7 +60,8 @@ decoded ([Scene gamma] in docs/FORMAT.md).
 
 ## Task 4: the answer
 
-- Outcome: no. The cylinder CoronaLight misses its reference; a fix was tried and reverted (docs/BASELINE.md).
+- Outcome: yes, by the owner's acceptance of one miss (2026-12-24). The cylinder CoronaLight is still outside 5 % of its
+  reference; a fix was tried and reverted (docs/BASELINE.md), the better version is maxdrop-em3.172.
 - [x] Yes: docs/BASELINE.md "Version 1.3.0: the gate" (numbers only), the bead closed with the numbers. No: the numbers
       and the reasons in the bead's notes, the bead blocked.
 
@@ -78,3 +79,6 @@ After the measurements, never during (repo skill build-and-test):
 - `powershell -ExecutionPolicy Bypass -File build.ps1 -Blender <5.2>` -> the zip; `python -I tools/check_zip.py <zip>`.
 - tests/smoke_register.py (SMOKE PASSED), tests/smoke_import.py (IMPORT PASSED, equal COUNTS) and tests/blender/run.py
   (FIXTURES PASSED) headless with an isolated profile on 4.2.23, 4.5.16 and 5.2, side by side.
+
+After the owner's acceptance only documentation changes: the plain tests and lint run again, the build, Blender, corpus
+and budget results recorded at 2b6635f stand, and the release bead runs the full matrix.
