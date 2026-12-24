@@ -56,9 +56,9 @@ bead (then a small fix commit naming that bead, else this bead is blocked).
 
 ### Task 2: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 4969ff1..HEAD` in full.
-- [ ] **Step 2:** Remove narration, debug output and edits unrelated to this bead.
-- [ ] **Step 3:** Tick these boxes and commit. Nothing to remove -> tick and write "clean" next to Step 2.
+- [x] **Step 1:** Re-read `git diff 4969ff1..HEAD` in full.
+- [x] **Step 2:** Remove narration, debug output and edits unrelated to this bead. Clean.
+- [x] **Step 3:** Tick these boxes and commit. Nothing to remove -> tick and write "clean" next to Step 2.
 
 ## Verification
 
@@ -92,14 +92,14 @@ review's fixes: all of it, 4 and 5 on the three versions.
      --command extension server-generate --repo-dir $S/rel` -> `index.json` beside it.
    - `$S/v2` = a copy of `dist/index.json` and `dist/maxdrop-1.3.0.zip`.
    - Per version its own served folder (filled from `$S/rel`), free port and `http.server` started with the real
-     interpreter, its id kept per version; a fresh profile; then the D6 `upgrade.py` of the skill with
-     `OLD=1.2.0`, `NEW=1.3.0` (`--online-mode`, `update.REPO_URL` pointed at the local index, `check_updates()` then `update._upgrade(index)`),
-     `ROOT` as a sixth argument after `--`, with two additions. Before the upgrade it imports `environment_vray_color`
-     (1.2.0 keeps the scene's World: the red check) and `vray_dome` (a World: 1.2.0's World modules are then loaded).
-     After it, `environment_vray_color` gives the World "Environment" with a light of its background color, the report
-     has the line "World: the background color, in place of ...", `sys.modules[module + ".build.world"]` (loaded by
-     1.2.0) lies in the installed package's folder and has `make_split_world`, new in 1.3.0, and `environment_dome`,
-     which needs it, gives a World of a dome and the background color.
+     interpreter, its id kept per version; a fresh profile; then the D6 `upgrade.py` of the skill with `OLD=1.2.0`,
+     `NEW=1.3.0` (`--online-mode`, `update.REPO_URL` pointed at the local index, `check_updates()` then
+     `update._upgrade(index)`), `ROOT` as a sixth argument after `--`, with two additions. Before the upgrade it
+     imports `environment_vray_color` (1.2.0 keeps the scene's World: the red check) and `vray_dome` (a World: 1.2.0's
+     World modules are then loaded). After it, `environment_vray_color` gives the World "Environment" with a light of
+     its background color, the report has the line "World: the background color, in place of ...", `sys.modules[module
+     + ".build.world"]` (loaded by 1.2.0) lies in the installed package's folder and has `make_split_world`, new in
+     1.3.0, and `environment_dome`, which needs it, gives a World of a dome and the background color.
    - Pass: `UPGRADE PASSED` on each, no `FAIL`, no traceback.
 6. Cleanup: the servers stopped by their kept ids (no `Listen` entry left), scratch folders removed.
 
