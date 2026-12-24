@@ -493,7 +493,8 @@ class ProxyFiles(unittest.TestCase):
         blocks = b"\xa1\xcc\xd0\xfa" + self.block(b"\0" * 300)
         dated = ("creation date", "-", None)
         self.assertEqual(check_fixture.problems(cgeo_head() + blocks, {}), [])
-        for line in ("Date created: 2026-12-24 23:47:27", "Date created: 0000-00-00 00:00:01", "Date: 1798156047",
+        for line in ("Date created: 2026-12-24 23:47:27", "Date created: 0000-00-00 00:00:01", "Created: 1798156047",
+                     "Created: 20261224T234727", "Date: 2026 12 24",
                      "Created: Thu Dec 24 2026", "Created: 24 december", "Written: 24/12/26", "Written: 24.12.2026",
                      "Written: 23:47"):
             with self.subTest(line=line):
@@ -514,7 +515,22 @@ class ProxyFiles(unittest.TestCase):
         self.assertTrue(PROXIES)
         for path in PROXIES:
             with open(path, "rb") as f:
-                self.assertEqual(check_fixture.problems(f.read()), [], os.path.basename(path))
+                data = f.read()
+            self.assertEqual(check_fixture.problems(data), [], os.path.basename(path))
+            whole = [stop for _start, stop, _content in check_fixture._zlib_streams(data) if stop is not None]
+            self.assertTrue(whole, "no stream found in " + os.path.basename(path))
+
+    def test_cli_refuses_a_cgeo_without_the_head_it_knows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            good, bad = os.path.join(tmp, "good.cgeo"), os.path.join(tmp, "bad.CGEO")
+            for path, content in ((good, cgeo_head()), (bad, b"D" + cgeo_head()[1:])):
+                with open(path, "wb") as f:
+                    f.write(content)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(check_fixture.main(["check_fixture", good]), 0)
+                self.assertEqual(check_fixture.main(["check_fixture", bad]), 1)
+            self.assertIn("bad.CGEO: text head not found (-)", err.getvalue())
 
     def test_cli_says_where_and_keeps_the_notice_of_a_short_name(self):
         with tempfile.TemporaryDirectory() as tmp:

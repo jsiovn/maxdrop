@@ -26,8 +26,10 @@ A file that is not a compound file (a .vrmesh, a .cgeo, a picture) is scanned as
 it holds: each offset that reads as a zlib header is tried, whatever the format, and the finding says at which
 offset the stream starts. The packed bytes of a stream are left out for the three paths (random bytes spell one by
 chance); a damaged or cut stream is skipped. What is over a limit (a stream, all of them, the offsets tried) is
-refused as `unreadable: too large to scan`, never called clean. A .cgeo also fails on its `creation date`: a line of
-its text head that holds a date or a time with a digit other than 0.
+refused as `unreadable: too large to scan`, never called clean. gzip streams, raw deflate and a stream inside a
+stream are not opened in such a file. The numbers of a dense mesh can spell a `drive path` by chance: look at the
+printed offset. A .cgeo also fails on its `creation date`, a line of its text head that holds a date or a time with a
+digit other than 0, and when that head is not found (`text head not found`): its version is not the one known here.
 
 A .max also fails when a value tools/sanitize_fixture.py blanks is not blank (`identity property not blank`), which
 catches a file saved under another account, or when it has no `User Name=` slot (`identity slots not found`): its
@@ -70,7 +72,7 @@ PATTERNS = (
 )
 # A line with a date or a time. The word "time" is no sign of one: a .cgeo states the time per snapshot
 _DATED = re.compile(
-    r"\bdate\b|(?<![a-z])(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+    r"\b(?:date|created)\b|(?<![a-z])(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
     r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])"
     r"|\d[-/.]\d{1,2}[-/.]\d|\d:\d\d", re.IGNORECASE)
 
@@ -188,15 +190,14 @@ def _zlib_streams(data):
             yield start, stop, content
 
 
-def dated_head(data):
-    """Whether data starts with the text head of a .cgeo (C, a u32 length, Key: value lines) that states a date or a
-    time other than zeros. A length has 0 as its last byte (under 16 MB), where a text file has a character."""
+def cgeo_head(data):
+    """The lines of the text head a .cgeo starts with: C, a u32 length, Key: value lines. Empty when data has none.
+    A length has 0 as its last byte (under 16 MB), where a text file has a character."""
     if len(data) < 5 or data[:1] != b"C" or data[4]:
-        return False
+        return []
     head = data[5:5 + int.from_bytes(data[1:5], "little")].decode("utf-8", "replace")
     lines = re.split(r"[\r\n\0]+", head)
-    return any(re.match(r"[^:]+:", line) for line in lines) and any(
-        _DATED.search(line) and re.search("[1-9]", line) for line in lines)
+    return lines if any(re.match(r"[^:]+:", line) for line in lines) else []
 
 
 def _haystacks(data):
@@ -242,7 +243,7 @@ def problems(data, names=None):
     except (ValueError, zlib.error) as e:
         found.add(("unreadable: %s" % e, "-", None))
         stacks = [(None, data, data)]
-    if dated_head(data):
+    if any(_DATED.search(line) and re.search("[1-9]", line) for line in cgeo_head(data)):
         found.add(("creation date", "-", None))
     for where, blob, for_paths in stacks:
         if blob is None:
@@ -292,11 +293,14 @@ def main(argv):
     for path in paths:
         try:
             with open(path, "rb") as f:
-                found = problems(f.read())
+                data = f.read()
         except OSError as e:
             print("check_fixture: %s: cannot read (%s)" % (path, e.strerror), file=sys.stderr)
             status = 1
             continue
+        found = problems(data)
+        if path.lower().endswith(".cgeo") and not cgeo_head(data):
+            found.append(("text head not found", "-", None))
         if not found:
             print("check_fixture: %s: clean" % path)
             continue
