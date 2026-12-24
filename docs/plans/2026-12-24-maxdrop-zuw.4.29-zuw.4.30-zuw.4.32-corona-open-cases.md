@@ -32,6 +32,9 @@ Scope decisions, recorded as `Decision:` notes:
   heights (`coronasky.py`), the unit and the turn of an override's map (`environment.py`). The realistic sun under an
   unused sky and below 5 degrees is in `convert/lights/` (maxdrop-zuw.4.29's Files): a change there goes into that
   bead's commit.
+- Tests that pin a rule which changes change with it, also those the beads do not name
+  (`tests/blender/checks_corona_world.py`). A correction of maxdrop-zuw.4.30 that needs another file of `maxdrop/` (a
+  Bitmap's turn is worked out in `convert/lights/dome.py`) is not forced: the bead is blocked with the number.
 - A case Corona cannot be made to show gets a row that says what was tried, and `docs/SUPPORT.md` keeps "not measured"
   for that case alone.
 
@@ -41,8 +44,8 @@ Scope decisions, recorded as `Decision:` notes:
 
 ### Task 1: CoronaLight (maxdrop-zuw.4.29)
 
-- [ ] **Step 1, IES azimuth:** a type C file with 1000, 700, 400 and 100 cd at the horizontal angles 0, 90, 180 and 270,
-      the same at every vertical angle: the floor at 30 degrees toward +X, +Y, -X, -Y; the node turned 90 and 30 degrees
+- [ ] **Step 1, IES azimuth:** a type C file with 1000, 700, 400, 100 and 1000 cd at the horizontal angles 0, 90, 180, 270 and 360,
+      the same at every vertical angle: the floor (a camera 0.5 m up over 2.2 m) at 30 degrees toward +X, +Y, -X, -Y; the node turned 90 and 30 degrees
       about Z; the node tipped so that it shines along +X, on a wall. Four values tell a turn from a mirror.
 - [ ] **Step 2, IES and shape:** a 30 degree cone file on a rectangle, a disk and a cylinder in lm and in the default
       unit: the floor at 0, 15, 30 and 45 degrees and its flux; the shadow edge of a half plane 0.5 m up (softness)
@@ -58,14 +61,15 @@ Scope decisions, recorded as `Decision:` notes:
 
 ### Task 2: Corona's environment and sky (maxdrop-zuw.4.30)
 
-- [ ] **Step 1, which sun:** CoronaSuns of intensity 0 at heights 90, 45 and 20, so the floor names the one the sky
-      follows. Made in two orders and named against the order; the first one off; the sky made before and after the suns;
+- [ ] **Step 1, which sun:** CoronaSuns of intensity 0 at heights 60, 45 and 20, so the floor names the one the sky
+      follows (none at 90: a sun that is off reads as one straight above). Made in two orders and named against the order; the first one off; the sky made before and after the suns;
       the name in 111 read back per row. One case saved, and MaxDrop's own pick read from the file.
 - [ ] **Step 2, by hand:** no node picked with two suns there; a Point helper whose position and whose +Z give different
-      heights; a scene without any CoronaSun, automatic and by hand.
+      heights, neither 90; a scene without any CoronaSun, automatic and by hand.
 - [ ] **Step 3, floors:** PRG at turbidity 1.81 and 4.89 at 90, 45, 20 and 5 degrees; Preetham and Hosek & Wilkie at 3.5
       and 5 at 45 and 20; the ground color white, black and (200, 100, 50) for each model at 45; Rawa-fake, its sun on,
-      at 90, 45, 20 and 5; every model at 2, 0, -2 and -5 degrees; corona_environment as it is, its objects hidden.
+      at 90, 45, 20 and 5; every model at 2, 0, -2 and -5 degrees; corona_environment's sky and sun as they are
+      (tone mapping off, the CoronaLight off, the sun on with intensity 0, its objects hidden) over a white floor.
 - [ ] **Step 4, maps:** the ramp in `bg.texmap` (`bg.source` 1) and in each override: the eight directions at U offset 0
       and 0.15 (the camera for the environment and the direct override, a mirror, an IOR 1 patch), the floor under a 128
       grey image; the overrides with `bg.source` 2.
@@ -79,7 +83,8 @@ Scope decisions, recorded as `Decision:` notes:
 ### Task 3: maxdrop-zuw.4.29
 
 **Files:** `maxdrop/convert/lights/{corona,families,ids,reading}.py`, `maxdrop/build/lights.py` (a texture's
-orientation), `tests/unit/test_lights_corona_more.py` or a sibling, `tests/blender/checks_corona.py` when a node changes,
+orientation), `tests/unit/test_lights_corona_more.py` or a sibling, `tests/unit/test_convert_scene.py` (it pins two
+report lines), `tests/blender/checks_corona.py` when a node changes,
 `docs/FORMAT.md`, `docs/SUPPORT.md`, `CHANGELOG.md`.
 
 | Case | Today | If the render says otherwise |
@@ -91,6 +96,9 @@ orientation), `tests/unit/test_lights_corona_more.py` or a sibling, `tests/blend
 | texture | over UV, a new light's X and Y; no swatch | mapped as measured; the swatch multiplied; the mean's power |
 | directionality between rows | linear | more rows in `SPREADS`, the spread fitted in Cycles 5.2 |
 | both sides and directionality | the factor, a line "not measured" | the factor measured |
+| texture on a sphere or cylinder | keeps its swatch, a line | the line says what Corona does; a color if it is one |
+| an unused sky | does not dim the realistic sun | it dims it |
+| a realistic sun below 5 degrees; at 0 and below | extrapolated by the air mass; 0 W | rows measured |
 | scale | X times Y, X squared, X times Z | the axes and units measured, `area_scale` |
 
 - [ ] **Step 1:** For each rule that changes: the unit test with the measured number, red on the base, then the rule.
@@ -111,8 +119,9 @@ orientation), `tests/unit/test_lights_corona_more.py` or a sibling, `tests/blend
 | PRG's turbidity at other heights | the light of 45 degrees, scaled | the rows measured |
 | Preetham, Hosek at 3.5 and 5 | Blender's own change | rows per turbidity |
 | ground color | Hosek's albedo; a line for the others | the factor measured, on the multiplier |
-| Rawa-fake | one floor | rows by height |
-| a sun below 5 degrees | the row of 5 | the rows measured |
+| Rawa-fake | the strength of its one row, 90 degrees, at every height | rows by height |
+| a sun below 5 degrees | the strength of the row of 5: the floor falls with Blender's sky | rows below 5 |
+| the overrides with `bg.source` 2 | dropped, a line | used, as over the other sources |
 | `bg.texmap`, overrides' maps | the slot's unit and turn | the unit or turn measured |
 
 - [ ] **Step 1:** For each rule that changes: the unit test, red on the base, then the rule.
