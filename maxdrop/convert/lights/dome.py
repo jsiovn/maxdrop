@@ -28,11 +28,12 @@ class WorldSource:
     cover: the part of the texture in the light, the rest color; camera, diffuse, glossy: which rays see it; texture:
     the DomeTexture the pipeline sets (dome_texture), None: the color; shown: the scene's gamma is off, so camera rays
     see the color's value (the swatch as stored times the strength) through the sRGB curve, as V-Ray 5.2 shows it
-    (maxdrop-6n0.6.21: an untextured dome at multiplier 0.5, sky 0.5, target 0.214). dome: it is a dome light's; label:
+    (maxdrop-6n0.6.21: an untextured dome at multiplier 0.5, sky 0.5, target 0.214). sky: the convert.vraysky
+    SkyDescription whose sky takes the color's place, None for the others. dome: it is a dome light's; label:
     what the import report calls it; instead: what it says stands in for a texture without an image; notes: the issues
     of its texture, as the pipeline gave them."""
     __slots__ = ("notes", "node", "name", "color", "radiance", "hemisphere", "rotation", "locked", "texmap", "camera",
-                 "diffuse", "glossy", "texture", "shown", "cover")
+                 "diffuse", "glossy", "texture", "shown", "cover", "sky")
     dome = False
 
     def __init__(self, node, name, color=(1.0, 1.0, 1.0), radiance=0.0, hemisphere=False,
@@ -41,10 +42,12 @@ class WorldSource:
         self.node, self.name, self.color, self.radiance = node, name, color, radiance
         self.hemisphere, self.rotation, self.locked, self.texmap = hemisphere, rotation, locked, texmap
         self.camera, self.diffuse, self.glossy = camera, diffuse, glossy
-        self.texture, self.shown, self.notes, self.cover = None, False, [], 1.0
+        self.texture, self.shown, self.notes, self.cover, self.sky = None, False, [], 1.0, None
 
     @property
     def label(self):
+        if self.sky is not None:
+            return self.sky.label
         return "the environment map" if self.texmap is not None else "the background color"
 
     @property

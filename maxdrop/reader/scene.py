@@ -74,7 +74,7 @@ MAX_CONFIG = 1 << 24  # bytes: a Config stream is tens of kilobytes
 _REFS, _REF_PAIRS = 0x2034, 0x2035
 _NODE_PARENT, _NODE_NAME = 0x0960, 0x0962
 _PIVOT_POSITION, _PIVOT_ROTATION, _PIVOT_SCALE = 0x096A, 0x096B, 0x096C
-_NODE_RENDER, _NODE_BY_LAYER = 0x099C, 0x0A28
+_NODE_RENDER, _NODE_BY_LAYER, _NODE_HANDLE = 0x099C, 0x0A28, 0x0A32
 _LAYER_NAME, _LAYER_FLAGS, _LAYER_RENDER, _LAYER_HAS_PARENT, _LAYER_PARENT = 0x1010, 0x1020, 0x1050, 0x1090, 0x10B0
 _PAIR = struct.Struct("<Ii")
 _TIME_CONFIG, _FRAME_RATE = 0x20B0, 0x0010  # Config: the time configuration, its i32 frames per second
@@ -471,6 +471,11 @@ class Scene:
                     _by_layer(chunk.first(_NODE_BY_LAYER)))
         self._nodes[i] = node
         return node
+
+    def handle(self, i):
+        """The handle of node i, 0 without one: a node made later has a higher one, wherever it stands in the file."""
+        chunk = self.chunk(i).first(_NODE_HANDLE)
+        return chunk.unpack("<I")[0] if chunk is not None and chunk.payload_size >= 4 else 0
 
     def nodes(self):
         """Every node record in object index order."""

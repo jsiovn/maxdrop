@@ -149,7 +149,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "environment.max": 6,
                   "corona_lights.max": 1, "corona_environment.max": 1,  # their CoronaSky
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
-                  "daylight_vray.max": 1}  # its VRaySky (in use)
+                  "daylight_vray.max": 1}  # its VRaySky's sky model
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}

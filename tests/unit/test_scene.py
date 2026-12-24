@@ -566,6 +566,7 @@ class TestFixtures(unittest.TestCase):
                 self.assertEqual(len(s.node_indices), oracle["node_count"])
                 nodes = [s.node(i) for i in order]
                 self.assertEqual([n.name for n in nodes], [e["name"] for e in expected])
+                self.assertEqual([s.handle(i) for i in order], [e["handle"] for e in expected])
                 by_handle = {e["handle"]: e["index"] for e in expected}
                 position = {i: k for k, i in enumerate(order)}
                 for n, e in zip(nodes, expected):

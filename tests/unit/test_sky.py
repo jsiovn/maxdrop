@@ -3,17 +3,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of the Sky Texture helper (maxdrop/compat.py sky_type, sky_texture) and of the strength for a wanted light
-(maxdrop/build/sky.py): the model picked on each Blender, what stands in for one it lacks, the values set on a node
-with other properties, and the measured tables between and past their rows. No Blender: tests/blender/checks_sky.py
-makes the real nodes.
+or another renderer's sky (maxdrop/build/sky.py): the model picked on each Blender, what stands in for one it lacks, the
+values set on a node with other properties, and the measured tables between and past their rows. No Blender:
+tests/blender/checks_sky.py makes the real nodes.
 
     python -I -m unittest discover tests
 """
+import importlib
 import importlib.util
 import math
 import os
+import sys
 import types
 import unittest
+
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests import lights_support as support  # noqa: E402 (after the loader)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -27,6 +36,7 @@ def _load(name, *path):
 
 compat = _load("maxdrop_sky_test_compat", "compat.py")
 sky = _load("maxdrop_sky_test_sky", "build", "sky.py")
+FLOORS = importlib.import_module(support._PKG + ".convert.vraysky").FLOORS
 
 BLENDER_4 = ("PREETHAM", "HOSEK_WILKIE", "NISHITA")
 BLENDER_5 = ("SINGLE_SCATTERING", "MULTIPLE_SCATTERING", "PREETHAM", "HOSEK_WILKIE")
@@ -189,6 +199,53 @@ class Irradiance(unittest.TestCase):
                 value = sky.strength(args[0], 25.3, *args[1:])
                 self.assertAlmostEqual(25.3, value * sky.irradiance(*args))
         self.assertEqual(0.0, sky.strength("NISHITA", 0.0, 45))
+
+
+class Matching(unittest.TestCase):
+    """The strength at which a sky is as bright as V-Ray's (maxdrop/convert/vraysky.py FLOORS)."""
+    MODELS = {0: ("PREETHAM",), 3: ("HOSEK_WILKIE",), 4: ("NISHITA", "SINGLE_SCATTERING")}
+
+    def test_v_rays_irradiance(self):
+        """docs/FORMAT.md, "Daylight, measured", its column E: strength x Blender's light, at the radiance of V-Ray's
+        white environment."""
+        radiance = 1500.0 / (683.0 * math.pi)
+        for model, rows in ((4, ((90, 29.4), (45, 25.3), (10, 10.9), (0, 1.28), (-5, 0.138))),
+                            (0, ((90, 49.0), (30, 33.3), (2, 16.9))), (3, ((90, 35.7), (30, 26.7), (2, 7.05)))):
+            for name in self.MODELS[model]:
+                for height, wanted in rows:
+                    with self.subTest(name=name, height=height):
+                        got = radiance * sky.matching(name, FLOORS[model], height) * sky.irradiance(name, height)
+                        self.assertAlmostEqual(1.0, got / wanted, delta=0.005)
+
+    def test_every_row_and_turbidity(self):
+        for model, names in self.MODELS.items():
+            self.assertEqual(sorted(FLOORS[model]), list(FLOORS[model]))
+            for turbidity, rows in FLOORS[model].items():
+                self.assertEqual(sorted(rows), list(rows))
+                for name in names:
+                    for height, pixel in rows:
+                        light = sky.matching(name, FLOORS[model], height, turbidity) * \
+                            sky.irradiance(name, height, turbidity)
+                        self.assertAlmostEqual(math.pi * pixel, light, places=9)
+
+    def test_hosek_is_v_rays_sky(self):
+        """The same sky in other units: one strength at every height and turbidity."""
+        for turbidity, rows in FLOORS[3].items():
+            for height, _pixel in rows:
+                self.assertAlmostEqual(182.0, sky.matching("HOSEK_WILKIE", FLOORS[3], height, turbidity), delta=1.2)
+
+    def test_a_height_left_out(self):
+        """What a height between the rows is off by, at most: each inner row from its two neighbours."""
+        for model, names in self.MODELS.items():
+            rows = [row for row in FLOORS[model][2.5] if row[0] >= 0]
+            for i, name in ((i, name) for i in range(1, len(rows) - 1) for name in names):
+                height, pixel = rows[i]
+                got = sky.matching(name, {2.5: rows[:i] + rows[i + 1:]}, height) * sky.irradiance(name, height)
+                self.assertAlmostEqual(1.0, got / (math.pi * pixel), delta=0.05)
+
+    def test_past_the_rows_the_strength_stays(self):
+        for args, end in (((-3, 2.5), (2, 2.5)), ((45, 1.0), (45, 2.0)), ((45, 20.0), (45, 10.0))):
+            self.assertEqual(sky.matching("PREETHAM", FLOORS[0], *end), sky.matching("PREETHAM", FLOORS[0], *args))
 
 
 if __name__ == "__main__":

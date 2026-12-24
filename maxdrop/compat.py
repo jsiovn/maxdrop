@@ -71,6 +71,11 @@ _SKY_ORDER = {"PREETHAM": ("PREETHAM", "HOSEK_WILKIE") + _PHYSICAL_SKIES,
               SKY_PHYSICAL: _PHYSICAL_SKIES + ("HOSEK_WILKIE", "PREETHAM")}
 
 
+def sky_name(used):
+    """What Blender calls the sky model of a sky_type."""
+    return _SKY_NAMES[used]
+
+
 def sky_type(wanted, available):
     """(the sky_type to use for the model wanted, a note or None): wanted is 'PREETHAM', 'HOSEK_WILKIE' or SKY_PHYSICAL,
     available the node's own sky_type identifiers. The note says which model stands in for one this Blender lacks.

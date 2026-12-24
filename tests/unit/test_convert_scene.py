@@ -257,7 +257,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
               "light: its rectangular cone is drawn round",
               "light: multiplier -1 is negative: 0 W"] + [NO_DECAY] * 6 + [
               "light: overshoot is not imported: the spot lights its cone only",
-              "light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
+              "light: the VRaySky's sky model is PRG Clear Sky, which Blender does not have: its physical sky is used, as "
+              "bright on the ground as V-Ray's"],
           "lights_photometric": [
               "light: its IES file fixture_web.ies is approximated by a spot of 170 degrees",
               "light: its IES file fixture_web.ies is approximated by a spot of 170 degrees",
@@ -377,8 +378,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                                  "is later work)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"],
-          "daylight_vray": ["light: the environment map is a VRaySky: not imported yet (environment -> World is later "
-                            "work)"]}
+          "daylight_vray": ["light: the VRaySky's sky model is PRG Clear Sky, which Blender does not have: its physical "
+                            "sky is used, as bright on the ground as V-Ray's"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
 # photometric lights
 LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),

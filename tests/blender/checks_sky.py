@@ -2,12 +2,14 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The Sky Texture node compat.sky_texture makes, on the Blender that runs the tests."""
+"""The Sky Texture node compat.sky_texture makes, on the Blender that runs the tests, and the World of a VRaySky."""
 import math
 
 import bpy
 
+from .checks_world import _background, _environment, _import, _is_lit, _linear, _strength, _visible, DEFAULT_UNIT, RAYS
 from .core import check, close
+from .tables import USER_WORLD
 
 
 def check_sky_texture():
@@ -60,3 +62,96 @@ def check_sky_texture():
                   "%s %s" % (used, note))
     finally:
         bpy.data.worlds.remove(world)
+
+
+def _physical():
+    return ("SINGLE_SCATTERING", "Single Scattering") if bpy.app.version >= (5, 0, 0) else ("NISHITA", "Nishita")
+
+
+def _sky_node(background):
+    """The Sky Texture that colors a Background, None without one."""
+    links = background.inputs["Color"].links
+    node = links[0].from_node if links else None
+    return node if node is not None and node.bl_idname == "ShaderNodeTexSky" else None
+
+
+def _toward(node, light):
+    """Whether the node's sun stands where the imported sun light shines from, for both kinds of models."""
+    x, y, z = light.matrix_world.to_3x3().col[2].normalized()
+    return close(node.sun_direction, (x, y, z), 1e-5) and close(
+        (node.sun_elevation, math.cos(node.sun_rotation), math.sin(node.sun_rotation)),
+        (math.asin(z), y / math.hypot(x, y), x / math.hypot(x, y)), 1e-5)
+
+
+def check_world_sky():
+    """daylight_vray: every ray sees one Sky Texture of this version's physical model, its sun where the VRaySun is
+    (with another Forward too), as bright on the ground as V-Ray's sky of that height by the sun's multiplier 0.6.
+    lights_standard (Scanline): the camera, mirrors and glass see the sky, the Skylight lights."""
+    from maxdrop.build import sky
+    from maxdrop.convert import vraysky
+    model, name = _physical()
+    for options in ({}, {"axis_forward": 'X'}):
+        body, world = _import(["daylight_vray"], **options), bpy.context.scene.world
+        seen = {_background(world, ray) for ray in RAYS}
+        node = _sky_node(next(iter(seen))) if world.name == "Environment" and len(seen) == 1 else None
+        label = "daylight_vray %s" % (options or "")
+        check(label + ": its VRaySky is the World of every ray, a Sky Texture of this version's physical model",
+              node is not None and node.sky_type == model and node.sun_disc is False and
+              _visible(world) == (True, True, True), "%s %d %s" % (world.name, len(seen), node and node.sky_type))
+        if node is None:
+            continue
+        check(label + ": its sun is where the VRaySun is", _toward(node, bpy.data.objects["FixtureDaySun"]),
+              "%s %s" % (tuple(node.sun_direction), bpy.data.objects["FixtureDaySun"].matrix_world))
+        strength = next(iter(seen)).inputs["Strength"].default_value
+        want = 0.6 * DEFAULT_UNIT * _strength() * sky.matching(model, vraysky.FLOORS[4], 15.008)
+        pixel = strength * sky.irradiance(model, 15.008) / math.pi  # of a white floor: V-Ray's at 10 and 20 degrees
+        check(label + ": V-Ray's light on the ground",
+              abs(strength - want) < 1e-4 and 0.6 * 4.957 < pixel < 0.6 * 7.911,
+              "%s %s %s" % (strength, want, pixel))
+        check(label + ": the report names the model",
+              "\nWorld: the VRaySky as Blender's %s sky, in place of %s (kept)\n" % (name, USER_WORLD) in body and
+              body.count("environment: light: %s" % vraysky.STANDS_IN % "PRG Clear Sky") == 1 and
+              "not imported yet" not in body, body[:900])
+    body, world = _import(["lights_standard"]), bpy.context.scene.world
+    nodes = [_sky_node(_background(world, ray)) for ray in ("camera", "glossy", "transmission")]
+    said = "\nWorld: the VRaySky as Blender's %s sky (camera, glossy and transmission rays), the Skylight StdSky " % name
+    lit = tuple(c * 0.7 * DEFAULT_UNIT * _strength() for c in _linear((0.95 * 255.0, 0.95 * 255.0, 255.0)))
+    check("lights_standard: the camera, mirrors and glass see its VRaySky, the Skylight lights",
+          None not in nodes and len(set(nodes)) == 1 and _toward(nodes[0], bpy.data.objects["StdSun"]) and
+          _is_lit(world, {"diffuse": lit}) and
+          said + "(diffuse rays), in place of" in body, body[:900])
+
+
+def check_world_sky_manual():
+    """environment_sky read as with Use Map on: the sun of its manual node, its own Hosek / Wilkie, turbidity, ground
+    albedo and multiplier; a turbidity the model does not have is the node's limit, said in the report."""
+    from maxdrop.convert import vraysky
+    for turbidity in (5.0, 20.0):
+        read = vraysky._values
+
+        def changed(*args, turbidity=turbidity, read=read):
+            values, node, issues = read(*args)
+            return dict(values, turbidity=turbidity), node, issues
+
+        vraysky._values = changed
+        try:
+            with _environment(use_map=True):
+                body, world = _import(["environment_sky"]), bpy.context.scene.world
+        finally:
+            vraysky._values = read
+        back = _background(world, "camera")
+        node, used = _sky_node(back), min(turbidity, 10.0)
+        want = 0.03 * DEFAULT_UNIT * _strength() * 181.6  # V-Ray's Hosek over Blender's
+        label = "environment_sky in use, turbidity %g: " % turbidity
+        check(label + "Hosek / Wilkie of its own values, the manual node's sun",
+              node is not None and node.sky_type == "HOSEK_WILKIE" and
+              close((node.turbidity, node.ground_albedo), (used, 50.0 / 255.0), 1e-5) and
+              _toward(node, bpy.data.objects["FixtureSkySun"]) and
+              math.isclose(back.inputs["Strength"].default_value, want, rel_tol=0.01),
+              "%s %s" % (node and (node.sky_type, node.turbidity, node.ground_albedo, tuple(node.sun_direction)),
+                         back.inputs["Strength"].default_value))
+        said = "environment: light: the VRaySky: a turbidity of 20 is outside the 2 to 10 MaxDrop uses"
+        check(label + "the report",
+              "World: the VRaySky as Blender's Hosek / Wilkie sky (camera" in body and
+              body.count(said) == (turbidity > 10.0) and "the VRaySky's horizon offset 2 is not imported" in body,
+              body[:900])

@@ -157,7 +157,7 @@ class Fixtures(unittest.TestCase):
     def test_lights_standards(self):
         desc, lines = self.lines("lights_standard")
         self.assertEqual((_labels(desc.world), lines),
-                         ((None, "the Skylight StdSky", None, None), {"StdSky": []}))
+                         (("the VRaySky", "the Skylight StdSky", "the VRaySky", "the VRaySky"), {"StdSky": []}))
         self.assertAlmostEqual(desc.world.diffuse.radiance, 0.7 * UNIT, delta=1e-6)
 
 

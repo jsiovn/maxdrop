@@ -32,6 +32,9 @@ else its background color (measured, maxdrop-zuw.4.4: docs/FORMAT.md, "Environme
   class or mapping is an issue, and the background color stands in for it. So it does for an image that is not there,
   which only the conversion or the build finds out: WorldDescription.without(). An override's map alike: its color
   times its multiplier stands in.
+- A VRaySky in use is the environment too, over any background (sky: convert.vraysky, which finds the sun it follows, or
+  says why the background color stands in for it). Its radiance is a white background's times its intensity multiplier.
+  The camera sees it as light also with the gamma off, as the sun beside it is.
 - A black background is no source: a scene without another one, or with black overrides alone, gets no World.
 
 The radiance: V-Ray's white background, and a map at its own values, is a dome of multiplier 1 in the default units
@@ -101,12 +104,13 @@ class Overrides(collections.namedtuple("Overrides", "gi reflection refraction", 
 
 
 class Environment(collections.namedtuple("Environment", "renderer renderer_name map map_name map_issue use_map "
-                                                        "background ambient tint level overrides",
-                                         defaults=(Overrides(),))):
+                                                        "background ambient tint level overrides sky",
+                                         defaults=(Overrides(), None))):
     """The RenderEnvironment object: renderer the current renderer's ClassID (None without one) and renderer_name its
     class's name; map the environment map's object index (None: an empty slot), map_name its class's name and map_issue
     why it is not converted ("" for one that is, or is not in use); use_map the Use Map switch; background, ambient and
-    tint colors as stored (0 to 1), level the light level, at frame 0; overrides V-Ray's, with V-Ray current."""
+    tint colors as stored (0 to 1), level the light level, at frame 0; overrides V-Ray's, with V-Ray current; sky the
+    convert.vraysky SkyDescription of a VRaySky in use, which read() leaves None."""
     __slots__ = ()
 
 
@@ -323,12 +327,18 @@ def _keys(scene, i):
 
 
 def environment_source(env, swatches):
-    """The WorldSource of env: its map when that is converted (texmap), else its background color, a black one too."""
+    """The WorldSource of env: its map when that is converted (texmap, or sky), else its background color, a black one
+    too."""
+    radiance = lights.DOME_RADIANCE[lights.UNITS_DEFAULT]
+    if env.renderer == texmaps.CORONA_RENDERER:
+        radiance = CORONA_RADIANCE
+    lit = env.renderer in _LIT_BY_IT
+    if env.sky is not None:
+        source = lights.WorldSource(None, NAME, WHITE, radiance * env.sky.multiplier, diffuse=lit)
+        source.sky = env.sky
+        return source
     texmap = env.map if env.use_map and not env.map_issue else None
-    source = lights.WorldSource(None, NAME, swatches.color(env.background), CORONA_RADIANCE
-                                if env.renderer == texmaps.CORONA_RENDERER else
-                                lights.DOME_RADIANCE[lights.UNITS_DEFAULT], texmap=texmap,
-                                diffuse=env.renderer in _LIT_BY_IT)
+    source = lights.WorldSource(None, NAME, swatches.color(env.background), radiance, texmap=texmap, diffuse=lit)
     source.shown = not swatches.linear
     return source
 
@@ -376,6 +386,7 @@ def _world(dome, env, back, overrides, sky):
                       if not wd.rays(s))
     if back is not None and wd.rays(back) and env.renderer not in _LIT_BY_IT + (classids.SCANLINE_RENDERER,):
         issues.append(RENDERER % (env.renderer_name or "not known", back.label))
+    issues.extend(dict.fromkeys(x for s in wd.sources() if s.sky is not None for x in s.sky.issues))
     wd.issues, wd.parts = issues, parts
     return wd, issues
 

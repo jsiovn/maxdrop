@@ -29,6 +29,11 @@ transmission rays) the texture as it is (maxdrop-6n0.6.21). An untextured dome o
 (DomeDescription.shown) alike, its camera color computed exactly. The strength includes the import's Light Strength, so
 the camera's sky is V-Ray's value at the default one.
 
+A source with a sky (dd.sky, a convert.vraysky SkyDescription) gets a Sky Texture in place of the color
+(compat.sky_texture), its sun turned by axis, at the strength that lights the ground as V-Ray's sky
+(build.sky.matching). Its horizon is Blender's, whatever axis is. dd.sky.used and dd.sky.notes then say which model this
+Blender has and what it made otherwise.
+
 Several sources (make_split_world) are joined by Mix Shaders on the Light Path node, camera rays first, then Is Glossy
 Ray (every ray that is not diffuse), then Is Reflection Ray (the rest of those: transmission). Cycles samples a World
 that is not one color in every direction (an image, a hemisphere) as a light, without saying for which ray: that sample
@@ -39,11 +44,12 @@ with both outputs 1: glass shows the glossy source there. Camera, glossy and tra
 here for transmission rays, and EEVEE has none at all.
 """
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 from .. import compat
 from ..convert import colors
 from ..convert import texmaps as tx
+from . import sky as sky_light
 
 X_STEP = 220.0
 SOURCE_STEP = 8 * X_STEP  # between the nodes of two sources, downward
@@ -175,6 +181,13 @@ def _source(nodes, links, dd, image, strength, axis, camera=True, y=0.0):
         links.new(color, bg.inputs["Color"])
         if texture.shown and camera:
             seen = _camera_background(nodes, links, color, value)
+    elif dd.sky is not None:
+        sun = axis @ Vector(dd.sky.sun) if axis is not None else dd.sky.sun
+        node, used, dd.sky.notes = compat.sky_texture(bg.id_data, dd.sky.model, sun, dd.sky.turbidity, dd.sky.albedo)
+        node.location = (-2 * X_STEP, 0.0)
+        links.new(node.outputs["Color"], bg.inputs["Color"])
+        dd.sky.used = compat.sky_name(used)
+        value *= sky_light.matching(used, dd.sky.floors, dd.sky.height, dd.sky.turbidity)
     else:
         bg.inputs["Color"].default_value = tuple(dd.color) + (1.0,)
         if dd.shown and camera:

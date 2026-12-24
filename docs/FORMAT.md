@@ -67,6 +67,7 @@ fixture.
 | `0x0960` | `i32` parent object index, `u32` flags | every fixture; a top-level node's parent is the RootNode |
 | `0x099C` | `u32`, bit `0x8000` = renderable, `0x200` = Cast Shadows, `0x400` = Receive Shadows | layers_flags, below |
 | `0x0A28` | 2 x `u32` By Layer masks: the first of the display flags, the second of the `0x099C` bits taken from the node's layer | layers_render: `0x3040C600` in the second on its By Layer nodes; `0` and `0` on every other node of every fixture, below |
+| `0x0A32` | `u32` node handle: a node made later has a higher one, whatever its object index | every fixture = oracle `handle`; layers_flags' group 6, its members 4 and 5 after it |
 | `0x096A` | 3 x `f32` object offset position | hierarchy: `[5, 5, 0]` for FixtureRoot and FixtureChild = oracle `offset_pos` |
 | `0x096B` | 4 x `f32` object offset rotation | modifier_pivot: FixtureBent `[0, 0, 0.258819, 0.965926]` = oracle `offset_rot` (stored as MAXScript prints it); every other node `[0, 0, 0, 1]` |
 | `0x096C` | 7 x `f32`: object offset scale (3), then a scale axis rotation (4) | every fixture: `[1, 1, 1]`, `[0, 0, 0, 1]` |
@@ -3160,6 +3161,30 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - Not measured on a Skylight: the multiplier beside a map or in scene environment mode (it multiplies both here), the
   directions of its map (the environment slot's here, a Bitmap's U offset too) and whether it lights a surface from below
   (here it does, all around as a spherical dome).
+- A VRaySky in use (maxdrop-zuw.4.14, `convert/vraysky.py`) is the environment too, over any background: Blender's Sky
+  Texture ([Blender's Sky Texture, measured](#blenders-sky-texture-measured)), its sun turned to the one the sky
+  follows ([Which sun](#daylight-measured)): the last VRaySun made that is on, all its settings but the filter color,
+  or the node of "manual sun node" with the sky's own settings. "The last made" has the highest node handle (`0x0A32`,
+  [Nodes](#nodes)); no fixture has two suns; several are a line. Preetham and Hosek are Blender's own models, with the
+  turbidity and the ground albedo; PRG Clear Sky, CIE Clear and CIE Overcast get its physical sky (Nishita on 4.x,
+  Single Scattering on 5.x), a line. No disc: the VRaySun is a light.
+- The sky's strength: a white background's unit x the intensity multiplier x (V-Ray's floor / Blender's at strength 1),
+  so the ground gets V-Ray's light, E above, whatever the model; the two CIE skies' is the indirect horizontal
+  illumination at every height. Between the measured heights and turbidities that quotient is interpolated, not V-Ray's
+  light: with each row left out in turn the light is met within 5 % (interpolating the light itself: within 21 %). For
+  Hosek the quotient is the same at every height and turbidity (181.1 to 183.1), and a white ground raises the floor at
+  45 degrees 1.47 times in both: it is V-Ray's sky in other units. Below the lowest measured height (2 degrees for
+  Preetham and Hosek, -5 for PRG Clear Sky) the quotient of that row counts. Only the mean of the three channels is
+  met.
+- A line each when the World shows the sky: a blend angle, a horizon offset, a ground albedo other than 0.2 without
+  Hosek (V-Ray's PRG floor is 1.46 times as bright over a white ground), a colored one with it, the turbidity of a CIE
+  sky, the own filter color of a sky with a manual node. A sky that follows no sun, as the scene has none, is not made
+  (V-Ray draws one whose settings are not known) and the background color stands in for it, a line; a manual node with
+  none picked is a sun straight above, a line. An intensity multiplier of 0 is a black sky: no World.
+- With the gamma off the camera sees the sky as light, not decoded as a color is: the sun and the ground it lights are
+  light too, and a sky's values (up to some hundreds) decoded before the camera's exposure would be white. A VRaySky in
+  one of V-Ray's overrides or as a Skylight's own map is not converted. Under Corona a VRaySky is taken as the
+  background is, not measured.
 - With Use Map off a map counts for nothing. An ambient color, a tint, a level that are not the
   defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
 - One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).
@@ -3193,6 +3218,13 @@ the colors are decoded and the multiplier stays linear, as a dome's: the floor i
 0.552, 0.992 where V-Ray shows 0.4, 0.733, 1.333; at multiplier 1 the two agree. EEVEE: in 5.2 the floor has the GI
 override's light (0.0762, 0.2617, 0.9688) and glass the mirrors' source; in 4.2 and 4.5 the floor has the mirrors'
 source too (0.344, 0.182, 0.076), so a GI override alone over a black environment lights nothing there.
+
+The sky of daylight_vray, Cycles 5.2 (maxdrop-zuw.4.14), its sun light hidden, a white diffuse plane, Light Strength
+1.43: 3.020, 3.797, 4.953, the mean 3.923. V-Ray's floor at 15 degrees is not measured; half way between its rows of 10
+and 20, x 0.6, is 3.860 (1.016 of it). At measured heights, the sun of the same file moved: the mean is 0.9997, 0.9996
+and 0.9997 of V-Ray's at 10, 20 and 45 degrees (PRG Clear Sky), 1.0006 with Hosek at 30, 1.0063 with Hosek of turbidity
+5 at 60, 0.9999 and 0.9997 with Preetham at 30 and with turbidity 10 at 60, 0.9996 with CIE Clear at 30. By channel PRG
+Clear Sky at 45 degrees is 5.144, 6.433, 9.184 against 0.6 x (8.162, 10.53, 15.92) = 4.897, 6.318, 9.552.
 
 The Skylights, Cycles 5.2 (maxdrop-zuw.4.11), a white diffuse plane. Read as with the gamma on: environment_sky's floor
 is 1.1761, 1.2937, 1.4995 against (200, 220, 255) / 255 x 1.5 = 1.1765, 1.2941, 1.5, lights_standard's 0.6648, 0.6648,

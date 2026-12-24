@@ -35,9 +35,11 @@ reader_materials = importlib.import_module(support._PKG + ".reader.materials")
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
 DEFAULT_UNIT = L.DOME_RADIANCE[L.UNITS_DEFAULT]
 VRAY, CORONA, SCANLINE = classids.VRAY_RENDERER, texmaps.CORONA_RENDERER, classids.SCANLINE_RENDERER
-SKY = E.MAP % "VRaySky"
+V = importlib.import_module(support._PKG + ".convert.vraysky")
+PRG = V.STANDS_IN % "PRG Clear Sky"
 COLOR, MAP = "the background color", "the environment map"  # the sources' labels
-# fixture -> (camera, diffuse, glossy, transmission): "dome", "map" (the environment's), "color" (the background's),
+# fixture -> (camera, diffuse, glossy, transmission): "dome", "map" (the environment's), "sky" (its VRaySky's),
+# "color" (the background's),
 # the name of V-Ray's override or of the Skylight, or None; its lines
 WORLDS = {
     "environment_color": (("color", None, "color", "color"), []),
@@ -48,9 +50,9 @@ WORLDS = {
     "environment_vray_map": (("map",) * 4, []),
     "vray_dome": ((None, "dome", "dome", "dome"), []),
     "vray_lights": (("dome",) * 4, []),
-    "lights_standard": ((None, "the Skylight StdSky", None, None), [SKY]),
+    "lights_standard": (("sky", "the Skylight StdSky", "sky", "sky"), [PRG]),
     "environment_sky": ((None, "the Skylight FixtureSkyLight", None, None), []),
-    "daylight_vray": (None, [SKY]),
+    "daylight_vray": (("sky",) * 4, [PRG]),
     "corona_lights": (None, [E.MAP % "CoronaSky"]),
     "corona_environment": (None, [E.MAP % "CoronaSky"]),
 }
@@ -77,7 +79,7 @@ def _dome(**switches):
 def _kinds(wd):
     return None if wd is None else tuple(
         None if s is None else "dome" if isinstance(s, L.DomeDescription) else s.label
-        if isinstance(s, E.OverrideSource) or s.node is not None else "color" if s.texmap is None else "map"
+        if isinstance(s, E.OverrideSource) or s.node is not None else "sky" if s.sky is not None else "color" if s.texmap is None else "map"
         for s in (wd.camera, wd.diffuse, wd.glossy, wd.transmission))
 
 

@@ -5,7 +5,7 @@
 # Modified for MaxDrop, 2026-11-25 (jsiovn). Moved here unchanged from ops.py, whose notes above its code record
 # the earlier changes.
 # Modified for MaxDrop, 2026-12-24 (jsiovn). The World is made from the environment's background
-# color or map, V-Ray's environment overrides and a Skylight too.
+# color or map, V-Ray's environment overrides, a Skylight and a VRaySky too.
 
 """The import pipeline: a file read (in a worker thread from a window), its scene built in steps, and _Run,
 which drains them, reports and removes what a cancelled run made."""
@@ -125,6 +125,7 @@ def _make_world(scene, desc, builder, strength, axis, state):
     costs the scene)."""
     from .build import world as build_world
     from .convert.lights import DOME_NOT_LOADED
+    from .convert.vraysky import THE_SKY
     worlds = {w.as_pointer() for w in bpy.data.worlds}
     images = {i.as_pointer() for i in bpy.data.images}
     wd = desc.world
@@ -155,6 +156,8 @@ def _make_world(scene, desc, builder, strength, axis, state):
             for block in [b for b in blocks if b.as_pointer() not in known and not b.users]:
                 blocks.remove(block)
         return "the World is not built (%s: %s): the scene keeps its World" % (type(e).__name__, e)
+    notes = dict.fromkeys(x for s in sources if s.sky is not None for x in s.sky.notes)
+    desc.issues.extend((_world_label(None), "light: %s: %s" % (THE_SKY, x)) for x in notes)
     before = scene.world
     scene.world = world
     state["made"] = world

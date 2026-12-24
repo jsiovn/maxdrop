@@ -31,6 +31,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   (measured). The camera, mirrors and glass see the environment, as there. A scene lit by a Skylight imported dark. V-Ray
   renders nothing for a Skylight, and what Corona does is not known: a line in the report there. In the EEVEE of Blender
   4.2 and 4.5 it does not light the scene.
+- Environment: a VRaySky as the environment map (Use Map on) becomes the scene's World: Blender's Sky Texture, its sun
+  where the VRaySun it follows is (or its manual sun node), as bright on the ground as V-Ray 5.2 renders it (measured)
+  times the intensity multiplier. Preetham and Hosek are the same models; PRG Clear Sky (V-Ray's default) and the CIE
+  skies become Blender's physical sky, with a line in the report. A daylight scene had a sun and a black sky. Under the
+  Scanline Renderer the sky is only seen. Blend angle, horizon offset and other settings without a counterpart are a
+  line each.
 - Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
   global light level are a line each. A VRaySky switched off (Use Map) no longer is.
 

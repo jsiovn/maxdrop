@@ -369,14 +369,15 @@ def _colors(world):
 
 
 def check_world_skylight():
-    """environment_sky and lights_standard (Scanline): the first Skylight that is on lights, the camera, mirrors and
+    """environment_sky and lights_standard (Scanline; its VRaySky read as switched off): the first Skylight that is on lights, the camera, mirrors and
     glass see the environment, black or not; environment_owner: V-Ray ignores one."""
     value = DEFAULT_UNIT * _strength()
     default = (0.95 * 255.0, 0.95 * 255.0, 255.0)  # a new Skylight's color
     for name, node, swatch, times in (("environment_sky", "FixtureSkyLight", (200, 220, 255), 1.5),
                                       ("lights_standard", "StdSky", default, 0.7)):
         light = tuple(c * times * value for c in _linear(swatch))
-        body, world = _import([name]), bpy.context.scene.world
+        with _environment(use_map=False):
+            body, world = _import([name]), bpy.context.scene.world
         black = dict.fromkeys(("camera", "glossy", "transmission"), (0.0, 0.0, 0.0))
         check("%s: its Skylight lights the diffuse rays, the others see black" % name,
               world.name == node and _is_lit(world, dict(black, diffuse=light)) and
@@ -384,7 +385,7 @@ def check_world_skylight():
         check("%s: the report says so, the node is an empty" % name,
               "\nWorld: the Skylight %s (diffuse rays), in place of %s (kept)\n" % (node, USER_WORLD) in body and
               bpy.data.objects[node].type == 'EMPTY', body[:900])
-        with _environment(background=(1.0, 0.0, 0.0)):
+        with _environment(background=(1.0, 0.0, 0.0), use_map=False):
             body, world = _import([name]), bpy.context.scene.world
         red = dict.fromkeys(("glossy", "transmission"), (value, 0.0, 0.0))
         check("%s over a red background: the camera, mirrors and glass see that" % name,

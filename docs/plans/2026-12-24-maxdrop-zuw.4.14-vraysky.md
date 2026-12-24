@@ -40,12 +40,12 @@ World line of the report names it there.
 `convert/lights/dome.py` (WorldSource.sky, label), `convert/lights/ids.py` (_SUN_PARAMS 13, 21, 22, 23),
 `convert/scene/walk.py`.
 
-- [ ] **Step 1:** Tests: daylight_vray (sun 15.008 degrees, x 0.6, PRG, every ray), lights_standard (camera, glossy,
+- [x] **Step 1:** Tests: daylight_vray (sun 15.008 degrees, x 0.6, PRG, every ray), lights_standard (camera, glossy,
   transmission; the Skylight keeps the diffuse rays), environment_sky with Use Map read as on (manual: Hosek, turbidity 5,
   x 0.03, the sun's direction, its lines); made-up suns (several, all off, none, no direction), models, black sky, dome over
   a sky, a damaged block.
-- [ ] **Step 2:** Run them on the base: they fail (`E.MAP % "VRaySky"`).
-- [ ] **Step 3:** Implement; `python -I -m unittest tests/unit/test_environment_sky.py` passes.
+- [x] **Step 2:** Run them on the base: they fail (`E.MAP % "VRaySky"`).
+- [x] **Step 3:** Implement; `python -I -m unittest tests/unit/test_environment_sky.py` passes.
 
 ### Task 2: The strength and the node
 
@@ -53,19 +53,19 @@ World line of the report names it there.
 (`sky_name()`), `maxdrop/pipeline.py` (the build's notes); tests `tests/unit/test_sky.py`, `tests/blender/checks_sky.py`,
 `checks_world.py` (check_world_skylight: lights_standard's other rays see the sky), `suite.py`.
 
-- [ ] **Step 1:** `matching()` tests: every row of the V-Ray tables is met; Hosek constant; below the lowest row.
-- [ ] **Step 2:** Implement `matching()`; the sky branch of `_source`; the pipeline adds the notes to the report.
-- [ ] **Step 3:** Blender checks: daylight_vray's node (model of the version, direction of the imported sun light, no disc,
+- [x] **Step 1:** `matching()` tests: every row of the V-Ray tables is met; Hosek constant; below the lowest row.
+- [x] **Step 2:** Implement `matching()`; the sky branch of `_source`; the pipeline adds the notes to the report.
+- [x] **Step 3:** Blender checks: daylight_vray's node (model of the version, direction of the imported sun light, no disc,
   strength), every ray reaches it; lights_standard; Forward X; the report's line and notes.
-- [ ] **Step 4:** Pins: WORLDS (`test_environment.py`), ISSUES (`test_convert_scene.py`), FIXTURE_ISSUES
+- [x] **Step 4:** Pins: WORLDS (`test_environment.py`), ISSUES (`test_convert_scene.py`), FIXTURE_ISSUES
   (`smoke_import.py`), `tests/test_first_open.py` if it counts sources.
-- [ ] **Step 5:** docs/SUPPORT.md, docs/FORMAT.md ("The World MaxDrop makes"), CHANGELOG.md. Commit with the pins named.
+- [x] **Step 5:** docs/SUPPORT.md, docs/FORMAT.md ("The World MaxDrop makes"), CHANGELOG.md. Commit with the pins named.
 
 ### Task 3: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 8468b85..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff 8468b85..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 

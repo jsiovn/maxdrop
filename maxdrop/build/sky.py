@@ -6,6 +6,7 @@
 
     node, sky_type, notes = compat.sky_texture(tree, wanted, sun, turbidity, albedo)
     background strength = strength(sky_type, wanted_irradiance, height, turbidity, albedo)
+    background strength = radiance * matching(sky_type, floors, height, turbidity)   # as bright as another sky
 
 Measured in Cycles (docs/FORMAT.md, "Blender's Sky Texture, measured"): a white floor under a World of the node alone at
 strength 1, as compat.sky_texture sets it, without the sun's disc. The numbers are the floor's horizontal irradiance in
@@ -15,6 +16,7 @@ horizon; past the first and the last row that row counts. Preetham and Hosek / W
 and end at the horizon, as the helper's sun does for them. No bpy here: the tests run it in plain Python.
 """
 import bisect
+import math
 
 HEIGHTS = (-5, -4, -3, -2, -1, 0, 1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 75, 90)
 PHYSICAL = {  # by sky_type: the irradiance at HEIGHTS (Nishita: 4.2 and 4.5, the others: 5.2)
@@ -132,3 +134,16 @@ def irradiance(sky_type, height, turbidity=2.5, albedo=0.2):
 def strength(sky_type, wanted, height, turbidity=2.5, albedo=0.2):
     """The strength at which the sky gives the ground wanted W/m2 (the mean of red, green and blue)."""
     return wanted / irradiance(sky_type, height, turbidity, albedo)
+
+
+def matching(sky_type, floors, height, turbidity=2.5):
+    """The strength at which the sky lights the ground as another renderer's, for a radiance of 1 W/m2/sr: floors
+    {turbidity: ((height, pixel), ...)}, all rising, is a white floor under the other sky at the default ground albedo
+    of irradiance(), 1 under a white environment (of radiance R, which gives the ground pi R W/m2).
+
+    Between the rows and the turbidities the strength is interpolated, not the light: the two skies change alike with
+    the sun's height, so V-Ray's floors are met within 5 % with a row left out (the light itself within 21 %). Past them
+    the first or the last one's strength counts, so a sky whose sun sinks lower fades as Blender's does."""
+    strengths = [_at(height, [h for h, _pixel in rows],
+                     [strength(sky_type, math.pi * pixel, h, t) for h, pixel in rows]) for t, rows in floors.items()]
+    return _at(turbidity, tuple(floors), strengths)
