@@ -28,10 +28,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   renders them (measured). A scene lit through its GI override imported dark. A dome light comes first; the secondary matte override is a line in the
   report. In the EEVEE of Blender 4.2 and 4.5 the GI override does not light the scene.
 - Lights: a Skylight lights the scene through its World when the Scanline Renderer is current: its color, its sky color
-  map laid over it by its amount, or the scene environment, times its multiplier, as bright as 3ds Max renders its color
-  (measured). The camera, mirrors and glass see the environment, as there. A scene lit by a Skylight imported dark. V-Ray
-  renders nothing for a Skylight, and what Corona does is not known: a line in the report there. In the EEVEE of Blender
-  4.2 and 4.5 it does not light the scene.
+  map laid over it by its amount, or the scene environment, times its multiplier, as bright and from the sides as 3ds Max
+  renders it (measured). The camera, mirrors and glass see the environment, as there. A scene lit by a Skylight imported
+  dark. V-Ray and Corona render nothing for a Skylight: a line in the report there. In the EEVEE of Blender 4.2 and 4.5
+  it does not light the scene.
 - Environment: a VRaySky as the environment map (Use Map on) becomes the scene's World: Blender's Sky Texture, its sun
   where the VRaySun it follows is (or its manual sun node), as bright on the ground as V-Ray 5.2 renders it (measured)
   times the intensity multiplier. Preetham and Hosek are the same models; PRG Clear Sky (V-Ray's default) and the CIE

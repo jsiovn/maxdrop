@@ -166,8 +166,10 @@ class Pick(unittest.TestCase):
 
     def test_which_renderer(self):
         nodes = [(1, "A", _values(on=0)), (2, "B", _values()), (3, "C", _values())]
-        for env, reason in ((_env(renderer=VRAY), S.IN_VRAY),
-                            (_env(renderer=CORONA, renderer_name="Corona"), S.IN_ANOTHER % "Corona"),
+        for env, reason in ((_env(renderer=VRAY), "the current renderer is V-Ray, which renders nothing for a Skylight"),
+                            (_env(renderer=CORONA, renderer_name="Corona 12"),
+                             "the current renderer is Corona, which renders nothing for a Skylight"),
+                            (_env(renderer=(1, 2), renderer_name="Arnold"), S.IN_ANOTHER % "Arnold"),
                             (_env(renderer=None, renderer_name=""), S.IN_ANOTHER % "not known"),
                             (None, S.IN_ANOTHER % "not known")):
             self.assertEqual(S.source(None, nodes, env, colors.GAMMA_ON),

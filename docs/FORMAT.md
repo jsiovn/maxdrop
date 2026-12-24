@@ -3050,6 +3050,35 @@ with a Skylight (0, 0.4, 0) the refraction is 0.50196, 0, 0 and the mirror 0.451
 Skylight; over a Bitmap 0.2, 0.4, 0.6 and 0.9 of that. (The Scanline Renderer clips at 1. The red of the table is
 255.)
 
+More of the Skylight under the Scanline Renderer (maxdrop-zuw.4.28; its control a white Skylight x 1: 1.0000; cast shadows
+on and off give the same where both were rendered):
+
+| Skylight | Multiplier 1 | 0.5 | 1.5 |
+|---|---|---|---|
+| (0.6, 0, 0) under a map (0.2, 0.4, 0.6) at 100 % | 0.2, 0.4, 0.6 | 0.1, 0.2, 0.3 | 0.3, 0.6, 0.9 |
+| the same map at 70 % | 0.32, 0.28, 0.42 | 0.16, 0.14, 0.21 | 0.48, 0.42, 0.63 |
+| "use scene environment", over (0, 0.8, 0) | 0, 0.8, 0 | 0, 0.4, 0 | |
+| the same over a Bitmap (0.2, 0.4, 0.6) | 0.2, 0.4, 0.6 | 0.1, 0.2, 0.3 | |
+
+- The multiplier multiplies the map, the mix and the environment as it does the color.
+- It lights from all around: a white surface alone under a white Skylight reads 1 facing up, sideways, 45 degrees down and
+  straight down, a box from below too; with "use scene environment" over 0.50196 grey it is 0.50196 in all of them. Where
+  the Skylight's node stands and how it is turned changes nothing.
+- Its map faces as in the environment slot. fixture_dome.png on white surfaces tilted 45 degrees up:
+
+  | Map | +X | +Y | -X | -Y |
+  |---|---|---|---|---|
+  | Bitmap | 0.500, 0.500, 0.707 | 0.707, 0.500, 0.500 | 0.500, 0.500, 0.293 | 0.293, 0.500, 0.500 |
+  | Bitmap, U offset 0.15 | 0.345, 0.500, 0.608 | 0.608, 0.500, 0.656 | 0.656, 0.500, 0.392 | 0.392, 0.500, 0.345 |
+
+  These are the cosine integrals of the image turned as in the slot, and V-Ray's under the GI override above. A
+  VRayBitmap at horizontal rotation 0 and 30 follows its rule of the slot, a Bitmap of U offset 0.15 taken by "use scene
+  environment" gives the same as the Skylight's own.
+
+**A Skylight under Corona 12**: nothing (maxdrop-zuw.4.28). A Skylight (0, 0.4, 0) over black and over (0.50196, 0, 0), at
+multiplier 1 and 5, without cast shadows, with "use scene environment" and with a map leaves a white patch, a mirror, a
+refraction and the camera as without it; a CoronaLight in the same scene lights the patch.
+
 **A dome and the environment**, a dome (0, 0, 0.4) over the red background:
 
 | Dome | Floor | Sky | Mirror | Refraction |
@@ -3130,7 +3159,7 @@ The checks: fixture_dome.png lights the floor 0.5006, 0.5000, 0.4997 with brute 
 engines (brute force and light cache), 0.4965, 0.4966, 0.4980 with the irradiance map, and 0.4999, 0.5000, 0.4999 with
 four times the pixels and the subdivisions; the background (51, 102, 153) 0.2, 0.4, 0.6 with that sampling and with the
 light cache. Not measured: a Bitmap's V offset, mirror and real-world scale in the environment; the secondary matte
-override where it does something; a rough reflection; a Skylight under Corona; a map in the environment other than an image and a
+override where it does something; a rough reflection; a map in the environment other than an image and a
 [VRaySky](#daylight-measured) (one in the GI override, x 3, lights the floor as in the slot: the multiplier is ignored
 there too).
 
@@ -3189,11 +3218,9 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   environment mapping, is mixed over the color by its amount a, a x map + (1 - a) x color (the 70 % row above); another
   map, or an image that is not there, is a line, and the color stands in for it. In scene environment mode the
   environment's map or background color x the multiplier, its own color and map left out. A black one is a line and no
-  source. With V-Ray current, which renders nothing for a Skylight, and with Corona or another renderer, where what it
-  does is not known, each Skylight that is on is not built (a line).
-- Not measured on a Skylight: the multiplier beside a map or in scene environment mode (it multiplies both here), the
-  directions of its map (the environment slot's here, a Bitmap's U offset too) and whether it lights a surface from below
-  (here it does, all around as a spherical dome).
+  source. With V-Ray or Corona current, which render nothing for a Skylight, and with another renderer, where what it does
+  is not known, each Skylight that is on is not built (a line). Its light comes from all around, as a spherical dome's, and
+  its map faces as the environment slot's, a Bitmap's U offset included, both as measured above (maxdrop-zuw.4.28).
 - A VRaySky in use (maxdrop-zuw.4.14, `convert/vraysky.py`) is the environment too, over any background: Blender's Sky
   Texture ([Blender's Sky Texture, measured](#blenders-sky-texture-measured)), its sun turned to the one the sky
   follows ([Which sun](#daylight-measured)): the last VRaySun made that is on, all its settings but the filter color,
@@ -5726,9 +5753,8 @@ Not shown by any fixture yet, so not stated above:
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): a Bitmap's V offset, tiling, mirror, angles and real-world scale in
-  it or on a dome light (a line each, not drawn); a VRayBitmap in this slot, none in a fixture;
-  a Skylight under the Scanline Renderer with a multiplier beside a map or the scene environment, which way its map
-  faces, whether it lights a surface from below, and a Skylight under Corona;
+  it or on a dome light (a line each, not drawn); a VRayBitmap in this slot, none in a fixture; a Skylight
+  under a renderer other than Scanline, V-Ray and Corona;
   what else no render measured: the end of [Environment, measured](#environment-measured);
   the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a

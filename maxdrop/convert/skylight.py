@@ -10,8 +10,8 @@
 The first Skylight node that is on is the light, a black one too; another one, an instance of it too, is an issue, one
 that is off gives nothing. convert.environment.world() gives it the diffuse rays: 3ds Max's Scanline Renderer lights
 surfaces with it, and the camera, mirrors and glass see the environment (measured, maxdrop-zuw.4.4: docs/FORMAT.md,
-"Environment, measured"). V-Ray 5.2 renders nothing for it, and what Corona and other renderers do no fixture shows: not
-built, an issue on each that is on.
+"Environment, measured"). V-Ray 5.2 and Corona 12 render nothing for it (maxdrop-zuw.4.4, maxdrop-zuw.4.28), and what
+another renderer does no fixture shows: not built, an issue on each that is on.
 
 - Sky color mode: its color x its multiplier, a white one of multiplier 1 as bright as a white dome light of multiplier
   1 in the default units. A sky color map covers map_amount percent of the color (measured with a white map at 70 %).
@@ -21,14 +21,16 @@ built, an issue on each that is on.
 - A map is converted as the environment's is (a Bitmap or a VRayBitmap in spherical environment mapping), in the
   directions of the environment slot. Another one is an issue, and the color stands in for it.
 
-Not measured: the multiplier beside a map or the environment, the directions of its map, and whether it lights a surface
-from below (here it does, as the World's other sources). No bpy.
+Measured (maxdrop-zuw.4.28): the multiplier multiplies the color, the map and the environment alike; a map faces as in the
+environment slot, a Bitmap's U offset and a VRayBitmap's horizontal rotation turning it; the light comes from all
+around, a surface that faces down gets as much as one that faces up; how the node is turned does not matter. No bpy.
 """
 from ..reader import classids
 from . import environment, lights
 
 NOT_BUILT = "not built: "
-IN_VRAY = "the current renderer is V-Ray, which renders nothing for a Skylight"
+IN_DARK = "the current renderer is %s, which renders nothing for a Skylight"
+DARK = {classids.VRAY_RENDERER: "V-Ray", classids.CORONA_RENDERER: "Corona"}
 IN_ANOTHER = "the current renderer is %s: whether a Skylight lights its scene is not known"
 SECOND = "a second Skylight: not imported (the first that is on, %s, is the one used)"
 MODE = "its sky mode %d is not known: its sky color is used"
@@ -59,7 +61,7 @@ def source(scene, nodes, env, swatches):
     lit = [node for node in nodes if node[2]["on"]]
     renderer = env.renderer if env is not None else None
     if renderer != classids.SCANLINE_RENDERER:
-        reason = NOT_BUILT + (IN_VRAY if renderer == classids.VRAY_RENDERER else
+        reason = NOT_BUILT + (IN_DARK % DARK[renderer] if renderer in DARK else
                               IN_ANOTHER % (env is not None and env.renderer_name or "not known"))
         return None, [(node, reason) for node, _name, _values in lit]
     if not lit:
