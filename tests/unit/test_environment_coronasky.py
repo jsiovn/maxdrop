@@ -42,7 +42,7 @@ patch_all = support.patching.patch_all
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
 CORONA = classids.CORONA_RENDERER
 SUN_AT = (-3000.0, -2000.0, 1312.0)  # FixtureCrnDaySun from its target, tools/fixtures/corona_environment.ms
-PRG, RAWA = C.STANDS_IN % "PRG Clear Sky", C.RAWA_STANDS_IN
+PRG, RAWA = C.STANDS_IN % "PRG Clear Sky", C.STANDS_IN % "Rawa-fake"
 
 
 def _open(name):
@@ -71,11 +71,11 @@ def _env(**changes):
     return env._replace(**changes)
 
 
-def _read(suns=((5, 45, 1),), node=None, env=None, others=(), **values):
+def _read(suns=((5, 45, 1),), node=None, env=None, others=(), named="", **values):
     """(env, issues) of read(): suns (node, height, on) in scene order, others (node, height) that are no CoronaSun;
-    node: what the sky's sun slot holds; values by C._PARAMS' names."""
+    node: what the sky's sun slot holds; named: the sun's name in it; values by C._PARAMS' names."""
     held = {C._PARAMS[name][0]: value for name, value in values.items()}
-    held[C._SUN_NODE] = pblock.Reference(node)
+    held[C._SUN_NODE], held[C._SUN_NAME] = pblock.Reference(node), named
     block = types.SimpleNamespace(block_id=0, issues=[], get=held.get)
     worlds = {i: _world(height) for i, height, *_on in (*suns, *others)}
     with patch_all(L, "_blocks", lambda sc, i: ({0: block}, [])):
@@ -144,8 +144,7 @@ class Fixtures(unittest.TestCase):
         scene = _open("corona_lights")
         sun = next(ld for ld in desc.lights.values() if ld.kind == L.SUN_LIGHT)
         self.assertEqual((sky.sun, sky.height), V.toward(controllers.Transforms(scene).world(sun.users[0])))
-        self.assertEqual(sky.issues, [C.NOT_IMPORTED % (C.GROUND_LEFT % (180 / 765)),
-                                      C.NOT_IMPORTED % "horizon blur 0.2", C.NOT_IMPORTED % "altitude 500"])
+        self.assertEqual(sky.issues, [C.NOT_IMPORTED % "horizon blur 0.2", C.NOT_IMPORTED % "altitude 500"])
 
 
 class InUse(unittest.TestCase):
@@ -183,11 +182,23 @@ class InUse(unittest.TestCase):
 
 
 class WhichSun(unittest.TestCase):
-    """docs/FORMAT.md, "Corona lights, measured": a CoronaSun that is off is no sun to the sky."""
+    """docs/FORMAT.md, "Corona lights, measured": a CoronaSun that is off is no sun to the sky, and the one it takes is
+    the one it names."""
+
+    def test_the_one_the_sky_names(self):
+        suns = (9, 10, 1), (5, 45, 1), (7, 60, 1)
+        for named, height in (("Node9", 10), ("Node5", 45), ("Node7", 60)):
+            for values in ({}, {"manual": 1}, {"manual": 1, "node": 3}):
+                sky = _read(suns, others=((3, 20),), named=named, **values)[0].sky
+                self.assertAlmostEqual(sky.height, height)
+                self.assertNotIn(C.SEVERAL % (3, "Node9"), sky.issues)
+        sky = _read(((9, 10, 0), (5, 45, 1), (7, 60, 1)), named="Node9")[0].sky  # named and off: no sun
+        self.assertAlmostEqual(sky.height, 45)
+        self.assertEqual(sky.issues, [C.SEVERAL % (2, "Node5"), PRG])
 
     def test_automatic_the_first_that_is_on(self):
         for suns, height, lines in ((((9, 10, 1), (5, 45, 1)), 10, [C.SEVERAL % (2, "Node9")]),
-                                    (((9, 10, 0), (5, 45, 1)), 45, [C.SEVERAL % (2, "Node5")]),
+                                    (((9, 10, 0), (5, 45, 1)), 45, []),
                                     (((5, 45, 0),), 90, [C.SUN_OFF]),
                                     (((9, 10, 0), (5, 45, 0)), 90, [C.SUN_OFF]),
                                     (((5, 45, 1),), 45, [])):
@@ -198,18 +209,25 @@ class WhichSun(unittest.TestCase):
 
     def test_manual_the_node_picked(self):
         suns, others = ((5, 45, 1), (9, 10, 0)), ((7, 30),)
-        for node, height, lines in ((5, 45, []), (9, 90, [C.SUN_OFF]), (7, 30, []),
-                                    (None, 45, [C.NO_NODE, C.SEVERAL % (2, "Node5")]),
-                                    (77, 45, [C.NO_NODE, C.SEVERAL % (2, "Node5")])):
+        for node, height, lines in ((5, 45, []), (9, 90, [C.SUN_OFF]), (7, 45, [C.NOT_A_SUN % "Node7"]),
+                                    (None, 45, [C.NO_NODE]), (77, 45, [C.NO_NODE])):
             sky = _read(suns, node, others=others, manual=1)[0].sky
             self.assertAlmostEqual(sky.height, height)
             self.assertEqual(sky.issues, lines + [PRG])
-        self.assertEqual(_read((), 7, others=others, manual=1)[0].sky.issues, [PRG])
 
-    def test_without_a_corona_sun_the_color(self):
-        for values in ({}, {"manual": 1}):
+    def test_without_a_corona_sun_one_straight_above(self):
+        """Measured with each model, and with a Point or an Omni picked."""
+        for values, more in (({}, []), ({"manual": 1}, [C.NO_NODE]),
+                             ({"manual": 1, "node": 7, "others": ((7, 30),)}, [C.NOT_A_SUN % "Node7"])):
             env, issues = _read((), **values)
-            self.assertEqual((env.sky, env.map_issue, issues), (None, C.NO_SUN, []))
+            self.assertEqual((env.sky.sun, env.sky.height, env.map_issue, issues), (V.UP, 90.0, "", []))
+            self.assertEqual(env.sky.issues, more + [C.NO_SUN, PRG])
+
+    @unittest.skipIf(conv is None, "numpy missing")
+    def test_a_hidden_sun_is_off(self):
+        with mock.patch.object(reader_scene.Node, "hidden", property(lambda node: True)):
+            desc = conv.read(os.path.join(FIXTURES, "corona_environment.max"))
+        self.assertEqual((desc.world.main.sky.height, C.SUN_OFF in desc.world.main.sky.issues), (90.0, True))
 
     def test_a_sun_without_a_direction(self):
         with patch_all(L, "sun_height", lambda world: None):
@@ -230,18 +248,34 @@ class Models(unittest.TestCase):
                              ({"volume": 1}, "volume effect"), ({"clouds": 1}, "clouds"),
                              ({"contrails": 1}, "contrails"), ({"affect_ground": 0}, "affect ground off")):
             self.assertEqual(_read(sky_model=2, **values)[0].sky.issues, [C.NOT_IMPORTED % line])
-        for values, line in (({"turbidity": 4.0}, "turbidity 4"), ({"zenith": E.BLACK}, "Rawa-fake zenith color"),
+        for values, line in (({"zenith": E.BLACK}, "Rawa-fake zenith color"),
                              ({"side": 0.5}, "Rawa-fake sun side amount")):
             self.assertEqual(_read(sky_model=1, **values)[0].sky.issues, [RAWA, C.NOT_IMPORTED % line])
         self.assertEqual(_read(sky_model=2, zenith=E.BLACK, turbidity=4.0)[0].sky.issues, [])
+        self.assertEqual(_read(sky_model=1, turbidity=4.0)[0].sky.issues, [RAWA])  # measured: it changes nothing
         self.assertEqual(_read(turbidity=4.0)[0].sky.issues, [PRG, C.TURBIDITY_LIGHT % 4.0])
 
     def test_the_ground_color(self):
         for model, color, line in ((2, (0.6,) * 3, None), (2, (0.2, 0.4, 0.6), C.GROUND_GRAY % 0.4),
-                                   (3, (0.6,) * 3, C.NOT_IMPORTED % (C.GROUND_LEFT % 0.6)), (0, (0.2,) * 3, None)):
+                                   (3, (0.6,) * 3, C.GROUND_LIGHT % 0.6), (3, (0.2,) * 3, None), (0, (0.6,) * 3, None),
+                                   (1, (0.6,) * 3, None)):
             sky = _read(sky_model=model, ground=color)[0].sky
             self.assertEqual([x for x in sky.issues if "ground" in x and x not in (PRG, RAWA)], [line] if line else [])
             self.assertAlmostEqual(sky.albedo, sum(color) / 3)
+            self.assertEqual(sky.multiplier != 1.0, model == 3 and line is not None)
+
+    def test_prg_s_ground_color_changes_its_light(self):
+        """docs/FORMAT.md: the mean pixel over that of a ground of 0.2, by height and turbidity."""
+        for turbidity, height, rows in ((2.5, 90, ((0.0, 0.867), (128 / 255, 1.213), (1.0, 1.609))),
+                                        (2.5, 45, ((0.0, 0.896), (0.4575, 1.140), (1.0, 1.468))),
+                                        (2.5, 5, ((0.0, 0.973), (128 / 255, 1.042), (1.0, 1.123))),
+                                        (2.5, -5, ((0.2, 1.0),)),
+                                        (1.7, 45, ((0.0, 0.873), (1.0, 1.594))),
+                                        (4.89, 45, ((0.0, 0.932), (1.0, 1.323))),
+                                        (9.0, 90, ((0.0, 0.914), (1.0, 1.408)))):
+            for ground, want in rows:
+                sky = _read(((5, height, 1),), ground=(ground,) * 3, turbidity=turbidity, multiplier=2.0)[0].sky
+                self.assertAlmostEqual(sky.multiplier / 2.0, want, delta=want * 0.02, msg=(turbidity, height, ground))
 
     def test_a_multiplier_that_gives_no_light(self):
         for multiplier, lines in ((0.0, []), (-1.0, [L.NEGATIVE % ("intensity multiplier", -1.0)]),
@@ -256,12 +290,13 @@ class Floors(unittest.TestCase):
 
     # docs/FORMAT.md, "Corona lights, measured": (red, green, blue) by height, turbidity 2.5
     MEASURED = {3: {90: (6.279, 7.783, 11.83), 45: (5.477, 6.772, 10.17), 20: (3.937, 4.808, 6.901),
-                    5: (1.595, 1.816, 2.343)},
+                    5: (1.595, 1.816, 2.343), 60: (8.118,) * 3, 10: (2.641, 3.139, 4.239), 2: (0.952,) * 3,
+                    1: (0.649,) * 3, 0: (0.407,) * 3, -2: (0.112,) * 3, -5: (0.0051,) * 3},
                 0: {90: (7.061, 10.80, 19.77), 45: (5.760, 8.359, 14.71), 20: (4.772, 6.249, 9.479),
                     5: (3.670, 4.209, 4.709)},
                 2: {90: (5.665, 8.879, 14.43), 45: (4.543, 7.556, 12.78), 20: (3.853, 5.832, 8.646),
                     5: (2.423, 3.119, 3.535)},
-                1: {90: (1.985, 3.990, 6.371)}}
+                1: {height: (1.987, 3.994, 6.378) for height in (90, 45, 20, 5, 0, -5)}}
     BLENDER = {0: ("PREETHAM",), 2: ("HOSEK_WILKIE",), 3: ("NISHITA", "SINGLE_SCATTERING"),
                1: ("NISHITA", "SINGLE_SCATTERING")}
 
@@ -277,24 +312,28 @@ class Floors(unittest.TestCase):
                                            msg="%s %s" % (name, height))
 
     def test_prg_by_turbidity(self):
-        """45 degrees: 1.7, 5 and 10 (past the ends of its range as at them)."""
+        """1.7, 5 and 10 at 45 degrees (past the ends of its range as at them, within 0.6 %), the ends at all heights."""
         clear, hazy = (3.492, 4.769, 8.182), (10.40, 11.36, 14.00)
-        for turbidity, rgb in ((1.7, clear), (5.0, hazy), (10.0, hazy)):
-            for name in self.BLENDER[3]:
-                self.assertAlmostEqual(self.pixel(name, 3, 45, turbidity), sum(rgb) / 3, delta=2e-3)
+        ends = {1.81: {90: (3.945, 5.377, 9.284), 60: (3.761, 5.129, 8.839), 20: (2.644, 3.619, 5.968),
+                       5: (1.304, 1.688, 2.398), 0: (0.3467, 0.3959, 0.5718), -5: (0.00256, 0.00417, 0.00954)},
+                4.89: {90: (12.453, 13.883, 17.614), 60: (11.575, 12.778, 16.044), 20: (6.357, 6.613, 7.636),
+                       5: (1.611, 1.602, 1.899), 0: (0.2538, 0.3040, 0.4424), -5: (0.00195, 0.00319, 0.00725)}}
+        for turbidity, rows in ((1.7, {45: clear}), (5.0, {45: hazy}), (10.0, {45: hazy}), *ends.items()):
+            for height, rgb in rows.items():
+                for name in self.BLENDER[3]:
+                    want = sum(rgb) / 3
+                    self.assertAlmostEqual(self.pixel(name, 3, height, turbidity), want, delta=want * 0.006,
+                                           msg=(turbidity, height, name))
 
     def test_preetham_and_hosek_are_blenders_in_other_units(self):
         """The quotient does not change with the height, so Blender's own turbidity and albedo count."""
         for model, name, quotient in ((0, "PREETHAM", 16.69), (2, "HOSEK_WILKIE", 108.6)):
-            for height in (5, 20, 45, 90):
+            for height in (-5, 0, 2, 5, 20, 45, 90):
                 self.assertAlmostEqual(sky_build.matching(name, C.FLOORS[model], height), quotient,
                                        delta=quotient * 0.006)
                 self.assertEqual(sky_build.matching(name, C.FLOORS[model], height, 5.0),
                                  sky_build.matching(name, C.FLOORS[model], height))
 
-    def test_rawa_fake_fades_as_blenders_sky(self):
-        light = [self.pixel("NISHITA", 1, height) for height in (0, 5, 20, 45, 90)]
-        self.assertEqual(light, sorted(light))
 
 
 if __name__ == "__main__":

@@ -95,7 +95,8 @@ class Rule(unittest.TestCase):
             last = (1e9,) * 3
             for tenths in range(900, 0, -5):
                 now = L.realistic_irradiance(tenths / 10.0, turbidity)
-                self.assertTrue(all(0.0 < a < b for a, b in zip(now, last)), (turbidity, tenths))
+                self.assertTrue(all(0.0 <= a < b or a == b == 0.0 for a, b in zip(now, last)), (turbidity, tenths))
+                self.assertGreater(now[0], 0.0)
                 last = now
 
     def test_the_turbidity(self):
@@ -133,9 +134,17 @@ class Rule(unittest.TestCase):
         ld, issues = describe(-30.0, color_mode=0)
         self.assertAlmostEqual(ld.power, 39.577 * math.pi)
         self.assertEqual(issues, [L.CRN_SUN_DIRECT_SET % -30.0])
-        ld, issues = describe(2.0)
-        self.assertEqual(issues, [L.CRN_SUN_LOW % (2.0, 5.0)])
-        self.assertTrue(0.0 < ld.power < NO_SKY[5][0])
+
+    def test_a_low_sun(self):
+        """Measured: the floor's pixels at 3, 2 and 1 degrees; half as much of that at half a degree."""
+        for turbidity, rows in ((None, {3: (0.4545, 0.1733, 0.0227), 2: (0.1735, 0.0509, 0.00162),
+                                        1: (0.0325, 0.00624, 0)}),
+                                (2.5, {3: (0.1904, 0.0588, 0.00356), 2: (0.0499, 0.0109, 0), 1: (0.00421, 0.00048, 0)})):
+            for height, pixel in rows.items():
+                ld, issues = describe(float(height), turbidity)
+                self.assertEqual(issues, [])
+                self.assertClose(irradiance(ld), [math.pi * p / math.sin(math.radians(height)) for p in pixel], 0.005)
+        self.assertClose(irradiance(describe(0.5)[0]), (5.85 / 2, 1.123 / 2, 0.0), 1e-6)
 
     def test_no_direction(self):
         ld, issues = describe(None)

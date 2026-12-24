@@ -255,11 +255,9 @@ CRN_MAP_POINT = "Blender lays none over a point light"
 CRN_LIST = "its %s list (%d object%s) is not imported: it lights every object"
 CRN_CAUSTICS = "visible in caustics off is not imported"
 CRN_OCCLUDE = "occlude other lights off: no Blender light blocks another's light, whatever this switch says"
-CRN_SUN_SET = "it is at or below the horizon (%g degrees high) in color mode realistic: not measured, 0 W"
+CRN_SUN_SET = "it is at or below the horizon (%g degrees high) in color mode realistic: 0 W, as in Corona"
 CRN_SUN_DIRECT_SET = ("it is below the horizon (%g degrees) and its color does not follow its height: not measured, it "
                       "keeps its strength")
-CRN_SUN_LOW = ("its light was not measured this low (%g degrees high): it is dimmed by the air it passes, as from 20 "
-               "to %g degrees")
 CRN_SUN_TURBIDITY = "the sun was not measured under a CoronaSky of turbidity %g: that of turbidity %g is used"
 MISSING = "%s is animated or not stored: %r is used"
 DOUBLE_SIDED = "double-sided: Blender's area light shines on one side, with half the power"

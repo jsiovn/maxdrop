@@ -173,7 +173,7 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
 - CoronaSun (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py) -> SUN, angle SUN_ANGLE x its size
   multiplier. Color mode direct and Kelvin: its color or temperature at DIRECT_IRRADIANCE per unit of intensity, at
   every height. Realistic: what Corona renders at its height, less under a CoronaSky of more turbidity
-  (realistic_irradiance); 0 W at and below the horizon; an issue below 5 degrees and for a turbidity that was not
+  (realistic_irradiance, measured down to the horizon); 0 W at and below it; an issue for a turbidity that was not
   measured or cannot be read. Its switches and lists as a CoronaLight's.
 
 Every light shines along its local -Z, as Blender's spot, area and sun lights do: the node transform stays. Off ->
@@ -228,7 +228,7 @@ from .ids import (
     CRN_KELVIN, CRN_TEXMAP, _CORONA_PARAMS, _CORONA_FILE, _CORONA_MAP, _CORONA_LIST, CRN_NO_SHAPE,
     CRN_UNKNOWN, CRN_NO_MAP, CRN_BOTH_SIDES, CRN_IES, CRN_DIRECTIONALITY, CRN_LIST, CRN_CAUSTICS, CRN_OCCLUDE,
     CRN_REALISTIC, _CORONA_SUN_PARAMS, _CORONA_SUN_LIST, _CORONA_SKY_TURBIDITY, CRN_SUN_SET, CRN_SUN_DIRECT_SET,
-    CRN_SUN_LOW, CRN_SUN_TURBIDITY, CRN_CYLINDER_SHAPE, CRN_IES_MISSING, CRN_IES_BALLAST, CRN_IES_SHAPE, FACE_FLAT,
+    CRN_SUN_TURBIDITY, CRN_CYLINDER_SHAPE, CRN_IES_MISSING, CRN_IES_BALLAST, CRN_IES_SHAPE, FACE_FLAT,
     FACE_SIDE, CRN_SPREAD, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_KEPT, CRN_MAP_ISSUE, CRN_MAP_LOST, CRN_MAP_NOTHING, CRN_MAP_POINT,
     CRN_MAP_PEELED, CRN_MAP_PATTERN,
     SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST, SUN_OZONE, SUN_LOW,

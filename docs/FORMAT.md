@@ -3258,33 +3258,33 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - Under Corona (maxdrop-zuw.4.18; the renderer's block 0, [Corona lights](#corona-lights)) "background" is what
   `bg.source` names: 0 and 3 3ds Max's environment, 1 Corona's own (`bg.color`, or the map in `bg.texmap` when 1013 is
   on), and then 3ds Max's color and slot map count for nothing, without a line. 2, LightMix's multiple maps, and a value
-  that is not known give no World and a line; an override that is on is then a line too (not measured). The three
-  overrides count over 3ds Max's environment as over Corona's own, as measured
+  that is not known are a line and no source; LightMix keeps the overrides, each `bg.mapCount` times as bright, as
+  measured (maxdrop-zuw.4.30), with an unknown value they are a line too. The three overrides count over 3ds Max's environment as over Corona's own, as measured
   ([Corona lights, measured](#corona-lights-measured)); each serves its own rays alone, unlike V-Ray's reflection /
   refraction one, and none lights a surface. White, the environment's and an override's, is 1 W/m²/sr x Light Strength;
-  the camera sees a direct override with the gamma off as a background, the value decoded. A map there is converted as
-  the environment's; its strength, its direction and what an override's map does in Corona were not measured. Another
+  the camera sees a direct override with the gamma off as a background, the value decoded. A map there and in an
+  override is converted as the environment's, as bright and turned as Corona renders it (maxdrop-zuw.4.30). Another
   map, or an image that is not there: the color, a line. A renderer whose block has no 1057 of type 1 (another Corona)
   is a line, and 3ds Max's environment is used, without overrides.
 - A CoronaSky in use under Corona (maxdrop-zuw.4.19, `convert/coronasky.py`), in the environment slot or in `bg.texmap`,
-  is the environment as a VRaySky is: Blender's Sky Texture without a disc, turned to its sun. Automatic (110 is 0):
-  the first CoronaSun in scene order that is on; several are a line (which one Corona takes was not rendered; the name
-  in 111 is not read). By hand: the node in 109, none there as automatic (Corona's documentation, a line); a node that
-  is no CoronaSun gives the direction of its +Z, an assumption. A CoronaSun that is off, all of them when automatic, is
-  a sun straight above, as measured, a line. A scene without a CoronaSun (or with none that can be read) was not
-  rendered: no sky, the color stands in for it, a line. Under another renderer a CoronaSky is a line.
+  is the environment as a VRaySky is: Blender's Sky Texture without a disc, turned to its sun, the one Corona takes
+  (measured, maxdrop-zuw.4.30). Automatic (110 is 0): of the CoronaSuns that are on and not hidden (the node's own flag)
+  the one 111 names; when it names none of them the first in scene order, a line with several. By hand: the CoronaSun in
+  109; none there, or a node that is none, as automatic, a line. A CoronaSun that is off, all of them when automatic,
+  and a scene without one (or with none that can be read) are a sun straight above, a line. Under another renderer a
+  CoronaSky is a line.
 - Its strength: a white environment's unit x the intensity multiplier x (Corona's floor / Blender's at strength 1).
-  Preetham is 16.67 to 16.72 and Hosek & Wilkie 108.0 to 109.1 times Blender's at 5, 20, 45 and 90 degrees (turbidity
-  2.5, ground color 0.2): the same skies in other units, so the turbidity (2 to 10) and Hosek's ground albedo (the mean of
-  the ground color) are left to Blender's model; how Corona's change with them was not rendered. PRG Clear Sky gets the
-  physical sky (a line) at Corona's floor by height; its turbidity changes the strength alone (a line), by the floors
-  rendered at 45 degrees and held at the ends of its range, 1.81 and 4.89 (Corona's documentation; the floors at 5 and
-  10 are the same); that the other heights change alike is an assumption. Rawa-fake gets the physical sky at the one
-  floor rendered, of a sun straight above, and fades with the height as Blender's sky. Between the heights the quotient
-  is interpolated, below 5 degrees that row's counts (not rendered).
+  Preetham is 16.64 to 16.73 and Hosek & Wilkie 108.0 to 109.1 times Blender's from 90 degrees to below the horizon and
+  at turbidity 2, 2.5, 3.5, 5 and 10: the same skies in other units, so the turbidity (2 to 10) and Hosek's ground albedo
+  (the mean of the ground color, within 3 %) are left to Blender's model. PRG Clear Sky gets the physical sky (a line) at
+  Corona's floor by height and turbidity, held past the ends of its range, 1.81 and 4.89 (Corona's documentation; the
+  floors at 1.7, 5 and 10 are theirs within 0.6 %); its turbidity and its ground color change the strength alone (a line
+  each), the ground color by the shares above, linear between black, 0.2 and white (within 2 % of the grounds rendered).
+  Rawa-fake gets the physical sky at its one floor, whatever the height and turbidity. Between the heights the quotient
+  is interpolated.
 - A line each when the World shows the sky: a horizon blur, an altitude, a volume effect, clouds, contrails or an "affect
-  ground" that is not a new CoronaSky's (0, 0, off, off, off, on: the class dump of maxdrop-zuw.1, Corona 12), a ground
-  color other than 0.2 without Hosek & Wilkie or a colored one with it, Rawa-fake's turbidity, colors and amounts. A
+  ground" that is not a new CoronaSky's (0, 0, off, off, off, on: the class dump of maxdrop-zuw.1, Corona 12), a colored
+  ground with Hosek & Wilkie, Rawa-fake's colors and amounts. A
   CoronaSky in one of Corona's overrides or in LightMix's list is not converted.
 - With Use Map off a map counts for nothing. An ambient color, a tint, a level that are not the
   defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
@@ -3339,7 +3339,10 @@ the direct override, decoded (the file's gamma is off), in every channel. corona
 (maxdrop-zuw.4.19), the sun at 20 degrees, a row, x 0.7: the mean is 1.0028 of Corona's Hosek & Wilkie with the turbidity
 and the ground color read as 2.5 and 0.2, 0.9989 of its PRG Clear Sky, 1.0004 of its Preetham; by channel Hosek is 2.691,
 4.066, 6.109 against 2.697, 4.082, 6.052, PRG Clear Sky 2.783, 3.485, 4.671 against 2.756, 3.366, 4.831. As the file is
-(turbidity 3.5, a ground of 0.301) the floor is 3.516, 4.776, 6.521, which was not rendered in Corona.
+(turbidity 3.5, a ground of 0.301) the floor is 3.516, 4.776, 6.521, 1.010 of Corona's mean. With other skies in its
+place (maxdrop-zuw.4.30; 17 floors: PRG at the ends of its range, at 2, 0 and -2 degrees and over black and white,
+Rawa-fake at 90, 20 and 0, Preetham and Hosek at other turbidities) the mean is within 1 % of the rows of [Corona lights,
+measured](#corona-lights-measured), 2.5 % for Hosek over white.
 
 The Skylights, Cycles 5.2 (maxdrop-zuw.4.11), a white diffuse plane. Read as with the gamma on: environment_sky's floor
 is 1.1761, 1.2937, 1.4995 against (200, 220, 255) / 255 x 1.5 = 1.1765, 1.2941, 1.5, lights_standard's 0.6648, 0.6648,
@@ -4039,10 +4042,19 @@ surface that faces the sun, is π times the pixel / sin(height):
 | 45 | 35.23 29.41 24.62 | 156.5 130.7 109.4 | 33.03 27.10 22.10 | 146.7 120.4 98.21 |
 | 20 | 13.97 10.81 7.619 | 128.3 99.31 69.99 | 12.21 9.121 6.096 | 112.1 83.78 55.99 |
 | 5 | 1.385 0.7080 0.2043 | 49.91 25.52 7.364 | 0.8150 0.3632 0.0806 | 29.38 13.09 2.906 |
+| 3 | 0.4545 0.1733 0.0227 | 27.28 10.40 1.363 | 0.1904 0.0588 0.0036 | 11.43 3.530 0.214 |
+| 2 | 0.1735 0.0509 0.0016 | 15.62 4.582 0.146 | 0.0499 0.0109 0 | 4.492 0.981 0 |
+| 1 | 0.0325 0.0062 0 | 5.850 1.123 0 | 0.0042 0.0005 0 | 0.758 0.086 0 |
+| 0 | 0.0001 0 0 | | 0 0 0 | |
+| -2 | 0 0 0 | | 0 0 0 | |
 
 - The sky's turbidity (its own light multiplied by 0) dims and reddens the realistic sun: at 45 degrees 35.60 29.81
   25.05 at 1.7, 34.85 29.00 24.16 at 2, 29.64 23.62 18.40 at 3.5, 25.32 19.29 14.02 at 5. The sky model (0, 2, 3) does
   not matter to it.
+- Only the sky in use dims it (maxdrop-zuw.4.30; a sky of turbidity 5 times 0, the sun at 45 degrees: 35.23 29.41 24.62
+  without a sky, 25.32 19.29 14.02 under it): in 3ds Max's slot with `bg.source` 0 (not with Use Map off, not with source
+  1), in `bg.texmap` with source 1 (not switched off, not with source 0 or 2), in LightMix's list with source 2; in an
+  override it does not.
 - Color mode 0 (direct) and 1 (Kelvin) do not depend on the height: white is 39.577 sin(height), E 124.3 W/m² (39.577,
   27.985, 3.4493 at 90, 45 and 5 degrees); under a sky of turbidity 5 the direct white is the same (27.991 at 45
   degrees; Kelvin was not rendered under a sky); the color multiplies (255 200 150 at 45 degrees: 27.985 21.949
@@ -4062,9 +4074,34 @@ over about 2.5 degrees):
 - The intensity multiplies (2 at 45 degrees: 10.95 13.54 20.32), the sun's own intensity does not change the sky, and
   sun and sky add (45 degrees: 38.50 33.87 32.26 together).
 - PRG at 45 degrees by turbidity: 3.492 4.769 8.182 at 1.7, 10.40 11.36 14.00 at 5 and the same at 10.
+- The mean of the three channels at the ends of PRG's range and with a low sun (maxdrop-zuw.4.30):
+
+  | Turbidity | 90 | 60 | 45 | 20 | 10 | 5 | 3 | 2 | 1 | 0 | -2 | -5 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | 1.81 | 6.202 | 5.910 | 5.488 | 4.077 | 2.835 | 1.796 | | 0.970 | | 0.438 | 0.118 | 0.0054 |
+  | 2.5 | 8.631 | 8.118 | 7.473 | 5.215 | 3.339 | 1.918 | 1.262 | 0.952 | 0.649 | 0.407 | 0.112 | 0.0051 |
+  | 4.89 | 14.65 | 13.47 | 11.88 | 6.869 | 3.547 | 1.704 | | 0.777 | | 0.333 | 0.092 | 0.0041 |
+
+- Preetham and Hosek & Wilkie with a low sun, 3, 2, 1, 0, -2 and -5 degrees: 3.847 3.667 3.502 3.324 3.320 3.322 and
+  2.321 1.932 1.497 1.070 1.073 1.072: below the horizon they stay as at it. By turbidity (2, 3.5, 5 and 10): Preetham
+  9.461 11.57 14.35 21.11 at 45 degrees and 7.911 6.924 7.574 9.716 at 20, Hosek 7.807 9.562 11.97 25.55 and 5.827 6.827
+  8.114 11.38.
+- Rawa-fake (1) with its sun on: 1.987 3.994 6.378 at every height from 90 to -5, at turbidity 2.5 and 5.
+- **The ground color** (103; turbidity 2.5 unless said; the mean over that of a ground of 0.2): it changes nothing in
+  Preetham and Rawa-fake. PRG: black 0.867 0.884 0.896 0.942 0.973 0.980 at 90, 60, 45, 20, 5 and 0 degrees, 128 grey
+  1.213 1.195 1.163 1.100 1.042 at the first five, white 1.609 1.549 1.468 1.277 1.123 1.106; at turbidity 1.81, 45
+  degrees, 0.873 and 1.594, at 4.89 0.932 and 1.323, at 90 degrees 0.914 and 1.408; (200, 100, 50) at 45: 7.891 7.466
+  10.20. Hosek at 45 degrees: 7.335 over black, 11.90 over white, 9.471 over (200, 100, 50).
+- **Which sun** (maxdrop-zuw.4.30; two to four CoronaSuns of different heights, made in several orders): one that is
+  off or hidden is passed over; among the others neither the first nor the last made nor the first name is taken (of A,
+  B, C and D made in either order C, of A and B A), but always the one whose name 111 holds after the render, saved
+  and loaded again too. By hand with none picked, and with a Point or an Omni picked: as automatic. Without a CoronaSun
+  (111 is "No suitable sun found in the scene"): a sun straight above, in each model.
+- corona_environment as it is (turbidity 3.5, a ground of 0.301, horizon blur 0.1, altitude 300, x 0.7): 3.584 4.785
+  6.305; at turbidity 2.5 and a ground of 0.2 2.683 4.064 6.034, without the blur and the altitude 2.701 4.086 6.057.
 - A CoronaSun that is switched off is no sun to the sky, chosen automatically or by hand (by hand: rendered at 45
-  degrees only): whatever its height, the floor gets what a sun straight above gives (6.27 7.77 11.82). Rawa-fake (1),
-  rendered with the sun off only: 1.985 3.990 6.371.
+  degrees only): whatever its height, the floor gets what a sun straight above gives (6.27 7.77 11.82). Rawa-fake (1)
+  with the sun off: 1.985 3.990 6.371.
 
 **Exposure** (tone mapping on; a CoronaLightMtl plane of 0.5). Every operator switched off renders as tone mapping off
 (0.5); the default stack gives 0.3743. Simple Exposure is in stops: 0, +1, -1 and +3 give 0.5, 1, 0.25 and 4.
@@ -4109,6 +4146,11 @@ The three overrides do the same with `bg.source` 0 over 3ds Max's background (0.
 the three together show in the camera, the mirror and the refraction and give the diffuse patch 0: an override lights
 no diffuse surface.
 
+With `bg.source` 2 the overrides count too, each once per map of LightMix's list (`bg.mapCount`, 1111;
+maxdrop-zuw.4.30): with 1, 2 and 3 maps, whatever their colors, the camera sees a direct override of 0.8 as 0.8, 1.6 and
+2.4, the mirror and the refraction theirs alike, and none lights the floor. A map in an override: a Bitmap of (0.2, 0.4,
+0.6) shows as 0.4 0.8 1.2 with two.
+
 **A map in 3ds Max's environment under Corona 12** (`bg.source` 0; maxdrop-zuw.4.26; the images, the directions and the
 rows of [Environment, measured](#environment-measured), 3ds Max's gamma off):
 
@@ -4122,6 +4164,11 @@ rows of [Environment, measured](#environment-measured), 3ds Max's gamma off):
 | the same under fixture_dome.png, U offset 0; 0.15 | 0.5004, 0.5008, 0.5013; 0.5003, 0.5015, 0.5005 |
 | the same under the ramp | 0.5014, 0.7551, 0 |
 | a VRayBitmap (Auto) of the 128 grey: the floor | 0.2159 |
+
+The same in Corona's own environment (`bg.texmap` with `bg.source` 1; maxdrop-zuw.4.30): the floor under the 128 grey
+0.5025, under (51, 102, 153) 0.2002 0.4005 0.6008, under fixture_dome.png 0.5009 0.5035 0.5019; u toward +X, +Y, -X, -Y
+0.751, the seam, 0.249, 0.500, at U offset 0.15 0.600, 0.851, 0.098, 0.349, v 0.614 and 0.390 at +20 and -20 degrees.
+And in each of the three overrides, for its own rays: u and v the same (a mirror shows them times 0.996).
 
 So a map there faces as in V-Ray, the U offset included, and is worth a background of its color: the unit above. With the
 gamma on the grey Bitmap's floor is 0.2195: Corona decodes it as V-Ray does ([Scene gamma](#scene-gamma)), and with the
@@ -4199,14 +4246,14 @@ each.
 **A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier
 (the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
 Strength 1 too. Color mode 0 and 1: 39.577 π = 124.3 at every height, times the color or `texmaps.corona_kelvin`. Mode
-2: the row of its height; between two rows, and below 5 degrees, ln E is linear in the air mass (Kasten and Young; the
-inner rows are found from their neighbors within 3 %). Without a CoronaSky in use the rows without a sky; with one,
-those of turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and k 0.0757,
+2: the row of its height; between two rows ln E is linear in the air mass (Kasten and Young; the inner rows are found
+from their neighbors within 3 %), toward a row of 0 E is linear in the height. Without a CoronaSky in use the rows
+without a sky; with one, those of turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and k 0.0757,
 0.0966, 0.129 red green blue, fitted on the pixels at 45 degrees (within 3 % of all five); that it holds at other
 heights is an assumption. A turbidity outside 1.7 to 5 takes the nearest of the two, one that is animated or not
-stored is 2.5, a height below 5 degrees is extrapolated, and at and below the horizon a realistic sun is 0 W (not
-rendered): a line in the report each. The sky is the one in use (`bg.source`: the environment slot's, or
-`bg.texmap`'s); that a sky Corona does not use leaves the sun alone was not measured.
+stored is 2.5, and at and below the horizon a realistic sun is 0 W, as rendered: a line in the report each. The sky is
+the one in use (`bg.source`: the environment slot's, or `bg.texmap`'s), as measured; one in LightMix's list, which dims
+the sun in Corona, is not read.
 
 **Corona's exposure in MaxDrop** (`maxdrop/convert/tonemap.py`, maxdrop-zuw.4.20). With Corona at reference 0 of the
 RenderEnvironment and 331 on, the chain from 390 is walked over 10001 to its start, at most 64 operators, none twice;
@@ -4221,8 +4268,8 @@ file without a camera sets the exposure too (neither fixture has one), but for 0
 same import gave the exposure or the scene camera. The other operators that are on are one line, those at the
 values above left out.
 
-Not measured: a map in an override or in `bg.texmap` as light; the PRG sky's
-altitude and volume effect, the clouds, the ground color, the horizon blur; a textured CoronaSun;
+Not measured: the sky's altitude and horizon blur each alone, its volume effect and clouds, "affect ground" off; the
+realistic sun under another turbidity at other heights than 45 degrees; a textured CoronaSun;
 `nondirectionalFake`, an IES file of photometric type A or B; a system unit other than millimeters; Reinhard's and Filmic's
 curves.
 
@@ -5858,10 +5905,7 @@ Not shown by any fixture yet, so not stated above:
   list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam);
   Photographic Exposure under a VRayPhysicalCamera without an exposure of its own and in a view through no camera; an
   exclude or include list that holds nodes (none seen in a file: its reading is tested on made-up values); a
-  CoronaLight's directionality between the measured values; the size of a CoronaSun's disc, the realistic sun below 5
-  degrees, and under a turbidity outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; a sun in color
-  mode direct or Kelvin below the horizon; which of several CoronaSuns a
-  CoronaSky follows, what it follows with none picked by hand or a node that is no CoronaSun, and without a CoronaSun;
-  its floor below 5 degrees, by the turbidity but for PRG Clear Sky at 45 degrees, and Rawa-fake's with its sun on;
-  whether a CoronaSky that `bg.source` leaves unused dims the sun; the visibility overrides with `bg.source` 2; what
-  else no render measured: the end of [Corona lights, measured](#corona-lights-measured).
+  cylinder's light with a narrow IES file (lower than its open tube accounts for); by what rule Corona takes one of
+  several CoronaSuns before it stores the name; the size of a CoronaSun's disc, and the realistic sun under a turbidity
+  outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; a sun in color mode direct or Kelvin below the
+  horizon; what else no render measured: the end of [Corona lights, measured](#corona-lights-measured).

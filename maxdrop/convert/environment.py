@@ -31,7 +31,8 @@ else its background color (measured, maxdrop-zuw.4.4: docs/FORMAT.md, "Environme
   and 3, is 3ds Max's; 1 is Corona's own, its color, or its map when it has one that is switched on; 2, LightMix's
   multiple maps, and a value that is not known are an issue and no source, and 3ds Max's color and map do not count.
   Its overrides replace the environment, 3ds Max's too, each for its own rays alone: direct for the camera, reflections
-  for glossy rays, refractions for transmission rays. None lights a diffuse surface.
+  for glossy rays, refractions for transmission rays, with LightMix each once per map of its list (maxdrop-zuw.4.30).
+  None lights a diffuse surface.
 - The environment feeds every ray, but no diffuse one under the Scanline Renderer, which lights nothing with it (a
   mirror and glass show it). A renderer no fixture shows is taken as the Scanline Renderer, with an issue.
 - The map in use is the source when it is a Bitmap or a VRayBitmap in spherical environment mapping, whatever the
@@ -77,6 +78,7 @@ _OVERRIDE_TYPES = (4, 2, 0, pblock.TEXMAP, 4)  # of the five: bool, color, float
 CORONA_SLOT, CORONA_BLOCK = 0, 0  # the Corona renderer's reference, the id of the block there
 CORONA_SOURCE, SOURCE_TYPE = 1057, 1  # bg.source, an int
 FROM_MAX, FROM_CORONA, FROM_LIGHTMIX = (0, 3), 1, 2  # its values
+CORONA_MAPS = 1111  # bg.mapCount, an int: how many maps LightMix's list has
 # as _OVERRIDES, None for what Corona does not have: a multiplier, and a switch for its own environment
 _CORONA_OWN = ((None, 192, None, 1001, 1013), "Corona's environment", BLACK)
 _CORONA_OVERRIDES = {"direct": ((151, 190, None, 1002, 1014), "Corona's direct visibility override", BLACK),
@@ -108,7 +110,7 @@ MATTE = "V-Ray's secondary matte override is not imported: it showed no effect i
 CORONA_UNREAD = "Corona's environment settings cannot be read (%s): 3ds Max's environment is used"
 CORONA_ELSEWHERE = "this Corona holds them elsewhere"
 NO_CONTROLLER = "a controller is missing"
-LIGHTMIX = "Corona's environment is LightMix's multiple maps: not imported"
+LIGHTMIX = "Corona's environment is LightMix's multiple maps: not imported (its overrides are)"
 SOURCE = "Corona's environment source %d is not imported: it is not known"
 WITH_SOURCE = "%s is not imported: the environment it overrides is not"
 DROPPED = "%s is not imported: %s is the World"
@@ -116,9 +118,10 @@ NO_RAY = "%s feeds no ray (invisible, it affects nothing): %s is the World"
 DARK = "%s gives no light: it is black"
 
 
-class Override(collections.namedtuple("Override", "label color multiplier map")):
+class Override(collections.namedtuple("Override", "label color multiplier map scale", defaults=(1.0,))):
     """One of V-Ray's or Corona's overrides that is on: label its name; color as stored (0 to 1); map the object index
-    of the map that takes the place of color and multiplier, None without one, switched off or not converted."""
+    of the map that takes the place of color and multiplier, None without one, switched off or not converted; scale
+    multiplies either."""
     __slots__ = ()
 
 
@@ -321,8 +324,14 @@ def _corona(scene, renderer, env, issues):
         issues.extend(met)
         return env._replace(overrides=overrides)
     none = env._replace(background=BLACK, map=None, map_name="", map_issue="", use_map=False)
+    if source == FROM_LIGHTMIX:  # each of its maps adds the overrides once more (measured with 1, 2 and 3)
+        maps = block.param(CORONA_MAPS)
+        count = maps.values[0] if maps is not None and maps.values else None
+        scale = float(max(1, count)) if isinstance(count, int) else 1.0
+        issues.extend([LIGHTMIX] + met)
+        return none._replace(overrides=Overrides(*(x and x._replace(scale=scale) for x in overrides)))
     if source != FROM_CORONA:
-        issues.append(LIGHTMIX if source == FROM_LIGHTMIX else SOURCE % source)
+        issues.append(SOURCE % source)
         issues.extend([WITH_SOURCE % x.label for x in overrides if x is not None] + unread)
         return none
     before = len(issues)
@@ -462,7 +471,7 @@ def world(dome, env, swatches, sky=None):
     if env is None:
         return _world(dome, None, None, Overrides(), sky)
     return _world(dome, env, environment_source(env, swatches),
-                  Overrides(*(x and OverrideSource(x, swatches, env.unit) for x in env.overrides)), sky)
+                  Overrides(*(x and OverrideSource(x, swatches, env.unit * x.scale) for x in env.overrides)), sky)
 
 
 def _dark(source):

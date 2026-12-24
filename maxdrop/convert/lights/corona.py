@@ -18,7 +18,7 @@ from .ids import (
     AREA, CRN_BOTH_SIDES, CRN_CAUSTICS, CRN_CD, CRN_COLOR, CRN_CYLINDER, CRN_CYLINDER_SHAPE,
     CRN_DEFAULT, CRN_DIRECTIONALITY, CRN_DISK, CRN_IES, CRN_IES_BALLAST, CRN_IES_MISSING, CRN_IES_SHAPE,
     CRN_KELVIN, CRN_LIST, CRN_LM, CRN_LX, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_ISSUE, CRN_MAP_KEPT, CRN_MAP_POINT,
-    CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SPREAD, CRN_SUN_DIRECT_SET, CRN_SUN_LOW,
+    CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SPREAD, CRN_SUN_DIRECT_SET,
     CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK, LUMENS_PER_WATT, MAX_FLOAT,
     NO_FILE, POINT, RECTANGLE, SHAPE, SUN_ANGLE, SUN_LIGHT, SUN_NO_DIRECTION, TEXMAP,
 )
@@ -33,13 +33,14 @@ SPREADS = ((0.0, 180.0, 1.0), (0.25, 180.0, 1.457 / 1.45), (0.3, 177.9, 1.493 / 
 DIRECT_IRRADIANCE = 39.577 * math.pi  # W/m^2 of a white sun of intensity 1 in the modes direct and Kelvin, any height
 SKY_TURBIDITY = 2.5  # of the CoronaSky the second table was rendered under
 TURBIDITIES = (1.7, 5.0)  # rendered, 45 degrees high
-LOWEST = 5.0  # degrees, rendered
 # (height in degrees, W/m^2 on a surface facing a realistic sun of intensity 1: red, green, blue): without a sky, and
 # under a CoronaSky of turbidity 2.5
 NO_SKY_FACING = ((90.0, (165.4, 140.8, 123.9)), (45.0, (156.5, 130.7, 109.4)), (20.0, (128.3, 99.31, 69.99)),
-                 (LOWEST, (49.91, 25.52, 7.364)))
+                 (5.0, (49.91, 25.52, 7.364)), (3.0, (27.28, 10.40, 1.363)), (2.0, (15.62, 4.582, 0.146)),
+                 (1.0, (5.850, 1.123, 0.0)), (0.0, (0.0, 0.0, 0.0)))
 SKY_FACING = ((90.0, (158.2, 133.1, 114.9)), (45.0, (146.7, 120.4, 98.21)), (20.0, (112.1, 83.78, 55.99)),
-              (LOWEST, (29.38, 13.09, 2.906)))
+              (5.0, (29.38, 13.09, 2.906)), (3.0, (11.43, 3.530, 0.214)), (2.0, (4.492, 0.981, 0.0)),
+              (1.0, (0.758, 0.086, 0.0)), (0.0, (0.0, 0.0, 0.0)))
 _EXTINCTION = (0.0757, 0.0966, 0.129)  # per air mass and unit of turbidity over SKY_TURBIDITY, from 45 degrees
 
 
@@ -200,15 +201,18 @@ def corona_light(key, name, v, meters, swatches, scale, issues, profile=None):
 
 def realistic_irradiance(height, turbidity=None):
     """W/m^2 per channel that a CoronaSun of intensity 1 in color mode realistic gives a surface facing it, at a height
-    above the horizon; turbidity: that of the CoronaSky in use, which dims it, None without one. Between two rows, and
-    below the lowest, the logarithm is linear in the air mass, as the four rows are within 3 %."""
+    above the horizon; turbidity: that of the CoronaSky in use, which dims it, None without one. Between two rows the
+    logarithm is linear in the air mass, as the rows from 5 degrees up are within 3 %; toward a row of 0 the light is
+    linear in the height."""
     rows = NO_SKY_FACING if turbidity is None else SKY_FACING
+    height = min(max(height, 0.0), 90.0)
     mass = air_mass(height)
-    upper, lower = next(((a, b) for a, b in zip(rows, rows[1:]) if height >= b[0]), rows[-2:])
+    upper, lower = next((a, b) for a, b in zip(rows, rows[1:]) if height >= b[0])
     start, end = air_mass(upper[0]), air_mass(lower[0])
-    f = (mass - start) / (end - start)
+    f, down = (mass - start) / (end - start), (upper[0] - height) / (upper[0] - lower[0])
     over = 0.0 if turbidity is None else turbidity - SKY_TURBIDITY
-    return tuple(a * (b / a) ** f * math.exp(-k * mass * over) for a, b, k in zip(upper[1], lower[1], _EXTINCTION))
+    return tuple((a * (b / a) ** f if b > 0 else a * (1.0 - down)) * math.exp(-k * mass * over)
+                 for a, b, k in zip(upper[1], lower[1], _EXTINCTION))
 
 
 def _facing(v, height, sky, swatches, issues):
@@ -225,8 +229,6 @@ def _facing(v, height, sky, swatches, issues):
     if height <= 0:
         issues.append(CRN_SUN_SET % height)
         return 0.0, 0.0, 0.0
-    if height < LOWEST:
-        issues.append(CRN_SUN_LOW % (height, LOWEST))
     if sky is None:
         return realistic_irradiance(height)
     if sky.issue is not None:

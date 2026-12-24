@@ -106,6 +106,8 @@ def check_world_corona_sky():
         strength = back.inputs["Strength"].default_value
         want = 0.7 * _strength() * sky.matching(asked, coronasky.FLOORS[changes.get("sky_model", 2)],
                                                 math.degrees(node.sun_elevation), 3.5)
+        if changes:  # PRG's light over a ground of 0.301, 20 degrees at turbidity 3.5
+            want *= 1.0 + 0.277 * (230.0 / 765.0 - 0.2) / 0.8 * (1.0 - 0.33 * 1.0 / 2.39)
         check(label + ": Corona's light on the ground", math.isclose(strength, want, rel_tol=1e-4),
               "%s %s" % (strength, want))
         check(label + ": the report names the model and what is left out",

@@ -73,7 +73,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     swatches = None  # the scene's swatch rule, read for the first light
     skylights = []  # (node, its name, its values) of each Skylight
     suns = []  # (node, its base object, its values) of each VRaySun
-    corona_suns = []  # (node, its values) of each CoronaSun
+    corona_suns = []  # (node, its values) of each CoronaSun, a hidden one off: Corona's sky passes it over
     env, env_issues = environment.read(scene)
     corona_sky = lights.corona_sky(scene, env)
     unseen = {}  # camera base object index -> why it is not built
@@ -145,7 +145,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 if base in light_params and lights.is_sun(light_params[base]):
                     suns.append((i, base, light_params[base]))
                 if base in light_params and lights.is_corona_sun(light_params[base]):
-                    corona_suns.append((i, light_params[base]))
+                    corona_suns.append((i, dict(light_params[base], on=light_params[base]["on"] and not node.hidden)))
                 if light is None and base in light_params and lights.is_mesh_light(light_params[base]):
                     refused = (base, _offset(t, i))
                     if refused in emitter_refused:  # not described again for each node

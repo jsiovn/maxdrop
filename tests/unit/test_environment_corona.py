@@ -33,7 +33,7 @@ reader_scene = importlib.import_module(support._PKG + ".reader.scene")
 texmaps = importlib.import_module(support._PKG + ".convert.texmaps")
 
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
-SOURCE, COLOR, MAP, MAP_ON = 1057, 192, 1001, 1013
+SOURCE, COLOR, MAP, MAP_ON, MAPS = 1057, 192, 1001, 1013, 1111
 DIRECT, REFLECTION, REFRACTION = (151, 190, 1002, 1014), (153, 191, 1003, 1015), (172, 189, 1012, 1016)
 DIRECT_NAME, REFLECTION_NAME, REFRACTION_NAME = ("Corona's direct visibility override", "Corona's reflections override",
                                                  "Corona's refractions override")
@@ -131,8 +131,21 @@ class Read(unittest.TestCase):
             self.assertEqual((env.background, env.map, env.use_map, env.map_issue, env.overrides, issues),
                              (E.BLACK, None, False, "", E.Overrides(), [line]))
             self.assertEqual(E.world(None, env, colors.GAMMA_ON), (None, []))
-        env, issues = self.read({SOURCE: 2, REFLECTION[0]: 0, REFRACTION[0]: 0})
-        self.assertEqual((env.overrides, issues), (E.Overrides(), [E.LIGHTMIX, E.WITH_SOURCE % DIRECT_NAME]))
+        env, issues = self.read({SOURCE: 7, REFLECTION[0]: 0, REFRACTION[0]: 0})
+        self.assertEqual((env.overrides, issues), (E.Overrides(), [E.SOURCE % 7, E.WITH_SOURCE % DIRECT_NAME]))
+
+    def test_lightmix_keeps_the_overrides(self):
+        """Measured with lists of 1, 2 and 3 maps: each override is that many times as bright, its color and its map."""
+        for maps, scale in ((1, 1.0), (2, 2.0), (3, 3.0), (0, 1.0), (pblock.Animated(None), 1.0)):
+            env, issues = self.read({SOURCE: 2, MAPS: maps})
+            self.assertEqual([x and (x.label, x.scale) for x in env.overrides],
+                             [None, (REFLECTION_NAME, scale), (REFRACTION_NAME, scale), (DIRECT_NAME, scale)])
+            self.assertEqual((env.background, env.map, issues), (E.BLACK, None, [E.LIGHTMIX, CHECKER]))
+            wd, _issues = E.world(None, env, colors.GAMMA_ON)
+            self.assertEqual((wd.diffuse, wd.camera.radiance, wd.camera.color),
+                             (None, scale, env.overrides.direct.color))
+        source = E.OverrideSource(E.Override("x", E.WHITE, 1.0, 5, 3.0), colors.GAMMA_ON, 3.0)
+        self.assertEqual((source.radiance, source.plain), (3.0, 3.0))
 
     def test_its_own_map(self):
         """A Bitmap is the source, of its class and mapping; switched off, the color; another one a line."""
@@ -223,7 +236,7 @@ class Read(unittest.TestCase):
         cut = pblock.Param(DIRECT[1], None, 0, None, b"", "cut short")
         line = E.OVERRIDE_UNREAD % (DIRECT_NAME, "cut short")
         for source, others in ((0, [CHECKER]), (1, [CHECKER]), (3, [CHECKER]),
-                               (2, [E.LIGHTMIX, E.WITH_SOURCE % REFLECTION_NAME, E.WITH_SOURCE % REFRACTION_NAME]),
+                               (2, [E.LIGHTMIX, CHECKER]),
                                (7, [E.SOURCE % 7, E.WITH_SOURCE % REFLECTION_NAME, E.WITH_SOURCE % REFRACTION_NAME])):
             issues = self.read({SOURCE: source, DIRECT[1]: cut})[1]
             self.assertEqual(sorted(issues), sorted(others + [line]), source)
