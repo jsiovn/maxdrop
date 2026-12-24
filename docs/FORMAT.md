@@ -3099,6 +3099,39 @@ Corona; a map in the environment other than an image and a
 [VRaySky](#daylight-measured) (one in the GI override, x 3, lights the floor as in the slot: the multiplier is ignored
 there too).
 
+### The World MaxDrop makes
+
+A source per kind of ray (maxdrop-zuw.4.8, `convert/environment.py`; the build `build/world.py`):
+
+| | Camera | Diffuse | Glossy | Transmission |
+|---|---|---|---|---|
+| background, V-Ray or Corona current | background | background | background | background |
+| background, the Scanline Renderer or another one (a line for that) current | background | none | background | background |
+| visible dome | dome | dome | dome | dome |
+| invisible dome | background | dome | dome | background |
+| dome with affect diffuse off | dome | background, as without the dome | dome | dome |
+| dome with affect specular and reflections off | dome | dome | background | dome |
+
+- The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
+  ([Corona lights, measured](#corona-lights-measured)), x Light Strength. With the gamma off the camera sees the
+  value decoded, as a dome's.
+- A black background is no source, as every new scene has one: without a dome no World is made (the scene keeps its
+  own, no line), and a dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray
+  shows the black there).
+- A map in use (Use Map on, a map at reference 5) is a line in the report and the background color stands in for it
+  until its rule exists; with Use Map off it counts for nothing. An ambient color, a tint, a level that are not the
+  defaults, an animated value and a background a dome hides are a line each.
+- One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).
+
+Blender side, rendered with a color per kind of ray on 4.2.23, 4.5.16 and 5.2: the Light Path node tells camera rays, then
+Is Glossy Ray (reflections and refractions), then Is Reflection Ray. Cycles gives each surface its own source on all
+three. When a source has an image, Cycles samples the World as a light without a kind of ray and takes the last branch, the
+diffuse one: a rough mirror (roughness 0.4) then got an eighth of its light from the diffuse source (5.2; exact with
+the World's sampling off, or with plain colors). EEVEE has one lookup for reflections and refractions, so glass shows
+the mirrors' source; in 4.2 and 4.5 the diffuse light comes from it too. EEVEE ignores the switched-off kinds
+(`cycles_visibility`). environment_vray_color over a white diffuse plane, Cycles 5.2: 0.0612, 0.1559, 0.3514, as sRGB
+0.2745, 0.4313, 0.6274, V-Ray's (70, 110, 160) / 255 times 0.9998.
+
 ### Daylight, measured
 
 V-Ray 5.2 renders of a VRaySun and a VRaySky by the sun's height (maxdrop-zuw.4.5; `3dsmaxbatch`; the scenes are not

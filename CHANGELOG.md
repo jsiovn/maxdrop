@@ -8,6 +8,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+### Added
+
+- Environment: a background color that is not black becomes the scene's World, as bright as V-Ray 5.2 and Corona 12
+  render it (measured) times Light Strength; under the Scanline Renderer it is seen but lights nothing. The World
+  before is kept, with a fake user.
+- Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
+  dome, the diffuse or glossy ones it does not affect) see the background color, as in V-Ray, where 1.2.0 left the
+  background out. The report's "World:" line names each source with its rays.
+- Report: an environment map in use that is not imported yet, an ambient color, a global light tint and a global light
+  level are a line each. A VRaySky switched off (Use Map) no longer is.
+
 ### Fixed
 
 - Modifiers: a TurboSmooth or MeshSmooth on a primitive or an extrusion smooths 3ds Max's polygons: the cap of a
