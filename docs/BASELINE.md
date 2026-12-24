@@ -589,6 +589,90 @@ Why, in 1.2.0:
 - Material parity (the M2 gate's tool), not lower than 1.1.0: scene A 214 of 214, scene B 220 of 220, the fixtures 265
   of 265 (244 of 244).
 
+## Version 1.3.0: the gate
+
+The World from a scene's environment, the VRaySun by its height, and Corona's lights, sun, sky and exposure, measured on
+2026-12-24 on the 1.3.0 release candidate: the add-on at `f888555`, its manifest still 1.2.0 (the release bumps it). The
+machine of 1.2.0's gate. Scenes A, B and C have a black environment and no Corona light, so they show that nothing else
+changed; the new rules are measured on the fixtures.
+
+### Scenes A, B and C
+
+- First open (`tools/first_open.py`) on 5.2.0, 4.5.16 and 4.2.23, scene C on 5.2.0: every answer as in 1.2.0 (A and B
+  all yes on all three; C exposed no and scale no). No "World:" line in the report and the scene's World left alone;
+  the same objects, lights, modifiers, polygons and textures.
+- Mean luminance on 5.2.0 0.079 (A), 0.335 (B) and 0.443 (C), clipped 0.2 %, 0.06 % and 8.9 %, as in 1.2.0. The
+  images of A and C are those of 1.2.0, pixel for pixel.
+- Scene B's VRaySun, 25.7 degrees high in the override color mode, has 0.753 of its strength in 1.2.0 and the same
+  white. The view hardly sees it: 0.13 % of the image's values differ, none by more than 0.016, and the mean and the
+  clipped share stay 0.335 and 0.06 %.
+- Material parity (the M2 gate's tool), not lower than 1.2.0: scene A 214 of 214, scene B 220 of 220, the fixtures 277
+  of 277 (265 of 265).
+
+`tools/baseline.py` on Blender 5.2.0, three runs each (scene C one), the slowest given. In brackets 1.2.0 as its gate
+measured it; run again between these it took 16.7, 21.2 and 27.4 s:
+
+| | Budget | 1.3.0 (1.2.0) |
+|---|---:|---:|
+| Scene A wall time | 30 s | 16.3 s (16.8 s) |
+| Scene A import time (operator) | | 15.2 s (15.3 s) |
+| Scene A peak memory | 2 GB | 1.48 GB (1.48 GB) |
+| Scene B wall time | 102 s | 20.4 s (20.8 s) |
+| Scene B import time (operator) | | 19.1 s (19.5 s) |
+| Scene B peak memory | 6 GB | 1.42 GB (1.42 GB) |
+| Scene C wall time | | 26.9 s (27.4 s) |
+| Scene C import time (operator) | | 25.1 s (25.8 s) |
+| Scene C peak memory | | 2.37 GB (2.37 GB) |
+
+### Worlds and lights against V-Ray, Corona and 3ds Max
+
+Each fixture imported with the default options and rendered in Cycles on 5.2.0 (no denoising, linear pixels, the mean of
+the 8 x 8 center pixels): a white diffuse floor, and for a World also a mirror, an IOR 1 refraction and the camera. The
+number is MaxDrop's over the reference of [FORMAT.md](FORMAT.md)'s "measured" sections, the channel farthest from 1.
+Corona's rows are times 1.43: Light Strength's default fits V-Ray, 1 fits Corona.
+
+The fixtures are saved with the gamma off, where a renderer's pixel is the value shown and MaxDrop decodes a swatch. So
+the reference is taken times the decoded swatch ("as imported"), and once more the file is read as with the gamma on and
+compared with the renderer's own pixel. "Shown" is what the floor shows as imported over what the renderer shows: it is
+not 1 where a multiplier is not 1, which [SUPPORT.md](SUPPORT.md) states.
+
+| Fixture | Source | As imported | Gamma on | Shown, red green blue |
+|---|---|---:|---:|---|
+| vray_dome (control) | a texture, half a sphere, x 2 | 0.956 | 0.975 | |
+| environment_color | background, Scanline: seen, no light on the floor | 0.999 | 1.000 | 1.00 1.00 1.00 (camera) |
+| environment_vray_color | background, V-Ray | 0.999 | 1.000 | 1.00 1.00 1.00 |
+| environment_vray_map | Bitmap, V-Ray | 0.975 | 0.975 | 1.46 1.45 1.46 |
+| environment_dome | dome x 1.6 (floor, mirror), background (glass, camera) | 0.999 | 1.000 | 0.78 0.77 0.77 |
+| environment | V-Ray's overrides x 1.7, 0.6, 2.2, the colors (its images are not there) | 0.999 | 1.000 | 0.77 0.75 0.74 |
+| environment_owner | a Skylight under V-Ray, black: no World | none made | | |
+| environment_sky | Skylight x 1.5, Scanline | 1.000 | 1.000 | 0.80 0.80 0.80 |
+| | VRaySun, 54.2 degrees | 1.000 | 1.000 | |
+| lights_standard | Skylight x 0.7, Scanline | 1.000 | 1.000 | 1.22 1.22 1.22 |
+| | VRaySun, 54.2 degrees | 1.000 | 1.000 | |
+| daylight_vray | VRaySun, 15.0 degrees | 1.001 | | |
+| corona_lights | Corona's color and its three overrides | 1.000 | 1.000 | |
+| | 14 CoronaLights: sphere, rectangle, disk, lm, cd, lx, Kelvin, texture, scaled… | 1.010 | 1.010 | |
+| | the cylinder, lying | 1.001 | 1.001 | |
+| | CoronaSun, direct | 1.000 | 1.000 | |
+| corona_environment | CoronaSky, 20 degrees, the mean | 1.008 | | |
+
+- The cylinder was the one miss, 0.79: fixed here (it was a sphere shining evenly). In the 40 cm setup of FORMAT.md it is
+  1.06, as its light stands at the cylinder's end.
+- Not judged. daylight_vray's sky: 15 degrees is not a measured height; its floor is 1.016 of the value half way between
+  10 and 20 degrees, and with its sun moved to 10, 20 and 45 degrees 1.000 of V-Ray's. Straight up it is 0.941 1.498
+  2.496 (V-Ray about 0.98 1.42 2.46). corona_environment's sky by channel is 5.018 6.820 9.318 against 5.125 6.843
+  9.016, straight up 1.603 2.753 5.192. lights_standard's sky lights nothing (Scanline); straight up it is 2.867 3.842
+  6.250.
+- Not measured, so not compared: the CoronaSun of corona_environment, 20 degrees high under a turbidity of 3.5 (11.203
+  7.880 4.793; read at turbidity 2.5, a measured row, 0.999), and a CoronaLight of directionality 0.7 (as a light of
+  200 mm 117 times an even one below it, between Corona's 89 at 0.65 and 152 at 0.75).
+- Known and a line in the report: a CoronaLight that emits on both sides lights only the side it faces (Corona 0.72 on
+  the other, x 1000).
+- An image under V-Ray's GI override, put beside a copy of the fixture environment (one color, 51 102 153): with the
+  gamma on 1.000; with it off 0.12 0.64 0.94, as a VRayBitmap's curve applied twice is drawn as a power of 5, right
+  within 0.008 of the value but not in the dark. As the environment's Bitmap with the gamma on it is 1.14 1.00 0.98 of
+  V-Ray's, which decodes by the power 2.2 where Blender uses the sRGB curve. Both rules are older than 1.3.0.
+
 ## Reproduce
 
 ```powershell
