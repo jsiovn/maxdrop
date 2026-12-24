@@ -3017,6 +3017,19 @@ environment coordinates whatever it set before; set afterwards they stay.
 - Secondary matte: no effect found. A plane with a VRayMtlWrapper (matte surface and "matte for secondary rays"), seen
   in the mirror, shows the background with the override on or off, a color or a map (through the patch: on, a map). How
   V-Ray uses it is not known; it lights no floor.
+- A map in an override faces as in the environment slot (maxdrop-zuw.4.27; a (51, 102, 153) Bitmap in the slot, so that an
+  override without effect shows). The mirror and the refraction under the reflection / refraction override, and the
+  refraction under the refraction override, read u 0.751, the seam, 0.249, 0.500 toward +X, +Y, -X, -Y of a Bitmap,
+  0.600, 0.851, 0.098, 0.349 at U offset 0.15, and a VRayBitmap's 0.5, 0.751, the seam, 0.249 at horizontal rotation 0 and
+  0.584, 0.835, 0.082, 0.333 at 30. Under the GI override a white plane tilted 45 degrees up toward each side is lit as
+  by the same map in the slot, fixture_dome.png:
+
+  | Map in the GI override | +X | +Y | -X | -Y |
+  |---|---|---|---|---|
+  | Bitmap | 0.501, 0.500, 0.708 | 0.707, 0.500, 0.501 | 0.500, 0.500, 0.293 | 0.293, 0.500, 0.500 |
+  | Bitmap, U offset 0.15 | 0.345, 0.500, 0.608 | 0.608, 0.500, 0.656 | 0.655, 0.499, 0.391 | 0.392, 0.500, 0.344 |
+  | VRayBitmap, horizontal rotation 0 | 0.293, 0.500, 0.500 | 0.499, 0.500, 0.707 | 0.707, 0.500, 0.501 | 0.500, 0.501, 0.294 |
+  | VRayBitmap, horizontal rotation 30 | 0.332, 0.500, 0.591 | 0.591, 0.500, 0.669 | 0.669, 0.500, 0.409 | 0.409, 0.501, 0.330 |
 
 **A Skylight**, V-Ray current: nothing. A Skylight (0, 0.4, 0) lights no floor and shows nowhere, over black or red, at
 multiplier 1, 2 or 5, with "use scene environment", with a map, two of them, its shadows on, under brute force, light
@@ -3162,8 +3175,8 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - V-Ray's overrides (maxdrop-zuw.4.10; the renderer's block 7 above) stand between the dome and the environment: the
   rays a dome serves see the dome, the camera never sees an override. Strength: the color x the multiplier in a white
   background's unit, or the map alone, its multiplier left out. Its map is converted as the environment's (a Bitmap or a
-  VRayBitmap in spherical mapping); the directions of a map in an override were not measured, V-Ray's of the
-  environment's slot are used, a Bitmap's U offset too. Another map, or an image that is not there: the color x the
+  VRayBitmap in spherical mapping), with the same directions, a Bitmap's U offset too, as V-Ray's (above,
+  maxdrop-zuw.4.27). Another map, or an image that is not there: the color x the
   multiplier and a line. An override that is on and black makes its rays see black, but when the environment and every
   override are black no World is made. A line each: the secondary matte override, a refraction override without the
   reflection / refraction one, an override a dome hides. A block without an override's five ids at their types (bool,
@@ -5714,7 +5727,6 @@ Not shown by any fixture yet, so not stated above:
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): a Bitmap's V offset, tiling, mirror, angles and real-world scale in
   it or on a dome light (a line each, not drawn); a VRayBitmap in this slot, none in a fixture;
-  the directions of a map in one of V-Ray's overrides, and whether a Bitmap's U offset turns it there;
   a Skylight under the Scanline Renderer with a multiplier beside a map or the scene environment, which way its map
   faces, whether it lights a surface from below, and a Skylight under Corona;
   what else no render measured: the end of [Environment, measured](#environment-measured);

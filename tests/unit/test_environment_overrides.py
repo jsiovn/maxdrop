@@ -10,6 +10,7 @@ it, damaged and of another V-Ray, the source each kind of ray gets, and a map wi
 import contextlib
 import importlib
 import json
+import math
 import os
 import sys
 import types
@@ -23,12 +24,15 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests import lights_support as support  # noqa: E402 (after the loader)
 
-L, classids, colors = support.L, support.classids, support.colors
+L, classids, colors, texmaps = support.L, support.classids, support.colors, support.texmaps
 E = importlib.import_module(support._PKG + ".convert.environment")
+materials = importlib.import_module(support._PKG + ".convert.materials")
+assets = importlib.import_module(support._PKG + ".reader.assets")
 cfb = importlib.import_module(support._PKG + ".reader.cfb")
 chunks = importlib.import_module(support._PKG + ".reader.chunks")
 controllers = importlib.import_module(support._PKG + ".reader.controllers")
 pblock = importlib.import_module(support._PKG + ".reader.pblock")
+reader_materials = importlib.import_module(support._PKG + ".reader.materials")
 reader_scene = importlib.import_module(support._PKG + ".reader.scene")
 
 FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
@@ -296,6 +300,35 @@ class Rays(unittest.TestCase):
             self.assertEqual((source.color, source.radiance, source.texmap), (swatches.color(GREEN), 2.0 * UNIT, None))
         source = _world(gi=_gi(multiplier=2.0, texmap=MAP))[0].diffuse
         self.assertEqual((source.radiance, source.texmap), (UNIT, MAP))
+
+
+class Turn(unittest.TestCase):
+    """Which way a map faces in each override: as in the environment slot, V-Ray 5.2's pixels (maxdrop-zuw.4.27)."""
+
+    def check(self, name, pick, turned):
+        """u toward +X, +Y, -X, -Y of a fixture's map, in each of the three overrides."""
+        with cfb.CompoundFile(os.path.join(FIXTURES, name + ".max")) as cf:
+            scene = reader_scene.Scene.from_file(cf)
+            graph = reader_materials.MaterialGraph(scene)
+            found = types.SimpleNamespace(find=lambda path, resolved: ("found", path))
+            tex = texmaps.TexmapConverter(graph, assets.AssetTable.from_file(cf), textures=found,
+                                          swatches=colors.of_scene(scene))
+            texmap = pick(E.read(scene)[0])
+            ir = tex.convert(materials.MapRef(texmap), texmaps.COLOR, GREEN)
+        wd = _world(gi=_gi(texmap=texmap), reflection=_reflection(texmap=texmap), refraction=_refraction(texmap=texmap))[0]
+        for source in (wd.diffuse, wd.glossy, wd.transmission):
+            self.assertIsInstance(source, E.OverrideSource)
+            dt, issues = L.dome_texture(ir, graph, source)
+            self.assertEqual(issues, [], source.label)
+            for quarter, u in enumerate(turned):
+                got = 0.5 + quarter / 4.0 + dt.turn / (2.0 * math.pi)
+                self.assertAlmostEqual((got - u + 0.5) % 1.0, 0.5, delta=0.003, msg=source.label)
+
+    def test_a_bitmap_and_its_u_offset(self):
+        self.check("environment_vray_map", lambda env: env.map, (0.600, 0.851, 0.098, 0.349))  # offset 0.15
+
+    def test_a_vray_bitmap(self):
+        self.check("environment", lambda env: env.overrides.gi.map, (0.5, 0.75, 1.0, 0.25))  # horizontal rotation 0
 
 
 class Lost(unittest.TestCase):

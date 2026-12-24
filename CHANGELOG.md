@@ -24,8 +24,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   environment out. The report's "World:" line names each source with its rays.
 - Environment: V-Ray's environment overrides, with V-Ray the current renderer: the GI override lights the scene, the
   reflection / refraction override is what mirrors and glass show, the refraction override what glass shows while that
-  one is on, at their color times their multiplier or by their map alone, as V-Ray 5.2 renders them (measured). A scene
-  lit through its GI override imported dark. A dome light comes first; the secondary matte override is a line in the
+  one is on, at their color times their multiplier or by their map alone, turned as in the environment, as V-Ray 5.2
+  renders them (measured). A scene lit through its GI override imported dark. A dome light comes first; the secondary matte override is a line in the
   report. In the EEVEE of Blender 4.2 and 4.5 the GI override does not light the scene.
 - Lights: a Skylight lights the scene through its World when the Scanline Renderer is current: its color, its sky color
   map laid over it by its amount, or the scene environment, times its multiplier, as bright as 3ds Max renders its color
