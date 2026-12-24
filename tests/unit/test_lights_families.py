@@ -835,7 +835,7 @@ class Fixtures(unittest.TestCase):
             "StdTargetSpot": ("SPOT", None, 0.0, 0.0, 0.0, 60.0, blend(60, 20), 3000.0 * CD, True, both),
             "StdTargetDirect": ("SUN", None, 0.0, 0.0, 0.0, 0.0, 0.0, 1500.0 * 0.8 / 683.0, True, both),
             "StdDirect": ("SUN", None, 0.0, 0.0, 0.0, 0.0, 0.0, 1500.0 * 1.2 / 683.0, True, both),
-            "StdSun": ("SUN", None, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5 * 77.338659 * 1500.0 / 683.0, True, both)})
+            "StdSun": ("SUN", None, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5 * 77.338588 * 1500.0 / 683.0, True, both)})
         self.assertEqual(self.light("lights_standard", "StdOmniNegative").watts, 0.0)
         self.assertAlmostEqual(self.light("lights_standard", "StdSun").angle, math.radians(0.53 * 3), delta=1e-9)
 

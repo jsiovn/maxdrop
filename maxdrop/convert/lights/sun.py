@@ -13,8 +13,8 @@
 import math
 
 from .ids import (
-    LUMENS_PER_WATT, LUX_PER_UNIT, SUN_DIRECT, SUN_DIRECT_SET, SUN_FILTER, SUN_NEAREST, SUN_NO_DIRECTION, SUN_OVERRIDE,
-    SUN_SET,
+    LUMENS_PER_WATT, LUX_PER_UNIT, SUN_DIRECT, SUN_DIRECT_SET, SUN_FILTER, SUN_LOW, SUN_NEAREST, SUN_NO_DIRECTION,
+    SUN_OVERRIDE, SUN_OZONE, SUN_SET,
 )
 
 PIXEL_IRRADIANCE = LUX_PER_UNIT / LUMENS_PER_WATT  # W/m^2 that light a white surface to a pixel of 1
@@ -69,13 +69,14 @@ _EXTINCTION = (0.083, 0.104, 0.137)  # per air mass and unit of turbidity over T
 
 def sun_height(world):
     """The height in degrees above the horizon that a light of this world matrix (reader rows: the local axes in world
-    space, Z up) shines from: its local +Z, since it shines along -Z, wherever it stands. Rounded to 6 decimals (part of
-    a light's key); None when the axis has no length or is not finite."""
+    space, Z up) shines from: its local +Z, since it shines along -Z, wherever it stands. Rounded to 3 decimals: a
+    light's key holds it, and a file's float32 matrices of one height differ past the fifth. None when the axis has no
+    length or is not finite."""
     x, y, z = world[2][:3]
     flat = math.hypot(x, y)
     if not math.isfinite(flat) or not math.isfinite(z) or (flat == 0 and z == 0):
         return None
-    return round(math.degrees(math.atan2(z, flat)), 6)
+    return round(math.degrees(math.atan2(z, flat)), 3) + 0.0  # not -0.0
 
 
 def by_height(rows, height):
@@ -124,10 +125,10 @@ def vray_sun(v, height, tint, issues):
     pairs = [("color mode %d", v["color_mode"], mode), ("sky model %d", v["sky_model"], model)]
     if model != MODEL_PRG:  # which has the same sun at every turbidity and ozone
         pairs.append(("turbidity %g", v["turbidity"], turbidity))
-        if abs(v["ozone"] - OZONE) > 1e-6:  # the file holds a float32
-            pairs.append(("ozone %.3g", v["ozone"], OZONE))
+        if abs(v["ozone"] - OZONE) > 0.001:
+            issues.append(SUN_OZONE % (v["ozone"], OZONE))
         if turbidity != TURBIDITY and height < TURBIDITY_HEIGHT:
-            pairs.append(("turbidity %g's dimming at a height of %%.3g degrees" % turbidity, height, TURBIDITY_HEIGHT))
+            issues.append(SUN_LOW % (height, TURBIDITY_HEIGHT))
     pairs = [(text % asked, text % used) for text, asked, used in pairs if asked != used]
     if pairs:
         issues.append(SUN_NEAREST % tuple(", ".join(texts) for texts in zip(*pairs)))

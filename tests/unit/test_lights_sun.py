@@ -14,6 +14,7 @@ import importlib
 import json
 import math
 import os
+import struct
 import sys
 import types
 import unittest
@@ -73,11 +74,22 @@ class Height(unittest.TestCase):
         """It shines along its local -Z: the axis decides, not the place; a scale or a mirror does not."""
         r = math.sqrt(0.5)
         for z, want in (((0.0, 0.0, 1.0), 90.0), ((0.0, 0.0, 0.01), 90.0), ((r, 0.0, r), 45.0),
-                        ((-3.0, 0.0, 3.0), 45.0), ((0.0, 2.0, 0.0), 0.0), ((0.0, math.sqrt(0.75), -0.5), -30.0), ((0.0, 0.0, -1.0), -90.0)):
+                        ((-3.0, 0.0, 3.0), 45.0), ((0.0, 2.0, 0.0), 0.0), ((0.0, math.sqrt(0.75), -0.5), -30.0),
+                        ((0.0, 0.0, -1.0), -90.0)):
             self.assertAlmostEqual(L.sun_height(world(z)), want, delta=1e-6, msg=z)
         self.assertEqual(L.sun_height(world((0.0, 0.0, 1.0), at=(5000.0, 0.0, 5000.0))), 90.0)
-        mirrored = (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (r, 0.0, r), (0.0, 0.0, 0.0)
-        self.assertEqual(L.sun_height(mirrored), 45.0)
+        self.assertEqual(L.sun_height(world((-r, 0.0, -r))), -45.0)  # a mirror along the light's own Z turns it round
+
+    def test_one_height_is_one_key(self):
+        """The same height at 40 headings, the matrix in single precision as in a file; no minus zero."""
+        def heights(height):
+            c, s = math.cos(math.radians(height)), math.sin(math.radians(height))
+            turns = [math.radians(9.0 * k) for k in range(40)]
+            return {L.sun_height(world(struct.unpack("<3f", struct.pack("<3f", c * math.cos(t), c * math.sin(t), s))))
+                    for t in turns}
+        for height in (89.0, 37.3, 15.0, 1.0):
+            self.assertEqual(heights(height), {height})
+        self.assertEqual(str(L.sun_height(world((1.0, 0.0, -1e-9)))), "0.0")
 
     def test_no_direction(self):
         for z in ((0.0, 0.0, 0.0), (math.inf, 0.0, 0.0), (0.0, 0.0, math.nan)):
@@ -88,10 +100,22 @@ class Height(unittest.TestCase):
 
 
 class Table(Case):
+    def test_it_is_the_table_of_the_docs(self):
+        with open(os.path.join(support.ROOT, "docs", "FORMAT.md"), encoding="utf-8") as f:
+            text = f.read()
+        rows = text[text.index("| Height | Model 4: floor | facing the sun |"):].split("\n\n")[0].splitlines()[2:]
+        cells = [[c.strip() for c in row.strip("|").split("|")] for row in rows]
+        self.assertEqual(len(cells), 17)
+        for column, model in ((2, 4), (6, HOSEK)):
+            for row in cells:
+                got = L.sun_irradiance(float(row[0]), model)
+                for a, b in zip(got, row[column].split()):
+                    self.assertAlmostEqual(a, UNIT * float(b), delta=1e-9, msg=(row[0], model))
+
     def test_the_rows_and_between_them(self):
         for height, pixel in ((90.0, (80.39, 66.54, 58.52)), (45.0, (75.19, 60.48, 50.67)),
-                              (15.0, (50.31, 33.85, 21.36)), (12.5, (43.45, 27.69, 16.18)), (1.0, (0.1941, 0.01574, 0.0)),
-                              (0.5, (0.09705, 0.00787, 0.0))):
+                              (15.0, (50.31, 33.85, 21.36)), (12.5, (43.45, 27.69, 16.18)),
+                              (1.0, (0.1941, 0.01574, 0.0)), (0.5, (0.09705, 0.00787, 0.0))):
             ld, issues = describe(height)
             self.assertLit(ld, pixel)
             self.assertEqual(issues, [], height)
@@ -187,13 +211,20 @@ class SkyModel(Case):
                 (45.0, dict(sky_model=9, turbidity=30.0), dict(), ("sky model 9", "sky model 4")),
                 (45.0, dict(sky_model=-1), dict(sky_model=0), ("sky model -1", "sky model 0")),
                 (45.0, dict(color_mode=7), dict(), ("color mode 7", "color mode 0")),
-                (45.0, dict(sky_model=1, turbidity=30.0, ozone=0.5), dict(sky_model=1, turbidity=20.0),
-                 ("turbidity 30, ozone 0.5", "turbidity 20, ozone 0.35")),
+                (45.0, dict(sky_model=5, color_mode=3), dict(),
+                 ("color mode 3, sky model 5", "color mode 0, sky model 4")),
+                (45.0, dict(sky_model=1, turbidity=30.0), dict(sky_model=1, turbidity=20.0),
+                 ("turbidity 30", "turbidity 20")),
                 (45.0, dict(sky_model=1, turbidity=1.0), dict(sky_model=1, turbidity=2.0),
                  ("turbidity 1", "turbidity 2"))):
             ld, issues = describe(height, **asked)
             want, none = describe(height, **used)
             self.assertEqual((ld.power, ld.color, issues, none), (want.power, want.color, [L.SUN_NEAREST % texts], []))
+
+    def test_ozone_is_not_imported(self):
+        ld, issues = describe(10.0, sky_model=HOSEK, ozone=1.0)
+        self.assertLit(ld, (29.26, 17.16, 6.666))
+        self.assertEqual(issues, [L.SUN_OZONE % (1.0, 0.35)])
         self.assertEqual(describe(45.0, sky_model=1, ozone=0.3499999940395355)[1], [])  # the float32 a file holds
 
     def test_the_dimming_below_5_degrees(self):
@@ -203,8 +234,7 @@ class SkyModel(Case):
         for got, want in zip(factors(3.0), factors(5.0)):
             self.assertAlmostEqual(got, want, delta=1e-12)
         self.assertEqual(describe(3.0, sky_model=HOSEK, turbidity=4.0)[1],
-                         [L.SUN_NEAREST % ("turbidity 4's dimming at a height of 3 degrees",
-                                           "turbidity 4's dimming at a height of 5 degrees")])
+                         [L.SUN_LOW % (3.0, 5.0)])
         self.assertEqual(describe(3.0, sky_model=HOSEK)[1], [])
 
 
@@ -245,8 +275,8 @@ class Fixtures(Case):
 
     @unittest.skipIf(conv is None, "numpy missing")
     def test_the_suns(self):
-        """By hand between the rows: the first two 54.20424 degrees high (60 and 50), the last 15.00797 (20 and 15)."""
-        high, low = (77.338659, 63.445264, 54.027877), (50.32339, 33.863135, 21.373246)
+        """By hand between the rows: the first two 54.204 degrees high (60 and 50), the last 15.008 (20 and 15)."""
+        high, low = (77.338588, 63.445204, 54.027816), (50.32344, 33.863184, 21.373296)
         for fixture, multiplier, pixel, tint in (("lights_standard", 0.5, high, (255, 230, 200)),
                                                  ("environment_sky", 0.8, high, (255, 240, 210)),
                                                  ("daylight_vray", 0.6, low, (255, 255, 255))):

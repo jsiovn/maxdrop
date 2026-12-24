@@ -200,11 +200,13 @@ IES_UNREAD = ("its power is taken as its flux: V-Ray scales the IES file's cande
 IES_DARK = "its IES file %s gives no light: 0 W"
 IES_SHAPE = "its %s light shape is a sphere %g m across"
 NO_FILE = "(no file)"
-SUN_SET = "it is at or below the horizon (%.3g degrees high): 0 W, as in V-Ray"
-SUN_DIRECT_SET = ("it is below the horizon (%.3g degrees) and its color mode is direct: not measured, it keeps its "
+SUN_SET = "it is at or below the horizon (%g degrees high): 0 W, as in V-Ray"
+SUN_DIRECT_SET = ("it is below the horizon (%g degrees) and its color mode is direct: not measured, it keeps its "
                   "strength")
-SUN_NO_DIRECTION = "its node's scale is 0: its direction is not known, it shines as a sun at the zenith"
+SUN_NO_DIRECTION = "its node has no usable direction (a scale of 0): it shines as a sun at the zenith"
 SUN_NEAREST = "the sun was not measured in V-Ray with %s: it is taken with %s"
+SUN_OZONE = "its ozone %.3g is not imported: it has the light of ozone %g (more ozone dims it, most when it is low)"
+SUN_LOW = ("the dimming by its turbidity was not measured this low (%g degrees high): it is dimmed as at %g degrees")
 MISSING = "%s is animated or not stored: %r is used"
 DOUBLE_SIDED = "double-sided: Blender's area light shines on one side, with half the power"
 TEXMAP = "its texture is not imported: the light has its color"

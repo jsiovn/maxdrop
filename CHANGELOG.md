@@ -40,8 +40,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   filter color or as its color mode says, where 1.2.0 gave every sun the strength of the zenith and its filter color.
   A scene with a VRaySun looks different: with the default sky model (PRG Clear Sky) and a white filter the sun has 1.03
   times the light it had when it stands straight above, 0.93 times at 45 degrees, 0.81 at 30, 0.53 at 15, 0.11 at 5 and
-  none at or below the horizon (a line in the report), and it turns from slightly to deeply orange; in color mode direct
-  it has 0.015 times (V-Ray's 1500 lx per unit). Its two lines in the report are gone.
+  none at or below the horizon (a line in the report), and it turns from slightly to deeply orange; the other sky models
+  have a sun of their own, which turbidity dims; in color mode direct it has 0.015 times (V-Ray's 1500 lx per unit).
+  Its two lines in the report are gone.
 
 ### Fixed
 

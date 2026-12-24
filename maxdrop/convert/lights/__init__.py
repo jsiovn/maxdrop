@@ -123,8 +123,8 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   height (convert.lights.sun; docs/FORMAT.md, "Daylight, measured"), per unit of its multiplier: color mode 0 the sky
   model's times the filter color, 2 the sky model's mean times the filter color, 1 the filter color alone (1500 lx per
   unit at every height). 0 W at and below the horizon but in mode 1 (an issue). Turbidity dims the sun of the sky
-  models 0 to 3; what was not measured (another ozone under these, a turbidity outside 2 to 20 or below 5 degrees)
-  takes the nearest that was, an issue.
+  models 0 to 3; a turbidity outside 2 to 20, and one below 5 degrees, were not measured: the nearest that was, an
+  issue. Their ozone is not imported (measured at two heights only), an issue.
 - VRayIES: its power in lm (V-Ray's flux with the intensity overridden, in either unit; without the override V-Ray
   scales the IES file's candelas by power over its rated lumens: with the file found (read_params' ies_files, a
   convert.ies.Lookup) the lumens are power x the file's flux / its rated lumens (convert.ies, as V-Ray reads the
@@ -196,7 +196,7 @@ from .ids import (
     IES_RATED, IES_UNREAD, IES_DARK, IES_SHAPE, NO_FILE, MISSING, DOUBLE_SIDED, TEXMAP,
     DIRECTIONAL, GLOSSY, NOT_FINITE, OUT_OF_RANGE, MAX_FLOAT, MAX_POWER, CONTRIBUTION, _WEB_ROTATION, IES_NODE_CD,
     IES_WATTS, WEB_PROFILE, IES_PROFILE, UPWARD, DIRECTIONAL_SPREAD, DIRECTIONAL_ABOVE,
-    SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST,
+    SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST, SUN_OZONE, SUN_LOW,
 )
 from .families import (
     LightDescription, light_class, area, area_scale, watts, light_color, is_dome, is_mesh_light, is_skylight,

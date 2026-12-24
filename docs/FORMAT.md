@@ -3254,8 +3254,8 @@ channels over the zenith's, "color" the facing channels over their mean.
 - **Turbidity** moves models 0 to 3 only (model 4 renders the same at 2 to 10, and with any ozone and water vapour). At
   2.5 the table; at another turbidity T each channel is multiplied by exp(-k m (T - 2.5)), k = 0.083, 0.104 and 0.137
   (red, green, blue), m the air mass 1 / (sin h + 0.50572 (h + 6.07995)^-1.6364), h in degrees: within 0.011 of the
-  zenith's red for T 2 to 10 and heights 5 to 90 (model 3; model 0 gives the same at 45
-  degrees for 2, 4.5 and 10). The floor under model 3:
+  zenith's red for T 2 to 10 and heights 5 to 90, and for T 20 at the four heights below (model 3; model 0 gives the
+  same at 45 degrees for 2, 4.5 and 10). The floor under model 3:
 
 | Turbidity | 90 degrees | 45 degrees | 20 degrees | 10 degrees |
 |---|---|---|---|---|
@@ -3266,7 +3266,8 @@ channels over the zenith's, "color" the facing channels over their mean.
 | 10 | 42.12 29.63 18.93 | 21.14 13.54 7.327 | 2.828 1.309 0.3666 | 0.1279 0.03393 0.0005572 |
 | 20 | 18.32 10.52 4.839 | 6.366 3.088 1.019 | 0.2169 0.05901 0.002077 | 0.0008702 7.968e-05 0 |
 
-- **Ozone** (model 3; MaxDrop uses 0.35's sun for any other, a line in the report), 0, 0.35, 0.7 and 1: at 45 degrees red 53.67, 50.19, 46.91 and 44.25, green 41.71, 40.16,
+- **Ozone** (model 3; MaxDrop keeps 0.35's sun, a line in the report: green at 10 degrees is not listed and two
+  heights are no table), 0, 0.35, 0.7 and 1: at 45 degrees red 53.67, 50.19, 46.91 and 44.25, green 41.71, 40.16,
   38.66 and 37.42, blue within 0.2 %; at 10 degrees red 6.405, 5.081, 4.011 and 3.260, blue 1.097, 1.158, 1.203 and
   1.230. Water vapour 0 or 5: under 0.05 %. The ground albedo, the blend angle, the horizon offset and
   `lighting_units` do not change the sun.

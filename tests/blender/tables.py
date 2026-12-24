@@ -317,9 +317,10 @@ def _blend(falloff, hotspot):
 
 _WEB = (170.0, _blend(170.0, 100.0))
 # the pixel of a white surface facing each VRaySun at multiplier 1, by hand between the rows of docs/FORMAT.md,
-# "Daylight, measured" (sky model 4): 54.20424 degrees high (60 and 50), 15.00797 (20 and 15); a color of STOCK_COLORS times it
-STOCK_SUNS = {"StdSun": (77.338659, 63.445264, 54.027877), "FixtureSkySun": (77.338659, 63.445264, 54.027877),
-              "FixtureDaySun": (50.32339, 33.863135, 21.373246)}
+# "Daylight, measured" (sky model 4): 54.204 degrees high (60 and 50), 15.008 (20 and 15); a
+# color of STOCK_COLORS times it
+STOCK_SUNS = {"StdSun": (77.338588, 63.445204, 54.027816), "FixtureSkySun": (77.338588, 63.445204, 54.027816),
+              "FixtureDaySun": (50.32344, 33.863184, 21.373296)}
 STOCK_LIGHTS = {
     "StdOmni": ('POINT', 0.0, 0.0, 2250.0 * _CD), "StdOmniInst": ('POINT', 0.0, 0.0, 2250.0 * _CD),
     "StdOmniSquare": ('POINT', 0.0, 0.0, 1920.0 * _CD), "StdOmniInverse": ('POINT', 0.0, 0.0, 375.0 * _CD),
@@ -328,7 +329,7 @@ STOCK_LIGHTS = {
     "StdSpotRect": ('SPOT', 45.0, _blend(45.0, 40.0), 1500.0 * _CD),
     "StdTargetSpot": ('SPOT', 60.0, _blend(60.0, 20.0), 3000.0 * _CD),
     "StdTargetDirect": ('SUN', 0.0, 0.0, 1500.0 * 0.8 / 683.0), "StdDirect": ('SUN', 0.0, 0.0, 1500.0 * 1.2 / 683.0),
-    "StdSun": ('SUN', 0.0, 0.0, 0.5 * 77.338659 * 1500.0 / 683.0),
+    "StdSun": ('SUN', 0.0, 0.0, 0.5 * 77.338588 * 1500.0 / 683.0),
     "FixtureSpot": ('SPOT', 45.0, _blend(45.0, 43.0), 1500.0 * _CD),
     "PhPoint": ('POINT', 0.0, 0.0, 1200.0 * _CD), "PhPointInst": ('POINT', 0.0, 0.0, 1200.0 * _CD),
     "PhSpot": ('SPOT', 70.0, _blend(70.0, 40.0), 1000.0 * _CD), "PhRect": ('AREA', 0.0, 0.0, 800.0 * _LAMBERT),
@@ -339,8 +340,8 @@ STOCK_LIGHTS = {
     "PhTPoint": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTLine": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "PhTRectangle": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTSphere": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "PhTCylinder": ('POINT', 0.0, 0.0, 100.0 * _CD),
-    "FixtureSkySun": ('SUN', 0.0, 0.0, 0.8 * 77.338659 * 1500.0 / 683.0),
-    "FixtureDaySun": ('SUN', 0.0, 0.0, 0.6 * 50.32339 * 1500.0 / 683.0)}  # daylight_vray
+    "FixtureSkySun": ('SUN', 0.0, 0.0, 0.8 * 77.338588 * 1500.0 / 683.0),
+    "FixtureDaySun": ('SUN', 0.0, 0.0, 0.6 * 50.32344 * 1500.0 / 683.0)}  # daylight_vray
 # swatches (0..255, decoded from sRGB: the fixtures are saved with the gamma off), the Kelvin colors 3ds Max computed
 # with the rules source's ocbaby_exsKelvinRGB; white when not listed
 STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "StdSpot": (120, 160, 255),
