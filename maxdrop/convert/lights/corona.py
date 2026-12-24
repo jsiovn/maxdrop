@@ -19,8 +19,8 @@ from .ids import (
     CRN_DEFAULT, CRN_DIRECTIONALITY, CRN_DISK, CRN_IES, CRN_IES_BALLAST, CRN_IES_MISSING, CRN_IES_SHAPE,
     CRN_KELVIN, CRN_LIST, CRN_LM, CRN_LX, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_ISSUE, CRN_MAP_KEPT, CRN_MAP_POINT,
     CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SPREAD, CRN_SUN_DIRECT_SET,
-    CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK, FACE_SIDE, LUMENS_PER_WATT,
-    MAX_FLOAT, NO_FILE, POINT, RECTANGLE, SHAPE, SUN_ANGLE, SUN_LIGHT, SUN_NO_DIRECTION, TEXMAP,
+    CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK, LUMENS_PER_WATT, MAX_FLOAT,
+    NO_FILE, POINT, RECTANGLE, SHAPE, SUN_ANGLE, SUN_LIGHT, SUN_NO_DIRECTION, TEXMAP,
 )
 from .sun import air_mass, strength_and_color
 
@@ -178,7 +178,6 @@ def corona_light(key, name, v, meters, swatches, scale, issues, profile=None):
         if not ld.radius <= MAX_FLOAT:  # past the float32 range a Blender light's radius holds
             ld.radius = 0.0
         if shape == CRN_CYLINDER and profile is None:
-            ld.face = FACE_SIDE
             issues.append(SHAPE % (_SHAPES[shape], CRN_CYLINDER_SHAPE % height))
         elif shape != CRN_SPHERE:
             issues.append(SHAPE % (_SHAPES[shape], CRN_IES_SHAPE % (2.0 * ld.radius)))

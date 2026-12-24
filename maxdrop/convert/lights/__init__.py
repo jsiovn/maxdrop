@@ -154,22 +154,22 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   whose ballast factor is not.
 - Skylight (ParamBlock2 0): a source of the World, not a light: convert.skylight.
 - CoronaLight (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py): sphere -> POINT with its radius,
-  rectangle and disk -> AREA with its whole width and height, or its radius, cylinder -> POINT with its radius where
-  the cylinder starts, shed from its side (LightDescription.face; an issue). For intensity I and the emitting area A
-  of a side (a disk's and a cylinder's side are a polygon's of its segments) the flux is pi I A W in the default unit,
-  I / 683 in lm, pi I / 683 in cd, I A / 683 in lx: at Light Strength 1 a surface is as bright as in Corona. Emitting
-  on both sides doubles it in every unit, so the side Blender lights keeps it whole (an issue). The flux follows the
-  scaled node's emitting area in every unit (corona.area_factor, measured). Its color, or Corona's own of its
-  temperature (texmaps.corona_kelvin). Visible directly, in reflections and in refractions: the light's visibility to
-  camera, glossy and transmission rays. An IES file found and read: a POINT light with its Profile (turned as a
-  VRayIES's of no rotation, measured), the flux its unit's (the file gives the shape only, measured), shed as the
-  light's shape sheds it (Profile.face: a rectangle and a disk from both faces by 4 |cos t|, measured; a cylinder by 4
-  / pi sin t), whatever its directionality and its other side; else the light as without one, an issue (3ds Max keeps
-  IES on without a file: no issue). A rectangle's or disk's directionality: Blender's spread and a factor on the power
-  (corona_spread, measured), an issue; on another shape not imported, an issue. A texture map:
-  LightDescription.texture, the converted map build/ draws on a rectangle or disk (an issue); its color when it gives
-  one color (on any shape); else the light's own color, an issue that names the map. An issue each: an exclude or
-  include list, visible in caustics off, occlude other lights off.
+  rectangle and disk -> AREA with its whole width and height, or its radius, cylinder -> POINT with its radius where the
+  cylinder starts (an issue). For intensity I and the emitting area A of a side (a disk's and a cylinder's side are a
+  polygon's of its segments) the flux is pi I A W in the default unit, I / 683 in lm, pi I / 683 in cd, I A / 683 in lx:
+  at Light Strength 1 a surface is as bright as in Corona. Emitting on both sides doubles it in every unit, so the side
+  Blender lights keeps it whole (an issue). The flux follows the scaled node's emitting area in every unit
+  (corona.area_factor, measured). Its color, or Corona's own of its temperature (texmaps.corona_kelvin). Visible
+  directly, in reflections and in refractions: the light's visibility to camera, glossy and transmission rays. An IES
+  file found and read: a POINT light with its Profile (turned as a VRayIES's of no rotation, measured), the flux its
+  unit's (the file gives the shape only, measured), shed as the light's shape sheds it (Profile.face: a rectangle and a
+  disk from both faces by 4 |cos t|, measured; a cylinder by 4 / pi sin t), whatever its directionality and its other
+  side; else the light as without one, an issue (3ds Max keeps IES on without a file: no issue). A rectangle's or
+  disk's directionality: Blender's spread and a factor on the power (corona_spread, measured), an issue; on another
+  shape not imported, an issue. A texture map: LightDescription.texture, the converted map
+  build/ draws on a rectangle or disk (an issue); its color when it gives one color (on any shape); else the light's own
+  color, an issue that names the map. An issue each: an exclude or include list, visible in caustics off, occlude other
+  lights off.
 - CoronaSun (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py) -> SUN, angle SUN_ANGLE x its size
   multiplier. Color mode direct and Kelvin: its color or temperature at DIRECT_IRRADIANCE per unit of intensity, at
   every height. Realistic: what Corona renders at its height, less under a CoronaSky of more turbidity

@@ -60,6 +60,7 @@ decoded ([Scene gamma] in docs/FORMAT.md).
 
 ## Task 4: the answer
 
+- Outcome: no. The cylinder CoronaLight misses its reference; a fix was tried and reverted (docs/BASELINE.md).
 - [x] Yes: docs/BASELINE.md "Version 1.3.0: the gate" (numbers only), the bead closed with the numbers. No: the numbers
       and the reasons in the bead's notes, the bead blocked.
 

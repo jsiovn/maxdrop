@@ -23,8 +23,7 @@ Texture node in internal mode, its Text the profile's text, into the Strength of
 profile's lookup times Texture Coordinate > Normal (the node's own default when unlinked, measured: the direction of
 the shaded point in the light's local frame), one Vector Math dot product per row into a Combine XYZ, so that it
 reads the file where 3ds Max does and the nodes of the light keep sharing it; a profile that a flat face or a
-cylinder's side sheds (Profile.face, a CoronaLight's) is weighted by that Normal too (_face), as is a cylinder's light
-without a file (LightDescription.face). EEVEE ignores a light's
+cylinder's side sheds (Profile.face, a CoronaLight's) is weighted by that Normal too (_face). EEVEE ignores a light's
 nodes and draws the plain light (measured: docs/FORMAT.md, "The IES Texture node in Blender, measured"), so its energy
 is the description's watts (the flux it sheds) and the node's Strength input, which Cycles multiplies in, carries the
 rest of its power over those watts, divided by the gain at which Blender 4.x reads the file (compat.ies_gain). One Text
@@ -88,9 +87,6 @@ def make_light(ld, strength=1.0, texts=None):
         _lookup(tree, ld.profile.lookup, node.inputs["Vector"])
         light.use_custom_distance = True
         light.cutoff_distance = PROFILE_REACH
-    elif ld.face is not None:
-        tree, emission, _output = compat.light_nodes(light)
-        tree.links.new(_face(tree, ld.face), emission.inputs["Strength"])
     light.color = ld.color
     if ld.texture is not None:
         light.color = _paint(light, ld.texture) or ld.color
@@ -159,9 +155,9 @@ def _lookup(tree, rows, socket):
     tree.links.new(combine.outputs["Vector"], socket)
 
 
-def _face(tree, face, candelas=None):
-    """What a surface of convert.lights' FACE_FLAT or FACE_SIDE sheds in each direction, 4 |z| of the light's local
-    direction or 4 / pi times its distance from the axis (1 on average), times the candelas of an IES Texture if any."""
+def _face(tree, face, candelas):
+    """The candelas times what a surface of convert.lights' Profile.face sheds in each direction: 4 |z| of the light's
+    local direction, or 4 / pi times its distance from the axis."""
     flat = face == FACE_FLAT
     part = tree.nodes.new("ShaderNodeVectorMath")
     part.operation = 'MULTIPLY'
@@ -172,8 +168,6 @@ def _face(tree, face, candelas=None):
     tree.links.new(part.outputs["Vector"], length.inputs[0])
     out = length.outputs["Value"]
     for factor in (4.0 if flat else 4.0 / math.pi, candelas):
-        if factor is None:
-            continue
         times = tree.nodes.new("ShaderNodeMath")
         times.operation = 'MULTIPLY'
         tree.links.new(out, times.inputs[0])

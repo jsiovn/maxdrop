@@ -592,9 +592,11 @@ Why, in 1.2.0:
 ## Version 1.3.0: the gate
 
 The World from a scene's environment, the VRaySun by its height, and Corona's lights, sun, sky and exposure, measured on
-2026-12-24 on the 1.3.0 release candidate: the add-on at `f888555`, its manifest still 1.2.0 (the release bumps it). The
+2026-12-24 on the 1.3.0 release candidate: the add-on at `6c5bca3`, its manifest still 1.2.0 (the release bumps it). The
 machine of 1.2.0's gate. Scenes A, B and C have a black environment and no Corona light, so they show that nothing else
 changed; the new rules are measured on the fixtures.
+
+The answer is no, for one rule: a CoronaLight of cylinder shape is not within 5 % of Corona. Everything else passed.
 
 ### Scenes A, B and C
 
@@ -610,31 +612,33 @@ changed; the new rules are measured on the fixtures.
   of 277 (265 of 265).
 
 `tools/baseline.py` on Blender 5.2.0, three runs each (scene C one), the slowest given. In brackets 1.2.0 as its gate
-measured it; run again between these it took 16.7, 21.2 and 27.4 s:
+measured it; run again between these it took 16.7, 21.2 and 27.4 s (scene A's other two runs now: 17.2 and 16.7 s):
 
 | | Budget | 1.3.0 (1.2.0) |
 |---|---:|---:|
-| Scene A wall time | 30 s | 16.3 s (16.8 s) |
-| Scene A import time (operator) | | 15.2 s (15.3 s) |
+| Scene A wall time | 30 s | 18.2 s (16.8 s) |
+| Scene A import time (operator) | | 16.8 s (15.3 s) |
 | Scene A peak memory | 2 GB | 1.48 GB (1.48 GB) |
-| Scene B wall time | 102 s | 20.4 s (20.8 s) |
-| Scene B import time (operator) | | 19.1 s (19.5 s) |
+| Scene B wall time | 102 s | 21.2 s (20.8 s) |
+| Scene B import time (operator) | | 19.7 s (19.5 s) |
 | Scene B peak memory | 6 GB | 1.42 GB (1.42 GB) |
-| Scene C wall time | | 26.9 s (27.4 s) |
-| Scene C import time (operator) | | 25.1 s (25.8 s) |
+| Scene C wall time | | 27.3 s (27.4 s) |
+| Scene C import time (operator) | | 25.8 s (25.8 s) |
 | Scene C peak memory | | 2.37 GB (2.37 GB) |
 
 ### Worlds and lights against V-Ray, Corona and 3ds Max
 
 Each fixture imported with the default options and rendered in Cycles on 5.2.0 (no denoising, linear pixels, the mean of
 the 8 x 8 center pixels): a white diffuse floor, and for a World also a mirror, an IOR 1 refraction and the camera. The
-number is MaxDrop's over the reference of [FORMAT.md](FORMAT.md)'s "measured" sections, the channel farthest from 1.
+number is MaxDrop's over the reference, the channel farthest from 1; a rule passes within 5 %. The references are the
+rows of [FORMAT.md](FORMAT.md)'s "measured" sections, scaled to the fixture's color, multiplier and size (vray_dome's
+floor: its image's mean, as V-Ray lights a floor with it, x 2).
 Corona's rows are times 1.43: Light Strength's default fits V-Ray, 1 fits Corona.
 
 The fixtures are saved with the gamma off, where a renderer's pixel is the value shown and MaxDrop decodes a swatch. So
 the reference is taken times the decoded swatch ("as imported"), and once more the file is read as with the gamma on and
 compared with the renderer's own pixel. "Shown" is what the floor shows as imported over what the renderer shows: it is
-not 1 where a multiplier is not 1, which [SUPPORT.md](SUPPORT.md) states.
+not 1 where a multiplier is not 1, nor under an image of light and dark parts; [SUPPORT.md](SUPPORT.md) states both.
 
 | Fixture | Source | As imported | Gamma on | Shown, red green blue |
 |---|---|---:|---:|---|
@@ -652,12 +656,15 @@ not 1 where a multiplier is not 1, which [SUPPORT.md](SUPPORT.md) states.
 | daylight_vray | VRaySun, 15.0 degrees | 1.001 | | |
 | corona_lights | Corona's color and its three overrides | 1.000 | 1.000 | |
 | | 14 CoronaLights: sphere, rectangle, disk, lm, cd, lx, Kelvin, texture, scaled… | 1.010 | 1.010 | |
-| | the cylinder, lying | 1.001 | 1.001 | |
+| | **the cylinder, as it stands; turned to lie** | **19; 0.78** | | |
 | | CoronaSun, direct | 1.000 | 1.000 | |
 | corona_environment | CoronaSky, 20 degrees, the mean | 1.008 | | |
 
-- The cylinder was the one miss, 0.79: fixed here (it was a sphere shining evenly). In the 40 cm setup of FORMAT.md it is
-  1.06, as its light stands at the cylinder's end.
+- The cylinder is the miss. It is a point light, which shines evenly, and has the right power in all; Corona's shines from
+  its side only. In Corona's own setup (radius 50, height 400 mm, 1 m above the floor) the floor under a lying one gets
+  0.83 of Corona's light in every unit, under a standing one 9.869 for 0.0323. Weighing the light by the sine of the
+  angle from the axis was tried and taken back: 1.06 lying, but still 0.730 for 0.0323 standing, and a node scaled
+  unevenly then loses the power it has now (0.80 of it at 1, 1, 2). The report has a line for each cylinder.
 - Not judged. daylight_vray's sky: 15 degrees is not a measured height; its floor is 1.016 of the value half way between
   10 and 20 degrees, and with its sun moved to 10, 20 and 45 degrees 1.000 of V-Ray's. Straight up it is 0.941 1.498
   2.496 (V-Ray about 0.98 1.42 2.46). corona_environment's sky by channel is 5.018 6.820 9.318 against 5.125 6.843
@@ -668,10 +675,11 @@ not 1 where a multiplier is not 1, which [SUPPORT.md](SUPPORT.md) states.
   200 mm 117 times an even one below it, between Corona's 89 at 0.65 and 152 at 0.75).
 - Known and a line in the report: a CoronaLight that emits on both sides lights only the side it faces (Corona 0.72 on
   the other, x 1000).
-- An image under V-Ray's GI override, put beside a copy of the fixture environment (one color, 51 102 153): with the
+- Outside 5 % too, on an extra test and not a fixture as it is. An image under V-Ray's GI override, put beside a copy of the fixture environment (one color, 51 102 153): with the
   gamma on 1.000; with it off 0.12 0.64 0.94, as a VRayBitmap's curve applied twice is drawn as a power of 5, right
   within 0.008 of the value but not in the dark. As the environment's Bitmap with the gamma on it is 1.14 1.00 0.98 of
-  V-Ray's, which decodes by the power 2.2 where Blender uses the sRGB curve. Both rules are older than 1.3.0.
+  V-Ray's, which decodes by the power 2.2 where Blender uses the sRGB curve. Both curves are older than 1.3.0, drawn on
+  materials the same; the World that uses them is new.
 
 ## Reproduce
 
