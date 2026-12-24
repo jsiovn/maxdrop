@@ -2048,7 +2048,8 @@ V-Ray's at 1.43. A texture replaces the color (a dome color 255, 64, 64 leaves a
 same multiplier and units. With spherical off only the half above the dome's local XY plane shines (a downward-facing
 white plane gets 0; the camera sees 0 below; turned 180° about X the lower half shines; the position does not
 matter): a Math node masks the strength by the local Z of the direction. Invisible: World camera rays off (Cycles'
-`cycles_visibility`); affect diffuse / specular / reflections as a light's.
+`cycles_visibility`), or the environment's background when it is not black ([The World MaxDrop
+makes](#the-world-maxdrop-makes)); affect diffuse / specular / reflections as a light's.
 
 The texture: a VRayBitmap in spherical mapping (`mapType` 2; block 0: 3 horizontal rotation, 4 vertical rotation, 36
 axial rotation, in radians; 5 horizontal flip, 6 vertical flip, 26 ground projection, read from a probe scene) gives u = 0.5 + φ / 2π + h / 360 (φ = atan2(y, x) of the direction in the texture's frame, h the horizontal
@@ -3075,10 +3076,11 @@ World of strength S is S: [VRayLight](#vraylight), derived here, not rendered):
 
 - V-Ray dome light: as today with its three affect switches on, but for two things: an invisible dome's refraction
   shows the environment, or the override that serves it, and the tint and the level multiply a dome in the default
-  units, for every ray. With a switch off V-Ray does otherwise than today's World: with diffuse off the environment
-  (or the GI override) lights the floor, with reflections off the mirror shows the environment (or its override), with
-  specular off the mirror is black. A dome of multiplier 1 in the default units and a white background are the same
-  light: the World's strength is the background's value x 1500 / (683 π) x Light Strength.
+  units, for every ray. With a switch off V-Ray does otherwise than the World of 1.2.0 (what MaxDrop makes now: [The
+  World MaxDrop makes](#the-world-maxdrop-makes)): with diffuse off the environment (or the GI override) lights the
+  floor, with reflections off the mirror shows the environment (or its override), with specular off the mirror is
+  black. A dome of multiplier 1 in the default units and a white background are the same light: the World's strength
+  is the background's value x 1500 / (683 π) x Light Strength.
 - V-Ray's overrides: GI for the diffuse rays, reflection / refraction for the glossy and the transmission rays,
   refraction for the transmission rays when the one before is on too: color x multiplier, or the map without the
   multiplier. The camera, and the rays whose override is off, get the environment.
@@ -3113,22 +3115,23 @@ A source per kind of ray (maxdrop-zuw.4.8, `convert/environment.py`; the build `
 | dome with affect specular and reflections off | dome | dome | background | dome |
 
 - The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
-  ([Corona lights, measured](#corona-lights-measured)), x Light Strength. With the gamma off the camera sees the
-  value decoded, as a dome's.
+  ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
+  1 (1.43 times it at the default). With the gamma off the camera sees the value decoded, as a dome's.
 - A black background is no source, as every new scene has one: without a dome no World is made (the scene keeps its
   own, no line), and a dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray
   shows the black there).
 - A map in use (Use Map on, a map at reference 5) is a line in the report and the background color stands in for it
   until its rule exists; with Use Map off it counts for nothing. An ambient color, a tint, a level that are not the
-  defaults, an animated value and a background a dome hides are a line each.
+  defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
 - One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).
 
-Blender side, rendered with a color per kind of ray on 4.2.23, 4.5.16 and 5.2: the Light Path node tells camera rays, then
-Is Glossy Ray (reflections and refractions), then Is Reflection Ray. Cycles gives each surface its own source on all
-three. When a source has an image, Cycles samples the World as a light without a kind of ray and takes the last branch, the
-diffuse one: a rough mirror (roughness 0.4) then got an eighth of its light from the diffuse source (5.2; exact with
-the World's sampling off, or with plain colors). EEVEE has one lookup for reflections and refractions, so glass shows
-the mirrors' source; in 4.2 and 4.5 the diffuse light comes from it too. EEVEE ignores the switched-off kinds
+Blender side, rendered with a color per kind of ray on 4.2.23, 4.5.16 and 5.2: the Light Path node tells camera rays,
+then Is Glossy Ray (reflections and refractions), then Is Reflection Ray. Cycles gives each surface its own source on
+all three. When a source is not one color in every direction (an image, a hemisphere), Cycles samples the World as a
+light without a kind of ray and takes the last branch, the diffuse one: a rough mirror (roughness 0.4) then got an
+eighth of its light from the diffuse source with images (0.125, on all three), a fifth with a hemisphere (0.2, on
+5.2), none with plain colors. EEVEE has one lookup for reflections and refractions, so glass shows the mirrors'
+source; in 4.2 and 4.5 the diffuse light comes from it too. EEVEE ignores the switched-off kinds
 (`cycles_visibility`). environment_vray_color over a white diffuse plane, Cycles 5.2: 0.0612, 0.1559, 0.3514, as sRGB
 0.2745, 0.4313, 0.6274, V-Ray's (70, 110, 160) / 255 times 0.9998.
 

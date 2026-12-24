@@ -66,9 +66,9 @@ by the Light Path node. The pipeline makes, reports, undoes and restores it as i
   - with synthetic `Environment` values: another renderer (as Scanline, one line naming it; no line when black); a
     visible dome over a background (dropped, one line; none when black); a dome with diffuse off, with glossy off, with
     every switch off; an empty slot with Use Map on (no line); a map with Use Map off (no line).
-  - malformed (a stub scene): damaged references give no environment and one line; a reference past the objects is
-    skipped with a line; an unreadable color takes 3ds Max's default with a line; a color with several keys gives its
-    frame-0 value and a line; Use Map of fewer than 4 bytes counts as off.
+  - malformed (a stub scene): damaged references give no environment and one line; a reference past the objects
+    too; an unreadable color takes 3ds Max's default with a line; a color with several keys gives its
+    frame-0 value and a line; Use Map of fewer than 4 bytes counts as off, with a line.
 - [x] **Step 2:** `python -I -m unittest tests/unit/test_environment.py` -> fails: no module `convert.environment`.
 - [x] **Step 3:** Implement:
 

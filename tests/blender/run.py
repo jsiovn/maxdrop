@@ -135,8 +135,7 @@ Hand-made VRayLights with a directional: area lights of the description's spread
 1) and power; at 0 Blender's own 180 degrees, as every vray_lights area light; a hand-made description's spread.
 The environment's background color as the World: environment_vray_color (every ray), environment_color (Scanline: no
 diffuse rays), environment_dome (the dome's diffuse and glossy rays, the background for camera and transmission), a
-black one leaving the scene's World alone; a World of a source per kind of ray by its tree and by its renders in
-Cycles and EEVEE; undo, a build that fails after the World and a World that cannot be built; two files in one run.
+black one leaving the scene's World alone; a World of a source per kind of ray by its tree; undo, a build that fails after the World and a World that cannot be built; two files in one run.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 """

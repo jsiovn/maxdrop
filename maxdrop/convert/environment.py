@@ -31,7 +31,6 @@ rule and, with the gamma off, is shown as a dome's color is (WorldSource.shown).
 the light level are not imported: an issue each when not 3ds Max's defaults. No bpy.
 """
 import collections
-import math
 
 from ..reader import classids, controllers
 from ..reader.chunks import ChunkError
@@ -43,20 +42,22 @@ BLACK, WHITE = (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)
 TOLERANCE = 1e-6  # a tint or level this close to 3ds Max's default is the default
 NAME = "Environment"  # the World's name when the background color is its main source
 CAMERA, DIFFUSE, GLOSSY, TRANSMISSION = RAYS = ("camera", "diffuse", "glossy", "transmission")
-CORONA_RADIANCE = 1.0  # W/m2/sr of a white background in Corona 12
+CORONA_RADIANCE = 1.0  # W/m2/sr of a white background in Corona 12, as its lights: its pixel at Light Strength 1
 _LIT_BY_IT = (classids.VRAY_RENDERER, texmaps.CORONA_RENDERER)  # the renderers whose environment lights surfaces
 
 UNREAD = "the environment cannot be read: %s"
 MAP = "the environment map is a %s: not imported yet (environment -> World is later work)"
-NOT_FINITE = "the %s is not a finite number: 3ds Max's default is used"
+KIND = "the %s is held by a controller of another kind: 3ds Max's default is used"
+SWITCH = "Use Map cannot be read (%s): it counts as off"
 ANIMATED = "the %s is animated: its value at frame 0 is used"
-RENDERER = ("the current renderer is %s: whether its environment lights the scene is not known, the World is not seen "
-            "by diffuse rays")
+RENDERER = ("the current renderer is %s: whether its environment lights the scene is not known, the background "
+            "color is not seen by diffuse rays")
 AMBIENT = ("the ambient color is not black: not imported (V-Ray does not use it, the Scanline Renderer adds it to "
            "every surface)")
 TINT = "the global light tint is not white: not imported, the lights keep their own colors"
 LEVEL = "the global light level is %g, not 1: not imported, the lights keep their own strength"
 DROPPED = "%s is not imported: %s is the World"
+NO_RAY = "%s feeds no ray (invisible, it affects nothing): %s is the World"
 
 
 class Environment(collections.namedtuple("Environment", "renderer renderer_name map map_name use_map background "
@@ -105,10 +106,14 @@ def read(scene):
         try:
             refs, chunk = scene.refs(i), scene.chunk(i)
             switch = chunk.first(USE_MAP) if chunk.container else None
-            use_map = switch is not None and switch.unpack("<I")[0] != 0
         except ChunkError as exc:
             issues.append(UNREAD % exc)
             continue
+        try:
+            use_map = switch is not None and switch.unpack("<I")[0] != 0
+        except ChunkError as exc:
+            use_map = False
+            issues.append(SWITCH % exc)
         renderer, renderer_name = _class_of(scene, refs.get(RENDERER_SLOT))
         texmap = refs.get(MAP_SLOT)
         background, ambient, tint, level = (
@@ -133,10 +138,10 @@ def _value(scene, i, what, default, issues):
         return default
     value, met = controllers.parameter_value(scene, i)
     issues.extend("the %s: %s" % (what, issue.reason) for issue in met)
-    if value is None or isinstance(value, tuple) != isinstance(default, tuple):
+    if value is None:
         return default
-    if not all(map(math.isfinite, value if isinstance(value, tuple) else (value,))):
-        issues.append(NOT_FINITE % what)
+    if isinstance(value, tuple) != isinstance(default, tuple):
+        issues.append(KIND % what)
         return default
     if _keys(scene, i) > 1:
         issues.append(ANIMATED % what)
@@ -186,6 +191,7 @@ def world(dome, env, swatches):
         wd = WorldDescription(dome, seen, dome if dome.diffuse else lit, dome if dome.glossy else back, seen)
         if not wd.rays(dome):
             wd.main = back
+            issues.append(NO_RAY % (dome.label, back.label))
     if not wd.rays(back):
         issues.append(DROPPED % (back.label, dome.label))
     elif env.renderer not in _LIT_BY_IT + (classids.SCANLINE_RENDERER,):

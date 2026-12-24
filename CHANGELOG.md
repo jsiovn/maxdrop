@@ -10,9 +10,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ### Added
 
-- Environment: a background color that is not black becomes the scene's World, as bright as V-Ray 5.2 and Corona 12
-  render it (measured) times Light Strength; under the Scanline Renderer it is seen but lights nothing. The World
-  before is kept, with a fake user.
+- Environment: a background color that is not black becomes the scene's World: as bright as V-Ray 5.2 renders it
+  (measured) at the default Light Strength, as Corona 12 renders it (measured) at Light Strength 1. Under the Scanline
+  Renderer it is seen but lights nothing. The World before is kept, with a fake user.
 - Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
   dome, the diffuse or glossy ones it does not affect) see the background color, as in V-Ray, where 1.2.0 left the
   background out. The report's "World:" line names each source with its rays.

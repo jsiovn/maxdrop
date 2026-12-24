@@ -29,10 +29,10 @@ value at the default one.
 
 Several sources (make_split_world) are joined by Mix Shaders on the Light Path node, camera rays first, then Is Glossy
 Ray (every ray that is not diffuse), then Is Reflection Ray (the rest of those: transmission). Cycles samples a World
-with an image as a light without saying for which ray: that sample takes the last branch, so the diffuse source is
-there, and a rough reflection gets a part of its light from it (measured on 5.2, an eighth at roughness 0.4; exact with
-plain colors). EEVEE asks the World once for reflections and refractions, with both outputs 1: glass shows the glossy
-source there.
+that is not one color in every direction (an image, a hemisphere) as a light, without saying for which ray: that sample
+takes the last branch, so the diffuse source is there, and a rough reflection gets a part of its light from it (an
+eighth to a fifth at roughness 0.4; none with plain colors). EEVEE asks the World once for reflections and refractions,
+with both outputs 1: glass shows the glossy source there.
 """
 import bpy
 from mathutils import Matrix
@@ -76,8 +76,6 @@ def make_split_world(wd, images, strength=1.0, axis=None):
         bg, seen = _source(nodes, links, source, image, strength, axis, source is wd.camera, -k * SOURCE_STEP)
         bg.label = source.name
         drawn[source] = ((seen or bg).outputs["Background"], bg.outputs["Background"])
-        if seen is not None and wd.rays(source) == ["camera"]:
-            nodes.remove(bg)
     path = nodes.new("ShaderNodeLightPath")
     path.location = (0.0, 4 * X_STEP)
 

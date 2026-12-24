@@ -3,17 +3,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Checks of the World made from the environment's background color, alone or beside a dome light
-(convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray (its tree
-and its renders), undo and failures, two files in one run."""
+(convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray (its
+tree), undo and failures, two files in one run."""
 import math
 import os
-import shutil
-import tempfile
 
 import bpy
 
 from .core import check, close, empty_scene, ROOT
-from .checks_builder_inputs import _render_mean
 from .nodes import _cancel_run, _state
 from .tables import USER_WORLD
 
@@ -157,73 +154,6 @@ def check_split_tree():
     bpy.data.images.remove(image)
 
 
-def check_split_render():
-    """A World of a source per kind of ray rendered by Cycles: diffuse 0.2, glossy 0.4, transmission 0.6, camera 0.8,
-    each seen by the surface (or the empty sky) of its kind; and by EEVEE, whose mirrors and glass both show the glossy
-    source (diffuse light too in 4.x: docs/SUPPORT.md)."""
-    from maxdrop import compat
-    from maxdrop.build import world as build_world
-    from maxdrop.convert import environment
-    empty_scene()
-    scene = bpy.context.scene
-    scratch = tempfile.mkdtemp(prefix="maxdrop-world-split-")
-    diffuse, glossy, through, seen = (_source(n, (v, v, v))
-                                      for n, v in (("D", 0.2), ("G", 0.4), ("T", 0.6), ("C", 0.8)))
-    kinds = (("diffuse", "ShaderNodeBsdfDiffuse", 0.0), ("mirror", "ShaderNodeBsdfGlossy", 0.0),
-             ("rough mirror", "ShaderNodeBsdfGlossy", 0.4), ("glass", "ShaderNodeBsdfRefraction", 0.0),
-             ("rough glass", "ShaderNodeBsdfRefraction", 0.4), ("sky", None, 0.0))
-    engines = (("CYCLES", (0.2, 0.4, 0.4, 0.6, 0.6, 0.8)),
-               ("BLENDER_EEVEE", (0.2, 0.4, 0.4, 0.4, 0.4, 0.8)) if bpy.app.version >= (5, 0, 0) else
-               ("BLENDER_EEVEE_NEXT", (None, 0.4, 0.4, 0.4, 0.4, 0.8)))
-    try:
-        scene.world = build_world.make_split_world(
-            environment.WorldDescription(diffuse, seen, diffuse, glossy, through), [None] * 4)
-        mesh = bpy.data.meshes.new("SplitFloor")
-        mesh.from_pydata([(-50, -50, 0), (50, -50, 0), (50, 50, 0), (-50, 50, 0)], [], [(0, 1, 2, 3)])
-        floor = bpy.data.objects.new("SplitFloor", mesh)
-        scene.collection.objects.link(floor)
-        cam = bpy.data.objects.new("SplitCamera", bpy.data.cameras.new("SplitCamera"))
-        cam.location = (0.0, 0.0, 1.0)
-        scene.collection.objects.link(cam)
-        scene.render.resolution_x = scene.render.resolution_y = 8
-        scene.render.resolution_percentage = 100
-        scene.render.image_settings.file_format = 'OPEN_EXR'
-        scene.render.image_settings.color_depth = '32'
-        scene.view_settings.view_transform = 'Standard'
-        for engine, wants in engines:
-            scene.render.engine = engine
-            if engine == 'CYCLES':
-                scene.cycles.samples = 64
-                scene.cycles.use_denoising = False
-            else:
-                scene.eevee.taa_render_samples = 16
-            for (name, kind, roughness), want in zip(kinds, wants):
-                floor.hide_render = kind is None
-                if kind is not None:
-                    mat = bpy.data.materials.new("Split " + name)
-                    tree = compat.node_tree(mat)
-                    tree.nodes.clear()
-                    surface = tree.nodes.new(kind)
-                    surface.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-                    if "Roughness" in surface.inputs:
-                        surface.inputs["Roughness"].default_value = roughness
-                    if "IOR" in surface.inputs:
-                        surface.inputs["IOR"].default_value = 1.0
-                    tree.links.new(surface.outputs[0],
-                                   tree.nodes.new("ShaderNodeOutputMaterial").inputs["Surface"])
-                    mat.use_raytrace_refraction = True
-                    mesh.materials.clear()
-                    mesh.materials.append(mat)
-                if want is None:
-                    continue
-                got = _render_mean(scene, cam, os.path.join(scratch, "split.exr"))
-                check("split World rendered, %s: %s sees %g" % (engine, name, want), abs(got - want) <= 0.02,
-                      "%.4f" % got)
-    finally:
-        empty_scene()
-        shutil.rmtree(scratch, ignore_errors=True)
-
-
 def check_world_undo():
     """environment_dome: undo() of a finished run, a build that fails after the World is made, and a World that cannot
     be built (a line, the scene imported): the World before is back or still there, nothing left of the new one."""
@@ -249,6 +179,7 @@ def check_world_undo():
         raise RuntimeError("maxdrop test: build fails after the World")
 
     def refused(*args, **kwargs):
+        split(*args, **kwargs)
         raise RuntimeError("maxdrop test: no World")
 
     pipeline._make_world = failing

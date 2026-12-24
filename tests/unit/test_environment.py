@@ -15,7 +15,6 @@ import struct
 import sys
 import types
 import unittest
-from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
 if _TESTS not in sys.modules:
@@ -114,16 +113,10 @@ class Read(unittest.TestCase):
         self.assertEqual(E._value(scene, refs[E.MAP_SLOT], "background color", E.BLACK, issues), E.BLACK)
         self.assertEqual(len(issues), 1, issues)
         self.assertTrue(issues[0].startswith("the background color: "), issues)
-        self.assertEqual(E._value(scene, refs[E.LEVEL_SLOT], "background color", E.BLACK, []), E.BLACK)  # a number
+        issues = []
+        self.assertEqual(E._value(scene, refs[E.LEVEL_SLOT], "background color", E.BLACK, issues), E.BLACK)  # a number
+        self.assertEqual(issues, [E.KIND % "background color"])
         self.assertEqual(E._value(scene, None, "global light level", 1.0, []), 1.0)
-
-    def test_a_value_that_is_not_finite_is_the_default_and_a_line(self):
-        scene = _open("environment")
-        for value, default in (((float("nan"), 0.0, 0.0), E.BLACK), (float("inf"), 1.0)):
-            issues = []
-            with mock.patch.object(E.controllers, "parameter_value", return_value=(value, [])):
-                self.assertEqual(E._value(scene, 0, "light", default, issues), default)
-            self.assertEqual(issues, [E.NOT_FINITE % "light"])
 
 
 class _Leaf:
@@ -167,10 +160,20 @@ class Damaged(unittest.TestCase):
         env, issues = E.read(_Stub())
         self.assertEqual((env, issues), (E.Environment(None, "", None, "", True, E.BLACK, E.BLACK, E.WHITE, 1.0), []))
 
-    def test_damaged_references_or_a_short_use_map_are_a_line(self):
-        for stub, why in ((_Stub(damaged=True), "damaged references"), (_Stub(use_map=b"\x01"), "1 bytes")):
-            with self.subTest(why):
-                self.assertEqual(E.read(stub), (None, [E.UNREAD % why]))
+    def test_damaged_references_cost_the_environment_and_a_line(self):
+        self.assertEqual(E.read(_Stub(damaged=True)), (None, [E.UNREAD % "damaged references"]))
+
+    def test_a_reference_past_the_objects_costs_the_environment_and_a_line(self):
+        scene = _open("environment")
+        scene._target = types.MethodType(lambda self, i, value: type(self)._target(self, i, value + len(self)), scene)
+        env, issues = E.read(scene)
+        self.assertIsNone(env)
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("outside the %d objects" % len(scene), issues[0])
+
+    def test_a_short_use_map_is_off_and_a_line(self):
+        env, issues = E.read(_Stub(use_map=b"\x01"))
+        self.assertEqual((env.use_map, issues), (False, [E.SWITCH % "1 bytes"]))
 
     def test_without_the_object_nothing(self):
         stub = _Stub()
@@ -221,6 +224,12 @@ class Precedence(unittest.TestCase):
                 self.assertEqual(wd.main.diffuse, diffuse is not None)
                 self.assertEqual(self.world(renderer=renderer, renderer_name=name, background=E.BLACK), (None, []))
 
+    def test_a_dome_that_lights_under_another_renderer(self):
+        """The renderer's line speaks of the background alone: the invisible dome is the diffuse rays' source."""
+        wd, issues = self.world(_dome(camera=False), renderer=None, renderer_name="")
+        self.assertEqual((_kinds(wd), issues), (("color", "dome", "dome", "color"), [E.RENDERER % "not known"]))
+        self.assertIn("the background color is not seen by diffuse rays", issues[0])
+
     def test_a_dome_over_a_background(self):
         """V-Ray 5.2 (docs/FORMAT.md, "A dome and the environment"): the rays a dome leaves see the background."""
         for switches, want in (({}, ("dome",) * 4), ({"camera": False}, ("color", "dome", "dome", "color")),
@@ -232,8 +241,9 @@ class Precedence(unittest.TestCase):
                 wd, issues = self.world(dome)
                 self.assertEqual(_kinds(wd), want)
                 self.assertIs(wd.main is dome, "dome" in want)
-                self.assertEqual(issues, [] if switches else [E.DROPPED % ("the background color",
-                                                                           "the dome light Dome")])
+                self.assertEqual(issues, [E.DROPPED % ("the background color", "the dome light Dome")]
+                                 if not switches else [] if "dome" in want else
+                                 [E.NO_RAY % ("the dome light Dome", "the background color")])
         wd, _issues = self.world(_dome(diffuse=False), renderer=SCANLINE)
         self.assertEqual(_kinds(wd), ("dome", None, "dome", "dome"))
 
