@@ -2,17 +2,18 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""A light's parameter blocks read into one dictionary: read_params()."""
+"""A light's parameter blocks read into one dictionary: read_params(); the sky a CoronaSun shines through."""
 from ... import pathnames
 from ...reader import classids, pblock
 from ..params import finite
 from .ids import (
-    _AMBIENT, _CONE, _CORONA_FILE, _CORONA_LIST, _CORONA_MAP, _CORONA_PARAMS, _DECAY, _IES_FILE, _IES_PARAMS, _NAMES,
-    _NO_DIFFUSE, _NO_SPECULAR, _OLD_COLOR, _OLD_DEFAULTS, _OLD_FALLOFF, _OLD_HOTSPOT, _OLD_MULTIPLIER, _OLD_NAMES,
-    _OLD_START, _ON, _OVERSHOOT, _PHOTOMETRIC, _PHOTOMETRIC_FILE, _PHOTOMETRIC_PARAMS, _SHADOW, _SKYLIGHT_MAP,
-    _SKYLIGHT_PARAMS, _STANDARD, _SUN_PARAMS, _WEB_ROTATION, ChunkError, CLASS, CORONA, DECAY_NONE, DEFAULTS,
-    DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError, MESH_OBJECT, MISSING, OMNI, P_MESH_SOURCE, P_TEXMAP,
-    PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH, SPOT_DISTRIBUTION, STANDARD, SUN,
+    _AMBIENT, _CONE, _CORONA_FILE, _CORONA_LIST, _CORONA_MAP, _CORONA_PARAMS, _CORONA_SKY_TURBIDITY, _CORONA_SUN_LIST,
+    _CORONA_SUN_PARAMS, _DECAY, _IES_FILE, _IES_PARAMS, _NAMES, _NO_DIFFUSE, _NO_SPECULAR, _OLD_COLOR, _OLD_DEFAULTS,
+    _OLD_FALLOFF, _OLD_HOTSPOT, _OLD_MULTIPLIER, _OLD_NAMES, _OLD_START, _ON, _OVERSHOOT, _PHOTOMETRIC,
+    _PHOTOMETRIC_FILE, _PHOTOMETRIC_PARAMS, _SHADOW, _SKYLIGHT_MAP, _SKYLIGHT_PARAMS, _STANDARD, _SUN_PARAMS,
+    _WEB_ROTATION, ChunkError, CLASS, CORONA, CORONA_SUN, DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES,
+    ISOTROPIC, LightError, MESH_OBJECT, MISSING, OMNI, P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK,
+    SLOT_MESH, SPOT_DISTRIBUTION, STANDARD, SUN,
 )
 from .families import light_class
 
@@ -42,7 +43,7 @@ def read_params(scene, i, assets=None, ies_files=None):
     family = light_class(scene, i)
     if family == STANDARD:
         return _read_standard(scene, i)
-    if family in (PHOTOMETRIC, SUN, IES, SKYLIGHT, CORONA):
+    if family in (PHOTOMETRIC, SUN, IES, SKYLIGHT, CORONA, CORONA_SUN):
         return _read_blocks(scene, i, family, assets, ies_files)
     entry = scene.entry(i)
     refs = scene.refs(i)
@@ -103,12 +104,13 @@ def _listed(block, pid):
 
 
 def _read_blocks(scene, i, family, assets, ies_files=None):
-    """The values of a photometric light, VRaySun, VRayIES, Skylight or CoronaLight: its parameters by name, its file's
-    name; a Skylight's and a CoronaLight's "map" the object index of its map, None without one; a CoronaLight's "ies"
-    whether it holds an IES file and uses it, "listed" how many nodes its exclude list holds."""
+    """The values of a photometric light, VRaySun, VRayIES, Skylight, CoronaLight or CoronaSun: its parameters by
+    name, its file's name; a Skylight's and a CoronaLight's "map" the object index of its map, None without one; a
+    CoronaLight's "ies" whether it holds an IES file and uses it; Corona's "listed" how many nodes the exclude list
+    holds."""
     spec, where = {PHOTOMETRIC: (_PHOTOMETRIC_PARAMS, _PHOTOMETRIC_FILE), SUN: (_SUN_PARAMS, None),
                    IES: (_IES_PARAMS, _IES_FILE), SKYLIGHT: (_SKYLIGHT_PARAMS, None),
-                   CORONA: (_CORONA_PARAMS, _CORONA_FILE)}[family]
+                   CORONA: (_CORONA_PARAMS, _CORONA_FILE), CORONA_SUN: (_CORONA_SUN_PARAMS, None)}[family]
     blocks, issues = _blocks(scene, i)
     if 0 not in blocks:
         raise LightError("no parameter block 0" + ("".join("; " + x for x in issues)))
@@ -126,7 +128,8 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
         values["map"] = ref.index if isinstance(ref, pblock.Reference) else None
     if family == CORONA:
         values["ies"] = bool(values["ies_on"]) and blocks[0].get(_CORONA_FILE[1]) is not None
-        values["listed"] = _listed(blocks[0], _CORONA_LIST)
+    if family in (CORONA, CORONA_SUN):
+        values["listed"] = _listed(blocks[0], _CORONA_LIST if family == CORONA else _CORONA_SUN_LIST)
     entry = _asset(blocks, where, assets) if where else None
     values["file"] = _file_name(entry)
     web = family == PHOTOMETRIC and values["distribution"] not in (ISOTROPIC, SPOT_DISTRIBUTION, DIFFUSE_DISTRIBUTION)
@@ -140,6 +143,20 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
             values["ies_name"], values["photometry"], values["photometry_issue"] = ies_files.found(entry.path,
                                                                                                    entry.resolved)
     return values, issues
+
+
+def corona_turbidity(scene, env):
+    """The turbidity of the CoronaSky in use as the environment map of env (convert.environment Environment, or None),
+    which dims a realistic CoronaSun; None without such a sky."""
+    if env is None or not env.use_map or env.map is None or \
+            not scene.is_a(env.map, classids.SC_TEXMAP, classids.CORONA_SKY):
+        return None
+    pid, default = _CORONA_SKY_TURBIDITY
+    try:
+        blocks, _issues = _blocks(scene, env.map)
+    except ChunkError:  # the sky's own references: the environment's issue
+        return default
+    return _value(blocks[0], pid, [], default, "turbidity") if 0 in blocks else default
 
 
 def _u16(chunk, cid, default):

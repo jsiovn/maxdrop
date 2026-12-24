@@ -68,6 +68,8 @@ VRAY_IES = ClassId(0x2EAF2F07, 0x7EC44F31)
 VRAY_SKY = ClassId(0x48480B4E, 0x62FF5A90)  # a map (superclass Texmap), the environment's
 SKYLIGHT = ClassId(0x7BF61478, 0x522E4705)
 CORONA_LIGHT = ClassId(0x423045E5, 0x294C5879)
+CORONA_SUN = ClassId(0x7C3A3C80, 0x09CF576F)
+CORONA_SKY = ClassId(0x59577962, 0x4CAB7AC1)  # a map (superclass Texmap), the environment's
 # Standard lights: their parameters in an old ParamBlock
 OMNI = ClassId(0x00001011, 0)
 TARGET_SPOT = ClassId(0x00001012, 0)
@@ -259,6 +261,8 @@ CLASSES = {
     (SC_TEXMAP, VRAY_SKY): "VRaySky",
     (SC_LIGHT, SKYLIGHT): "Skylight",
     (SC_LIGHT, CORONA_LIGHT): "CoronaLight",
+    (SC_LIGHT, CORONA_SUN): "CoronaSun",
+    (SC_TEXMAP, CORONA_SKY): "CoronaSky",
     (SC_LIGHT, OMNI): "Omni",
     (SC_LIGHT, TARGET_SPOT): "Target Spot",
     (SC_LIGHT, FREE_DIRECT): "Free Direct",

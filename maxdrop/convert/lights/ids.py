@@ -28,12 +28,12 @@ RECTANGLE, DISK = "RECTANGLE", "DISK"
 CLASS = "class"  # the family in a values dict (a VRayLight's has none: VRAY)
 VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT = "VRayLight", "standard", "photometric", "VRaySun", "VRayIES", \
     "Skylight"
-CORONA = "CoronaLight"
+CORONA, CORONA_SUN = "CoronaLight", "CoronaSun"
 OMNI, SPOTLIGHT, DIRECT = "omni", "spot", "direct"
 SHAPE_POINT, SHAPE_LINE, SHAPE_RECTANGLE, SHAPE_DISC, SHAPE_SPHERE, SHAPE_CYLINDER = \
     "point", "line", "rectangle", "disc", "sphere", "cylinder"
 _FAMILIES = {classids.VRAY_LIGHT: VRAY, classids.VRAY_SUN: SUN, classids.VRAY_IES: IES, classids.SKYLIGHT: SKYLIGHT,
-             classids.CORONA_LIGHT: CORONA}
+             classids.CORONA_LIGHT: CORONA, classids.CORONA_SUN: CORONA_SUN}
 _STANDARD = {classids.OMNI: OMNI, classids.TARGET_SPOT: SPOTLIGHT, classids.FREE_SPOT: SPOTLIGHT,
              classids.FREE_DIRECT: DIRECT, classids.TARGET_DIRECT: DIRECT}
 _PHOTOMETRIC = {classids.FREE_POINT_LIGHT: SHAPE_POINT, classids.TARGET_POINT_LIGHT: SHAPE_POINT,
@@ -110,6 +110,13 @@ _CORONA_PARAMS = {"on": (0, 120, 1), "shape": (0, 121, CRN_SPHERE), "width": (0,
                   "visible": (0, 122, 1), "reflections": (0, 128, 1), "refractions": (0, 119, 1),
                   "caustics": (0, 143, 1), "occlude": (0, 129, 1), "include": (0, 135, 0), "two_sided": (0, 141, 0),
                   "directionality": (0, 162, 0.0), "ies_on": (0, 124, 0)}
+CRN_REALISTIC = 2  # a CoronaSun's color mode, beside CRN_COLOR and CRN_KELVIN
+_CORONA_SUN_PARAMS = {"on": (0, 100, 1), "intensity": (0, 101, 1.0), "size": (0, 104, 1.0),
+                      "color_mode": (0, 107, CRN_REALISTIC), "color": (0, 108, (1.0, 1.0, 1.0)),
+                      "kelvin": (0, 109, 6500.0), "textured": (0, 114, 0), "visible": (0, 105, 1),
+                      "reflections": (0, 115, 1), "refractions": (0, 116, 1), "caustics": (0, 123, 1),
+                      "include": (0, 118, 0)}
+_CORONA_SUN_LIST, _CORONA_SKY_TURBIDITY = 117, (101, 2.5)  # its exclude list; a CoronaSky's turbidity
 _CORONA_FILE, _CORONA_MAP, _CORONA_LIST = (0, 125), 139, 134  # the IES file, the texmap, the exclude list (nodes)
 # a VRayIES shape: (name, the sizes V-Ray's panel enables for it); a sphere is what Blender's radius draws
 IES_SPHERE = 3
@@ -230,6 +237,12 @@ CRN_DIRECTIONALITY = "directionality %g is not imported yet: it shines over the 
 CRN_LIST = "its %s list (%d object%s) is not imported: it lights every object"
 CRN_CAUSTICS = "visible in caustics off is not imported"
 CRN_OCCLUDE = "occlude other lights off: no Blender light blocks another's light, whatever this switch says"
+CRN_SUN_SET = "it is at or below the horizon (%g degrees high) in color mode realistic: not measured, 0 W"
+CRN_SUN_DIRECT_SET = ("it is below the horizon (%g degrees) and its color does not follow its height: not measured, it "
+                      "keeps its strength")
+CRN_SUN_LOW = ("its light was not measured this low (%g degrees high): it is dimmed by the air it passes, as from 20 "
+               "to %g degrees")
+CRN_SUN_TURBIDITY = "the sun was not measured under a CoronaSky of turbidity %g: that of turbidity %g is used"
 MISSING = "%s is animated or not stored: %r is used"
 DOUBLE_SIDED = "double-sided: Blender's area light shines on one side, with half the power"
 TEXMAP = "its texture is not imported: the light has its color"

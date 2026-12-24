@@ -12,8 +12,8 @@ class LightDescription:
     angle (radians) a SUN's; watts the total flux of the rules (a SUN's irradiance in W/m^2), power what Blender's
     light gets before the Light Strength (half of watts for a double-sided area); color linear RGB; on, invisible (to
     the camera); diffuse_rays, glossy_rays and transmission_rays whether those rays see it (Cycles); diffuse and
-    specular Blender's factors (EEVEE); shadow whether it casts shadows; profile the Profile of the IES file it shines with
-    (a photometric web or a VRayIES whose file is found and read: it then is a POINT light, _shine), else None;
+    specular Blender's factors (EEVEE); shadow whether it casts shadows; profile the Profile of the IES file it shines
+    with (a photometric web or a VRayIES whose file is found and read: it then is a POINT light, _shine), else None;
     spread (radians) an AREA's emission angle around its normal (Blender's spread), None for the whole hemisphere;
     users the object indices of the nodes that share it, in walk order."""
     __slots__ = ("key", "name", "kind", "shape", "size", "size_y", "radius", "spot_size", "spot_blend", "angle",

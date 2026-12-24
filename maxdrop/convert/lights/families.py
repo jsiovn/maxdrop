@@ -9,7 +9,8 @@ import math
 from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
-    _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, CLASS, CONTRIBUTION, CORONA, CRN_BUILT, CRN_CD,
+    _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, CLASS, CONTRIBUTION, CORONA, CORONA_SUN, CRN_BUILT,
+    CRN_CD,
     CRN_CYLINDER, CRN_LM, CRN_NO_CYLINDER, CRN_NO_SHAPE, CRN_SPHERE, DECAY_NONE, DECAY_SQUARE,
     DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
     EMITTER, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
@@ -23,7 +24,7 @@ from .ids import (
     UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD, VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT,
     WEB_PROFILE, ZERO_START,
 )
-from .corona import corona_light
+from .corona import corona_light, corona_sun
 from .description import LightDescription, _nonnegative
 from .sun import strength_and_color, vray_sun
 
@@ -115,8 +116,8 @@ def _shine(ld, s, line, file, issues):
 
 
 def light_class(scene, i):
-    """The family of light object i (VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT, CORONA), None for any other
-    object."""
+    """The family of light object i (VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT, CORONA, CORONA_SUN), None for any
+    other object."""
     entry = scene.entry(i)
     if entry is None or entry.superclass != classids.SC_LIGHT:
         return None
@@ -212,6 +213,12 @@ def is_sun(values):
     return values.get(CLASS, VRAY) == SUN
 
 
+def follows_height(values):
+    """Whether a light of these values has a key and a description per height above the horizon: a VRaySun and a
+    CoronaSun."""
+    return values.get(CLASS, VRAY) in (SUN, CORONA_SUN)
+
+
 def not_built(values):
     """Why a light of these values is not built (a type 3ds Max does not have, a CoronaLight's cylinder), None when it
     is (a dome too: describe_dome; a Skylight too: convert.skylight; a mesh light too: convert.scene finds its mesh, or
@@ -227,10 +234,11 @@ def not_built(values):
     return None
 
 
-def describe(key, name, values, meters, swatches, scale=1.0, height=None):
+def describe(key, name, values, meters, swatches, scale=1.0, height=None, turbidity=None):
     """(LightDescription of a light's values, or None, issues): None and the reason when it is not built
     (not_built; a dome: describe_dome; a Skylight: convert.skylight; a mesh light: describe_emitter). scale: area_scale
-    of its nodes; height: sun_height of a VRaySun's (None: not known, an issue)."""
+    of its nodes; height: sun_height of a VRaySun's or CoronaSun's (None: not known, an issue); turbidity: that of the
+    CoronaSky a CoronaSun shines through (corona_turbidity)."""
     reason = EMITTER if is_mesh_light(values) else (
         not_built(values) or ("a dome light is the World, not a light" if is_dome(values) else
                               "a Skylight is the World, not a light" if is_skylight(values) else None))
@@ -244,6 +252,8 @@ def describe(key, name, values, meters, swatches, scale=1.0, height=None):
                 ld = _describe_sun(key, name, values, height, swatches, issues)
             elif family == CORONA:
                 ld = corona_light(key, name, values, meters, swatches, scale, issues)
+            elif family == CORONA_SUN:
+                ld = corona_sun(key, name, values, height, turbidity, swatches, issues)
             else:
                 ld = _DESCRIBE[family](key, name, values, meters, swatches, issues)
         except OverflowError:  # a size or intensity near the float range

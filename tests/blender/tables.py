@@ -324,8 +324,21 @@ _WEB = (170.0, _blend(170.0, 100.0))
 # the pixel of a white surface facing each VRaySun at multiplier 1, by hand between the rows of docs/FORMAT.md,
 # "Daylight, measured" (sky model 4): 54.204 degrees high (60 and 50), 15.008 (20 and 15); a
 # color of STOCK_COLORS times it
+
+
+def _corona_day(height, turbidity):
+    """W/m^2 of a realistic CoronaSun between 20 and 5 degrees high under a CoronaSky (docs/FORMAT.md, "Corona lights,
+    measured"): ln E linear in the air mass between the two rows, dimmed from turbidity 2.5."""
+    near, mass, far = (1.0 / (math.sin(math.radians(h)) + 0.50572 * (h + 6.07995) ** -1.6364)
+                       for h in (20.0, height, 5.0))
+    return tuple(math.exp(math.log(a) + (mass - near) / (far - near) * math.log(b / a) - k * mass * (turbidity - 2.5))
+                 for a, b, k in zip((112.1, 83.78, 55.99), (29.38, 13.09, 2.906), (0.0757, 0.0966, 0.129)))
+
+
+CRN_DAY = _corona_day(19.996, 3.5)  # FixtureCrnDaySun: the oracle's Z axis, in the thousandths MaxDrop keeps
 STOCK_SUNS = {"StdSun": (77.338588, 63.445204, 54.027816), "FixtureSkySun": (77.338588, 63.445204, 54.027816),
-              "FixtureDaySun": (50.32344, 33.863184, 21.373296)}
+              "FixtureDaySun": (50.32344, 33.863184, 21.373296),
+              "FixtureCrnDaySun": CRN_DAY}
 STOCK_LIGHTS = {
     "StdOmni": ('POINT', 0.0, 0.0, 2250.0 * _CD), "StdOmniInst": ('POINT', 0.0, 0.0, 2250.0 * _CD),
     "StdOmniSquare": ('POINT', 0.0, 0.0, 1920.0 * _CD), "StdOmniInverse": ('POINT', 0.0, 0.0, 375.0 * _CD),
@@ -359,7 +372,8 @@ STOCK_LIGHTS = {
     "FixtureCrnIes": _corona('POINT', 7.0, 4.0 * math.pi * 0.005 ** 2),
     "FixtureCrnHidden": _corona('AREA', 6.0, 0.0004), "FixtureCrnTwoSided": _corona('AREA', 4.0, 0.0004),
     "FixtureCrnOff": _corona('AREA', 3.0, 0.0004), "FixtureCrnTargeted": _corona('AREA', 2.0, 0.0004),
-    "FixtureCrnTurned": _corona('AREA', 11.0, 0.0008), "FixtureCrnDayLight": _corona('AREA', 5.0, 0.4 * 0.3)}
+    "FixtureCrnTurned": _corona('AREA', 11.0, 0.0008), "FixtureCrnDayLight": _corona('AREA', 5.0, 0.4 * 0.3),
+    "FixtureCrnSun": ('SUN', 0.0, 0.0, 0.5 * 39.577 * math.pi), "FixtureCrnDaySun": ('SUN', 0.0, 0.0, 0.8 * CRN_DAY[0])}
 # swatches (0..255, decoded from sRGB: the fixtures are saved with the gamma off), the Kelvin colors 3ds Max computed
 # with the rules source's ocbaby_exsKelvinRGB; white when not listed
 STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "StdSpot": (120, 160, 255),
@@ -369,13 +383,13 @@ STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "Std
                 "FixtureSkySun": (255, 240, 210),
                 "FixtureCrnSphere": (255, 220, 200), "FixtureCrnInst": (255, 220, 200),
                 "FixtureCrnRect": (200, 220, 255), "FixtureCrnDisk": (220, 255, 200),
-                "FixtureCrnDayLight": (255, 220, 180),
+                "FixtureCrnDayLight": (255, 220, 180), "FixtureCrnSun": (255, 200, 150),
                 "FixtureCrnKelvin": (255, 189.906866, 122.381077)}  # 1, 0.5144, 0.1959 linear: Corona's 3200 K
 STOCK_GREY = ("StdOmniSquare", "StdOmniInverse", "StdOmniNegative", "StdOmniNoDiffuse", "StdOmniAmbient",
               "StdSpotRect", "StdTargetSpot", "StdTargetDirect", "FixtureSpot")  # a standard light's default 180
 STOCK_FLAGS = {"StdOmniNoDiffuse": (True, False, True, 0.0, 1.0), "StdSpotRect": (True, True, False, 1.0, 0.0),
                "PhCylinder": (True, True, False, 1.0, 0.0), "IesOverride": (True, True, False, 1.0, 0.0),
-               "FixtureCrnHidden": (False, True, False, 1.0, 0.0)}
+               "FixtureCrnHidden": (False, True, False, 1.0, 0.0), "FixtureCrnSun": (True, True, False, 1.0, 0.0)}
 STOCK_NO_TRANSMISSION = {"FixtureCrnHidden"}  # not visible in refractions
 # the stock lights that cast shadows (Light.use_shadow): a light MAXScript makes has them off, the scripts switch these
 # on; a VRayIES has them on but IesOverride; a VRaySun and Corona's lights have no switch

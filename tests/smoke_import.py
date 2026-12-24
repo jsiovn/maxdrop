@@ -156,8 +156,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
-FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
-                        "corona_lights.max": 1, "corona_environment.max": 1}  # their CoronaSuns
+FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}

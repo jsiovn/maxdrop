@@ -9,6 +9,7 @@
     rgb = vray_sun(values, height, tint, issues)     # the same of a VRaySun's values: color mode, filter, issues
     strength, color = strength_and_color(rgb)        # Blender's: the brightest channel of color is 1
     by_height(rows, height)                          # the lookup itself, for a table of another sun
+    air_mass(height)                                 # the air its light passes, 1 at the zenith
 """
 import math
 
@@ -91,7 +92,8 @@ def by_height(rows, height):
     return rows[-1][1]
 
 
-def _air_mass(height):
+def air_mass(height):
+    """The air the sun's light passes at a height in degrees above the horizon, 1 at the zenith (Kasten and Young)."""
     return 1.0 / (math.sin(math.radians(height)) + 0.50572 * (height + 6.07995) ** -1.6364)
 
 
@@ -101,7 +103,7 @@ def sun_irradiance(height, model=MODEL_PRG, turbidity=TURBIDITY):
     there."""
     if model == MODEL_PRG:
         return tuple(PIXEL_IRRADIANCE * c for c in by_height(PRG_FACING, height))
-    mass = _air_mass(max(height, TURBIDITY_HEIGHT))
+    mass = air_mass(max(height, TURBIDITY_HEIGHT))
     return tuple(PIXEL_IRRADIANCE * c * math.exp(-k * mass * (turbidity - TURBIDITY))
                  for c, k in zip(by_height(SKY_FACING, height), _EXTINCTION))
 

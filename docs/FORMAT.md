@@ -3952,6 +3952,17 @@ file in 125 does it mean anything. The cylinder, the IES file, the texmap and th
 exclude list and "visible in caustics" off are not imported: a line in the report each. "Occlude other lights" off
 is one too, though it is what Blender does anyway: its lights never block another's light.
 
+**A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier,
+its strength E above, in W/m², times the intensity, met at Light Strength 1 too. Color mode 0 and 1: 39.577 π = 124.3 at
+every height, times the color or `texmaps.corona_kelvin`. Mode 2: the row of its height; between two rows, and below 5
+degrees, ln E is linear in the air mass (Kasten and Young; the inner rows are found from their neighbors within 3 %).
+Without a CoronaSky in the environment slot, or with Use Map off, the rows without a sky; with one, those of
+turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and k 0.0757, 0.0966, 0.129 red green blue, fitted on the
+pixels at 45 degrees (within 3 % of all five); that it holds at other heights is an assumption. A turbidity outside 1.7
+to 5 takes the nearest of the two, a height below 5 degrees is extrapolated, and at and below the horizon a realistic
+sun is 0 W (not rendered): a line in the report each. Whether the CoronaSky is the one Corona uses (`bg.source`) is not
+looked at yet.
+
 Not measured: both sides together with directionality; a map in an override or in `bg.texmap` as light; the PRG sky's
 altitude and volume effect, the clouds, the ground color, the horizon blur; a textured CoronaLight or CoronaSun;
 `nondirectionalFake`, `iesSharpnessFake` and the IES file with a rectangle or a disk; a scaled CoronaLight; a system
