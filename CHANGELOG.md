@@ -10,14 +10,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ### Added
 
-- Environment: a background color that is not black becomes the scene's World: as bright as V-Ray 5.2 renders it
-  (measured) at the default Light Strength, as Corona 12 renders it (measured) at Light Strength 1. Under the Scanline
-  Renderer it is seen but lights nothing. The World before is kept, with a fake user.
-- Environment: an environment map in use (Use Map) that is a Bitmap or a VRayBitmap in spherical environment mapping
-  becomes the scene's World, turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray
-  5.2 shows it (measured; under Corona not measured), over a black background too; in a scene saved with the gamma off
-  the light of an 8-bit image is brighter than V-Ray's. In another mapping, or when its image is not found or does not
-  load, the background color stands in for it, with a line in the report.
+- Environment: 3ds Max's environment becomes the scene's World: a background color that is not black, as bright as V-Ray
+  5.2 renders it (measured) at the default Light Strength, as Corona 12 renders it (measured) at Light Strength 1; or,
+  over a black background too, a map in use (Use Map) that is a Bitmap or a VRayBitmap in spherical environment mapping,
+  turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray 5.2 shows it (measured; under
+  Corona not measured). In a scene saved with the gamma off the light of an 8-bit image is brighter than V-Ray's. In
+  another mapping, or when its image is not found or does not load, the background color stands in for the map, with a
+  line in the report. Under the Scanline Renderer the environment is seen but lights nothing. The World before is kept,
+  with a fake user.
 - Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
   dome, the diffuse or glossy ones it does not affect) see the environment's map or background color, as in V-Ray,
   where 1.2.0 left the environment out. The report's "World:" line names each source with its rays.
@@ -37,15 +37,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   skies become Blender's physical sky, with a line in the report. A daylight scene had a sun and a black sky. Under the
   Scanline Renderer the sky is only seen. Blend angle, horizon offset and other settings without a counterpart are a
   line each.
-- Lights: a CoronaLight (sphere, rectangle, disk) becomes a point or area light with the power Corona 12 renders in each
-  intensity unit (measured) at Light Strength 1, its color or temperature, on / off, its visibility directly, in
-  reflections and in refractions, its target and instances. A Corona scene imported without its lights. The exclude
-  list, both sides, and visible in caustics or occlude other lights off are a line each in the report.
-- Lights: a CoronaLight's IES file shines through an IES Texture in Cycles (the file gives the shape, the intensity the
-  amount, as in Corona 12), its directionality is the area light's spread with the power Corona gives it (measured), its
-  texture map colors a rectangle or disk through the light's nodes in Cycles (a map of one color a light of any shape),
-  and the cylinder shape is a point light of its radius. A line in the report says for each what Blender does otherwise,
-  and names a file or map not imported and a map that is simplified.
+- Lights: a CoronaLight becomes a point light (sphere, cylinder) or an area light (rectangle, disk) with the power
+  Corona 12 renders in each intensity unit (measured) at Light Strength 1, its color or temperature, on / off, its
+  visibility directly, in reflections and in refractions, its target and instances. Its IES file shines through an IES
+  Texture in Cycles (the file gives the shape, the intensity the amount, as in Corona 12), its directionality is the
+  area light's spread with the power Corona gives it (measured), and its texture map colors a rectangle or disk
+  through the light's nodes in Cycles (a map of one color a light of any shape). A Corona scene imported without its
+  lights. The cylinder, an IES file, a directionality and a texture are a line each in the report, which says what
+  Blender does otherwise and names a file or map not imported and a map that is simplified; so are the exclude list,
+  both sides, and visible in caustics or occlude other lights off.
 - Lights: a CoronaSun becomes a sun with the strength and color Corona 12 renders (measured) at Light Strength 1: in
   color mode realistic by its height and the turbidity of the CoronaSky in use, in direct and Kelvin its color or
   temperature; its size as the angle, its switches and target. A sun lower than 5 degrees and a turbidity outside 1.7
