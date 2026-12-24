@@ -11,22 +11,28 @@
 
 RenderEnvironment (docs/FORMAT.md, "Environment"): reference 0 the current renderer, 5 the environment map, 6 to 9 the
 controllers of the ambient color, the background color, the light tint and the light level; chunk 0x0120 is Use Map. A
-map counts only with Use Map on.
+map counts only with Use Map on. With V-Ray current, block 7 of the renderer (its reference 9) holds V-Ray's overrides.
 
-Each kind of ray takes the first source that applies: a V-Ray dome light, then the environment, its map or else its
-background color (measured in V-Ray 5.2, maxdrop-zuw.4.4: docs/FORMAT.md, "Environment, measured").
+Each kind of ray takes the first source that applies: a V-Ray dome light, then V-Ray's override for it, then the
+environment, its map or else its background color (measured in V-Ray 5.2, maxdrop-zuw.4.4: docs/FORMAT.md,
+"Environment, measured").
 
 - A dome feeds the rays its switches name. Those it leaves go to the environment: an invisible dome's camera and
   transmission rays, the diffuse ones of a dome that does not affect diffuse, the glossy ones of a dome that affects
   neither specular nor reflections. Over a black background without a map the dome is the World alone, and glass shows
   it also when it is invisible (V-Ray shows the black there).
+- An override that is on replaces the environment, a black one too: GI for diffuse rays, reflection / refraction for
+  glossy and transmission rays, refraction for transmission rays while reflection / refraction is on. The camera sees
+  none. Its strength is its color times its multiplier, or its map alone. An override that a dome hides, a refraction
+  override alone and the secondary matte override (no effect found in V-Ray) are an issue each.
 - The environment feeds every ray, but no diffuse one under the Scanline Renderer, which lights nothing with it (a
   mirror and glass show it). A renderer no fixture shows is taken as the Scanline Renderer, with an issue.
 - The map in use is the source when it is a Bitmap or a VRayBitmap in spherical environment mapping, whatever the
   background color: its image is converted as a dome's texture (convert.lights.dome_texture, by the pipeline). Another
   class or mapping is an issue, and the background color stands in for it. So it does for an image that is not there,
-  which only the conversion or the build finds out: WorldDescription.without_map.
-- A black background is no source: a scene without another one gets no World.
+  which only the conversion or the build finds out: WorldDescription.without(). An override's map alike: its color
+  times its multiplier stands in.
+- A black background is no source: a scene without another one, or with black overrides alone, gets no World.
 
 The radiance: V-Ray's white background, and a map at its own values, is a dome of multiplier 1 in the default units
 (DOME_RADIANCE); Corona 12 renders the background as 1 W/m2/sr (maxdrop-zuw.4.6), the unit of its lights (a map there:
@@ -36,7 +42,7 @@ not 3ds Max's defaults. No bpy.
 """
 import collections
 
-from ..reader import classids, controllers
+from ..reader import classids, controllers, pblock
 from ..reader import materials as reader_materials
 from ..reader.chunks import ChunkError
 from . import lights, params, texmaps
@@ -49,6 +55,13 @@ NAME = "Environment"  # the World's name when the environment is its main source
 CAMERA, DIFFUSE, GLOSSY, TRANSMISSION = RAYS = ("camera", "diffuse", "glossy", "transmission")
 CORONA_RADIANCE = 1.0  # W/m2/sr of a white environment in Corona 12, as its lights: its pixel at Light Strength 1
 _IMAGES = ((classids.SC_TEXMAP, classids.BITMAP_TEX), (classids.SC_TEXMAP, classids.VRAY_BITMAP))
+OVERRIDES_SLOT, OVERRIDES_BLOCK = 9, 7  # the V-Ray renderer's reference, the id of the block there
+# override -> (the first of its five ids: on, color, multiplier, map, map on; its name; a new renderer's color)
+_OVERRIDES = {"gi": (60, "V-Ray's GI override", (0.8, 0.9, 1.0)),
+              "reflection": (143, "V-Ray's reflection / refraction override", BLACK),
+              "refraction": (249, "V-Ray's refraction override", BLACK),
+              "matte": (340, "V-Ray's secondary matte override", BLACK)}
+_OVERRIDE_TYPES = (4, 2, 0, pblock.TEXMAP, 4)  # of the five: bool, color, float, texture map, bool
 _LIT_BY_IT = (classids.VRAY_RENDERER, texmaps.CORONA_RENDERER)  # the renderers whose environment lights surfaces
 
 UNREAD = "the environment cannot be read: %s"
@@ -64,28 +77,65 @@ AMBIENT = ("the ambient color is not black: not imported (V-Ray does not use it,
            "every surface)")
 TINT = "the global light tint is not white: not imported, the lights keep their own colors"
 LEVEL = "the global light level is %g, not 1: not imported, the lights keep their own strength"
+OVERRIDES_UNREAD = "V-Ray's environment overrides: %s"
+OVERRIDE_UNREAD = "%s cannot be read (%s): not imported"
+OVERRIDE_NEGATIVE = "the multiplier of %s is %g, negative: 0 is used"
+REFRACTION_ALONE = ("V-Ray's refraction override is not imported: V-Ray uses it only while the reflection / refraction "
+                    "override is on")
+MATTE = "V-Ray's secondary matte override is not imported: it showed no effect in V-Ray 5.2"
 DROPPED = "%s is not imported: %s is the World"
 NO_RAY = "%s feeds no ray (invisible, it affects nothing): %s is the World"
 
 
+class Override(collections.namedtuple("Override", "label color multiplier map")):
+    """One of V-Ray's overrides that is on: label its name; color as stored (0 to 1); map the object index of the map
+    that takes the place of color and multiplier, None without one, switched off or not converted."""
+    __slots__ = ()
+
+
+class Overrides(collections.namedtuple("Overrides", "gi reflection refraction", defaults=(None, None, None))):
+    """V-Ray's overrides in use (Override, or an OverrideSource each), None for one that is not."""
+    __slots__ = ()
+
+
 class Environment(collections.namedtuple("Environment", "renderer renderer_name map map_name map_issue use_map "
-                                                        "background ambient tint level")):
+                                                        "background ambient tint level overrides",
+                                         defaults=(Overrides(),))):
     """The RenderEnvironment object: renderer the current renderer's ClassID (None without one) and renderer_name its
     class's name; map the environment map's object index (None: an empty slot), map_name its class's name and map_issue
     why it is not converted ("" for one that is, or is not in use); use_map the Use Map switch; background, ambient and
-    tint colors as stored (0 to 1), level the light level, at frame 0."""
+    tint colors as stored (0 to 1), level the light level, at frame 0; overrides V-Ray's, with V-Ray current."""
     __slots__ = ()
+
+
+class OverrideSource(lights.WorldSource):
+    """An Override as a source of the World. plain: the radiance of its color times its multiplier, which counts without
+    its map."""
+    __slots__ = ("plain",)
+
+    def __init__(self, override, swatches):
+        unit = lights.DOME_RADIANCE[lights.UNITS_DEFAULT]
+        self.plain = unit * override.multiplier
+        super().__init__(None, override.label, swatches.color(override.color),
+                         self.plain if override.map is None else unit, texmap=override.map)
+
+    @property
+    def label(self):
+        return self.name
+
+    @property
+    def instead(self):
+        return "the color of %s is used" % self.name if self.plain and any(self.color) else "%s is black" % self.name
 
 
 class WorldDescription:
     """What the World is for each kind of ray: camera, diffuse, glossy and transmission a convert.lights WorldSource
     each, None where those rays see nothing. main: the source the World is named after. issues: what world() gave with
-    it; without_map: what world() gives without the environment's map, (WorldDescription or None, issues), for an image
-    that is not there; None when the map feeds no ray."""
-    __slots__ = ("main", "issues", "without_map") + RAYS
+    it; parts: what _world() made it of."""
+    __slots__ = ("main", "issues", "parts") + RAYS
 
     def __init__(self, main, camera=None, diffuse=None, glossy=None, transmission=None):
-        self.main, self.issues, self.without_map = main, [], None
+        self.main, self.issues, self.parts = main, [], None
         self.camera, self.diffuse, self.glossy, self.transmission = camera, diffuse, glossy, transmission
 
     def sources(self):
@@ -100,6 +150,14 @@ class WorldDescription:
     def rays(self, source):
         """The kinds of ray source feeds, in the order of RAYS."""
         return [ray for ray in RAYS if getattr(self, ray) is source]
+
+    def without(self, source):
+        """(WorldDescription or None, issues): what the World is when the image of source's map is not there. The map is
+        taken from source, an environment's or an override's; every source stays the same object."""
+        source.texmap = source.texture = None
+        if isinstance(source, OverrideSource):
+            source.radiance = source.plain
+        return _world(*self.parts)
 
     def __repr__(self):
         return "WorldDescription(%s)" % ", ".join("%s: %r" % (ray, getattr(self, ray)) for ray in RAYS)
@@ -133,8 +191,11 @@ def read(scene):
             _value(scene, refs.get(slot), what, default, issues) for slot, what, default in (
                 (BACKGROUND_SLOT, "background color", BLACK), (AMBIENT_SLOT, "ambient color", BLACK),
                 (TINT_SLOT, "global light tint", WHITE), (LEVEL_SLOT, "global light level", 1.0)))
+        overrides = Overrides()
+        if renderer == classids.VRAY_RENDERER:
+            overrides = _overrides(scene, refs[RENDERER_SLOT], issues)
         return Environment(renderer, renderer_name, texmap, map_name, map_issue, use_map, background, ambient, tint,
-                           level), issues
+                           level, overrides), issues
     return None, issues
 
 
@@ -142,6 +203,70 @@ def _class_of(scene, i):
     """(ClassID, class name) of object i; (None, "") for None or an object without a class."""
     entry = scene.entry(i) if i is not None else None
     return (entry.class_id, entry.name) if entry is not None else (None, "")
+
+
+def _overrides(scene, renderer, issues):
+    """The Overrides in use of the V-Ray renderer at object index renderer, what they meet in issues. One whose ids a
+    block lacks, or holds at other types (another V-Ray), is off."""
+    try:
+        refs = scene.refs(renderer)
+        i = refs.get(OVERRIDES_SLOT)
+        if i is None or not scene.is_a(i, classids.SC_PARAMETER_BLOCK2, classids.PARAM_BLOCK2):
+            return Overrides()
+        entry = scene.entry(renderer)
+        block = pblock.ParamBlock2.from_chunk(scene.chunk(i), scene.refs(i), refs, len(scene),
+                                              (entry.superclass, entry.class_id))
+    except ChunkError as exc:
+        issues.append(OVERRIDES_UNREAD % exc)
+        return Overrides()
+    if block.block_id != OVERRIDES_BLOCK:
+        return Overrides()
+    gi, reflection = (_override(scene, block, key, issues) for key in ("gi", "reflection"))
+    met = []
+    refraction = _override(scene, block, "refraction", met)
+    if refraction is not None and reflection is None:
+        refraction, met = None, [REFRACTION_ALONE]
+    issues.extend(met)
+    if _override(scene, block, "matte", []) is not None:
+        issues.append(MATTE)
+    found = Overrides(gi, reflection, refraction)
+    if any(found):
+        issues.extend(OVERRIDES_UNREAD % x for x in block.issues)
+    return found
+
+
+def _override(scene, block, key, issues):
+    """The Override key (of _OVERRIDES) of the renderer's block, None when it is off or cannot be read."""
+    first, label, default = _OVERRIDES[key]
+    held = [block.param(first + k) for k in range(len(_OVERRIDE_TYPES))]
+    if any(p is None or not p.error and p.type != kind for p, kind in zip(held, _OVERRIDE_TYPES)):
+        return None
+    why = next((p.error or "a controller is missing" for p in held
+                if p.error or isinstance(p.values[0], pblock.Animated) and p.values[0].index is None), None)
+    if why is not None:
+        issues.append(OVERRIDE_UNREAD % (label, why))
+        return None
+
+    def value(k, what, default):
+        v = held[k].values[0]
+        return v if not isinstance(v, pblock.Animated) else _value(scene, v.index, "%s of %s" % (what, label), default,
+                                                                   issues)
+
+    if not value(0, "switch", 0.0):
+        return None
+    color, multiplier = value(1, "color", default), value(2, "multiplier", 1.0)
+    if not all(params.finite(x) for x in (multiplier, *color)):
+        issues.append(OVERRIDE_UNREAD % (label, "a value that is not a number"))
+        return None
+    texmap = held[3].values[0].index if value(4, "map switch", 1.0) else None
+    if texmap is not None:
+        issue = _map_issue(scene, texmap, _class_of(scene, texmap)[1])
+        if issue:
+            issues.append(issue.replace("the environment map", "the map of " + label, 1))
+            texmap = None
+    if texmap is None and multiplier < 0:
+        issues.append(OVERRIDE_NEGATIVE % (label, multiplier))
+    return Override(label, color, max(0.0, multiplier), texmap)
 
 
 def _map_issue(scene, i, name):
@@ -186,12 +311,10 @@ def _keys(scene, i):
 
 
 def environment_source(env, swatches):
-    """The WorldSource of env: its map when that is converted (texmap), else its background color, None when black."""
-    color = swatches.color(env.background)
+    """The WorldSource of env: its map when that is converted (texmap), else its background color, a black one too."""
     texmap = env.map if env.use_map and not env.map_issue else None
-    if texmap is None and not any(color):
-        return None
-    source = lights.WorldSource(None, NAME, color, CORONA_RADIANCE if env.renderer == texmaps.CORONA_RENDERER else
+    source = lights.WorldSource(None, NAME, swatches.color(env.background), CORONA_RADIANCE
+                                if env.renderer == texmaps.CORONA_RENDERER else
                                 lights.DOME_RADIANCE[lights.UNITS_DEFAULT], texmap=texmap,
                                 diffuse=env.renderer in _LIT_BY_IT)
     source.shown = not swatches.linear
@@ -201,32 +324,42 @@ def environment_source(env, swatches):
 def world(dome, env, swatches):
     """(WorldDescription, issues) of the scene's dome light (a convert.lights DomeDescription, or None) and its
     Environment (or None) under its colors.Swatches; (None, issues) when neither gives a World."""
-    issues = []
-    back = None
-    if env is not None:
-        issues = _left_out(env)
-        back = environment_source(env, swatches)
-    if back is None:
-        if dome is None:
-            return None, issues
-        return WorldDescription(dome, *(dome if on else None for on in (dome.camera, dome.diffuse, dome.glossy)),
-                                dome), issues
-    lit = back if back.diffuse else None
+    if env is None:
+        return _world(dome, None, None, Overrides())
+    return _world(dome, env, environment_source(env, swatches),
+                  Overrides(*(x and OverrideSource(x, swatches) for x in env.overrides)))
+
+
+def _dark(source):
+    return source.texmap is None and not (source.radiance and any(source.color))
+
+
+def _world(dome, env, back, overrides):
+    """world() of its sources: back the environment's (None without env), overrides the OverrideSource of each."""
+    issues = _left_out(env) if env is not None else []
+    used = [s for s in overrides if s is not None]
+    parts = dome, env, back, overrides
+    if back is not None and _dark(back):
+        back = None
+    if dome is None and back is None and all(map(_dark, used)):
+        return None, issues
+    gi, reflection, refraction = overrides
+    diffuse = gi or (back if back is not None and back.diffuse else None)
+    glossy = reflection or back
+    transmission = refraction or glossy
     if dome is None:
-        wd = WorldDescription(back, back, lit, back, back)
+        wd = WorldDescription(back or used[0], back, diffuse, glossy, transmission)
     else:
-        seen = dome if dome.camera else back
-        wd = WorldDescription(dome, seen, dome if dome.diffuse else lit, dome if dome.glossy else back, seen)
+        wd = WorldDescription(dome, dome if dome.camera else back, dome if dome.diffuse else diffuse,
+                              dome if dome.glossy else glossy, dome if dome.camera else transmission or dome)
         if not wd.rays(dome):
-            wd.main = back
-            issues.append(NO_RAY % (dome.label, back.label))
-    if not wd.rays(back):
-        issues.append(DROPPED % (back.label, dome.label))
-    elif env.renderer not in _LIT_BY_IT + (classids.SCANLINE_RENDERER,):
+            wd.main = back or used[0]
+            issues.append(NO_RAY % (dome.label, wd.main.label))
+        issues.extend(DROPPED % (s.label, dome.label) for s in ([back] if back is not None else []) + used
+                      if not wd.rays(s))
+    if back is not None and wd.rays(back) and env.renderer not in _LIT_BY_IT + (classids.SCANLINE_RENDERER,):
         issues.append(RENDERER % (env.renderer_name or "not known", back.label))
-    wd.issues = issues
-    if back.texmap is not None and wd.rays(back):
-        wd.without_map = world(dome, env._replace(map=None), swatches)
+    wd.issues, wd.parts = issues, parts
     return wd, issues
 
 

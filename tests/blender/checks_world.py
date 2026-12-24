@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks of the World made from the environment's map or background color, alone or beside a dome light
-(convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray (its
-tree), undo and failures, two files in one run."""
+"""Checks of the World made from the environment's map or background color and V-Ray's overrides, alone or beside a
+dome light (convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray
+(its tree), undo and failures, two files in one run."""
 import contextlib
 import math
 import os
@@ -166,8 +166,9 @@ def _broken_map(name):
 
 def check_world_map_lost():
     """An environment map without its image: the background color is the World, a black one leaves the scene's World
-    alone, a line each; the image not found (environment's file does not exist) or not an image (found at build, the
-    lines of how it is drawn gone), with materials and without."""
+    alone, a line each; the image not found (environment's file does not exist; its overrides, which would be the World
+    too, left out) or not an image (found at build, the lines of how it is drawn gone), with materials and without."""
+    from maxdrop.convert.environment import Overrides
     from maxdrop import pipeline
     texture = pipeline._dome_texture
 
@@ -183,7 +184,8 @@ def check_world_map_lost():
             line, value = "environment: light: " + line, DEFAULT_UNIT * _strength()
             pipeline._dome_texture = noted if where is folder else texture
             try:
-                body = _import([name], where)
+                with _environment(overrides=Overrides()):
+                    body = _import([name], where)
                 world = bpy.context.scene.world
                 got = _light(_background(world, "diffuse")) if world.name == "Environment" else ()
                 check("%s without its image: the background color is the World, a line" % name,
@@ -192,7 +194,7 @@ def check_world_map_lost():
                       "\nWorld: the background color, in place of %s (kept)\n" % USER_WORLD in body,
                       "%s %s" % (got, body[:900]))
                 for options in ({}, {"object_filter": {'UV'}}):
-                    with _environment(background=(0.0, 0.0, 0.0)):
+                    with _environment(background=(0.0, 0.0, 0.0), overrides=Overrides()):
                         body = _import([name], where, **options)
                     loaded = "World: texture not loaded: fixture_dome.png"
                     check("%s without its image over a black background: the scene's World stays, a line %s"
@@ -252,6 +254,107 @@ def check_world_map_dome():
                   alone in body and images(world) == 0 and _visible(world) == (False, True, True) and
                   body.count("environment: light: its texture fixture_dome.png does not load: ") == 1,
                   "%d %s" % (images(world), body[:900]))
+
+
+GI, REFLECTION, REFRACTION = ("V-Ray's GI override", "V-Ray's reflection / refraction override",
+                              "V-Ray's refraction override")
+OVERRIDES = {"diffuse": ((60, 110, 200), 1.7), "glossy": ((200, 150, 100), 0.6), "transmission": ((20, 200, 90), 2.2)}
+
+
+def _override_lights(rays):
+    """{kind of ray: color x multiplier x the unit of environment's override}, black for a kind not in rays."""
+    value = DEFAULT_UNIT * _strength()
+    return {ray: tuple(c * times * value * (ray in rays) for c in _linear(swatch))
+            for ray, (swatch, times) in OVERRIDES.items()}
+
+
+def _is_lit(world, want):
+    """Each kind of ray of want reaches a Background of that color x strength."""
+    return all(close(_light(_background(world, ray)), light, 1e-5) for ray, light in want.items())
+
+
+@contextlib.contextmanager
+def _override_maps(image):
+    """A folder with environment.max and the two images its maps name: PNG files, or files that are no image."""
+    folder = tempfile.mkdtemp(prefix="maxdrop-world-")
+    try:
+        shutil.copy(_path("environment"), folder)
+        for name in ("fixture_env.png", "fixture_env_gi.png"):
+            path = os.path.join(folder, name)
+            if image:
+                made = bpy.data.images.new(name, 8, 4)
+                made.filepath_raw, made.file_format = path, 'PNG'
+                made.save()
+                bpy.data.images.remove(made)
+            else:
+                with open(path, "wb") as f:
+                    f.write(b"not an image")
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def check_world_overrides():
+    """environment: V-Ray's GI, reflection / refraction and refraction override light, are mirrored and seen through
+    glass, the camera sees the environment; its maps not there (the committed file), there, or no images."""
+    fixtures = os.path.join(ROOT, "tests", "fixtures")
+    said = ("\nWorld: %%s (camera rays), %s (diffuse rays), %s (glossy rays), %s (transmission rays), in place of %s "
+            "(kept)\n" % (GI, REFLECTION, REFRACTION, USER_WORLD))
+    value = DEFAULT_UNIT * _strength()
+    camera = _shown((40, 80, 120), value)
+    with _override_maps(False) as folder:
+        for where, how in ((fixtures, "is not found"), (folder, "does not load")):
+            body, world = _import(["environment"], where), bpy.context.scene.world
+            check("environment, its maps' images: %s: the overrides' colors by their multipliers, the background" % how,
+                  world.name == "Environment" and _is_lit(world, dict(_override_lights(OVERRIDES), camera=camera)),
+                  "%s %s" % (world.name, {r: _light(_background(world, r)) for r in RAYS}
+                             if world.name == "Environment" else ""))
+            check("environment, its maps' images: %s: the report names each source and both images" % how,
+                  said % "the background color" in body and _visible(world) == (True, True, True) and
+                  body.count("light: its texture fixture_env.png %s: the background color is used" % how) == 1 and
+                  body.count("light: its texture fixture_env_gi.png %s: the color of %s is used" % (how, GI)) == 1,
+                  body[:1400])
+    with _override_maps(True) as folder:
+        body, world = _import(["environment"], folder), bpy.context.scene.world
+        seen = {}
+        for ray in ("camera", "diffuse"):
+            node = _background(world, ray)
+            links = node.inputs["Color"].links
+            drawn = links[0].from_node if links else None
+            if drawn is not None and drawn.bl_idname == "ShaderNodeGamma":  # an sRGB VRayBitmap of a gamma-off scene
+                drawn = drawn.inputs["Color"].links[0].from_node
+            seen[ray] = (drawn.image.name if drawn is not None and drawn.bl_idname == "ShaderNodeTexEnvironment"
+                         else "", node.inputs["Strength"].default_value)
+        check("environment with its images: the GI override's lights without its multiplier, the camera sees the other",
+              seen["camera"][0].startswith("fixture_env.png") and seen["diffuse"][0].startswith("fixture_env_gi.png") and
+              all(abs(strength - value) < 1e-5 for _name, strength in seen.values()), str(seen))
+        want = _override_lights(OVERRIDES)
+        check("environment with its images: mirrors and glass see the overrides' colors, the report names the map",
+              _is_lit(world, {ray: want[ray] for ray in ("glossy", "transmission")}) and
+              said % "the environment map" in body, body[:1400])
+
+
+def check_world_override_alone():
+    """One of environment's overrides alone over a black background: its rays see it, the others black (in the tree,
+    also for EEVEE and for glass); all of them black: the scene's World stays."""
+    from maxdrop.convert.environment import Override, Overrides
+    for kind, rays, label in (("gi", ("diffuse",), GI), ("reflection", ("glossy", "transmission"), REFLECTION)):
+        swatch, times = OVERRIDES[rays[0]]
+        override = Override(label, tuple(c / 255.0 for c in swatch), times, None)
+        with _environment(background=(0.0, 0.0, 0.0), use_map=False, overrides=Overrides(**{kind: override})):
+            body, world = _import(["environment"]), bpy.context.scene.world
+        light = tuple(c * times * DEFAULT_UNIT * _strength() for c in _linear(swatch))
+        want = {ray: light if ray in rays else (0.0, 0.0, 0.0) for ray in RAYS if ray != "diffuse" or ray in rays}
+        check("%s alone over black: %s rays see it, the others black" % (label, " and ".join(rays)),
+              world.name == label and _is_lit(world, want) and
+              _visible(world) == (False, "diffuse" in rays, "glossy" in rays) and
+              "\nWorld: %s (%s rays), in place of %s (kept)\n" % (label, " and ".join(rays), USER_WORLD) in body,
+              "%s %s %s" % (world.name, _visible(world), body[:900]))
+    with _environment(background=(0.0, 0.0, 0.0), use_map=False,
+                      overrides=Overrides(gi=Override(GI, (0.0, 0.0, 0.0), 1.7, None))):
+        body = _import(["environment"])
+    check("a black override over black: the scene's World stays", bpy.context.scene.world.name == USER_WORLD and
+          len(bpy.data.worlds) == 1 and "\nWorld:" not in body, body[:900])
 
 
 def check_world_split():

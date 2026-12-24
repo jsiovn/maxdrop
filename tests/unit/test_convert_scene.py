@@ -371,7 +371,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                               "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
                               "horizon is not imported"]
           + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3,  # Use Map off
-          "environment": ["light: the ambient color is not black: not imported (V-Ray does not use it, the Scanline "
+          "environment": ["light: V-Ray's secondary matte override is not imported: it showed no effect in V-Ray 5.2",
+                          "light: the ambient color is not black: not imported (V-Ray does not use it, the Scanline "
                           "Renderer adds it to every surface)",
                           "light: the global light level is 1.3, not 1: not imported, the lights keep their own "
                           "strength",

@@ -37,13 +37,14 @@ DEFAULT_UNIT = L.DOME_RADIANCE[L.UNITS_DEFAULT]
 VRAY, CORONA, SCANLINE = classids.VRAY_RENDERER, texmaps.CORONA_RENDERER, classids.SCANLINE_RENDERER
 SKY = E.MAP % "VRaySky"
 COLOR, MAP = "the background color", "the environment map"  # the sources' labels
-# fixture -> (camera, diffuse, glossy, transmission): "dome", "map" (the environment's), "color" (the background's) or
-# None; its lines
+# fixture -> (camera, diffuse, glossy, transmission): "dome", "map" (the environment's), "color" (the background's),
+# the name of V-Ray's override or None; its lines
 WORLDS = {
     "environment_color": (("color", None, "color", "color"), []),
     "environment_vray_color": (("color",) * 4, []),
     "environment_dome": (("color", "dome", "dome", "color"), []),
-    "environment": (("map",) * 4, [E.AMBIENT, E.TINT, E.LEVEL % 1.3]),
+    "environment": (("map", "V-Ray's GI override", "V-Ray's reflection / refraction override",
+                     "V-Ray's refraction override"), [E.MATTE, E.AMBIENT, E.TINT, E.LEVEL % 1.3]),
     "environment_vray_map": (("map",) * 4, []),
     "vray_dome": ((None, "dome", "dome", "dome"), []),
     "vray_lights": (("dome",) * 4, []),
@@ -74,7 +75,8 @@ def _dome(**switches):
 
 def _kinds(wd):
     return None if wd is None else tuple(
-        None if s is None else "dome" if isinstance(s, L.DomeDescription) else "color" if s.texmap is None else "map"
+        None if s is None else "dome" if isinstance(s, L.DomeDescription) else s.label
+        if isinstance(s, E.OverrideSource) else "color" if s.texmap is None else "map"
         for s in (wd.camera, wd.diffuse, wd.glossy, wd.transmission))
 
 
@@ -88,7 +90,8 @@ class Read(unittest.TestCase):
                 continue
             with self.subTest(name):
                 env, issues = E.read(_open(name))
-                self.assertEqual((issues, env.use_map, env.map is None), ([], want["use_map"], want["map"] is None))
+                self.assertEqual((issues, env.use_map, env.map is None),
+                                 ([E.MATTE] if name == "environment" else [], want["use_map"], want["map"] is None))
                 for key in ("background", "ambient", "tint"):
                     for got, value in zip(getattr(env, key), want[key]):
                         self.assertAlmostEqual(got, value, delta=1e-6, msg=key)
@@ -316,7 +319,7 @@ class Precedence(unittest.TestCase):
         self.assertEqual(self.world(background=E.BLACK, **noise), (None, [E.MAP % "Noise"]))
         for changes in ({"map": 3, "map_name": "Bitmap"}, {"use_map": True}):  # switched off; an empty slot
             wd, issues = self.world(**changes)
-            self.assertEqual((_kinds(wd), issues, wd.without_map), (("color",) * 4, [], None))
+            self.assertEqual((_kinds(wd), issues), (("color",) * 4, []))
 
     def test_a_map_is_the_environment_whatever_the_background(self):
         """At its own values, the background's strength; an HDRI's background is usually black."""
@@ -337,25 +340,24 @@ class Precedence(unittest.TestCase):
             wd, issues = self.world(_dome(camera=False), background=back, **BITMAP)
             self.assertEqual((_kinds(wd), issues), (("map", "dome", "dome", "map"), []))
             wd, issues = self.world(_dome(), background=back, **BITMAP)
-            self.assertEqual((_kinds(wd), issues, wd.without_map),
-                             (("dome",) * 4, [E.DROPPED % (MAP, "the dome light Dome")], None))
+            self.assertEqual((_kinds(wd), issues), (("dome",) * 4, [E.DROPPED % (MAP, "the dome light Dome")]))
 
     def test_without_the_map(self):
         """What the World is when the map's image is not there: the background color, no World over a black one, the
         dome alone; the lines are that decision's."""
         wd, issues = self.world(renderer=None, renderer_name="", **BITMAP)
         self.assertEqual(wd.issues, issues)
-        other, lines = wd.without_map
-        self.assertEqual((_kinds(other), other.main.label, lines, other.without_map),
-                         (("color", None, "color", "color"), COLOR, [E.RENDERER % ("not known", COLOR)], None))
+        other, lines = wd.without(wd.main)
+        self.assertEqual((_kinds(other), other.main.label, lines, other.issues),
+                         (("color", None, "color", "color"), COLOR, [E.RENDERER % ("not known", COLOR)], lines))
         black = self.world(background=E.BLACK, **BITMAP)[0]
-        self.assertEqual(black.without_map, (None, []))
+        self.assertEqual(black.without(black.main), (None, []))
         self.assertEqual((wd.main.instead, black.main.instead),
                          ("the background color is used", "the background color is black, it gives no World"))
         dome = _dome(camera=False, diffuse=False, glossy=False)
         wd, issues = self.world(dome, background=E.BLACK, **BITMAP)
         self.assertEqual((_kinds(wd), issues), (("map",) * 4, [E.NO_RAY % ("the dome light Dome", MAP)]))
-        other, lines = wd.without_map
+        other, lines = wd.without(wd.main)
         self.assertEqual((_kinds(other), lines), ((None, None, None, "dome"), []))
 
     def test_sources_and_rays(self):

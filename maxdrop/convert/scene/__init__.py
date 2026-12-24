@@ -88,8 +88,8 @@ mesh, a Skylight (not built yet), or a light whose parameters cannot be read, is
 issue, on every node, not counted as a placeholder. A VRayLight dome is an EMPTY too (its children
 stay placed), not a placeholder: the first dome node that is on (in walk order) gives desc.dome
 (lights.describe_dome), a source of the World build/ makes; any other dome node, an instance of it too, and one that is
-off are an issue each (Blender has one World). desc.world is what each kind of ray gets, the dome or the environment's
-map or background color (convert.environment); what the World leaves out of the environment is an issue labelled
+off are an issue each (Blender has one World). desc.world is what each kind of ray gets, the dome, V-Ray's
+override or the environment's map or background color (convert.environment); what the World leaves out of the environment is an issue labelled
 ENVIRONMENT.
 describe(..., assets) takes the scene's reader.assets.AssetTable for the names of the web and IES files (read()
 reads it); describe(..., files), a convert.textures.TextureIndex, finds the IES file of a VRayIES or a photometric

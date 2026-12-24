@@ -144,7 +144,9 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_rest_b.max": 8,  # stack_rest_b: its Skins and Morphers passed (a line each)
                   "stack_basic.max": 2,  # stack_basic: the shared Noise refused on each node (its context)
                   "environment_sky.max": 5,  # its VRaySun (2), its three Skylights (its VRaySky is not in use)
-                  "environment.max": 4,  # its environment Bitmap's missing file, ambient color, light tint and level
+                  # its environment Bitmap's and GI override's missing files, ambient color, light tint and level,
+                  # V-Ray's secondary matte override
+                  "environment.max": 6,
                   "corona_lights.max": 1, "corona_environment.max": 1,  # their CoronaSky
                   "environment_owner.max": 1,  # its Skylight
                   "daylight_vray.max": 3}  # its VRaySun (2), its VRaySky (in use)

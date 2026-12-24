@@ -43,7 +43,7 @@ from .checks_layers import check_crease_open_edges, check_material_slots, check_
 from .checks_two_sided import check_builder_two_sided
 from .checks_world import (
     check_split_tree, check_world_background, check_world_map, check_world_map_dome, check_world_map_lost,
-    check_world_split, check_world_two_files, check_world_undo,
+    check_world_override_alone, check_world_overrides, check_world_split, check_world_two_files, check_world_undo,
 )
 from .checks_mix_weights import check_builder_mix_weights
 from .checks_xyz import check_builder_cellular, check_builder_xyz_sources, check_import_procedurals
@@ -122,6 +122,8 @@ def main():
                                  ("world background", check_world_background),
                                  ("world map", check_world_map), ("world map lost", check_world_map_lost),
                                  ("world map dome", check_world_map_dome),
+                                 ("world overrides", check_world_overrides),
+                                 ("world override alone", check_world_override_alone),
                                  ("world split", check_world_split), ("split tree", check_split_tree),
                                  ("world undo", check_world_undo),
                                  ("world two files", check_world_two_files),

@@ -137,7 +137,8 @@ The environment's background color as the World: environment_vray_color (every r
 diffuse rays), environment_dome (the dome's diffuse and glossy rays, the background for camera and transmission), a
 black one leaving the scene's World alone. The environment's map: environment_vray_map (its Environment Texture,
 turn and strength); a map whose image is not found or does not load gives way to the background color, or over a black
-one to the scene's World. A World of a source per kind of ray by its tree; undo, a build that fails after the World and
+one to the scene's World. V-Ray's overrides: environment (a source per kind of ray, its maps' images there or not), one
+alone over a black background. A World of a source per kind of ray by its tree; undo, a build that fails after the World and
 a World that cannot be built; two files in one run.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).

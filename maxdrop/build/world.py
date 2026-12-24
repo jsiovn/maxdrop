@@ -32,7 +32,9 @@ Ray (every ray that is not diffuse), then Is Reflection Ray (the rest of those: 
 that is not one color in every direction (an image, a hemisphere) as a light, without saying for which ray: that sample
 takes the last branch, so the diffuse source is there, and a rough reflection gets a part of its light from it (an
 eighth to a fifth at roughness 0.4; none with plain colors). EEVEE asks the World once for reflections and refractions,
-with both outputs 1: glass shows the glossy source there.
+with both outputs 1: glass shows the glossy source there. Camera, glossy and transmission rays that no source feeds
+(one of V-Ray's overrides over a black environment) get a black Background: Cycles has no switch set here for
+transmission rays, and EEVEE has none at all.
 """
 import bpy
 from mathutils import Matrix
@@ -76,18 +78,24 @@ def make_split_world(wd, images, strength=1.0, axis=None):
         bg, seen = _source(nodes, links, source, image, strength, axis, source is wd.camera, -k * SOURCE_STEP)
         bg.label = source.name
         drawn[source] = ((seen or bg).outputs["Background"], bg.outputs["Background"])
+    if None in (wd.camera, wd.glossy, wd.transmission):
+        black = nodes.new("ShaderNodeBackground")
+        black.label = "Black"
+        black.location = (0.0, -len(drawn) * SOURCE_STEP)
+        black.inputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+        drawn[None] = (black.outputs["Background"],) * 2
     path = nodes.new("ShaderNodeLightPath")
     path.location = (0.0, 4 * X_STEP)
 
-    def split(ray, no, yes, column):  # a kind of ray no source feeds takes the other's: _show switches it off
-        if no is None or yes is None or no == yes:
-            return no if yes is None else yes
+    def split(ray, no, yes, column):
+        if no is None or no == yes:  # diffuse rays without a source take the others': _show switches them off
+            return yes
         return _mix(nodes, links, path.outputs[ray], no, yes, (column * X_STEP, X_STEP))
 
-    diffuse, glossy, transmission = (drawn[s][1] if s is not None else None for s in (wd.diffuse, wd.glossy,
-                                                                                    wd.transmission))
-    rest = split("Is Glossy Ray", diffuse, split("Is Reflection Ray", transmission, glossy, 1), 2)
-    shader = split("Is Camera Ray", rest, drawn[wd.camera][0] if wd.camera is not None else None, 3)
+    diffuse = drawn[wd.diffuse][1] if wd.diffuse is not None else None
+    rest = split("Is Glossy Ray", diffuse, split("Is Reflection Ray", drawn[wd.transmission][1], drawn[wd.glossy][1],
+                                                 1), 2)
+    shader = split("Is Camera Ray", rest, drawn[wd.camera][0], 3)
     out.location = (4 * X_STEP, 0.0)
     links.new(shader, out.inputs["Surface"])
     _show(world, wd.camera is not None, wd.diffuse is not None, wd.glossy is not None)
