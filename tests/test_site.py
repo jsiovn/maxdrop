@@ -178,11 +178,14 @@ class Page(unittest.TestCase):
                        "VRayBlendMtl và Blend thành các lớp của chúng", "VRay2SidedMtl cùng độ trong mờ",
                        "phân bố của tệp IES trong Cycles", "exposure của VRayPhysicalCamera",
                        "Physical và VRayPhysicalCamera kèm độ sâu trường ảnh",
-                       "<strong>Proxy và displacement</strong>", "(Gradient Ramp, VRayDirt…)"):
+                       "<strong>Proxy và displacement</strong>", "(Gradient Ramp, VRayDirt…)",
+                       "CoronaLight và CoronaSun", "<strong>Môi trường (environment)</strong> thành World",
+                       "exposure control của cảnh", "mọi đèn và của World"):
             self.assertIn(needle, vietnamese)
         for gone in ("đèn mesh và dome của V-Ray", "primitive bị cắt lát (slice) và bán cầu",
                      "Corona Volume and Slicer", "phân bố IES (thành một đèn spot rộng)", "(Gradient, VRayDirt…)",
-                     "Proxy, hạt (particle), tóc và xương", "khung hình của 3ds Max và độ sâu trường ảnh"):
+                     "Proxy, hạt (particle), tóc và xương", "khung hình của 3ds Max và độ sâu trường ảnh",
+                     "đèn Corona, sky và Skylight"):
             self.assertNotIn(gone, vietnamese)
 
     def test_the_page_says_what_this_release_is(self):
@@ -208,7 +211,9 @@ class Page(unittest.TestCase):
                 "VRayBlendMtl and Blend as their layers", "VRay2SidedMtl with its translucency",
                 "an IES file's distribution in Cycles", "a VRayPhysicalCamera's exposure",
                 "Physical and VRayPhysicalCamera with their depth of field",
-                "<strong>Proxies and displacement</strong>", "(Gradient Ramp, VRayDirt…)"):
+                "<strong>Proxies and displacement</strong>", "(Gradient Ramp, VRayDirt…)",
+                "CoronaLight and CoronaSun", "<strong>Environment</strong> as the World",
+                "the scene's exposure control", "every light and the World"):
             self.assertTrue(needle in page, needle)
 
     def test_the_page_names_no_option_the_importer_lost(self):
@@ -222,7 +227,7 @@ class Page(unittest.TestCase):
                      "Falloff and other procedural maps", "<strong>Lights and cameras</strong>, V-Ray lights included",
                      "sliced primitives and hemispheres", "V-Ray mesh and dome lights",
                      "IES distributions (a wide spot)", "(Gradient, VRayDirt…)", "Proxies, particles, hair and bones",
-                     "framing and their depth of field"):
+                     "framing and their depth of field", "Corona lights, the sky and Skylight"):
             self.assertFalse(gone in page, gone)
 
     def test_the_page_says_how_scene_packs_are_imported(self):
