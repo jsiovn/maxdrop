@@ -16,18 +16,18 @@ Linear Rec.709 for its gamma gets a Gamma node, as a material's image does (texm
 a part of the source's color (dd.cover, a Skylight's) is mixed over it, texture x amount x cover + color x (1 - cover),
 in a Vector Math node. Directions: Texture Coordinate Generated is the direction in Blender's world; axis (a 3x3
 mathutils Matrix: the import's axis conversion, file to Blender) and dd.rotation take it into the dome's frame. A
-hemisphere multiplies the strength by (local Z > 0). The texture is looked up as V-Ray does (convert.lights, "A dome light"): V-Ray's u = 0.5 + (phi + turn) / 2 pi runs the
-other way round from Blender's equirectangular u = 0.5 - phi / 2 pi, so the direction is mirrored in Y and turned
-by -turn about Z: a Mapping node of scale (1, -1, 1), whose rotation R' = Rz(-turn) F T F (F the mirror, T the
-direction's turn into the texture's frame) makes R' (F d) = Rz(-turn) F T d (checked against V-Ray renders at
-+-X, +-Y, +-20 degrees). Camera, diffuse and glossy rays see it as the dome says (World.cycles_visibility: Cycles).
-A texture whose values a gamma-off scene shows decoded (DomeTexture.shown): camera rays see a second Background,
-the sRGB curve of the texture times the strength (SRGB_A x + SRGB_B in a Vector Math node, then a Gamma node of
-SRGB_POWER: the curve's power segment, within 0.001 of it below its knee) at strength 1, picked by a Mix Shader on
-the Light Path's Is Camera Ray; every other ray (reflections, and the sky seen through glass: transmission rays)
-the texture as it is (maxdrop-6n0.6.21). An untextured dome of a gamma-off scene (DomeDescription.shown) alike, its
-camera color computed exactly. The strength includes the import's Light Strength, so the camera's sky is V-Ray's
-value at the default one.
+hemisphere multiplies the strength by (local Z > 0). The texture is looked up as V-Ray does (convert.lights, "A dome
+light"): V-Ray's u = 0.5 + (phi + turn) / 2 pi runs the other way round from Blender's equirectangular u = 0.5 - phi / 2
+pi, so the direction is mirrored in Y and turned by -turn about Z: a Mapping node of scale (1, -1, 1), whose rotation R'
+= Rz(-turn) F T F (F the mirror, T the direction's turn into the texture's frame) makes R' (F d) = Rz(-turn) F T d
+(checked against V-Ray renders at +-X, +-Y, +-20 degrees). Camera, diffuse and glossy rays see it as the dome says
+(World.cycles_visibility: Cycles). A texture whose values a gamma-off scene shows decoded (DomeTexture.shown): camera
+rays see a second Background, the sRGB curve of the texture times the strength (SRGB_A x + SRGB_B in a Vector Math node,
+then a Gamma node of SRGB_POWER: the curve's power segment, within 0.001 of it below its knee) at strength 1, picked by
+a Mix Shader on the Light Path's Is Camera Ray; every other ray (reflections, and the sky seen through glass:
+transmission rays) the texture as it is (maxdrop-6n0.6.21). An untextured dome of a gamma-off scene
+(DomeDescription.shown) alike, its camera color computed exactly. The strength includes the import's Light Strength, so
+the camera's sky is V-Ray's value at the default one.
 
 Several sources (make_split_world) are joined by Mix Shaders on the Light Path node, camera rays first, then Is Glossy
 Ray (every ray that is not diffuse), then Is Reflection Ray (the rest of those: transmission). Cycles samples a World
@@ -35,8 +35,8 @@ that is not one color in every direction (an image, a hemisphere) as a light, wi
 takes the last branch, so the diffuse source is there, and a rough reflection gets a part of its light from it (an
 eighth to a fifth at roughness 0.4; none with plain colors). EEVEE asks the World once for reflections and refractions,
 with both outputs 1: glass shows the glossy source there. Camera, glossy and transmission rays that no source feeds
-(one of V-Ray's overrides, or a Skylight, over a black environment) get a black Background: Cycles has no switch set here for
-transmission rays, and EEVEE has none at all.
+(one of V-Ray's overrides, or a Skylight, over a black environment) get a black Background: Cycles has no switch set
+here for transmission rays, and EEVEE has none at all.
 """
 import bpy
 from mathutils import Matrix

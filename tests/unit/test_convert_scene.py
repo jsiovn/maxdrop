@@ -380,7 +380,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "later work)"],
           "corona_environment": ["light: the environment map is a CoronaSky: not imported yet (environment -> World "
                                  "is later work)"],
-          "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a Skylight"],
+          "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
+                                "Skylight"],
           "daylight_vray": ["light: its color is its filter color: the sky model's sun color is not imported",
                             "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
                             "horizon is not imported",

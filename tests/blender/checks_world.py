@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Checks of the World made from the environment's map or background color, V-Ray's overrides and a Skylight, alone or
-beside a dome light (convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray
-(its tree), undo and failures, two files in one run."""
+beside a dome light (convert.environment, build.world): the fixtures through the operator, a World of a source per kind
+of ray (its tree), undo and failures, two files in one run."""
 import contextlib
 import math
 import os
@@ -594,7 +594,8 @@ def check_world_undo():
 
 
 def check_world_two_files():
-    """The first file of a run that gives a World gives it, a dome's, a background's or a Skylight's; the later one's is a line."""
+    """The first file of a run that gives a World gives it, a dome's, a background's or a Skylight's; the later one's is
+    a line."""
     earlier = "an earlier file of this import gave the World"
     for names, world, line in (
             (("environment_vray_color", "vray_dome"), "Environment",

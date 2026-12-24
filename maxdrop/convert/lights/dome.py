@@ -21,15 +21,16 @@ from .families import _nonnegative, light_color
 
 class WorldSource:
     """What gives the World its light, for all rays or some (convert.environment.WorldDescription): node (object index,
-    None for the environment's and V-Ray's) and name; color linear RGB; radiance in W/m^2/sr (the World's strength before the Light
-    Strength); hemisphere: only the half above the source's local XY plane shines; rotation its world rotation (3 rows
-    of 3, Blender's convention: the columns are its local axes in world space, in the file's frame); locked: its texture
-    turns with it; texmap the object index of its texture map, None without one (or switched off); cover: the part of
-    the texture in the light, the rest color; camera, diffuse, glossy: which rays see it; texture: the DomeTexture the pipeline sets (dome_texture), None: the color; shown: the
-    scene's gamma is off, so camera rays see the color's value (the swatch as stored times the strength) through the
-    sRGB curve, as V-Ray 5.2 shows it (maxdrop-6n0.6.21: an untextured dome at multiplier 0.5, sky 0.5, target 0.214).
-    dome: it is a dome light's; label: what the import report calls it; instead: what it says stands in for a texture without an image; notes: the
-    issues of its texture, as the pipeline gave them."""
+    None for the environment's and V-Ray's) and name; color linear RGB; radiance in W/m^2/sr (the World's strength
+    before the Light Strength); hemisphere: only the half above the source's local XY plane shines; rotation its world
+    rotation (3 rows of 3, Blender's convention: the columns are its local axes in world space, in the file's frame);
+    locked: its texture turns with it; texmap the object index of its texture map, None without one (or switched off);
+    cover: the part of the texture in the light, the rest color; camera, diffuse, glossy: which rays see it; texture:
+    the DomeTexture the pipeline sets (dome_texture), None: the color; shown: the scene's gamma is off, so camera rays
+    see the color's value (the swatch as stored times the strength) through the sRGB curve, as V-Ray 5.2 shows it
+    (maxdrop-6n0.6.21: an untextured dome at multiplier 0.5, sky 0.5, target 0.214). dome: it is a dome light's; label:
+    what the import report calls it; instead: what it says stands in for a texture without an image; notes: the issues
+    of its texture, as the pipeline gave them."""
     __slots__ = ("notes", "node", "name", "color", "radiance", "hemisphere", "rotation", "locked", "texmap", "camera",
                  "diffuse", "glossy", "texture", "shown", "cover")
     dome = False

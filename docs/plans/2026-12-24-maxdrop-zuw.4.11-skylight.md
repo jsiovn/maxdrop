@@ -102,9 +102,9 @@ Skylight's row in place; the background's row where it says what lights a Scanli
 
 ### Task 4: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff f469d61..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff f469d61..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 
