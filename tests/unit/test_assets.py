@@ -24,7 +24,10 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
                 "corona_light": 3, "vray_texmaps": 12, "texmap_wrappers": 17,
                 "falloff_curve": 2,
                 "corona_mix_blends": 1,
-                "layered": 3}  # no other fixture's material names a file
+                "layered": 3,  # no other fixture's material names a file
+                "displacement_vray": 1, "displacement_vray_dense": 1}  # one image, one record for all their Bitmaps
+# maps a modifier holds, which the oracle does not list: {fixture: how many are Bitmaps}
+MODIFIER_BITMAPS = {"displacement_vray": 22, "displacement_vray_dense": 1}
 # files no material names: lights_photometric's web and IES file (one asset for both)
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
                 "corona_lights": [("Photometric", "fixture_crn.ies")],  # corona_lights: a CoronaLight's IES file
@@ -55,11 +58,23 @@ classids = importlib.import_module(_PKG + ".reader.classids")
 scene = importlib.import_module(_PKG + ".reader.scene")
 pblock = importlib.import_module(_PKG + ".reader.pblock")
 materials = importlib.import_module(_PKG + ".reader.materials")
+modifiers = importlib.import_module(_PKG + ".reader.modifiers")
 assets = importlib.import_module(_PKG + ".reader.assets")
 AssetTable, AssetEntry = assets.AssetTable, assets.AssetEntry
 FILE_PARAMS = {"fileName": (classids.BITMAP_TEX, assets.BITMAP_FILE),
                "filename": (classids.CORONA_BITMAP, assets.CORONA_BITMAP_FILE),
                "HDRIMapName": (classids.VRAY_BITMAP, assets.VRAY_BITMAP_FILE)}  # oracle name -> class, param id
+
+
+def _modifier_maps(s):
+    """The maps the scene's modifiers hold, each once."""
+    reader, out = modifiers.Modifiers(s), []
+    for i in s.walk():
+        for m in reader.stack(s.node(i)).modifiers:
+            for _slot, block in sorted(m.blocks.items()):
+                out.extend(v.index for p in block if p.base_type == pblock.TEXMAP for v in p.values
+                           if v.index is not None and v.index not in out)
+    return out
 
 
 def wstr(text):
@@ -249,7 +264,16 @@ class FixtureTest(unittest.TestCase):
                     else:
                         self.assertEqual(assets.files_of(t, m), [], "%s %s" % (name, m.name))
                 self.assertEqual(found, expected)
-                checked += len(found)
+                # the maps of modifiers, which the oracle does not list: each names an asset record of the file
+                held = [assets.bitmap_file(t, g.get(i)) for i in _modifier_maps(s)
+                        if tuple(g.get(i).class_id) == tuple(classids.BITMAP_TEX)]
+                self.assertNotIn(None, held)
+                self.assertEqual(len(held), MODIFIER_BITMAPS.get(name, 0))
+                if name in MODIFIER_BITMAPS:  # one record for every Bitmap of the image
+                    self.assertEqual({e.name for e in held} | set(found.values()), {"fixture_heights.png"})
+                    checked += len(t)
+                else:
+                    checked += len(found)
                 del cf
         self.assertEqual(checked, sum(ASSET_COUNTS.values()) + sum(len(v) for v in DOME_ASSETS.values()))
 

@@ -139,6 +139,9 @@ UV_LAYERS = {
     # the source of the .vrmesh with mapping channels 1 to 3, two boxes under displacement modifiers
     "proxies": {"FixtureProxySource": ["UVMap", "UVChannel_2", "UVChannel_3"], "FixtureDispVRay": ["UVMap"],
                 "FixtureDispCorona": ["UVMap"]},
+    # boxes and planes under VRayDisplacementMods or with a map in the material's displacement slot, V-Ray current
+    "displacement_vray": collections.defaultdict(lambda: ["UVMap", "UVChannel_2"], {"FixtureDVMtlPlane": ["UVMap"]}),
+    "displacement_vray_dense": ["UVMap"],
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -395,7 +398,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "corona_environment": ["Corona's tone-mapping operators are not imported: Reinhard (highlight compression "
                                  "2.5)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
-                                "Skylight"]}
+                                "Skylight"],
+          "displacement_vray": ["modifiers: TurboSmooth above VRayDisplacementMod is not converted"] * 2}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -475,6 +479,8 @@ SHARP_EDGES_FLOORS = {p + "Floor": 0 for p in ("FixtureEnvColor", "FixtureEnvVRa
                                                "FixtureDay", "FixtureCrnDay")}
 # proxies: a box of groups 0 (one face), 1 and 6
 SHARP_EDGES_PROXIES = {"FixtureProxySource": 9}
+# displacement_vray, displacement_vray_dense: their planes, one group
+SHARP_EDGES_PROXIES.update({"FixtureDVMtlPlane": 0, "FixtureDVPlane": 0})
 PARTLY_FLAT.update({"FixtureProxySource": 1})
 
 

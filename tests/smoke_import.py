@@ -153,7 +153,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # its CoronaSky's ground color, horizon blur and altitude, Corona's Reinhard
                   "corona_environment.max": 4,
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
-                  "daylight_vray.max": 1}  # its VRaySky's sky model
+                  "daylight_vray.max": 1,  # its VRaySky's sky model
+                  "displacement_vray.max": 2}  # its TurboSmooths above a VRayDisplacementMod
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}

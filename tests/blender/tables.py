@@ -106,6 +106,9 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # the source of the .vrmesh with mapping channels 1 to 3, two boxes under displacement modifiers
     "proxies": {"FixtureProxySource": ["UVMap", "UVChannel_2", "UVChannel_3"], "FixtureDispVRay": ["UVMap"],
                 "FixtureDispCorona": ["UVMap"]},
+    # boxes and planes under VRayDisplacementMods or with a map in the material's displacement slot, V-Ray current
+    "displacement_vray": {"FixtureDVMtlPlane": ["UVMap"], None: ["UVMap", "UVChannel_2"]},
+    "displacement_vray_dense": ["UVMap"],
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -207,7 +210,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
                "daylight_vray": {"FixtureDayFloor": 0, None: 12},
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
-               "proxies": {"FixtureProxySource": 9, None: 12}}  # a box of groups 0 (one face), 1 and 6
+               "proxies": {"FixtureProxySource": 9, None: 12},  # a box of groups 0 (one face), 1 and 6
+               "displacement_vray": {"FixtureDVMtlPlane": 0, None: 12},  # boxes with a group per side and a plane
+               "displacement_vray_dense": 0}  # a plane
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -235,6 +240,7 @@ PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
 PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
     "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
     "FixtureCrnDay")})
+PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displacement_vray, displacement_vray_dense
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided

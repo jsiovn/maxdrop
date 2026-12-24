@@ -58,6 +58,7 @@ TABLE = {
     # (environment_owner, both set; environment, environment_sky: listed with the reference empty; maxdrop-zuw.2)
     (_LIGHT, classids.SKYLIGHT): {0: {2: 2}},
     (_RENDERER, classids.VRAY_RENDERER): {2: {185: 1}, 3: {185: 1}},
+    (classids.SC_OSMODIFIER, classids.VRAY_DISPLACEMENT_MOD): {0: {2: 1}},  # texmap (displacement_vray)
     # no fixture 0x0013: measured by the M2 gate on corpus scene B's tables
     # Composite: texmap_rules' (Max 2020) keeps its maps as block references (pids 9, 10) and has no 0x0013; pids 0
     # and 2 are the older parameters scene B's 0x0013 lists, both at slot 1 there

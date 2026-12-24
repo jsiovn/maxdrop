@@ -27,7 +27,7 @@ from maxdrop_unit_tests.parity_support import (  # noqa: E402 (after the loader)
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 # {(map class, its coords parameter): how many are compared}: exact, so that one that is no longer compared shows; a
 # new fixture that holds such a map changes its number
-COMPARED = {(classids.BITMAP_TEX, 14): 55, (classids.VRAY_BITMAP, 31): 14, (classids.CHECKER, 7): 85,
+COMPARED = {(classids.BITMAP_TEX, 14): 66, (classids.VRAY_BITMAP, 31): 14, (classids.CHECKER, 7): 85,
             (classids.GRADIENT, 19): 7, (classids.NOISE, 12): 17, (classids.CELLULAR, 21): 2, (classids.DENT, 9): 1}
 
 

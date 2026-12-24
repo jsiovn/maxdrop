@@ -147,8 +147,9 @@ def run_fixture(path, modules):
         uv = [layer.name for layer in mesh.uv_layers]
         if listed:
             want = UV_LAYERS[name]
-            check(label + ": UV layers", uv == (want.get(o["name"], ["UVMap"]) if isinstance(want, dict) else want),
-                  str(uv))
+            if isinstance(want, dict):
+                want = want.get(o["name"], want.get(None, ["UVMap"]))
+            check(label + ": UV layers", uv == want, str(uv))
         md = desc.meshes[node.mesh]
         for (uv_name, uv_data), layer in zip(md.uv_layers, mesh.uv_layers):
             got = [c for d in layer.data for c in d.uv]

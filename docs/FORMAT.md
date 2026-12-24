@@ -165,7 +165,9 @@ Max computes a context's box when the modifier first needs it: modifier_pivot, b
 anything evaluated its stacks, holds empty boxes for its Bend and its TurboSmooth, while the oracle, dumped after
 evaluating the scene, reports one. A box is read only where stored.
 
-A modifier keeps its name and its three switches in `0x39BF`:
+A modifier keeps its name and its three switches in `0x39BF`, a child of its own chunk; three classes keep it one
+container down: Edit Poly in `0x0080`, VRayDisplacementMod in `0x0101` (FixtureDVOff, FixtureDVOffRender) and
+CoronaDisplacementMod in `0x0FA0` (each switch turned off by script and read back, maxdrop-r9a.6):
 
 | Chunk in `0x39BF` | Meaning | Shown by |
 |---|---|---|
@@ -4378,7 +4380,10 @@ so no fixture has one, and nothing of its layout is stated here.
 ## Displacement
 
 Two modifiers and a slot in most materials (the table below is not all of them). `proxies` shows the modifiers'
-parameters (`FixtureDispVRay`, `FixtureDispCorona`); MaxDrop reports both modifiers as not applied. The meanings of
+parameters (`FixtureDispVRay`, `FixtureDispCorona`); `displacement_vray` and `displacement_vray_dense` (one dense
+plane, in a file of its own for its size) show V-Ray's modifier with a map in its cases and the material slots, with
+the image `fixture_heights.png` beside them, and `<name>.params.jsonl` lists each modifier's parameters as 3ds Max
+gives them (the oracle holds none). MaxDrop reports both modifiers as not applied. The meanings of
 type and mapSource are from the probe's renders.
 
 | Class | Parameters |
@@ -4387,8 +4392,8 @@ type and mapSource are from the probe's renders.
 | CoronaDisplacementMod `(0xAB654816, 0x55168506)` | 100 texmap, 101 / 102 water level (on, value), 103 levelMin, 104 levelMax, 105 mapSource (1 the modifier's map, 0 the material's), 106 overrideSize, 107 sizeType, 108 screenSize, 109 worldSize |
 
 Both have superclass `0x810` and their ParamBlock2 (block 0) at reference 0. Corona's map is held by the block. V-Ray's
-is held by the modifier at reference 1, as its `0x0013` table says (the fixture's slot is empty, a filled one is
-*probe*): `owner_slots.py` has no entry for it, so in a file without `0x0013` it is not found.
+is held by the modifier at reference 1, as its `0x0013` table says (`displacement_vray`: 24 modifiers with a map);
+`owner_slots.py` has the slot too, for a file without `0x0013`.
 
 V-Ray 5.2's renderer keeps its displacement settings in two of its blocks. The names are its MAXScript properties, the
 values those of a new scene; the seven fixtures saved with V-Ray current hold the same, and their oracles list them
@@ -4463,7 +4468,8 @@ picker and Material Editor switches off).
 
 - The Scene stream has one object of class RenderEnvironment `(0xEE448B23, 0)`, superclass `0x1010`. Its `0x6010`
   chunk is a `u32` (1: gamma on, 0: off), then two `f32`: the file input gamma and the file output gamma. Every
-  fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches and gradients_gamma: `1`, `2.2`, `2.2`.
+  fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches, gradients_gamma,
+  displacement_vray and displacement_vray_dense: `1`, `2.2`, `2.2`.
   The probes: off `0`; input gamma 1.0 changes the first `f32`, output gamma 1.0 the second.
 - The display gamma and the two switches are not in the file: those probes differ from the first save only in the
   thumbnail. LUT mode left the Scene chunk at `1` (`Config` `0x2160/0x0100`, which otherwise repeats the 12 bytes,

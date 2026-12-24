@@ -77,6 +77,8 @@ COUNTS = {
                            "operators": (32, 0, 0)},
     # skipped: active, processBG, use_physical_camera_controls and the two white balance previews (transient)
     "exposure_control": {"Physical": (112, 0, 0), "exposure_control": (18, 5, 0), "renderer": (37, 0, 0)},
+    "displacement_vray": {"renderer": (37, 0, 0)},
+    "displacement_vray_dense": {"renderer": (37, 0, 0)},
 }
 
 

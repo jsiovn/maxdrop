@@ -514,7 +514,8 @@ class OwnerSlotsOnFixtures(unittest.TestCase):
         self.assertGreater(checked, 0)
         for wanted in ((0x0C10, (0x230, 0)), (0x0C10, (0x2D0, 0)), (0x0C10, (0x6EC3730C, 0)),
                        (0x0C10, (0x2B0, 0)), (0x0C00, (0x37BF3F2F, 0x7034695C)), (0x0C00, (0x200, 0)),
-                       (0x0030, (0x7BF61478, 0x522E4705)), (0x0F00, (0x73BAB286, 0x77F8FD0C))):
+                       (0x0030, (0x7BF61478, 0x522E4705)), (0x0F00, (0x73BAB286, 0x77F8FD0C)),
+                       (0x0810, (0x765F3FE6, 0x15716C20))):
             self.assertIn(wanted, classes)
 
 
