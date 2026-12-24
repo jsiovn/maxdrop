@@ -224,8 +224,7 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
-                "corona_lights": {"CoronaLight": 17, "CoronaSun": 1},  # corona_lights: Corona's lights
-                "corona_environment": {"CoronaLight": 1, "CoronaSun": 1}}  # corona_environment: the same
+                "corona_lights": {"CoronaSun": 1}, "corona_environment": {"CoronaSun": 1}}  # their CoronaSuns
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -370,15 +369,27 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                           "light: the global light level is 1.3, not 1: not imported, the lights keep their own "
                           "strength",
                           "light: the global light tint is not white: not imported, the lights keep their own colors"],
-          "corona_lights": ["light: the environment map is a CoronaSky: not imported yet (environment -> World is "
-                            "later work)"],
+          # corona_lights: FixtureCrnTwoSided, FixtureCrnDir, FixtureCrnIes, FixtureCrnTex, FixtureCrnCyl and the two
+          # switches of FixtureCrnHidden
+          "corona_lights": ["light: directionality 0.7 is not imported yet: it shines over the whole hemisphere",
+                            "light: double-sided: Blender's area light shines on one side, with half the power",
+                            "light: its IES file fixture_crn.ies is not imported yet: it shines over the whole "
+                            "hemisphere of its shape",
+                            "light: its texture is not imported: the light has its color",
+                            "light: not built: a CoronaLight's cylinder is not imported yet",
+                            "light: occlude other lights off: no Blender light blocks another's light, whatever this "
+                            "switch says",
+                            "light: the environment map is a CoronaSky: not imported yet (environment -> World is "
+                            "later work)",
+                            "light: visible in caustics off is not imported"],
           "corona_environment": ["light: the environment map is a CoronaSky: not imported yet (environment -> World "
                                  "is later work)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"]}
-# the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
-# photometric lights
-LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
+# the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, the standard and
+# the photometric lights
+LIGHT_CLASSES = {("0x423045e5", "0x294c5879"),
+                 ("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
                  ("0x00001011", "0x00000000"), ("0x00001012", "0x00000000"), ("0x00001013", "0x00000000"),
                  ("0x00001014", "0x00000000"), ("0x00001015", "0x00000000"), ("0x32375fcc", "0x0b025cf0"),
                  ("0x78207401", "0x357f1d58"), ("0x36507d92", "0x105a1a47"), ("0x5bcc6d42", "0x0c4f430e"),
@@ -388,7 +399,8 @@ LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0
 # not built as lights: vray_lights' mesh light without a mesh and the domes (a dome is the World), vray_mesh_light's
 # mesh light without a mesh, lights_standard's Skylight (the World too, not in LIGHT_CLASSES)
 UNBUILT_LIGHTS = {"FixtureMesh", "FixtureDome", "FixtureDomeColor", "FixtureEmitterNone",
-                  "FixtureEnvDome"}  # environment_dome: its dome is the World
+                  "FixtureEnvDome",  # environment_dome: its dome is the World
+                  "FixtureCrnCyl"}  # corona_lights: a cylinder
 # mesh lights built as emitters: MESH nodes whose 3ds Max counts and box are the light's icon, not the mesh
 EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmitterOwn"}
 # meshes under a converted smoother with Smooth Result: no sharp edge (modifier_pivot's reference, stack_basic's box)

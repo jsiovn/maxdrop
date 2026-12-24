@@ -15,8 +15,9 @@ hemisphere, otherwise; Cycles only: EEVEE ignores it, measured on 4.2, 4.5 and 5
 Light.diffuse_factor and specular_factor take the affect diffuse / specular contributions (EEVEE only), use_shadow
 the description's shadow switch (Cycles and EEVEE, the same on 4.2 and 5.2). Per object:
 a light that is off is hidden in the viewport and in renders; the camera sees the light unless it is invisible
-(Blender makes a light object unseen by the camera, V-Ray the other way round); diffuse and glossy rays see it as
-the description says (Object.visible_camera / visible_diffuse / visible_glossy, the same on 4.2 and 5.2).
+(Blender makes a light object unseen by the camera, V-Ray the other way round); diffuse, glossy and transmission
+rays see it as the description says (Object.visible_camera / visible_diffuse / visible_glossy / visible_transmission,
+the same on 4.2 and 5.2).
 A light with a profile (an IES file, convert.lights: a POINT light) gets a node tree (compat.light_nodes): an IES
 Texture node in internal mode, its Text the profile's text, into the Strength of the Emission; its Vector the
 profile's lookup times Texture Coordinate > Normal (the node's own default when unlinked, measured: the direction of
@@ -107,3 +108,4 @@ def set_object(ob, ld):
     ob.visible_camera = not ld.invisible  # a Blender light object starts unseen by the camera, a V-Ray light seen
     ob.visible_diffuse = ld.diffuse_rays
     ob.visible_glossy = ld.glossy_rays
+    ob.visible_transmission = ld.transmission_rays

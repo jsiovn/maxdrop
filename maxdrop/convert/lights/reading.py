@@ -7,12 +7,12 @@ from ... import pathnames
 from ...reader import classids, pblock
 from ..params import finite
 from .ids import (
-    _AMBIENT, _CONE, _DECAY, _IES_FILE, _IES_PARAMS, _NAMES, _NO_DIFFUSE, _NO_SPECULAR, _OLD_COLOR, _OLD_DEFAULTS,
-    _OLD_FALLOFF, _OLD_HOTSPOT, _OLD_MULTIPLIER, _OLD_NAMES, _OLD_START, _ON, _OVERSHOOT, _PHOTOMETRIC,
-    _PHOTOMETRIC_FILE, _PHOTOMETRIC_PARAMS, _SHADOW, _SKYLIGHT_MAP, _SKYLIGHT_PARAMS, _STANDARD, _SUN_PARAMS,
-    _WEB_ROTATION, ChunkError, CLASS, DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError,
-    MESH_OBJECT, MISSING, OMNI, P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH,
-    SPOT_DISTRIBUTION, STANDARD, SUN,
+    _AMBIENT, _CONE, _CORONA_FILE, _CORONA_LIST, _CORONA_MAP, _CORONA_PARAMS, _DECAY, _IES_FILE, _IES_PARAMS, _NAMES,
+    _NO_DIFFUSE, _NO_SPECULAR, _OLD_COLOR, _OLD_DEFAULTS, _OLD_FALLOFF, _OLD_HOTSPOT, _OLD_MULTIPLIER, _OLD_NAMES,
+    _OLD_START, _ON, _OVERSHOOT, _PHOTOMETRIC, _PHOTOMETRIC_FILE, _PHOTOMETRIC_PARAMS, _SHADOW, _SKYLIGHT_MAP,
+    _SKYLIGHT_PARAMS, _STANDARD, _SUN_PARAMS, _WEB_ROTATION, ChunkError, CLASS, CORONA, DECAY_NONE, DEFAULTS,
+    DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError, MESH_OBJECT, MISSING, OMNI, P_MESH_SOURCE, P_TEXMAP,
+    PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH, SPOT_DISTRIBUTION, STANDARD, SUN,
 )
 from .families import light_class
 
@@ -42,7 +42,7 @@ def read_params(scene, i, assets=None, ies_files=None):
     family = light_class(scene, i)
     if family == STANDARD:
         return _read_standard(scene, i)
-    if family in (PHOTOMETRIC, SUN, IES, SKYLIGHT):
+    if family in (PHOTOMETRIC, SUN, IES, SKYLIGHT, CORONA):
         return _read_blocks(scene, i, family, assets, ies_files)
     entry = scene.entry(i)
     refs = scene.refs(i)
@@ -96,11 +96,19 @@ def _file_name(entry):
     return pathnames.base_name(entry.path) or pathnames.base_name(entry.resolved) or None
 
 
+def _listed(block, pid):
+    """How many nodes the node list pid of a block holds (a deleted one leaves an empty place)."""
+    p = block.param(pid)
+    return sum(isinstance(v, pblock.Reference) and v.index is not None for v in p.values or ()) if p else 0
+
+
 def _read_blocks(scene, i, family, assets, ies_files=None):
-    """The values of a photometric light, VRaySun, VRayIES or Skylight: its parameters by name, its file's name; a
-    Skylight's "map" the object index of its sky color map, None without one."""
+    """The values of a photometric light, VRaySun, VRayIES, Skylight or CoronaLight: its parameters by name, its file's
+    name; a Skylight's and a CoronaLight's "map" the object index of its map, None without one; a CoronaLight's "ies"
+    whether it holds an IES file and uses it, "listed" how many nodes its exclude list holds."""
     spec, where = {PHOTOMETRIC: (_PHOTOMETRIC_PARAMS, _PHOTOMETRIC_FILE), SUN: (_SUN_PARAMS, None),
-                   IES: (_IES_PARAMS, _IES_FILE), SKYLIGHT: (_SKYLIGHT_PARAMS, None)}[family]
+                   IES: (_IES_PARAMS, _IES_FILE), SKYLIGHT: (_SKYLIGHT_PARAMS, None),
+                   CORONA: (_CORONA_PARAMS, _CORONA_FILE)}[family]
     blocks, issues = _blocks(scene, i)
     if 0 not in blocks:
         raise LightError("no parameter block 0" + ("".join("; " + x for x in issues)))
@@ -113,9 +121,12 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
         issues.append("parameter block %d is missing: its defaults are used" % bid)
     if family == PHOTOMETRIC:
         values["shape"] = _PHOTOMETRIC[scene.entry(i).class_id]
-    if family == SKYLIGHT:
-        ref = blocks[0].get(_SKYLIGHT_MAP)
+    if family in (SKYLIGHT, CORONA):
+        ref = blocks[0].get(_SKYLIGHT_MAP if family == SKYLIGHT else _CORONA_MAP)
         values["map"] = ref.index if isinstance(ref, pblock.Reference) else None
+    if family == CORONA:
+        values["ies"] = bool(values["ies_on"]) and blocks[0].get(_CORONA_FILE[1]) is not None
+        values["listed"] = _listed(blocks[0], _CORONA_LIST)
     entry = _asset(blocks, where, assets) if where else None
     values["file"] = _file_name(entry)
     web = family == PHOTOMETRIC and values["distribution"] not in (ISOTROPIC, SPOT_DISTRIBUTION, DIFFUSE_DISTRIBUTION)

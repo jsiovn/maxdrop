@@ -3938,6 +3938,20 @@ The three overrides do the same with `bg.source` 0 over 3ds Max's background (0.
 the three together show in the camera, the mirror and the refraction and give the diffuse patch 0: an override lights
 no diffuse surface.
 
+**A CoronaLight in MaxDrop** (`maxdrop/convert/lights/corona.py`, maxdrop-zuw.4.15). A sphere is a point light of its
+radius, a rectangle and a disk an area light of their whole size where the node stands. Blender's power per side, times
+Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in lx, with A in m², a disk's that of
+its polygon of `segments` corners. So Corona's brightness is met at Light Strength 1. Emitting on both sides, the
+side Blender's area light has keeps its whole power (Corona doubles the flux in every unit; a VRayLight in lm and W halves
+the side's). The node's scale is taken as a VRayLight's ([VRayLight](#vraylight), **A scaled node**): X times Y on the
+area of a rectangle and a disk in the default unit and in lx, X on a sphere's radius; that is an analogy, not
+measured. The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959), linear whatever the scene's
+gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility to camera, glossy and
+transmission rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also without a file: only with a
+file in 125 does it mean anything. The cylinder, the IES file, the texmap and the directionality are not converted yet, the
+exclude list and "visible in caustics" off are not imported: a line in the report each. "Occlude other lights" off
+is one too, though it is what Blender does anyway: its lights never block another's light.
+
 Not measured: both sides together with directionality; a map in an override or in `bg.texmap` as light; the PRG sky's
 altitude and volume effect, the clouds, the ground color, the horizon blur; a textured CoronaLight or CoronaSun;
 `nondirectionalFake`, `iesSharpnessFake` and the IES file with a rectangle or a disk; a scaled CoronaLight; a system

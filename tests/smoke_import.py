@@ -147,7 +147,9 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # its environment Bitmap's and GI override's missing files, ambient color, light tint and level,
                   # V-Ray's secondary matte override
                   "environment.max": 6,
-                  "corona_lights.max": 1, "corona_environment.max": 1,  # their CoronaSky
+                  # its CoronaSky, both sides, directionality, IES file, map, cylinder, two switches of the hidden one
+                  "corona_lights.max": 8,
+                  "corona_environment.max": 1,  # its CoronaSky
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
                   "daylight_vray.max": 1}  # its VRaySky's sky model
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
@@ -155,8 +157,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
-                        "corona_lights.max": 18,  # corona_lights: its CoronaLights and CoronaSun
-                        "corona_environment.max": 2}  # corona_environment: its CoronaLight and CoronaSun
+                        "corona_lights.max": 1, "corona_environment.max": 1}  # their CoronaSuns
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}

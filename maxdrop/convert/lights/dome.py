@@ -16,7 +16,8 @@ from .ids import (
     P_AFFECT_SPECULAR, P_DOME_LOCKED, P_DOME_SPHERICAL, P_INVISIBLE, P_MULTIPLIER, P_SHADOW, P_TEXMAP, P_TEXMAP_ON,
     P_UNITS, UNITS_DEFAULT,
 )
-from .families import _nonnegative, light_color
+from .description import _nonnegative
+from .families import light_color
 
 
 class WorldSource:

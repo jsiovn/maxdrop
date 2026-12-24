@@ -2,18 +2,19 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""LightDescription and describe(): the rules of each light family (VRayLight, standard, photometric, sun, IES)."""
+"""describe(): the rules of each light family (VRayLight, standard, photometric, sun, IES; Corona's in corona.py)."""
 import collections
 import math
 
 from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
-    _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, CLASS, CONTRIBUTION, DECAY_NONE, DECAY_SQUARE,
+    _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, CLASS, CONTRIBUTION, CORONA, CRN_BUILT, CRN_CD,
+    CRN_CYLINDER, CRN_LM, CRN_NO_CYLINDER, CRN_NO_SHAPE, CRN_SPHERE, DECAY_NONE, DECAY_SQUARE,
     DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
     EMITTER, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
     IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
-    LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE,
+    LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NO_DECAY, NO_FILE, NOT_FINITE,
     OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE,
     P_DIFFUSE, P_DIRECTIONAL, P_DOUBLE_SIDED, P_INVISIBLE, P_MULTIPLIER, P_ON, P_SHADOW, P_SIZE0, P_SIZE1, P_SPECULAR,
     P_TEMPERATURE, P_TEXMAP, P_TEXMAP_ON, P_TYPE, P_UNITS, PHOTOMETRIC, PLANE, POINT, RECTANGLE, RECTANGLE_CONE,
@@ -22,6 +23,8 @@ from .ids import (
     UNITS_DEFAULT, UNITS_LM, UNITS_LM_M2_SR, UNITS_W, UNITS_W_M2_SR, UPWARD, VRAY, WEB_FALLOFF, WEB_FILE, WEB_HOTSPOT,
     WEB_PROFILE, ZERO_START,
 )
+from .corona import corona_light
+from .description import LightDescription, _nonnegative
 from .sun import strength_and_color, vray_sun
 
 
@@ -111,38 +114,9 @@ def _shine(ld, s, line, file, issues):
     issues.append(line % file + (UPWARD % ("%.3g" % (100.0 * p.up)) if p.up > 0 else ""))
 
 
-class LightDescription:
-    """One light in meters: kind AREA, POINT, SPOT or SUN; shape RECTANGLE or DISK (AREA), size and size_y the area's
-    extents (a disk's diameter in size), radius a POINT's or SPOT's; spot_size (radians) and spot_blend a SPOT's cone,
-    angle (radians) a SUN's; watts the total flux of the rules (a SUN's irradiance in W/m^2), power what Blender's
-    light gets before the Light Strength (half of watts for a double-sided area); color linear RGB; on, invisible (to
-    the camera); diffuse_rays and glossy_rays whether diffuse and glossy rays see it (Cycles); diffuse and specular
-    Blender's factors (EEVEE); shadow whether it casts shadows; profile the Profile of the IES file it shines with
-    (a photometric web or a VRayIES whose file is found and read: it then is a POINT light, _shine), else None;
-    spread (radians) an AREA's emission angle around its normal (Blender's spread), None for the whole hemisphere;
-    users the object indices of the nodes that share it, in walk order."""
-    __slots__ = ("key", "name", "kind", "shape", "size", "size_y", "radius", "spot_size", "spot_blend", "angle",
-                 "watts", "power", "color", "on", "invisible", "diffuse_rays", "glossy_rays", "diffuse", "specular",
-                 "shadow", "profile", "spread", "users")
-
-    def __init__(self, key, name, kind, shape=None, size=0.0, size_y=0.0, radius=0.0, watts=0.0, power=0.0,
-                 color=(1.0, 1.0, 1.0), on=True, invisible=False, diffuse_rays=True, glossy_rays=True, diffuse=1.0,
-                 specular=1.0, spot_size=0.0, spot_blend=0.0, angle=0.0, shadow=True, profile=None, spread=None):
-        self.key, self.name, self.kind, self.shape = key, name, kind, shape
-        self.size, self.size_y, self.radius, self.spread = size, size_y, radius, spread
-        self.spot_size, self.spot_blend, self.angle = spot_size, spot_blend, angle
-        self.watts, self.power, self.color = watts, power, color
-        self.on, self.invisible, self.diffuse_rays, self.glossy_rays = on, invisible, diffuse_rays, glossy_rays
-        self.diffuse, self.specular, self.shadow, self.profile = diffuse, specular, shadow, profile
-        self.users = []
-
-    def __repr__(self):
-        return "LightDescription(%r, %s%s, %g W)" % (self.name, self.kind, " " + self.shape if self.shape else "",
-                                                     self.power)
-
-
 def light_class(scene, i):
-    """The family of light object i (VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT), None for any other object."""
+    """The family of light object i (VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT, CORONA), None for any other
+    object."""
     entry = scene.entry(i)
     if entry is None or entry.superclass != classids.SC_LIGHT:
         return None
@@ -173,11 +147,16 @@ def area_scale(values, world):
     """The factor a node's world matrix (reader rows: the local axes in world space) puts on the emitting area of the
     light of values, rounded to 9 digits: a plane's or disc's X times Y scale, 1 in lm and W (its flux does not
     follow the area, and Blender scales the area light's size itself); a sphere's X scale squared in every units mode
-    (its radius takes the root: describe); 1 when that is no finite positive number."""
-    if values.get(CLASS, VRAY) != VRAY:
+    (its radius takes the root: describe); a CoronaLight's alike, 1 in lm and cd; 1 when that is no finite positive
+    number."""
+    family = values.get(CLASS, VRAY)
+    if family == CORONA:
+        sphere, fixed = values["shape"] == CRN_SPHERE, values["units"] in (CRN_LM, CRN_CD)
+    elif family == VRAY:
+        sphere, fixed = values[P_TYPE] == SPHERE, values[P_UNITS] in (UNITS_LM, UNITS_W)
+    else:
         return 1.0
-    sphere = values[P_TYPE] == SPHERE
-    if not sphere and values[P_UNITS] in (UNITS_LM, UNITS_W):
+    if not sphere and fixed:
         return 1.0
     lengths = [math.sqrt(sum(c * c for c in world[r][:3])) for r in range(3)]
     f = lengths[0] ** 2 if sphere else lengths[0] * lengths[1]
@@ -234,10 +213,13 @@ def is_sun(values):
 
 
 def not_built(values):
-    """Why a light of these values is not built (a type 3ds Max does not have), None when it is (a dome too:
-    describe_dome; a Skylight too: convert.skylight; a mesh light too: convert.scene finds its mesh, or says why it has
-    none, NO_MESH)."""
-    if values.get(CLASS, VRAY) != VRAY:
+    """Why a light of these values is not built (a type 3ds Max does not have, a CoronaLight's cylinder), None when it
+    is (a dome too: describe_dome; a Skylight too: convert.skylight; a mesh light too: convert.scene finds its mesh, or
+    says why it has none, NO_MESH)."""
+    family = values.get(CLASS, VRAY)
+    if family == CORONA and values["shape"] not in CRN_BUILT:
+        return CRN_NO_CYLINDER if values["shape"] == CRN_CYLINDER else CRN_NO_SHAPE % values["shape"]
+    if family != VRAY:
         return None
     kind = values[P_TYPE]
     if kind not in TYPE_NAMES:
@@ -258,8 +240,12 @@ def describe(key, name, values, meters, swatches, scale=1.0, height=None):
     if family != VRAY:
         issues = []
         try:
-            ld = _describe_sun(key, name, values, height, swatches, issues) if family == SUN else \
-                _DESCRIBE[family](key, name, values, meters, swatches, issues)
+            if family == SUN:
+                ld = _describe_sun(key, name, values, height, swatches, issues)
+            elif family == CORONA:
+                ld = corona_light(key, name, values, meters, swatches, scale, issues)
+            else:
+                ld = _DESCRIBE[family](key, name, values, meters, swatches, issues)
         except OverflowError:  # a size or intensity near the float range
             ld = None
         if ld is None or not (abs(ld.watts) <= MAX_POWER and abs(ld.power) <= MAX_POWER):  # also NaN
@@ -325,13 +311,6 @@ def _rays(ld, diffuse, specular, diffuse_contribution, specular_contribution, is
                                                                            "specular")):
         if on and value != 1.0:
             issues.append(CONTRIBUTION % (label, value, label))
-
-
-def _nonnegative(label, value, issues):
-    if value < 0:
-        issues.append(NEGATIVE % (label, value))
-        return 0.0
-    return value
 
 
 def _cone(falloff, hotspot):

@@ -28,10 +28,12 @@ RECTANGLE, DISK = "RECTANGLE", "DISK"
 CLASS = "class"  # the family in a values dict (a VRayLight's has none: VRAY)
 VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT = "VRayLight", "standard", "photometric", "VRaySun", "VRayIES", \
     "Skylight"
+CORONA = "CoronaLight"
 OMNI, SPOTLIGHT, DIRECT = "omni", "spot", "direct"
 SHAPE_POINT, SHAPE_LINE, SHAPE_RECTANGLE, SHAPE_DISC, SHAPE_SPHERE, SHAPE_CYLINDER = \
     "point", "line", "rectangle", "disc", "sphere", "cylinder"
-_FAMILIES = {classids.VRAY_LIGHT: VRAY, classids.VRAY_SUN: SUN, classids.VRAY_IES: IES, classids.SKYLIGHT: SKYLIGHT}
+_FAMILIES = {classids.VRAY_LIGHT: VRAY, classids.VRAY_SUN: SUN, classids.VRAY_IES: IES, classids.SKYLIGHT: SKYLIGHT,
+             classids.CORONA_LIGHT: CORONA}
 _STANDARD = {classids.OMNI: OMNI, classids.TARGET_SPOT: SPOTLIGHT, classids.FREE_SPOT: SPOTLIGHT,
              classids.FREE_DIRECT: DIRECT, classids.TARGET_DIRECT: DIRECT}
 _PHOTOMETRIC = {classids.FREE_POINT_LIGHT: SHAPE_POINT, classids.TARGET_POINT_LIGHT: SHAPE_POINT,
@@ -97,6 +99,18 @@ SKY_ENVIRONMENT, SKY_COLOR = 0, 1  # a Skylight's mode: the scene's environment,
 _SKYLIGHT_PARAMS = {"color": (0, 0, (0.95, 0.95, 1.0)), "map_amount": (0, 1, 100.0), "map_on": (0, 3, 1),
                     "mode": (0, 7, SKY_COLOR), "multiplier": (0, 10, 1.0), "on": (0, 13, 1)}
 _SKYLIGHT_MAP = 2  # block 0: the sky color map, a percentage of it (map_amount) over the color
+CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER = 0, 1, 2, 3  # a CoronaLight's shape
+CRN_BUILT = (CRN_SPHERE, CRN_RECTANGLE, CRN_DISK)
+CRN_DEFAULT, CRN_LM, CRN_CD, CRN_LX = 0, 1, 2, 3  # its intensity units
+CRN_COLOR, CRN_KELVIN, CRN_TEXMAP = 0, 1, 2  # its color mode
+# the defaults of intensity, width and height are MaxDrop's (the fixtures set them), the others a new light's
+_CORONA_PARAMS = {"on": (0, 120, 1), "shape": (0, 121, CRN_SPHERE), "width": (0, 160, 10.0), "height": (0, 161, 10.0),
+                  "segments": (0, 163, 16), "intensity": (0, 131, 1.0), "units": (0, 136, CRN_DEFAULT),
+                  "color": (0, 130, (1.0, 1.0, 1.0)), "color_mode": (0, 132, CRN_COLOR), "kelvin": (0, 133, 6500.0),
+                  "visible": (0, 122, 1), "reflections": (0, 128, 1), "refractions": (0, 119, 1),
+                  "caustics": (0, 143, 1), "occlude": (0, 129, 1), "include": (0, 135, 0), "two_sided": (0, 141, 0),
+                  "directionality": (0, 162, 0.0), "ies_on": (0, 124, 0)}
+_CORONA_FILE, _CORONA_MAP, _CORONA_LIST = (0, 125), 139, 134  # the IES file, the texmap, the exclude list (nodes)
 # a VRayIES shape: (name, the sizes V-Ray's panel enables for it); a sphere is what Blender's radius draws
 IES_SPHERE = 3
 IES_SHAPES = {0: ("point", ()), 1: ("rectangle", ("height", "width", "length")), 2: ("circle", ("diameter",)),
@@ -207,6 +221,15 @@ SUN_NO_DIRECTION = "its node has no usable direction (a scale of 0): it shines a
 SUN_NEAREST = "the sun was not measured in V-Ray with %s: it is taken with %s"
 SUN_OZONE = "its ozone %.3g is not imported: it has the light of ozone %g (more ozone dims it, most when it is low)"
 SUN_LOW = ("the dimming by its turbidity was not measured this low (%g degrees high): it is dimmed as at %g degrees")
+CRN_NO_CYLINDER = "a CoronaLight's cylinder is not imported yet"
+CRN_NO_SHAPE = "shape %d is not a CoronaLight shape"
+CRN_UNKNOWN = "its %s %d is not known: %d is used"
+CRN_NO_MAP = "its color mode is a texture map and it has none: the light has its color"
+CRN_IES = "its IES file %s is not imported yet: it shines over the whole hemisphere of its shape"
+CRN_DIRECTIONALITY = "directionality %g is not imported yet: it shines over the whole hemisphere"
+CRN_LIST = "its %s list (%d object%s) is not imported: it lights every object"
+CRN_CAUSTICS = "visible in caustics off is not imported"
+CRN_OCCLUDE = "occlude other lights off: no Blender light blocks another's light, whatever this switch says"
 MISSING = "%s is animated or not stored: %r is used"
 DOUBLE_SIDED = "double-sided: Blender's area light shines on one side, with half the power"
 TEXMAP = "its texture is not imported: the light has its color"

@@ -13,9 +13,8 @@ from mathutils import Vector
 from .core import check, close, empty_scene, world_of
 from .tables import (
     EMITTER_BOXES, EMITTER_FLAGS, EMITTER_RADIANCE, EMITTER_SHELLED, EMITTER_SOLIDIFY, STOCK_COLORS, STOCK_FLAGS,
-    STOCK_GREY, STOCK_LIGHTS, STOCK_SHADOWS, STOCK_SUNS, USER_WORLD, VRAY_LIGHT_COLORS, VRAY_LIGHT_FLAGS,
-    VRAY_LIGHT_POWER,
-    VRAY_LIGHT_SHAPES, VRAY_LIGHT_WATTS, VRAY_NO_SHADOWS,
+    STOCK_GREY, STOCK_LIGHTS, STOCK_NO_TRANSMISSION, STOCK_SHADOWS, STOCK_SUNS, USER_WORLD, VRAY_LIGHT_COLORS,
+    VRAY_LIGHT_FLAGS, VRAY_LIGHT_POWER, VRAY_LIGHT_SHAPES, VRAY_LIGHT_WATTS, VRAY_NO_SHADOWS,
 )
 from .nodes import _advance, _cancel_run, _state
 
@@ -316,9 +315,9 @@ def check_light(label, ob, ld, o):
 
 
 def check_stock_light(label, ob, ld, o):
-    """lights_standard, lights_photometric, lookat's target spot: the light's type, spot cone, size or radius as the
-    description says, energy the watts of STOCK_LIGHTS times the default Light Strength, color, flags, shadows
-    (STOCK_SHADOWS); its -Z axis (where a spot, an area light and a sun shine in both programs) along the oracle's."""
+    """lights_standard, lights_photometric, lookat's target spot, Corona's lights: the light's type, spot cone, size
+    or radius as the description says, energy the watts of STOCK_LIGHTS times the default Light Strength, color, flags,
+    shadows (STOCK_SHADOWS); its -Z axis (where a spot, an area light and a sun shine in both programs) along the oracle's."""
     from maxdrop import options
     light = ob.data
     kind, cone, blend, watts = STOCK_LIGHTS[o["name"]]
@@ -350,6 +349,8 @@ def check_stock_light(label, ob, ld, o):
              round(light.specular_factor, 6))
     want = STOCK_FLAGS.get(o["name"], (True, True, True, 1.0, 1.0))
     check(label + ": camera, diffuse and glossy visibility, diffuse and specular factors", flags == want, str(flags))
+    check(label + ": transmission visibility", ob.visible_transmission == (o["name"] not in STOCK_NO_TRANSMISSION),
+          str(ob.visible_transmission))
     check(label + ": shadows as in 3ds Max", light.use_shadow == ld.shadow == (o["name"] in STOCK_SHADOWS),
           "%s, %s" % (light.use_shadow, ld.shadow))
 

@@ -37,6 +37,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   skies become Blender's physical sky, with a line in the report. A daylight scene had a sun and a black sky. Under the
   Scanline Renderer the sky is only seen. Blend angle, horizon offset and other settings without a counterpart are a
   line each.
+- Lights: a CoronaLight (sphere, rectangle, disk) becomes a point or area light with the power Corona 12 renders in each
+  intensity unit (measured) at Light Strength 1, its color or temperature, on / off, its visibility directly, in
+  reflections and in refractions, its target and instances. A Corona scene imported without its lights. An IES file, a
+  texture, directionality, the cylinder shape and the exclude list are a line each in the report.
 - Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
   global light level are a line each. A VRaySky switched off (Use Map) no longer is.
 

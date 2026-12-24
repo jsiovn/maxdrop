@@ -315,6 +315,11 @@ def _blend(falloff, hotspot):
     return (math.cos(math.radians(hotspot) / 2.0) - edge) / (1.0 - edge)
 
 
+def _corona(kind, intensity, area):
+    """A CoronaLight in the default unit."""
+    return kind, 0.0, 0.0, math.pi * intensity * area
+
+
 _WEB = (170.0, _blend(170.0, 100.0))
 # the pixel of a white surface facing each VRaySun at multiplier 1, by hand between the rows of docs/FORMAT.md,
 # "Daylight, measured" (sky model 4): 54.204 degrees high (60 and 50), 15.008 (20 and 15); a
@@ -341,23 +346,42 @@ STOCK_LIGHTS = {
     "PhTRectangle": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTSphere": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "PhTCylinder": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "FixtureSkySun": ('SUN', 0.0, 0.0, 0.8 * 77.338588 * 1500.0 / 683.0),
-    "FixtureDaySun": ('SUN', 0.0, 0.0, 0.6 * 50.32344 * 1500.0 / 683.0)}  # daylight_vray
+    "FixtureDaySun": ('SUN', 0.0, 0.0, 0.6 * 50.32344 * 1500.0 / 683.0),  # daylight_vray
+    # corona_lights, corona_environment: docs/FORMAT.md, "Corona lights, measured": pi I A in the default unit, I / 683
+    # in lm, pi I / 683 in cd, I A / 683 in lx; A of a disk that of its 16-sided polygon; the turned one scaled 2, 1, 1
+    "FixtureCrnSphere": _corona('POINT', 10.0, 4.0 * math.pi * 0.005 ** 2),
+    "FixtureCrnInst": _corona('POINT', 10.0, 4.0 * math.pi * 0.005 ** 2),
+    "FixtureCrnRect": _corona('AREA', 20.0, 0.03 * 0.02),
+    "FixtureCrnDisk": _corona('AREA', 15.0, 8.0 * math.sin(math.pi / 8.0) * 0.008 ** 2),
+    "FixtureCrnUnit1": ('AREA', 0.0, 0.0, 100.0 / 683.0), "FixtureCrnUnit2": ('AREA', 0.0, 0.0, 800.0 * _LAMBERT),
+    "FixtureCrnUnit3": ('AREA', 0.0, 0.0, 50.0 * 0.0004 / 683.0), "FixtureCrnKelvin": _corona('AREA', 12.0, 0.0004),
+    "FixtureCrnTex": _corona('AREA', 8.0, 0.0004), "FixtureCrnDir": _corona('AREA', 9.0, 0.0004),
+    "FixtureCrnIes": _corona('POINT', 7.0, 4.0 * math.pi * 0.005 ** 2),
+    "FixtureCrnHidden": _corona('AREA', 6.0, 0.0004), "FixtureCrnTwoSided": _corona('AREA', 4.0, 0.0004),
+    "FixtureCrnOff": _corona('AREA', 3.0, 0.0004), "FixtureCrnTargeted": _corona('AREA', 2.0, 0.0004),
+    "FixtureCrnTurned": _corona('AREA', 11.0, 0.0008), "FixtureCrnDayLight": _corona('AREA', 5.0, 0.4 * 0.3)}
 # swatches (0..255, decoded from sRGB: the fixtures are saved with the gamma off), the Kelvin colors 3ds Max computed
 # with the rules source's ocbaby_exsKelvinRGB; white when not listed
 STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "StdSpot": (120, 160, 255),
                 "StdDirect": (255, 240, 220), "StdSun": (255, 230, 200), "PhOff": (255, 128, 0),
                 "PhPoint": (255, 177.2, 109.917), "PhPointInst": (255, 177.2, 109.917),
                 "IesOverride": (255, 205.816, 166.081),
-                "FixtureSkySun": (255, 240, 210)}
+                "FixtureSkySun": (255, 240, 210),
+                "FixtureCrnSphere": (255, 220, 200), "FixtureCrnInst": (255, 220, 200),
+                "FixtureCrnRect": (200, 220, 255), "FixtureCrnDisk": (220, 255, 200),
+                "FixtureCrnDayLight": (255, 220, 180),
+                "FixtureCrnKelvin": (255, 189.906866, 122.381077)}  # 1, 0.5144, 0.1959 linear: Corona's 3200 K
 STOCK_GREY = ("StdOmniSquare", "StdOmniInverse", "StdOmniNegative", "StdOmniNoDiffuse", "StdOmniAmbient",
               "StdSpotRect", "StdTargetSpot", "StdTargetDirect", "FixtureSpot")  # a standard light's default 180
 STOCK_FLAGS = {"StdOmniNoDiffuse": (True, False, True, 0.0, 1.0), "StdSpotRect": (True, True, False, 1.0, 0.0),
-               "PhCylinder": (True, True, False, 1.0, 0.0), "IesOverride": (True, True, False, 1.0, 0.0)}
+               "PhCylinder": (True, True, False, 1.0, 0.0), "IesOverride": (True, True, False, 1.0, 0.0),
+               "FixtureCrnHidden": (False, True, False, 1.0, 0.0)}
+STOCK_NO_TRANSMISSION = {"FixtureCrnHidden"}  # not visible in refractions
 # the stock lights that cast shadows (Light.use_shadow): a light MAXScript makes has them off, the scripts switch these
-# on; a VRayIES has them on but IesOverride; a VRaySun has no switch
+# on; a VRayIES has them on but IesOverride; a VRaySun and Corona's lights have no switch
 STOCK_SHADOWS = {"StdOmni", "StdOmniInst", "StdSpot", "StdTargetDirect", "StdSun", "PhPoint", "PhPointInst",
                  "PhSpot", "IesPower",
-                 "FixtureSkySun", "FixtureDaySun"}
+                 "FixtureSkySun", "FixtureDaySun"} | {name for name in STOCK_LIGHTS if name.startswith("FixtureCrn")}
 # hollow: a tube's inner side and a torus's inner half face the box center; closed, they enclose a positive volume
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
