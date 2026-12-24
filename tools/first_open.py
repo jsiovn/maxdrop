@@ -65,6 +65,9 @@ TOPICS = {"light", "camera", "render", "modifiers", "transform", "primitive", "n
 _QUOTED = re.compile(r"(?<!\w)'[^']*'|\"[^\"]*\"")  # not the apostrophe of "sun's"
 _FILE = re.compile(r"\S*[\\/]\S*|[\w.-]+\.(?:ies|jpe?g|png|tga|tiff?|exr|hdr|bmp|psd|gif|dds|max|vrmesh)\b",
                    re.IGNORECASE)
+# What the report says of a dome light that did not give the World (convert.lights, convert.environment, pipeline).
+_DOME = re.compile(r"light: (?:dome light off: |a second dome light: |dome light not imported: "
+                   r"|the dome light .* feeds no ray )", re.DOTALL)
 _NUMBER = re.compile(r"(?<![A-Za-z_\d])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
 
@@ -104,6 +107,17 @@ def imported_world(before, after, reports):
     """The scene's World after the import when the import made it (it is not the one before, and a report has its
     "World:" line), else None."""
     return after if after is not None and after != before and any(rep.world for rep in reports) else None
+
+
+def named_domes(rep):
+    """How many dome lights the report names: the one that gave the World, the first source of its "World:" line, and
+    those with an issue that says why they did not."""
+    return rep.world.startswith("the dome light ") + sum(1 for _label, reason in rep.issues if _DOME.match(reason))
+
+
+def mesh_lights(objects, emissions):
+    """How many of objects are mesh lights: meshes with one of emissions, the materials build.emitters made."""
+    return sum(1 for ob in objects if ob.type == 'MESH' and any(m in emissions for m in ob.data.materials))
 
 
 def verdict(result):
@@ -146,6 +160,7 @@ def inside(root, path, png, size, pack_scene=""):
     sys.path.insert(0, os.path.abspath(root))
     import maxdrop
     maxdrop.register()
+    from maxdrop.build import emitters as build_emitters
     from maxdrop.build import report as build_report
     from maxdrop.reader import cfb, classids
     from maxdrop.reader import scene as reader_scene
@@ -165,12 +180,20 @@ def inside(root, path, png, size, pack_scene=""):
         reports.append(rep)
         return publish(rep)
     build_report.publish = keep
+    emissions = []  # the materials of the mesh lights
+    make_material = build_emitters.make_material
+
+    def keep_material(*args):
+        emissions.append(make_material(*args))
+        return emissions[-1]
+    build_emitters.make_material = keep_material
     world_before = bpy.context.scene.world
     start = time.perf_counter()
     try:
         result = bpy.ops.import_scene.maxdrop(filepath=path, **({"pack_scene": pack_scene} if pack_scene else {}))
     finally:
         build_report.publish = publish
+        build_emitters.make_material = make_material
     seconds = time.perf_counter() - start
     scene = bpy.context.scene
     found = {"blender": bpy.app.version_string, "result": sorted(result), "import_seconds": round(seconds, 1)}
@@ -193,7 +216,8 @@ def inside(root, path, png, size, pack_scene=""):
     pack = getattr(rep, "pack", None)  # a pack's .max is the one the operator unpacked
     source = pack.max_path if pack is not None and getattr(pack, "max_path", None) else path
     census = file_census(source, cfb, classids, reader_scene, ChunkError)
-    found["accounting"], counters = accounting(rep, census, types, missing_files)
+    found["accounting"], counters = accounting(rep, census, types, missing_files,
+                                               mesh_lights(objects, emissions))
     found["file"] = dict(census, **counters)
 
     camera = scene.camera
@@ -265,13 +289,14 @@ def file_census(path, cfb, classids, reader_scene, chunk_error):
     return census
 
 
-def accounting(rep, census, types, missing_files):
+def accounting(rep, census, types, missing_files, emitters=0):
     """Whether the report (a convert.report.Report) accounts for what census says the file holds. types: {Blender
-    object type: count} of the import; missing_files: loaded images whose file is not on disk. Each light or camera
-    node must be a Blender light or camera, a placeholder of its class or a "not built" issue, but a Skylight, which
-    lights the World, not as an object, and is left out here with its own such issues; each modifier class of a node
-    counted as applied, converted or not applied (a node may count once under each); every texture found and loaded.
-    ({check: yes / no}, {counter: value})."""
+    object type: count} of the import; missing_files: loaded images whose file is not on disk; emitters: its mesh
+    lights (mesh_lights()). Each light or camera node must be a Blender light or camera, a mesh light, a dome light the
+    report names (named_domes()), a placeholder of its class or a "not built" issue, but a Skylight, which lights the
+    World, not as an object, and is left out here with its own such issues; each modifier class of a node counted as
+    applied, converted or not applied (a node may count once under each); every texture found and loaded. ({check: yes /
+    no}, {counter: value})."""
     not_built = {"light": 0, "camera": 0}
     for _label, reason in rep.issues:
         for what in not_built:
@@ -281,14 +306,16 @@ def accounting(rep, census, types, missing_files):
     placed = {what: sum(rep.placeholders.get(c, 0) for c in census[what + "_classes"]) for what in not_built}
     counted = {name: rep.modifiers_applied.get(name, 0) + rep.modifiers_converted.get(name, 0)
                + rep.modifiers.get(name, 0) for name in census["modifier_nodes_by_class"]}
+    domes = named_domes(rep)
     not_loaded = sum(1 for _label, reason in rep.material_issues if reason.startswith(NOT_LOADED))
     counters = {"light_placeholders": placed["light"], "lights_not_built": not_built["light"],
+                "mesh_lights": emitters, "domes": domes,
                 "camera_placeholders": placed["camera"], "cameras_not_built": not_built["camera"],
                 "textures_not_found": len(rep.textures_missing), "textures_not_loaded": not_loaded}
     checks = {
         "nodes": census["nodes"] == rep.nodes == rep.objects_built,
         "lights": census["light_nodes"] - census["skylight_nodes"] ==
-        types.get("LIGHT", 0) + placed["light"] + not_built["light"] - sky_lines,
+        types.get("LIGHT", 0) + emitters + domes + placed["light"] + not_built["light"] - sky_lines,
         "cameras": census["camera_nodes"] == types.get("CAMERA", 0) + placed["camera"] + not_built["camera"],
         "modifiers": all(counted[name] >= n for name, n in census["modifier_nodes_by_class"].items()),
         "textures": not rep.textures_missing and not not_loaded and missing_files == 0,

@@ -62,13 +62,13 @@ parameters").
 
 **Files:** `tools/first_open.py`, `tests/test_first_open.py`.
 
-- [ ] **Step 1: failing tests** in `FileCensus`: vray_dome, vray_mesh_light, vray_lights and environment_dome balance
+- [x] **Step 1: failing tests** in `FileCensus`: vray_dome, vray_mesh_light, vray_lights and environment_dome balance
   (`rep.world` from `convert_report.world_line`, the LIGHT objects and the emitters from the description's nodes), and
   each term taken away alone answers no: a LIGHT, an emitter, the World line, a dome's issue. In `Accounting`: every
   dome line counts once, tied to `lights.DOME_OFF`, `lights.SECOND_DOME`, `environment.NO_RAY` and the words in
   `pipeline.py`; a World line of another source counts none. `mesh_lights()` on stand-in objects.
-- [ ] **Step 2:** run them -> FAIL (accounting() takes no emitters; the four fixtures do not balance).
-- [ ] **Step 3: code.**
+- [x] **Step 2:** run them -> FAIL (accounting() takes no emitters; the four fixtures do not balance).
+- [x] **Step 3: code.**
 
   ```python
   _DOME = re.compile(r"light: (?:dome light off: |a second dome light: |dome light not imported: "
@@ -87,8 +87,8 @@ parameters").
   `inside()` wraps `build.emitters.make_material` for the import, as it wraps `publish`, to keep the materials it made.
   `accounting(rep, census, types, missing_files, emitters=0)`: the lights' sum gains `emitters + named_domes(rep)`, the
   counters `mesh_lights` and `domes`. No change to `file_census()`, the thresholds or the other answers.
-- [ ] **Step 4:** the tests pass. Commit (`Bead: maxdrop-zuw.4.31`).
-- [ ] **Step 5:** `tools/first_open.py` on the four fixtures, Blender 5.2, this tree and a scratch export of `17ed19d`:
+- [x] **Step 4:** the tests pass. Commit (`Bead: maxdrop-zuw.4.31`).
+- [x] **Step 5:** `tools/first_open.py` on the four fixtures, Blender 5.2, this tree and a scratch export of `17ed19d`:
   `accounting.lights` false on the base, true here; the other answers, counts and images' statistics equal.
 
 ### Task 3: Clean up the diff

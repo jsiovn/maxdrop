@@ -32,6 +32,8 @@ reader_scene = importlib.import_module(_PKG + ".reader.scene")
 chunks = importlib.import_module(_PKG + ".reader.chunks")
 convert_scene = importlib.import_module(_PKG + ".convert.scene")
 convert_report = importlib.import_module(_PKG + ".convert.report")
+environment = importlib.import_module(_PKG + ".convert.environment")
+lights = importlib.import_module(_PKG + ".convert.lights")
 try:
     import numpy
 except ImportError:  # the plain tests skip what needs numpy (mesh reading), as tests/unit/test_convert_scene.py does
@@ -231,7 +233,7 @@ class Verdict(unittest.TestCase):
 
 def report(**fields):
     """A stand-in for convert.report.Report with the fields accounting() reads."""
-    rep = types.SimpleNamespace(nodes=10, objects_built=10, issues=[], material_issues=[], textures_missing=[],
+    rep = types.SimpleNamespace(nodes=10, objects_built=10, issues=[], material_issues=[], textures_missing=[], world="",
                                 placeholders=collections.Counter(), modifiers=collections.Counter(),
                                 modifiers_applied=collections.Counter(), modifiers_converted=collections.Counter())
     for name, value in fields.items():
@@ -244,6 +246,7 @@ CENSUS = {"nodes": 10, "light_nodes": 3, "skylight_nodes": 0, "camera_nodes": 1,
 MODIFIERS = dict(modifiers_applied=collections.Counter({"UVW Map": 1}),
                  modifiers=collections.Counter({"UVW Map": 1, "Edit Mesh": 1}))
 TYPES = {"LIGHT": 3, "CAMERA": 1, "MESH": 6}
+EARLIER = "light: %s not imported: an earlier file of this import gave the World (%s)"  # pipeline.py's words
 
 
 class Accounting(unittest.TestCase):
@@ -266,6 +269,39 @@ class Accounting(unittest.TestCase):
     def test_a_light_dropped_fails(self):
         self.assertFalse(self.checks(report(**MODIFIERS), kinds=dict(TYPES, LIGHT=2))["lights"])
 
+    def test_a_mesh_light_is_counted_by_its_object(self):
+        kinds = dict(TYPES, LIGHT=2)
+        checks, counters = first_open.accounting(report(**MODIFIERS), CENSUS, kinds, 0, 1)
+        self.assertTrue(checks["lights"])
+        self.assertEqual((counters["mesh_lights"], counters["domes"]), (1, 0))
+        self.assertFalse(first_open.accounting(report(**MODIFIERS), CENSUS, kinds, 0, 0)[0]["lights"])
+
+    def test_a_dome_is_counted_where_the_report_names_it(self):
+        with open(os.path.join(ROOT, "maxdrop", "pipeline.py"), encoding="utf-8") as f:
+            self.assertIn('"%s"' % EARLIER, f.read())
+        for reason in ("light: " + lights.DOME_OFF, "light: " + lights.SECOND_DOME % "Sky",
+                       EARLIER % ("dome light", "a.max"),
+                       "light: " + environment.NO_RAY % ("the dome light Sky", "the background color")):
+            with self.subTest(reason):
+                checks, counters = first_open.accounting(report(issues=[("Dome", reason)], **MODIFIERS), CENSUS,
+                                                         dict(TYPES, LIGHT=2), 0)
+                self.assertTrue(checks["lights"])
+                self.assertEqual(counters["domes"], 1)
+
+    def test_other_lines_name_no_dome(self):
+        """A World that is not a dome's, and what the report says of a dome it counted already, or of its World."""
+        dome = "the dome light Sky"
+        for world, reason in (("the background color, in place of the dome light (kept)", "light: its shadows"),
+                              ("", "light: " + environment.DROPPED % ("the background color", dome)),
+                              ("", EARLIER % ("the background color", "a.max")),
+                              ("", "light: the World is not built (ValueError: x): the scene keeps its World"),
+                              ("", "light: " + lights.DOME_SHADOW)):
+            with self.subTest(reason):
+                rep = report(world=world, issues=[("Dome", reason)], **MODIFIERS)
+                checks, counters = first_open.accounting(rep, CENSUS, dict(TYPES, LIGHT=2), 0)
+                self.assertFalse(checks["lights"])
+                self.assertEqual(counters["domes"], 0)
+
     def test_a_camera_dropped_fails(self):
         self.assertFalse(self.checks(report(**MODIFIERS), kinds=dict(TYPES, CAMERA=0))["cameras"])
 
@@ -282,6 +318,17 @@ class Accounting(unittest.TestCase):
         rep = report(material_issues=[("wood", "texture not loaded: a.jpg (no image data)")], **MODIFIERS)
         self.assertFalse(self.checks(rep)["textures"])
         self.assertFalse(self.checks(report(**MODIFIERS), missing_files=1)["textures"])
+
+
+class MeshLights(unittest.TestCase):
+    def test_objects_with_an_emitters_material(self):
+        def ob(kind, *materials):
+            return types.SimpleNamespace(type=kind, data=types.SimpleNamespace(materials=materials))
+        objects = [ob('MESH', "lamp"), ob('MESH', "lamp"), ob('MESH', "wood"), ob('MESH', None), ob('MESH'),
+                   types.SimpleNamespace(type='LIGHT', data=types.SimpleNamespace()),
+                   types.SimpleNamespace(type='EMPTY', data=None)]
+        self.assertEqual(first_open.mesh_lights(objects, ["lamp", "other"]), 2)
+        self.assertEqual(first_open.mesh_lights(objects, []), 0)
 
 
 class ReportCounts(unittest.TestCase):
@@ -329,6 +376,32 @@ class FileCensus(unittest.TestCase):
                 self.assertEqual(census["skylight_nodes"], skies)
                 self.assertTrue(first_open.accounting(rep, census, {"LIGHT": built}, 0)[0]["lights"])
                 self.assertFalse(first_open.accounting(rep, census, {"LIGHT": built - 1}, 0)[0]["lights"])
+
+    def test_vray_domes_and_mesh_lights_balance(self):
+        """Each fixture's V-Ray lights add up, and no longer do with one of any kind dropped: a light object, a mesh
+        light, the dome that gave the World, or a light the report names."""
+        for name, built, emitters, domes in (("vray_dome.max", 3, 1, 2), ("vray_mesh_light.max", 0, 3, 0),
+                                             ("vray_lights.max", 11, 0, 1), ("environment_dome.max", 0, 0, 1)):
+            census, desc = self.census(name)
+            world = convert_report.world_line(desc.world, "World") if desc.world is not None else ""
+            self.assertEqual((sum(n.kind == convert_scene.LIGHT for n in desc.nodes),
+                              sum(n.emitter is not None for n in desc.nodes)), (built, emitters), name)
+
+            def lights_of(built=built, emitters=emitters, world=world, issues=desc.issues):
+                rep = report(issues=issues, placeholders=desc.placeholders, world=world)
+                checks, counters = first_open.accounting(rep, census, {"LIGHT": built}, 0, emitters)
+                return checks["lights"], counters["domes"]
+            named = [x for x in desc.issues if x[1].startswith(("light: not built", "light: a second dome"))]
+            drops = [dict(issues=[y for y in desc.issues if y is not x]) for x in named]
+            drops += [dict(built=built - 1)] if built else []
+            drops += [dict(emitters=emitters - 1)] if emitters else []
+            drops += [dict(world="")] if world else []
+            with self.subTest(name):
+                self.assertEqual(lights_of(), (True, domes))
+                self.assertTrue(drops)
+            for drop in drops:
+                with self.subTest(name, dropped=sorted(drop)):
+                    self.assertFalse(lights_of(**drop)[0])
 
     def test_cameras(self):
         census, desc = self.census("cameras.max")
