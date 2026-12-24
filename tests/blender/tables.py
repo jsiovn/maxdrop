@@ -103,6 +103,9 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
+    # the source of the .vrmesh with mapping channels 1 to 3, two boxes under displacement modifiers
+    "proxies": {"FixtureProxySource": ["UVMap", "UVChannel_2", "UVChannel_3"], "FixtureDispVRay": ["UVMap"],
+                "FixtureDispCorona": ["UVMap"]},
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -203,7 +206,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_vray_map": {"FixtureEnvPicFloor": 0, None: 12},
                "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
                "daylight_vray": {"FixtureDayFloor": 0, None: 12},
-               "corona_environment": {"FixtureCrnDayFloor": 0, None: 12}}
+               "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
+               "proxies": {"FixtureProxySource": 9, None: 12}}  # a box of groups 0 (one face), 1 and 6
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -213,6 +217,7 @@ FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group
 # chamfer face (group 0)
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
 PARTLY_FLAT.update({"FixtureEPClearSmooth": 2})  # stack_epoly: its two polygons whose group was cleared
+PARTLY_FLAT.update({"FixtureProxySource": 1})  # proxies: its face of group 0
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,

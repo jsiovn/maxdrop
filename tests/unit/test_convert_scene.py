@@ -136,6 +136,9 @@ UV_LAYERS = {
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
+    # the source of the .vrmesh with mapping channels 1 to 3, two boxes under displacement modifiers
+    "proxies": {"FixtureProxySource": ["UVMap", "UVChannel_2", "UVChannel_3"], "FixtureDispVRay": ["UVMap"],
+                "FixtureDispCorona": ["UVMap"]},
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -223,7 +226,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 # placeholders the fixtures hold: lookat's Point helper
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
-                "stack_rest_b": {"Bone": 5}}  # stack_rest_b: the bones of its Skins
+                "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
+                "proxies": {"VRayProxy": 2, "CProxy": 1}}  # their meshes are in files beside the scene
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -469,6 +473,9 @@ SHARP_EDGES_SMOOTHED_GRIDS = {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "Fixtu
 # the floors of the World fixtures (environment_color to daylight_vray, corona_environment): one polygon, no edge inside
 SHARP_EDGES_FLOORS = {p + "Floor": 0 for p in ("FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome",
                                                "FixtureDay", "FixtureCrnDay")}
+# proxies: a box of groups 0 (one face), 1 and 6
+SHARP_EDGES_PROXIES = {"FixtureProxySource": 9}
+PARTLY_FLAT.update({"FixtureProxySource": 1})
 
 
 def _run_py_table(name):
@@ -758,6 +765,7 @@ class Fixtures(unittest.TestCase):
                 if name == "stack_rest":
                     want_here = SHARP_EDGES_REST.get(md.name, want_here)
                 want_here = SHARP_EDGES_FLOORS.get(md.name, want_here)
+                want_here = SHARP_EDGES_PROXIES.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 if md.name in PARTLY_FLAT:
                     self.assertEqual(int(md.sharp_faces.sum()), PARTLY_FLAT[md.name], md.name)

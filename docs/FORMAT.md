@@ -4287,6 +4287,141 @@ off; the realistic sun under another turbidity at other heights than 45 degrees;
 `nondirectionalFake`, an IES file of photometric type A or B; a system unit other than millimeters; Reinhard's and
 Filmic's curves.
 
+## Proxies
+
+Two geometry classes whose mesh is in a file beside the scene. `proxies` shows both nodes and one `.vrmesh`
+(`proxies.vrmesh`); what only scratch files of the probe showed is marked *probe*. MaxDrop makes a placeholder of both
+nodes today.
+
+| Class | Block 0 |
+|---|---|
+| VRayProxy `(0x6CF53873, 0x1FF85498)` | 0 fileName, 52 fileNamePreview (type 9, a file), 1 display (3 as created: *probe*), 2 proxy_scale, 20 flip_axis, 3 anim_type, 4 anim_offset, 5 anim_speed, 6 import_useExplicitNormals, 7 import_weldVertices, 38 / 39 first_map_channel (forced), 53 / 54 / 55 Alembic layers (count, on, file), 10 to 14, 23 to 27 and 33 to 37 lists of objects shown |
+| CProxy (Corona proxy) `(0x2B0264BC, 0x05EC07F5)` | 0 filename (type 9), 1 cacheInRam, 3 pointcloudDensity, 4 viewportIconSize, 5 animationEnabled, 6 animationMode, 7 animationOffset, 8 animationSpeedMultiplier, 9 filenameeditbox (type 9, the same asset as 0), 10 subMeshesVisibility, 11 forceFileUnits (-1), 12 cosmosAssetId, 13 previzType |
+
+- Both have superclass `0x10` and one reference, the block at slot 0.
+- The file parameter holds an asset id. Its record in `FileAssetMetaData3` ([Asset metadata](#asset-metadata)) has the
+  type `ExternalLink`, not `Bitmap`; two proxies that name one file share one record. The path is what the user gave: a
+  bare name stays bare, with an empty third string when 3ds Max did not find the file. When it did, the third string is
+  the absolute path it found; a path given as absolute is stored whole (both *probe*).
+- The `.max` holds no mesh of either proxy: the parameters and the asset record are all there is. A VRayProxy shown as
+  39,600 triangles makes the scene no larger than one shown as 12, and a scene whose `.vrmesh` was deleted loads with an
+  empty mesh. Found or not, only the paths and the VRayProxy's lists 11 to 14 differ, the names and ids of the objects
+  in the file (all *probe*).
+- `display` is what the viewport shows: 0 a bounding box, 1 and 3 the preview, 2 a point, 4 the whole mesh (*probe*).
+  With 4, `snapshotAsMesh` gives the file's mesh: that is how the sidecar's `FixtureProxy` lines were taken.
+- `flip_axis` takes `(x, y, z)` of the file to `(x, -z, y)`, then `proxy_scale` multiplies it (`FixtureProxyFlip`:
+  2.5). The node's own transform applies after both.
+
+### The .vrmesh file
+
+Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the fixture's file and of seven
+probe exports has its place in this layout; the values whose meaning is not known are under [Open](#open).
+
+| Offset | Type | Meaning |
+|---|---|---|
+| 0 | 7 bytes | `vrmesh` and a NUL |
+| 7 | `u32` | version, `0x1000` |
+| 11 | `u64` | offset of the voxel tables, at the end of the file |
+
+The voxel tables, one per frame (one for a static export; 101 for frames 0 to 100, *probe*): a `u32` count, then as many
+records of 36 bytes: `u64` offset of the voxel, 6 `f32` its bounding box (minimum, maximum), `u32` flags (1 geometry, 2
+the preview). A `u32` 0 ends the file.
+
+A voxel is a `u32` count of channels, their 16-byte heads, their data in the same order, then one `u32` sum each:
+
+| Head | Type | Meaning |
+|---|---|---|
+| 0 | `u32` | size of an element in bytes |
+| 4 | `u32` | count of elements |
+| 8 | `u16` | channel id |
+| 10 | `u16` | id of the channel it depends on |
+| 12 | `u32` | flags, below |
+
+Flag `0x10` is compression: the data is a `u32` packed length and a zlib stream that unpacks to exactly size x count
+bytes. Without it, the data is the size x count bytes themselves with no length (*probe*). The low bits go with the kind
+of channel: `0x1` on 0, 4, 7 and 1000 + k, `0x2` on 1, 5 and 2000 + k, `0x4` on 3, 8 and 12, `0x8` on 6. `0x400` is on
+every channel listed below but 0, 1 and 6 of the preview voxel.
+
+The sum is modulo 2^32: the unpacked data as `u32` words, plus size, count, both ids and flags. Channel 12 of the
+fixture has 74 bytes, the last two of them 0: how a rest of 1 to 3 bytes counts is not shown. A channel of no elements
+(*probe*) has another word there.
+
+| Channel | Element | Meaning |
+|---|---|---|
+| 0 | 3 `f32` | vertices |
+| 1 | 3 `i32` | faces: vertex indices from 0 |
+| 3 | 20 bytes | first 3 `f32`: the node's wire color |
+| 4, 5 | 3 `f32`, 3 `i32` | normals, and the faces' indices into them |
+| 6 | `u32`, `u16`, `u16`, `i32` | per face: smoothing groups, visible edges (bits 1, 2, 4 for its edges 1 to 3), material ID from 0, the same ID again |
+| 7 | 3 `f32` | velocity of each vertex, in an animated export (*probe*) |
+| 1000 + k, 2000 + k | 3 `f32`, 3 `i32` | mapping channel k: its vertices, and the faces' indices into them (0: vertex color) |
+| 8, 12 | strings and counts | of the preview voxel: channel and material names; per object its name, counts and voxels |
+
+- The file's vertices are in another order than the source's; its faces are in the source's order.
+  `tests/fixtures/proxies.mesh.jsonl` holds the source mesh: the decoded file equals it face by face (positions,
+  channels 1 and 3, smoothing groups, visible edges, material IDs), 8 vertices and 12 faces.
+- A material ID is one less than 3ds Max's, as elsewhere in the `.max` format.
+- The preview voxel holds the faces unwelded, three vertices each. A reader takes the voxels with flag 1 only.
+- A large mesh is cut into several geometry voxels, whose vertices on the cut are in both (*probe*: 39,600 faces as
+  19,998 and 19,602; 19,802 vertices as 10,100 and 9,902). The exporter's `oneVoxelPerMesh` turns that off (*probe*).
+- Exported one file per object, the vertices are in the object's own space; exported as a single file, in world space,
+  each object in voxels of its own (*probe*).
+- **No unit is stored.** A length is taken in the unit of the scene that reads it: a box of 10 inches is a box of 10 cm
+  in a scene in centimeters (*probe*).
+- A `.vrmesh` is untrusted input: size x count and the packed length are the file's own numbers. The offsets, the
+  counts against what is left of the file, the unpacked size and the indices of 1, 5 and 2000 + k all need a check, the
+  numbers of tables, voxels and channels a limit, and several records may name one voxel.
+
+The Corona proxy's file (`.cgeo`, version 8) was read to its last byte in three probe exports. It holds a creation date,
+so no fixture has one, and nothing of its layout is stated here.
+
+## Displacement
+
+Two modifiers and a slot in most materials (the table below is not all of them). `proxies` shows the modifiers'
+parameters (`FixtureDispVRay`, `FixtureDispCorona`); MaxDrop reports both modifiers as not applied. The meanings of
+type and mapSource are from the probe's renders.
+
+| Class | Parameters |
+|---|---|
+| VRayDisplacementMod `(0x765F3FE6, 0x15716C20)` | 0 amount, 2 texmap, 5 shift, 7 texmapChannel, 8 / 9 water level (on, value), 11 type (0 2D, 1 3D, 2 subdivision), 13 useObjectMtl, 17 keepContinuity, 20 edgeLength, 23 relativeToBBox, 25 vectorDisplacement, 27 / 28 texmap_min / texmap_max |
+| CoronaDisplacementMod `(0xAB654816, 0x55168506)` | 100 texmap, 101 / 102 water level (on, value), 103 levelMin, 104 levelMax, 105 mapSource (1 the modifier's map, 0 the material's), 106 overrideSize, 107 sizeType, 108 screenSize, 109 worldSize |
+
+Both have superclass `0x810` and their ParamBlock2 (block 0) at reference 0. Corona's map is held by the block. V-Ray's
+is held by the modifier at reference 1, as its `0x0013` table says (the fixture's slot is empty, a filled one is
+*probe*): `owner_slots.py` has no entry for it, so in a file without `0x0013` it is not found.
+
+### Displacement, measured
+
+Side views of a self-lit box under an orthographic camera, rendered in V-Ray 5.2 and Corona 12, 0.25 mm per pixel; the
+values are good to about 0.03 mm. d is the move along the normal in scene units, m the map's value.
+
+- **VRayDisplacementMod**: d = amount x clamp(m, texmap_min, texmap_max) + shift. The node's scale does not change it.
+  With relativeToBBox, amount and shift are both multiplied by the diagonal of the object's scaled bounding box / 10.
+  With a water level, the surface is cut away where d is lower than it.
+- A VRayDisplacementMod without a map turns the material's own slot off. With useObjectMtl it takes the material's
+  map and multiplier, and its own amount. *Off in renders* does not stop it in V-Ray; switched off, it stops.
+- **A material's slot in V-Ray**: d = the renderer's displacement amount (block 16, parameter 233; 1.0 as created) x
+  the slot's multiplier x clamp(m, 0, 1), relative to the bounding box as above while parameter 234 is on (as created).
+  Measured on VRayMtl, VRayLightMtl, Physical and Standard, with *Override Max's settings* on; off, the result is
+  another one, not decoded.
+- **CoronaDisplacementMod**: d = levelMin + (levelMax - levelMin) x m. m is not clamped (2.0 between 2 and 8 gave 14).
+  One case did not follow it: a constant black CoronaColor as map gave 0, where a black Checker gave levelMin.
+  A uniform node scale does not change it. The water level is a value of the map, not a length: grey 0.5 stays at 0.49
+  and is cut away at 0.51.
+- With mapSource 0 it takes the material's map with its own levels; with 1 and no map it turns the material's
+  slot off. *Off in renders* stops it.
+- **A material's slot in Corona** (CoronaPhysicalMtl, CoronaLegacyMtl): the same rule with the material's own two
+  levels. For 3ds Max's Physical Material in Corona, an amount of 1 is one unit.
+
+| Material | Displacement slot |
+|---|---|
+| VRayMtl | block 4: 106 map, 156 on, 206 multiplier (100 is full) |
+| VRayLightMtl | block 0: 9 map, 11 on, 10 multiplier (1.0 is full) |
+| Physical Material | 132 map, 182 on, 232 amount (1.0 is full) |
+| CoronaPhysicalMtl | 325 map, 326 on, 321 / 322 minimum / maximum, 323 / 324 water level (on, value) |
+| CoronaLegacyMtl | 154 map, 174 on, 207 / 208 minimum / maximum, 316 / 206 water level (on, value) |
+| Standard | map channel 11 of the Phong, Blinn and Metal shaders ([Materials and maps](#materials-and-maps)) |
+
 ## System unit
 
 `maxdrop/reader/units.py` reads it; `tests/unit/test_units.py` checks every fixture against the oracle's
@@ -5707,6 +5842,8 @@ blur does (renderMap with `filter:false` does not blur); which point Object XYZ 
   vray_maps: 7 records, standard_physical: 1, texmap_rules: 22, corona_maps: 13, corona_light: 3, corona_layered: 1,
   vray_texmaps: 12 (`reader/assets.py`, `tests/unit/test_assets.py`). A CoronaBitmap's file is the asset id in its
   parameter 101 (`filename`, type 9), a VRayBitmap's in its parameter 0 (`HDRIMapName`, type 9).
+- Two more asset types: `Photometric`, an IES file (lights_photometric, corona_lights), and `ExternalLink`, the file
+  of a [proxy](#proxies) (proxies).
 - A Bitmap's file is the asset id in its parameter 13 (`bitmap`, type 16, block 0, see the ParamBlock2 value
   types above); its `fileName` (16) is transient and not stored. The id's record holds the file name 3ds Max
   reports as `fileName` (oracle) for every Bitmap of vray_maps and standard_physical.
@@ -5923,3 +6060,12 @@ Not shown by any fixture yet, so not stated above:
   several CoronaSuns before it stores the name; the size of a CoronaSun's disc, and the realistic sun under a turbidity
   outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; what else no render measured: the end of
   [Corona lights, measured](#corona-lights-measured).
+- Of proxies ([Proxies](#proxies)): a `.vrmesh` version other than `0x1000`; what channel flag `0x400` means, the word
+  after a channel of no elements, how the last 1 to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3,
+  the unit of channel 7, parts of channel 12, the channels of a point cloud (10, 100, 200, 300 and 3000 upwards) and of
+  hair; an Alembic file named by a VRayProxy; the names behind `display` 5 to 7; a `.cgeo` version other than 8, its
+  hair and point data.
+- Of displacement ([Displacement](#displacement)): VRayDisplacementMod's 2D type in detail, useAverage, texmapChannel,
+  vectorDisplacement, what keepContinuity does at a hard edge; the V-Ray slots while *Override Max's settings* is off
+  (the result differed); a CoronaDisplacementMod under a node scaled unevenly (one probe fitted d x the axis' scale /
+  the mean scale); a constant black CoronaColor as map gave 0 where a black Checker gave levelMin.

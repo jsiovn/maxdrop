@@ -28,6 +28,9 @@ SUMMARY_MAPS = {"lights_standard.max": 1,
                 "environment_vray_map.max": 1,  # its Bitmap
                 "daylight_vray.max": 1,  # its VRaySky
                 "corona_environment.max": 1}  # its CoronaSky
+# vertices the summary counts and the oracle does not: a Corona proxy whose file is missing (8 vertices, no face, and
+# no mesh for snapshotAsMesh)
+SUMMARY_VERTICES = {"proxies.max": 8}
 # the renderer a fixture was saved with, when it is not the Scanline Renderer
 RENDERERS = {"environment.max": "V-Ray 5, update 2.1",
              "environment_owner.max": "V-Ray 5, update 2.1",
@@ -175,7 +178,8 @@ class TestFixtures(unittest.TestCase):
                 self.assertEqual(info["counts"]["materials"],
                                  len(oracle["materials"]) + SUMMARY_MAPS.get(os.path.basename(path), 0))
                 # the evaluated meshes, after the modifiers (modifier_pivot's TurboSmooth: 74, not 20)
-                self.assertEqual(info["counts"]["vertices"], sum(n.get("eval_verts") or 0 for n in oracle["nodes"]))
+                self.assertEqual(info["counts"]["vertices"], sum(n.get("eval_verts") or 0 for n in oracle["nodes"])
+                                 + SUMMARY_VERTICES.get(os.path.basename(path), 0))
                 self.assertIn("ctrl.dlc", info["plugins"])
 
     def test_no_identity_or_names(self):
