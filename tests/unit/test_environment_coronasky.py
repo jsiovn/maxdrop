@@ -72,14 +72,14 @@ def _env(**changes):
 
 
 def _read(suns=((5, 45, 1),), node=None, env=None, others=(), named="", **values):
-    """(env, issues) of read(): suns (node, height, on) in scene order, others (node, height) that are no CoronaSun;
+    """(env, issues) of read(): suns (node, height, on, hidden or left out) in scene order, others (node, height) that are no CoronaSun;
     node: what the sky's sun slot holds; named: the sun's name in it; values by C._PARAMS' names."""
     held = {C._PARAMS[name][0]: value for name, value in values.items()}
     held[C._SUN_NODE], held[C._SUN_NAME] = pblock.Reference(node), named
     block = types.SimpleNamespace(block_id=0, issues=[], get=held.get)
     worlds = {i: _world(height) for i, height, *_on in (*suns, *others)}
     with patch_all(L, "_blocks", lambda sc, i: ({0: block}, [])):
-        return C.read(_Scene(), env or _env(), [(i, {"on": on}) for i, _height, on in suns],
+        return C.read(_Scene(), env or _env(), [(i, {"on": on, "hidden": bool(hidden)}) for i, _height, on, *hidden in suns],
                       {i: "Node%d" % i for i in worlds}, types.SimpleNamespace(world=worlds.get))
 
 
@@ -217,17 +217,42 @@ class WhichSun(unittest.TestCase):
 
     def test_without_a_corona_sun_one_straight_above(self):
         """Measured with each model, and with a Point or an Omni picked."""
-        for values, more in (({}, []), ({"manual": 1}, [C.NO_NODE]),
-                             ({"manual": 1, "node": 7, "others": ((7, 30),)}, [C.NOT_A_SUN % "Node7"])):
+        for values in ({}, {"manual": 1}, {"manual": 1, "node": 7, "others": ((7, 30),)}):
             env, issues = _read((), **values)
             self.assertEqual((env.sky.sun, env.sky.height, env.map_issue, issues), (V.UP, 90.0, "", []))
-            self.assertEqual(env.sky.issues, more + [C.NO_SUN, PRG])
+            self.assertEqual(env.sky.issues, [C.NO_SUN, PRG])
+
+    def test_a_hidden_sun_only_when_no_other_is_on(self):
+        """Measured, hidden itself or by its layer; one picked by hand is followed hidden too."""
+        shown, hidden, off = (5, 45, 1), (9, 20, 1, True), (7, 60, 0)
+        for suns, values, height in (((hidden, shown), {"named": "Node9"}, 45), ((hidden, off), {}, 20),
+                                     ((hidden, shown), {"manual": 1, "node": 9}, 20),
+                                     ((hidden, (3, 60, 1, True)), {"named": "Node3"}, 60)):
+            sky = _read(suns, **values)[0].sky
+            self.assertAlmostEqual(sky.height, height)
+            self.assertEqual(sky.issues, [PRG])
 
     @unittest.skipIf(conv is None, "numpy missing")
-    def test_a_hidden_sun_is_off(self):
-        with mock.patch.object(reader_scene.Node, "hidden", property(lambda node: True)):
-            desc = conv.read(os.path.join(FIXTURES, "corona_environment.max"))
-        self.assertEqual((desc.world.main.sky.height, C.SUN_OFF in desc.world.main.sky.issues), (90.0, True))
+    def test_what_hides_a_sun(self):
+        """Its own flag, its layer's, that of a layer above; a layer that cannot be read does not."""
+        layers = {1: types.SimpleNamespace(hidden=False, parent=2), 2: types.SimpleNamespace(hidden=True, parent=None),
+                  3: types.SimpleNamespace(hidden=False, parent=3)}
+
+        def layer(i):
+            if i not in layers:
+                raise stack.ChunkError("no layer")
+            return layers[i]
+
+        stack = importlib.import_module(conv.__name__ + ".stack")
+        for hidden, i, want in ((True, None, True), (False, None, False), (False, 1, True), (False, 2, True),
+                                (False, 3, False), (False, 9, False)):
+            node = types.SimpleNamespace(hidden=hidden, layer=i)
+            self.assertEqual(stack._out_of_sight(types.SimpleNamespace(layer=layer), node), want)
+        seen = []
+        with mock.patch.object(reader_scene.Node, "hidden", property(lambda node: True)), \
+                mock.patch.object(C, "read", lambda scene, env, suns, names, t: (seen.extend(suns), (env, []))[1]):
+            conv.read(os.path.join(FIXTURES, "corona_environment.max"))
+        self.assertEqual([(sun["on"], sun["hidden"]) for _i, sun in seen], [(True, True)])
 
     def test_a_sun_without_a_direction(self):
         with patch_all(L, "sun_height", lambda world: None):
@@ -312,7 +337,7 @@ class Floors(unittest.TestCase):
                                            msg="%s %s" % (name, height))
 
     def test_prg_by_turbidity(self):
-        """1.7, 5 and 10 at 45 degrees (past the ends of its range as at them, within 0.6 %), the ends at all heights."""
+        """1.7, 5 and 10 at 45 degrees (past the ends of its range as at them, within 0.6 %); the ends elsewhere."""
         clear, hazy = (3.492, 4.769, 8.182), (10.40, 11.36, 14.00)
         ends = {1.81: {90: (3.945, 5.377, 9.284), 60: (3.761, 5.129, 8.839), 20: (2.644, 3.619, 5.968),
                        5: (1.304, 1.688, 2.398), 0: (0.3467, 0.3959, 0.5718), -5: (0.00256, 0.00417, 0.00954)},

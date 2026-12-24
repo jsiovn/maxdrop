@@ -3259,29 +3259,30 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
   `bg.source` names: 0 and 3 3ds Max's environment, 1 Corona's own (`bg.color`, or the map in `bg.texmap` when 1013 is
   on), and then 3ds Max's color and slot map count for nothing, without a line. 2, LightMix's multiple maps, and a value
   that is not known are a line and no source; LightMix keeps the overrides, each `bg.mapCount` times as bright, as
-  measured (maxdrop-zuw.4.30), with an unknown value they are a line too. The three overrides count over 3ds Max's environment as over Corona's own, as measured
-  ([Corona lights, measured](#corona-lights-measured)); each serves its own rays alone, unlike V-Ray's reflection /
-  refraction one, and none lights a surface. White, the environment's and an override's, is 1 W/m²/sr x Light Strength;
-  the camera sees a direct override with the gamma off as a background, the value decoded. A map there and in an
-  override is converted as the environment's, as bright and turned as Corona renders it (maxdrop-zuw.4.30). Another
-  map, or an image that is not there: the color, a line. A renderer whose block has no 1057 of type 1 (another Corona)
-  is a line, and 3ds Max's environment is used, without overrides.
+  measured (maxdrop-zuw.4.30), with an unknown value they are a line too. The three overrides count over 3ds Max's
+  environment as over Corona's own, as measured ([Corona lights, measured](#corona-lights-measured)); each serves its
+  own rays alone, unlike V-Ray's reflection / refraction one, and none lights a surface. White, the environment's and an
+  override's, is 1 W/m²/sr x Light Strength; the camera sees a direct override with the gamma off as a background, the
+  value decoded. A map there and in an override is converted as the environment's, as bright and turned as Corona
+  renders it (maxdrop-zuw.4.30). Another map, or an image that is not there: the color, a line. A renderer whose block
+  has no 1057 of type 1 (another Corona) is a line, and 3ds Max's environment is used, without overrides.
 - A CoronaSky in use under Corona (maxdrop-zuw.4.19, `convert/coronasky.py`), in the environment slot or in `bg.texmap`,
   is the environment as a VRaySky is: Blender's Sky Texture without a disc, turned to its sun, the one Corona takes
-  (measured, maxdrop-zuw.4.30). Automatic (110 is 0): of the CoronaSuns that are on and not hidden (the node's own flag)
-  the one 111 names; when it names none of them the first in scene order, a line with several. By hand: the CoronaSun in
+  (measured, maxdrop-zuw.4.30). Automatic (110 is 0): of the CoronaSuns that are on, the hidden ones (the node's flag,
+  its layer's or that of a layer above, which was not rendered) only when no other is, the one 111 names; when it names
+  none of them the first in scene order, a line with several. By hand: the CoronaSun in
   109; none there, or a node that is none, as automatic, a line. A CoronaSun that is off, all of them when automatic,
   and a scene without one (or with none that can be read) are a sun straight above, a line. Under another renderer a
   CoronaSky is a line.
 - Its strength: a white environment's unit x the intensity multiplier x (Corona's floor / Blender's at strength 1).
   Preetham is 16.64 to 16.73 and Hosek & Wilkie 108.0 to 109.1 times Blender's from 90 degrees to below the horizon and
-  at turbidity 2, 2.5, 3.5, 5 and 10: the same skies in other units, so the turbidity (2 to 10) and Hosek's ground albedo
-  (the mean of the ground color, within 3 %) are left to Blender's model. PRG Clear Sky gets the physical sky (a line) at
-  Corona's floor by height and turbidity, held past the ends of its range, 1.81 and 4.89 (Corona's documentation; the
-  floors at 1.7, 5 and 10 are theirs within 0.6 %); its turbidity and its ground color change the strength alone (a line
-  each), the ground color by the shares above, linear between black, 0.2 and white (within 2 % of the grounds rendered).
-  Rawa-fake gets the physical sky at its one floor, whatever the height and turbidity. Between the heights the quotient
-  is interpolated.
+  at turbidity 2, 2.5, 3.5, 5 and 10: the same skies in other units, so the turbidity (2 to 10) and Hosek's ground
+  albedo (the mean of the ground color, within 3 %) are left to Blender's model. PRG Clear Sky gets the physical sky (a
+  line) at Corona's floor by height and turbidity, held past the ends of its range, 1.81 and 4.89 (Corona's
+  documentation; the floors at 1.7, 5 and 10 are theirs within 0.6 %); its turbidity and its ground color change the
+  strength alone (a line each), the ground color by the shares above, linear between black, 0.2 and white (within 2 % of
+  the grounds rendered). Rawa-fake gets the physical sky at its one floor, whatever the height and turbidity. Between
+  the heights the quotient is interpolated.
 - A line each when the World shows the sky: a horizon blur, an altitude, a volume effect, clouds, contrails or an "affect
   ground" that is not a new CoronaSky's (0, 0, off, off, off, on: the class dump of maxdrop-zuw.1, Corona 12), a colored
   ground with Hosek & Wilkie, Rawa-fake's colors and amounts. A
@@ -3341,8 +3342,8 @@ and the ground color read as 2.5 and 0.2, 0.9989 of its PRG Clear Sky, 1.0004 of
 4.066, 6.109 against 2.697, 4.082, 6.052, PRG Clear Sky 2.783, 3.485, 4.671 against 2.756, 3.366, 4.831. As the file is
 (turbidity 3.5, a ground of 0.301) the floor is 3.516, 4.776, 6.521, 1.010 of Corona's mean. With other skies in its
 place (maxdrop-zuw.4.30; 17 floors: PRG at the ends of its range, at 2, 0 and -2 degrees and over black and white,
-Rawa-fake at 90, 20 and 0, Preetham and Hosek at other turbidities) the mean is within 1 % of the rows of [Corona lights,
-measured](#corona-lights-measured), 2.5 % for Hosek over white.
+Rawa-fake at 90, 20 and 0, Preetham and Hosek at other turbidities) the mean is within 1 % of the rows of [Corona
+lights, measured](#corona-lights-measured), 2.5 % for Hosek over white.
 
 The Skylights, Cycles 5.2 (maxdrop-zuw.4.11), a white diffuse plane. Read as with the gamma on: environment_sky's floor
 is 1.1761, 1.2937, 1.4995 against (200, 220, 255) / 255 x 1.5 = 1.1765, 1.2941, 1.5, lights_standard's 0.6648, 0.6648,
@@ -3983,7 +3984,8 @@ Between them (maxdrop-zuw.4.29, the same cameras):
 | 0.6 | 7.376 | 1.237 | 0.0024 | 0 | 2.882 |
 | 0.65 | 13.07 | 0.4990 | 0 | 0 | 2.905 |
 
-With both sides on, each side gives what one side alone gives (0.14559, 1.4985 and 23.3 below the light at 0, 0.5 and 1).
+With both sides on, each side gives what one side alone gives (0.14559, 1.4985 and 23.3 below the light at 0, 0.5 and
+1).
 
 **CoronaLight, a scaled node** (maxdrop-zuw.4.29; intensity 1000; the flux on the floor in W over that at scale 1, the
 same in the default unit, lm and lx within 0.1 %):
@@ -4017,21 +4019,21 @@ for the rectangle and the sphere at 2, 1, 1 with an isotropic file).
   toward +X, +Y, -X and -Y with 0.0411 0.0307 0.0176 0.0070, the node turned 90 degrees with 0.0070 0.0411 0.0307
   0.0176, a rectangle in the same order: phi is atan2(u_y, u_x) of the light's local direction, a VRayIES's, the
   mirror of a photometric web's.
-- **The shape sheds it**: a flat light gives 4 cos t times the sphere's candelas at t from its axis, from both faces: the
-  file's light above the horizontal leaves the back, and "emit on both sides" changes nothing. Directionality 0.5 and 1
-  change nothing either. A cylinder sheds it from its side, inside and out (it is an open tube); its cone row is lower
-  than that accounts for, no rule found.
+- **The shape sheds it**: a flat light gives 4 cos t times the sphere's candelas at t from its axis, from both faces:
+  the file's light above the horizontal leaves the back, and "emit on both sides" changes nothing. Directionality 0.5
+  and 1 change nothing either. A cylinder sheds it from its side, inside and out (it is an open tube); its cone row is
+  lower than that accounts for, no rule found.
 - **Keep sharp pattern** (127, on in a new light): off, the edge of the beam blurs with the size of the light: at 30
-  degrees 0.3236, 0.2152 and 0.1929 for spheres of radius 10, 100 and 200 (on: 0.330), 0.774 for the rectangle, 0.799 for
-  the disk, the flux within 1 % (a cylinder's cone 0.647 W in place of 0.362).
+  degrees 0.3236, 0.2152 and 0.1929 for spheres of radius 10, 100 and 200 (on: 0.330), 0.774 for the rectangle, 0.799
+  for the disk, the flux within 1 % (a cylinder's cone 0.647 W in place of 0.362).
 - The shadow of an edge half way up softens with the size as without a file.
 
 **CoronaLight, texture** (color mode 2; maxdrop-zuw.4.29; ramps in u and v seen by the camera, a 128 grey, a white and
 three colors as light on the floor): on a rectangle and a disk u runs along local +X and v along local +Y over the whole
 face, a disk's over its square, and turns with the node. The color swatch does not count (white over red is white), and
 the floor follows the mean of the map, in the default unit and in lm. A sphere wears it spherically (u 0.055 toward +X,
-0.249 +Y, 0.5 -X, 0.751 -Y; v from below to above), a cylinder around its axis (u 0.043, 0.124, 0.249, 0.375, v along its
-height), and both light with it, with an IES file too.
+0.249 +Y, 0.5 -X, 0.751 -Y; v from below to above), a cylinder around its axis (u 0.043, 0.124, 0.249, 0.375, v along
+its height), and both light with it, with an IES file too.
 
 **CoronaSun** alone (intensity 1, size 1, targeted; the floor's pixel, red green blue). E, the irradiance in W/m² on a
 surface that faces the sun, is π times the pixel / sin(height):
@@ -4052,9 +4054,9 @@ surface that faces the sun, is π times the pixel / sin(height):
   25.05 at 1.7, 34.85 29.00 24.16 at 2, 29.64 23.62 18.40 at 3.5, 25.32 19.29 14.02 at 5. The sky model (0, 2, 3) does
   not matter to it.
 - Only the sky in use dims it (maxdrop-zuw.4.30; a sky of turbidity 5 times 0, the sun at 45 degrees: 35.23 29.41 24.62
-  without a sky, 25.32 19.29 14.02 under it): in 3ds Max's slot with `bg.source` 0 (not with Use Map off, not with source
-  1), in `bg.texmap` with source 1 (not switched off, not with source 0 or 2), in LightMix's list with source 2; in an
-  override it does not.
+  without a sky, 25.32 19.29 14.02 under it): in 3ds Max's slot with `bg.source` 0 (not with Use Map off, not with
+  source 1), in `bg.texmap` with source 1 (not switched off, not with source 0 or 2), in LightMix's list with source 2;
+  in an override it does not.
 - Color mode 0 (direct) and 1 (Kelvin) do not depend on the height: white is 39.577 sin(height), E 124.3 W/m² (39.577,
   27.985, 3.4493 at 90, 45 and 5 degrees); under a sky of turbidity 5 the direct white is the same (27.991 at 45
   degrees; Kelvin was not rendered under a sky); the color multiplies (255 200 150 at 45 degrees: 27.985 21.949
@@ -4093,10 +4095,12 @@ over about 2.5 degrees):
   degrees, 0.873 and 1.594, at 4.89 0.932 and 1.323, at 90 degrees 0.914 and 1.408; (200, 100, 50) at 45: 7.891 7.466
   10.20. Hosek at 45 degrees: 7.335 over black, 11.90 over white, 9.471 over (200, 100, 50).
 - **Which sun** (maxdrop-zuw.4.30; two to four CoronaSuns of different heights, made in several orders): one that is
-  off or hidden is passed over; among the others neither the first nor the last made nor the first name is taken (of A,
-  B, C and D made in either order C, of A and B A), but always the one whose name 111 holds after the render, saved
-  and loaded again too. By hand with none picked, and with a Point or an Omni picked: as automatic. Without a CoronaSun
-  (111 is "No suitable sun found in the scene"): a sun straight above, in each model.
+  off is passed over, and one that is hidden, itself or by its layer, while another is on and shown (all hidden: one of
+  them; a hidden one picked by hand is followed, 3.933 4.804 6.897 as when it is shown); among the others neither the
+  first nor the last made nor the first name is taken (of A, B, C and D made in either order C, of A and B A), but
+  always the one whose name 111 holds after the render, saved and loaded again too. By hand with none picked, and with a
+  Point or an Omni picked: as automatic. Without a CoronaSun (111 is "No suitable sun found in the scene"): a sun
+  straight above, in each model.
 - corona_environment as it is (turbidity 3.5, a ground of 0.301, horizon blur 0.1, altitude 300, x 0.7): 3.584 4.785
   6.305; at turbidity 2.5 and a ground of 0.2 2.683 4.064 6.034, without the blur and the altitude 2.701 4.086 6.057.
 - A CoronaSun that is switched off is no sun to the sky, chosen automatically or by hand (by hand: rendered at 45
@@ -4184,12 +4188,12 @@ sides, the side Blender's area light has keeps its whole power (Corona doubles t
 lm and W halves the side's). A scaled node multiplies the flux by its emitting area in every unit (`area_factor`,
 maxdrop-zuw.4.29: X times Y for a rectangle and a disk, an ellipsoid's and an elliptic cylinder's area over the round
 one's), and a round light's radius by the root of that; Blender widens an area light with the object itself. Cycles 5.2
-gives 2.905 W for the rectangle at 2, 1, 1 in lm (Corona 2.899) and 1.137 W for the sphere (1.139), which stays round: the
-floor below it gets 0.0631 (0.0739). The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959),
-linear whatever the scene's gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility to camera,
-glossy and transmission rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also without a
-file: only with a file in 125 does it mean anything. The exclude list and "visible in caustics" off are not imported: a
-line in the report each.
+gives 2.905 W for the rectangle at 2, 1, 1 in lm (Corona 2.899) and 1.137 W for the sphere (1.139), which stays round:
+the floor below it gets 0.0631 (0.0739). The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959),
+linear whatever the scene's gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility
+to camera, glossy and transmission rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also
+without a file: only with a file in 125 does it mean anything. The exclude list and "visible in caustics" off are not
+imported: a line in the report each.
 "Occlude other lights" off is one too, though it is what Blender does anyway: its lights never block another's light.
 
 **The rest of a CoronaLight in MaxDrop** (maxdrop-zuw.4.16; the numbers are Cycles 5.2 at Light Strength 1 in the setups
@@ -4202,9 +4206,9 @@ each.
   unit), and as much under the standing one, where Corona's dark end leaves 0.032310.
 - **IES**: a file found (as a VRayIES's) and read makes it a point light with an IES Texture, its flux the one of its
   unit whatever the file's. The isotropic file gives 0.03708 at 1000 lm and 0.11649 at 1000 cd (1.005 of Corona), a cone
-  of 30 degrees puts 1.500 W on the floor (1.019). The file is turned as a VRayIES's of no rotation, as measured. A disk,
-  a cylinder and a rectangle become a sphere (of their radius; of the disk of the rectangle's area) whose nodes weigh the
-  file by 4 |cos t| (both faces) or, a cylinder, by 4 / π sin t; EEVEE's plain light gets the flux that leaves
+  of 30 degrees puts 1.500 W on the floor (1.019). The file is turned as a VRayIES's of no rotation, as measured. A
+  disk, a cylinder and a rectangle become a sphere (of their radius; of the disk of the rectangle's area) whose nodes
+  weigh the file by 4 |cos t| (both faces) or, a cylinder, by 4 / π sin t; EEVEE's plain light gets the flux that leaves
   (maxdrop-zuw.4.29). Cycles 5.2 with the cone, below, at 15 degrees and in all: the rectangle 2.130 1.963, 5.66 W
   (Corona 2.115 1.862, 5.44), the disk 2.134 1.970, 5.67 W (2.123 1.867, 5.45), the cylinder 0.023 0.165, 0.67 W (0.026
   0.073, 0.36; the isotropic file 0.649 W for 0.807): the inside of the tube is not modeled. "Keep sharp pattern" is not
@@ -4270,8 +4274,8 @@ values above left out.
 
 Not measured: the sky's altitude and horizon blur each alone, its volume effect and clouds, "affect ground" off; the
 realistic sun under another turbidity at other heights than 45 degrees; a textured CoronaSun;
-`nondirectionalFake`, an IES file of photometric type A or B; a system unit other than millimeters; Reinhard's and Filmic's
-curves.
+`nondirectionalFake`, an IES file of photometric type A or B; a system unit other than millimeters; Reinhard's and
+Filmic's curves.
 
 ## System unit
 

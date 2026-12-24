@@ -42,7 +42,8 @@ from .checks_failures import (
 )
 from .checks_corona_exposure import check_corona_exposure
 from .checks_corona_world import (
-    check_world_corona, check_world_corona_map, check_world_corona_sky, check_world_corona_sky_low,
+    check_world_corona, check_world_corona_lightmix, check_world_corona_map, check_world_corona_sky,
+    check_world_corona_sky_low,
 )
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
@@ -140,6 +141,7 @@ def main():
                                  ("world sky", check_world_sky), ("world sky manual", check_world_sky_manual),
                                  ("world sky not made", check_world_sky_not_made),
                                  ("world corona", check_world_corona),
+                                 ("world corona lightmix", check_world_corona_lightmix),
                                  ("world corona map", check_world_corona_map),
                                  ("world corona sky", check_world_corona_sky),
                                  ("world corona sky low", check_world_corona_sky_low),

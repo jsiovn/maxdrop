@@ -28,8 +28,8 @@ _SHAPES = {CRN_SPHERE: "sphere", CRN_RECTANGLE: "rectangle", CRN_DISK: "disk", C
 # directionality -> (Blender's spread in degrees that meets Corona's pixels, the flux Corona gives over that at 0)
 SPREADS = ((0.0, 180.0, 1.0), (0.25, 180.0, 1.457 / 1.45), (0.3, 177.9, 1.493 / 1.45), (0.35, 170.7, 1.633 / 1.45),
            (0.4, 150.2, 1.966 / 1.45), (0.45, 114.9, 2.386 / 1.45), (0.5, 77.8, 2.679 / 1.45),
-           (0.55, 51.3, 2.821 / 1.45), (0.6, 34.1, 2.882 / 1.45), (0.65, 23.7, 2.905 / 1.45), (0.75, 14.4, 2.927 / 1.45), (0.9, 4.0, 2.928 / 1.45),
-           (1.0, 0.0, 2.891 / 1.45))
+           (0.55, 51.3, 2.821 / 1.45), (0.6, 34.1, 2.882 / 1.45), (0.65, 23.7, 2.905 / 1.45),
+           (0.75, 14.4, 2.927 / 1.45), (0.9, 4.0, 2.928 / 1.45), (1.0, 0.0, 2.891 / 1.45))
 DIRECT_IRRADIANCE = 39.577 * math.pi  # W/m^2 of a white sun of intensity 1 in the modes direct and Kelvin, any height
 SKY_TURBIDITY = 2.5  # of the CoronaSky the second table was rendered under
 TURBIDITIES = (1.7, 5.0)  # rendered, 45 degrees high

@@ -5,6 +5,7 @@
 """The World of a scene saved with Corona current: Corona's own environment and its overrides, a CoronaSky."""
 import contextlib
 import math
+from unittest import mock
 
 import bpy
 
@@ -37,6 +38,20 @@ def check_world_corona():
           "%s (kept)\n" % USER_WORLD in body and
           body.count("environment: light: the map of Corona's reflections override is a Checker: not imported yet") == 1
           and "CoronaSky" not in body, body[:1400])
+
+
+def check_world_corona_lightmix():
+    """corona_lights read as LightMix's multiple maps, of which it lists 2: no source, the overrides twice as bright."""
+    from maxdrop.convert import environment
+    with mock.patch.object(environment, "FROM_LIGHTMIX", 1), mock.patch.object(environment, "FROM_CORONA", 2):
+        body, world = _import(["corona_lights"]), bpy.context.scene.world
+    want = {ray: tuple(2.0 * c * _strength() for c in _linear(swatch)) for ray, swatch in (
+        ("glossy", (60, 90, 30)), ("transmission", (10, 70, 130)))}
+    want["camera"] = _shown((90, 30, 60), 2.0 * _strength())
+    check("LightMix's multiple maps: the overrides, once per map, no diffuse light, a line",
+          world.name != USER_WORLD and _is_lit(world, want) and _visible(world) == (True, False, True) and
+          body.count(environment.LIGHTMIX) == 1,
+          "%s %s" % (world.name, body[:900]))
 
 
 def check_world_corona_map():

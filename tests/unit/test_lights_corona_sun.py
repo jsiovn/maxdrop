@@ -139,7 +139,8 @@ class Rule(unittest.TestCase):
         """Measured: the floor's pixels at 3, 2 and 1 degrees; half as much of that at half a degree."""
         for turbidity, rows in ((None, {3: (0.4545, 0.1733, 0.0227), 2: (0.1735, 0.0509, 0.00162),
                                         1: (0.0325, 0.00624, 0)}),
-                                (2.5, {3: (0.1904, 0.0588, 0.00356), 2: (0.0499, 0.0109, 0), 1: (0.00421, 0.00048, 0)})):
+                                (2.5, {3: (0.1904, 0.0588, 0.00356), 2: (0.0499, 0.0109, 0),
+                                       1: (0.00421, 0.00048, 0)})):
             for height, pixel in rows.items():
                 ld, issues = describe(float(height), turbidity)
                 self.assertEqual(issues, [])

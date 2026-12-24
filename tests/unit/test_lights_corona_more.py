@@ -143,8 +143,8 @@ class Ies(unittest.TestCase):
             self.assertLess(v[2], 0.0)
 
     def test_each_shape_sheds_the_file_its_way(self):
-        """Measured: a file even in every direction gives a flat light 1.4495 W on the floor on each side at 1000 lm, twice
-        the sphere's in all; EEVEE's plain light gets that flux, Cycles' nodes weigh the file's own."""
+        """Measured: a file even in every direction gives a flat light 1.4495 W on the floor on each side at 1000 lm,
+        twice the sphere's in all; EEVEE's plain light gets that flux, Cycles' nodes weigh the file's own."""
         even = ies.parse(ies_text((100, 100, 100, 100, 100)))
         for shape, face, factor in ((L.CRN_SPHERE, None, 1.0), (L.CRN_RECTANGLE, L.FACE_FLAT, 2.0),
                                     (L.CRN_DISK, L.FACE_FLAT, 2.0), (L.CRN_CYLINDER, L.FACE_SIDE, 1.0)):
