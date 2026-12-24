@@ -40,16 +40,16 @@ modules can use them without a circle. `describe()` dispatches; `build/lights.py
 `tests/unit/test_lights_corona.py`; modify `maxdrop/reader/classids.py`, `maxdrop/convert/lights/families.py`, `ids.py`,
 `reading.py`, `__init__.py`, `maxdrop/build/lights.py`.
 
-- [ ] **Step 1:** Tests: every value read equals the oracle's; each light of the fixture (kind, shape, size, watts, color,
+- [x] **Step 1:** Tests: every value read equals the oracle's; each light of the fixture (kind, shape, size, watts, color,
   switches, lines); both sides, units, segments, scale, sphere scale, lists, unknown shape / unit / mode, negative and huge
   values on made-up values.
-- [ ] **Step 2:** `python -I -m unittest tests/unit/test_lights_corona.py` -> fails (no `CORONA`).
-- [ ] **Step 3:** Move LightDescription and `_nonnegative`; add the class id, the parameters, the texts, the rule.
-- [ ] **Step 4:** The tests pass.
-- [ ] **Step 5:** Pins: PLACEHOLDERS, ISSUES, LIGHT_CLASSES, UNBUILT_LIGHTS (`test_convert_scene.py`); FIXTURE_ISSUES,
+- [x] **Step 2:** `python -I -m unittest tests/unit/test_lights_corona.py` -> fails (no `CORONA`).
+- [x] **Step 3:** Move LightDescription and `_nonnegative`; add the class id, the parameters, the texts, the rule.
+- [x] **Step 4:** The tests pass.
+- [x] **Step 5:** Pins: PLACEHOLDERS, ISSUES, LIGHT_CLASSES, UNBUILT_LIGHTS (`test_convert_scene.py`); FIXTURE_ISSUES,
   FIXTURE_PLACEHOLDERS (`smoke_import.py`); STOCK_LIGHTS, STOCK_COLORS, STOCK_FLAGS, STOCK_SHADOWS (`tables.py`) and the
   transmission flag in `checks_lights.py`; `test_classdir.py` if it lists classes.
-- [ ] **Step 6:** docs/SUPPORT.md, docs/FORMAT.md, CHANGELOG.md. Plain tests, lint, Blender 5.2. Commit.
+- [x] **Step 6:** docs/SUPPORT.md, docs/FORMAT.md, CHANGELOG.md. Plain tests, lint, Blender 5.2. Commit.
 
 ### Task 2: CoronaSun (maxdrop-zuw.4.17)
 
@@ -57,19 +57,19 @@ modules can use them without a circle. `describe()` dispatches; `build/lights.py
 `maxdrop/convert/scene/nodes.py` and `walk.py` (the height in the key, the sky's turbidity),
 `maxdrop/reader/classids.py`; test `tests/unit/test_lights_corona_sun.py`.
 
-- [ ] **Step 1:** Tests: the rows of FORMAT.md's table; the turbidity rows at 45 degrees; both fixtures' suns; modes,
+- [x] **Step 1:** Tests: the rows of FORMAT.md's table; the turbidity rows at 45 degrees; both fixtures' suns; modes,
   switches, horizon, no direction, low sun; instances of one height share, of two heights do not; a VRaySky does not follow
   a CoronaSun.
-- [ ] **Step 2:** They fail (no `CORONA_SUN`).
-- [ ] **Step 3:** Implement; they pass.
-- [ ] **Step 4:** Pins as in Task 1 for FixtureCrnSun and FixtureCrnDaySun.
-- [ ] **Step 5:** Docs. Plain tests, lint, Blender 5.2. Commit.
+- [x] **Step 2:** They fail (no `CORONA_SUN`).
+- [x] **Step 3:** Implement; they pass.
+- [x] **Step 4:** Pins as in Task 1 for FixtureCrnSun and FixtureCrnDaySun.
+- [x] **Step 5:** Docs. Plain tests, lint, Blender 5.2. Commit.
 
 ### Task 3: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff f51a35d..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff f51a35d..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 
