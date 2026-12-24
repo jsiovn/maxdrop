@@ -32,42 +32,42 @@ decoded ([Scene gamma] in docs/FORMAT.md).
 
 ## Task 1: provisional audit (no Blender)
 
-- [ ] `bd list --parent maxdrop-zuw.4 --all`: all closed but this bead and the release; no bead was cut.
-- [ ] Every rule of the part in docs/SUPPORT.md says measured (docs/FORMAT.md cites the bead) or "not measured" with its
+- [x] `bd list --parent maxdrop-zuw.4 --all`: all closed but this bead and the release; no bead was cut.
+- [x] Every rule of the part in docs/SUPPORT.md says measured (docs/FORMAT.md cites the bead) or "not measured" with its
       fallback; the beads after the docs sweep (.25 to .32) left nothing stale.
-- [ ] No provisional marker under maxdrop/, docs/, site/.
+- [x] No provisional marker under maxdrop/, docs/, site/.
 
 ## Task 2: the fixtures against the references (Blender 5.2, Cycles)
 
-- [ ] The control: vray_dome against "VRayLight" (a hemisphere of multiplier 2 with fixture_dome.png, invisible).
-- [ ] Worlds: environment_color, environment_vray_color, environment_vray_map, environment_dome, environment (its images
+- [x] The control: vray_dome against "VRayLight" (a hemisphere of multiplier 2 with fixture_dome.png, invisible).
+- [x] Worlds: environment_color, environment_vray_color, environment_vray_map, environment_dome, environment (its images
       are not in the repository: the lost-map fallback, and once with images of one color beside a copy),
       environment_sky, lights_standard, corona_lights; environment_owner makes no World (V-Ray renders none).
-- [ ] Suns: daylight_vray, lights_standard, environment_sky (VRaySun by its height), corona_lights (direct),
+- [x] Suns: daylight_vray, lights_standard, environment_sky (VRaySun by its height), corona_lights (direct),
       corona_environment (realistic under its sky's turbidity).
-- [ ] CoronaLights of corona_lights, one at a time, 1 m above the floor, by unit, shape, Kelvin, both sides, IES,
+- [x] CoronaLights of corona_lights, one at a time, 1 m above the floor, by unit, shape, Kelvin, both sides, IES,
       directionality, texture, a scaled node.
-- [ ] Skies: daylight_vray and corona_environment as they are; supplementary, labeled so: moved to measured rows.
-- [ ] Each miss: fixed (one commit naming the rule's bead, with a red-green test) or put back to a line; Task 2 again.
+- [x] Skies: daylight_vray and corona_environment as they are; supplementary, labeled so: moved to measured rows.
+- [x] Each miss: fixed (one commit naming the rule's bead, with a red-green test) or put back to a line; Task 2 again.
 
 ## Task 3: the corpus on the final HEAD, one import at a time
 
-- [ ] tools/first_open.py on A and B (5.2, 4.5.16, 4.2.23) and C (5.2), compared key by key with the 1.2.0 gate's JSON:
+- [x] tools/first_open.py on A and B (5.2, 4.5.16, 4.2.23) and C (5.2), compared key by key with the 1.2.0 gate's JSON:
       answers, counts, mean luminance, clipped share, `world`; no "World:" line in the logs.
-- [ ] Scene B's sun: its strength and color in 1.2.0 and now, its height, the factor against its row.
-- [ ] tools/baseline.py, nothing else running: A and B three times, C once, on HEAD and on v1.2.0.
-- [ ] Material parity: A, B, the fixtures, not lower than 1.2.0 (214 of 214, 220 of 220, every fixture).
+- [x] Scene B's sun: its strength and color in 1.2.0 and now, its height, the factor against its row.
+- [x] tools/baseline.py, nothing else running: A and B three times, C once, on HEAD and on v1.2.0.
+- [x] Material parity: A, B, the fixtures, not lower than 1.2.0 (214 of 214, 220 of 220, every fixture).
 
 ## Task 4: the answer
 
-- [ ] Yes: docs/BASELINE.md "Version 1.3.0: the gate" (numbers only), the bead closed with the numbers. No: the numbers
+- [x] Yes: docs/BASELINE.md "Version 1.3.0: the gate" (numbers only), the bead closed with the numbers. No: the numbers
       and the reasons in the bead's notes, the bead blocked.
 
 ### Task 5: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 6c5bca3..HEAD` in full.
-- [ ] **Step 2:** Remove what nobody asked for; check that no scene, path or user name is in it.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff 6c5bca3..HEAD` in full.
+- [x] **Step 2:** Remove what nobody asked for; check that no scene, path or user name is in it.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 

@@ -604,8 +604,8 @@ changed; the new rules are measured on the fixtures.
 - Mean luminance on 5.2.0 0.079 (A), 0.335 (B) and 0.443 (C), clipped 0.2 %, 0.06 % and 8.9 %, as in 1.2.0. The
   images of A and C are those of 1.2.0, pixel for pixel.
 - Scene B's VRaySun, 25.7 degrees high in the override color mode, has 0.753 of its strength in 1.2.0 and the same
-  white. The view hardly sees it: 0.13 % of the image's values differ, none by more than 0.016, and the mean and the
-  clipped share stay 0.335 and 0.06 %.
+  white. The view hardly sees it: on 5.2.0 0.13 % of the image's values differ, none by more than 0.016, and the mean
+  and the clipped share stay 0.335 and 0.06 %.
 - Material parity (the M2 gate's tool), not lower than 1.2.0: scene A 214 of 214, scene B 220 of 220, the fixtures 277
   of 277 (265 of 265).
 
