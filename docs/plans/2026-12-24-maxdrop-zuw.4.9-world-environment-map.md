@@ -30,7 +30,8 @@ Base: `45c28d6`. Reference: docs/FORMAT.md "Environment, measured" (maxdrop-zuw.
 
 - A source's texture is converted once, also after the map is dropped; a dome's image that does not load keeps the
   dome's color. A lost image is one line that says what stands in for it (`WorldSource.instead`): a dome's color, the
-  background color, or nothing when that is black; one that does not load takes the lines of how it is drawn with it. The line of an unknown renderer names the source, map or color.
+  background color, or nothing when that is black; one that does not load takes the lines of how it is drawn with it.
+  The line of an unknown renderer names the source, map or color.
 - Files beside the bead's list: `lights/ids.py` and `lights/__init__.py` (the constants and names of `lights/dome.py`), a
   phrase in `scene/__init__.py`'s docstring. The dropping of the map is in `pipeline.py`, not in `scene/`.
 
@@ -51,7 +52,8 @@ Base: `45c28d6`. Reference: docs/FORMAT.md "Environment, measured" (maxdrop-zuw.
 - [x] **Step 2:** `python -I -m unittest discover tests -p "test_environment.py"` -> FAIL.
 - [x] **Step 3: code.**
   - `dome.projection(m, scene)`: None in spherical environment mapping, else the mapping's name; used by `dome_texture`.
-  - `dome_texture(graph_ir, graph, source, swatches)`: for a source without a node a Bitmap's U offset turns the image, the rest is `ENV_PLACEMENT`.
+  - `dome_texture(graph_ir, graph, source, swatches)`: for a source without a node a Bitmap's U offset turns the
+    image, the rest is `ENV_PLACEMENT`.
   - `WorldSource.label`: "the environment map" with a texmap, else "the background color".
   - `Environment.map_issue`: "" for a map that can be the World, else its line (`MAP`, `PROJECTION`, `MAP_UNREAD`); read
     only with Use Map on.

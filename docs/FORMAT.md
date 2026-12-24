@@ -3120,9 +3120,9 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
   ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
   1 (1.43 times it at the default). With the gamma off the camera sees the value decoded, as a dome's.
-- A black background is no source, as every new scene has one: without a dome or a converted map no World is made (the scene keeps
-  its own, no line), and a dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray
-  shows the black there).
+- A black background is no source, as every new scene has one: without a dome or a converted map no World is
+  made (the scene keeps its own, no line), and a dome's World is what its switches say, glass showing the dome also when
+  it is invisible (V-Ray shows the black there).
 - A map in use (Use Map on, a map at reference 5) that is a Bitmap or a VRayBitmap in spherical environment mapping is
   the environment, over a black background too. Its image is converted as a dome's texture ([VRayLight](#vraylight): the
   turn, the Output's amount, the gamma rule), at the strength of a white background, in the world's frame. A Bitmap's
@@ -5353,9 +5353,8 @@ Not shown by any fixture yet, so not stated above:
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): a map in it under Corona (its direction and strength); an environment
   Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in spherical mapping
-  by its own coordinates (its offset, tiling and angles are not used, without a line); the V-Ray renderer's parameters 230 and 380 (its log file names), which
-  the read-back left empty
-  while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
+  by its own coordinates (its offset, tiling and angles are not used, without a line); the V-Ray renderer's
+  parameters 230 and 380 (its log file names), which the read-back left empty while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
 - Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
   Camera one's (526.49) are measured, where they come from is not known; why under the global value V-Ray takes a
