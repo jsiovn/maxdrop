@@ -13,7 +13,7 @@ reference): the slot wins there when the owner holds a reference at it. The slot
 reference number, a constant of the class: the values here are the 0x0013 tables of the committed fixtures (saved
 by 3ds Max 2020) and, where no fixture has the class, of corpus scene B (format 20000), equal in every object of
 corpus scene A (format 14000); Output's map1 from scene A's owner references alone (see its entry); a map's coords
-from the fixtures' stored indices (see their entries). A table parameter's element k is at slot + k, as with
+from the fixtures' stored indices and oracles (see their entries). A table parameter's element k is at slot + k, as with
 0x0013. Keyed by superclass and ClassId (a ClassId is unique only within its superclass). No bpy.
 """
 from . import classids
@@ -33,8 +33,9 @@ TABLE = {
     (_MTL, classids.BLEND_MTL): {0: {5: 1, 6: 2, 7: 3}},  # Blend: map1, map2, mask (layered)
     (_MTL, classids.VRAY_LIGHT_MTL): {0: {2: 1, 5: 2, 9: 3}},  # also corpus scene B's
     (_MTL, classids.VRAY_MTL): {4: {100 + k: 7 + k for k in range(27)}},  # texmap_diffuse ... in the maps block
-    # coords (Bitmap 14, Checker 7, Gradient 19, Noise 12): never in 0x0013, stored -1 in most fixture maps and
-    # otherwise the owner's slot 0, the UVGen (Noise: the XYZGen) 3ds Max reports (maxdrop-zuw.3)
+    # coords (Bitmap 14, Checker 7, Dent 9, Gradient 19, Noise 12): never in 0x0013, stored -1 in most fixture maps
+    # (Dent's one: -1) and otherwise the owner's slot 0, the UVGen (Dent, Noise: the XYZGen) 3ds Max reports
+    # (maxdrop-zuw.3; the oracle's class of the target, maxdrop-zuw.4.1)
     (_TEX, classids.BITMAP_TEX): {0: {14: 0, 15: 2}},
     (_TEX, classids.VRAY_BITMAP): {0: {31: 2}},
     (_TEX, classids.RGB_TINT): {0: {3: 1}},
@@ -49,6 +50,7 @@ TABLE = {
     (_TEX, classids.NORMAL_BUMP): {0: {2: 1, 3: 2}},
     (_TEX, classids.FALLOFF): {0: {2: 4, 6: 5}},
     (_TEX, classids.CHECKER): {0: {7: 0, 3: 2, 4: 3}},  # Checker: map1, map2 (procedurals)
+    (_TEX, classids.DENT): {0: {9: 0, 0: 2, 1: 3}},  # Dent: map1, map2 (procedurals)
     (_TEX, classids.GRADIENT): {0: {19: 0, 3: 2, 4: 3, 5: 4, 20: 5}},  # Gradient: map1-3, output (procedurals)
     # Cellular: cellMap, divMap1, divMap2, coords, output (procedurals; also corpus scene B's)
     (_TEX, classids.CELLULAR): {0: {21: 1, 22: 2, 3: 3, 4: 4, 5: 5}},

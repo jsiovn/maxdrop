@@ -9,17 +9,18 @@ import math
 from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
-from .. import cameras, colors, ies, lights, modifiers as rules, primitives, stackeval
+from .. import cameras, colors, coronasky, environment, ies, lights, modifiers as rules, primitives, skylight, \
+    stackeval, tonemap, vraysky
 from .descriptions import (
     _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
-    MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription,
+    MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
 )
 from .curves import sheared
 from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
 from .stack import (
     _above, _class_name, _converted, _described, _evaluated, _extruded, _Extrusions, _layer, _layer_descriptions,
-    _mapped_mesh, _name_zeroed, _not_extruded, _offset, _rest, _Runs, _shaped, _split,
+    _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped, _split,
 )
 from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors, _seam, _shading, _unit
 from .smoothed import _below
@@ -70,6 +71,11 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     emitter_refused = {}  # (mesh light base, node offset) -> why its emitter mesh does not fit single precision
     ies_files = ies.Lookup(files) if files is not None else None
     swatches = None  # the scene's swatch rule, read for the first light
+    skylights = []  # (node, its name, its values) of each Skylight
+    suns = []  # (node, its base object, its values) of each VRaySun
+    corona_suns = []  # (node, its values and whether it is hidden) of each CoronaSun
+    env, env_issues = environment.read(scene)
+    corona_sky = lights.corona_sky(scene, env)
     unseen = {}  # camera base object index -> why it is not built
     camera_params = {}  # camera base object index -> its values (convert.cameras.read_params)
     mm = unit.meters * 1000.0 if unit is not None else meters * 1000.0  # the thin lens is in the file's own unit
@@ -132,8 +138,14 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 if swatches is None:
                     swatches = colors.of_scene(scene)
                 light = _light(scene, desc, unlit, light_params, base, i, name, meters, swatches, world, assets,
-                               ies_files)
+                               ies_files, corona_sky)
                 kind = LIGHT if light is not None else EMPTY
+                if base in light_params and lights.is_skylight(light_params[base]):
+                    skylights.append((i, name, light_params[base]))
+                if base in light_params and lights.is_sun(light_params[base]):
+                    suns.append((i, base, light_params[base]))
+                if base in light_params and lights.is_corona_sun(light_params[base]):
+                    corona_suns.append((i, dict(light_params[base], hidden=_out_of_sight(scene, node))))
                 if light is None and base in light_params and lights.is_mesh_light(light_params[base]):
                     refused = (base, _offset(t, i))
                     if refused in emitter_refused:  # not described again for each node
@@ -221,8 +233,22 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         desc.render, views, [n.index for n in desc.nodes if n.kind == CAMERA], names)
     if reason is not None:
         desc.issues.append((desc.camera, "camera: %s" % reason))
-    if lights.environment_sky(scene) is not None:
-        desc.issues.append((ENVIRONMENT, "light: %s" % lights.SKY))
+    seen = cameras.rendered_view(desc.render, views)
+    unbuilt = seen is not None and seen[1] == cameras.CAMERA_VIEW and (seen[2] is None or seen[2] != desc.camera)
+    through = next((n.camera for n in desc.nodes if n.index == desc.camera), None)  # its key: (base object, ...)
+    desc.exposure, issues = tonemap.read(scene, env, camera_params[through[0]] if through is not None else None,
+                                         unbuilt, desc.camera_exposure is not None)
+    desc.issues.extend((TONE_MAPPING, x) for x in issues)
+    env, more = vraysky.read(scene, env, suns, names, t)
+    issues = env_issues + more
+    env, more = coronasky.read(scene, env, corona_suns, names, t)
+    issues += more
+    if swatches is None:
+        swatches = colors.of_scene(scene)
+    sky, unlit_skies = skylight.source(scene, skylights, env, swatches)
+    desc.issues.extend((i, "light: %s" % x) for i, x in unlit_skies)
+    desc.world, more = environment.world(desc.dome, env, swatches, sky)
+    desc.issues.extend((ENVIRONMENT, "light: %s" % x) for x in issues + more)
     desc.issues.extend((issue.node, "transform: %s" % issue.reason) for issue in t.issues)
     desc.unknown_controllers.update(
         _class_name(scene, issue.controller) if issue.controller is not None else ""

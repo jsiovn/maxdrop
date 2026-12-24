@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "texmap_rules.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -359,8 +368,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "peel_diffuse.png"}
         ],
         "ref": 1
@@ -539,8 +548,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "peel_reflect.png"}
         ],
         "ref": 1
@@ -657,8 +666,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "peel_height.png"}
         ],
         "ref": 1
@@ -739,7 +748,7 @@
         "params": [
           {"id": 0, "name": "map1", "transient": false, "type": 15, "value": 8},
           {"id": 1, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
-          {"id": 2, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 2, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 2
       }
@@ -794,8 +803,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "peel_gloss.png"}
         ],
         "ref": 1
@@ -914,8 +923,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "peel_opacity.png"}
         ],
         "ref": 1
@@ -1071,8 +1080,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "peel_off.png"}
         ],
         "ref": 1
@@ -1492,7 +1501,7 @@
           {"id": 9, "name": "map1Enabled", "transient": false, "type": 4, "value": 1},
           {"id": 10, "name": "map2Enabled", "transient": false, "type": 4, "value": 1},
           {"id": 11, "name": "maskEnabled", "transient": false, "type": 4, "value": 1},
-          {"id": 12, "name": "output", "transient": false, "type": 18, "value": null}
+          {"id": 12, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}}
         ],
         "ref": 0
       }
@@ -1549,8 +1558,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "keep_mix_a.png"}
         ],
         "ref": 1
@@ -1643,8 +1652,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "keep_mix_b.png"}
         ],
         "ref": 1
@@ -1737,8 +1746,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "keep_mix_mask.png"}
         ],
         "ref": 1
@@ -1859,8 +1868,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "keep_mul.png"}
         ],
         "ref": 1
@@ -1985,8 +1994,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "keep_normal.png"}
         ],
         "ref": 1
@@ -2079,8 +2088,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "keep_nb_bump.png"}
         ],
         "ref": 1
@@ -2173,8 +2182,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "keep_gloss.png"}
         ],
         "ref": 1
@@ -2323,8 +2332,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "keep_cc.png"}
         ],
         "ref": 1
@@ -2719,8 +2728,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "place_comp_a.png"}
         ],
         "ref": 1
@@ -2813,8 +2822,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "place_comp_b.png"}
         ],
         "ref": 1
@@ -2907,8 +2916,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "place_crop.png"}
         ],
         "ref": 1
@@ -3033,8 +3042,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "place_cnormal.png"}
         ],
         "ref": 1
@@ -3127,8 +3136,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "place_cbump.png"}
         ],
         "ref": 1
@@ -3221,8 +3230,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "place_place.png"}
         ],
         "ref": 1
@@ -3315,8 +3324,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "place_env.png"}
         ],
         "ref": 1
@@ -3409,8 +3418,8 @@
           {"id": 11, "name": "alphaSource", "transient": false, "type": 1, "value": 0},
           {"id": 12, "name": "preMultAlpha", "transient": false, "type": 4, "value": 1},
           {"id": 13, "name": "bitmap", "transient": false, "type": 16, "value": null},
-          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": null},
-          {"id": 15, "name": "output", "transient": false, "type": 18, "value": null},
+          {"id": 14, "name": "coords", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3104}},
+          {"id": 15, "name": "output", "transient": false, "type": 18, "value": {"class_id": ["0x00000100", "0x00000000"], "superclass": 3136}},
           {"id": 16, "name": "fileName", "transient": true, "type": 9, "value": "place_invert.png"}
         ],
         "ref": 1
@@ -3511,6 +3520,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixturePeelBox",
@@ -3545,6 +3555,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": 1,
       "modifiers": [],
       "name": "FixtureKeepBox",
@@ -3579,6 +3590,7 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": null,
       "material": 2,
       "modifiers": [],
       "name": "FixturePlaceBox",
@@ -3594,9 +3606,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

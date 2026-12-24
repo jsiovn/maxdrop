@@ -110,7 +110,7 @@ REFUSED.update({"FixtureSharedA": NOISE, "FixtureSharedB": NOISE})
 FFD_2X2X2 = ("0x21325596", "0x2cd10bd0")
 REFUSED.update({"FixtureSoft%sVertFFDSoft" % k: FFD_2X2X2 for k in ("Poly", "Mesh", "EMesh", "EPoly")})
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
-                  "lights_standard.max": 17, "lights_photometric.max": 11, "cameras.max": 1,
+                  "lights_standard.max": 14, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
                   "shapes_more.max": 1,  # shapes_more: FixtureCurveMixed's spline mixes material IDs
                   "layers_flags.max": 1,  # layers_flags: FixtureNoReceiveShadow (no such switch in Blender)
@@ -143,13 +143,22 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_soft.max": 4,  # stack_soft: the FFDs above a soft selection refused (a line each)
                   "stack_rest_b.max": 8,  # stack_rest_b: its Skins and Morphers passed (a line each)
                   "stack_basic.max": 2,  # stack_basic: the shared Noise refused on each node (its context)
-                  "environment_sky.max": 6,  # its VRaySun (2), its three Skylights, its VRaySky (Use Map off)
-                  "environment_owner.max": 1}  # its Skylight
-# issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found
-MAPLESS_ISSUES = {"vray_dome.max": 1}
+                  "environment_sky.max": 1,  # a second Skylight (its VRaySky is not in use)
+                  # its environment Bitmap's and GI override's missing files, ambient color, light tint and level,
+                  # V-Ray's secondary matte override
+                  "environment.max": 6,
+                  # its reflections override's Checker, both sides, directionality, IES file not found, map, cylinder,
+                  # two switches of the hidden one, Corona's tone-mapping operators
+                  "corona_lights.max": 9,
+                  # its CoronaSky's ground color, horizon blur and altitude, Corona's Reinhard
+                  "corona_environment.max": 4,
+                  "environment_owner.max": 1,  # its Skylight (V-Ray current)
+                  "daylight_vray.max": 1}  # its VRaySky's sky model
+# issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
+# environment_vray_map's environment map not found
+MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
-FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
-                        "corona_lights.max": 18}  # corona_lights: its CoronaLights and CoronaSun
+FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}

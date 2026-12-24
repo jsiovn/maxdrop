@@ -10,8 +10,11 @@
     desc.curves[node.curve]             # CurveDescription of a shape node, shared the same way
     desc.lights[node.light]             # convert.lights LightDescription of a LIGHT node, shared the same way
     desc.cameras[node.camera]           # convert.cameras CameraDescription of a CAMERA node, shared the same way
-    desc.dome                           # convert.lights DomeDescription of the dome light that is the World, or None
+    desc.dome                           # convert.lights DomeDescription of the first dome light that is on, or None
+    desc.world                          # convert.environment WorldDescription: a source per kind of ray, or None
     desc.camera                         # the node index of the scene camera, None without a camera
+    desc.exposure                       # convert.tonemap Exposure of Corona's tone mapping, or None
+    desc.view_exposure                  # the stops the scene's view exposure takes, None to leave it
     desc.render                         # convert.cameras RenderSettings (render size), None when not stored
     desc.placeholders                   # Counter: class name -> nodes built as an empty
     desc.layers                         # LayerDescription per layer that holds a node, a parent before its children
@@ -73,7 +76,8 @@ placeholder. A group head keeps its members as children: that is how 3ds Max sto
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its
 distribution; a VRaySun a sun; a VRayIES a spot. It is keyed by its base object index and the factor the node's
-world scale puts on its area (lights.area_scale, 1 but for a VRayLight), so instances of one scale share it; the
+world scale puts on its area (lights.area_scale, 1 but for a VRayLight), so instances of one scale share it, a
+VRaySun by its base and its height above the horizon (lights.sun_height), which its strength and color follow; the
 issues of its parameters are named on its first node, those of a description on the first node of that key. A
 VRayLight's mesh light is a MESH of its emitter (node.emitter, the key into desc.emitters of its
 lights.EmitterDescription, one per light object): its mesh object's base mesh (the light's own, else the picked
@@ -83,11 +87,14 @@ its users; its area (mesh_area, object space) sets the radiance in lm and W. The
 above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
 node.converted, with the light node's offset; build.emitters spreads the radiance over the mesh under them); the
 rest are an issue. A mesh light without such a
-mesh, a Skylight (not built yet), or a light whose parameters cannot be read, is an EMPTY with the reason as an
+mesh, or a light whose parameters cannot be read, is an EMPTY with the reason as an
 issue, on every node, not counted as a placeholder. A VRayLight dome is an EMPTY too (its children
 stay placed), not a placeholder: the first dome node that is on (in walk order) gives desc.dome
-(lights.describe_dome), the World build/ makes; any other dome node, an instance of it too, and one that is off are
-an issue each (Blender has one World). A VRaySky as the environment map is an issue labelled ENVIRONMENT.
+(lights.describe_dome), a source of the World build/ makes; any other dome node, an instance of it too, and one that is
+off are an issue each (Blender has one World). A Skylight is an EMPTY alike, and the first that is on a source of the
+World (convert.skylight). desc.world is what each kind of ray gets: the dome, the renderer's override, the Skylight or
+the environment's map, VRaySky (convert.vraysky), CoronaSky (convert.coronasky) or background color
+(convert.environment); what the World leaves out of the environment is an issue labelled ENVIRONMENT.
 describe(..., assets) takes the scene's reader.assets.AssetTable for the names of the web and IES files (read()
 reads it); describe(..., files), a convert.textures.TextureIndex, finds the IES file of a VRayIES or a photometric
 web light, read once per file (convert.ies.Lookup): the light's profile, and a VRayIES's power when it depends on it;
@@ -103,7 +110,9 @@ size (None, or a size of None, when not stored: the report says so; an issue whe
 camera of the view 3ds Max renders (convert.cameras render_camera, with describe(..., views) the file's saved views;
 read() reads them), else the first camera: desc.camera_note says why when that view looks through no camera (the
 report's render line), an issue when the saved views cannot be read. Scene-level issues have the index None (the
-report labels them "scene") or a label of their own (ENVIRONMENT), a string the report uses as it is.
+report labels them "scene") or a label of their own (ENVIRONMENT, TONE_MAPPING), a string the report uses as it is.
+With Corona current the exposure of its tone mapping (convert.tonemap) is desc.exposure; the scene camera's own comes
+before it (desc.view_exposure).
 
 Look At: the matrices of a node aimed by a Look At controller or a LookAt Constraint are the ones 3ds Max computes
 at frame 0 (reader.controllers), baked. A node with a Look At controller aimed at a node also gets node.look_at, a
@@ -189,10 +198,10 @@ from .. import cameras, colors, extrude, ies, lights, modifiers as rules, primit
 from .descriptions import (
     MESH, CURVE, EMPTY, LIGHT, CAMERA, EMITTER, ADAPTIVE, UV_FIRST, UV_NAME, MAX_EDGE_MASKS, MAX_BUILT_CORNERS,
     MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE, SEAM_STAYS,
-    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, ChunkError, CurveError, MeshError,
-    Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description,
-    MeshDescription, SplineDescription, CurveDescription, LayerDescription, SceneDescription, blender_matrix,
-    determinant3,
+    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, ChunkError, CurveError,
+    MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS,
+    look_at_description, MeshDescription, SplineDescription, CurveDescription, LayerDescription, SceneDescription,
+    blender_matrix, determinant3,
 )
 from .meshes import (
     sharp_edges, open_edges, _open_loops, _merged_edges, rim_corners, _disjoint, mesh_area, valid_faces,
@@ -203,8 +212,8 @@ from .nodes import _dome, _light, _camera, _primitive, _shape, _curve
 from .emitters import _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_shape, _source_object, _mesh_of
 from .stack import (
     _evaluated, _offset, _converted, _split, _mapping, _mapped_mesh, _name_zeroed, _extruded, _SHAPE_KIND, _SPENT_KIND,
-    _EXTRUDE_KIND, _DROPPED, _Extrusions, _layer, _layer_descriptions, _class_name, _rest, _above, _Ran, _Runs, _part,
-    _positions_fit, _ran, _described, _not_extruded, _Shaped, _shaped, _made_key,
+    _EXTRUDE_KIND, _DROPPED, _Extrusions, _layer, _layer_descriptions, _out_of_sight, _class_name, _rest, _above, _Ran,
+    _Runs, _part, _positions_fit, _ran, _described, _not_extruded, _Shaped, _shaped, _made_key,
 )
 from .rims import (
     _shading, _rim, _mirrors, _seam, _lowered, _unit, _reflection, welded, _rim_edges, _mirrored, _mirror_once,

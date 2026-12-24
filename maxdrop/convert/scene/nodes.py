@@ -22,10 +22,12 @@ def _dome(desc, values, node, name, swatches, world):
         desc.issues.extend((node, "light: %s" % x) for x in issues)
 
 
-def _light(scene, desc, unlit, params, base, node, name, meters, swatches, world, assets=None, ies_files=None):
-    """The key in desc.lights of light base on node (world: its reader world matrix), made on first use; None when it
-    is not built (unlit caches the reason, an issue on every node) and for a dome (_dome). params caches the light's
-    values, whose issues are named on the first node; a description's on the first node of its key."""
+def _light(scene, desc, unlit, params, base, node, name, meters, swatches, world, assets=None, ies_files=None,
+           sky=None):
+    """The key in desc.lights of light base on node (world: its reader world matrix), made on first use; None when it is
+    not built (unlit caches the reason, an issue on every node), for a dome (_dome) and for a Skylight (describe()).
+    params caches the light's values, whose issues are named on the first node; a description's on the first node of its
+    key. sky: lights.corona_sky of the scene."""
     if base not in params and base not in unlit:
         try:
             values, issues = lights.read_params(scene, base, assets, ies_files)
@@ -43,12 +45,13 @@ def _light(scene, desc, unlit, params, base, node, name, meters, swatches, world
     if lights.is_dome(params[base]):
         _dome(desc, params[base], node, name, swatches, world)
         return None
-    if lights.is_mesh_light(params[base]):  # an emitter (_emitter)
+    if lights.is_mesh_light(params[base]) or lights.is_skylight(params[base]):  # an emitter (_emitter), the World's
         return None
     scale = lights.area_scale(params[base], world)
-    key = (base, scale)
+    height = lights.sun_height(world) if lights.follows_height(params[base]) else None
+    key = (base, height) if lights.follows_height(params[base]) else (base, scale)
     if key not in desc.lights:
-        ld, issues = lights.describe(key, name, params[base], meters, swatches, scale)
+        ld, issues = lights.describe(key, name, params[base], meters, swatches, scale, height, sky)
         desc.lights[key] = ld
         desc.issues.extend((node, "light: %s" % x) for x in issues)
     desc.lights[key].users.append(node)

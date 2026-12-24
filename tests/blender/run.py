@@ -74,7 +74,7 @@ diffuse and glossy visibility; the mesh light without a mesh an empty; FixtureEm
 on its emitter, the radiance spread over the shelled area, measured the same with the emitter hidden or its
 collection excluded. lights_standard, lights_photometric (and lookat's
 target spot): each light of the type, spot cone, power and color of the rules (STOCK_LIGHTS), its -Z axis along the
-oracle's, its flags, its shadow switch (STOCK_SHADOWS); the Skylight an empty.
+oracle's, its flags, its shadow switch (STOCK_SHADOWS); the Skylight an empty (it lights through the World, below).
 Cameras (cameras, lookat, exposure): each camera node a camera object of the description's type, sensor fit HORIZONTAL,
 sensor, lens, shift, clipping and orthographic width, Blender's horizontal field of view (angle_x) within 0.05 degrees
 of 3ds Max's (the oracle's EvalCameraState), depth of field and exposure as the description, its -Z axis and +Y up along
@@ -133,8 +133,28 @@ compat.light_nodes gives a new point and spot light its tree with an Emission li
 nodes on a second call, both back in an emptied tree.
 Hand-made VRayLights with a directional: area lights of the description's spread (106.9 degrees at 0.5, 0 at
 1) and power; at 0 Blender's own 180 degrees, as every vray_lights area light; a hand-made description's spread.
+corona_lights beside a self-authored fixture_crn.ies: FixtureCrnIes a point light with its IES Texture, of the flux of
+its unit; the same light as a flat face and a cylinder's side shed it. FixtureCrnTex's Checker as nodes into its
+light's Color, an image
+there gone after undo(). Hand-made lights with a texture: an image shared
+with the materials; one without image data and a graph that fails leave the light its color.
+The environment's background color as the World: environment_vray_color (every ray), environment_color (Scanline: no
+diffuse rays), environment_dome (the dome's diffuse and glossy rays, the background for camera and transmission), a
+black one leaving the scene's World alone. The environment's map: environment_vray_map (its Environment Texture, turn
+and strength); a map whose image is not found or does not load gives way to the background color, or over a black one to
+the scene's World. V-Ray's overrides: environment (a source per kind of ray, its maps' images there or not), one alone
+over a black background. A Skylight: environment_sky, lights_standard (the diffuse rays), environment_owner (none under
+V-Ray; read as a Scanline one, its map over its color, the image there or not, and the environment's). A World of a
+source per kind of ray by its tree; undo, a build that fails after the World and a World that cannot be built; two files
+in one run.
+compat.sky_texture makes each sky model of this version with the values it was measured at, and names the one that
+stands in for a model taken out. A VRaySky as the World: daylight_vray (every ray, its sun over the imported sun light,
+also with another Forward), lights_standard (the Skylight keeps the diffuse rays), environment_sky read as in use (its
+manual sun node, Hosek / Wilkie), one that gets no World.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
+corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and
+without a scene camera, over several files and undone.
 """
 import os
 import sys

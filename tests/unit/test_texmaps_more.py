@@ -493,7 +493,7 @@ class ControllerLines(Checks):
             g = tex.convert(mat.MapRef(1), tx.COLOR)
             self.assertEqual([r for r in g.issues if "at frame 0" in r], [kind], which)
             told = list(tex.stats.issues)
-            dt, issues = lights.dome_texture(g, graph if which == "raw" else tex.graph)
+            dt, issues = lights.dome_texture(g, graph if which == "raw" else tex.graph, lights.DomeDescription(1, "d"))
             self.assertEqual((dt.turn, issues), (0.5, [kind, turn]), which)
             self.assertEqual(tex.stats.issues, told, which)
 

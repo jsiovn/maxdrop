@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "stack_rest.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -317,6 +326,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x6335c722", "0x86dab700"], "class_name": "EmptyModifier", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Attribute Holder"}],
       "name": "FixtureRestAttr",
@@ -505,6 +515,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x6335c722", "0x86dab700"], "class_name": "EmptyModifier", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Attribute Holder"}],
       "name": "FixtureRestAttrCA",
@@ -1125,6 +1136,7 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}, {"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x0095c723", "0x00015666"], "class_name": "Skin", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Skin"}],
       "name": "FixtureRestSkin",
@@ -1159,6 +1171,7 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureRestBone",
@@ -1347,6 +1360,7 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [14, 7, 26], "context_bbox_min": [-6, -13, 6], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x0095c723", "0x00015666"], "class_name": "Skin", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Skin"}],
       "name": "FixtureRestSkinPosed",
@@ -1381,6 +1395,7 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [],
       "name": "FixtureRestBonePosed",
@@ -1569,6 +1584,7 @@
       "index": 6,
       "instances": [7],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x17bb6854", "0xa5cba2a3"], "class_name": "Morpher", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Morpher"}],
       "name": "FixtureRestMorph",
@@ -1757,6 +1773,7 @@
       "index": 7,
       "instances": [9],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 25], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x17bb6854", "0xa5cba2a3"], "class_name": "Morpher", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Morpher"}],
       "name": "FixtureRestMorphHalf",
@@ -1945,6 +1962,7 @@
       "index": 8,
       "instances": [11],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x00000100", "0x00000000"], "class_name": "Physique", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Physique"}],
       "name": "FixtureRestPhysique",
@@ -1960,9 +1978,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "inches"}
 }

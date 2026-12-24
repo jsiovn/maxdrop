@@ -41,7 +41,8 @@ _SPENT = "the primitives and extrusions before it reach %d face corners, the bud
 SHEAR_TOLERANCE = 1e-5  # |cos| between two rows of a local matrix
 OFFSET = "its object is offset from its pivot: the camera looks from the pivot, 3ds Max from the object"
 NO_RECEIVE = "shadows: Receive Shadows is off: Blender has no such switch per object, it receives shadows"
-ENVIRONMENT = "environment"  # the label of an issue of the environment map (no node holds it)
+ENVIRONMENT = "environment"  # the label of an issue of the scene's environment (no node holds it)
+TONE_MAPPING = "tone mapping"  # the same for Corona's tone mapping
 
 ChunkError = chunks.ChunkError
 
@@ -207,22 +208,39 @@ class LayerDescription:
 class SceneDescription:
     """nodes in walk order, meshes {key: MeshDescription}, curves {key: CurveDescription}, lights {key:
     convert.lights.LightDescription} and cameras {key: convert.cameras.CameraDescription} in order of first use,
-    dome the convert.lights.DomeDescription of the World (None without a dome light that is on), emitters {light
+    dome the convert.lights.DomeDescription of the first dome light that is on (None without one), world the
+    convert.environment.WorldDescription (None: nothing in the file gives a World), emitters {light
     base object index: convert.lights.EmitterDescription} of the mesh lights built as emissive meshes,
     camera the scene camera's node index, camera_note why it is the first camera when that is no issue (None: the
     view 3ds Max renders, or an issue says why), render the convert.cameras.RenderSettings (None when not stored),
-    meters per file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
+    exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per
+    file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
     unknown_controllers and issues."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
-                 "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "emitters")
+                 "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
+                 "exposure")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
         self.curves, self.lights, self.cameras, self.camera, self.render = {}, {}, {}, None, None
-        self.camera_note, self.dome, self.emitters = None, None, {}
+        self.camera_note, self.dome, self.world, self.emitters, self.exposure = None, None, None, {}, None
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
         self.issues = []
+
+    @property
+    def camera_exposure(self):
+        """The scene camera's own exposure in stops, None without one."""
+        return next((cd.exposure for cd in self.cameras.values() if self.camera in cd.users), None)
+
+    @property
+    def view_exposure(self):
+        """The stops the scene's view exposure takes, None to leave it: the scene camera's own, else Corona's. A file
+        without a camera whose Corona adds none (a model saved with Corona's defaults) leaves it."""
+        own = self.camera_exposure
+        if own is not None or self.exposure is None:
+            return own
+        return self.exposure.stops if self.camera is not None or self.exposure.stops else None
 
     def __repr__(self):
         return "SceneDescription(%d nodes, %d meshes, %d curves, %d placeholders, %g m per unit)" % (

@@ -10,18 +10,20 @@
 
 Blender runs headless with --factory-startup and its own profile (--profile becomes BLENDER_USER_RESOURCES) and
 runs this file inside it: the dev package of this checkout imports the file with the operator's default options
-(Units: Auto), the scene is rendered through scene.camera with EEVEE (the world dark, so only the imported lights
-light it; Standard view transform, so a missing texture's magenta stays magenta and clipping is judged without a
-highlight roll-off; the view exposure the import set, the scene camera's, the one the user gets) at --size pixels
-along the long side, once as imported and once with the imported lights switched off (the same exposure), and the
-result is written as <out>/<label>-<tag>.json
-beside the images (.png, -lights-off.png) and Blender's console log (.log). --tag tells runs of several Blender
-versions apart: a run replaces the files of the same label and tag. The answers, yes or no:
+(Units: Auto), the scene is rendered through scene.camera with EEVEE (a World the import made is one of the imported
+lights and stays as it is, any other is set dark, so only the imported lights light the scene; Standard view transform,
+so a missing texture's magenta stays magenta and clipping is judged without a highlight roll-off; the view exposure the
+import set, the scene camera's, the one the user gets) at --size pixels along the long side, once as imported and once
+with the imported lights switched off, an imported World among them (the same exposure), and the result is written as
+<out>/<label>-<tag>.json beside the images (.png, -lights-off.png) and Blender's console log (.log). --tag tells runs
+of several Blender versions apart: a run replaces the files of the same label and tag. The answers, yes or no:
 
     traceback   Blender finished and its log holds no Python traceback
     magenta     at most MAGENTA_MAX of the pixels are magenta (a texture that did not load)
     lit         the mean luminance of the image is at least LIT_MEAN_MIN, and at least LIGHTS_SHARE_MIN of it goes
-                when the imported lights are switched off (the lights work, not only emissive materials)
+                when the imported lights, an imported World among them, are switched off (the lights work, not only
+                emissive materials; with an imported World, yes does not show that the light objects work: EEVEE is
+                also lit by a World that Cycles only shows)
     exposed     at most CLIPPED_MAX of the pixels are clipped white (every channel at least CLIPPED): the imported
                 exposure and lights do not blow the image out
     closed      rays from the camera through each quadrant of its frame hit geometry, at least CLOSED_MIN of them
@@ -29,11 +31,12 @@ versions apart: a run replaces the files of the same label and tag. The answers,
     report      the report accounts for every node, light, camera and modifier class of the file read again, and
                 every texture was found and loaded (accounting())
 
-The JSON holds counts, class names, issue kinds (names, file names and numbers removed: issue_kind()), the image's
-statistics and the exposure it was rendered with (image.exposure, in stops) only; read it before quoting it anywhere
-public, as a name the rules miss can slip through. The images and the log show and name the scene: keep all of them
-outside the repository for scenes that are not yours. Exit 0 when every answer is yes. Unlike tools/baseline.py there
-is no memory watch, only the time limit. Standard library only outside Blender.
+The JSON holds counts, class names, issue kinds (names, file names and numbers removed: issue_kind()), whether the
+import made the scene's World (world: imported, or dark), the image's statistics and the exposure it was rendered with
+(image.exposure, in stops) only; read it before quoting it anywhere public, as a name the rules miss can slip through.
+The images and the log show and name the scene: keep all of them outside the repository for scenes that are not yours.
+Exit 0 when every answer is yes. Unlike tools/baseline.py there is no memory watch, only the time limit. Standard
+library only outside Blender.
 """
 import argparse
 import json
@@ -62,6 +65,9 @@ TOPICS = {"light", "camera", "render", "modifiers", "transform", "primitive", "n
 _QUOTED = re.compile(r"(?<!\w)'[^']*'|\"[^\"]*\"")  # not the apostrophe of "sun's"
 _FILE = re.compile(r"\S*[\\/]\S*|[\w.-]+\.(?:ies|jpe?g|png|tga|tiff?|exr|hdr|bmp|psd|gif|dds|max|vrmesh)\b",
                    re.IGNORECASE)
+# What the report says of a dome light that did not give the World (convert.lights, convert.environment, pipeline).
+_DOME = re.compile(r"light: (?:dome light off: |a second dome light: |dome light not imported: "
+                   r"|the dome light .* feeds no ray )", re.DOTALL)
 _NUMBER = re.compile(r"(?<![A-Za-z_\d])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
 
@@ -95,6 +101,23 @@ def issue_kind(reason):
         parts[1] = "<file>" + (" (" + parts[1].split(" (", 1)[1] if " (" in parts[1] else "")
     keep = 3 if len(parts) > 2 and parts[1] == "not built" else 2
     return ": ".join(parts[:keep]).strip()
+
+
+def imported_world(before, after, reports):
+    """The scene's World after the import when the import made it (it is not the one before, and a report has its
+    "World:" line), else None."""
+    return after if after is not None and after != before and any(rep.world for rep in reports) else None
+
+
+def named_domes(rep):
+    """How many dome lights the report names: the one that gave the World, the first source of its "World:" line, and
+    those with an issue that says why they did not."""
+    return rep.world.startswith("the dome light ") + sum(1 for _label, reason in rep.issues if _DOME.match(reason))
+
+
+def mesh_lights(objects, emissions):
+    """How many of objects are mesh lights: meshes with one of emissions, the materials build.emitters made."""
+    return sum(1 for ob in objects if ob.type == 'MESH' and any(m in emissions for m in ob.data.materials))
 
 
 def verdict(result):
@@ -137,6 +160,7 @@ def inside(root, path, png, size, pack_scene=""):
     sys.path.insert(0, os.path.abspath(root))
     import maxdrop
     maxdrop.register()
+    from maxdrop.build import emitters as build_emitters
     from maxdrop.build import report as build_report
     from maxdrop.reader import cfb, classids
     from maxdrop.reader import scene as reader_scene
@@ -156,11 +180,20 @@ def inside(root, path, png, size, pack_scene=""):
         reports.append(rep)
         return publish(rep)
     build_report.publish = keep
+    emissions = []  # the materials of the mesh lights
+    make_material = build_emitters.make_material
+
+    def keep_material(*args):
+        emissions.append(make_material(*args))
+        return emissions[-1]
+    build_emitters.make_material = keep_material
+    world_before = bpy.context.scene.world
     start = time.perf_counter()
     try:
         result = bpy.ops.import_scene.maxdrop(filepath=path, **({"pack_scene": pack_scene} if pack_scene else {}))
     finally:
         build_report.publish = publish
+        build_emitters.make_material = make_material
     seconds = time.perf_counter() - start
     scene = bpy.context.scene
     found = {"blender": bpy.app.version_string, "result": sorted(result), "import_seconds": round(seconds, 1)}
@@ -168,6 +201,8 @@ def inside(root, path, png, size, pack_scene=""):
         found["error"] = "nothing imported"
         return found
     rep = reports[-1]
+    world = imported_world(world_before, scene.world, reports)
+    found["world"] = "imported" if world is not None else "dark"
     objects = list(bpy.data.objects)
     types = {}
     for ob in objects:
@@ -181,7 +216,8 @@ def inside(root, path, png, size, pack_scene=""):
     pack = getattr(rep, "pack", None)  # a pack's .max is the one the operator unpacked
     source = pack.max_path if pack is not None and getattr(pack, "max_path", None) else path
     census = file_census(source, cfb, classids, reader_scene, ChunkError)
-    found["accounting"], counters = accounting(rep, census, types, missing_files)
+    found["accounting"], counters = accounting(rep, census, types, missing_files,
+                                               mesh_lights(objects, emissions))
     found["file"] = dict(census, **counters)
 
     camera = scene.camera
@@ -191,7 +227,7 @@ def inside(root, path, png, size, pack_scene=""):
         depsgraph = bpy.context.evaluated_depsgraph_get()
         found["rays"] = _quadrant_rays(scene, depsgraph, camera, Vector)
         found["room_height_m"] = _room_height(scene, depsgraph, camera, Vector)
-        found["image"] = _render(bpy, scene, png, size)
+        found["image"] = _render(bpy, scene, png, size, world)
     return found
 
 
@@ -220,11 +256,12 @@ def report_counts(rep):
 
 
 def file_census(path, cfb, classids, reader_scene, chunk_error):
-    """What the file holds, read again with MaxDrop's reader (plain Python): its nodes, the nodes whose base object
-    is a light or a camera (by superclass) and their classes, and per modifier class the nodes whose stack holds it.
-    A node whose record or stack cannot be read counts as a node only: the import names it as a node issue."""
-    census = {"nodes": 0, "light_nodes": 0, "camera_nodes": 0, "light_classes": [], "camera_classes": [],
-              "modifier_nodes_by_class": {}}
+    """What the file holds, read again with MaxDrop's reader (plain Python): its nodes, the nodes whose base object is
+    a light (the Skylights among them) or a camera (by superclass) and their classes, and per modifier class the nodes
+    whose stack holds it. A node whose record or stack cannot be read counts as a node only: the import names it as a
+    node issue."""
+    census = {"nodes": 0, "light_nodes": 0, "skylight_nodes": 0, "camera_nodes": 0, "light_classes": [],
+              "camera_classes": [], "modifier_nodes_by_class": {}}
     light_classes, camera_classes, modifier_nodes = set(), set(), census["modifier_nodes_by_class"]
     with cfb.CompoundFile(path) as cf:
         sc = reader_scene.Scene.from_file(cf)
@@ -241,6 +278,7 @@ def file_census(path, cfb, classids, reader_scene, chunk_error):
             entry = sc.entry(stack.base) if stack.base is not None else None
             if entry is not None and entry.superclass == classids.SC_LIGHT:
                 census["light_nodes"] += 1
+                census["skylight_nodes"] += entry.class_id == classids.SKYLIGHT
                 light_classes.add(entry.name)
             elif entry is not None and entry.superclass == classids.SC_CAMERA:
                 census["camera_nodes"] += 1
@@ -251,27 +289,33 @@ def file_census(path, cfb, classids, reader_scene, chunk_error):
     return census
 
 
-def accounting(rep, census, types, missing_files):
+def accounting(rep, census, types, missing_files, emitters=0):
     """Whether the report (a convert.report.Report) accounts for what census says the file holds. types: {Blender
-    object type: count} of the import; missing_files: loaded images whose file is not on disk. Each light or camera
-    node must be a Blender light or camera, a placeholder of its class or a "not built" issue; each modifier class of
-    a node counted as applied, converted or not applied (a node may count once under each); every texture found and
-    loaded. ({check: yes / no}, {counter: value})."""
+    object type: count} of the import; missing_files: loaded images whose file is not on disk; emitters: its mesh
+    lights (mesh_lights()). Each light or camera node must be a Blender light or camera, a mesh light, a dome light the
+    report names (named_domes()), a placeholder of its class or a "not built" issue, but a Skylight, which lights the
+    World, not as an object, and is left out here with its own such issues; each modifier class of a node counted as
+    applied, converted or not applied (a node may count once under each); every texture found and loaded. ({check: yes /
+    no}, {counter: value})."""
     not_built = {"light": 0, "camera": 0}
     for _label, reason in rep.issues:
         for what in not_built:
             if reason.startswith(what + ": not built"):
                 not_built[what] += 1
+    sky_lines = sum(1 for _label, reason in rep.issues if reason.startswith("light: not built") and "Skylight" in reason)
     placed = {what: sum(rep.placeholders.get(c, 0) for c in census[what + "_classes"]) for what in not_built}
     counted = {name: rep.modifiers_applied.get(name, 0) + rep.modifiers_converted.get(name, 0)
                + rep.modifiers.get(name, 0) for name in census["modifier_nodes_by_class"]}
+    domes = named_domes(rep)
     not_loaded = sum(1 for _label, reason in rep.material_issues if reason.startswith(NOT_LOADED))
     counters = {"light_placeholders": placed["light"], "lights_not_built": not_built["light"],
+                "mesh_lights": emitters, "domes": domes,
                 "camera_placeholders": placed["camera"], "cameras_not_built": not_built["camera"],
                 "textures_not_found": len(rep.textures_missing), "textures_not_loaded": not_loaded}
     checks = {
         "nodes": census["nodes"] == rep.nodes == rep.objects_built,
-        "lights": census["light_nodes"] == types.get("LIGHT", 0) + placed["light"] + not_built["light"],
+        "lights": census["light_nodes"] - census["skylight_nodes"] ==
+        types.get("LIGHT", 0) + emitters + domes + placed["light"] + not_built["light"] - sky_lines,
         "cameras": census["camera_nodes"] == types.get("CAMERA", 0) + placed["camera"] + not_built["camera"],
         "modifiers": all(counted[name] >= n for name, n in census["modifier_nodes_by_class"].items()),
         "textures": not rep.textures_missing and not not_loaded and missing_files == 0,
@@ -334,7 +378,9 @@ def _room_height(scene, depsgraph, camera, Vector):
     return round(heights[len(heights) // 2], 3)
 
 
-def _render(bpy, scene, png, size):
+def _render(bpy, scene, png, size, imported):
+    """Render scene to png and, when it has lights or imported (the World the import made, or None), once more without
+    them: the statistics of the image."""
     engines = {item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
     scene.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in engines else 'BLENDER_EEVEE'
     scene.eevee.taa_render_samples = 16
@@ -343,7 +389,7 @@ def _render(bpy, scene, png, size):
     # The view exposure stays as the import set it (the scene camera's): the gate measures the exposure the user gets.
     scene.view_settings.gamma = 1.0
     world = scene.world
-    if world is not None:
+    if world is not None and imported is None:
         world.color = (0.0, 0.0, 0.0)
         tree = world.node_tree if getattr(world, "use_nodes", True) else None
         for node in (tree.nodes if tree else ()):
@@ -362,13 +408,17 @@ def _render(bpy, scene, png, size):
     # Again without the imported lights: an emissive material alone must not pass for working lights.
     lights = [ob for ob in scene.objects if ob.type == 'LIGHT' and not ob.hide_render]
     stats["lights_off_mean_luminance"] = None
-    if lights:
+    if lights or imported is not None:
         for ob in lights:
             ob.hide_render = True
+        if imported is not None:  # taken off, not set to 0: a hemisphere dome's Background has its strength linked
+            scene.world = None
         off = os.path.splitext(png)[0] + "-lights-off.png"
         stats["lights_off_mean_luminance"] = _render_still(bpy, scene, off)["mean_luminance"]
         for ob in lights:
             ob.hide_render = False
+        if imported is not None:
+            scene.world = imported
     return stats
 
 

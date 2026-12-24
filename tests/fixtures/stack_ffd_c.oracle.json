@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "stack_ffd_c.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -1469,6 +1478,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10.3748, 10.0667, 20.3568], "context_bbox_min": [-10.3243, -10.336, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x8ab36cc5", "0x82d7fe74"], "class_name": "FFDBox", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(box) 4x4x4"}],
       "name": "FixtureFFDBoxCorners",
@@ -2089,6 +2099,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [15.8246, 10.7638, 10.1859], "context_bbox_min": [-23.08, -10.4666, -4.56816], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x8ab36cc5", "0x82d7fe74"], "class_name": "FFDBox", "context_bbox_max": [15, 10, 10], "context_bbox_min": [-15, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(box) 4x3x5"}],
       "name": "FixtureFFDBoxAll",
@@ -2709,6 +2720,7 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10.7364, 16.009, 19.9592], "context_bbox_min": [-19.7945, -16.5469, -19.2074], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x98f37a63", "0x3ffe9bca"], "class_name": "FFDCyl", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(cyl) 3x8x5"}],
       "name": "FixtureFFDCylAll",
@@ -3329,6 +3341,7 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [16.7672, 10.1545, 12.0505], "context_bbox_min": [-15.5747, -10.4161, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x98f37a63", "0x3ffe9bca"], "class_name": "FFDCyl", "context_bbox_max": [15, 10, 10], "context_bbox_min": [-15, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(cyl) 4x6x4"}],
       "name": "FixtureFFDCylWide",
@@ -3344,9 +3357,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 150, 0, 0]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "inches"}
 }

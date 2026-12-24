@@ -33,6 +33,8 @@ textures = importlib.import_module(_PKG + ".convert.textures")
 colors = importlib.import_module(_PKG + ".convert.colors")
 units = importlib.import_module(_PKG + ".reader.units")
 cameras = importlib.import_module(_PKG + ".convert.cameras")
+environment = importlib.import_module(_PKG + ".convert.environment")
+lights = importlib.import_module(_PKG + ".convert.lights")
 
 IDENTITY = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
 
@@ -452,6 +454,28 @@ class TestFixture(unittest.TestCase):
             "  Other issues: 1",
             "    FixtureNoReceiveShadow: " + conv.NO_RECEIVE,
         ])
+
+
+class TestWorldLine(unittest.TestCase):
+    """What the "World:" line says: a lone dome as before (its own switches name its rays), else each source's rays."""
+
+    def test_sources_and_their_rays(self):
+        dome = lights.DomeDescription(7, "Sky", camera=False)
+        unnamed = lights.DomeDescription(9, "")
+        back = lights.WorldSource(None, "Environment")
+        world = environment.WorldDescription
+        for wd, before, want in (
+                (world(dome, None, dome, dome, dome), "World", "the dome light Sky, in place of World (kept)"),
+                (world(unnamed, unnamed, unnamed, unnamed, unnamed), None, "the dome light object 9"),
+                (world(back, back, back, back, back), "World", "the background color, in place of World (kept)"),
+                (world(back, back, None, back, back), None,
+                 "the background color (camera, glossy and transmission rays)"),
+                (world(dome, back, dome, dome, back), "World", "the dome light Sky (diffuse and glossy rays), the "
+                 "background color (camera and transmission rays), in place of World (kept)"),
+                (world(dome, dome, back, dome, dome), None,
+                 "the dome light Sky (camera, glossy and transmission rays), the background color (diffuse rays)")):
+            with self.subTest(want):
+                self.assertEqual(report.world_line(wd, before), want)
 
 
 class TestSceneIssues(unittest.TestCase):

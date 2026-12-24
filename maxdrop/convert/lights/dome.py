@@ -12,23 +12,30 @@ from ..params import finite
 from .ids import (
     DOME_AXIAL, DOME_CORONA, DOME_CROP, DOME_FLAT, DOME_FLOAT_OFF, DOME_GAMMA, DOME_MIRRORED, DOME_NO_TEXTURE,
     DOME_NOT_FOUND, DOME_OUTPUT, DOME_PLACEMENT, DOME_PROJECTION, DOME_RADIANCE, DOME_ROOT, DOME_SHADOW, DOME_SWITCH,
-    DOME_VERTICAL, GLOSSY, MAX_POWER, OUT_OF_RANGE, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR,
-    P_DOME_LOCKED, P_DOME_SPHERICAL, P_INVISIBLE, P_MULTIPLIER, P_SHADOW, P_TEXMAP, P_TEXMAP_ON, P_UNITS, UNITS_DEFAULT,
+    DOME_VERTICAL, GLOSSY, MAX_POWER, OUT_OF_RANGE, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS,
+    P_AFFECT_SPECULAR, P_DOME_LOCKED, P_DOME_SPHERICAL, P_INVISIBLE, P_MULTIPLIER, P_SHADOW, P_TEXMAP, P_TEXMAP_ON,
+    P_UNITS, UNITS_DEFAULT,
 )
-from .families import _nonnegative, light_color
+from .description import _nonnegative
+from .families import light_color
 
 
-class DomeDescription:
-    """A dome light as the World: node (object index) and name; color linear RGB; radiance in W/m^2/sr (the World's
-    strength before the Light Strength); hemisphere: only the half above the dome's local XY plane shines; rotation
-    the dome node's world rotation (3 rows of 3, Blender's convention: the columns are its local axes in world space,
-    in the file's frame); locked: its texture turns with the node; texmap the object index of its texture map, None
-    without one (or switched off); camera, diffuse, glossy: which rays see it; texture: the DomeTexture ops sets
-    (dome_texture), None: the color; shown: the scene's gamma is off, so camera rays see the color's value (the
-    swatch as stored times the strength) through the sRGB curve, as V-Ray 5.2 shows it (maxdrop-6n0.6.21: an
-    untextured dome at multiplier 0.5, sky 0.5, target 0.214)."""
-    __slots__ = ("node", "name", "color", "radiance", "hemisphere", "rotation", "locked", "texmap", "camera",
-                 "diffuse", "glossy", "texture", "shown")
+class WorldSource:
+    """What gives the World its light, for all rays or some (convert.environment.WorldDescription): node (object index,
+    None for the environment's and an override's) and name; color linear RGB; radiance in W/m^2/sr (the World's strength
+    before the Light Strength); hemisphere: only the half above the source's local XY plane shines; rotation its world
+    rotation (3 rows of 3, Blender's convention: the columns are its local axes in world space, in the file's frame);
+    locked: its texture turns with it; texmap the object index of its texture map, None without one (or switched off);
+    cover: the part of the texture in the light, the rest color; camera, diffuse, glossy: which rays see it; texture:
+    the DomeTexture the pipeline sets (dome_texture), None: the color; shown: the scene's gamma is off, so camera rays
+    see the color's value (the swatch as stored times the strength) through the sRGB curve, as V-Ray 5.2 shows it
+    (maxdrop-6n0.6.21: an untextured dome at multiplier 0.5, sky 0.5, target 0.214). sky: the convert.vraysky
+    SkyDescription (a CoronaSky's too) whose sky takes the color's place, None for the others. dome: it is a dome light's; label:
+    what the import report calls it; instead: what it says stands in for a texture without an image; notes: the issues
+    of its texture, as the pipeline gave them."""
+    __slots__ = ("notes", "node", "name", "color", "radiance", "hemisphere", "rotation", "locked", "texmap", "camera",
+                 "diffuse", "glossy", "texture", "shown", "cover", "sky")
+    dome = False
 
     def __init__(self, node, name, color=(1.0, 1.0, 1.0), radiance=0.0, hemisphere=False,
                  rotation=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), locked=False, texmap=None,
@@ -36,18 +43,43 @@ class DomeDescription:
         self.node, self.name, self.color, self.radiance = node, name, color, radiance
         self.hemisphere, self.rotation, self.locked, self.texmap = hemisphere, rotation, locked, texmap
         self.camera, self.diffuse, self.glossy = camera, diffuse, glossy
-        self.texture, self.shown = None, False
+        self.texture, self.shown, self.notes, self.cover, self.sky = None, False, [], 1.0, None
+
+    @property
+    def label(self):
+        if self.sky is not None:
+            return self.sky.label
+        return "the environment map" if self.texmap is not None else "the background color"
+
+    @property
+    def instead(self):
+        return "the background color is used" if any(self.color) else "the background color is black, it gives no World"
 
     def __repr__(self):
-        return "DomeDescription(%r, %g W/m2/sr%s)" % (self.name, self.radiance, ", texture" if self.texture else "")
+        return "%s(%r, %g W/m2/sr%s)" % (type(self).__name__, self.name, self.radiance,
+                                         ", texture" if self.texture else "")
+
+
+class DomeDescription(WorldSource):
+    """A dome light as a source of the World: node and rotation are its node's."""
+    __slots__ = ()
+    dome = True
+
+    @property
+    def label(self):
+        return "the dome light %s" % (self.name or "object %d" % self.node)
+
+    @property
+    def instead(self):
+        return "the World has its color"
 
 
 class DomeTexture:
     """The image of a dome's texture: image (convert.texmaps.Image, its file found), turn (radians: what V-Ray adds to
-    phi before u = 0.5 + phi / 2 pi, its horizontal rotation; a Bitmap's spherical environment pi / 2), amount (its
-    Output's amount, a VRayBitmap's multipliers: a factor on the strength) and shown (a float image of a gamma-off
-    scene: camera rays see the sky's value, the image times the strength, through the sRGB curve, as V-Ray 5.2 shows
-    it; other rays the image as it is, maxdrop-6n0.6.21)."""
+    phi before u = 0.5 + phi / 2 pi, its horizontal rotation; a Bitmap's spherical environment pi / 2, less its
+    U offset x 2 pi), amount (its Output's amount, a VRayBitmap's multipliers: a factor on the
+    strength) and shown (a float image of a gamma-off scene: camera rays see the sky's value, the image times the
+    strength, through the sRGB curve, as V-Ray 5.2 shows it; other rays the image as it is, maxdrop-6n0.6.21)."""
     __slots__ = ("image", "turn", "amount", "shown")
 
     def __init__(self, image, turn=0.0, amount=1.0, shown=False):
@@ -113,14 +145,33 @@ ENV_SPHERICAL = 1  # a Placement's env_mapping: 1 spherical, 2 cylindrical, 3 sh
 _ENV_PROJECTIONS = {2: "cylindrical environment", 3: "shrink-wrap environment", 4: "screen environment"}
 
 
-def dome_texture(graph_ir, material_graph, swatches=None):
-    """(DomeTexture of a dome's converted texture map (convert.texmaps.TextureGraphIR of kind COLOR, None when it
-    converts to nothing), or None: the World keeps the color, issues). material_graph (reader.materials
+def projection(m, scene):
+    """The name of the mapping of m, a Bitmap or VRayBitmap (reader.materials MtlBase of scene): None for spherical
+    environment mapping."""
+    if classids.ClassId(*m.class_id) == classids.VRAY_BITMAP:
+        kind = m.param(texmaps.VB_MAP_TYPE, 0)
+        return None if kind == VB_SPHERICAL else _VB_PROJECTIONS.get(kind, "type %r" % (kind,))
+    uv = next((p for _s, p in sorted(m.parts.items()) if p.superclass == classids.SC_UVGEN), None)
+    place = reader_materials.placement(scene, uv.index) if uv is not None else None
+    if place is None or not place.environment:
+        return "texture"
+    return None if place.env_mapping == ENV_SPHERICAL else _ENV_PROJECTIONS.get(place.env_mapping,
+                                                                                "an unknown environment mapping")
+
+
+def dome_texture(graph_ir, material_graph, source, swatches=None):
+    """(DomeTexture of a WorldSource's converted texture map (convert.texmaps.TextureGraphIR of kind COLOR, None when it
+    converts to nothing), or None: source.instead, issues). material_graph (reader.materials
     MaterialGraph) reads the map's projection, a parameter a controller holds at frame 0 (params.at_frame_zero; what
     that meets in the issues, a line the conversion gave already not again); swatches: the scene's colors.Swatches
-    (None: read from material_graph's scene)."""
+    (None: read from material_graph's scene); source: the WorldSource. A Bitmap's
+    U offset turns it: u = 0.75 + phi / 2 pi - offset in V-Ray 5.2's environment (maxdrop-zuw.4.4), on its dome light
+    (maxdrop-zuw.4.26) and in its overrides (maxdrop-zuw.4.27), in Corona 12's environment (maxdrop-zuw.4.26) and as a
+    Skylight's map under the Scanline Renderer (maxdrop-zuw.4.28). All three ignore the coordinates of a VRayBitmap in
+    spherical mapping (maxdrop-zuw.4.26): no issue. A dome's Bitmap in another mapping is drawn as if spherical, its U
+    offset included (DOME_PROJECTION)."""
     if graph_ir is None:
-        return None, [DOME_NO_TEXTURE]
+        return None, [DOME_NO_TEXTURE % source.instead]
     issues = list(graph_ir.issues)
 
     def heard(_index, line):
@@ -129,19 +180,20 @@ def dome_texture(graph_ir, material_graph, swatches=None):
     material_graph = params.at_frame_zero(material_graph, heard) if material_graph is not None else None
     img = graph_ir.root
     if not isinstance(img, texmaps.Image):  # a gamma-off Mix, Composite or CoronaMix is named, not its Decode
-        return None, issues + [DOME_ROOT % type(img.input if isinstance(img, texmaps.Decode) else img).__name__]
+        return None, issues + [DOME_ROOT % (type(img.input if isinstance(img, texmaps.Decode) else img).__name__,
+                                           source.instead)]
     m = material_graph.get(img.index) if material_graph is not None else None
     if m is not None:  # the converter names the root's environment mapping: wrong for a material, expected here
         own = tuple("%s %r: environment mapping" % (cls, m.name) for cls in ("Bitmap", "VRayBitmap"))
         issues = [x for x in issues if not x.startswith(own)]
     if img.found is None or m is None:
-        return None, issues + [DOME_NOT_FOUND % img.name]
+        return None, issues + [DOME_NOT_FOUND % (img.name, source.instead)]
     cid = classids.ClassId(*m.class_id)
     turn = 0.0
+    other = projection(m, material_graph.scene) if cid != classids.CORONA_BITMAP else None
+    if other is not None:
+        issues.append(DOME_PROJECTION % (img.name, other))
     if cid == classids.VRAY_BITMAP:
-        kind = m.param(texmaps.VB_MAP_TYPE, 0)
-        if kind != VB_SPHERICAL:
-            issues.append(DOME_PROJECTION % (img.name, _VB_PROJECTIONS.get(kind, "type %r" % (kind,))))
         h, v = (m.param(pid, 0) for pid in (VB_H_ROTATION, VB_V_ROTATION))
         turn = float(h) if finite(h) else 0.0
         if finite(v) and v != 0:
@@ -156,14 +208,11 @@ def dome_texture(graph_ir, material_graph, swatches=None):
     elif cid == classids.CORONA_BITMAP:
         issues.append(DOME_CORONA % img.name)
     else:
-        uv = next((p for _s, p in sorted(m.parts.items()) if p.superclass == classids.SC_UVGEN), None)
-        env = reader_materials.placement(material_graph.scene, uv.index).env_mapping if uv is not None else None
-        if not img.mapping.environment or env != ENV_SPHERICAL:
-            issues.append(DOME_PROJECTION % (img.name, _ENV_PROJECTIONS.get(env, "an unknown environment mapping") if
-                                             img.mapping.environment else "texture"))
         turn = math.pi / 2.0
         mp = img.mapping
-        if (mp.tiling, mp.offset, mp.angle) != ((1.0, 1.0), (0.0, 0.0), (0.0, 0.0, 0.0)):
+        plain = (mp.tiling, mp.angle) == ((1.0, 1.0), (0.0, 0.0, 0.0))
+        turn -= 2.0 * math.pi * (mp.offset[0] % 1.0) if not mp.real_world else 0.0  # there a length, not a part
+        if not plain or mp.offset[1] or any(mp.mirror) or (mp.offset[0] and (mp.real_world or not mp.tile[0])):
             issues.append(DOME_PLACEMENT % img.name)
     out = img.output
     amount, shown = 1.0, False

@@ -28,10 +28,12 @@ RECTANGLE, DISK = "RECTANGLE", "DISK"
 CLASS = "class"  # the family in a values dict (a VRayLight's has none: VRAY)
 VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT = "VRayLight", "standard", "photometric", "VRaySun", "VRayIES", \
     "Skylight"
+CORONA, CORONA_SUN = "CoronaLight", "CoronaSun"
 OMNI, SPOTLIGHT, DIRECT = "omni", "spot", "direct"
 SHAPE_POINT, SHAPE_LINE, SHAPE_RECTANGLE, SHAPE_DISC, SHAPE_SPHERE, SHAPE_CYLINDER = \
     "point", "line", "rectangle", "disc", "sphere", "cylinder"
-_FAMILIES = {classids.VRAY_LIGHT: VRAY, classids.VRAY_SUN: SUN, classids.VRAY_IES: IES, classids.SKYLIGHT: SKYLIGHT}
+_FAMILIES = {classids.VRAY_LIGHT: VRAY, classids.VRAY_SUN: SUN, classids.VRAY_IES: IES, classids.SKYLIGHT: SKYLIGHT,
+             classids.CORONA_LIGHT: CORONA, classids.CORONA_SUN: CORONA_SUN}
 _STANDARD = {classids.OMNI: OMNI, classids.TARGET_SPOT: SPOTLIGHT, classids.FREE_SPOT: SPOTLIGHT,
              classids.FREE_DIRECT: DIRECT, classids.TARGET_DIRECT: DIRECT}
 _PHOTOMETRIC = {classids.FREE_POINT_LIGHT: SHAPE_POINT, classids.TARGET_POINT_LIGHT: SHAPE_POINT,
@@ -45,7 +47,6 @@ _PHOTOMETRIC = {classids.FREE_POINT_LIGHT: SHAPE_POINT, classids.TARGET_POINT_LI
 # multiplier m gives it m.
 LUX_PER_UNIT = 1500.0
 REFERENCE_DISTANCE = 1.0  # m: where a standard light without decay is as bright as in V-Ray
-SUN_IRRADIANCE = 146.4  # W/m^2 per unit of a VRaySun's multiplier (the rules source's 100 klx / 683)
 SUN_ANGLE = math.radians(0.53)  # the sun's angular diameter at size multiplier 1
 WEB_FALLOFF, WEB_HOTSPOT = 170.0, 100.0  # degrees: the rules source's wide spot for a web or IES
 # The IES Texture node's output per candela of its file in Cycles (Blender 5.2, measured: docs/FORMAT.md, "The IES
@@ -59,7 +60,6 @@ MIN_CONE = math.radians(1.0)  # Blender's smallest spot size
 # Cycles (docs/FORMAT.md, "VRayLight"); the lm modes measured 0.00213024 / 1.43109 (1 / 671.8, not 1 / 683)
 DOME_LM = 0.00213024 / 1.43109
 DOME_RADIANCE = {0: IMAGE_UNIT / (math.pi * LUMENS_PER_WATT), 1: DOME_LM, 2: DOME_LM, 3: 1.0, 4: 1.0}
-ENVIRONMENT_MAP_SLOT = 5  # RenderEnvironment's reference to the environment map
 
 # standard lights: chunks of the light object, old ParamBlock indices
 _ON, _DECAY, _CONE, _OVERSHOOT, _NO_DIFFUSE, _NO_SPECULAR, _AMBIENT, _SHADOW = \
@@ -84,7 +84,9 @@ _PHOTOMETRIC_FILE = (3, 0)
 _WEB_ROTATION = ((3, 1), (3, 2), (3, 3))  # the web's X, Y, Z rotation: floats in degrees (not angles: radians)
 _SUN_PARAMS = {"on": (0, 0, 1), "multiplier": (0, 2, 1.0), "size": (0, 3, 1.0), "invisible": (0, 9, 0),
                "diffuse": (0, 14, 1), "diffuse_contribution": (0, 19, 1.0), "specular": (0, 15, 1),
-               "specular_contribution": (0, 20, 1.0), "filter": (0, 17, (1.0, 1.0, 1.0)), "color_mode": (0, 18, 0)}
+               "specular_contribution": (0, 20, 1.0), "filter": (0, 17, (1.0, 1.0, 1.0)), "color_mode": (0, 18, 0),
+               "turbidity": (0, 1, 2.5), "ozone": (0, 5, 0.35), "sky_model": (0, 12, 4)}
+SUN_FILTER, SUN_DIRECT, SUN_OVERRIDE = 0, 1, 2  # a VRaySun's color mode
 _IES_PARAMS = {"on": (0, 0, 1), "temperature": (0, 7, 6500.0), "color": (0, 8, (1.0, 1.0, 1.0)),
                "color_mode": (0, 9, 0), "power": (0, 10, 1500.0), "diffuse": (0, 14, 1),
                "diffuse_contribution": (0, 30, 1.0), "specular": (0, 15, 1), "specular_contribution": (0, 31, 1.0),
@@ -93,6 +95,30 @@ _IES_PARAMS = {"on": (0, 0, 1), "temperature": (0, 7, 6500.0), "color": (0, 8, (
                "length": (0, 25, 0.0), "diameter": (0, 26, 0.0), "rotation_x": (0, 17, 0.0),
                "rotation_y": (0, 18, 0.0), "rotation_z": (0, 19, 0.0)}  # rotation_X / Y / Z: floats in degrees
 _IES_FILE = (0, 1)
+SKY_ENVIRONMENT, SKY_COLOR = 0, 1  # a Skylight's mode: the scene's environment, or its own color and map
+_SKYLIGHT_PARAMS = {"color": (0, 0, (0.95, 0.95, 1.0)), "map_amount": (0, 1, 100.0), "map_on": (0, 3, 1),
+                    "mode": (0, 7, SKY_COLOR), "multiplier": (0, 10, 1.0), "on": (0, 13, 1)}
+_SKYLIGHT_MAP = 2  # block 0: the sky color map, a percentage of it (map_amount) over the color
+CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER = 0, 1, 2, 3  # a CoronaLight's shape
+CRN_BUILT = (CRN_SPHERE, CRN_RECTANGLE, CRN_DISK, CRN_CYLINDER)
+FACE_FLAT, FACE_SIDE = "FLAT", "SIDE"  # what sheds an IES file's light (families.Profile)
+CRN_DEFAULT, CRN_LM, CRN_CD, CRN_LX = 0, 1, 2, 3  # its intensity units
+CRN_COLOR, CRN_KELVIN, CRN_TEXMAP = 0, 1, 2  # its color mode
+# the defaults of intensity, width and height are MaxDrop's (the fixtures set them), the others a new light's
+_CORONA_PARAMS = {"on": (0, 120, 1), "shape": (0, 121, CRN_SPHERE), "width": (0, 160, 10.0), "height": (0, 161, 10.0),
+                  "segments": (0, 163, 16), "intensity": (0, 131, 1.0), "units": (0, 136, CRN_DEFAULT),
+                  "color": (0, 130, (1.0, 1.0, 1.0)), "color_mode": (0, 132, CRN_COLOR), "kelvin": (0, 133, 6500.0),
+                  "visible": (0, 122, 1), "reflections": (0, 128, 1), "refractions": (0, 119, 1),
+                  "caustics": (0, 143, 1), "occlude": (0, 129, 1), "include": (0, 135, 0), "two_sided": (0, 141, 0),
+                  "directionality": (0, 162, 0.0), "ies_on": (0, 124, 0)}
+CRN_REALISTIC = 2  # a CoronaSun's color mode, beside CRN_COLOR and CRN_KELVIN
+_CORONA_SUN_PARAMS = {"on": (0, 100, 1), "intensity": (0, 101, 1.0), "size": (0, 104, 1.0),
+                      "color_mode": (0, 107, CRN_REALISTIC), "color": (0, 108, (1.0, 1.0, 1.0)),
+                      "kelvin": (0, 109, 6500.0), "textured": (0, 114, 0), "visible": (0, 105, 1),
+                      "reflections": (0, 115, 1), "refractions": (0, 116, 1), "caustics": (0, 123, 1),
+                      "include": (0, 118, 0)}
+_CORONA_SUN_LIST, _CORONA_SKY_TURBIDITY = 117, (101, 2.5)  # its exclude list; a CoronaSky's turbidity
+_CORONA_FILE, _CORONA_MAP, _CORONA_LIST = (0, 125), 139, 134  # the IES file, the texmap, the exclude list (nodes)
 # a VRayIES shape: (name, the sizes V-Ray's panel enables for it); a sphere is what Blender's radius draws
 IES_SPHERE = 3
 IES_SHAPES = {0: ("point", ()), 1: ("rectangle", ("height", "width", "length")), 2: ("circle", ("diameter",)),
@@ -142,32 +168,31 @@ EMITTER_GLOSSY = ("affect specular %s, affect reflections %s: Blender has one sw
 EMITTER_SHADOW = "cast shadows off is not imported: what the emitter lights casts shadows"
 SPREAD_UNITS = (UNITS_LM, UNITS_W)  # the units modes whose flux a mesh light spreads over its mesh's area
 EMITTER_FLAT = "its mesh has no area: 0 W/m2/sr (V-Ray spreads its %s over the mesh's area)"
-NOT_SKYLIGHT = "a Skylight is not imported yet (Skylight -> World is later work)"
 DOME_OFF = "dome light off: not imported"
 SECOND_DOME = "a second dome light: not imported (Blender has one World, %s's)"
 DOME_MIRRORED = "the dome node is mirrored: its rotation without the mirror is used"
 DOME_FLAT = ("the dome node's scale is 0: its rotation is not known, none is used (a locked texture and a hemisphere "
              "take the world's axes)")
-DOME_NO_TEXTURE = "its texture converts to nothing: the World has its color"
-DOME_ROOT = "its texture is not an image map (%s): the World has its color"
-DOME_NOT_FOUND = "its texture %s is not found: the World has its color"
+DOME_NO_TEXTURE = "its texture converts to nothing: %s"  # %s: WorldSource.instead
+DOME_ROOT = "its texture is not an image map (%s): %s"
+DOME_NOT_FOUND = "its texture %s is not found: %s"
+DOME_NOT_LOADED = "its texture %s does not load: %s"
 DOME_PROJECTION = "its texture %s is not in spherical mapping (%s): drawn as spherical"
 DOME_CORONA = ("its texture %s is a CoronaBitmap, which V-Ray 5.2 does not project on a dome (one flat color, "
                "measured): drawn as spherical")
 DOME_VERTICAL = "its texture %s's vertical rotation %g degrees is not imported"
 DOME_AXIAL = "its texture %s's axial rotation %g degrees is not imported"
 DOME_SWITCH = "its texture %s's %s is not imported"
-DOME_PLACEMENT = "its texture %s's offset, tiling or angle is not imported"
+DOME_PLACEMENT = "its texture %s's V offset, tiling, mirror or angle is not imported"
 DOME_OUTPUT = "its texture %s's Output (invert, RGB level or offset) is not imported"
 DOME_GAMMA = "its texture %s's gamma %g is not applied"
 DOME_FLOAT_OFF = ("its texture %s is a float image in a scene saved with the gamma off: the camera sees the sky decoded, "
                   "as V-Ray 5.2 shows it, but the light it gives (reflections and the sky through glass too) is kept "
-                  "linear (its own decode), as the dome's multiplier is; V-Ray shows that light display-referred, so "
+                  "linear (its own decode), as a dome's multiplier is; V-Ray shows that light display-referred, so "
                   "below 1 it is brighter and above 1 darker than V-Ray's (measured; decoded as on a material a sun "
                   "would be orders of magnitude too bright)")
 DOME_CROP = "its texture %s's crop or placement is not imported"
 DOME_SHADOW = "cast shadows off is not imported: the World casts shadows"
-SKY = "the environment map is a VRaySky: not imported yet (environment -> World is later work)"
 NO_DECAY = "no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at %g m"
 INVERSE = "inverse decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at %g m"
 ZERO_START = "decay start 0: its power grows with the square of the decay start, so 0 W"
@@ -196,8 +221,44 @@ IES_UNREAD = ("its power is taken as its flux: V-Ray scales the IES file's cande
 IES_DARK = "its IES file %s gives no light: 0 W"
 IES_SHAPE = "its %s light shape is a sphere %g m across"
 NO_FILE = "(no file)"
-SUN_ZENITH = "its strength is the sun's at the zenith: the sky model's dimming toward the horizon is not imported"
-SUN_COLOR = "its color is its filter color: the sky model's sun color is not imported"
+SUN_SET = "it is at or below the horizon (%g degrees high): 0 W, as in V-Ray"
+SUN_DIRECT_SET = ("it is below the horizon (%g degrees) and its color mode is direct: not measured, it keeps its "
+                  "strength")
+SUN_NO_DIRECTION = "its node has no usable direction (a scale of 0): it shines as a sun at the zenith"
+SUN_NEAREST = "the sun was not measured in V-Ray with %s: it is taken with %s"
+SUN_OZONE = "its ozone %.3g is not imported: it has the light of ozone %g (more ozone dims it, most when it is low)"
+SUN_LOW = ("the dimming by its turbidity was not measured this low (%g degrees high): it is dimmed as at %g degrees")
+CRN_NO_SHAPE = "shape %d is not a CoronaLight shape"
+CRN_UNKNOWN = "its %s %d is not known: %d is used"
+CRN_NO_MAP = "its color mode is a texture map and it has none: the light has its color"
+CRN_BOTH_SIDES = "emits on both sides: Blender's area light shines on the side it faces, as bright as in Corona"
+CRN_CYLINDER_SHAPE = ("a sphere of its radius where the cylinder starts (Corona's runs %.3g m along the light's own Z "
+                      "from there and gives no light off its ends)")
+CRN_IES = "its IES file %s is not used (%s): it shines as without one"
+CRN_IES_MISSING = "not found: beside the scene, in its maps or textures folder or a texture search folder it would be"
+CRN_IES_BALLAST = "its ballast or ballast-lamp factor is not above 0"
+CRN_IES_SHAPE = "a sphere %.3g m across that sheds its IES file's light as that shape does (in Cycles)"
+CRN_DIRECTIONALITY = "directionality %g is not imported on a %s: it shines as with 0"
+CRN_SPREAD = ("directionality %s: a spread of %.1f degrees and %.3f times the power; only Cycles narrows it (EEVEE "
+              "shines with that power over the whole hemisphere)")
+CRN_MAP = ("its texture %s colors it through its nodes in Cycles, a 2D map laid over its whole face; EEVEE "
+           "ignores a light's nodes and draws it white; an image that does not load leaves the light its color")
+CRN_MAP_COLOR = ("its texture %s gives one color, the light's; where Blender needs nodes for it only Cycles has it "
+                 "(EEVEE draws the light white)")
+CRN_MAP_KEPT = "its texture %s is not imported (%s): the light has its color"
+CRN_MAP_ISSUE = "its texture %s: %s"
+CRN_MAP_PEELED = "simplified: %s drawn as the map below it, or as its own color"
+CRN_MAP_PATTERN = "simplified: %s drawn with Blender's own pattern"
+CRN_MAP_LOST = "its image %s is not found"
+CRN_MAP_NOTHING = "it converts to nothing"
+CRN_MAP_POINT = "Blender lays none over a point light"
+CRN_LIST = "its %s list (%d object%s) is not imported: it lights every object"
+CRN_CAUSTICS = "visible in caustics off is not imported"
+CRN_OCCLUDE = "occlude other lights off: no Blender light blocks another's light, whatever this switch says"
+CRN_SUN_SET = "it is below the horizon (%g degrees high) in color mode realistic: 0 W, as in Corona"
+CRN_SUN_DIRECT_SET = ("it is below the horizon (%g degrees) and its color does not follow its height: as in Corona, it "
+                      "keeps its strength")
+CRN_SUN_TURBIDITY = "the sun was not measured under a CoronaSky of turbidity %g: that of turbidity %g is used"
 MISSING = "%s is animated or not stored: %r is used"
 DOUBLE_SIDED = "double-sided: Blender's area light shines on one side, with half the power"
 TEXMAP = "its texture is not imported: the light has its color"

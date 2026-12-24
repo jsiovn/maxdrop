@@ -14,10 +14,12 @@
 -- character outside printable ASCII escaped, LF line ends. Only the base name of a file is written, never a path.
 
 global MaxDropOracle
+global MaxDropOracleSettings  -- dump_settings.ms: lights, cameras, the environment, the renderer
+fileIn ((getFilenamePath (getThisScriptFilename())) + "dump_settings.ms")
 
 struct MaxDropOracleStruct
 (
-	version = 14,
+	version = 15,
 
 	fn num v =
 	(
@@ -126,6 +128,14 @@ struct MaxDropOracleStruct
 		)
 		format "%]" pad to:ss
 		ss as string
+	),
+
+	-- a value written for one indent, moved n columns to the right (a string holds no raw line end)
+	fn shift text n =
+	(
+		local pad = "\n"
+		for i = 1 to n do pad += " "
+		substituteString text "\n" pad
 	),
 
 	fn walk n acc =
@@ -409,12 +419,14 @@ struct MaxDropOracleStruct
 	-- degrees after zoom, lens breathing and a specified FOV. A lens shift changes the state's FOV (Physical and
 	-- VRayPhysicalCamera) but not the rendered one, which renders show: the state is read with the shift at 0, then
 	-- the shift is put back.
-	fn cameraJson n =
+	fn cameraJson n acc =
 	(
 		local b = n.baseObject
 		if superClassOf b != camera do return "null"
 		local g = (dotNetClass "Autodesk.Max.GlobalInterface").Instance
 		local a = g.Animatable.GetAnimByHandle (dotNetObject "System.UIntPtr" (getHandleByAnim b))
+		-- read before the shift is touched; through the global, as a struct member sees only the members before it
+		local blocks = block (MaxDropOracle.ownBlocks a acc) 4
 		local cs = g.CameraState.Create()
 		local iv = g.Interval.Create()
 		iv.SetInfinite()
@@ -423,7 +435,15 @@ struct MaxDropOracleStruct
 		a.EvalCameraState 0 iv cs
 		for s in shifts do setProperty b s[1] s[2]
 		local mc = cs.ManualClip
-		inline #(#("fov", num (radToDeg cs.Fov)), #("hither", num cs.Hither), #("manual_clip", bool (mc == true or mc == 1)), #("ortho", bool cs.IsOrtho), #("tdist", num cs.Tdist), #("yon", num cs.Yon))
+		shift (obj #( \
+			#("blocks", blocks), \
+			#("fov", num (radToDeg cs.Fov)), \
+			#("hither", num cs.Hither), \
+			#("manual_clip", bool (mc == true or mc == 1)), \
+			#("ortho", bool cs.IsOrtho), \
+			#("tdist", num cs.Tdist), \
+			#("yon", num cs.Yon) \
+		) 4) 2
 	),
 
 	-- the render size and the camera of the view 3ds Max renders: the locked render view, else the active viewport
@@ -435,7 +455,7 @@ struct MaxDropOracleStruct
 		inline #(#("camera", if cam == undefined then "null" else cam.handle as string), #("height", renderHeight as string), #("pixel_aspect", num renderPixelAspect), #("width", renderWidth as string))
 	),
 
-	fn nodeJson n index mats =
+	fn nodeJson n index mats acc =
 	(
 		local b = n.baseObject
 		local bc = baseCounts b
@@ -458,7 +478,7 @@ struct MaxDropOracleStruct
 			#("base_verts", intOrNull bc[1]), \
 			#("bbox_max", bmax), \
 			#("bbox_min", bmin), \
-			#("camera", cameraJson n), \
+			#("camera", cameraJson n acc), \
 			#("cast_shadows", bool n.castShadows), \
 			#("eval_faces", intOrNull ev[2]), \
 			#("eval_maps", evalMapsJson n), \
@@ -470,6 +490,7 @@ struct MaxDropOracleStruct
 			#("index", index as string), \
 			#("instances", list (for h in (instanceHandles n) collect h as string)), \
 			#("layer", str n.layer.name), \
+			#("light", MaxDropOracleSettings.lightJson n acc), \
 			#("material", matIndex), \
 			#("modifiers", list mods), \
 			#("name", str n.name), \
@@ -499,8 +520,8 @@ struct MaxDropOracleStruct
 		)
 	),
 
-	-- The material graph: every material and map reachable from a node's material (sub-materials, then sub-maps,
-	-- depth first), with every parameter of its parameter blocks by id, read through the SDK's .NET wrapper because
+	-- The material graph: every material and map reachable from a node's material, then from the maps the
+	-- environment, lights, cameras and the renderer hold (sub-materials, then sub-maps, depth first), with every parameter of its parameter blocks by id, read through the SDK's .NET wrapper because
 	-- MAXScript names parameters but never gives their ids. Values are the stored ones: radians, fractions, colors
 	-- as 0..1 floats, not the degrees and percentages MAXScript shows.
 	fn animOf v = (dotNetClass "Autodesk.Max.GlobalInterface").Instance.Animatable.GetAnimByHandle (dotNetObject "System.UIntPtr" (getHandleByAnim v)),
@@ -558,8 +579,9 @@ struct MaxDropOracleStruct
 			(base == 30): xy (pb.GetPoint2 id 0 tab)
 			(base == 8): strOrNull (pb.GetStr id 0 tab)
 			(base == 9): baseOrNull (pb.GetStr id 0 tab)
-			(base == 14): graphIndex (pb.GetMtl id 0 tab) acc
-			(base == 15): graphIndex (pb.GetTexmap id 0 tab) acc
+			(base == 14): MaxDropOracleSettings.targetValue (pb.GetMtl id 0 tab) acc
+			(base == 15): MaxDropOracleSettings.targetValue (pb.GetTexmap id 0 tab) acc
+			(base == 18): MaxDropOracleSettings.targetValue (pb.GetReferenceTarget id 0 tab) acc
 			default: "null"
 		)
 	),
@@ -572,7 +594,16 @@ struct MaxDropOracleStruct
 		list items
 	),
 
-	fn classPair c = list #(str ("0x" + (formattedPrint c.ClassID.PartA format:"08x")), str ("0x" + (formattedPrint c.ClassID.PartB format:"08x"))),
+	fn hexAt p offset = "0x" + (formattedPrint ((dotNetClass "System.Runtime.InteropServices.Marshal").ReadInt32 p offset) format:"08x"),
+
+	-- the ClassID of a .NET object, read from the native Class_ID (two 32-bit numbers): PartA and PartB throw for one
+	-- above 0x7FFFFFFF (Corona's White Balance)
+	fn classPair c =
+	(
+		local id = c.ClassID  -- held: its native memory is read below
+		local p = ptrOf id
+		list #(str (hexAt p 0), str (hexAt p 4))
+	),
 
 	-- the controllers of a block's animated parameters (one per table element that has one): the controller's class,
 	-- the block reference that holds it (-1: none of them) and the parameter's value at frame 0
@@ -597,7 +628,8 @@ struct MaxDropOracleStruct
 		out
 	),
 
-	fn pb2Json pb r acc =
+	-- only: the ids to write (all without it); text:false leaves strings and file names out
+	fn pb2Json pb r acc only:undefined text:true =
 	(
 		local items = #()
 		local ctrls = #()
@@ -606,9 +638,13 @@ struct MaxDropOracleStruct
 			local id = pb.IndextoID i
 			local d = pb.GetParamDef id
 			local tp = d.Type.value__
-			local v = if (bit.and tp 0x800) != 0 then tabValue pb id tp acc else pbValue pb id tp 0 acc
-			append items (inline #(#("id", (id as integer) as string), #("name", str d.IntName), #("transient", bool ((bit.and (d.Flags as integer) 2) != 0)), #("type", tp as string), #("value", v)))
-			join ctrls (controllersOf pb id tp acc)
+			local base = bit.and tp 0x7FF
+			if (only == undefined or (findItem only (id as integer)) > 0) and (text or (base != 8 and base != 9)) do
+			(
+				local v = if (bit.and tp 0x800) != 0 then tabValue pb id tp acc else pbValue pb id tp 0 acc
+				append items (inline #(#("id", (id as integer) as string), #("name", str d.IntName), #("transient", bool ((bit.and (d.Flags as integer) 2) != 0)), #("type", tp as string), #("value", v)))
+				join ctrls (controllersOf pb id tp acc)
+			)
 		)
 		obj #(#("block_id", (pb.Id as integer) as string), #("controllers", block ctrls 8), #("kind", str "pb2"), #("params", block items 8), #("ref", r as string)) 6
 	),
@@ -637,13 +673,13 @@ struct MaxDropOracleStruct
 		obj #(#("block_id", "null"), #("controllers", "[]"), #("kind", str "pb1"), #("params", block items 8), #("ref", r as string)) 6
 	),
 
-	fn ownBlocks t acc =
+	fn ownBlocks t acc text:true =
 	(
 		local out = #()
 		for r = 0 to t.NumRefs - 1 do
 		(
 			local x = t.GetReference r
-			if x != undefined and x.SuperClassID.value__ == 0x82 do append out (pb2Json x r acc)
+			if x != undefined and x.SuperClassID.value__ == 0x82 do append out (pb2Json x r acc text:text)
 			if x != undefined and x.SuperClassID.value__ == 0x8 do append out (pb1Json x r)
 		)
 		out
@@ -707,11 +743,8 @@ struct MaxDropOracleStruct
 		) 4
 	),
 
-	fn graphJson mats =
+	fn graphJson graph ptrs =
 	(
-		local graph = #()
-		for m in mats do graphVisit m graph
-		local ptrs = for m in graph collect ptrOf (animOf m)
 		local items = #()
 		for i = 1 to graph.count do append items (graphEntryJson graph[i] (i - 1) graph ptrs)
 		block items 2
@@ -742,18 +775,21 @@ struct MaxDropOracleStruct
 		local nodes = sceneNodes()
 		local mats = #()
 		for n in nodes where n.material != undefined and (findItem mats n.material) == 0 do append mats n.material
+		-- the graph first: a light's or camera's map parameter is an index into it
+		local graph = #()
+		for m in mats do graphVisit m graph
+		for m in MaxDropOracleSettings.graphRoots nodes do graphVisit m graph
+		local ptrs = for m in graph collect ptrOf (animOf m)
 		local nodeItems = #()
 		-- a file opens at the frame it was saved at; frame 0 is what a reader evaluates by default
 		at time 0f for i = 1 to nodes.count do
 		(
-			append nodeItems (nodeJson nodes[i] (i - 1) mats)
+			append nodeItems (nodeJson nodes[i] (i - 1) mats ptrs)
 			if (mod i 100) == 0 do gc light:true
 		)
 		local matItems = for i = 1 to mats.count collect materialJson mats[i] (i - 1)
 		local mv = maxVersion()
 		local year = if mv.count >= 8 then mv[8] else undefined
-		local r = renderers.current
-		local rend = if r == undefined then "null" else inline #(#("class_id", cid (classOf r)), #("class_name", str ((classOf r) as string)))
 		local units_ = inline #( \
 			#("display_metric", str (units.MetricType as string)), \
 			#("display_type", str (units.DisplayType as string)), \
@@ -762,17 +798,18 @@ struct MaxDropOracleStruct
 			#("system_type", str (units.SystemType as string)) \
 		)
 		(obj #( \
+			#("environment", MaxDropOracleSettings.environmentJson ptrs), \
 			#("file", if maxFileName == "" then "null" else str maxFileName), \
 			#("file_version", fileVersion()), \
 			#("layers", layersJson()), \
-			#("material_graph", graphJson mats), \
+			#("material_graph", graphJson graph ptrs), \
 			#("materials", block matItems 2), \
 			#("max_version", list #(intOrNull mv[1], intOrNull year)), \
 			#("node_count", nodes.count as string), \
 			#("nodes", block nodeItems 2), \
 			#("oracle_version", version as string), \
 			#("render", renderJson()), \
-			#("renderer", rend), \
+			#("renderer", MaxDropOracleSettings.rendererJson ptrs), \
 			#("time", "0"), \
 			#("units", units_) \
 		) 0) + "\n"

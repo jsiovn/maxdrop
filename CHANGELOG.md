@@ -8,8 +8,89 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-24
+
+### Added
+
+- Environment: 3ds Max's environment becomes the scene's World: a background color that is not black, as bright as V-Ray
+  5.2 renders it (measured) at the default Light Strength, as Corona 12 renders it (measured) at Light Strength 1; or,
+  over a black background too, a map in use (Use Map) that is a Bitmap or a VRayBitmap in spherical environment mapping,
+  turned (a Bitmap's U offset, a VRayBitmap's horizontal rotation) and as bright as V-Ray 5.2 and Corona 12 show it
+  (measured). In a scene saved with the gamma off the light of an 8-bit image is brighter than V-Ray's. In
+  another mapping, or when its image is not found or does not load, the background color stands in for the map, with a
+  line in the report. Under the Scanline Renderer the environment, a VRaySky too, is seen but lights nothing in Cycles
+  (EEVEE is lit by it). The World before is kept, with a fake user.
+- Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
+  dome, the diffuse or glossy ones it does not affect) see what they would without it, as in V-Ray: the override that
+  serves them, else the environment's map, sky or a background color that is not black, where 1.2.0 left the
+  environment out. The report's "World:" line names each source with its rays.
+- Environment: V-Ray's environment overrides, with V-Ray the current renderer: the GI override lights the scene, the
+  reflection / refraction override is what mirrors and glass show, the refraction override what glass shows while that
+  one is on, at their color times their multiplier or by their map alone, turned as in the environment, as V-Ray 5.2
+  renders them (measured). A scene lit through its GI override imported dark. A dome light comes first; the secondary
+  matte override is a line in the report. In the EEVEE of Blender 4.2 and 4.5 neither the GI override nor a Skylight
+  (next line) lights the scene.
+- Lights: a Skylight lights the scene through its World when the Scanline Renderer is current: its color, its sky color
+  map laid over it by its amount, or the scene environment, times its multiplier, as bright and from the sides as 3ds Max
+  renders it (measured). The camera, mirrors and glass see the environment, as there. A scene lit by a Skylight imported
+  dark. V-Ray and Corona render nothing for a Skylight: a line in the report there.
+- Environment: a VRaySky as the environment map (Use Map on) becomes the scene's World: Blender's Sky Texture, its sun
+  where the VRaySun it follows is (or its manual sun node), as bright on the ground as V-Ray 5.2 renders it (measured)
+  times the intensity multiplier. Preetham and Hosek are the same models; PRG Clear Sky (V-Ray's default) and the CIE
+  skies become Blender's physical sky, with a line in the report. A daylight scene had a sun and a black sky. Blend
+  angle, horizon offset and other settings without a counterpart are a line each.
+- Lights: a CoronaLight becomes a point light (a sphere, or a cylinder as a sphere of its radius) or an area light
+  (rectangle, disk) with the power Corona 12 renders in each intensity unit (measured) at Light Strength 1, its color
+  or temperature, on / off, its visibility directly, in reflections and in refractions, its target and instances. Its
+  IES file shines through an IES Texture in Cycles (the file gives the shape, the intensity the amount, turned and shed
+  by a flat light's two faces as in Corona 12), its directionality is the area light's spread with the power Corona
+  gives it (measured), a scaled one gives as much more as its emitting area grows, and its texture map colors a
+  rectangle or disk through the light's nodes in Cycles (a map of one color a light of any shape). A cylinder without an
+  IES file has Corona's power but sheds it evenly, where Corona's shines from its side only: at Light Strength 1 the
+  floor under a lying one is about a fifth too dark, straight under a standing one far too bright (19 and about 300
+  times in the two sizes measured). The cylinder, an IES file, a directionality and a texture are a line each in the
+  report, which says what Blender does otherwise and names a file or map not imported and a map that is simplified; so
+  are the exclude list, both sides, and visible in caustics or occlude other lights off. A Corona scene imported without
+  its lights.
+- Lights: a CoronaSun becomes a sun with the strength and color Corona 12 renders (measured) at Light Strength 1: in
+  color mode realistic by its height and the turbidity of the CoronaSky in use, in direct and Kelvin its color or
+  temperature; its size as the angle, its switches and target. A sun below the horizon and a turbidity outside
+  1.7 to 5 are a line in the report.
+- Environment: with Corona the current renderer the World is the environment Corona 12 uses: 3ds Max's, or Corona's own
+  color or map when the render settings say so, at 1 W/m²/sr for white as Corona renders it (measured) at Light Strength
+  1. Corona's visibility overrides are what the camera (direct), mirrors (reflections) and glass (refractions) see, over
+  either one; they light nothing in Cycles (in the EEVEE of Blender 4.2 and 4.5 the reflections' does). A Corona scene
+  imported without its environment. LightMix's multiple maps are a line in the report; the overrides over them are kept.
+- Environment: a CoronaSky in use (as the environment map, or as Corona's own) becomes the scene's World with Corona the
+  current renderer: Blender's Sky Texture, its sun where the CoronaSun it follows is, as bright on the ground as Corona 12
+  renders it (measured down to a sun below the horizon) times the intensity multiplier. Of several suns it follows the
+  one Corona took at its last render. Preetham and Hosek & Wilkie are the same models; PRG Clear Sky (Corona's default)
+  and Rawa-fake become Blender's physical sky, with a line in the report. A Corona daylight scene imported without its
+  sky. Horizon blur, altitude, clouds and other settings without a counterpart are a line each.
+- Cameras: with Corona the current renderer and its tone mapping on, its Simple Exposure or Photographic Exposure
+  becomes the scene's view exposure, as bright as Corona 12 renders it (measured) at Light Strength 1; a scene camera
+  with an exposure of its own comes first. A file without a camera sets it too, unless it is 0 stops. The report's
+  render line names the stops and their source; the other operators (White Balance, Contrast, Reinhard and the rest)
+  are named in one line when they are not at Corona's defaults. A Corona scene imported without its exposure.
+- Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
+  global light level are a line each. A VRaySky switched off (Use Map) no longer is.
+
+### Changed
+
+- Lights: a VRaySun has the strength and color V-Ray 5.2 renders at its height above the horizon (measured), times its
+  filter color or as its color mode says, where 1.2.0 gave every sun the strength of the zenith and its filter color.
+  A scene with a VRaySun looks different: with the default sky model (PRG Clear Sky) and a white filter the sun has 1.03
+  times the light it had when it stands straight above, 0.93 times at 45 degrees, 0.81 at 30, 0.53 at 15, 0.11 at 5 and
+  none at or below the horizon (a line in the report), and it turns from slightly to deeply orange; the other sky models
+  have a sun of their own, which turbidity dims; in color mode direct it has 0.015 times (V-Ray's 1500 lx per unit).
+  Its two lines in the report are gone.
+- Import options: the tooltip of Light Strength says that it scales the World too, and that 1 gives Corona's
+  brightness.
+
 ### Fixed
 
+- V-Ray dome light: the U offset of its Bitmap turns the World, as V-Ray 5.2 turns it on a dome (measured). It was a line
+  in the report, and the light came from another side.
 - Modifiers: a TurboSmooth or MeshSmooth on a primitive or an extrusion smooths 3ds Max's polygons: the cap of a
   Cylinder or Cone of one cap segment, the cut planes of a sliced Cylinder or Cone, the ends of a sliced Tube or Torus
   and an Extrude's caps (morph or grid: a grid cap's inner points go) are each one polygon, as 3ds Max joins them,

@@ -1,4 +1,13 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
   "file": "stack_ffd.max",
   "file_version": [22000, 22000],
   "layers": [
@@ -749,6 +758,7 @@
       "index": 0,
       "instances": [1],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [12, 11, 24], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x21325596", "0x2cd10bd9"], "class_name": "FFD_3x3x3", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD 3x3x3"}],
       "name": "FixtureFFD3Points",
@@ -1369,6 +1379,7 @@
       "index": 1,
       "instances": [2],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 20.7306], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x21325596", "0x2cd10bd9"], "class_name": "FFD_3x3x3", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD 3x3x3"}],
       "name": "FixtureFFD3Lattice",
@@ -1407,6 +1418,7 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [12, 11, 24], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}, {"class_id": ["0x21325596", "0x2cd10bd9"], "class_name": "FFD_3x3x3", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD 3x3x3"}],
       "name": "FixtureFFD3Turbo",
@@ -2027,6 +2039,7 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [12, 11, 24], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x21325596", "0x2cd10bd8"], "class_name": "FFD_4x4x4", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD 4x4x4"}],
       "name": "FixtureFFD4Points",
@@ -2647,6 +2660,7 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10, 10, 20.3122], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x21325596", "0x2cd10bd8"], "class_name": "FFD_4x4x4", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD 4x4x4"}],
       "name": "FixtureFFD4Lattice",
@@ -3267,6 +3281,7 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [12, 11, 24], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x8ab36cc5", "0x82d7fe74"], "class_name": "FFDBox", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(box) 4x4x4"}],
       "name": "FixtureFFDBoxDefault",
@@ -3887,6 +3902,7 @@
       "index": 6,
       "instances": [7],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [12, 11, 24], "context_bbox_min": [-10, -10, -2], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x8ab36cc5", "0x82d7fe74"], "class_name": "FFDBox", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(box) 5x3x2"}],
       "name": "FixtureFFDBoxCounts",
@@ -4507,6 +4523,7 @@
       "index": 7,
       "instances": [8],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [12, 11, 24], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x8ab36cc5", "0x82d7fe74"], "class_name": "FFDBox", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(box) 4x4x4"}],
       "name": "FixtureFFDBoxParams",
@@ -5127,6 +5144,7 @@
       "index": 8,
       "instances": [9],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10.0017, 10.0143, 20.001], "context_bbox_min": [-10, -10, -3.62396e-05], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x8ab36cc5", "0x82d7fe74"], "class_name": "FFDBox", "context_bbox_max": [25, 15, 12.5], "context_bbox_min": [-25, -15, -12.5], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, -15, -5, -12.5], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(box) 4x4x4"}],
       "name": "FixtureFFDBoxSharedA",
@@ -5747,6 +5765,7 @@
       "index": 9,
       "instances": [10],
       "layer": "0",
+      "light": null,
       "material": 0,
       "modifiers": [{"class_id": ["0x000f72b1", "0x00000000"], "class_name": "Uvwmap", "context_bbox_max": [10.002, 10.0029, 20], "context_bbox_min": [-10.0003, -10.0005, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "UVW Map"}, {"class_id": ["0x8ab36cc5", "0x82d7fe74"], "class_name": "FFDBox", "context_bbox_max": [25, 15, 12.5], "context_bbox_min": [-25, -15, -12.5], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 5, -7.5], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "FFD(box) 4x4x4"}],
       "name": "FixtureFFDBoxSharedB",
@@ -5762,9 +5781,14 @@
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 150, 10, 5]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "inches"}
 }

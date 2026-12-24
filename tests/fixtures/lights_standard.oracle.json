@@ -1,10 +1,55 @@
 {
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": 0,
+    "tint": [1, 1, 1],
+    "use_map": true
+  },
   "file": "lights_standard.max",
   "file_version": [22000, 22000],
   "layers": [
     {"cast_shadows": true, "frozen": false, "hidden": false, "name": "0", "parent": null, "receive_shadows": true, "renderable": true}
   ],
-  "material_graph": [],
+  "material_graph": [
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 2, "name": "manual_sun_node", "transient": false, "type": 4, "value": 0},
+          {"id": 0, "name": "sun_node", "transient": false, "type": 17, "value": null},
+          {"id": 8, "name": "", "transient": false, "type": 4, "value": 0},
+          {"id": 1, "name": "sun_turbidity", "transient": false, "type": 0, "value": 2.5},
+          {"id": 5, "name": "sun_ozone", "transient": false, "type": 0, "value": 0.35},
+          {"id": 6, "name": "sun_water", "transient": false, "type": 0, "value": 2},
+          {"id": 3, "name": "sun_intensity_multiplier", "transient": false, "type": 0, "value": 1},
+          {"id": 9, "name": "", "transient": false, "type": 4, "value": 1},
+          {"id": 4, "name": "sun_size_multiplier", "transient": false, "type": 0, "value": 1},
+          {"id": 12, "name": "sun_filter_color", "transient": false, "type": 2, "value": [1, 1, 1]},
+          {"id": 7, "name": "sun_invisible", "transient": false, "type": 4, "value": 0},
+          {"id": 10, "name": "sky_model", "transient": false, "type": 1, "value": 4},
+          {"id": 11, "name": "indirect_horiz_illum", "transient": false, "type": 0, "value": 25000},
+          {"id": 13, "name": "ground_albedo", "transient": false, "type": 2, "value": [0.2, 0.2, 0.2]},
+          {"id": 14, "name": "blend_angle", "transient": false, "type": 0, "value": 0.5},
+          {"id": 15, "name": "horizon_offset", "transient": false, "type": 0, "value": 0}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x48480b4e", "0x62ff5a90"],
+      "class_name": "VRaySky",
+      "index": 0,
+      "name": "VRaySky",
+      "parts": [],
+      "subs": [],
+      "superclass": 3088
+    }
+  ],
   "materials": [],
   "max_version": [22000, 2020],
   "node_count": 17,
@@ -29,6 +74,47 @@
       "index": 0,
       "instances": [1, 2],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [1, 0.784314, 0.588235]},
+            {"index": 1, "type": 0, "value": 1.5},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 4},
+            {"index": 6, "type": 0, "value": 80},
+            {"index": 7, "type": 0, "value": 200},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 2, "value": [0, 0, 0]},
+            {"index": 10, "type": 1, "value": 1},
+            {"index": 11, "type": 0, "value": 1},
+            {"index": 12, "type": 0, "value": 1},
+            {"index": 13, "type": 0, "value": 1},
+            {"index": 14, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001011", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdOmni",
@@ -63,6 +149,47 @@
       "index": 1,
       "instances": [1, 2],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [1, 0.784314, 0.588235]},
+            {"index": 1, "type": 0, "value": 1.5},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 4},
+            {"index": 6, "type": 0, "value": 80},
+            {"index": 7, "type": 0, "value": 200},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 2, "value": [0, 0, 0]},
+            {"index": 10, "type": 1, "value": 1},
+            {"index": 11, "type": 0, "value": 1},
+            {"index": 12, "type": 0, "value": 1},
+            {"index": 13, "type": 0, "value": 1},
+            {"index": 14, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001011", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdOmniInst",
@@ -97,6 +224,47 @@
       "index": 2,
       "instances": [3],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": 2},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 4},
+            {"index": 6, "type": 0, "value": 80},
+            {"index": 7, "type": 0, "value": 200},
+            {"index": 8, "type": 0, "value": 800},
+            {"index": 9, "type": 2, "value": [0, 0, 0]},
+            {"index": 10, "type": 1, "value": 1},
+            {"index": 11, "type": 0, "value": 1},
+            {"index": 12, "type": 0, "value": 1},
+            {"index": 13, "type": 0, "value": 1},
+            {"index": 14, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001011", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdOmniSquare",
@@ -131,6 +299,47 @@
       "index": 3,
       "instances": [4],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": 1},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 4},
+            {"index": 6, "type": 0, "value": 80},
+            {"index": 7, "type": 0, "value": 200},
+            {"index": 8, "type": 0, "value": 500},
+            {"index": 9, "type": 2, "value": [0, 0, 0]},
+            {"index": 10, "type": 1, "value": 1},
+            {"index": 11, "type": 0, "value": 1},
+            {"index": 12, "type": 0, "value": 1},
+            {"index": 13, "type": 0, "value": 1},
+            {"index": 14, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001011", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdOmniInverse",
@@ -165,6 +374,47 @@
       "index": 4,
       "instances": [5],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": -1},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 4},
+            {"index": 6, "type": 0, "value": 80},
+            {"index": 7, "type": 0, "value": 200},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 2, "value": [0, 0, 0]},
+            {"index": 10, "type": 1, "value": 1},
+            {"index": 11, "type": 0, "value": 1},
+            {"index": 12, "type": 0, "value": 1},
+            {"index": 13, "type": 0, "value": 1},
+            {"index": 14, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001011", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdOmniNegative",
@@ -199,6 +449,47 @@
       "index": 5,
       "instances": [6],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": 1},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 4},
+            {"index": 6, "type": 0, "value": 80},
+            {"index": 7, "type": 0, "value": 200},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 2, "value": [0, 0, 0]},
+            {"index": 10, "type": 1, "value": 1},
+            {"index": 11, "type": 0, "value": 1},
+            {"index": 12, "type": 0, "value": 1},
+            {"index": 13, "type": 0, "value": 1},
+            {"index": 14, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001011", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdOmniNoDiffuse",
@@ -233,6 +524,47 @@
       "index": 6,
       "instances": [7],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": 0.5},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 0},
+            {"index": 5, "type": 0, "value": 4},
+            {"index": 6, "type": 0, "value": 80},
+            {"index": 7, "type": 0, "value": 200},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 2, "value": [0, 0, 0]},
+            {"index": 10, "type": 1, "value": 1},
+            {"index": 11, "type": 0, "value": 1},
+            {"index": 12, "type": 0, "value": 1},
+            {"index": 13, "type": 0, "value": 1},
+            {"index": 14, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001011", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdOmniAmbient",
@@ -267,6 +599,51 @@
       "index": 7,
       "instances": [8],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.470588, 0.627451, 1]},
+            {"index": 1, "type": 0, "value": 3},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 30},
+            {"index": 5, "type": 0, "value": 50},
+            {"index": 6, "type": 0, "value": 1},
+            {"index": 7, "type": 0, "value": 0},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 0, "value": 80},
+            {"index": 10, "type": 0, "value": 200},
+            {"index": 11, "type": 0, "value": 1000},
+            {"index": 12, "type": 2, "value": [0, 0, 0]},
+            {"index": 13, "type": 1, "value": 1},
+            {"index": 14, "type": 0, "value": 1},
+            {"index": 15, "type": 0, "value": 1},
+            {"index": 16, "type": 0, "value": 1},
+            {"index": 17, "type": 1, "value": 0},
+            {"index": 18, "type": 0, "value": 240}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001014", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdSpot",
@@ -301,6 +678,51 @@
       "index": 8,
       "instances": [9],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": 1},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 40},
+            {"index": 5, "type": 0, "value": 45},
+            {"index": 6, "type": 0, "value": 2},
+            {"index": 7, "type": 0, "value": 0},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 0, "value": 80},
+            {"index": 10, "type": 0, "value": 200},
+            {"index": 11, "type": 0, "value": 40},
+            {"index": 12, "type": 2, "value": [0, 0, 0]},
+            {"index": 13, "type": 1, "value": 1},
+            {"index": 14, "type": 0, "value": 1},
+            {"index": 15, "type": 0, "value": 1},
+            {"index": 16, "type": 0, "value": 1},
+            {"index": 17, "type": 1, "value": 0},
+            {"index": 18, "type": 0, "value": 240}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001014", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdSpotRect",
@@ -335,6 +757,7 @@
       "index": 9,
       "instances": [10],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "StdTargetSpot.Target",
@@ -369,6 +792,50 @@
       "index": 10,
       "instances": [11],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": 2},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 20},
+            {"index": 5, "type": 0, "value": 60},
+            {"index": 6, "type": 0, "value": 1},
+            {"index": 7, "type": 0, "value": 0},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 0, "value": 80},
+            {"index": 10, "type": 0, "value": 200},
+            {"index": 11, "type": 0, "value": 40},
+            {"index": 12, "type": 2, "value": [0, 0, 0]},
+            {"index": 13, "type": 1, "value": 1},
+            {"index": 14, "type": 0, "value": 1},
+            {"index": 15, "type": 0, "value": 1},
+            {"index": 16, "type": 0, "value": 1},
+            {"index": 17, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001012", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdTargetSpot",
@@ -403,6 +870,7 @@
       "index": 11,
       "instances": [12],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "StdTargetDirect.Target",
@@ -437,6 +905,50 @@
       "index": 12,
       "instances": [13],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [0.705882, 0.705882, 0.705882]},
+            {"index": 1, "type": 0, "value": 0.8},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 500},
+            {"index": 5, "type": 0, "value": 700},
+            {"index": 6, "type": 0, "value": 1},
+            {"index": 7, "type": 0, "value": 0},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 0, "value": 80},
+            {"index": 10, "type": 0, "value": 200},
+            {"index": 11, "type": 0, "value": 40},
+            {"index": 12, "type": 2, "value": [0, 0, 0]},
+            {"index": 13, "type": 1, "value": 1},
+            {"index": 14, "type": 0, "value": 1},
+            {"index": 15, "type": 0, "value": 1},
+            {"index": 16, "type": 0, "value": 1},
+            {"index": 17, "type": 1, "value": 0}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001015", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdTargetDirect",
@@ -471,6 +983,51 @@
       "index": 13,
       "instances": [14],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 2, "value": [1, 0.941176, 0.862745]},
+            {"index": 1, "type": 0, "value": 1.2},
+            {"index": 2, "type": 0, "value": 0},
+            {"index": 3, "type": 0, "value": 0},
+            {"index": 4, "type": 0, "value": 300},
+            {"index": 5, "type": 0, "value": 400},
+            {"index": 6, "type": 0, "value": 1},
+            {"index": 7, "type": 0, "value": 0},
+            {"index": 8, "type": 0, "value": 40},
+            {"index": 9, "type": 0, "value": 80},
+            {"index": 10, "type": 0, "value": 200},
+            {"index": 11, "type": 0, "value": 40},
+            {"index": 12, "type": 2, "value": [0, 0, 0]},
+            {"index": 13, "type": 1, "value": 1},
+            {"index": 14, "type": 0, "value": 1},
+            {"index": 15, "type": 0, "value": 1},
+            {"index": 16, "type": 0, "value": 1},
+            {"index": 17, "type": 1, "value": 0},
+            {"index": 18, "type": 0, "value": 240}
+          ],
+          "ref": 0
+        },
+        {
+          "block_id": null,
+          "controllers": [],
+          "kind": "pb1",
+          "params": [
+            {"index": 0, "type": 4, "value": 0},
+            {"index": 1, "type": 0, "value": 0},
+            {"index": 2, "type": 1, "value": 0},
+            {"index": 3, "type": 1, "value": 0},
+            {"index": 4, "type": 1, "value": 0}
+          ],
+          "ref": 4
+        }
+      ],
+        "class_id": ["0x00001013", "0x00000000"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdDirect",
@@ -505,6 +1062,29 @@
       "index": 14,
       "instances": [15],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 10, "name": "multiplier", "transient": false, "type": 0, "value": 0.7},
+            {"id": 0, "name": "color", "transient": false, "type": 2, "value": [0.95, 0.95, 1]},
+            {"id": 4, "name": "rays_per_sample", "transient": false, "type": 1, "value": 20},
+            {"id": 11, "name": "ray_bias", "transient": false, "type": 0, "value": 0.005},
+            {"id": 13, "name": "on", "transient": false, "type": 4, "value": 1},
+            {"id": 12, "name": "castShadows", "transient": false, "type": 4, "value": 0},
+            {"id": 2, "name": "sky_color_map", "transient": false, "type": 15, "value": null},
+            {"id": 3, "name": "sky_color_map_on", "transient": false, "type": 4, "value": 1},
+            {"id": 1, "name": "sky_color_map_amt", "transient": false, "type": 0, "value": 100},
+            {"id": 7, "name": "sky_mode", "transient": false, "type": 1, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x7bf61478", "0x522e4705"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdSky",
@@ -539,6 +1119,7 @@
       "index": 15,
       "instances": [16],
       "layer": "0",
+      "light": null,
       "material": null,
       "modifiers": [],
       "name": "StdSun.Target",
@@ -573,6 +1154,45 @@
       "index": 16,
       "instances": [17],
       "layer": "0",
+      "light": {
+        "blocks": [
+        {
+          "block_id": 0,
+          "controllers": [],
+          "kind": "pb2",
+          "params": [
+            {"id": 10, "name": "", "transient": false, "type": 4, "value": 0},
+            {"id": 0, "name": "enabled", "transient": false, "type": 4, "value": 1},
+            {"id": 2, "name": "intensity_multiplier", "transient": false, "type": 0, "value": 0.5},
+            {"id": 3, "name": "size_multiplier", "transient": false, "type": 0, "value": 3},
+            {"id": 17, "name": "filter_color", "transient": false, "type": 2, "value": [1, 0.901961, 0.784314]},
+            {"id": 18, "name": "color_mode", "transient": false, "type": 1, "value": 0},
+            {"id": 12, "name": "sky_model", "transient": false, "type": 1, "value": 4},
+            {"id": 21, "name": "ground_albedo", "transient": false, "type": 2, "value": [0.2, 0.2, 0.2]},
+            {"id": 13, "name": "indirect_horiz_illum", "transient": false, "type": 0, "value": 25000},
+            {"id": 22, "name": "blend_angle", "transient": false, "type": 0, "value": 0.5},
+            {"id": 23, "name": "horizon_offset", "transient": false, "type": 0, "value": 0},
+            {"id": 1, "name": "turbidity", "transient": false, "type": 0, "value": 2.5},
+            {"id": 5, "name": "ozone", "transient": false, "type": 0, "value": 0.35},
+            {"id": 9, "name": "invisible", "transient": false, "type": 4, "value": 0},
+            {"id": 14, "name": "affect_diffuse", "transient": false, "type": 4, "value": 1},
+            {"id": 19, "name": "diffuse_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 15, "name": "affect_specular", "transient": false, "type": 4, "value": 1},
+            {"id": 20, "name": "specular_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 24, "name": "affect_atmospherics", "transient": false, "type": 4, "value": 1},
+            {"id": 25, "name": "atmospherics_contribution", "transient": false, "type": 0, "value": 1},
+            {"id": 16, "name": "cast_atmospheric_shadows", "transient": false, "type": 4, "value": 1},
+            {"id": 6, "name": "shadow_bias", "transient": false, "type": 0, "value": 0.2},
+            {"id": 4, "name": "shadow_subdivs", "transient": false, "type": 1, "value": 3},
+            {"id": 7, "name": "photon_emit_radius", "transient": false, "type": 7, "value": 50},
+            {"id": 8, "name": "water_vapour", "transient": false, "type": 0, "value": 2},
+            {"id": 11, "name": "lighting units", "transient": false, "type": 4, "value": 1}
+          ],
+          "ref": 0
+        }
+      ],
+        "class_id": ["0x732c0383", "0x7d993776"]
+      },
       "material": null,
       "modifiers": [],
       "name": "StdSun",
@@ -588,9 +1208,14 @@
       "transform": [0.5547, -0.83205, 0, 0.674882, 0.449921, 0.584898, -0.486664, -0.324443, 0.811107, -3000, -2000, 5000]
     }
   ],
-  "oracle_version": 14,
+  "oracle_version": 15,
   "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
-  "renderer": {"class_id": ["0x00000001", "0x00000000"], "class_name": "Default_Scanline_Renderer"},
+  "renderer": {
+    "blocks": [],
+    "class_id": ["0x00000001", "0x00000000"],
+    "class_name": "Default_Scanline_Renderer",
+    "operators": []
+  },
   "time": 0,
   "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
 }

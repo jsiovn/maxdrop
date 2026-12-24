@@ -566,6 +566,7 @@ class TestFixtures(unittest.TestCase):
                 self.assertEqual(len(s.node_indices), oracle["node_count"])
                 nodes = [s.node(i) for i in order]
                 self.assertEqual([n.name for n in nodes], [e["name"] for e in expected])
+                self.assertEqual([s.handle(i) for i in order], [e["handle"] for e in expected])
                 by_handle = {e["handle"]: e["index"] for e in expected}
                 position = {i: k for k, i in enumerate(order)}
                 for n, e in zip(nodes, expected):
@@ -735,7 +736,9 @@ class TestFixtures(unittest.TestCase):
                  "FixtureRestBBonePivot": 0x804, "FixtureRestBBonePivotPosed": 0x804,
                  "FixtureSkySun.Target": 0x4800,  # environment_sky: its VRaySun's target
                  # corona_lights: an instance, the targets of a CoronaLight and the CoronaSun
-                 "FixtureCrnInst": 0, "FixtureCrnTargeted.Target": 0x4800, "FixtureCrnSun.Target": 0x4800}
+                 "FixtureCrnInst": 0, "FixtureCrnTargeted.Target": 0x4800, "FixtureCrnSun.Target": 0x4800,
+                 "FixtureDaySun.Target": 0x4800,  # daylight_vray: its VRaySun's target
+                 "FixtureCrnDaySun.Target": 0x4800}  # corona_environment: its CoronaSun's target
         heads = {"Node": 16, "RootNode": 16, "Texmaps": 48, "Bezier Float": 2, "Bezier Scale": 2, "Bezier Color": 2,
                  "Bezier Position": 2, "Smooth Rotation": 2, "Linear Float": 2, "Linear Position": 2,
                  "Linear Rotation": 2, "Linear Scale": 2, "TCB Float": 2, "TCB Position": 2, "TCB Rotation": 2,

@@ -493,6 +493,23 @@ def _layer(scene, i, layers, issues, node):
     return i
 
 
+def _out_of_sight(scene, node):
+    """Whether 3ds Max hides the node: its own flag, its layer's or that of a layer above it."""
+    if node.hidden:
+        return True
+    i, seen = node.layer, set()
+    while i is not None and i not in seen:
+        seen.add(i)
+        try:
+            layer = scene.layer(i)
+        except ChunkError:
+            return False
+        if layer.hidden:
+            return True
+        i = layer.parent
+    return False
+
+
 def _layer_descriptions(scene, used):
     """The layers that hold a node and their parent layers, in the Layer Manager's order, every parent first."""
     records = {i: la for i, la in used.items() if not isinstance(la, ChunkError)}

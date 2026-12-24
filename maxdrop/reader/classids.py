@@ -49,6 +49,18 @@ ROOT_NODE = ClassId(0x00000002, 0)
 SCENE = ClassId(0x00002222, 0)
 RENDER_ENVIRONMENT = ClassId(0xEE448B23, 0)
 VRAY_RENDERER = ClassId(0x73BAB286, 0x77F8FD0C)  # V-Ray 5's renderer (environment, environment_owner)
+CORONA_RENDERER = ClassId(0x62A85DCC, 0x523C3604)  # Corona 12 (corona_lights, corona_environment)
+SCANLINE_RENDERER = ClassId(0x00000001, 0)  # a new scene's (environment_color and every fixture not named here)
+# the operators of Corona 12's tone mapping (convert/tonemap.py), superclass SC_REF_TARGET
+CORONA_SIMPLE_EXPOSURE = ClassId(0xD074A0D6, 0x21915CE9)  # corona_lights
+CORONA_PHOTOGRAPHIC_EXPOSURE = ClassId(0x337EB141, 0x84C88698)  # corona_environment, as Reinhard and Filmic
+CORONA_WHITE_BALANCE = ClassId(0x1443746E, 0xE4B5F51B)  # both, as the ones below without a comment
+CORONA_GREEN_MAGENTA_TINT = ClassId(0x7376C7BD, 0x51683164)
+CORONA_CONTRAST = ClassId(0x04007749, 0x6FEBC975)
+CORONA_SATURATION = ClassId(0x55331E8E, 0x277EB5F9)
+CORONA_ACES_OT = ClassId(0x2E5F31EB, 0x403B3C5F)
+CORONA_REINHARD = ClassId(0xE277C2BD, 0x271FF804)
+CORONA_FILMIC = ClassId(0x4E729964, 0x396F15E3)
 BASE_LAYER = ClassId(0x7E9858FE, 0x1DBA1DF0)
 LAYER_MANAGER = ClassId(0x0D7374FC, 0x51FF028E)
 PARAM_BLOCK = ClassId(0x00000008, 0)
@@ -66,6 +78,9 @@ VRAY_SUN = ClassId(0x732C0383, 0x7D993776)
 VRAY_IES = ClassId(0x2EAF2F07, 0x7EC44F31)
 VRAY_SKY = ClassId(0x48480B4E, 0x62FF5A90)  # a map (superclass Texmap), the environment's
 SKYLIGHT = ClassId(0x7BF61478, 0x522E4705)
+CORONA_LIGHT = ClassId(0x423045E5, 0x294C5879)
+CORONA_SUN = ClassId(0x7C3A3C80, 0x09CF576F)
+CORONA_SKY = ClassId(0x59577962, 0x4CAB7AC1)  # a map (superclass Texmap), the environment's
 # Standard lights: their parameters in an old ParamBlock
 OMNI = ClassId(0x00001011, 0)
 TARGET_SPOT = ClassId(0x00001012, 0)
@@ -164,6 +179,7 @@ NOISE = ClassId(0x00000234, 0)
 CHECKER = ClassId(0x00000200, 0)  # the same pair as MULTI_SUB_MTL, under the texmap superclass
 CELLULAR = ClassId(0xC90017A5, 0x111940BB)
 GRADIENT = ClassId(0x00000270, 0)
+DENT = ClassId(0x00000218, 0)  # no rule: its coordinates only (owner_slots.py)
 COMPOSITE = ClassId(0x00000280, 0)
 RGB_MULTIPLY = ClassId(0x00000290, 0)
 OUTPUT_MAP = ClassId(0x000002B0, 0)  # the Output map (superclass Texmap), not a map's TexOutput part
@@ -232,6 +248,17 @@ CLASSES = {
     (SC_REF_MAKER, SCENE): "Scene",
     (SC_RENDER_ENVIRONMENT, RENDER_ENVIRONMENT): "RenderEnvironment",
     (SC_RENDERER, VRAY_RENDERER): "V-Ray 5, update 2.1",
+    (SC_RENDERER, CORONA_RENDERER): "Corona",
+    (SC_RENDERER, SCANLINE_RENDERER): "Scanline Renderer",
+    (SC_REF_TARGET, CORONA_SIMPLE_EXPOSURE): "SimpleExposureOperatorPlugin",
+    (SC_REF_TARGET, CORONA_PHOTOGRAPHIC_EXPOSURE): "PhotographicExposureOperatorPlugin",
+    (SC_REF_TARGET, CORONA_WHITE_BALANCE): "WhiteBalanceOperatorPlugin",
+    (SC_REF_TARGET, CORONA_GREEN_MAGENTA_TINT): "GreenMagentaTintOperatorPlugin",
+    (SC_REF_TARGET, CORONA_CONTRAST): "ContrastOperatorPlugin",
+    (SC_REF_TARGET, CORONA_SATURATION): "SaturationOperatorPlugin",
+    (SC_REF_TARGET, CORONA_ACES_OT): "AcesOtOperatorPlugin",
+    (SC_REF_TARGET, CORONA_REINHARD): "ReinhardOperatorPlugin",
+    (SC_REF_TARGET, CORONA_FILMIC): "FilmicOperatorPlugin",
     (SC_LAYER, BASE_LAYER): "Base Layer",
     (SC_REF_TARGET, LAYER_MANAGER): "Layer Manager",
     (SC_PARAMETER_BLOCK, PARAM_BLOCK): "ParamBlock",
@@ -254,6 +281,9 @@ CLASSES = {
     (SC_LIGHT, VRAY_IES): "VRayIES",
     (SC_TEXMAP, VRAY_SKY): "VRaySky",
     (SC_LIGHT, SKYLIGHT): "Skylight",
+    (SC_LIGHT, CORONA_LIGHT): "CoronaLight",
+    (SC_LIGHT, CORONA_SUN): "CoronaSun",
+    (SC_TEXMAP, CORONA_SKY): "CoronaSky",
     (SC_LIGHT, OMNI): "Omni",
     (SC_LIGHT, TARGET_SPOT): "Target Spot",
     (SC_LIGHT, FREE_DIRECT): "Free Direct",
@@ -331,6 +361,7 @@ CLASSES = {
     (SC_TEXMAP, CHECKER): "Checker",
     (SC_TEXMAP, CELLULAR): "Cellular",
     (SC_TEXMAP, GRADIENT): "Gradient",
+    (SC_TEXMAP, DENT): "Dent",
     (SC_TEXMAP, COMPOSITE): "Composite",
     (SC_TEXMAP, RGB_MULTIPLY): "RGB Multiply",
     (SC_TEXMAP, OUTPUT_MAP): "Output",

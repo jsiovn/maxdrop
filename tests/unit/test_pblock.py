@@ -564,14 +564,15 @@ class OwnerSlotsOfLightAndRenderer(unittest.TestCase):
         self.assertEqual(seen, {(0x0030, 0), (0x0F00, 2), (0x0F00, 3)})
 
 
+# block 0's coords parameter: Checker, Bitmap, Gradient, Noise, Dent
 COORDINATES = {(0x0C10, (0x200, 0)): 7, (0x0C10, (0x240, 0)): 14, (0x0C10, (0x270, 0)): 19,
-               (0x0C10, (0x234, 0)): 12}  # Checker, Bitmap, Gradient, Noise: block 0's coords parameter
+               (0x0C10, (0x234, 0)): 12, (0x0C10, (0x218, 0)): 9}
 SC_UVGEN, SC_XYZGEN = 0x0C20, 0x0C30
 
 
 class CoordinatesOnFixtures(unittest.TestCase):
     """A map's coords parameter (block 0) is an owner reference its 0x0013 does not list, mostly stored as -1: it is
-    the owner's slot 0, the UVGen (Noise: the XYZGen) 3ds Max reports (maxdrop-zuw.3)."""
+    the owner's slot 0, the UVGen (Noise, Dent: the XYZGen) 3ds Max reports (maxdrop-zuw.3)."""
 
     def _blocks(self, path):
         """(owner index, owner class, its block 0 as ParamBlock2, the owner's references) of every coords owner."""
@@ -615,7 +616,7 @@ class CoordinatesOnFixtures(unittest.TestCase):
                     coords = pb.get(COORDINATES[key])
                     self.assertEqual(coords, Reference(refs.get(0)))
                     self.assertEqual(sc.entry(coords.index).superclass,
-                                     SC_XYZGEN if key[1] == (0x234, 0) else SC_UVGEN)
+                                     SC_XYZGEN if key[1] in ((0x234, 0), (0x218, 0)) else SC_UVGEN)
                 counts[key] += 1
         self.assertTrue(all(counts.values()), counts)
 

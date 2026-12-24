@@ -16,6 +16,7 @@ from .checks_objects import check_camera_settings, check_ignore_option
 from .checks_lights import (
     check_dome_undo, check_ies_cleanup, check_ies_light, check_light_nodes, check_light_spread, check_spread_cancel,
 )
+from .checks_corona import check_corona_ies, check_corona_map, check_corona_map_undo, check_light_texture
 from .checks_maps import check_builder_volume, check_curve_step
 from .checks_operator import check_mesh_steps, check_read_cancel, check_worker_errors
 from .checks_builder import (
@@ -39,8 +40,19 @@ from .checks_failures import (
     check_asset_table_once, check_conversion_failure, check_ies_header, check_ies_search_stopped,
     check_light_note_on_failure, check_reader_defect, check_renderer_reaches_converters,
 )
+from .checks_corona_exposure import check_corona_exposure
+from .checks_corona_world import (
+    check_world_corona, check_world_corona_lightmix, check_world_corona_map, check_world_corona_sky,
+    check_world_corona_sky_low,
+)
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
+from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
 from .checks_two_sided import check_builder_two_sided
+from .checks_world import (
+    check_split_tree, check_world_background, check_world_map, check_world_map_dome, check_world_map_lost,
+    check_world_override_alone, check_world_overrides, check_world_skylight, check_world_skylight_map,
+    check_world_split, check_world_two_files, check_world_undo,
+)
 from .checks_mix_weights import check_builder_mix_weights
 from .checks_xyz import check_builder_cellular, check_builder_xyz_sources, check_import_procedurals
 from .fixture import run_fixture
@@ -115,6 +127,25 @@ def main():
                                  ("builder saturation", check_builder_saturation),
                                  ("world shown sky", check_world_shown_sky),
                                  ("world shown render", check_world_shown_render),
+                                 ("world background", check_world_background),
+                                 ("world map", check_world_map), ("world map lost", check_world_map_lost),
+                                 ("world map dome", check_world_map_dome),
+                                 ("world overrides", check_world_overrides),
+                                 ("world override alone", check_world_override_alone),
+                                 ("world skylight", check_world_skylight),
+                                 ("world skylight map", check_world_skylight_map),
+                                 ("world split", check_world_split), ("split tree", check_split_tree),
+                                 ("world undo", check_world_undo),
+                                 ("world two files", check_world_two_files),
+                                 ("sky texture", check_sky_texture),
+                                 ("world sky", check_world_sky), ("world sky manual", check_world_sky_manual),
+                                 ("world sky not made", check_world_sky_not_made),
+                                 ("world corona", check_world_corona),
+                                 ("world corona lightmix", check_world_corona_lightmix),
+                                 ("world corona map", check_world_corona_map),
+                                 ("world corona sky", check_world_corona_sky),
+                                 ("world corona sky low", check_world_corona_sky_low),
+                                 ("corona exposure", check_corona_exposure),
                                  ("curve step", check_curve_step),
                                  ("crease open edges", check_crease_open_edges),
                                  ("linear fallback", check_linear_fallback),
@@ -151,6 +182,13 @@ def main():
                                  ("ies light", check_ies_light),
                                  ("ies cleanup", lambda: check_ies_cleanup(
                                      os.path.join(ROOT, "tests", "fixtures", "lights_photometric.max"))),
+                                 ("corona ies", lambda: check_corona_ies(
+                                     os.path.join(ROOT, "tests", "fixtures", "corona_lights.max"))),
+                                 ("corona map", lambda: check_corona_map(
+                                     os.path.join(ROOT, "tests", "fixtures", "corona_lights.max"))),
+                                 ("corona map undo", lambda: check_corona_map_undo(
+                                     os.path.join(ROOT, "tests", "fixtures", "corona_lights.max"))),
+                                 ("light texture", check_light_texture),
                                  ("spread cancel", lambda: check_spread_cancel(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_mesh_light.max"))),
                                  ("benchmark", lambda: _bench().run(check))):

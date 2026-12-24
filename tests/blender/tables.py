@@ -97,6 +97,12 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
     "environment_owner": ["UVMap"],  # a box; V-Ray current with its image filter, a Skylight with a map
     "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
+    # a floor and a box each, one environment source: a background color, one with V-Ray current, an environment map, a
+    # dome light beside a background color, a VRaySky in use with its VRaySun
+    "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
+    "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
+    "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
+    "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -190,7 +196,14 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 2 x 2 x 2 segments, a group per side (its FFDs move vertices alone)
                "stack_soft": 24,
                # boxes of 2 x 2 x 2 segments, a group per side (its Skins and Morphers passed)
-               "stack_rest_b": 24}
+               "stack_rest_b": 24,
+               # the World fixtures: a floor of one polygon and a box each
+               "environment_color": {"FixtureEnvColorFloor": 0, None: 12},
+               "environment_vray_color": {"FixtureEnvVRayFloor": 0, None: 12},
+               "environment_vray_map": {"FixtureEnvPicFloor": 0, None: 12},
+               "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
+               "daylight_vray": {"FixtureDayFloor": 0, None: 12},
+               "corona_environment": {"FixtureCrnDayFloor": 0, None: 12}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -213,6 +226,10 @@ PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
     "Visible", "Quads", "QuadsTwo", "Nurms", "NurmsTwo", "Mixed", "Ngon", "Inner", "IDs", "Groups", "Seam", "OneSided",
     "Triangle", "TriangleOnly", "Ring", "None", "Smooth", "EditMesh", "EditMeshPoly", "EditPoly", "Shell", "ShellOnly",
     "Symmetry", "SymmetryCut", "SymmetryOnly", "Twice")})
+# the floors of the World fixtures (environment_color to daylight_vray, corona_environment)
+PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
+    "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
+    "FixtureCrnDay")})
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided
@@ -255,7 +272,10 @@ CAMERA_SENSORS = {"CamVRayTarget": 30.0}
 # at its specified focus distance
 CAMERA_DOF = {"CamPhysShift": (2.92232784, 8.0), "CamVRayShift": (2.51793566, 8.0), "FixturePhysDof": (2.5, 2.8)}
 # the scene camera's exposure in stops (docs/FORMAT.md, "Cameras", "In Blender"): exposure.ms's FixtureExpPhysical
-SCENE_EXPOSURE = {"exposure": ("FixtureExpPhysical", -2.3308)}
+# (None: Corona's, the file has no camera; "Corona lights, measured": corona_lights' Simple Exposure,
+# corona_environment's Photographic Exposure, log2(5.6917 x 400 / 125 / 5.6^2))
+SCENE_EXPOSURE = {"exposure": ("FixtureExpPhysical", -2.3308), "corona_lights": (None, 1.5),
+                  "corona_environment": (None, -0.7839)}
 FOV_TOLERANCE = 0.05  # degrees
 KEPT_SIZE = (1234, 567, 50)  # the scene's render size before each import (empty_scene)
 KEPT_EXPOSURE = -0.25  # the scene's view exposure before each import (empty_scene), kept by a scene camera without one
@@ -290,7 +310,7 @@ EMITTER_FLAGS = {"FixtureEmitter": (False, False, True, True, True, True),
 # size in degrees and blend, and the watts of the rules (docs/FORMAT.md, "Standard and photometric lights") from
 # what the scripts set: a point or spot light 4 pi I / 683 W for I cd (a standard light's I = 1500 multiplier d^2,
 # d the decay start or 1 m), a diffuse one pi I / 683, a standard Direct 1500 multiplier / 683 W/m^2, a VRaySun
-# 146.4 x its multiplier, a VRayIES lm / 683
+# 1500 / 683 x its multiplier x the brightest channel of STOCK_SUNS, a VRayIES lm / 683
 _CD, _LAMBERT = 4.0 * math.pi / 683.0, math.pi / 683.0
 def _blend(falloff, hotspot):
     """Blender's spot blend whose full intensity ends at the hotspot (Blender blends in cosine space)."""
@@ -298,7 +318,30 @@ def _blend(falloff, hotspot):
     return (math.cos(math.radians(hotspot) / 2.0) - edge) / (1.0 - edge)
 
 
+def _corona(kind, intensity, area):
+    """A CoronaLight in the default unit."""
+    return kind, 0.0, 0.0, math.pi * intensity * area
+
+
 _WEB = (170.0, _blend(170.0, 100.0))
+
+
+def _corona_day(height, turbidity):
+    """W/m^2 of a realistic CoronaSun between 20 and 5 degrees high under a CoronaSky (docs/FORMAT.md, "Corona lights,
+    measured"): ln E linear in the air mass between the two rows, dimmed from turbidity 2.5."""
+    near, mass, far = (1.0 / (math.sin(math.radians(h)) + 0.50572 * (h + 6.07995) ** -1.6364)
+                       for h in (20.0, height, 5.0))
+    return tuple(math.exp(math.log(a) + (mass - near) / (far - near) * math.log(b / a) - k * mass * (turbidity - 2.5))
+                 for a, b, k in zip((112.1, 83.78, 55.99), (29.38, 13.09, 2.906), (0.0757, 0.0966, 0.129)))
+
+
+CRN_DAY = _corona_day(19.996, 3.5)  # FixtureCrnDaySun: the oracle's Z axis, in the thousandths MaxDrop keeps
+# the pixel of a white surface facing each VRaySun at multiplier 1, by hand between the rows of docs/FORMAT.md,
+# "Daylight, measured" (sky model 4): 54.204 degrees high (60 and 50), 15.008 (20 and 15); a
+# color of STOCK_COLORS times it. A CoronaSun's row is W/m^2: only the ratios of a row are used for the color
+STOCK_SUNS = {"StdSun": (77.338588, 63.445204, 54.027816), "FixtureSkySun": (77.338588, 63.445204, 54.027816),
+              "FixtureDaySun": (50.32344, 33.863184, 21.373296),
+              "FixtureCrnDaySun": CRN_DAY}
 STOCK_LIGHTS = {
     "StdOmni": ('POINT', 0.0, 0.0, 2250.0 * _CD), "StdOmniInst": ('POINT', 0.0, 0.0, 2250.0 * _CD),
     "StdOmniSquare": ('POINT', 0.0, 0.0, 1920.0 * _CD), "StdOmniInverse": ('POINT', 0.0, 0.0, 375.0 * _CD),
@@ -307,7 +350,8 @@ STOCK_LIGHTS = {
     "StdSpotRect": ('SPOT', 45.0, _blend(45.0, 40.0), 1500.0 * _CD),
     "StdTargetSpot": ('SPOT', 60.0, _blend(60.0, 20.0), 3000.0 * _CD),
     "StdTargetDirect": ('SUN', 0.0, 0.0, 1500.0 * 0.8 / 683.0), "StdDirect": ('SUN', 0.0, 0.0, 1500.0 * 1.2 / 683.0),
-    "StdSun": ('SUN', 0.0, 0.0, 73.2), "FixtureSpot": ('SPOT', 45.0, _blend(45.0, 43.0), 1500.0 * _CD),
+    "StdSun": ('SUN', 0.0, 0.0, 0.5 * 77.338588 * 1500.0 / 683.0),
+    "FixtureSpot": ('SPOT', 45.0, _blend(45.0, 43.0), 1500.0 * _CD),
     "PhPoint": ('POINT', 0.0, 0.0, 1200.0 * _CD), "PhPointInst": ('POINT', 0.0, 0.0, 1200.0 * _CD),
     "PhSpot": ('SPOT', 70.0, _blend(70.0, 40.0), 1000.0 * _CD), "PhRect": ('AREA', 0.0, 0.0, 800.0 * _LAMBERT),
     "PhDisc": ('AREA', 0.0, 0.0, 500.0 * _LAMBERT), "PhLine": ('AREA', 0.0, 0.0, 300.0 * _LAMBERT),
@@ -317,23 +361,49 @@ STOCK_LIGHTS = {
     "PhTPoint": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTLine": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "PhTRectangle": ('POINT', 0.0, 0.0, 100.0 * _CD), "PhTSphere": ('POINT', 0.0, 0.0, 100.0 * _CD),
     "PhTCylinder": ('POINT', 0.0, 0.0, 100.0 * _CD),
-    "FixtureSkySun": ('SUN', 0.0, 0.0, 146.4 * 0.8)}
+    "FixtureSkySun": ('SUN', 0.0, 0.0, 0.8 * 77.338588 * 1500.0 / 683.0),
+    "FixtureDaySun": ('SUN', 0.0, 0.0, 0.6 * 50.32344 * 1500.0 / 683.0),  # daylight_vray
+    # corona_lights, corona_environment: docs/FORMAT.md, "Corona lights, measured": pi I A in the default unit, I / 683
+    # in lm, pi I / 683 in cd, I A / 683 in lx; A of a disk that of its 16-sided polygon; the turned one scaled 2, 1, 1
+    "FixtureCrnSphere": _corona('POINT', 10.0, 4.0 * math.pi * 0.005 ** 2),
+    "FixtureCrnInst": _corona('POINT', 10.0, 4.0 * math.pi * 0.005 ** 2),
+    "FixtureCrnRect": _corona('AREA', 20.0, 0.03 * 0.02),
+    "FixtureCrnDisk": _corona('AREA', 15.0, 8.0 * math.sin(math.pi / 8.0) * 0.008 ** 2),
+    "FixtureCrnUnit1": ('AREA', 0.0, 0.0, 100.0 / 683.0), "FixtureCrnUnit2": ('AREA', 0.0, 0.0, 800.0 * _LAMBERT),
+    "FixtureCrnUnit3": ('AREA', 0.0, 0.0, 50.0 * 0.0004 / 683.0), "FixtureCrnKelvin": _corona('AREA', 12.0, 0.0004),
+    "FixtureCrnTex": _corona('AREA', 8.0, 0.0004),
+    # directionality 0.7: the flux of the measured rows 0.5 and 0.75, linear between them; the side of the cylinder's
+    # polygon of 16 corners, radius 4 and height 40 mm
+    "FixtureCrnDir": _corona('AREA', 9.0, 0.0004 * (2.905 + 2.927) / 2.0 / 1.45),
+    "FixtureCrnCyl": _corona('POINT', 5.0, 32.0 * math.sin(math.pi / 16.0) * 0.004 * 0.04),
+    "FixtureCrnIes": _corona('POINT', 7.0, 4.0 * math.pi * 0.005 ** 2),
+    "FixtureCrnHidden": _corona('AREA', 6.0, 0.0004), "FixtureCrnTwoSided": _corona('AREA', 4.0, 0.0004),
+    "FixtureCrnOff": _corona('AREA', 3.0, 0.0004), "FixtureCrnTargeted": _corona('AREA', 2.0, 0.0004),
+    "FixtureCrnTurned": _corona('AREA', 11.0, 0.0008), "FixtureCrnDayLight": _corona('AREA', 5.0, 0.4 * 0.3),
+    "FixtureCrnSun": ('SUN', 0.0, 0.0, 0.5 * 39.577 * math.pi), "FixtureCrnDaySun": ('SUN', 0.0, 0.0, 0.8 * CRN_DAY[0])}
 # swatches (0..255, decoded from sRGB: the fixtures are saved with the gamma off), the Kelvin colors 3ds Max computed
 # with the rules source's ocbaby_exsKelvinRGB; white when not listed
 STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "StdSpot": (120, 160, 255),
                 "StdDirect": (255, 240, 220), "StdSun": (255, 230, 200), "PhOff": (255, 128, 0),
                 "PhPoint": (255, 177.2, 109.917), "PhPointInst": (255, 177.2, 109.917),
                 "IesOverride": (255, 205.816, 166.081),
-                "FixtureSkySun": (255, 240, 210)}
+                "FixtureSkySun": (255, 240, 210),
+                "FixtureCrnSphere": (255, 220, 200), "FixtureCrnInst": (255, 220, 200),
+                "FixtureCrnRect": (200, 220, 255), "FixtureCrnDisk": (220, 255, 200),
+                "FixtureCrnCyl": (255, 255, 200),
+                "FixtureCrnDayLight": (255, 220, 180), "FixtureCrnSun": (255, 200, 150),
+                "FixtureCrnKelvin": (255, 189.906866, 122.381077)}  # 1, 0.5144, 0.1959 linear: Corona's 3200 K
 STOCK_GREY = ("StdOmniSquare", "StdOmniInverse", "StdOmniNegative", "StdOmniNoDiffuse", "StdOmniAmbient",
               "StdSpotRect", "StdTargetSpot", "StdTargetDirect", "FixtureSpot")  # a standard light's default 180
 STOCK_FLAGS = {"StdOmniNoDiffuse": (True, False, True, 0.0, 1.0), "StdSpotRect": (True, True, False, 1.0, 0.0),
-               "PhCylinder": (True, True, False, 1.0, 0.0), "IesOverride": (True, True, False, 1.0, 0.0)}
+               "PhCylinder": (True, True, False, 1.0, 0.0), "IesOverride": (True, True, False, 1.0, 0.0),
+               "FixtureCrnHidden": (False, True, False, 1.0, 0.0), "FixtureCrnSun": (True, True, False, 1.0, 0.0)}
+STOCK_NO_TRANSMISSION = {"FixtureCrnHidden"}  # not visible in refractions
 # the stock lights that cast shadows (Light.use_shadow): a light MAXScript makes has them off, the scripts switch these
-# on; a VRayIES has them on but IesOverride; a VRaySun has no switch
+# on; a VRayIES has them on but IesOverride; a VRaySun and Corona's lights have no switch
 STOCK_SHADOWS = {"StdOmni", "StdOmniInst", "StdSpot", "StdTargetDirect", "StdSun", "PhPoint", "PhPointInst",
                  "PhSpot", "IesPower",
-                 "FixtureSkySun"}
+                 "FixtureSkySun", "FixtureDaySun"} | {name for name in STOCK_LIGHTS if name.startswith("FixtureCrn")}
 # hollow: a tube's inner side and a torus's inner half face the box center; closed, they enclose a positive volume
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),

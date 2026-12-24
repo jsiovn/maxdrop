@@ -67,6 +67,7 @@ fixture.
 | `0x0960` | `i32` parent object index, `u32` flags | every fixture; a top-level node's parent is the RootNode |
 | `0x099C` | `u32`, bit `0x8000` = renderable, `0x200` = Cast Shadows, `0x400` = Receive Shadows | layers_flags, below |
 | `0x0A28` | 2 x `u32` By Layer masks: the first of the display flags, the second of the `0x099C` bits taken from the node's layer | layers_render: `0x3040C600` in the second on its By Layer nodes; `0` and `0` on every other node of every fixture, below |
+| `0x0A32` | `u32` node handle: a node made later has a higher one, whatever its object index | every fixture = oracle `handle`; layers_flags' group 6, its members 4 and 5 after it |
 | `0x096A` | 3 x `f32` object offset position | hierarchy: `[5, 5, 0]` for FixtureRoot and FixtureChild = oracle `offset_pos` |
 | `0x096B` | 4 x `f32` object offset rotation | modifier_pivot: FixtureBent `[0, 0, 0.258819, 0.965926]` = oracle `offset_rot` (stored as MAXScript prints it); every other node `[0, 0, 0, 1]` |
 | `0x096C` | 7 x `f32`: object offset scale (3), then a scale axis rotation (4) | every fixture: `[1, 1, 1]`, `[0, 0, 0, 1]` |
@@ -2048,12 +2049,15 @@ V-Ray's at 1.43. A texture replaces the color (a dome color 255, 64, 64 leaves a
 same multiplier and units. With spherical off only the half above the dome's local XY plane shines (a downward-facing
 white plane gets 0; the camera sees 0 below; turned 180° about X the lower half shines; the position does not
 matter): a Math node masks the strength by the local Z of the direction. Invisible: World camera rays off (Cycles'
-`cycles_visibility`); affect diffuse / specular / reflections as a light's.
+`cycles_visibility`), or the environment's background when it is not black ([The World MaxDrop
+makes](#the-world-maxdrop-makes)); affect diffuse / specular / reflections as a light's.
 
 The texture: a VRayBitmap in spherical mapping (`mapType` 2; block 0: 3 horizontal rotation, 4 vertical rotation, 36
 axial rotation, in radians; 5 horizontal flip, 6 vertical flip, 26 ground projection, read from a probe scene) gives u = 0.5 + φ / 2π + h / 360 (φ = atan2(y, x) of the direction in the texture's frame, h the horizontal
 rotation in degrees) and v up the image; a Bitmap in spherical environment mapping (UVGen `0x9005` 1, `0x9009` 1, see
-[Materials and maps](#materials-and-maps)) u = 0.75 + φ / 2π, as a VRayBitmap of h = 90. Lock to dome 0: the world's frame; 1: the dome
+[Materials and maps](#materials-and-maps)) u = 0.75 + φ / 2π − its U offset, as a VRayBitmap of h = 90 (the offset:
+maxdrop-zuw.4.26); a VRayBitmap's own coordinates V-Ray ignores in this mapping.
+Lock to dome 0: the world's frame; 1: the dome
 node's rotation (turned 90° about Z, the texture turns with it). Measured with a self-authored image of eight
 colored blocks seen through cameras at ±X, ±Y and ±20° elevation. Blender's Environment Texture runs the other way
 round (u = 0.5 − φ / 2π): the direction (Texture Coordinate Generated) goes through a Mapping node of scale
@@ -2063,8 +2067,9 @@ with Y up give the same texels as V-Ray's renders. Other projections are drawn a
 dome is too, with a line in the report: V-Ray 5.2 does not project it (a camera at the dome's center sees one flat
 color in every direction, for every `enviroMapping`, a U offset and a filtering blur of 0.01: 0.5 grey with the
 eight-block image, its mean; W angle 30°: 0.65, 0.41, 0.41). The vertical and axial
-rotation, the flips, the ground projection, an Output other than its amount, crop or placement and a Bitmap's offset, tiling
-or angle are left out (a line each); a root other than an image map or a file not found leaves the World its color
+rotation, the flips, the ground projection, an Output other than its amount, crop or placement and a Bitmap's V offset,
+tiling, mirror or angle are left out (a line each);
+a root other than an image map or a file not found leaves the World its color
 (a line).
 
 **Calibration of Light Strength (1.43).** A scratch scene (not committed): a white Lambert floor (VRayMtl diffuse
@@ -2208,6 +2213,10 @@ generator):
 | 3 | 0 web file (an asset of type `Photometric`), 1 to 3 its X, Y, Z rotation |
 | 4 | 4 affect diffuse, 5 affect specular, 6 ambient only, 11 length (a line and a rectangle along local Y, a cylinder), 12 width (a rectangle, along local X), 13 radius (disc, sphere, cylinder) |
 
+Parameters 3ds Max lists and the file does not hold (every photometric light of lights_photometric, maxdrop-zuw.4.1):
+block 0's 4 `rgb` (3ds Max answers white, also with a Kelvin temperature), block 4's 14 to 16 (a sphere's radius, a
+cylinder's radius and length: it answers 0; the sizes are 11 to 13).
+
 The lamp color without Kelvin is a preset MAXScript does not reach and the fixtures do not store: white is taken.
 MAXScript's `light.castShadows` is the **node's** Cast Shadows render flag (the node's `0x099C`, bit `0x200`), not the
 light's switch, which is `light.baseObject.castShadows` (saves of one change each, maxdiff); a standard or photometric
@@ -2231,7 +2240,7 @@ with the sizes the panel enables (H W L D): 0 point; 1 rectangle H W L; 2 circle
 elliptic cylinder, 12 / 13 horizontal elliptic cylinder (length / width) H W L; 14 vertical circle W; 15 vertical
 ellipse H W; 16 cuboid H W L. MaxDrop gives the spot the radius of half the largest of those sizes when the shape is
 used and overridden (a sphere's exactly, another shape a line in the report). A VRayIES's reference 1 is a Target Light
-object of its own (no node). **Skylight** `(0x7BF61478, 0x522E4705)`: not built. **VRaySky** `(0x48480B4E, 0x62FF5A90)`
+object of its own (no node). **Skylight** `(0x7BF61478, 0x522E4705)`: [Environment](#environment). **VRaySky** `(0x48480B4E, 0x62FF5A90)`
 (superclass Texmap): the environment map is RenderEnvironment's reference 5 (the lights_standard fixture).
 
 **Skylight**, block 0 (environment_sky, three Skylights; its reference 0 the block, 2 the sky color map, 1 empty): 0
@@ -2240,7 +2249,7 @@ slot 2 in every Skylight, also without a map), 3 sky color map on, 4 rays per sa
 default; 0 use scene environment), 10 multiplier, 11 ray bias, 12 cast shadows (the light's own switch,
 `baseObject.castShadows`), 13 on. `owner_slots.py` keeps the map at owner slot 2 for a file without `0x0013`
 (maxdrop-zuw.2); environment_owner's Skylight holds a Bitmap there (fixture_sky.png, spherical environment
-mapping).
+mapping). What it lights: [The World MaxDrop makes](#the-world-maxdrop-makes).
 
 **Power, measured.** The calibration scene of [VRayLight](#vraylight) (a white VRayMtl floor, one light 1 m above it
 pointing down, V-Ray linear, gamma off, no GI, the mean of the 8 × 8 center pixels): V-Ray's pixel is the floor's
@@ -2261,7 +2270,8 @@ these powers render as bright as V-Ray:
   uniform diffuse one: π I / 683 W on an area light;
 - a standard Omni or Spot of multiplier m: I = 1500 m d², d the decay start with inverse-square decay (exact past
   it) or inverse decay (exact at it), 1 m without decay;
-- a standard Direct: a sun of 1500 m / 683 W/m²; a VRaySun: 146.4 m W/m² (the rules source's 100 klx / 683);
+- a standard Direct: a sun of 1500 m / 683 W/m²; a VRaySun of multiplier m: m times the sun of its
+  height, 150.4 W/m² at the zenith ([Daylight, measured](#daylight-measured));
 - a VRayIES: its lumens / 683 W, on a spot of 170° and hotspot 100° (the rules source's wide spot), as a
   photometric web.
 
@@ -2288,7 +2298,8 @@ control exposes the image (its 1500 row, about 8.23 times the unexposed pixel) a
 except the VRayLight's pixel, which stays at its 1500 value (Omni / Free Light 1.504 at both); Logarithmic tone-maps
 (not linear) and its active switch does not stop it. Pseudo Color shows false colors when active (not a row) and
 nothing when inactive. 3ds Max gamma 2.2 changes nothing here (Omni 180 grey 0.7049, white
-0.9986). MaxDrop reads no exposure control: its rules are those of a scene without one.
+0.9986). MaxDrop reads no exposure control: its rules are those of a scene without one. By setting and camera:
+[Exposure control, measured](#exposure-control-measured).
 
 **VRayIES power, measured** (the same scene, an isotropic LM-63 file of 100 cd, whose flux is 1256.6 lm, with rated
 lumens of 1256.6, 500 or -1 in its header): with the intensity override off V-Ray scales the file's candelas by power /
@@ -2709,8 +2720,8 @@ factor** below. A white balance preset stores its color in 19 (FixtureExpTint's 
 other from the default 4: 1 white, 2 0.75 0.886365 1, 3 0.816122 0.889125 1, 4 the color above, 5 1 0.890094 0.755618, 6
 1 0.825353 0.628004, 7 white; 0 (after 4), 8 and 9 (after 7) left the color as it was, whether they set or keep one is
 not measured (maxdiff of 4 -> 0 changes 37 only). What each preset stands for is not read. **Physical**, block 0: 6 f-number (float, 8); its exposure (22 exposure gain
-type, 23 ISO, 24 exposure value: descriptor names only, not checked by maxdiff) is for the exposure control of the
-RenderEnvironment, not read. The camera type sets the exposure time of mode 1 (**Exposure factor**). The exposure
+type, 23 ISO, 24 exposure value) counts only under the scene's exposure control, not read: [Exposure
+control](#exposure-control). The camera type sets the exposure time of mode 1 (**Exposure factor**). The exposure
 fixture (its cameras all still ones)
 (`tools/fixtures/exposure.ms`, system unit millimeters; values read back through `maxdrop/reader`; the column heads
 are VRayPhysicalCamera's ids, the Physical row names its own):
@@ -2822,7 +2833,8 @@ mm, 36 mm film at 5000 mm: 48.112°; breathing 0.5: 48.2832°; at 1000 mm 46.728
 VRayPhysicalCamera: the same with a breathing of 1 (its default 200 mm target distance gives 39.598°, not the
 48.455° of 2 atan(film / (2 f · zoom)) the 3ds Max to FBX rules source computes), a specified FOV without the zoom.
 A targeted Physical or V-Ray camera focuses at its distance to its target node, whatever its stored target distance
-(2376.92 stored, 2922.33 used in the fixture). A lens shift moves the image by that fraction of its width (20 % up:
+(2376.92 stored, 2922.33 used in the fixture). The Physical camera's stored FOV (20) is that of the stored distance
+there (73.182°, 3ds Max answers 73.287° after loading): not to be read as the rendered one. A lens shift moves the image by that fraction of its width (20 % up:
 the image content 0.2 widths up) and leaves the rendered FOV as it is, but changes the FOV of `EvalCameraState`
 (73.29° renders, the state says 71.39°): the oracle reads the state with the shift at 0. The tilt corrections warp
 the image (keystone): Blender has nothing like it.
@@ -2874,6 +2886,17 @@ What a file holds as its environment, read back through `maxdrop/reader` and com
 for the loaded file (the fixtures environment and environment_owner, V-Ray 5.2 the current renderer, and
 environment_sky, the default renderer; lights_standard and vray_dome too). The values the scripts set read back equal.
 
+Five fixtures hold one environment source each (maxdrop-zuw.4.2), ambient, tint and level at their defaults, V-Ray 5.2
+the current renderer but in the first, its overrides off and its image filter the default:
+
+| Fixture | Background | Use Map (`0x0120`) | Reference 5 | Else |
+|---|---|---|---|---|
+| environment_color | (90, 140, 60) | 1 | empty | the Scanline Renderer |
+| environment_vray_color | (70, 110, 160) | 0 | empty | |
+| environment_vray_map | (200, 120, 40) | 1 | a Bitmap, spherical environment mapping, U offset 0.15 | |
+| environment_dome | (200, 90, 40) | 0 | empty | an invisible VRayLight dome, (120, 170, 255) x 1.6 |
+| daylight_vray | black | 1 | a default VRaySky without a manual sun node | a VRaySun 15 degrees high, turbidity 4.5, multiplier 0.6 |
+
 **RenderEnvironment** `(0xEE448B23, 0)` (superclass `0x1010`), its references:
 
 | Reference | Holds |
@@ -2885,16 +2908,19 @@ environment_sky, the default renderer; lights_standard and vray_dome too). The v
 | 7 | background color, a Bezier Color |
 | 8 | light tint, a Bezier Color |
 | 9 | light level, a Bezier Float `(0x2007, 0)` |
+| 11 | the exposure control; not there without one ([Exposure control](#exposure-control)) |
 
 The colors are 0 to 1 (3ds Max's 0 to 255 divided by 255), each told apart by a save that changes it alone
 (background (40, 80, 120), ambient (10, 20, 30), tint (250, 240, 200), level 1.3); a new scene's are black, black,
 white and 1.0. Chunk `0x0120` of the RenderEnvironment object, a `u32`, is Use Map: 1 on. It does not follow
-reference 5: environment_sky saves 0 with a VRaySky at reference 5. Seen in scratch saves, not in a committed
-fixture: Use Map on with no map saves 1, a new scene 0.
+reference 5: environment_sky saves 0 with a VRaySky at reference 5, environment_color 1 with the slot empty (Use Map
+on without a map); a new scene saves 0.
 
-**An environment Bitmap** (environment): a Bitmap whose coordinates are of the environment kind (MAXScript's
-`coords.mappingType` 1) in spherical mapping (`coords.mapping` 0). Where the coordinates object stores that kind and
-mapping is not decoded: see [Open](#open).
+**An environment Bitmap** (environment, environment_vray_map): a Bitmap whose coordinates are of the environment kind
+(MAXScript's `coords.mappingType` 1) in spherical mapping (`coords.mapping` 0). The coordinates object (superclass
+UVGen, [Materials and maps](#materials-and-maps)) stores the kind in its chunk `0x9005` (1 environment) and the mapping
+in `0x9009` (1 spherical, one more than MAXScript's number); both are 1 there and on the Bitmap of environment_owner's
+Skylight.
 
 **The V-Ray renderer** `(0x73BAB286, 0x77F8FD0C)` (superclass `0xF00`): 30 references, 1 its image filter, 3 to 23 and
 26 to 29 its blocks 1 to 25. Its environment overrides are in block 7 (reference 9), four of the same layout
@@ -2908,7 +2934,7 @@ reference the reader resolves):
 | refraction | 249 | 250 | 251 | 252 | 253 |
 | secondary matte | 340 | 341 | 342 | 343 | 344 |
 
-In a scratch save, not a committed fixture, a new renderer's: all four off, GI color (0.8, 0.9, 1), the others black,
+A new renderer's (environment_owner, its overrides untouched): all four off, GI color (0.8, 0.9, 1), the others black,
 multipliers 1, maps none and on. The environment fixture empties the image filter (`filter_kernel` undefined): blocks 2
 and 3 list it at owner slot 1 in their `0x0013` (parameter 185), which `owner_slots.py` keeps for a file without
 `0x0013` (maxdrop-zuw.2). Loading the file, 3ds Max shows a Lanczos filter again (V-Ray's doing, not the file's).
@@ -2924,12 +2950,851 @@ Overcast, 3 Hosek et al., 4 PRG Clear Sky (the default). **VRaySun**, besides th
 photometric lights](#standard-and-photometric-lights): 8 water vapour, 13 indirect horizontal illumination, 21
 ground albedo, 22 blend angle, 23 horizon offset (environment_sky's FixtureSkySun).
 
+### Environment, measured
+
+What V-Ray 5.2 does with each environment source (maxdrop-zuw.4.4; `3dsmaxbatch`; the scenes are not committed). The
+setup: millimeters, 3ds Max's gamma off unless a row says otherwise, V-Ray linear color mapping, gamma 1, clamp off, no
+default lights, image filter off, bucket sampler; GI on, brute force, no secondary engine; no light but the row's own.
+Four cameras, each a 64 x 64 float bitmap, the mean of the 8 x 8 center pixels, `getPixels ... linear:true`: the floor
+(white VRayMtl, 20 m square, from 0.9 m above), the sky straight up, the sky in a mirror (VRayMtl reflection 255, no
+Fresnel) and through a refracting patch of IOR 1. The controls, first in every session: a white dome of multiplier 1
+gives the floor 0.99977 ([VRayLight](#vraylight): 1.00018); in the sessions with an image file but one (the Skylight's
+change of renderer), a 128 grey 8-bit PNG as the environment gives 0.5020 with the gamma off and 0.2195 with it on.
+
+**Background and map.** Floor, sky, mirror and refraction are the same in every row:
+
+| Environment | Value |
+|---|---|
+| background white; (128, 128, 128); (51, 102, 153) | 1; 0.50196; 0.2, 0.4, 0.6 |
+| the last with Use Map on and an empty slot | 0.2, 0.4, 0.6 |
+| a Bitmap (51, 102, 153) over a red background, Use Map on | 0.2, 0.4, 0.6 |
+| the same, Use Map off | the background |
+| the Bitmap's output amount 0.5; 2 | 0.1, 0.2, 0.3; 0.4, 0.8, 1.2 |
+| a VRayBitmap (Auto: its sRGB curve) | 0.0331, 0.1329, 0.3185 |
+
+With GI off the floor is black and the other three stay: the environment lights through GI only.
+
+**Which way a map faces**, read from an image whose red is u and green is v (the image's bottom is v = 0), by cameras
+20 degrees above and below the horizon. φ is the direction's angle from +X toward +Y:
+
+| Map | u toward +X, +Y, -X, -Y | v at +20, -20 degrees |
+|---|---|---|
+| Bitmap, spherical | 0.751, the seam (1 = 0), 0.249, 0.500: 0.75 + φ / 2π | 0.614, 0.390 |
+| Bitmap, spherical, U offset 0.15 | 0.600, 0.851, 0.098, 0.349: the offset is subtracted | the same |
+| VRayBitmap, spherical, horizontal rotation 0; 30 | 0.5, 0.75, the seam, 0.25; 0.584, 0.835, 0.082, 0.333: 0.5 + φ / 2π + h / 360 (its sRGB curve undone) | the same |
+| Bitmap, cylindrical | as spherical | 0.593, 0.411 |
+| Bitmap, shrink-wrap | 0.5, 0.305, 0.5, 0.695 above and 0.5, 0.193, 0.5, 0.807 below | 0.697, 0.502, 0.307, 0.502 above and 0.809, 0.502, 0.195, 0.502 below |
+| Bitmap, screen | 0.5 at the center of the frame, whatever the direction | 0.5 |
+| Bitmap, texture coordinates (not an environment) | 0.5, its center texel, in all eight directions | 0.5 |
+| VRayBitmap, spherical, its own coordinates moved: U offset 0.15, V offset 0.1, U tiling 2 or W angle 30, all of them as environment coordinates too (maxdrop-zuw.4.26) | as untouched: V-Ray ignores them; its horizontal rotation still turns it | the same |
+| a dome light's Bitmap, spherical, U offset 0; 0.15 (maxdrop-zuw.4.26) | as in the slot: 0.751, the seam, 0.249, 0.500; 0.600, 0.851, 0.098, 0.349 | the same |
+| a dome light's VRayBitmap, its own U offset 0.15, U tiling 2 or W angle 30 (maxdrop-zuw.4.26) | as untouched | the same |
+
+The Bitmap's directions are a dome texture's ([VRayLight](#vraylight)). fixture_dome.png at U offset 0.15 shows
+blue, white, red, green toward +X, +Y, -X, -Y above the horizon and yellow, black, cyan, magenta below, in the slot and
+on a dome light alike; locked to a dome turned 90 degrees about Z it turns along (green, blue, white, red above). U tiling
+2 and W angle 30 do change a Bitmap's picture, in the slot and on a dome: not drawn, a line in the report. The Scanline
+Renderer draws the five projections the same way. A script that puts a Bitmap into the environment slot gets spherical
+environment coordinates whatever it set before; set afterwards they stay.
+
+**V-Ray's overrides**, over a red background (0.50196, 0, 0):
+
+| Overrides on | Floor | Sky | Mirror | Refraction |
+|---|---|---|---|---|
+| none | background | background | background | background |
+| GI (0, 0.4, 0); x 2 | 0, 0.4, 0; 0, 0.8, 0 | background | background | background |
+| GI x 2 or x 1 with a map (0.2, 0.4, 0.6) | 0.2, 0.4, 0.6 | background | background | background |
+| GI x 1, its map switched off | 0, 0.4, 0 | background | background | background |
+| reflection / refraction (0, 0, 0.4); x 2 | background | background | 0, 0, 0.4; 0, 0, 0.8 | as the mirror |
+| the same x 2 with a map (0.2, 0.4, 0.6) | background | background | 0.2, 0.4, 0.6 | 0.2, 0.4, 0.6 |
+| refraction alone (0.2 grey), x 2, or with a map | background | background | background | background |
+| reflection / refraction and refraction 0.2; x 2 | background | background | 0, 0, 0.4 | 0.2; 0.4 |
+| the same, refraction x 2 with a map (0.2, 0.4, 0.6) | background | background | 0, 0, 0.4 | 0.2, 0.4, 0.6 |
+| GI, reflection / refraction, refraction; with secondary matte: the same | 0, 0.4, 0 | background | 0, 0, 0.4 | 0.2 |
+
+- An override replaces the environment for its rays; nothing adds. The camera never sees one. A map takes the place of
+  the color **and** of the multiplier.
+- The refraction override works only while reflection / refraction is on.
+- The GI override lights over a black background too (floor 0, 0.4, 0; the rest black).
+- Secondary matte: no effect found. A plane with a VRayMtlWrapper (matte surface and "matte for secondary rays"), seen
+  in the mirror, shows the background with the override on or off, a color or a map (through the patch: on, a map). How
+  V-Ray uses it is not known; it lights no floor.
+- A map in an override faces as in the environment slot (maxdrop-zuw.4.27; a (51, 102, 153) Bitmap in the slot, so that an
+  override without effect shows). The mirror and the refraction under the reflection / refraction override, and the
+  refraction under the refraction override, read u 0.751, the seam, 0.249, 0.500 toward +X, +Y, -X, -Y of a Bitmap,
+  0.600, 0.851, 0.098, 0.349 at U offset 0.15, and a VRayBitmap's 0.5, 0.751, the seam, 0.249 at horizontal rotation 0 and
+  0.584, 0.835, 0.082, 0.333 at 30. Under the GI override a white plane tilted 45 degrees up toward each side gets the
+  cosine integral of fixture_dome.png turned that way (the Bitmap rows the same with the map in the slot):
+
+  | Map in the GI override | +X | +Y | -X | -Y |
+  |---|---|---|---|---|
+  | Bitmap | 0.501, 0.500, 0.707 | 0.707, 0.500, 0.501 | 0.500, 0.500, 0.293 | 0.293, 0.500, 0.500 |
+  | Bitmap, U offset 0.15 | 0.345, 0.500, 0.608 | 0.608, 0.499, 0.656 | 0.655, 0.499, 0.391 | 0.392, 0.500, 0.344 |
+  | VRayBitmap, horizontal rotation 0 | 0.293, 0.500, 0.500 | 0.499, 0.500, 0.707 | 0.707, 0.500, 0.501 | 0.500, 0.501, 0.294 |
+  | VRayBitmap, horizontal rotation 30 | 0.332, 0.500, 0.591 | 0.591, 0.500, 0.669 | 0.669, 0.500, 0.409 | 0.409, 0.501, 0.330 |
+
+**A Skylight**, V-Ray current: nothing. A Skylight (0, 0.4, 0) lights no floor and shows nowhere, over black or red, at
+multiplier 1, 2 or 5, with "use scene environment", with a map, two of them, its shadows on, under brute force, light
+cache or irradiance map; over red the floor is the background's 0.50196 (0.5 with the irradiance map). In the same
+scene the Scanline Renderer gives the floor 0, 0.4, 0. The Scanline Renderer (a white Standard floor):
+
+| Scene | Floor |
+|---|---|
+| a white background, an Omni of multiplier 0 (without any light 3ds Max's default lights give 0.866) | 0 (the camera sees 1) |
+| a white Skylight x 1; x 0.5, over red | 1; 0.5 |
+| a Skylight (0, 0.4, 0) over red | 0, 0.4, 0 |
+| the same, "use scene environment", over red; over a Bitmap (51, 102, 153) | 1, 0, 0; 0.2, 0.4, 0.6 |
+| the same, a white map at 70 % | 0.7, 0.82, 0.7: the map mixed over the color |
+
+So there a Skylight's color x multiplier is the floor's value, and the environment lights nothing by itself. A mirror
+and a refraction (Raytrace maps in a Standard material) show the environment, not the Skylight: over (0.50196, 0, 0)
+with a Skylight (0, 0.4, 0) the refraction is 0.50196, 0, 0 and the mirror 0.45179, 0, 0, 0.9 of it, as without the
+Skylight; over a Bitmap 0.2, 0.4, 0.6 and 0.9 of that. (The Scanline Renderer clips at 1. The red of the table is
+255.)
+
+More of the Skylight under the Scanline Renderer (maxdrop-zuw.4.28; its control a white Skylight x 1: 1.0000; cast shadows
+on and off give the same where both were rendered):
+
+| Skylight | Multiplier 1 | 0.5 | 1.5 |
+|---|---|---|---|
+| (0.6, 0, 0) under a map (0.2, 0.4, 0.6) at 100 % | 0.2, 0.4, 0.6 | 0.1, 0.2, 0.3 | 0.3, 0.6, 0.9 |
+| the same map at 70 % | 0.32, 0.28, 0.42 | 0.16, 0.14, 0.21 | 0.48, 0.42, 0.63 |
+| "use scene environment", over (0, 0.8, 0) | 0, 0.8, 0 | 0, 0.4, 0 | |
+| the same over a Bitmap (0.2, 0.4, 0.6) | 0.2, 0.4, 0.6 | 0.1, 0.2, 0.3 | |
+
+- The multiplier multiplies the map, the mix and the environment as it does the color.
+- It lights from all around: a white surface alone under a white Skylight reads 1 facing up, sideways, 45 degrees down and
+  straight down, a box from below too; with "use scene environment" under a white environment a 0.50196 grey one reads
+  0.50196 in all of them. Where
+  the Skylight's node stands and how it is turned changes nothing.
+- Its map faces as in the environment slot. fixture_dome.png on white surfaces tilted 45 degrees up:
+
+  | Map | +X | +Y | -X | -Y |
+  |---|---|---|---|---|
+  | Bitmap | 0.500, 0.500, 0.707 | 0.707, 0.500, 0.500 | 0.500, 0.500, 0.293 | 0.293, 0.500, 0.500 |
+  | Bitmap, U offset 0.15 | 0.345, 0.500, 0.608 | 0.608, 0.500, 0.656 | 0.656, 0.500, 0.392 | 0.392, 0.500, 0.345 |
+
+  These are the cosine integrals of the image turned as in the slot, and V-Ray's under the GI override above. A
+  VRayBitmap at horizontal rotation 0 and 30 follows its rule of the slot, its own U offset 0.15, U tiling 2 and W angle
+  30 without effect, a Bitmap of U offset 0.15 taken by "use scene
+  environment" gives the same as the Skylight's own.
+
+**A Skylight under Corona 12**: nothing (maxdrop-zuw.4.28). A Skylight (0, 0.4, 0) over black and over (0.50196, 0, 0), at
+multiplier 1 and 5, without cast shadows, with "use scene environment" and with a map leaves a white patch, a mirror, a
+refraction and the camera as without it; a CoronaLight in the same scene lights the patch.
+
+**A dome and the environment**, a dome (0, 0, 0.4) over the red background:
+
+| Dome | Floor | Sky | Mirror | Refraction |
+|---|---|---|---|---|
+| visible | 0, 0, 0.4 | dome | dome | dome |
+| invisible | 0, 0, 0.4 | background | dome | background |
+| affect diffuse off | background | dome | dome | dome |
+| affect reflections off | 0, 0, 0.4 | dome | background | dome |
+| affect specular off | 0, 0, 0.4 | dome | black | dome |
+| off | background | background | background | background |
+| visible, GI and reflection / refraction overrides 0.2 | 0, 0, 0.4 | dome | dome | dome |
+| invisible, the same overrides | 0, 0, 0.4 | background | dome | 0.2 |
+| visible, reflection / refraction 0.2 and refraction (0, 0.4, 0) | 0, 0, 0.4 | dome | dome | dome |
+| invisible, the same two | 0, 0, 0.4 | background | dome | 0, 0.4, 0 |
+| invisible, the same two, affect reflections off | 0, 0, 0.4 | background | 0.2 | 0, 0.4, 0 |
+| invisible, the same two and GI (0.4, 0.4, 0), affect diffuse off | 0.4, 0.4, 0 | background | dome | 0, 0.4, 0 |
+
+The environment does not add to a dome: a dome replaces it, override or not, for the rays the dome serves, and the
+rays it leaves (an invisible dome's camera and refraction rays, diffuse switched off, reflections switched off) get
+what they would without it. Over a map the same (an invisible dome: the sky and the refraction show the map). A dome
+with GI off still lights the floor (0.3997).
+
+**Ambient (51, 102, 153), tint (255, 128, 64), level 0.5**, each changed alone:
+
+| Lit by | Ambient | Tint | Level |
+|---|---|---|---|
+| V-Ray: the background, a map, the GI override, a VRayLightMtl floor | nothing | nothing | nothing |
+| V-Ray: a VRaySun | nothing | nothing | nothing |
+| V-Ray: an Omni, a dome or a sphere VRayLight in the default units | nothing | multiplies | multiplies |
+| V-Ray: a sphere VRayLight in W | nothing | its color, the mean of the three channels kept (0.36081 to 0.61751, 0.30997, 0.15498) | nothing |
+| Scanline: a Skylight | adds 0.2, 0.4, 0.6 to the floor | multiplies | multiplies |
+| Scanline: the background, without a Skylight | the floor 0.2, 0.4, 0.6 | nothing | nothing |
+
+The dome's sky and mirror take the tint and the level too. V-Ray lights nothing with the ambient color alone.
+
+**Gamma.** The internal value of the environment is that of any swatch or image ([Scene gamma](#scene-gamma)), the
+same on the floor and in the sky:
+
+| Source, 128 grey | gamma off | gamma on (input 2.2) |
+|---|---|---|
+| background, GI override color | 0.50196 | 0.50196 |
+| Bitmap in the slot or in the GI override | 0.50196 | 0.21952 |
+| VRayBitmap Auto | 0.21586 | 0.21586 |
+
+A map of light and dark parts (maxdrop-zuw.4.26), the white floor under a Bitmap in the slot; its directions are the same
+in both:
+
+| Bitmap | gamma off | gamma on (input 2.2) |
+|---|---|---|
+| fixture_dome.png (each channel 0 or 1), U offset 0.15 | 0.4998, 0.5002, 0.5000 | the same |
+| a ramp, red u, green v | 0.4996, 0.7529, 0 | 0.3135, 0.5504, 0 |
+
+With the gamma on V-Ray decodes the image first and adds up the light, as the World does.
+
+**What that means for the World** (one source per kind of ray; the values are V-Ray's pixels, and a Cycles floor under a
+World of strength S is S: [VRayLight](#vraylight), derived here, not rendered):
+
+- V-Ray dome light: as today with its three affect switches on, but for two things: an invisible dome's refraction
+  shows the environment, or the override that serves it, and the tint and the level multiply a dome in the default
+  units, for every ray. With a switch off V-Ray does otherwise than the World of 1.2.0 (what MaxDrop makes now: [The
+  World MaxDrop makes](#the-world-maxdrop-makes)): with diffuse off the environment (or the GI override) lights the
+  floor, with reflections off the mirror shows the environment (or its override), with specular off the mirror is
+  black. A dome of multiplier 1 in the default units and a white background are the same light: the World's strength
+  is the background's value x 1500 / (683 π) x Light Strength.
+- V-Ray's overrides: GI for the diffuse rays, reflection / refraction for the glossy and the transmission rays,
+  refraction for the transmission rays when the one before is on too: color x multiplier, or the map without the
+  multiplier. The camera, and the rays whose override is off, get the environment.
+- Corona's own environment: not a V-Ray source; [Corona lights, measured](#corona-lights-measured).
+- Skylight: V-Ray does otherwise, it ignores one; with V-Ray current the environment is the World and the Skylight a
+  dropped light. Under the Scanline Renderer it is color x multiplier (its map mixed in by its amount, or the
+  environment in "use scene environment") for the diffuse rays only: the camera, a mirror and a refraction get the
+  environment.
+- 3ds Max's environment: the map with Use Map on, else the background, for every ray at its own value; under the
+  Scanline Renderer not for the diffuse rays. Ambient, tint and level change nothing in it. In a gamma-off scene the
+  camera's rays need the value decoded, as a dome's do (maxdrop-6n0.6.21, [Scene gamma](#scene-gamma)).
+
+The checks: fixture_dome.png lights the floor 0.5006, 0.5000, 0.4997 with brute force, the same with V-Ray's default
+engines (brute force and light cache), 0.4965, 0.4966, 0.4980 with the irradiance map, and 0.4999, 0.5000, 0.4999 with
+four times the pixels and the subdivisions; the background (51, 102, 153) 0.2, 0.4, 0.6 with that sampling and with the
+light cache. Not measured: a Bitmap's V offset, mirror and real-world scale in the environment; the secondary matte
+override where it does something; a rough reflection; a map in the environment other than an image and a
+[VRaySky](#daylight-measured) (one in the GI override, x 3, lights the floor as in the slot: the multiplier is ignored
+there too).
+
+### The World MaxDrop makes
+
+A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment.py`, a Skylight
+`convert/skylight.py`; the build `build/world.py`).
+"Background" in the table is the environment: its map when that is converted, else the background color.
+
+| | Camera | Diffuse | Glossy | Transmission |
+|---|---|---|---|---|
+| background, V-Ray or Corona current | background | background | background | background |
+| background, the Scanline Renderer or another one (a line for that) current | background | none | background | background |
+| visible dome | dome | dome | dome | dome |
+| invisible dome | background | dome | dome | background |
+| dome with affect diffuse off | dome | background, as without the dome | dome | dome |
+| dome with affect specular and reflections off | dome | dome | background | dome |
+| V-Ray current, GI override on | background | the override | background | background |
+| V-Ray current, reflection / refraction override on | background | background | the override | the override |
+| the same with the refraction override on | background | background | reflection / refraction | refraction |
+| the Scanline Renderer current, a Skylight on | background | the Skylight | background | background |
+| Corona current, its direct override on | the override | background | background | background |
+| Corona current, its reflections override on | background | background | the override | background |
+| Corona current, its refractions override on | background | background | background | the override |
+
+- The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
+  ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
+  1 (1.43 times it at the default). With the gamma off the camera sees the value decoded, as a dome's.
+- A black background is no source, as every new scene has one: without a dome, a converted map, one of
+  V-Ray's or Corona's overrides or a Skylight that lights no World is made (the scene keeps its own, no line), and a
+  dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray shows the black there).
+- A map in use (Use Map on, a map at reference 5) that is a Bitmap or a VRayBitmap in spherical environment mapping is
+  the environment, over a black background too. Its image is converted as a dome's texture ([VRayLight](#vraylight): the
+  turn, the Output's amount, the gamma rule), at the strength of a white background, in the world's frame. A Bitmap's
+  U offset is subtracted from u, as V-Ray does above, on a dome's Bitmap too (maxdrop-zuw.4.26); its V offset, tiling,
+  mirror and angles are a line. No fixture has a VRayBitmap in the slot: its rule is the measured row above, its own
+  coordinates, which V-Ray ignores, are not used and no line. Under Corona a map has the background's strength and
+  V-Ray's directions, as Corona 12 renders it ([Corona lights, measured](#corona-lights-measured), maxdrop-zuw.4.26).
+- Another mapping (a line naming it: V-Ray shows a Bitmap in texture coordinates as its center texel, a screen one by
+  the frame) or another class of map (a line naming it) is not converted, and the background color stands in for it. So
+  it does, with a line, for an image that is not found or does not load; a black one then leaves the scene its World.
+- V-Ray's overrides (maxdrop-zuw.4.10; the renderer's block 7 above) stand between the dome and the environment: the
+  rays a dome serves see the dome, the camera never sees an override. Strength: the color x the multiplier in a white
+  background's unit, or the map alone, its multiplier left out. Its map is converted as the environment's (a Bitmap or a
+  VRayBitmap in spherical mapping), with the same directions, a Bitmap's U offset too, as V-Ray's (above,
+  maxdrop-zuw.4.27). Another map, or an image that is not there: the color x the
+  multiplier and a line. An override that is on and black makes its rays see black, but when the environment and every
+  override are black no World is made. A line each: the secondary matte override, a refraction override without the
+  reflection / refraction one, an override a dome hides. A block without an override's five ids at their types (bool,
+  color, float, texture map, bool) has none.
+- With an override or a Skylight over a black environment and no dome the rays without a source see black.
+- A Skylight (maxdrop-zuw.4.11, `convert/skylight.py`) with the Scanline Renderer current feeds the diffuse rays, as
+  measured above; a dome that serves them comes first (a line). The first Skylight node that is on is the light (a black
+  one too: the next one is not used in its place), another one, an instance too, a line, one that is off nothing. Its
+  strength: the color x the multiplier in a white background's unit. Its map, a Bitmap or a VRayBitmap in spherical
+  environment mapping, is mixed over the color by its amount a, a x map + (1 - a) x color (the 70 % row above); another
+  map, or an image that is not there, is a line, and the color stands in for it. In scene environment mode the
+  environment's map or background color x the multiplier, its own color and map left out. A black one is a line and no
+  source. With V-Ray or Corona current, which render nothing for a Skylight, and with another renderer, where what it does
+  is not known, each Skylight that is on is not built (a line). Its light comes from all around, as a spherical dome's, and
+  its map faces as the environment slot's, a Bitmap's U offset included, both as measured above (maxdrop-zuw.4.28).
+- A VRaySky in use (maxdrop-zuw.4.14, `convert/vraysky.py`) is the environment too, over any background: Blender's Sky
+  Texture ([Blender's Sky Texture, measured](#blenders-sky-texture-measured)), its sun turned to the one the sky
+  follows ([Which sun](#daylight-measured)): the last VRaySun made that is on, all its settings but the filter color,
+  or the node of "manual sun node" with the sky's own settings. "The last made" has the highest node handle (`0x0A32`,
+  [Nodes](#nodes)); no fixture has two suns; several are a line. Preetham and Hosek are Blender's own models, with the
+  turbidity and the ground albedo; PRG Clear Sky, CIE Clear and CIE Overcast get its physical sky (Nishita on 4.x,
+  Single Scattering on 5.x), a line. No disc: the VRaySun is a light.
+- The sky's strength: a white background's unit x the intensity multiplier x (V-Ray's floor / Blender's at strength 1),
+  so the ground gets V-Ray's light, E above, whatever the model; the two CIE skies' is the indirect horizontal
+  illumination at every height from 2 degrees up, the lowest rendered. Between the measured heights with the sun up,
+  and between the turbidities, that quotient is interpolated, not V-Ray's light: with each row from 2 to 60 degrees
+  left out in turn the light is met within 5 % at turbidity 2.5 (PRG Clear Sky, Preetham; the light itself
+  interpolated: within 21 %), Preetham's row of 30 degrees within 6 % at the others, with a turbidity left out within
+  5.5 %; the row at 0 within 9 %. Below the horizon the logarithm of V-Ray's light is interpolated (the quotient there
+  rises from 1.7 at -2 degrees to 9.8 at -5 and would brighten the ground as the sun sinks): with the row at -2 left
+  out it is met within 26 %. Below the lowest measured height (2 degrees for Preetham, Hosek and CIE, 10 for the
+  turbidities other than 2.5, -5 for PRG Clear Sky) and above the highest (60 for those turbidities) that row's
+  quotient counts. For Hosek the quotient is the same at every height and turbidity (181.1 to 183.1), and a white
+  ground raises the floor at 45 degrees 1.47 times in both: it is V-Ray's sky in other units. Only the mean of the
+  three channels is met.
+- A line each when the World shows the sky: a blend angle, a horizon offset, a ground albedo other than 0.2 without
+  Hosek (V-Ray's PRG floor is 1.46 times as bright over a white ground), a colored one with it, the turbidity of a CIE
+  sky, the own filter color of a sky with a manual node. A sky that follows no sun, as the scene has none, is not made
+  (V-Ray draws one whose settings are not known) and the background color stands in for it, a line; a manual node with
+  none picked is a sun straight above, a line. An intensity multiplier of 0, or a CIE sky without illumination, is a
+  black sky: no World.
+- With the gamma off the camera sees the sky as light, not decoded as a color is: the sun and the ground it lights are
+  light too, and a sky's values (up to some hundreds) decoded before the camera's exposure would be white. A VRaySky in
+  one of V-Ray's overrides or as a Skylight's own map is not converted. Under Corona a VRaySky is taken as the
+  background is, not measured.
+- Under Corona (maxdrop-zuw.4.18; the renderer's block 0, [Corona lights](#corona-lights)) "background" is what
+  `bg.source` names: 0 and 3 3ds Max's environment, 1 Corona's own (`bg.color`, or the map in `bg.texmap` when 1013 is
+  on), and then 3ds Max's color and slot map count for nothing, without a line. 2, LightMix's multiple maps, and a value
+  that is not known are a line and no source; LightMix keeps the overrides, each `bg.mapCount` times as bright, as
+  measured (maxdrop-zuw.4.30), with an unknown value they are a line too. A count of 0 is no World; one that cannot be
+  read, is negative or above 100 counts as 1. A line each. The three overrides count over 3ds Max's environment as over
+  Corona's own, as measured ([Corona lights, measured](#corona-lights-measured)); each serves its own rays alone, unlike
+  V-Ray's reflection / refraction one, and none lights a surface. White, the environment's and an override's, is 1
+  W/m²/sr x Light Strength; the camera sees a direct override with the gamma off as a background, the value decoded. A
+  map there and in an override is converted as the environment's, as bright and turned as Corona renders it
+  (maxdrop-zuw.4.30). Another map, or an image that is not there: the color, a line. A renderer whose block has no 1057
+  of type 1 (another Corona) is a line, and 3ds Max's environment is used, without overrides.
+- A CoronaSky in use under Corona (maxdrop-zuw.4.19, `convert/coronasky.py`), in the environment slot or in `bg.texmap`,
+  is the environment as a VRaySky is: Blender's Sky Texture without a disc, turned to its sun, the one Corona took when
+  it last rendered (measured, maxdrop-zuw.4.30). Automatic (110 is 0): of the CoronaSuns that are on, the hidden ones
+  (the node's flag, its layer's or that of a layer above, which was not rendered) only when no other is, the one 111
+  names; when it names none of them the first in scene order, a line with several. A sun switched on or off after that
+  render can change Corona's pick, which the file does not show. By hand: the CoronaSun in 109; none there, or a node
+  that is none, as automatic, a line. A CoronaSun that is off, all of them when automatic, and a scene without one (or
+  with none that can be read) are a sun straight above, a line. Under another renderer a CoronaSky is a line.
+- Its strength: a white environment's unit x the intensity multiplier x (Corona's floor / Blender's at strength 1).
+  Preetham is 16.64 to 16.73 and Hosek & Wilkie 108.0 to 109.1 times Blender's from 90 degrees to below the horizon and
+  at turbidity 2, 2.5, 3.5, 5 and 10: the same skies in other units, so the turbidity (2 to 10) and Hosek's ground
+  albedo (the mean of the ground color, within 3 %) are left to Blender's model. PRG Clear Sky gets the physical sky (a
+  line) at Corona's floor by height and turbidity, held past the ends of its range, 1.81 and 4.89 (Corona's
+  documentation; the floors at 1.7, 5 and 10 are theirs within 0.6 %); its turbidity and its ground color change the
+  strength alone (a line each), the ground color by the shares above, linear between black, 0.2 and white (within 2 % of
+  the grounds rendered). Rawa-fake gets the physical sky at its one floor, whatever the height and turbidity. Between
+  the heights the quotient is interpolated.
+- A line each when the World shows the sky: a horizon blur, an altitude, a volume effect, clouds, contrails or an "affect
+  ground" that is not a new CoronaSky's (0, 0, off, off, off, on: the class dump of maxdrop-zuw.1, Corona 12), a colored
+  ground with Hosek & Wilkie, Rawa-fake's colors and amounts. A
+  CoronaSky in one of Corona's overrides or in LightMix's list is not converted.
+- With Use Map off a map counts for nothing. An ambient color, a tint, a level that are not the
+  defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
+- One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).
+
+Blender side, rendered with a color per kind of ray on 4.2.23, 4.5.16 and 5.2: the Light Path node tells camera rays,
+then Is Glossy Ray (reflections and refractions), then Is Reflection Ray. Cycles gives each surface its own source on
+all three. When a source is not one color in every direction (an image, a hemisphere), Cycles samples the World as a
+light without a kind of ray and takes the last branch, the diffuse one: a rough mirror (roughness 0.4) then got an
+eighth of its light from the diffuse source with images (0.125, on all three), a fifth with a hemisphere (0.2, on
+5.2), none with plain colors. EEVEE has one lookup for reflections and refractions, so glass shows the mirrors'
+source; in 4.2 and 4.5 the diffuse light comes from it too. EEVEE ignores the switched-off kinds
+(`cycles_visibility`). environment_vray_color over a white diffuse plane, Cycles 5.2: 0.0612, 0.1559, 0.3514, as sRGB
+0.2745, 0.4313, 0.6274, V-Ray's (70, 110, 160) / 255 times 0.9998. environment_vray_map, Cycles 5.2 (maxdrop-zuw.4.9):
+the sky toward +X, +Y, -X, -Y is blue, white, red, green at +20 degrees and yellow, black, cyan, magenta at -20, as in
+V-Ray, 0.9997 where that is 1. The white floor: 0.4932, 0.4873, 0.4933, and 0.4999, 0.4998, 0.4998 with the Environment
+Texture's Closest interpolation (the Linear one, which MaxDrop leaves on, darkens the borders between the colors of this
+64 pixel wide image). V-Ray's numbers are 0.5006, 0.5000, 0.4997, the same half of an image of 0 and 1. But the scene's
+gamma is off, so V-Ray's 0.5 is a displayed value, 0.214 as light: against that the World's floor is 2.3 times as bright
+(0.735 as sRGB). It is the difference of [Scene gamma](#scene-gamma): V-Ray adds up the stored values, the World the
+decoded ones, which agree for an image of one value and not for one of light and dark parts. The sky, mirror and glass
+agree. With the gamma on V-Ray decodes the image first ([Scene gamma](#scene-gamma)), so its floor is the World's
+(maxdrop-zuw.4.26): 0.4998, 0.5002, 0.5000 under this image, and under a ramp 0.3135, 0.5504 where Cycles 5.2 gives the
+import 0.3102, 0.5431 (V-Ray decodes by the power 2.2, Blender by the sRGB curve).
+
+A dome light's Bitmap of U offset 0.15 (fixture_dome.png), Cycles 5.2 (maxdrop-zuw.4.26): the sky toward +X, +Y, -X, -Y
+is blue, white, red, green above and yellow, black, cyan, magenta below, and locked to the dome turned 90 degrees about Z
+green, blue, white, red above, as in V-Ray.
+
+The fixture environment, Cycles 5.2 (maxdrop-zuw.4.10), a white diffuse plane, a mirror, an IOR 1 refraction and the
+sky, the images of its maps missing, so each source is a color. Read as with the gamma on (the swatches at their stored
+values, V-Ray's pixels): the floor 0.3999, 0.7331, 1.3329 against (60, 110, 200) / 255 x 1.7 = 0.4, 0.7333, 1.3333;
+the mirror 0.4704, 0.3528, 0.2352 against 0.4706, 0.3529, 0.2353; the refraction 0.1724, 1.7241, 0.7758 against 0.1725,
+1.7255, 0.7765; the sky 0.1568, 0.3136, 0.4704, the background. With a (51, 102, 153) image as the GI map the floor is
+0.0331, 0.1328, 0.3185, V-Ray's VRayBitmap (0.0331, 0.1329, 0.3185) without the 1.7. As the file is, with the gamma off,
+the colors are decoded and the multiplier stays linear, as a dome's: the floor is 0.0768, 0.2650, 0.9816, as sRGB 0.307,
+0.552, 0.992 where V-Ray shows 0.4, 0.733, 1.333; at multiplier 1 the two agree. EEVEE: in 5.2 the floor has the GI
+override's light (0.0762, 0.2617, 0.9688) and glass the mirrors' source; in 4.2 and 4.5 the floor has the mirrors'
+source too (0.344, 0.182, 0.076), so a GI override alone over a black environment lights nothing there.
+
+The sky of daylight_vray, Cycles 5.2 (maxdrop-zuw.4.14), its sun light hidden, a white diffuse plane, Light Strength
+1.43: 3.020, 3.797, 4.953, the mean 3.923. V-Ray's floor at 15 degrees is not measured; half way between its rows of 10
+and 20, x 0.6, is 3.860 (1.016 of it). At measured heights, where the rule meets V-Ray's row by construction (this
+checks the units, the wiring and Blender's table), the sun of the same file moved: the mean is 0.9997, 0.9996 and
+0.9997 of V-Ray's at 10, 20 and 45 degrees (PRG Clear Sky), 1.0006 with Hosek at 30, 1.0063 with Hosek of turbidity 5
+at 60, 0.9999 and 0.9997 with Preetham at 30 and with turbidity 10 at 60, 0.9996 with CIE Clear at 30. By channel PRG
+Clear Sky at 45 degrees is 5.144, 6.433, 9.184 against 0.6 x (8.162, 10.53, 15.92) = 4.897, 6.318, 9.552.
+
+The Corona fixtures, Cycles 5.2, Light Strength 1, every object and light hidden. corona_lights (maxdrop-zuw.4.18), a
+white diffuse plane, a mirror, an IOR 1 refraction and the sky: 1.000 of `bg.color`, the reflections, the refractions and
+the direct override, decoded (the file's gamma is off), in every channel. corona_environment's floor
+(maxdrop-zuw.4.19), the sun at 20 degrees, a row, x 0.7: the mean is 1.0028 of Corona's Hosek & Wilkie with the turbidity
+and the ground color read as 2.5 and 0.2, 0.9989 of its PRG Clear Sky, 1.0004 of its Preetham; by channel Hosek is 2.691,
+4.066, 6.109 against 2.697, 4.082, 6.052, PRG Clear Sky 2.783, 3.485, 4.671 against 2.756, 3.366, 4.831. As the file is
+(turbidity 3.5, a ground of 0.301) the floor is 3.516, 4.776, 6.521, 1.010 of Corona's mean. With other skies in its
+place (maxdrop-zuw.4.30; 17 floors: PRG at the ends of its range, at 2, 0 and -2 degrees and over black and white,
+Rawa-fake at 90, 20 and 0, Preetham and Hosek at other turbidities) the mean is within 1 % of the rows of [Corona
+lights, measured](#corona-lights-measured), 2.5 % for Hosek over white.
+
+The Skylights, Cycles 5.2 (maxdrop-zuw.4.11), a white diffuse plane. Read as with the gamma on: environment_sky's floor
+is 1.1761, 1.2937, 1.4995 against (200, 220, 255) / 255 x 1.5 = 1.1765, 1.2941, 1.5, lights_standard's 0.6648, 0.6648,
+0.6998 against (0.95, 0.95, 1) x 0.7 = 0.665, 0.665, 0.7, 0.9997 of it; the camera sees black. As the files are, with the
+gamma off, the color is decoded and the multiplier stays linear, as a dome's: 0.8661, 1.0732, 1.4995, as sRGB 0.939,
+1.032, 1.194 where the Scanline rule gives 1.1765, 1.2941, 1.5 (it clips at 1), and 0.6228, 0.6228, 0.6998, as sRGB
+0.811, 0.811, 0.854 where it gives 0.665, 0.665, 0.7. A map is mixed in as light there too.
+
+### Daylight, measured
+
+V-Ray 5.2 renders of a VRaySun and a VRaySky by the sun's height (maxdrop-zuw.4.5; `3dsmaxbatch`; the scenes are not
+committed). The setup: millimeters, 3ds Max's gamma off, V-Ray linear color mapping, gamma 1, clamp off, no default
+lights, image filter off, bucket sampler; a white VRayMtl floor 20 m square; a Targetcamera 0.9 m above it, FOV 60
+degrees, no exposure; a 64 x 64 float bitmap, the mean of the 8 x 8 center pixels, `getPixels ... linear:true`. GI on
+(brute force, no secondary engine) for the sky; it changes nothing for the sun alone (the zenith alike on and off). The
+control, first in every session: a sun of multiplier 1 at the zenith renders 80.389, 66.537, 58.516; the mean of the
+three, 68.48, is the 68.5 of [Power, measured](#standard-and-photometric-lights).
+
+A pixel p is 1500 p lx or 1500 p / 683 W/m² on the floor, the channels taken alike: the sun's zenith mean is 102.7 klx
+or 150.4 W/m². A Blender sun of that strength at Light Strength 1.43 renders p (derived, not rendered).
+
+The defaults of a new VRaySun and VRaySky: sky model 4 (PRG Clear Sky), turbidity 2.5, ozone 0.35, water vapour 2,
+ground albedo (51, 51, 51), blend angle 0.5, horizon offset 0, size and intensity multiplier 1, color mode 0, filter
+white, indirect horizontal illumination 25000.
+
+**The sun alone**, by its height in degrees: the horizontal floor, and the floor turned to face the sun (that times the
+sine of the height is the horizontal value within 0.15 % down to 1 degree). "Strength" is the mean of the three facing
+channels over the zenith's, "color" the facing channels over their mean.
+
+| Height | Model 4: floor | facing the sun | strength | color | Models 0 to 3: floor | facing the sun | strength | color |
+|---|---|---|---|---|---|---|---|---|
+| 90 | 80.39 66.54 58.52 | 80.39 66.54 58.52 | 1.0000 | 1.174 0.972 0.854 | 77.07 63.59 51.33 | 77.07 63.59 51.33 | 1.0000 | 1.204 0.994 0.802 |
+| 80 | 79.35 65.96 57.52 | 80.57 66.97 58.4 | 1.0025 | 1.174 0.976 0.851 | 75.67 62.37 50.22 | 76.84 63.33 51 | 0.9956 | 1.206 0.994 0.800 |
+| 70 | 74.8 61.63 53.82 | 79.6 65.58 57.27 | 0.9854 | 1.179 0.972 0.849 | 71.51 58.72 46.93 | 76.1 62.49 49.94 | 0.9820 | 1.211 0.994 0.795 |
+| 60 | 68.47 56.2 48.06 | 79.06 64.9 55.5 | 0.9709 | 1.189 0.976 0.835 | 64.73 52.8 41.61 | 74.75 60.97 48.04 | 0.9571 | 1.220 0.995 0.784 |
+| 50 | 58.29 47.8 40.57 | 76.09 62.39 52.96 | 0.9319 | 1.192 0.978 0.830 | 55.57 44.82 34.5 | 72.54 58.51 45.04 | 0.9171 | 1.236 0.997 0.767 |
+| 45 | 53.17 42.77 35.83 | 75.19 60.48 50.67 | 0.9070 | 1.211 0.974 0.816 | 50.19 40.16 30.39 | 70.98 56.79 42.98 | 0.8893 | 1.247 0.998 0.755 |
+| 40 | 47.22 37.69 31.04 | 73.46 58.64 48.29 | 0.8780 | 1.222 0.975 0.803 | 44.35 35.11 26 | 69 54.63 40.44 | 0.8545 | 1.262 0.999 0.740 |
+| 30 | 34.03 26.12 20.48 | 68.06 52.24 40.96 | 0.7849 | 1.266 0.972 0.762 | 31.55 24.17 16.7 | 63.09 48.33 33.4 | 0.7543 | 1.307 1.001 0.692 |
+| 25 | 27.18 20.49 15.28 | 64.32 48.49 36.15 | 0.7251 | 1.295 0.976 0.728 | 24.76 18.46 12.06 | 58.58 43.68 28.53 | 0.6812 | 1.344 1.002 0.654 |
+| 20 | 20.08 14.4 10.15 | 58.71 42.09 29.67 | 0.6350 | 1.350 0.968 0.682 | 17.88 12.8 7.671 | 52.28 37.42 22.43 | 0.5840 | 1.399 1.001 0.600 |
+| 15 | 13.02 8.762 5.529 | 50.31 33.85 21.36 | 0.5136 | 1.430 0.962 0.607 | 11.16 7.463 3.873 | 43.11 28.84 14.96 | 0.4527 | 1.488 0.995 0.517 |
+| 10 | 6.353 3.739 1.91 | 36.59 21.53 11 | 0.3364 | 1.588 0.935 0.477 | 5.081 2.979 1.158 | 29.26 17.16 6.666 | 0.2764 | 1.654 0.970 0.377 |
+| 7 | 2.984 1.482 0.5804 | 24.48 12.16 4.762 | 0.2015 | 1.774 0.881 0.345 | 2.192 1.098 0.2926 | 17.99 9.008 2.4 | 0.1531 | 1.836 0.919 0.245 |
+| 5 | 1.28 0.5242 0.1403 | 14.69 6.015 1.609 | 0.1086 | 1.975 0.809 0.216 | 0.856 0.3549 0.05524 | 9.821 4.072 0.6337 | 0.0757 | 2.028 0.841 0.131 |
+| 3 | 0.2609 0.07255 0.007416 | 4.985 1.386 0.1417 | 0.0317 | 2.296 0.638 0.065 | 0.1595 0.04629 0.0005901 | 3.048 0.8844 0.01127 | 0.0205 | 2.319 0.673 0.009 |
+| 2 | 0.05797 0.011 0 | 1.66 0.315 0 | 0.0096 | 2.521 0.479 0.000 | 0.03752 0.007854 0 | 1.074 0.2249 0 | 0.0068 | 2.481 0.519 0.000 |
+| 1 | 0.003393 0.000275 0 | 0.1941 0.01574 0 | 0.0010 | 2.775 0.225 0.000 | 0.003706 0.0004374 0 | 0.212 0.02503 0 | 0.0012 | 2.683 0.317 0.000 |
+
+- At 0 and below the horizon (-2 and -5 rendered) the floor is black and a surface facing the sun gets less than
+  0.0007 (model 4) or 0.025 (the others). The columns of models 0 to 3 are model 3's; at 45 and 10 degrees all four
+  give the same sun.
+- **For a rule:** a Blender sun shines on a surface facing it, so its strength is 1500 / 683 times the facing column,
+  per channel, times the intensity multiplier: the zenith mean 150.4 W/m² (model 4) or 140.6 (models 0 to 3) times
+  "strength" times "color". Linear interpolation between the rows, each row left out in turn,
+  is off by at most 0.033 of the zenith's red (at 15 degrees; the kept table has half that spacing); interpolating
+  the logarithm is worse (0.056). MaxDrop's rule (`convert/lights/sun.py`, maxdrop-zuw.4.13) is this table, the facing
+  columns; up to 1.2.0 every sun had 146.4 W/m² (the rules source's 100 klx / 683) and its filter color.
+- **Turbidity** moves models 0 to 3 only (model 4 renders the same at 2 to 10, and with any ozone and water vapour). At
+  2.5 the table; at another turbidity T each channel is multiplied by exp(-k m (T - 2.5)), k = 0.083, 0.104 and 0.137
+  (red, green, blue), m the air mass 1 / (sin h + 0.50572 (h + 6.07995)^-1.6364), h in degrees: within 0.011 of the
+  zenith's red for T 2 to 10 and heights 5 to 90, and for T 20 at the four heights below (model 3; model 0 gives the
+  same at 45 degrees for 2, 4.5 and 10). The floor under model 3:
+
+| Turbidity | 90 degrees | 45 degrees | 20 degrees | 10 degrees |
+|---|---|---|---|---|
+| 2 | 80.18 66.89 54.82 | 53.1 43.14 33.37 | 20.13 14.86 9.324 | 6.435 3.997 1.707 |
+| 2.5 | 77.07 63.59 51.33 | 50.19 40.16 30.39 | 17.88 12.8 7.671 | 5.081 2.979 1.158 |
+| 3 | 74.08 60.46 48.06 | 47.43 37.38 27.68 | 15.87 11.02 6.307 | 4.004 2.219 0.7818 |
+| 5 | 63.15 49.37 36.89 | 37.77 28.02 19 | 9.792 6.028 2.856 | 1.523 0.6775 0.1546 |
+| 10 | 42.12 29.63 18.93 | 21.14 13.54 7.327 | 2.828 1.309 0.3666 | 0.1279 0.03393 0.0005572 |
+| 20 | 18.32 10.52 4.839 | 6.366 3.088 1.019 | 0.2169 0.05901 0.002077 | 0.0008702 7.968e-05 0 |
+
+- **Ozone** (model 3; MaxDrop keeps 0.35's sun, a line in the report: green at 10 degrees is not listed and two
+  heights are no table), 0, 0.35, 0.7 and 1: at 45 degrees red 53.67, 50.19, 46.91 and 44.25, green 41.71, 40.16,
+  38.66 and 37.42, blue within 0.2 %; at 10 degrees red 6.405, 5.081, 4.011 and 3.260, blue 1.097, 1.158, 1.203 and
+  1.230. Water vapour 0 or 5: under 0.05 %. The ground albedo, the blend angle, the horizon offset and
+  `lighting_units` do not change the sun.
+- **Intensity multiplier**: linear (0.04, 1 and 2 at 45 degrees: 2.1268, 53.170 and 106.34 in red). **Size
+  multiplier**: no brightness (0.5 to 10: within 0.06 %). **Invisible**: no change on the floor.
+- **Color mode** (18), with a filter color c (0 to 1): 0 (filter) multiplies the sky model's color by c; 1 (direct)
+  replaces color and strength: a surface facing the sun gets c times the intensity multiplier at every height (white:
+  0.7071 on the floor at 45 degrees, 0.17367 at 10, the sine of the height), 1500 / 683 W/m² per unit; 2 (override)
+  keeps the strength and replaces the color: c times the mean of mode 0's three channels (white: 43.922 at 45 degrees,
+  4.0008 at 10).
+- The direction is the light's own (its -Z axis, or toward its target), not its place: a free sun 45 degrees up that
+  points straight down renders the zenith, and its sky too.
+
+**V-Ray's ray clamp.** A new renderer limits a secondary ray to 20 (`options_maxRayIntensity`, on). A sky is brighter
+than that around the sun and at the horizon, so without an exposure the floor it lights is too dark: at 45 degrees
+6.568, 8.651, 13.474 against 8.162, 10.530, 15.920 with the limit off, at 100 or at 1000. Under a VRayPhysicalCamera
+with exposure on (ISO 100, f/8, 1/200) the limit changes nothing (0.23181 on or off, 8.167 times the pixel of a white
+background there): it acts on the exposed value (derived from this one exposure; a much brighter one may reach it
+again). The unlimited column is what such a scene shows and what a rule should match.
+
+**The sky alone** (the environment map, Use Map on; its sun lights nothing: affect diffuse and specular off). The
+floor, then the sky straight up (0.6 degrees wide) and 5 degrees above the horizon toward, across and away from the
+sun. E is the floor's mean as horizontal irradiance in W/m² (1500 / 683 times it):
+
+| Model, height | Floor | Floor, ray clamp 20 | E | Straight up | Toward the sun | Across | Away |
+|---|---|---|---|---|---|---|---|
+| 4 PRG Clear Sky, 90 | 9.234 12.13 18.79 | 8.292 10.99 17.21 | 29.4 | 26.8 32.4 43.7 | 15.2 18.6 23.8 | 15.2 18.6 23.8 | 15.2 18.6 23.8 |
+| 4 PRG Clear Sky, 60 | 8.785 11.45 17.56 | 7.432 9.812 15.32 | 27.7 | 8.12 10.2 15.4 | 23.2 26 30.6 | 14.4 17.4 22.2 | 12.5 15.7 20.6 |
+| 4 PRG Clear Sky, 45 | 8.162 10.53 15.92 | 6.568 8.651 13.47 | 25.3 | 4.45 5.94 9.85 | 34.1 35.8 38.8 | 13.4 16 20.1 | 11.9 14.8 19.4 |
+| 4 PRG Clear Sky, 30 | 7.088 8.992 13.23 | 5.599 7.324 11.26 | 21.5 | 2.69 3.84 6.78 | 58.9 57.5 54.8 | 11.8 13.8 16.7 | 10.9 13.3 17.1 |
+| 4 PRG Clear Sky, 20 | 5.906 7.357 10.47 | 4.827 6.224 9.288 | 17.4 | 2 2.88 5.08 | 85 78.6 66.5 | 10.1 11.4 13.2 | 9.63 11.5 14.2 |
+| 4 PRG Clear Sky, 10 | 3.924 4.697 6.25 | 3.517 4.334 5.967 | 10.9 | 1.28 1.84 3.13 | 91.8 74.8 48.2 | 7.18 7.42 7.52 | 7.15 7.97 8.46 |
+| 4 PRG Clear Sky, 5 | 2.333 2.666 3.403 | 2.24 2.6 3.369 | 6.15 | 0.812 1.14 1.84 | 59.8 38.7 16.9 | 4.29 4.03 3.67 | 4.55 4.61 4.26 |
+| 4 PRG Clear Sky, 2 | 1.125 1.278 1.7 | 1.124 1.277 1.7 | 3 | 0.426 0.603 0.979 | 22.9 11.6 3.95 | 2.04 1.79 1.64 | 2.23 2.02 1.83 |
+| 4 PRG Clear Sky, 0 | 0.4339 0.5315 0.7809 | 0.4339 0.5315 0.7809 | 1.28 | 0.187 0.276 0.469 | 5.14 2.39 1.19 | 0.746 0.669 0.691 | 0.802 0.669 0.693 |
+| 4 PRG Clear Sky, -2 | 0.1349 0.1667 0.2722 | 0.1349 0.1667 0.2722 | 0.42 | 0.0621 0.0893 0.165 | 1.4 0.721 0.464 | 0.222 0.196 0.234 | 0.142 0.132 0.201 |
+| 4 PRG Clear Sky, -5 | 0.03828 0.05177 0.09907 | 0.03828 0.05177 0.09907 | 0.138 | 0.0184 0.0282 0.0609 | 0.414 0.217 0.18 | 0.059 0.0567 0.0828 | 0.0192 0.0304 0.0648 |
+| 0 Preetham, 90 | 12.58 19.2 35.1 | 7.081 10.91 20 | 49 | 32.9 43.2 66.6 | 20.7 22.7 29.4 | 20.7 22.7 29.4 | 20.7 22.7 29.4 |
+| 0 Preetham, 60 | 10.94 15.91 27.49 | 7.473 11.22 19.77 | 39.8 | 9.96 14.6 26.9 | 28.4 27.1 30.5 | 18.1 19.3 23.5 | 16.2 18.1 22.2 |
+| 0 Preetham, 30 | 9.738 13.42 22.34 | 6.918 10.16 17.68 | 33.3 | 4.44 7.56 15.2 | 60.3 48.9 43.5 | 17.7 18 21.2 | 17.3 18.2 21 |
+| 0 Preetham, 10 | 8.226 9.805 12.32 | 7.189 8.876 11.61 | 22.2 | 3.43 5.08 8.12 | 104 76.6 27 | 16.4 15 12 | 17 15.9 12.1 |
+| 0 Preetham, 2 | 7.184 7.933 8.013 | 6.603 7.457 7.786 | 16.9 | 3.13 4.16 5.48 | 99.1 70.8 9.36 | 14.9 12.9 7.27 | 15.6 13.8 7.33 |
+| 1 CIE Clear, 90 | 9.509 14.36 26.16 | not rendered | 36.6 | 37 48.7 75 | 14.9 16.4 21.2 | 14.9 16.4 21.2 | 14.9 16.4 21.2 |
+| 1 CIE Clear, 60 | 10.26 14.66 25.1 | not rendered | 36.6 | 9.53 13.9 25.8 | 28.2 26.9 30.3 | 16.1 17.1 20.9 | 15.3 17.1 21 |
+| 1 CIE Clear, 30 | 11.19 14.84 23.98 | not rendered | 36.6 | 4.02 6.84 13.7 | 94.5 76.7 68.1 | 18.9 19.3 22.7 | 22.4 23.6 27.2 |
+| 1 CIE Clear, 10 | 14.21 16.29 19.5 | not rendered | 36.6 | 4.49 6.64 10.6 | 326 240 84.8 | 27.3 25 20 | 36.2 33.8 25.8 |
+| 1 CIE Clear, 2 | 16.14 17.28 16.59 | not rendered | 36.6 | 5.48 7.28 9.58 | 430 308 40.7 | 33.4 29 16.3 | 45.3 40 21.2 |
+| 2 CIE Overcast, 90 to 2 | 16.19 16.99 16.83 | not rendered | 36.6 | 20.8 21.8 21.6 | 8.15 8.55 8.47 | 8.15 8.55 8.47 | 8.15 8.55 8.47 |
+| 3 Hosek, 90 | 8.829 14.86 25.04 | 6.999 11.79 20 | 35.7 | 20.4 25.6 25.3 | 21 33.2 45.5 | 21 33.2 45.5 | 21 33.2 45.5 |
+| 3 Hosek, 60 | 7.295 13.28 23.94 | 5.592 10.34 19.1 | 32.6 | 4.99 8.68 17.4 | 23.8 36.9 51.6 | 18.4 29.7 42.6 | 19.2 31.9 46.5 |
+| 3 Hosek, 30 | 6.948 11.35 18.22 | 5.586 9.444 15.77 | 26.7 | 2.78 5.18 10.6 | 48.9 58.3 58.5 | 16.8 25.1 31.7 | 23.4 35 41.8 |
+| 3 Hosek, 10 | 5.055 7.237 9.508 | 4.684 6.899 9.271 | 16 | 1.72 2.93 5.33 | 89.3 71.2 36.5 | 13.5 16 14.2 | 21.7 25 20.9 |
+| 3 Hosek, 2 | 3.073 3.394 3.163 | 3.032 3.371 3.156 | 7.05 | 1.17 1.44 1.8 | 42.5 22.7 6.08 | 8.13 6.57 3.21 | 12.6 9.46 4.17 |
+
+- The table's pixels are without the sun's disc (Invisible on where the camera looks into it: straight up at 90
+  degrees, toward the sun at 5). With it they are up to 2.1 million: the sun's Invisible (9) hides the disc in the
+  map, also under a manual node; the sky's own (7) does not. The disc never lights the floor (the same
+  with and without it), so sun and sky add: at 45 degrees 61.330, 53.293, 51.748 together, 53.170, 42.765, 35.831 and
+  8.162, 10.530, 15.920 alone.
+- **For a rule:** a Blender World whose floor is to match has the horizontal irradiance E before Light Strength 1.43
+  (its Cycles floor is then E / π, times 1.43 the pixel). E by height is the table's column; heights between its rows
+  are not measured.
+- Models 1 and 2 (CIE Clear and Overcast) take their horizontal illuminance from "indirect horizontal illumination":
+  the floor's mean times 1500 is 25000 lx at every height, half and twice that at 12500 and 50000. Overcast looks
+  the same at every height.
+- **Turbidity** (the floor's mean at 60, 30 and 10 degrees; model 4 does not use it: 6 renders as 2.5):
+
+| Model | 2 | 2.5 | 3 | 5 | 10 |
+|---|---|---|---|---|---|
+| 0 Preetham | 16.28, 16.12, 12.69 | 18.11, 15.17, 10.12 | 21.02, 16, 9.493 | 32.24, 20.63, 9.332 | 56.43, 30.82, 10.64 |
+| 3 Hosek | 13.99, 11.5, 6.981 | 14.84, 12.17, 7.267 | 15.72, 12.83, 7.523 | 21.49, 16.83, 9.039 | 52.54, 27.77, 10.56 |
+
+- At 45 degrees, model 3 and model 4: a white ground albedo gives 1.47 and 1.46 times the floor's mean, blend angle 20
+  0.95 and 0.99, horizon offset 5 0.97 and 0.98; ozone, water vapour and the size multiplier nothing.
+
+**Which sun a sky follows.**
+
+- With "manual sun node" off (2 is 0), the default, the sky takes everything from the sun: its direction, sky model,
+  turbidity, ground albedo, blend angle, horizon offset, indirect horizontal illumination and intensity multiplier
+  (0: a black sky, 2: twice), not its filter color; the sky's own values are ignored (model 0, intensity 2 set on
+  it: no change).
+- With several suns it follows the last one made that is on (10 degrees made after 45: 10; made before it: 45), also
+  after a save and a reload; when all are off, the last one made. Hidden or not renderable does not matter. A single
+  sun that is off is followed too.
+- With it on and a sun node picked, the node gives the direction, and its Invisible hides the disc; its multiplier,
+  turbidity and switch do not matter (on, off and multiplied by 0 alike), and the sky uses its own model, turbidity and
+  intensity multiplier.
+- Without a sun: the sky of a sun straight above and other settings (automatic: straight up 33.77, 30.80, 31.27, the
+  floor 7.908, 12.354, 19.998 with the ray clamp on). Manual with no node picked: the floor of a model 4 sun at 90
+  degrees, but no disc straight up (26.80, 32.44, 43.74).
+
+The checks: the sun at 45 and 5 degrees with four times the pixels and three times the subdivisions, and from another
+azimuth, within 0.06 %; the sky at 45 and 10 degrees with four times the pixels and the subdivisions, at 10 also from
+another azimuth and with the light cache as secondary engine, within 0.11 %. Not measured: the sky at heights between
+the table's; other pairs of settings changed together than turbidity and height; the turbidity of the CIE skies; under
+a manual node the sky's own filter color, size multiplier, ozone, water vapour, ground albedo, blend angle, horizon
+offset and indirect illumination; a sun with an exclude list.
+
+### Blender's Sky Texture, measured
+
+The node a World of a sky is made of (maxdrop-zuw.4.12; Blender 4.2.23, 4.5.16 and 5.2.0, headless, scratch scripts not
+committed). `compat.sky_texture` makes it on all three, `build/sky.py` has its brightness. The setup: a World that is
+the Sky Texture alone into a Background of strength 1; a white Diffuse BSDF floor 40 m square, an orthographic camera
+above it, no bounces; a 16 x 16 float EXR, the mean of the 8 x 8 center pixels; Cycles CPU, 1024 samples (256 for the
+heights between the table's, the turbidity and the albedo: within 0.03 % of 1024). A World of plain white 1 renders 1. A
+pixel p is π p W/m² on the floor, by channel; **E** is that of the mean of the three, as in "Daylight, measured".
+
+**The node** (`ShaderNodeTexSky`, read from Blender):
+
+| | 4.2.23 and 4.5.16 | 5.2.0 |
+|---|---|---|
+| `sky_type` | PREETHAM, HOSEK_WILKIE, NISHITA (default) | SINGLE_SCATTERING, MULTIPLE_SCATTERING (default), PREETHAM, HOSEK_WILKIE (both "Legacy") |
+| haze | `dust_density` 1 | `aerosol_density` 1 |
+| `altitude` | 0 (0 to 60000) | 100 (0 to 100000) |
+| on both | `sun_elevation` 15 degrees, `sun_rotation` 0, `sun_direction` (0, 0, 1), `sun_disc` on, `sun_size` 0.545 degrees, `sun_intensity` 1, `air_density` 1, `ozone_density` 1, `turbidity` 2.2 (1 to 10), `ground_albedo` 0.3 | the same |
+
+- **The sun's direction:** Preetham and Hosek / Wilkie read `sun_direction` (a vector toward the sun) and ignore
+  `sun_elevation` and `sun_rotation`; the physical models (Nishita, Single and Multiple Scattering) the other way
+  round. `sun_rotation` 0 puts the sun over +Y, 90 degrees over +X: atan2(x, y) of the direction. The heading does not
+  change the floor.
+- **`altitude`** is in meters on all three, whatever the scene's unit scale (1 or 0.01: the same). At 45 degrees E is
+  9.844 at 0, 9.616 at 100, 7.988 at 1000, 3.434 at 8000 and 0 at 60000 (Nishita); Multiple Scattering 15.48, 15.07,
+  12.55 and 5.476 at the first four.
+- `turbidity` counts for Preetham and Hosek / Wilkie, `ground_albedo` for Hosek / Wilkie alone; the disc, the altitude
+  and the densities for the physical models alone (each set on the others: no change). `sun_intensity` scales the disc alone (0.5: half of it, the sky the
+  same). `sun_size` moves the light by under 1 % from 0.29 to 11 degrees; at 0.11 and below the disc gives 5 % more.
+- Looking below the horizon Preetham and Hosek / Wilkie go on (at -30 degrees, the sun at 45, Hosek / Wilkie is 0.126
+  0.151 0.142, brighter than its zenith, 0.020 0.036 0.076); the physical ones are black there.
+
+**The floor by the sun's height** in degrees, altitude 0, the densities 1, without the disc, then what the disc adds
+(red, green, blue; the floor's pixels, not E):
+
+| Height | Nishita (4.2, 4.5) | its disc adds | Single Scattering (5.2) | its disc adds | Multiple Scattering (5.2) | its disc adds |
+|---|---|---|---|---|---|---|
+| 90 | 2.471 3.117 4.608 | 48.59 40.58 33 | 2.451 3.1 4.593 | 48.21 40.26 32.73 | 3.009 5.16 9.083 | 52.01 45.06 36.2 |
+| 60 | 2.419 3.036 4.419 | 41.24 34.18 27.22 | 2.419 3.037 4.42 | 41.25 34.18 27.21 | 2.836 4.838 8.472 | 44.39 38.12 30.03 |
+| 45 | 2.328 2.912 4.16 | 33 26.99 20.75 | 2.334 2.918 4.166 | 33.01 26.99 20.75 | 2.621 4.44 7.719 | 35.38 29.93 22.82 |
+| 30 | 2.145 2.681 3.72 | 22.3 17.71 12.58 | 2.154 2.69 3.728 | 22.3 17.71 12.58 | 2.305 3.86 6.628 | 23.69 19.38 13.72 |
+| 20 | 1.909 2.394 3.213 | 14.2 10.77 6.762 | 1.918 2.402 3.221 | 14.2 10.76 6.761 | 2.003 3.306 5.597 | 14.89 11.55 7.284 |
+| 10 | 1.441 1.817 2.264 | 5.821 3.846 1.671 | 1.448 1.824 2.27 | 5.822 3.846 1.67 | 1.513 2.379 3.835 | 5.903 3.916 1.737 |
+| 5 | 1.015 1.251 1.417 | 1.968 1.029 0.2205 | 1.02 1.255 1.42 | 1.968 1.029 0.2204 | 1.086 1.537 2.25 | 1.95 0.9834 0.2175 |
+| 2 | 0.6381 0.7328 0.7681 | 0.3327 0.1161 0.0006944 | 0.6407 0.7352 0.7697 | 0.3327 0.1161 0.0007037 | 0.7082 0.858 1.181 | 0.3537 0.1089 0.0003908 |
+| 0 | 0.3185 0.3545 0.3845 | 0.000936 0.0001681 2.888e-06 | 0.3197 0.3556 0.3853 | 0.001079 0.0002004 3.795e-06 | 0.3905 0.4113 0.6057 | 0.0014 0.0001868 9.34e-06 |
+| -2 | 0.0992 0.1095 0.1335 | 0 | 0.09953 0.1098 0.1338 | 0 | 0.1174 0.1236 0.244 | 0 |
+| -5 | 0.005023 0.005987 0.008221 | 0 | 0.005042 0.006007 0.008242 | 0 | 0.004815 0.01474 0.05848 | 0 |
+
+| Height | Preetham, 4.2 and 4.5 | Preetham, 5.2 | Hosek / Wilkie, 4.2 and 4.5 | Hosek / Wilkie, 5.2 |
+|---|---|---|---|---|
+| 90 | 0.4236 0.6476 1.186 | 0.4235 0.6473 1.185 | 0.0516 0.08107 0.1366 | 0.0516 0.08106 0.1366 |
+| 60 | 0.3604 0.5262 0.9122 | 0.3605 0.5262 0.912 | 0.04258 0.07246 0.1309 | 0.04259 0.07246 0.1309 |
+| 45 | 0.3454 0.5013 0.8824 | 0.3454 0.5013 0.8822 | 0.04138 0.06909 0.1201 | 0.04139 0.06909 0.1201 |
+| 30 | 0.3157 0.4393 0.737 | 0.3158 0.4393 0.7368 | 0.03944 0.06215 0.1001 | 0.03944 0.06215 0.1001 |
+| 20 | 0.2859 0.3744 0.5682 | 0.2859 0.3744 0.5681 | 0.03539 0.05352 0.08051 | 0.0354 0.05352 0.0805 |
+| 10 | 0.2449 0.2948 0.3745 | 0.2449 0.2948 0.3744 | 0.02812 0.03974 0.05252 | 0.02813 0.03974 0.05251 |
+| 5 | 0.2194 0.2517 0.2818 | 0.2195 0.2517 0.2817 | 0.02222 0.02855 0.03253 | 0.02222 0.02855 0.03253 |
+| 2 | 0.2026 0.2254 0.2304 | 0.2026 0.2254 0.2303 | 0.01695 0.01866 0.0175 | 0.01696 0.01866 0.0175 |
+
+The second table at turbidity 2.5 and ground albedo 0.2; these two models have no disc (`sun_disc` on changes nothing,
+on the floor or toward the sun).
+
+- 4.2 and 4.5 render the same (within 0.002 %). Preetham and Hosek / Wilkie are the same on all three (within 0.1 %), and
+  Single Scattering is Nishita: E within 0.6 %, a channel within 0.9 %.
+- The models differ in strength: at 45 degrees E is 0.241 (Hosek / Wilkie), 1.81 (Preetham), 9.86 (Single
+  Scattering) and 15.5 (Multiple Scattering), where V-Ray's PRG Clear Sky gives 25.3. So a strength belongs to a model.
+- **The physical model MaxDrop uses** is Nishita on 4.x and Single Scattering on 5.x, not 5.2's default. Its light at 45
+  degrees is red 1 : 1.25 : 1.79; V-Ray's PRG Clear Sky is 1 : 1.29 : 1.95, Corona's 1 : 1.24 : 1.86, Multiple Scattering
+  1 : 1.69 : 2.95.
+
+**Turbidity and ground albedo**, E in W/m² (5.2; 4.2 and 4.5, rendered at eight such settings, agree within 0.03 %):
+
+| Model, height | 1 | 1.7 | 2 | 2.5 | 3 | 5 | 7 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| Preetham, 90 | 0 | 3.219 | 1.958 | 2.362 | 2.81 | 4.235 | 5.339 | 6.841 |
+| Preetham, 45 | 2.473 | 3.795 | 1.778 | 1.811 | 1.99 | 2.697 | 3.278 | 3.974 |
+| Preetham, 10 | 8.929 | 3.343 | 1.205 | 0.9573 | 0.8918 | 0.8514 | 0.8773 | 0.9227 |
+| Hosek / Wilkie, albedo 0.2, 90 | 0.2427 | 0.2582 | 0.2647 | 0.282 | 0.2968 | 0.3914 | 0.4632 | 0.7184 |
+| Hosek / Wilkie, albedo 0.2, 45 | 0.2103 | 0.2221 | 0.2273 | 0.2414 | 0.2563 | 0.3475 | 0.4318 | 0.7377 |
+| Hosek / Wilkie, albedo 0.2, 10 | 0.1145 | 0.1199 | 0.1211 | 0.1261 | 0.1305 | 0.1568 | 0.1719 | 0.1829 |
+| Hosek / Wilkie, albedo 0, 45 | 0.181 | 0.1925 | 0.1975 | 0.2113 | 0.2254 | 0.3142 | 0.396 | 0.7061 |
+| Hosek / Wilkie, albedo 1, 45 | 0.3231 | 0.335 | 0.3403 | 0.3547 | 0.3702 | 0.4638 | 0.5482 | 0.8474 |
+
+- Preetham's formula does not hold below 2: E falls to 0 with the sun overhead and rises as the sun sets. MaxDrop uses 2
+  to 10 for both models, with a line for another turbidity (Hosek / Wilkie would go down to 1; its E changes by 2 % from
+  2 to 1.7).
+- With the sun below the horizon Preetham fades and is black at 5 degrees below at turbidity 6 and up; Hosek / Wilkie
+  does not change below 0. The helper puts such a sun on the horizon for these two, with a line.
+
+**EEVEE** (EEVEE Next on 4.x) renders every model on all three versions. The sky itself is Cycles' (within 0.2 %, toward
+the sun, across, away and straight up), but it has no disc: `sun_disc` changes nothing, on the floor either. The floor is
+0.89 to 1.35 times Cycles', where the plain white World gives 0.99 (without the disc, the mean of the channels):
+
+| EEVEE / Cycles, the floor | 90 | 60 | 45 | 30 | 20 | 10 | 5 | 2 |
+|---|---|---|---|---|---|---|---|---|
+| Preetham, all three | 0.97 | 1.00 | 1.05 | 1.10 | 1.14 | 1.18 | 1.20 | 1.20 |
+| Hosek / Wilkie, all three | 1.03 | 1.05 | 1.12 | 1.22 | 1.28 | 1.35 | 1.34 | 1.32 |
+| Nishita, 4.2 and 4.5 | 0.89 | 0.95 | 1.04 | 1.15 | 1.18 | 1.19 | 1.19 | 1.15 |
+| Single Scattering, 5.2 | 0.99 | 1.05 | 1.12 | 1.20 | 1.23 | 1.26 | 1.26 | 1.26 |
+| Multiple Scattering, 5.2 | 1.32 | 1.26 | 1.24 | 1.21 | 1.19 | 1.19 | 1.21 | 1.22 |
+
+- **For a rule:** the strength for a wanted E is E over the table's (`build.sky.strength`). The kept rows are the
+  heights -5 to 90 (0 to 90 for Preetham and Hosek / Wilkie), turbidity 2, 2.25, 2.5, 3, 4, 5, 7 and 10 (Preetham) or 2
+  to 10 by one (Hosek / Wilkie), and the albedos 0, 0.5 and 1. Interpolated linearly, renders between them are met
+  within 3.2 % with the sun up (the worst: Preetham at turbidity 8.5 on the horizon; with the heights alone 1.1 % for
+  the physical models), within 5 % for Hosek / Wilkie above turbidity 7 and within 14 % for a sun 0 to 5 degrees below
+  the horizon. Lower than 5 degrees the row of 5 counts, so the World gets darker than E, as the sky does (at 8 degrees
+  Nishita has a hundredth of that row, Multiple Scattering a third).
+- The check: the helper's node at the strength for 25 W/m² renders 24.99 to 25.30 on all three versions, for each model
+  at 45, 12 and 2 degrees and the two others at 33 degrees, turbidity 6.5 and albedo 0.3.
+
+Not measured: other densities (haze 3 at 45 degrees makes E 1.40 times Nishita's and 1.27 times Multiple
+Scattering's), a linked Vector input, 4.3, 4.4, 5.0 and 5.1, GPU rendering.
+
+## Exposure control
+
+What a file stores for the scene's exposure control (Rendering > Environment > Exposure Control), and what V-Ray 5.2
+renders with one (maxdrop-zuw.4.7; 3ds Max 2020). MaxDrop does not read it: this section is a probe, its last table
+says which rules are possible. None of the corpus scenes A, B and C has one.
+
+**Where it is.** Reference 11 of the RenderEnvironment object ([Environment](#environment)), superclass `0x1180`; a new
+scene has none and the reference is not there (two saves of a scene without one, one with it). Its two switches are
+empty chunks of the RenderEnvironment object, not of the control:
+
+| Chunk | There when |
+|---|---|
+| `0x4000` | the control is not active |
+| `0x4001` | "process background and environment maps" is off |
+
+A save that changes one switch adds or removes that chunk, for each of the six classes, and 3ds Max shows the switch
+so after loading. The blocks hold copies that are not to be read: Physical Camera's 9 and 10 follow the switches, the
+others' (Linear, Automatic, Logarithmic 200 and 201, Pseudo Color 8 and 9, V-Ray's 56 and 57) are 0 until a script
+sets one, also with the control active. Physical Camera and V-Ray's process the background when new, the others do not.
+
+| Class | ClassID | Parameters (one ParamBlock2 at reference 0; default) |
+|---|---|---|
+| Physical Camera | `(0x27964A9B, 0x2EA5376A)` | below |
+| V-Ray (its class directory name: VRay Exposure Control) | `(0x565A20B6, 0x10480513)` | block 1: 50 mode (int, 107), 51 camera (a node), 52 exposure value (0), 1 shutter speed (200), 2 f-number (8), 3 ISO (100), 53 white balance preset (4), 54 white balance (a point, 0.775568 0.922032 1), 55 temperature (6500) |
+| Linear | `(0x55897318, 0x34DB21AC)` | block 0: 0 physical scale (1500), 1 chromatic adaptation, 2 color differentiation, 3 its color, 4 exposure value (0), 5 contrast, 6 brightness (0.5 = the panel's 50) |
+| Automatic | `(0x786C6AAA, 0x449349DB)` | as Linear |
+| Logarithmic | `(0x58B4684B, 0x507F76E9)` | block 0: 0 to 3 as Linear, 4 brightness (65), 5 contrast (50), 8 mid tones (1), 6 daylight (on), 9 affect indirect only, 7 exterior, 10 exterior daylight (sets 7 too), 11 legacy algorithm |
+| Pseudo Color | `(0x575E3DFF, 0x60E13D9A)` | block 0: 0 quantity (its render element at reference 1), 1 style, 2 minimum (0), 3 maximum (50), 4 physical scale (1500), 5 automatic, 6 scale, 7 unit system |
+
+MAXScript lists two more that cannot be created: mr Photographic `(0x73317331, 0x49154663)` and the stand-in for a
+missing one `(0xFFFFFFFF, 0)`. The parameter ids above and below come from saves that change one setting each, read back
+through `maxdrop/reader`; only the transient copies and swatches are told by their names in 3ds Max's descriptors.
+
+**Physical Camera Exposure Control**, block 0:
+
+| Id | Setting | Default |
+|---|---|---|
+| 7 | global exposure value | 6 |
+| 6 | whose exposure a Physical camera gets: 0 its own ("use Physical Camera controls if available"), 1 the global value | 0 |
+| 8 | exposure compensation (stops) | 0 |
+| 4, 5 | physical scale: 0 RGB unit, 1 custom; the custom value | 1, 1500 |
+| 12, 13, 15, 17 | white balance: 0 illuminant, 1 temperature, 2 custom; the illuminant (0 = 6500 K daylight); kelvin; the custom color | 0, 0, 6500, white |
+| 18, 19 | vignetting, its amount | off, 1 |
+| 0, 1, 2, 3 | highlights, mid tones, shadows, color saturation | 0.25, 1, 0.2, 1 |
+
+9, 10 (the switches' copies), 11 (the opposite of 6), 14 and 16 (swatches of the panel) are transient: 11 and the
+swatches are saved as 0 whatever the panel shows.
+
+**The Physical camera's side** (its block 0, [Cameras](#cameras)): 22 exposure gain type (0 manual, 1 target; default
+1), 23 ISO, 24 exposure value (6), 6 f-number, 12 shutter unit (0 and 1 seconds, 2 degrees, 3 frames; default 3), 13
+shutter time in seconds (0.001), 15 in frames (0.5), 25 to 28 white balance as the control's 12, 13, 15 and 17, 29 / 30
+vignetting and its amount. 3ds Max shows the exposure value EV = log2(N² / t · 100 / ISO), t = 13 with the units 0
+and 1, 15 / frame rate with 2 and 3, and keeps one side of it: with gain type 1 the exposure value is what counts and
+the ISO shown is computed (a script's `ISO = 200` is saved in 23 and changes neither what 3ds Max shows nor the
+render), with gain type 0 the ISO counts and the exposure value is computed.
+
+**The fixture** exposure_control (`tools/fixtures/exposure_control.ms`, V-Ray 5.2 the current renderer): an active
+Physical Camera control (global 9.5, compensation 0.5, process background off: `0x4001` is there) and two Physical
+cameras, FixtureCtlManual (manual, ISO 400, f/4, 0.01 s, 4000 K: 24 holds 8.64386) and FixtureCtlTarget (untouched).
+The parity test compares the control and both cameras with 3ds Max's answers.
+
+### Exposure control, measured
+
+V-Ray 5.2 in `3dsmaxbatch`, the scene of **Power and the exposure control, measured**
+([Standard and photometric lights](#standard-and-photometric-lights)): the white floor, a white Omni of multiplier 1 at
+1 m, a camera 0.9 m up, FOV 60, meters, linear color mapping, gamma off, no GI, the mean of the 8 x 8 center pixels, a
+fresh scene per row. Every session starts with the two known rows, no control 0.9986 and the default Physical Camera
+control 8.2147. A Physical camera without a control renders 0.9986 at exposure values 6 and 9, one with an inactive
+control too: MaxDrop's import of it without exposure is then right.
+
+Under the **Physical Camera control** the image is multiplied by 526.49 · 2^−EV, 9.0402 − EV stops (global values −2,
+0, 6, 7 and 10 within 0.01 %; an Omni of multiplier 0.001 to 10 in proportion):
+
+| Camera | EV |
+|---|---|
+| Free, Target; a VRayPhysicalCamera with its exposure off | the global value (7); the compensation does nothing |
+| Physical, 6 = 0 | its own exposure value (24 with gain type 1, the formula above with 0) minus the compensation (8) |
+| Physical, 6 = 1 | the global value (7); the compensation does nothing |
+| VRayPhysicalCamera with its exposure on (modes 1 and 2) | none: its own exposure, as without a control |
+
+| Physical camera (6 = 0 unless said) | EV | Pixel (green) |
+|---|---|---|
+| default | 6 | 8.2150 |
+| global value 9 | 6 | 8.2150 |
+| compensation +1 | 5 | 16.430 |
+| exposure value 9; the same with f/2.8 or 0.01 s | 9 | 1.0269 |
+| manual, ISO 200 | 10.9069 | 0.27384 |
+| manual, ISO 200, f/4 | 8.9069 | 1.0954 |
+| manual, ISO 200, a quarter of a frame | 11.9069 | 0.13692 |
+| manual, ISO 200, 0.01 s (units 0 and 1) | 11.6439 | 0.16431 |
+| manual, ISO 200, half a frame at 24 fps | 10.5850 | 0.34230 |
+| manual, ISO 200, compensation +1 | 9.9069 | 0.54768 |
+| 6 = 1, global value 9, compensation 0 or +1 | 9 | 1.0269 |
+
+- There is no lens term as a VRayPhysicalCamera has (focused at 0.2 m with a 40 mm lens: 8.2222).
+- V-Ray ignores the four image controls (0 to 3) and the background switch: a white background seen by the camera or
+  lighting the floor is 8.2264 with it on and off. The Scanline Renderer does apply a tone curve: 0.0100, 0.0998 and
+  0.9986 become 0.2358, 0.7381 and 1.0000, no exposure in stops.
+- White balance: channel c is multiplied by (1 / wb_c) / the mean of the three 1 / wb, the rule of a VRayPhysicalCamera,
+  so the mean of the channels stays (custom 200 150 100: 0.692, 0.923, 1.385). A Free or Target camera and a
+  VRayPhysicalCamera with its exposure off take the control's, a Physical camera with 6 = 0 its own; its default 6500 K
+  daylight is off neutral by 0.05 %, and 4000 K is another color on the camera (0.581, 0.864, 1.555) than on the control
+  (0.586, 0.853, 1.561). With 6 = 1 a Physical camera's temperature or default illuminant still counts, one set to
+  custom or to illuminant 3 gets the control's (why is not known).
+- Vignetting: a pixel θ off the axis is multiplied by 1 − amount · (1 − cos⁴ θ), as a VRayPhysicalCamera's; the
+  Physical camera's own with 6 = 0, the control's with 6 = 1 (the center mean only, 0.993), nothing for a Target camera.
+- The physical scale P (custom: 5; RGB unit: P = π) multiplies by P / 1500 a standard light (at 3000 the Omni 16.429,
+  RGB unit 0.017205), a Free Light, a self-lit material, the background and an environment image, a VRaySun, a white
+  VRayLight dome in the default units. It leaves a VRayLight sphere in watts (0.29685 at all three) and a VRaySky
+  (138.37, 125.45, 120.82; without a control 16.821, 15.249, 14.687).
+- At 1500 each of these is 8.2264 times its pixel without a control, within 0.01 % (the VRayLight sphere 8.227); the
+  dome 8.256 times, and 2 % above P / 1500 with the RGB unit (one render each, not looked into).
+- The fixture with its background set to 128 grey (0.50196): FixtureCtlTarget 11.634 times it (green; EV 6 − 0.5:
+  11.634), FixtureCtlManual 1.8614 times in the mean of the channels (EV 8.64386 − 0.5: 1.8614).
+
+**V-Ray's control** multiplies by 12.5 / π · ISO · t / N² (mode 107, from 1, 2 and 3; the default 0.031085), the
+exposure of a VRayPhysicalCamera without the lens term, by that of the VRayPhysicalCamera named in 51 (mode 105, that
+camera's lens term included; no node picked: the default pixel of mode 107) or by 0.093897 · 2^−EV (mode 106, EV its
+52: −3.4128 − EV stops; −6, 0, 3 and 12 tried), and by its white balance (54, the rule above; the default is not
+neutral: 1.146, 0.964, 0.889). Modes 104 and 108 to 110 render 1 / 1500. A Free, Target or Physical camera gets it, a
+Physical one without its own exposure value; a VRayPhysicalCamera never does (exposure on: its own; off: none). The
+factor is the same over the floor's Omni, a 128 grey background, an environment image, a VRaySun, a VRaySky, a self-lit
+plane and a VRayLight sphere in watts, within 0.01 %, 2 % more over a dome (0.03167; not looked into). In mode 105 the
+node's exposure mode counts (0: no exposure, 1, 2) and its white balance (0.692, 0.923, 1.385 for 200 150 100; the
+control's own was white), its vignetting does not (the center mean).
+
+**Linear and Automatic** leave pixels from 0 to 1 as they are at brightness and contrast 50 and cut them at 1 (an Omni
+of 10 renders 1); an exposure value (4) of 2 does nothing. Brightness adds 2 · (6 − 0.5) (60: 0.0999 becomes 0.2999),
+contrast stretches around 0.5 (60: 0.0999 becomes −0.0999, 0.4993 stays), chromatic adaptation colors. At a physical
+scale P (0) a VRayLight sphere in watts, a Free Light, a VRaySun and a VRaySky render 1500 / P of their pixel (Linear at
+3000: 0.5; the sphere also under Automatic); a standard light, a self-lit material, the background, an environment image
+and a dome in the default units keep theirs. **Logarithmic** is a tone curve (an Omni of 0.1, 1 and 10: 0.4172, 0.8459,
+0.9428; with exterior 0.0074, 0.0688, 0.4172) and works when it is not active too. **Pseudo Color** paints false colors
+when active.
+
+**Which rules are possible** (with V-Ray the current renderer; `scene.view_settings.exposure` in stops, on MaxDrop's
+lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
+
+| Control | Verdict | A rule needs | Beads |
+|---|---|---|---|
+| Physical Camera, physical scale custom 1500 | go, exact | reference 11, chunk `0x4000`, parameters 6 to 8; of the scene camera its class and 6, 12, 13, 15, 22 to 24, the frame rate; a VRayPhysicalCamera's exposure mode. Lines in the report: a white balance that is not neutral, vignetting | 1 |
+| Physical Camera, another physical scale | approximate: exact for VRayLights in watts and a VRaySky, the rest off by P / 1500 | also 4 and 5; a line in the report | in the same |
+| V-Ray's | go, exact but for the white balance (a line) | chunk `0x4000`, 50 to 54, 1 to 3, in mode 105 the camera node's exposure and white balance | 1 |
+| Linear, Automatic at brightness and contrast 50 without chromatic adaptation, scale 1500 | nothing to import but the cut at 1 (a line) | 0, 1, 5, 6 | with V-Ray's |
+| the same at another scale P | approximate: a factor 1500 / P on V-Ray's lights in watts, photometric lights, VRaySun and VRaySky, no exposure; without it a line | 0 | with V-Ray's |
+| Linear, Automatic at another brightness or contrast, or with chromatic adaptation | no-go: an offset, a stretch, a tint, not stops; a line | 1, 5, 6 | with V-Ray's |
+| Logarithmic, also when not active; Pseudo Color when active | no-go: a tone curve, false colors; a line | the class, chunk `0x4000` | with V-Ray's |
+| none, or not active (but Logarithmic) | today's import is right | chunk `0x4000` | none |
+| any, the Scanline Renderer current | no-go: a tone curve (Physical Camera; the others not measured) | the current renderer | none |
+
+Not measured: any of them under Corona; a view through no camera; the environment, a sun and a sky under Logarithmic and
+Pseudo Color (under Automatic the background only); a VRayLight in another unit at another physical scale; the control's
+white balance in V-Ray's mode 105, and a cinematic or video camera there; an animated setting; illuminants other than 0
+and 3; the Physical camera's shutter offset and bokeh; the exposure of V-Ray's frame buffer or color mapping on top.
+
 ## Corona lights
 
 The corona_lights fixture (Corona 12 the current renderer): every value its script sets reads back through
-`maxdrop/reader` equal to what 3ds Max reports for the loaded file. The lists below are the panels' own (read from
-the light's and the map's rollouts); the units are Corona's documentation's, not measured: no Corona render runs
-here.
+`maxdrop/reader` equal to what 3ds Max reports for the loaded file. The lists below are the panels' own (read from the
+light's and the map's rollouts); the units are measured ([Corona lights, measured](#corona-lights-measured)). The
+corona_environment fixture (maxdrop-zuw.4.3) is a daylight scene as a file would hold it: `bg.source` 0, a CoronaSky
+with Use Map on, one CoronaSun 20.0 degrees high, a CoronaLight, and a tone-mapping chain changed by script; its
+values read back equal too.
 
 **CoronaLight** `(0x423045E5, 0x294C5879)` (superclass `0x30`), one reference, block 0:
 
@@ -2960,9 +3825,9 @@ here.
 A targeted CoronaLight is a Look At node whose target is named `<name>.Target`. **CoronaSun** `(0x7C3A3C80,
 0x09CF576F)`, block 0: 100 on, 101 intensity, 104 size multiplier, 105 visible directly, 107 color mode (0 direct
 input, 1 Kelvin temperature, 2 realistic, the default), 108 color (direct input), 109 Kelvin temperature, 114
-textured, 115 / 116 visible in reflections / refractions, 117 exclude list, 119 / 120 targeted / target distance,
-123 visible in caustics; 102, 103, 106, 112 and 113 are removed parameters 3ds Max still lists and the file does not
-hold. A targeted CoronaSun is a Look At node too.
+textured, 115 / 116 visible in reflections / refractions, 117 / 118 exclude list / include mode, 119 / 120 targeted /
+target distance, 123 visible in caustics; 102, 103, 106, 112 and 113 are removed parameters 3ds Max still lists and
+the file does not hold. A targeted CoronaSun is a Look At node too.
 
 **CoronaSky** `(0x59577962, 0x4CAB7AC1)` (superclass Texmap), block 0: 101 turbidity, 102 intensity multiplier, 103
 ground color, 104 horizon blur, 107 sky model (0 Preetham et al., 1 Rawa-fake, 2 Hosek & Wilkie, 3 PRG Clear Sky,
@@ -2976,7 +3841,7 @@ not hold. `metadata.read` names it "Corona 12". Its environment and exposure:
 
 | Id | Parameter |
 |---|---|
-| 1057 | `bg.source`, the scene environment's source (0 in a new scene; the fixture saves 1) |
+| 1057 | `bg.source`, the scene environment's source (0 in a new scene and in corona_environment, 1 in corona_lights): **What `bg.source` stands for** below |
 | 192 | `bg.color` |
 | 1001 / 1013 | `bg.texmap` / its use switch |
 | 151, 190, 1002, 1014 | direct visibility override: on, color, map, map switch |
@@ -2988,12 +3853,27 @@ not hold. `metadata.read` names it "Corona 12". Its environment and exposure:
 | 390 | `colorMap.pipeline`: the last tone-mapping operator (a reference target) |
 | 1970 | `colorSpace` |
 
+**What `bg.source` stands for** (maxdrop-zuw.4.3; Corona 12 in `3dsmaxbatch`, tone mapping off, the gamma off, a pass
+and a time limit, `getPixels ... linear:true`, after the control render of a white plane under a white background,
+1.0016, and a CoronaLightMtl at 1.0, 1.0). One scene per value, every source a color of its own: 3ds Max's background
+(0.2, 0, 0), its environment map a CoronaColor (0, 0, 0.4), `bg.color` (0, 0.6, 0), `bg.colorList` (0.8, 0.8, 0) and
+(0, 0.2, 0.2); the background the camera sees and a white floor under it give the same answer. A save with each value
+stores it as it is.
+
+| Value | Background pixel, Use Map off | Use Map on | So the source is |
+|---|---|---|---|
+| 0 | 0.2 0 0 | 0 0 0.4 | 3ds Max's environment: its color, its map when Use Map is on |
+| 1 | 0 0.6 0 | 0 0.6 0 | Corona's own: `bg.color`, or `bg.texmap` when it holds a map and its use switch (1013) is on (a CoronaColor (0, 0, 0.8): 0 0 0.8; switched off: 0 0.6 0) |
+| 2 | 0.8 1 0.2 | 0.8 1 0.2 | LightMix's multiple maps: the sum of the list, an entry's map (`bg.texmapList`) in place of its color |
+| 3 | 0.2 0 0 | 0 0 0.4 | renders as 0; the panel does not offer it |
+
 **Tone mapping** is a chain of operator objects (superclass `0x200`), each one reference, a block of an id of its
 class. Every operator has 10001 `colorMappingOperator.nextOperator`, the operator before it (Corona's MAXScript
 page: "each operator holds the next operator (in the UI it's the one above)"; none for the first), 10002 an id
 (an integer) and 20001 enabled; Corona's documentation processes the list top to bottom. A new scene's chain, from
 the renderer's reference: ACES OT, Saturation, Contrast, Green-Magenta Tint, White Balance, Simple Exposure, so
-Simple Exposure is applied first and ACES OT last.
+Simple Exposure is applied first and ACES OT last. Their values as made (corona_environment, where the script leaves
+them alone): white balance 6500 K, tint 0, contrast 1, saturation 0, opacity 1.
 
 | Operator | ClassID | Block | Its own parameter |
 |---|---|---|---|
@@ -3003,14 +3883,409 @@ Simple Exposure is applied first and ACES OT last.
 | ContrastOperatorPlugin | `(0x04007749, 0x6FEBC975)` | 1000 | 339 contrast |
 | SaturationOperatorPlugin | `(0x55331E8E, 0x277EB5F9)` | 1007 | 348 saturation |
 | AcesOtOperatorPlugin | `(0x2E5F31EB, 0x403B3C5F)` | 1019 | 20002 opacity |
+| PhotographicExposureOperatorPlugin | `(0x337EB141, 0x84C88698)` | 1014 | none |
+| ReinhardOperatorPlugin | `(0xE277C2BD, 0x271FF804)` | 1006 | 332 highlight compression |
+| FilmicOperatorPlugin | `(0x4E729964, 0x396F15E3)` | 1003 | 346 highlight compression, 347 rich shadows |
+
+**A chain changed by script** (corona_environment) survives a save and a reload: Photographic Exposure in place of
+Simple Exposure, then White Balance, Green-Magenta Tint, Contrast, Saturation, Filmic switched off (20001 is 0, its
+place in the chain stays), Reinhard, ACES OT. Corona gives the operators of a new renderer other ids (10002) in every
+session; an operator made by script has 0 until it is set. The id is no order: 10001 is.
+
+**Where Photographic Exposure takes its values from** (maxdrop-zuw.4.3, the setup of `bg.source` above, a
+CoronaLightMtl plane of 1 and only this operator in the chain): the operator has none. Under a Freecamera they are the
+renderer's 341 to 343. Under a CoronaCam they are the camera's own ISO, f-stop and shutter speed, the renderer's are
+ignored (ISO 400, f/8, 1/100 on the camera: 0.35573, with the renderer at 100, 16, 50 and at 800, 4, 25). Under a
+Physical camera the f-number and the shutter are the camera's and the ISO is the renderer's (f/8, as made: 0.14822;
+f/2: 16 times that; the renderer's ISO 200: twice; the renderer's f-stop and shutter speed and the camera's own ISO
+change nothing). Its exposure time depends on `shutter_unit_type` (12 of the camera's block 0): with 0 and 1 it is
+`shutter_length_seconds` (13; 0.001, 0.01 and 0.02 give 0.0088932, 0.088932 and 0.17786); with 2 and 3 it is
+`shutter_length_frames` (15) divided by the frame rate, and 13 is ignored (3, as made, at 30 frames a second: 1, 0.5
+and 0.25 frames give 0.29644, 0.14822 and 0.074110; 0.25 at 24: 0.092638). With the operator off, or tone mapping off,
+the pixel is 1.0 under a Freecamera, and with tone mapping off under a CoronaCam too.
+
+**An automatic CoronaSky** (110 is 0) stores the name of the sun it found in 111 and no node in 109
+(corona_environment: "FixtureCrnDaySun"); 3ds Max shows "No suitable sun found in the scene" there when the scene's
+only CoronaSun is switched off.
 
 From Corona's documentation ("Corona Light", "Corona Sun", "Corona Sky Map", "Tone Mapping Operators", "Corona
-Camera", "MAXScript"), not measured: the default intensity unit equals Corona's image units; the sky's intensity
-multiplier 1.0 "produces physically accurate result"; the sun's size 1 is its default (not stated to be the real
-sun's size) and its intensity a multiplier; simple exposure ranges from −20 to 20 (its unit is not stated); white
-balance is in Kelvin (2000 to 99999); contrast 1 and saturation and tint 0 change nothing; Photographic Exposure
-takes the camera's ISO, f-stop and shutter speed, and the documentation gives no formula linking it to simple
-exposure.
+Camera", "MAXScript"), not measured: the sky's intensity multiplier 1.0 "produces physically accurate result"; the sun's
+size 1 is its default (not stated to be the real sun's size); simple exposure ranges from −20 to 20; white balance is in
+Kelvin (2000 to 99999); contrast 1 and saturation and tint 0 change nothing.
+
+### Corona lights, measured
+
+Corona 12 renders on this machine under `3dsmaxbatch` (maxdrop-zuw.4.6, 2026-12-24; the M8 probe had found no
+licence). The control render, in every session before its rows: a white diffuse plane under a white background 1.0009 to
+1.0019, a CoronaLightMtl at 1.0 reads 1.0; a 640 x 480 frame of a grey light material has 0.50196 in every pixel, so no
+stamp or licence mark. The setup, unless a row says otherwise: millimeters, the gamma off, tone mapping off
+(`colorMap_enabled`), a pass and a time limit, no denoising, a black environment; a white floor 20 m square
+(CoronaLegacyMtl, diffuse 255, no reflection), the light alone 1 m above it, shining down; a Freecamera 0.9 m above the
+floor looking down, FOV 60 degrees (0.5 m and 90 degrees for the spheres); a 64 x 64 float bitmap, the mean of the
+8 x 8 center pixels, `getPixels ... linear:true`. The scenes are not committed. One pixel unit is one W/(sr m²): Blender
+renders the same pixel for the powers below at Light Strength 1 (derived from the radiance, not rendered in Blender).
+
+**CoronaLight, units** (intensity 1000, color white; a rectangle 200 x 200 mm, a disk and a sphere of radius 100 mm):
+
+| Unit (136) | Rectangle, twice the size | Disk, twice | Sphere, twice | Radiance L for intensity I, emitting area A |
+|---|---|---|---|---|
+| 0 default | 12.496, 48.109 | 9.5971, 37.320 | 9.9604, 39.843 | I |
+| 1 lm | 0.14559, 0.14013 | 0.14610, 0.14203 | 0.036940, 0.036942 | I / (683 π A) |
+| 2 cd | 0.45738, 0.44024 | 0.45898, 0.44620 | 0.11605, 0.11605 | I / (683 A) |
+| 3 lx | 0.0058236, 0.022421 | 0.0044727, 0.017393 | 0.0046420, 0.018568 | I / (683 π) |
+
+- Every row is within 0.2 % of the last column (as the light the floor gets from a rectangle, a disk or a sphere of
+  that radiance, averaged over the measured pixels). The default unit and lx follow the area, lm and cd do not. The
+  flux in W is π L A: π I A, I / 683, π I / 683 and I A / 683. For a sphere A is its whole surface 4 π r², so 1000 cd
+  is π times 1000 lm, not 4 π times.
+- `width` (160) is a rectangle's whole width along the light's local X and `height` (161) its whole length along local
+  Y (400 x 200 seen from below), and the radius of the disk, the sphere and the cylinder. A rectangle and a disk emit
+  along local -Z only; the camera sees L itself.
+- A disk and a cylinder are polygons of `segments` (163) corners: with the default 16 the area is 0.9745 of the circle's
+  and a default-unit disk as much darker (64 segments: 9.8298); in lm it is not (0.14604).
+- The color multiplies (128 grey: 0.502 of white, the gamma off).
+- **Emit on both sides** (141): the other side gets the same light as well, in every unit (a rectangle turned away:
+  12.496, 0.14559, 0.45738 and 0.0058236 in units 0 to 3, a disk 0.45897 and 0.0044727 in 2 and 3; off: 0), so the
+  flux doubles.
+- **Cylinder** (radius 50, height 400 mm): lying along X 11.851, 0.044223, 0.13896 and 0.0055242 in units 0 to 3, the
+  formulas above with the side area 2 π r h (its 16-sided one); standing 0.032310 in the default unit: the ends do not
+  emit. It runs from the light along local +Z by its height, it is not centered.
+- **Kelvin** (132 is 1): the brightness of the largest channel stays, the color (linear) is 1, 0.5157, 0.1940 at 3200 K
+  and 1, 0.9429, 0.9922 at 6500 K, on the CoronaLight and the CoronaSun alike.
+- **IES** (an isotropic file and a cone of 30 degrees, both written by the session; a sphere of radius 10 mm): the file
+  gives the shape only, the light keeps the flux of its unit: files of 1000 cd and 2000 cd give the same pixel (0.03691
+  at 1000 lm, 0.11593 at 1000 cd, 9.95e-5 at 1 in the default unit, four times that at twice the radius), and the cone
+  puts 1.472 W on the floor at 1000 lm (1000 / 683 is 1.464), 4.623 W at 1000 cd, 0.003968 W at 1 (π L A 0.003948).
+
+**CoronaLight, directionality** (162; the rectangle of 200 x 200 mm at 1000 lm, seen from a camera 0.5 m up of FOV 131.1
+degrees; the flux: a second camera 2 m up over 18 x 18 m, where a uniform emitter puts 99 %):
+
+| Directionality | Below the light | 15 degrees | 30 degrees | 45 degrees | Flux, W |
+|---|---|---|---|---|---|
+| 0 | 0.1463 | 0.1282 | 0.0836 | 0.0372 | 1.450 |
+| 0.25 | 0.1477 | 0.1294 | 0.0842 | 0.0374 | 1.457 |
+| 0.5 | 1.524 | 0.9795 | 0.2311 | 0.0145 | 2.679 |
+| 0.75 | 22.20 | 0.0019 | 0 | 0 | 2.927 |
+| 0.9 | 23.40 | 0 | 0 | 0 | 2.928 |
+| 1 | 23.43 | 0 | 0 | 0 | 2.891 |
+
+The light is not visible directly in this table. The unit does not matter to the shape (from the 0.9 m camera of the
+setup, 0.5 gives 10.29 times the uniform pixel in the default unit and in lm, 1 gives 159.5 and 159.4 times). A narrow
+light puts twice the flux of its unit on the floor. A quarter does next to nothing.
+
+Between them (maxdrop-zuw.4.29, the same cameras):
+
+| Directionality | Below the light | 15 degrees | 30 degrees | 45 degrees | Flux, W |
+|---|---|---|---|---|---|
+| 0.3 | 0.1549 | 0.1355 | 0.0878 | 0.0386 | 1.493 |
+| 0.35 | 0.1865 | 0.1619 | 0.1025 | 0.0432 | 1.633 |
+| 0.4 | 0.2987 | 0.2529 | 0.1475 | 0.0532 | 1.966 |
+| 0.45 | 0.6370 | 0.4999 | 0.2276 | 0.0511 | 2.386 |
+| 0.55 | 3.537 | 1.442 | 0.0725 | 0.0002 | 2.821 |
+| 0.6 | 7.376 | 1.237 | 0.0024 | 0 | 2.882 |
+| 0.65 | 13.07 | 0.4990 | 0 | 0 | 2.905 |
+
+With both sides on, each side gives what one side alone gives (0.14559, 1.4985 and 23.3 below the light at 0, 0.5 and
+1).
+
+**CoronaLight, a scaled node** (maxdrop-zuw.4.29; intensity 1000; the flux on the floor in W over that at scale 1 in lm,
+the same in the default unit, cd and lx within 0.1 %, but the sphere's in the default unit and lx within 0.8 %):
+
+| Shape | 2, 1, 1 | 1, 2, 1 | 1, 1, 2 | 2, 2, 2 | The emitting area |
+|---|---|---|---|---|---|
+| Rectangle 200 x 100 | 2.000 | 2.000 | 1.000 | 4.000 | X times Y |
+| Disk, radius 50 | 2.000 | 2.000 | 1.000 | 4.000 | X times Y |
+| Sphere, radius 50 | 1.729 | 1.727 | 1.680 | 4.002 | an ellipsoid: 1.709, 1.709, 1.709, 4 |
+| Cylinder, radius 25, height 200, lying | 1.502 | 1.588 | 1.999 | 3.999 | an elliptic one: 1.542, 1.542, 2, 4 |
+
+So the radiance is the unscaled light's and the flux follows the emitting area in every unit, lm too (a rectangle's
+1000 lm at 2, 1, 1 is 2.899 W on the floor, 1.449 W unscaled); an IES file changes nothing about it (2.899 W and 1.139 W
+for the rectangle and the sphere at 2, 1, 1 with an isotropic file).
+
+**CoronaLight, IES file on each shape** (maxdrop-zuw.4.29; 1000 lm, 1 m up; the pixels below the light and at 15, 30 and
+45 degrees, the flux on the floor):
+
+| File, shape | Below | 15 | 30 | 45 | Flux, W |
+|---|---|---|---|---|---|
+| cone of 30 degrees, sphere of radius 10 | 0.5355 | 0.4851 | 0.3297 | 0 | 1.471 |
+| the same, sphere of radius 200 | 0.5359 | 0.4859 | 0.3299 | 0 | 1.473 |
+| the same, rectangle 200 x 200 | 2.115 | 1.862 | 1.144 | 0 | 5.441 |
+| the same, disk of radius 100 | 2.123 | 1.867 | 1.145 | 0 | 5.451 |
+| the same, standing cylinder of radius 50, height 400 | 0.0256 | 0.0727 | 0.1326 | 0 | 0.362 |
+| isotropic, standing cylinder of radius 10, height 40 | 0.0017 | 0.0200 | 0.0250 | 0.0161 | 0.807 |
+| isotropic, rectangle 200 x 200, facing down and up | | | | | 1.450, 1.450 |
+| 1000 cd down, 500 up, the same rectangle down and up | | | | | 1.933, 0.966 |
+
+- **The azimuth**: a file of 1000, 700, 400 and 100 cd at 0, 90, 180 and 270 degrees lights the floor 30 degrees off
+  toward +X, +Y, -X and -Y with 0.0411 0.0307 0.0176 0.0070, the node turned 90 degrees with 0.0070 0.0411 0.0307
+  0.0176, a rectangle in the same order: phi is atan2(u_y, u_x) of the light's local direction, a VRayIES's, the
+  mirror of a photometric web's.
+- **The shape sheds it**: a flat light gives 4 cos t times the sphere's candelas at t from its axis, from both faces:
+  the file's light above the horizontal leaves the back, and "emit on both sides" changes nothing. Directionality 0.5
+  and 1 change nothing either. A cylinder sheds it from its side, inside and out (it is an open tube); its cone row is
+  lower than that accounts for, no rule found.
+- **Keep sharp pattern** (127, on in a new light): off, the edge of the beam blurs with the size of the light: at 30
+  degrees 0.3236, 0.2152 and 0.1929 for spheres of radius 10, 100 and 200 (on: 0.330), 0.774 for the rectangle, 0.799
+  for the disk, the flux within 1 % (a cylinder's cone 0.647 W in place of 0.362).
+- The shadow of an edge half way up softens with the size as without a file.
+
+**CoronaLight, texture** (color mode 2; maxdrop-zuw.4.29; ramps in u and v seen by the camera, a 128 grey, a white and
+three colors as light on the floor): on a rectangle and a disk u runs along local +X and v along local +Y over the whole
+face, a disk's over its square, and turns with the node. The color swatch does not count (white over red is white), and
+the floor follows the mean of the map, in the default unit and in lm. A sphere wears it spherically (u 0.055 toward +X,
+0.249 +Y, 0.5 -X, 0.751 -Y; v from below to above), a cylinder around its axis (u 0.043, 0.124, 0.249, 0.375, v along
+its height), seen by the camera; the sphere lights the floor with it, with an IES file too (a cylinder's light with a
+map was not rendered).
+
+**CoronaSun** alone (intensity 1, size 1, targeted; the floor's pixel, red green blue). E, the irradiance in W/m² on a
+surface that faces the sun, is π times the pixel / sin(height):
+
+| Height | Realistic, no sky | E | Realistic under a CoronaSky of turbidity 2.5 | E |
+|---|---|---|---|---|
+| 90 | 52.66 44.83 39.43 | 165.4 140.8 123.9 | 50.35 42.36 36.57 | 158.2 133.1 114.9 |
+| 45 | 35.23 29.41 24.62 | 156.5 130.7 109.4 | 33.03 27.10 22.10 | 146.7 120.4 98.21 |
+| 20 | 13.97 10.81 7.619 | 128.3 99.31 69.99 | 12.21 9.121 6.096 | 112.1 83.78 55.99 |
+| 5 | 1.385 0.7080 0.2043 | 49.91 25.52 7.364 | 0.8150 0.3632 0.0806 | 29.38 13.09 2.906 |
+| 3 | 0.4545 0.1733 0.0227 | 27.28 10.40 1.363 | 0.1904 0.0588 0.0036 | 11.43 3.530 0.214 |
+| 2 | 0.1735 0.0509 0.0016 | 15.62 4.582 0.146 | 0.0499 0.0109 0 | 4.492 0.981 0 |
+| 1 | 0.0325 0.0062 0 | 5.850 1.123 0 | 0.0042 0.0005 0 | 0.758 0.086 0 |
+| 0 | 0.0001 0 0 | 0.459 0.044 0 | 0 0 0 | 0.010 0.0002 0 |
+| -2 | 0 0 0 | 0 0 0 | 0 0 0 | 0 0 0 |
+
+A white surface that faces the sun, the floor away (E = pixel x π; maxdrop-zuw.4.30), at 1, 0.5, 0.25, 0 and -0.25
+degrees: red 1.864 0.841 0.465 0.146 0.0004, green 0.358 0.116 0.0525 0.0140 0, blue 0; under the sky red 0.242 0.0504
+0.0165 0.0032 0, green 0.0275 0.0030 0.0006 0.0001 0; from -0.5 down nothing.
+
+- The sky's turbidity (its own light multiplied by 0) dims and reddens the realistic sun: at 45 degrees 35.60 29.81
+  25.05 at 1.7, 34.85 29.00 24.16 at 2, 29.64 23.62 18.40 at 3.5, 25.32 19.29 14.02 at 5. The sky model (0, 2, 3) does
+  not matter to it.
+- Only the sky in use dims it (maxdrop-zuw.4.30; a sky of turbidity 5 times 0, the sun at 45 degrees: 35.23 29.41 24.62
+  without a sky, 25.32 19.29 14.02 under it): in 3ds Max's slot with `bg.source` 0 (not with Use Map off, not with
+  source 1), in `bg.texmap` with source 1 (not switched off, not with source 0 or 2), in LightMix's list with source 2;
+  in an override it does not.
+- Color mode 0 (direct) and 1 (Kelvin) do not depend on the height: white is 39.577 sin(height), E 124.3 W/m² (39.577,
+  27.985, 3.4493 at 90, 45 and 5 degrees); under a sky of turbidity 5 the direct white is the same (27.991 at 45
+  degrees; Kelvin was not rendered under a sky); below the horizon too (a surface facing it, 0, -2 and -20 degrees); the
+  color multiplies (255 200 150 at 45 degrees: 27.985 21.949
+  16.462).
+- The intensity multiplies (2: twice). The size multiplier changes no brightness (4 at 45 degrees: 35.19 29.39 24.63).
+
+**CoronaSky** alone, turbidity 2.5, intensity 1, its CoronaSun on with intensity 0 (the floor, then the sky straight up
+over about 2.5 degrees):
+
+| Height | 3 PRG Clear Sky (default) | 0 Preetham | 2 Hosek & Wilkie |
+|---|---|---|---|
+| 90 | 6.279 7.783 11.83 | 7.061 10.80 19.77 | 5.665 8.879 14.43 |
+| 45 | 5.477 6.772 10.17; 2.982 3.833 6.342 | 5.760 8.359 14.71; 3.680 5.971 11.98 | 4.543 7.556 12.78; 2.219 3.954 8.090 |
+| 20 | 3.937 4.808 6.901; 1.365 1.897 3.343 | 4.772 6.249 9.479; 2.150 3.521 6.548 | 3.853 5.832 8.646; 1.410 2.464 4.861 |
+| 5 | 1.595 1.816 2.343; 0.5573 0.7713 1.253 | 3.670 4.209 4.709; 1.681 2.328 3.319 | 2.423 3.119 3.535; 0.8620 1.272 1.980 |
+
+- The intensity multiplies (2 at 45 degrees: 10.95 13.54 20.32), the sun's own intensity does not change the sky, and
+  sun and sky add (45 degrees: 38.50 33.87 32.26 together).
+- PRG at 45 degrees by turbidity: 3.492 4.769 8.182 at 1.7, 10.40 11.36 14.00 at 5 and the same at 10.
+- The mean of the three channels at the ends of PRG's range and with a low sun (maxdrop-zuw.4.30):
+
+  | Turbidity | 90 | 60 | 45 | 20 | 10 | 5 | 3 | 2 | 1 | 0 | -2 | -5 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | 1.81 | 6.202 | 5.910 | 5.488 | 4.077 | 2.835 | 1.796 | | 0.970 | | 0.438 | 0.118 | 0.0054 |
+  | 2.5 | 8.631 | 8.118 | 7.473 | 5.215 | 3.339 | 1.918 | 1.262 | 0.952 | 0.649 | 0.407 | 0.112 | 0.0051 |
+  | 4.89 | 14.65 | 13.47 | 11.88 | 6.869 | 3.547 | 1.704 | | 0.777 | | 0.333 | 0.092 | 0.0041 |
+
+- Preetham and Hosek & Wilkie with a low sun, 3, 2, 1, 0, -2 and -5 degrees: 3.847 3.667 3.502 3.324 3.320 3.322 and
+  2.321 1.932 1.497 1.070 1.073 1.072: below the horizon they stay as at it. By turbidity (2, 3.5, 5 and 10): Preetham
+  9.461 11.57 14.35 21.11 at 45 degrees and 7.911 6.924 7.574 9.716 at 20, Hosek 7.807 9.562 11.97 25.55 and 5.827 6.827
+  8.114 11.38.
+- Rawa-fake (1) with its sun on: 1.987 3.994 6.378 at every height from 90 to -5, at turbidity 2.5 and 5.
+- **The ground color** (103; turbidity 2.5 unless said; the mean over that of a ground of 0.2): it changes nothing in
+  Preetham and Rawa-fake. PRG: black 0.867 0.884 0.896 0.942 0.973 0.980 at 90, 60, 45, 20, 5 and 0 degrees, 128 grey
+  1.213 1.195 1.163 1.100 1.042 at the first five, white 1.609 1.549 1.468 1.277 1.123 1.106; at turbidity 1.81, 45
+  degrees, 0.873 and 1.594, at 4.89 0.932 and 1.323, at 90 degrees 0.914 and 1.408; (200, 100, 50) at 45: 7.891 7.466
+  10.20. Hosek at 45 degrees: 7.335 over black, 11.90 over white, 9.471 over (200, 100, 50).
+- **Which sun** (maxdrop-zuw.4.30; two to four CoronaSuns of different heights, made in several orders): one that is
+  off is passed over, and one that is hidden, itself or by its layer, while another is on and shown (all hidden: one of
+  them; a hidden one picked by hand is followed, 3.933 4.804 6.897 as when it is shown); among the others neither the
+  first nor the last made nor the first name is taken (of A, B, C and D made in either order C, of A and B A), but
+  always the one whose name 111 holds after the render, saved and loaded again too. By hand with none picked, and with a
+  Point or an Omni picked: as automatic. Without a CoronaSun (111 is "No suitable sun found in the scene"): a sun
+  straight above, in each model.
+- corona_environment as it is (turbidity 3.5, a ground of 0.301, horizon blur 0.1, altitude 300, x 0.7): 3.584 4.785
+  6.305; at turbidity 2.5 and a ground of 0.2 2.683 4.064 6.034, without the blur and the altitude 2.701 4.086 6.057.
+- A CoronaSun that is switched off is no sun to the sky, chosen automatically or by hand (by hand: rendered at 45
+  degrees only): whatever its height, the floor gets what a sun straight above gives (6.27 7.77 11.82). Rawa-fake (1)
+  with the sun off: 1.985 3.990 6.371.
+
+**Exposure** (tone mapping on; a CoronaLightMtl plane of 0.5). Every operator switched off renders as tone mapping off
+(0.5); the default stack gives 0.3743. Simple Exposure is in stops: 0, +1, -1 and +3 give 0.5, 1, 0.25 and 4.
+Photographic Exposure multiplies by 5.6917 · ISO · t / N², t = 1 / shutter speed and N the f-number as stored:
+
+| ISO, f-stop, shutter speed | Pixel / 0.5 | 5.6917 · ISO · t / N² |
+|---|---|---|
+| 100, 16, 50 (a new renderer's) | 0.044466 | 0.044466 |
+| 200, 16, 50 | 0.088932 | 0.088932 |
+| 100, 8, 50 | 0.17786 | 0.17786 |
+| 100, 5.6, 50 | 0.36299 | 0.36299 |
+| 100, 16, 25 | 0.088932 | 0.088932 |
+| 400, 5.6, 125 (corona_environment) | 0.58078 | 0.58078 |
+
+The factor is 1.4305 times the VRayPhysicalCamera's (12.5 / π · ISO · t / N², **Exposure factor** of
+[Cameras](#cameras); without its lens term), which is 12.5 · 683 / 1500: V-Ray's pixel is the floor's lx / 1500,
+Corona's lx / (683 π), so one photographic setting shows a light in photometric units (lm, cd, lx) equally bright in
+both. That does not hold for default units and glowing materials. The two operators in one chain multiply
+(Photographic Exposure at 100, 16, 50, then Simple Exposure +1: 0.088932 on a plane of 1).
+
+What that means for an import (derived): in Corona a CoronaLight of 1 in the default unit and a CoronaLightMtl of 1
+have the same radiance, 1. MaxDrop multiplies lights and the World by Light Strength, but not a material's own
+emission (CoronaLightMtl, self-illumination).
+
+- Light Strength 1: every source keeps Corona's ratio to the others; the stops are log2(5.6917 · ISO · t / N²) for
+  Photographic Exposure and the stored value for Simple Exposure.
+- Light Strength 1.43 (π · 683 / 1500, the V-Ray value): the lights are right with 0.52 (log2 of 1.43) stops less,
+  which for Photographic Exposure are the V-Ray formula's stops; glowing materials are then 0.52 stops too dark.
+
+**Corona's own environment** (`bg.source` 1, no light, a camera 0.9 m up of FOV 120 degrees over a white diffuse
+patch, a mirror (Fresnel IOR 999) and a refracting patch of IOR 1, with the background around them):
+
+| Setting | Diffuse | Mirror | Refraction | Camera |
+|---|---|---|---|---|
+| `bg.color` white | 1 | 0.996 | 1 | 1 |
+| `bg.color` (0.2, 0.4, 0.6) | 0.2 0.4 0.6 | 0.199 0.398 0.598 | 0.2 0.4 0.6 | 0.2 0.4 0.6 |
+| and the direct override (0.8, 0.1, 0.5) | as above | as above | as above | 0.8 0.1 0.5 |
+| and the reflections override | as above | 0.797 0.100 0.498 | as above | as above |
+| and the refractions override | as above | as above | 0.8 0.1 0.5 | as above |
+
+The three overrides do the same with `bg.source` 0 over 3ds Max's background (0.2, 0.4, 0.6). Over a black environment
+the three together show in the camera, the mirror and the refraction and give the diffuse patch 0: an override lights
+no diffuse surface.
+
+With `bg.source` 2 the overrides count too, each once per map of LightMix's list (`bg.mapCount`, 1111;
+maxdrop-zuw.4.30): with 1, 2 and 3 maps, whatever their colors (3 with one color in the list too), the camera sees a
+direct override of 0.8 as 0.8, 1.6 and 2.4, the mirror and the refraction theirs alike, and none lights the floor. With
+`bg.mapCount` 0 all three show black. A map in an override: a Bitmap of (0.2, 0.4, 0.6) shows as 0.4 0.8 1.2 with two.
+
+**A map in 3ds Max's environment under Corona 12** (`bg.source` 0; maxdrop-zuw.4.26; the images, the directions and the
+rows of [Environment, measured](#environment-measured), 3ds Max's gamma off):
+
+| Map | Corona 12 |
+|---|---|
+| a Bitmap, spherical, U offset 0; 0.15: u toward +X, +Y, -X, -Y | 0.751, the seam, 0.249, 0.500; 0.600, 0.851, 0.098, 0.349; v 0.614 and 0.390 at +20 and -20 degrees |
+| fixture_dome.png at U offset 0.15 | blue, white, red, green above, yellow, black, cyan, magenta below |
+| a VRayBitmap, spherical, horizontal rotation 0; 30 | 0.5, 0.751, the seam, 0.249; 0.584, 0.835, 0.082, 0.333 |
+| the same at 0, its own U offset 0.15, U tiling 2 or W angle 30 | as untouched |
+| the white floor under a white Bitmap; 128 grey; (51, 102, 153) | 0.9999; 0.5020; 0.2000, 0.4000, 0.6001 |
+| the same under fixture_dome.png, U offset 0; 0.15 | 0.5004, 0.5008, 0.5013; 0.5003, 0.5015, 0.5005 |
+| the same under the ramp | 0.5014, 0.7551, 0 |
+| a VRayBitmap (Auto) of the 128 grey: the floor | 0.2159 |
+
+The same in Corona's own environment (`bg.texmap` with `bg.source` 1; maxdrop-zuw.4.30): the floor under the 128 grey
+0.5025, under (51, 102, 153) 0.2002 0.4005 0.6008, under fixture_dome.png 0.5009 0.5035 0.5019; u toward +X, +Y, -X, -Y
+0.751, the seam, 0.249, 0.500, at U offset 0.15 0.600, 0.851, 0.098, 0.349, v 0.614 and 0.390 at +20 and -20 degrees.
+And in each of the three overrides, for its own rays: u and v the same (a mirror shows them times 0.996).
+
+So a map there faces as in V-Ray, the U offset included, and is worth a background of its color: the unit above. With the
+gamma on the grey Bitmap's floor is 0.2195: Corona decodes it as V-Ray does ([Scene gamma](#scene-gamma)), and with the
+gamma off the light of a map of light and dark parts differs from the World's as V-Ray's does. A 3dsmaxbatch session that
+had not switched the gamma on before switching it off rendered every Bitmap decoded, as in maxdrop-6n0.6.18: a 128 grey
+Bitmap (0.502 with the gamma off) is the control to render first.
+
+**A CoronaLight in MaxDrop** (`maxdrop/convert/lights/corona.py`, maxdrop-zuw.4.15). A sphere is a point light of its
+radius, a rectangle and a disk an area light of their whole size where the node stands. Blender's power per side,
+times Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in lx, with A in m², a
+disk's that of its polygon of `segments` corners. So Corona's brightness is met at Light Strength 1. Emitting on both
+sides, the side Blender's area light has keeps its whole power (Corona doubles the flux in every unit; a VRayLight in
+lm and W halves the side's). A scaled node multiplies the flux by its emitting area in every unit (`area_factor`,
+maxdrop-zuw.4.29: X times Y for a rectangle and a disk, an ellipsoid's and an elliptic cylinder's area over the round
+one's), and a round light's radius by the root of that; Blender widens an area light with the object itself. Cycles 5.2
+gives 2.905 W for the rectangle at 2, 1, 1 in lm (Corona 2.899) and 1.137 W for the sphere (1.139), which stays round:
+the floor below it gets 0.0631 (0.0739). The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959),
+linear whatever the scene's gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility
+to camera, glossy and transmission rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also
+without a file: only with a file in 125 does it mean anything. The exclude list and "visible in caustics" off are not
+imported: a line in the report each.
+"Occlude other lights" off is one too, though it is what Blender does anyway: its lights never block another's light.
+
+**The rest of a CoronaLight in MaxDrop** (maxdrop-zuw.4.16; the numbers are Cycles 5.2 at Light Strength 1 in the setups
+above; 4.2.23 and 4.5.16 render the same but for the IES files, 0.995 and 1.009 of Corona there). A line in the report
+each.
+
+- **Cylinder**: a point light of its radius where the node stands, the cylinder's lower end, with the flux of the units
+  above from the side area 2 r n sin(π / n) h of its polygon of n = `segments` corners. Blender has no cylinder light: a
+  sphere sheds the flux evenly, so the floor under the lying cylinder gets 9.910 (Corona 11.851, 0.84 of it in every
+  unit), and as much under the standing one, where Corona's dark end leaves 0.032310.
+- **IES**: a file found (as a VRayIES's) and read makes it a point light with an IES Texture, its flux the one of its
+  unit whatever the file's. The isotropic file gives 0.03708 at 1000 lm and 0.11649 at 1000 cd (1.005 of Corona), a cone
+  of 30 degrees puts 1.500 W on the floor (1.019). The file is turned as a VRayIES's of no rotation, as measured. A
+  disk, a cylinder and a rectangle become a sphere (of their radius; of the disk of the rectangle's area) whose nodes
+  weigh the file by 4 |cos t| (both faces) or, a cylinder, by 4 / π sin t; EEVEE's plain light gets the flux that leaves
+  (maxdrop-zuw.4.29). Cycles 5.2 with the cone, below, at 15 degrees and in all: the rectangle 2.130 1.963, 5.66 W
+  (Corona 2.115 1.862, 5.44), the disk 2.134 1.970, 5.67 W (2.123 1.867, 5.45), the cylinder 0.023 0.165, 0.67 W (0.026
+  0.073, 0.36; the isotropic file 0.649 W for 0.807): the inside of the tube is not modeled. "Keep sharp pattern" is not
+  read: a light of some size blurs the beam's edge in Cycles as Corona's does with it off (at 30 degrees 0.215 for the
+  sphere of radius 100, 0.747 for the rectangle). Under a node scaled unevenly Cycles bends the file with the scale (the
+  rectangle at 2, 1, 1 with the isotropic file: 0.047 at 45 degrees toward X, Corona 0.076; as bright below). A texture
+  is left out with a file. Files of type A or B: not measured, a flat shape's flux in EEVEE is then the file's own.
+  A file that is not found, not read or has a ballast factor of 0: the light as without one.
+- **Directionality** of a rectangle and a disk: Blender's spread and a factor on the power, linear between these rows
+  (those between 0.25 and 0.75 from maxdrop-zuw.4.29, the spread that gives Corona's pixel below the light). The factor
+  is Corona's flux over that at 0.
+
+  | Directionality | Spread, degrees | Factor | Below | 15 degrees | 30 degrees | 45 degrees |
+  |---|---|---|---|---|---|---|
+  | 0 | 180 | 1 | 0.1464 | 0.1279 | 0.0832 | 0.0372 |
+  | 0.25 | 180 | 1.005 | 0.1471 | 0.1285 | 0.0836 | 0.0374 |
+  | 0.3 | 177.9 | 1.030 | 0.1549 | 0.1359 | 0.0884 | 0.0387 |
+  | 0.35 | 170.7 | 1.126 | 0.1864 | 0.1616 | 0.1030 | 0.0438 |
+  | 0.4 | 150.2 | 1.356 | 0.2986 | 0.2494 | 0.1490 | 0.0570 |
+  | 0.45 | 114.9 | 1.646 | 0.6365 | 0.4899 | 0.2458 | 0.0621 |
+  | 0.5 | 77.8 | 1.848 | 1.544 | 0.989 | 0.279 | 0 |
+  | 0.55 | 51.3 | 1.946 | 3.536 | 1.671 | 0.001 | 0 |
+  | 0.6 | 34.1 | 1.988 | 7.356 | 1.438 | 0 | 0 |
+  | 0.65 | 23.7 | 2.003 | 13.04 | 0.407 | 0 | 0 |
+  | 0.75 | 14.4 | 2.019 | 22.16 | 0 | 0 | 0 |
+  | 0.9 | 4 | 2.019 | 23.54 | 0 | 0 | 0 |
+  | 1 | 0 | 1.994 | 23.23 | 0 | 0 | 0 |
+
+  Below the light within 1.3 % of Corona's; at 0.5 Blender's cone ends at 38.9 degrees, so 30 degrees is 1.21 times
+  Corona's and 45 is dark. EEVEE ignores the spread.
+- **Texmap** (color mode 2): on a rectangle and a disk the converted map drives the Color of the light's Emission, over
+  Texture Coordinate > UV, whatever its map channel: Blender's runs from 0 to 1 along the light's local X and Y over the
+  face, a disk's over its square, as Corona lays it. `Light.color` multiplies the nodes, so it is
+  white; EEVEE ignores the nodes and draws that white. A 3D map in object space takes Texture Coordinate > Object: the
+  light's own space on 4.5 and 5.2, the world's on 4.2 (rendered); one in world space and a Falloff read the light's
+  face as a surface. Blender's point light has one UV all over: a sphere, a cylinder and a light with an IES file keep
+  their color, where Corona's wear the map. A map made of colors alone gives its color to a light of any shape.
+
+**A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier
+(the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
+Strength 1 too. Color mode 0 and 1: 39.577 π = 124.3 at every height, times the color or `texmaps.corona_kelvin`. Mode
+2: the row of its height; between two rows ln E is linear in the air mass (Kasten and Young; the rows of 45
+and 20 degrees are found from their neighbors within 3 %), toward a row of 0 E is linear in the height. Without a
+CoronaSky in use the rows without a sky; with one, those of turbidity 2.5 times exp(−k m (T − 2.5)), m the air mass and
+k 0.0757,
+0.0966, 0.129 red green blue, fitted on the pixels at 45 degrees (within 3 % of all five); that it holds at other
+heights is an assumption. A turbidity outside 1.7 to 5 takes the nearest of the two, one that is animated or not
+stored is 2.5, and from 0.25 degrees below the horizon a realistic sun is 0 W, as rendered (at the horizon it
+still has 0.459 W/m² of red): a line in the report each. The sky is
+the one in use (`bg.source`: the environment slot's, or `bg.texmap`'s), as measured; one in LightMix's list, which dims
+the sun in Corona, is not read.
+
+**Corona's exposure in MaxDrop** (`maxdrop/convert/tonemap.py`, maxdrop-zuw.4.20). With Corona at reference 0 of the
+RenderEnvironment and 331 on, the chain from 390 is walked over 10001 to its start, at most 64 operators, none twice;
+an operator with 20001 off is absent. `scene.view_settings.exposure` is the sum of Simple Exposure's stops and
+log2(5.6917 · ISO · t / N²) of Photographic Exposure, not lowered by Light Strength: corona_lights 1.5,
+corona_environment −0.7839. N and t are the renderer's, under a Physical camera the camera's. A scene camera with an
+exposure of its own comes first; under a VRayPhysicalCamera without one the renderer's values are taken (not measured, a
+line). Seen through a camera that is not built, a CoronaCam for one, Photographic Exposure is a line and no exposure,
+and Simple Exposure is used with a line: the CoronaCam's tone-mapping override is not read. A chain that breaks before its
+start gives no exposure, since the operator lost may be one. A view through no camera takes the first camera's values. A
+file without a camera sets the exposure too (neither fixture has one), but for 0 stops, or when an earlier file of the
+same import gave the exposure or the scene camera. The other operators that are on are one line, those at the
+values above left out.
+
+Not measured: PRG Clear Sky's ground color with the sun below the horizon; two CoronaSuns of the name in 111 (the first
+in scene order is taken); the sky's altitude and horizon blur each alone, its volume effect and clouds, "affect ground"
+off; the realistic sun under another turbidity at other heights than 45 degrees; a textured CoronaSun;
+`nondirectionalFake`, an IES file of photometric type A or B; a system unit other than millimeters; Reinhard's and
+Filmic's curves.
 
 ## System unit
 
@@ -3372,10 +4647,11 @@ Reference parameters, checked against the oracle's targets on every fixture:
   `frontMtl` / `backMtl` at 1 / 2; Shell `originalMaterial` / `bakedMaterial` at 1 / 2; Bitmap `output` (15) at 2.
   The `coords` of Bitmap (14), Checker (7) and Gradient (19) (the Placement, UVGen `(0x100, 0)`) and of Noise (12, its
   XYZGen) are missing from every `0x0013` (Cellular's, 21, is listed at slot 1), and the stored index is -1 in most maps
-  of the fixtures (Checkers 82 of 85, Bitmaps 42 of 53, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the
+  of the fixtures (Checkers 82 of 85, Bitmaps 42 of 55, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the
   others, the object 3ds Max reports (maxdrop-zuw.3, corona_lights' two Checkers): `owner_slots.py` keeps slot 0 for it,
   and a parameter a valid `0x0013` does not list takes that slot under the rule below. Dent's `coords` (9, procedurals)
-  has the same layout and is left out: no stored index there names its slot.
+  is the same: stored -1, the oracle's target is an XYZGen, which the map holds at slot 0 (maxdrop-zuw.4.1).
+  `tests/unit/test_materials_coords.py` compares every one with the oracle's target (maxdrop-zuw.4.25).
   A file saved in the 3ds Max 2012 format (format 14000, corpus scene A) has no `0x0013` in any block, and some
   stored indices are -1 although 3ds Max reports the map set (Color Correction `map`, Mix `map1` / `map2` /
   `mask`, Falloff `map1` / `map2`, VRayMtl `texmap_diffuse` ...). The slot is the parameter definition's reference
@@ -4460,11 +5736,9 @@ blur does (renderMap with `filter:false` does not blur); which point Object XYZ 
 
 Not shown by any fixture yet, so not stated above:
 
-- Of VRayLight ([VRayLight](#vraylight)): the dome's parameters, size2, the texmap's use, the light units of a
+- Of VRayLight ([VRayLight](#vraylight)): size2, a plane's, disc's or sphere's texmap, the light units of a
   scene unit other than millimeters (the rules
-  scale lengths by the unit; the fixture is in millimeters), an animated parameter (its default is taken); a sphere
-  scaled with Y or Z larger than X (taken as the largest scale), and whether a scaled sphere's radius in Blender
-  follows the object's scale as V-Ray's does.
+  scale lengths by the unit; the fixture is in millimeters), an animated parameter (its default is taken).
 
 - Asset metadata seen only in the corpus (`assets.py` relies on it): scene A (saved as 3ds Max 2012) has
   `FileAssetMetaData2` instead, its records without the third string (155 records: `Bitmap` and `Photometric`);
@@ -4621,11 +5895,31 @@ Not shown by any fixture yet, so not stated above:
   Falloffs) read with the same layout, every curve; scene A saved again by 3ds Max 2020 gives the same points.
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
-- Of the environment ([Environment](#environment)): where a Bitmap's coordinates store the environment kind and its
-  spherical mapping; the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
+- Of the environment ([Environment](#environment)): a Bitmap's V offset, mirror and real-world scale in it or on a dome
+  light (a line; as its tiling and angles, which do count, not drawn); a VRayBitmap in this slot, none in a fixture;
+  a Skylight under a renderer other than Scanline, V-Ray and Corona;
+  what else no render measured: the end of [Environment, measured](#environment-measured);
+  the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
-- Of Corona ([Corona lights](#corona-lights)): what each value of the renderer's `bg.source` stands for (0 in a new
-  scene, 1 in corona_lights; the panel's three choices are 3ds Max's environment, a single map and LightMix's
-  multiple maps); the Photographic Exposure, Reinhard and Filmic operators and a chain changed by script (no fixture
-  holds them).
+- Of the daylight ([Daylight, measured](#daylight-measured)): no fixture holds a VRaySun of sky models 0 to 3, in color
+  mode 1 or 2, without a target, or at or below the horizon (its rules are tested on made-up values), nor two suns
+  under one VRaySky (the last one made was rendered, in scenes that are not committed); the sun under more ozone at
+  other heights than 45 and 10 degrees, and under a turbidity with the sun below 5 degrees or outside 2 to 20; the sun
+  of sky models 0 to 2 at other heights than 45 and 10 degrees (model 3's is used); a sun in color mode 1 below the
+  horizon; the settings of the sky V-Ray draws without a VRaySun; a VRaySky under Corona;
+  what else no render measured: the end of that section, and for Blender's side the end of [Blender's Sky Texture,
+  measured](#blenders-sky-texture-measured).
+- Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
+  Camera one's (526.49) are measured, where they come from is not known; why under the global value V-Ray takes a
+  Physical camera's white balance for some of its types and the control's for others; what no render measured: the end
+  of that section.
+- Of Corona ([Corona lights](#corona-lights)): `bg.source` 3 (renders as 0; whether Corona ever writes it); the
+  operators no fixture holds (Curves, LUT, Vignette, Tint, Advanced Filmic, Tone Curve and the others of Corona's
+  list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam);
+  Photographic Exposure under a VRayPhysicalCamera without an exposure of its own and in a view through no camera; an
+  exclude or include list that holds nodes (none seen in a file: its reading is tested on made-up values); a
+  cylinder's light with a narrow IES file (lower than its open tube accounts for); by what rule Corona takes one of
+  several CoronaSuns before it stores the name; the size of a CoronaSun's disc, and the realistic sun under a turbidity
+  outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; what else no render measured: the end of
+  [Corona lights, measured](#corona-lights-measured).

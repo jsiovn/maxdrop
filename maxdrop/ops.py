@@ -186,8 +186,8 @@ class IMPORT_SCENE_OT_maxdrop(bpy.types.Operator, ImportHelper):
     )
     light_strength: FloatProperty(
         name="Light Strength",
-        description="Factor on the power of every light, in watts from the 3ds Max light's own units. "
-        "1.43 gives V-Ray's brightness in Cycles",
+        description="Factor on the power of every light and on the World. "
+        "1.43 gives V-Ray's brightness in Cycles, 1 gives Corona's",
         min=0.0, max=1000000.0,
         soft_min=0.0, soft_max=1000.0,
         default=LIGHT_STRENGTH,

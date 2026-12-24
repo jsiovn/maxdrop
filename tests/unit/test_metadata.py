@@ -24,11 +24,20 @@ FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 SUMMARY_MAPS = {"lights_standard.max": 1,
                 "environment.max": 1,  # its Bitmap; V-Ray's GI environment map is not counted
                 "environment_sky.max": 1,  # its VRaySky
-                "corona_lights.max": 1}  # its CoronaSky; the Checkers of a light and the renderer are not counted
+                "corona_lights.max": 1,  # its CoronaSky; the Checkers of a light and the renderer are not counted
+                "environment_vray_map.max": 1,  # its Bitmap
+                "daylight_vray.max": 1,  # its VRaySky
+                "corona_environment.max": 1}  # its CoronaSky
 # the renderer a fixture was saved with, when it is not the Scanline Renderer
 RENDERERS = {"environment.max": "V-Ray 5, update 2.1",
              "environment_owner.max": "V-Ray 5, update 2.1",
-             "corona_lights.max": "Corona 12"}
+             "corona_lights.max": "Corona 12",
+             "environment_vray_color.max": "V-Ray 5, update 2.1",
+             "environment_vray_map.max": "V-Ray 5, update 2.1",
+             "environment_dome.max": "V-Ray 5, update 2.1",
+             "daylight_vray.max": "V-Ray 5, update 2.1",
+             "corona_environment.max": "Corona 12",
+             "exposure_control.max": "V-Ray 5, update 2.1"}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs

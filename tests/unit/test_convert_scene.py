@@ -130,6 +130,12 @@ UV_LAYERS = {
     "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
     "environment_owner": ["UVMap"],  # a box; V-Ray current with its image filter, a Skylight with a map
     "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
+    # a floor and a box each, one environment source: a background color, one with V-Ray current, an environment map, a
+    # dome light beside a background color, a VRaySky in use with its VRaySun
+    "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
+    "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
+    "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
+    "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -217,8 +223,7 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 # placeholders the fixtures hold: lookat's Point helper
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
-                "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
-                "corona_lights": {"CoronaLight": 17, "CoronaSun": 1}}  # corona_lights: Corona's lights
+                "stack_rest_b": {"Bone": 5}}  # stack_rest_b: the bones of its Skins
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -247,14 +252,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
               "Max at 0.5 m",
               "light: its beam (0.8 m across) is not imported: the sun lights the whole scene",
               "light: its beam (1.4 m across) is not imported: the sun lights the whole scene",
-              "light: its color is its filter color: the sky model's sun color is not imported",
               "light: its rectangular cone is drawn round",
-              "light: its strength is the sun's at the zenith: the sky model's dimming toward the horizon is not "
-              "imported",
               "light: multiplier -1 is negative: 0 W"] + [NO_DECAY] * 6 + [
-              "light: not built: a Skylight is not imported yet (Skylight -> World is later work)",
-              "light: overshoot is not imported: the spot lights its cone only",
-              "light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
+              "light: overshoot is not imported: the spot lights its cone only"],
           "lights_photometric": [
               "light: its IES file fixture_web.ies is approximated by a spot of 170 degrees",
               "light: its IES file fixture_web.ies is approximated by a spot of 170 degrees",
@@ -360,15 +360,42 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                            "modifiers: Morpher is not applied: the mesh is its base shape"]
           + ["modifiers: Skin is not applied: its bones moved since the binding, the mesh is in its bind shape"] * 2
           + ["modifiers: Skin is not applied: the mesh is in its bind shape"] * 3,
-          "environment_sky": ["light: its color is its filter color: the sky model's sun color is not imported",
-                              "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
-                              "horizon is not imported"]
-          + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3
-          + ["light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
-          "environment_owner": ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"]}
-# the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, the standard and the
-# photometric lights
-LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
+          "environment_sky": ["light: a second Skylight: not imported (the first that is on, FixtureSkyLight, is the "
+                              "one used)"],  # its VRaySky: Use Map off
+          "environment": ["light: V-Ray's secondary matte override is not imported: it showed no effect in V-Ray 5.2",
+                          "light: the ambient color is not black: not imported (V-Ray does not use it, the Scanline "
+                          "Renderer adds it to every surface)",
+                          "light: the global light level is 1.3, not 1: not imported, the lights keep their own "
+                          "strength",
+                          "light: the global light tint is not white: not imported, the lights keep their own colors"],
+          # corona_lights: its tone mapping, FixtureCrnTwoSided, FixtureCrnDir, FixtureCrnIes, FixtureCrnTex,
+          # FixtureCrnCyl and the two switches of FixtureCrnHidden
+          "corona_lights": ["Corona's tone-mapping operators are not imported: White Balance 5000 K, Green-Magenta "
+                            "Tint 0.1, Contrast 2, Saturation 0.3",
+                            "light: directionality 0.7: a spread of 19.1 degrees and 2.011 times the power; only "
+                            "Cycles narrows it (EEVEE shines with that power over the whole hemisphere)",
+                            "light: emits on both sides: Blender's area light shines on the side it faces, as bright as "
+                            "in Corona",
+                            "light: its IES file fixture_crn.ies is not used (not found: beside the scene, in its maps "
+                            "or textures folder or a texture search folder it would be): it shines as without one",
+                            "light: its cylinder shape is a sphere of its radius where the cylinder starts (Corona's "
+                            "runs 0.04 m along the light's own Z from there and gives no light off its ends)",
+                            "light: its texture FixtureCrnTexMap colors it through its nodes in Cycles, a 2D map laid "
+                            "over its whole face; EEVEE ignores a light's nodes and draws it white; "
+                            "an image that does not load leaves the light its color",
+                            "light: occlude other lights off: no Blender light blocks another's light, whatever this "
+                            "switch says",
+                            "light: the map of Corona's reflections override is a Checker: not imported yet "
+                            "(environment -> World is later work)",
+                            "light: visible in caustics off is not imported"],
+          "corona_environment": ["Corona's tone-mapping operators are not imported: Reinhard (highlight compression "
+                                 "2.5)"],
+          "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
+                                "Skylight"]}
+# the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
+# standard and the photometric lights
+LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
+                 ("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0x2eaf2f07", "0x7ec44f31"),
                  ("0x00001011", "0x00000000"), ("0x00001012", "0x00000000"), ("0x00001013", "0x00000000"),
                  ("0x00001014", "0x00000000"), ("0x00001015", "0x00000000"), ("0x32375fcc", "0x0b025cf0"),
                  ("0x78207401", "0x357f1d58"), ("0x36507d92", "0x105a1a47"), ("0x5bcc6d42", "0x0c4f430e"),
@@ -376,8 +403,9 @@ LIGHT_CLASSES = {("0x3c5575a1", "0x5fd602df"), ("0x732c0383", "0x7d993776"), ("0
                  ("0x45076885", "0x40791449"), ("0x71794f9d", "0x70ae52f2"), ("0x38732348", "0x201758b3"),
                  ("0x33fc7ae9", "0x54433dc5"), ("0x7c8b5b10", "0x4bd33e86")}
 # not built as lights: vray_lights' mesh light without a mesh and the domes (a dome is the World), vray_mesh_light's
-# mesh light without a mesh, lights_standard's Skylight (not in LIGHT_CLASSES)
-UNBUILT_LIGHTS = {"FixtureMesh", "FixtureDome", "FixtureDomeColor", "FixtureEmitterNone"}
+# mesh light without a mesh, lights_standard's Skylight (the World too, not in LIGHT_CLASSES)
+UNBUILT_LIGHTS = {"FixtureMesh", "FixtureDome", "FixtureDomeColor", "FixtureEmitterNone",
+                  "FixtureEnvDome"}  # environment_dome: its dome is the World
 # mesh lights built as emitters: MESH nodes whose 3ds Max counts and box are the light's icon, not the mesh
 EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmitterOwn"}
 # meshes under a converted smoother with Smooth Result: no sharp edge (modifier_pivot's reference, stack_basic's box)
@@ -438,6 +466,9 @@ SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 # stack_smoothed: grids of one group, smoothed; separate by smoothing groups the edges between the joined groups (the
 # Smooth's as 3ds Max's: 7 of 12), a Shell alone its rim
 SHARP_EDGES_SMOOTHED_GRIDS = {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12}
+# the floors of the World fixtures (environment_color to daylight_vray, corona_environment): one polygon, no edge inside
+SHARP_EDGES_FLOORS = {p + "Floor": 0 for p in ("FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome",
+                                               "FixtureDay", "FixtureCrnDay")}
 
 
 def _run_py_table(name):
@@ -726,6 +757,7 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_SMOOTHED_GRIDS.get(md.name, want_here)
                 if name == "stack_rest":
                     want_here = SHARP_EDGES_REST.get(md.name, want_here)
+                want_here = SHARP_EDGES_FLOORS.get(md.name, want_here)
                 self.assertEqual(len(md.sharp_edges), want_here, "%s %s" % (name, md.name))
                 if md.name in PARTLY_FLAT:
                     self.assertEqual(int(md.sharp_faces.sum()), PARTLY_FLAT[md.name], md.name)
