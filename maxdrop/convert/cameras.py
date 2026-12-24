@@ -246,6 +246,7 @@ def read_params(scene, i):
             v = default
         values[name] = v
     if family == PHYSICAL:
+        values["exposure_f_number"] = _known(block, _PHYSICAL["f_number"])
         values["exposure_time"] = _physical_time(block, scene)
     if family == VRAY:
         values["breathing"] = 1.0
@@ -262,18 +263,21 @@ def read_params(scene, i):
     return values, issues
 
 
+def _known(block, parameter):
+    """The number a camera's block holds as parameter (id, default), its default when not stored; None when it is
+    animated or no number."""
+    pid, default = parameter
+    raw = block.get(pid)
+    return default if raw is None else None if isinstance(raw, pblock.Animated) else _number(raw, default)
+
+
 def _physical_time(block, scene):
     """The exposure time in seconds of a Physical camera's block, as Corona 12 takes it (docs/FORMAT.md, "Corona
     lights"); None when a value it needs is animated or no number."""
-    def held(parameter):
-        pid, default = parameter
-        raw = block.get(pid)
-        return default if raw is None else None if isinstance(raw, pblock.Animated) else _number(raw, default)
-
-    unit = held(_SHUTTER_UNIT)
+    unit = _known(block, _SHUTTER_UNIT)
     if unit in (0, 1):
-        return held(_SHUTTER_SECONDS)
-    frames = held(_SHUTTER_FRAMES) if unit in (2, 3) else None
+        return _known(block, _SHUTTER_SECONDS)
+    frames = _known(block, _SHUTTER_FRAMES) if unit in (2, 3) else None
     return None if frames is None else frames * scene.ticks_per_frame / reader_scene.TICKS_PER_SECOND
 
 

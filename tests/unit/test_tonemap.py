@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of maxdrop/convert/tonemap.py, the exposure of Corona's tone mapping: the chains of the fixtures corona_lights
-and corona_environment, changed one parameter at a time, against the Corona 12 renders of docs/FORMAT.md ("Corona lights,
-measured"); what describe() asks it and which exposure the scene gets. No Blender.
+and corona_environment, changed one parameter at a time, against the Corona 12 renders of docs/FORMAT.md ("Corona
+lights, measured"); what describe() asks it and which exposure the scene gets. No Blender.
 
     python -I -m unittest discover tests
 """
@@ -178,6 +178,19 @@ class Chain(unittest.TestCase):
         with self.assertRaisesRegex(T.ChunkError, "lost"):
             T._link(block, T.PREVIOUS, "lost")
 
+    def test_an_index_outside_the_file(self):
+        """The reader gives an empty reference and an issue: not the start of the chain."""
+        real = pblock.ParamBlock2.from_chunk
+
+        def outside(*args):
+            block = real(*args)
+            if block.block_id == SIMPLE:
+                block.issues = (*block.issues, "parameter 10001: object index 9999 outside the 99 objects")
+            return block
+
+        with mock.patch.object(pblock.ParamBlock2, "from_chunk", outside):
+            self.assertEqual(self.read(), (None, [T.BROKEN % T.NO_LINK % "SimpleExposureOperatorPlugin"]))
+
     def test_another_corona(self):
         """Parameters that are not there, or of another type."""
         for changes, what in (({(RENDERER, T.ENABLED): None}, "tone mapping switch"),
@@ -226,8 +239,8 @@ class Chain(unittest.TestCase):
         self.assertEqual(self.read({(SIMPLE, 340): -1e30}), ((-32.0, SIMPLE_SOURCE), [T.CLAMPED % (-1e30, -32.0)]))
 
     def test_photographic_values_that_give_none(self):
-        for pid, value, shown in ((T.ISO, 0.0, (0.0, 5.6, "0.008 s")), (T.F_STOP, -1.0, (400.0, -1.0, "0.008 s")),
-                                  (T.SHUTTER, 0.0, (400.0, 5.6, "not known"))):
+        for pid, value, shown in ((T.ISO, 0.0, (0.0, "5.6", "0.008 s")), (T.F_STOP, -1.0, (400.0, "-1", "0.008 s")),
+                                  (T.SHUTTER, 0.0, (400.0, "5.6", "not known"))):
             self.assertEqual(self.day_read({(RENDERER, pid): value}),
                              (None, [REINHARD_LINE, T.NO_EXPOSURE % T.NO_VALUES % shown]))
 
@@ -240,17 +253,19 @@ class Chain(unittest.TestCase):
         that at ISO 200, 16 times at f/2 (docs/FORMAT.md, "Where Photographic Exposure takes its values from")."""
         for iso, n, time, factor in ((100.0, 8.0, 0.5 / 30.0, 0.14822), (200.0, 8.0, 0.5 / 30.0, 0.29644),
                                      (100.0, 2.0, 0.5 / 30.0, 16 * 0.14822), (100.0, 8.0, 0.001, 0.0088932)):
-            camera = {C.CLASS: C.PHYSICAL, "f_number": n, "exposure_time": time}
+            camera = {C.CLASS: C.PHYSICAL, "exposure_f_number": n, "exposure_time": time}
             exposure, issues = self.day_read({(RENDERER, T.ISO): iso}, camera=camera)
             self.assertAlmostEqual(2.0 ** exposure.stops / factor, 1.0, delta=2e-4)
             self.assertEqual(issues, [REINHARD_LINE])
-        self.assertEqual(self.day_read(camera={C.CLASS: C.PHYSICAL, "f_number": 8.0, "exposure_time": None}),
-                         (None, [REINHARD_LINE, T.NO_EXPOSURE % T.NO_VALUES % (400.0, 8.0, "not known")]))
+        for n, time, shown in ((8.0, None, ("8", "not known")), (None, 0.01, ("not known", "0.01 s"))):  # animated
+            self.assertEqual(self.day_read(camera={C.CLASS: C.PHYSICAL, "exposure_f_number": n, "exposure_time": time}),
+                             (None, [REINHARD_LINE, T.NO_EXPOSURE % T.NO_VALUES % ((400.0,) + shown)]))
 
     def test_under_a_camera_that_is_not_built(self):
-        """A CoronaCam has values of its own; Simple Exposure has no use for them."""
+        """A CoronaCam has values of its own, and can override the tone mapping: Simple Exposure has a line."""
         self.assertEqual(self.day_read(unbuilt=True), (None, [REINHARD_LINE, T.NO_EXPOSURE % T.UNBUILT]))
-        self.assertEqual(self.read(unbuilt=True), ((1.5, SIMPLE_SOURCE), []))
+        self.assertEqual(self.read(unbuilt=True), ((1.5, SIMPLE_SOURCE), [T.OVERRIDE]))
+        self.assertEqual(self.read(unbuilt=True, own=True), ((1.5, SIMPLE_SOURCE), []))
 
     def test_under_a_v_ray_camera(self):
         """Without an exposure of its own: not measured. With one Corona's needs no line."""
@@ -258,6 +273,8 @@ class Chain(unittest.TestCase):
         self.assertEqual((exposure, issues), (self.day_read()[0], [T.VRAY_CAMERA, REINHARD_LINE]))
         self.assertEqual(self.day_read(camera={C.CLASS: C.VRAY}, own=True), self.day_read())
         self.assertEqual(self.day_read(unbuilt=True, own=True), (None, [REINHARD_LINE]))
+        for changes in ({(RENDERER, T.ENABLED): None}, {(RENDERER, T.PIPELINE): None}, {(WHITE, T.PREVIOUS): None}):
+            self.assertEqual(self.read(changes, own=True), (None, []))
 
 
 class PhysicalTime(unittest.TestCase):
@@ -283,6 +300,9 @@ class PhysicalTime(unittest.TestCase):
         scene = _open("exposure_control")
         times = [C.read_params(scene, i)[0]["exposure_time"] for i in range(len(scene))
                  if C.camera_class(scene, i) == C.PHYSICAL]
+        self.assertEqual([C._known(pblock.ParamBlock2(0, 1, 0, {} if v is None else {
+            6: pblock.Param(6, 0, 0, (v,), None, None)}, []), C._PHYSICAL["f_number"])
+            for v in (None, 2.0, pblock.Animated(1), math.nan)], [8.0, 2.0, None, None])
         self.assertEqual([round(x, 7) for x in sorted(times)],
                          [0.01, round(0.5 * scene.ticks_per_frame / reader_scene.TICKS_PER_SECOND, 7)])
 
@@ -321,6 +341,14 @@ class Described(unittest.TestCase):
                            (None, (C.FREE, False, False))):
             self.assertEqual(self.asked(view), want, view)
 
+    def test_a_first_camera_that_is_physical(self):
+        """No view stored: the scene camera is the first, and its values are used."""
+        with mock.patch.object(walk.tonemap, "read", return_value=(None, [])) as read:
+            conv.describe(_open("exposure_control"), 0.001)
+        _scene, _env, camera, unbuilt, own = read.call_args[0]
+        self.assertEqual((camera[C.CLASS], unbuilt, own), (C.PHYSICAL, False, False))
+        self.assertIsNotNone(camera["exposure_time"])
+
     def test_which_exposure_the_scene_gets(self):
         desc = conv.read(os.path.join(FIXTURES, "corona_lights.max"))
         self.assertEqual((desc.camera_exposure, desc.view_exposure), (None, 1.5))
@@ -344,7 +372,7 @@ class Described(unittest.TestCase):
         nobody = start % (report.NOT_APPLIED, "none")
         self.assertEqual(line(), nobody + "1.5 (Corona's Simple Exposure)")
         corona, desc.exposure = desc.exposure, desc.exposure._replace(stops=0.0)
-        self.assertEqual(line(), nobody + "0 (Corona's Simple Exposure)" + report.NOT_APPLIED)
+        self.assertEqual(line(), nobody + "0 (Corona's Simple Exposure)" + report.NO_STOPS)
         desc.exposure = corona
         for node, own in zip(desc.nodes, (None, None, 0.5)):  # the scene camera, one without an exposure, one with
             cd = desc.cameras[node.index] = C.CameraDescription(node.index, node.name, exposure=own)

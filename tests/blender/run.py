@@ -152,6 +152,8 @@ also with another Forward), lights_standard (the Skylight keeps the diffuse rays
 manual sun node, Hosek / Wilkie), one that gets no World.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
+corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and
+without a scene camera, over several files and undone.
 """
 import os
 import sys

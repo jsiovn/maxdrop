@@ -4050,9 +4050,11 @@ an operator with 20001 off is absent. `scene.view_settings.exposure` is the sum 
 log2(5.6917 · ISO · t / N²) of Photographic Exposure, not lowered by Light Strength: corona_lights 1.5,
 corona_environment −0.7839. N and t are the renderer's, under a Physical camera the camera's. A scene camera with an
 exposure of its own comes first; under a VRayPhysicalCamera without one the renderer's values are taken (not measured, a
-line). Seen through a camera that is not built, a CoronaCam for one, Photographic Exposure is a line and no exposure; so
-is a chain that breaks before its start, since the operator lost may be an exposure. A file without a camera sets the
-exposure too (neither fixture has one), but for 0 stops. The other operators that are on are one line, those at the
+line). Seen through a camera that is not built, a CoronaCam for one, Photographic Exposure is a line and no exposure,
+and Simple Exposure is used with a line: the CoronaCam's tone-mapping override is not read. A chain that breaks before its
+start gives no exposure, since the operator lost may be one. A view through no camera takes the first camera's values. A
+file without a camera sets the exposure too (neither fixture has one), but for 0 stops, or when an earlier file of the
+same import gave the exposure or the scene camera. The other operators that are on are one line, those at the
 values above left out.
 
 Not measured: both sides together with directionality; a map in an override or in `bg.texmap` as light; the PRG sky's

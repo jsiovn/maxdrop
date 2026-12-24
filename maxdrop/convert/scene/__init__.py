@@ -199,9 +199,9 @@ from .descriptions import (
     MESH, CURVE, EMPTY, LIGHT, CAMERA, EMITTER, ADAPTIVE, UV_FIRST, UV_NAME, MAX_EDGE_MASKS, MAX_BUILT_CORNERS,
     MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE, SEAM_STAYS,
     SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, ChunkError, CurveError,
-    MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description,
-    MeshDescription, SplineDescription, CurveDescription, LayerDescription, SceneDescription, blender_matrix,
-    determinant3,
+    MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS,
+    look_at_description, MeshDescription, SplineDescription, CurveDescription, LayerDescription, SceneDescription,
+    blender_matrix, determinant3,
 )
 from .meshes import (
     sharp_edges, open_edges, _open_loops, _merged_edges, rim_corners, _disjoint, mesh_area, valid_faces,

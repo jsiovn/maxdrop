@@ -32,11 +32,11 @@ source. `pipeline.py` already restores the view exposure: no change.
 |---|---|
 | The scene camera has an exposure of its own | that one; the report says it stands in place of Corona's |
 | No camera in the file | Corona's, but for 0 stops: the scene's is kept (a model saved with Corona's defaults) |
-| The 3ds Max view looks through a camera that is not built | Photographic Exposure not imported, a line; Simple is |
+| The 3ds Max view looks through a camera that is not built | Photographic Exposure not imported, a line; Simple is, with a line: a CoronaCam can override it |
 | That view looks through no camera, or is not stored | the values of the scene camera MaxDrop picks (the first) |
 | VRayPhysicalCamera with its exposure off, or one that cannot be computed | the renderer's values, a line: not measured |
 | Other cameras in the report's line, Corona's exposure in use | only those with an exposure of their own that differs |
-| Several files in one run | the last one that has an exposure, as with two files with a camera today |
+| Several files in one run | a file with a camera as today; one without leaves the exposure when an earlier file gave it or the scene camera, and its render line says so |
 | An exposure operator that is on cannot be read or computed | no exposure from Corona, a line |
 | A chain that loops, is past 64 operators or damaged | the same: an operator lost behind the break may be one |
 
@@ -92,9 +92,9 @@ exposure needs no line).
 
 ### Task 5: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 2dcf47d..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code, unasked guards, unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff 2dcf47d..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code, unasked guards, unrelated edits.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 

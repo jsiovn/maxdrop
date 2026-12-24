@@ -15,9 +15,10 @@ clips; Blender's own range stays otherwise.
 
 For a file that brings a camera (desc.camera), set_render makes that camera's object scene.camera and sets the scene's
 resolution (at 100 %) and pixel aspect when the file stores them (Blender's are kept otherwise), so the camera frames
-what 3ds Max renders. A file without a camera (a model dropped into a scene) leaves the scene's size and camera alone. A pixel aspect below 1 goes to pixel_aspect_y (Blender takes both at 1 or more).
-scene.view_settings.exposure (Blender has one per scene) becomes desc.view_exposure: the scene camera's exposure, else
-that of Corona's tone mapping, with or without a camera; a file with neither leaves it.
+what 3ds Max renders. A file without a camera (a model dropped into a scene) leaves the scene's size and camera alone.
+A pixel aspect below 1 goes to pixel_aspect_y (Blender takes both at 1 or more). scene.view_settings.exposure (Blender
+has one per scene) becomes desc.view_exposure: the scene camera's exposure, else that of Corona's tone mapping, with or
+without a camera; a file with neither leaves it.
 """
 import bpy
 

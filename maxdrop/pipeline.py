@@ -179,7 +179,8 @@ def _world_label(source):
 
 
 def _world_state():
-    """A run's world state: the World its first file with one made ("made") and the World before it, faked ("faked")."""
+    """A run's world state: the World its first file with one made ("made") and the World before it, faked ("faked");
+    the name of the last file that gave the scene camera or the view exposure ("exposed")."""
     return {}
 
 
@@ -389,7 +390,8 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
     threaded: the reading in a worker thread (_in_thread), yielding _WAIT meanwhile, stopped when closed;
     progress(text, fraction of the scene) is told what it does; made: a list the scene's build.collections.Collections
     is appended to once built; world: the run's world state (_world_state; None: a run of this file alone): the file
-    gives the World only when no earlier file of the run made one."""
+    gives the World only when no earlier file of the run made one, and one without a camera the view exposure only when
+    no earlier file gave that or the scene camera."""
     from .build import cameras as build_cameras
     from .build import collections as build_collections
     from .build import emitters as build_emitters
@@ -438,7 +440,11 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
         build_collections.finish(cols, view_layer)
         if desc.world is not None and earlier is None:
             world_issue = _make_world(scene, desc, builder, opts.light_strength, axis.to_3x3(), world)
-        build_cameras.set_render(scene, desc, built)  # last: a failed build leaves the scene's alone
+        exposed = world.get("exposed") if desc.camera is None and desc.view_exposure is not None else None
+        if exposed is None:
+            build_cameras.set_render(scene, desc, built)  # last: a failed build leaves the scene's alone
+            if desc.camera is not None or desc.view_exposure is not None:
+                world["exposed"] = name
     except BaseException:
         if earlier is None and world.get("made") is not None:  # this file's World: put the one before back first,
             _restore_world(scene, world_before, world)        # so the new one has no user and goes with the rest
@@ -453,6 +459,8 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
                                 cameras_built=len(built.cameras),
                                 dropped_uv_layers=built.dropped_uv_layers,
                                 pack=pack, pack_name=pack_name)
+    if exposed is not None:
+        rep.exposure_source += convert_report.EARLIER_EXPOSURE % exposed
     if settings_skipped:
         rep.issues.append(("modifiers", "%d settings not on Blender %s, not set" % (settings_skipped,
                                                                                    bpy.app.version_string)))

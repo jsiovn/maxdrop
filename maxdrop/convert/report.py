@@ -49,6 +49,8 @@ GEOMETRY = "geometry: "
 SCENE = "scene"  # the label of an issue of the whole scene (index None)
 NO_RENDER_SIZE = "not stored, Blender's kept"
 NOT_APPLIED = " (not applied: the file has no camera)"
+NO_STOPS = " (not applied: it adds no stops, and the file has no camera)"
+EARLIER_EXPOSURE = " (not applied: %s, imported before it, gave the scene camera or the exposure)"
 OWN_EXPOSURE = " (its own, in place of %s)"  # the scene camera's, over that of Corona's tone mapping
 UNKNOWN_CONTROLLER = "transform: " + controllers.UNKNOWN_CLASS  # convert.scene's wording of that issue
 
@@ -391,7 +393,7 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
                                 cd.exposure) for cd in cds if cd is not own and _stops(cd.exposure) != shown]
     elif corona is not None:
         rep.exposure = corona.stops
-        rep.exposure_source = " (%s)" % corona.source + (NOT_APPLIED if desc.view_exposure is None else "")
+        rep.exposure_source = " (%s)" % corona.source + (NO_STOPS if desc.view_exposure is None else "")
     for index, reason in desc.issues:
         label = index if isinstance(index, str) else SCENE if index is None else labels.get(index, "object %d" % index)
         if reason == UNKNOWN_CONTROLLER and desc.unknown_controllers:  # counted by class already

@@ -19,6 +19,8 @@ Two of them are an exposure (measured in Corona 12, maxdrop-zuw.4.6), and one af
   is not known: seen through a camera that is not built, there is no exposure and an issue. That a VRayPhysicalCamera
   without an exposure of its own leaves them to the renderer was not measured, an issue too.
 
+A CoronaCam can also override the tone mapping, which is not read: Simple Exposure under one has an issue.
+
 One that cannot be computed, or a chain that cannot be read to its start, leaves the file without an exposure from
 Corona (an issue): a part of it would be a wrong one. The stops are Corona's own, met by its lights at Light Strength 1.
 
@@ -42,8 +44,8 @@ MAX_OPERATORS = 64  # Corona offers some twenty
 PHOTOGRAPHIC = 12.5 * 683.0 / 1500.0  # Corona 12's factor at ISO 1, 1 s, f/1: 5.6917
 
 Exposure = collections.namedtuple("Exposure", "stops source")
-Exposure.__doc__ = """What Corona's exposure operators do together: stops, for the scene's view exposure, and source, the
-operators' names for the report."""
+Exposure.__doc__ = """What Corona's exposure operators do together: stops, for the scene's view exposure, and source,
+the operators' names for the report."""
 
 _Class = collections.namedtuple("_Class", "name block values text")
 _Class.__doc__ = """A class of operators: its name in Corona, the id of its block, values {parameter id: a new scene's
@@ -68,11 +70,13 @@ BROKEN = "Corona's tone-mapping operators cannot all be read (%s): its exposure 
 OPERATOR = "Corona's %s cannot be read (%s): not imported"
 NO_EXPOSURE = "Corona's exposure is not imported: %s"
 CLAMPED = "Corona's exposure (%g stops) is out of Blender's range: %g is used"
-UNBUILT = ("the view 3ds Max renders looks through a camera that is not imported, and Corona's Photographic Exposure may "
-           "take its values from it (a CoronaCam has its own)")
-NO_VALUES = "its Photographic Exposure (ISO %g, f-number %g, exposure time %s) cannot be computed"
-VRAY_CAMERA = ("Corona's Photographic Exposure takes the render settings' ISO, f-stop and shutter speed: whether it does "
-               "so under a VRayPhysicalCamera without an exposure of its own was not measured")
+UNBUILT = ("the view 3ds Max renders looks through a camera that is not imported, and Corona's Photographic Exposure "
+           "may take its values from it (a CoronaCam has its own)")
+OVERRIDE = ("the view 3ds Max renders looks through a camera that is not imported: a CoronaCam can override Corona's "
+            "tone mapping, which is not read, so the exposure may be another")
+NO_VALUES = "its Photographic Exposure (ISO %g, f-number %s, exposure time %s) cannot be computed"
+VRAY_CAMERA = ("Corona's Photographic Exposure takes the render settings' ISO, f-stop and shutter speed: whether it "
+               "does so under a VRayPhysicalCamera without an exposure of its own was not measured")
 LEFT_OUT = "Corona's tone-mapping operators are not imported: %s"
 ELSEWHERE = "this Corona does not hold its %s where Corona 12 does"
 NO_LINK = "%s does not say which operator is before it"
@@ -90,13 +94,13 @@ def read(scene, env, camera=None, unbuilt=False, own=False):
         block = environment._renderer_block(scene, env.renderer_index, environment.CORONA_SLOT,
                                             environment.CORONA_BLOCK)
         if block is None:
-            return None, [UNREAD % ELSEWHERE % "settings"]
+            return None, [] if own else [UNREAD % ELSEWHERE % "settings"]
         if not _number(scene, block, ENABLED, "tone mapping switch", issues, BOOL):
             return None, issues
         operators, broken = _chain(scene, _link(block, PIPELINE, ELSEWHERE % "tone-mapping operators"))
     except ChunkError as exc:
-        return None, issues + [UNREAD % exc]
-    if broken is not None:
+        return None, [] if own else issues + [UNREAD % exc]
+    if broken is not None and not own:
         issues.append(BROKEN % broken)
     stops, sources, failed, others = 0.0, [], [], []
     for op in operators:
@@ -133,6 +137,8 @@ def read(scene, env, camera=None, unbuilt=False, own=False):
         return None, issues + ([] if own else failed)
     if not sources:
         return None, issues
+    if unbuilt and not own:
+        issues.append(OVERRIDE)
     low, high = cameras.EXPOSURE_RANGE
     if not low <= stops <= high:
         clamped = min(high, max(low, stops))
@@ -176,12 +182,13 @@ def _number(scene, block, pid, what, issues, kind=FLOAT):
 
 def _link(block, pid, why):
     """The object index the reference parameter pid of block holds, None for an empty one; ChunkError(why) when it
-    cannot be read or was lost behind a damaged entry."""
+    cannot be read. An empty one in a block with any issue counts as lost: a damaged entry before it, or an index
+    outside the file, reads as empty."""
     p = block.param(pid)
     if p is None or p.error or p.type != TARGET:
         raise ChunkError(why)
     i = p.values[0].index
-    if i is None and any(x.startswith("block references") for x in block.issues):
+    if i is None and block.issues:
         raise ChunkError(why)
     return i
 
@@ -222,13 +229,14 @@ def _photographic(scene, block, camera, unbuilt, issues):
         raise _NoExposure(UNBUILT)
     iso = _number(scene, block, ISO, "ISO", issues)
     if camera is not None and camera[cameras.CLASS] == cameras.PHYSICAL:
-        n, time = camera["f_number"], camera["exposure_time"]
+        n, time = camera["exposure_f_number"], camera["exposure_time"]
     else:
         n, shutter = (_number(scene, block, pid, what, issues) for pid, what in (
             (F_STOP, "f-stop"), (SHUTTER, "shutter speed")))
         time = 1.0 / shutter if shutter > 0 else None
         if camera is not None and camera[cameras.CLASS] == cameras.VRAY:
             issues.append(VRAY_CAMERA)
-    if time is None or not all(finite(x) and x > 0 for x in (iso, n, time)):
-        raise _NoExposure(NO_VALUES % (iso, n, "not known" if time is None else "%g s" % time))
+    if n is None or time is None or not all(finite(x) and x > 0 for x in (iso, n, time)):
+        raise _NoExposure(NO_VALUES % (iso, "not known" if n is None else "%g" % n,
+                                       "not known" if time is None else "%g s" % time))
     return math.log2(PHOTOGRAPHIC) + math.log2(iso) + math.log2(time) - 2.0 * math.log2(n)
