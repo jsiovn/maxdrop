@@ -1,6 +1,6 @@
 # World from V-Ray's environment overrides Implementation Plan
 
-> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use subagents when appropriate to implement this plan. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** with V-Ray current, a GI, reflection / refraction or refraction override that is on is what the World shows to
 its kind of ray.
@@ -36,6 +36,9 @@ and the environment".
 - An id missing or of another type: no override, no line (an older V-Ray). Another renderer: not read.
 - `convert/lights/` and `convert/report.py` stay as they are (not in the bead's Files).
 
+- Plan review, round 1: an override that is the only source (reflection / refraction over black too) goes through
+  `make_split_world`, so that the camera's rays are black in the tree; a check for it (`check_world_override_alone`).
+
 ## Chunk 1: the change
 
 ### Task 1: the rules (`maxdrop/convert/environment.py`)
@@ -44,7 +47,7 @@ and the environment".
 `tests/unit/test_environment.py` (`WORLDS["environment"]`, `without_map` -> `without()`),
 `tests/unit/test_convert_scene.py` (`ISSUES["environment"]`: the secondary matte's line).
 
-- [ ] **Step 1: failing tests** in the new file:
+- [x] **Step 1: failing tests** in the new file:
   - `Read`: the fixture's four values against the oracle's block 7 (GI: color, 1.7, its VRayBitmap; the others no map);
     environment_owner and environment_vray_color: `Overrides()` and no line; each override alone (the fixture's block
     with the other three switched off through a patched `ParamBlock2.param`); refraction alone: none and its line; a
@@ -56,8 +59,8 @@ and the environment".
     hidden overrides.
   - `Lost`: `without()` for the environment's map with overrides (the same override objects), for an override's (color x
     multiplier), and over black (no World when its color is black too).
-- [ ] **Step 2:** `python -I -m unittest discover tests -p "test_environment*.py"` -> FAIL (no `Overrides`).
-- [ ] **Step 3: code.**
+- [x] **Step 2:** `python -I -m unittest discover tests -p "test_environment*.py"` -> FAIL (no `Overrides`).
+- [x] **Step 3: code.**
 
 ```python
 OVERRIDES_SLOT, OVERRIDES_BLOCK = 9, 7  # the V-Ray renderer's reference and the block there
@@ -79,7 +82,7 @@ def world(dome, env, swatches): return _world(dome, env, environment_source(...)
 def _world(dome, env, back, overrides): ...    # the precedence; WorldDescription.without() calls it again
 ```
 
-- [ ] **Step 4:** the same tests -> OK.
+- [x] **Step 4:** the same tests -> OK.
 
 ### Task 2: the build and the pipeline
 
@@ -89,7 +92,7 @@ not load, one after another; `make_split_world` also for one source that leaves 
 `tests/blender/checks_world.py`, `tests/blender/suite.py`, `tests/blender/run.py` (docstring), `tests/smoke_import.py`
 (`FIXTURE_ISSUES["environment.max"]` 4 -> 6: the secondary matte and the GI map's missing file).
 
-- [ ] **Step 1: failing checks.**
+- [x] **Step 1: failing checks.**
   - `check_world_overrides`: environment as committed (both images missing): diffuse (60, 110, 200) x 1.7, glossy (200,
     150, 100) x 0.6, transmission (20, 200, 90) x 2.2, camera the background (40, 80, 120); the "World:" line names the
     four with their rays. A copy beside two PNG files made by the check: camera the Environment Texture of fixture_env.png,
@@ -98,8 +101,8 @@ not load, one after another; `make_split_world` also for one source that leaves 
   - over a black background with the GI override alone: diffuse its color, the other rays black, UserWorld replaced.
   - `check_world_map_lost`: the environment's background is what the camera sees (its diffuse rays are the override's);
     its black case moves to environment_vray_map alone, environment's becomes a World of the overrides.
-- [ ] **Step 2:** over a scratch export of the base with the new tests, Blender 5.2 -> FAIL (red check).
-- [ ] **Step 3: code**, then Blender 5.2 -> pass. Commit code, tests and pins together, the pins named in the body.
+- [x] **Step 2:** over a scratch export of the base with the new tests, Blender 5.2 -> FAIL (red check).
+- [x] **Step 3: code**, then Blender 5.2 -> pass. Commit code, tests and pins together, the pins named in the body.
 
 ### Task 3: docs
 
@@ -107,17 +110,17 @@ not load, one after another; `make_split_world` also for one source that leaves 
 `docs/SUPPORT.md` (a row "Environment: V-Ray's overrides" with EEVEE's part; the dome's and background's rows where they
 name what a ray sees), `CHANGELOG.md` (Unreleased, Added).
 
-- [ ] **Step 1:** write them (README and the site are maxdrop-zuw.4.22's).
-- [ ] **Step 2:** scratch render, Blender 5.2, Cycles, a white diffuse plane, center pixels: environment (color x
+- [x] **Step 1:** write them (README and the site are maxdrop-zuw.4.22's).
+- [x] **Step 2:** scratch render, Blender 5.2, Cycles, a white diffuse plane, center pixels: environment (color x
   1.7), and a scratch copy with a one-color fixture_env_gi.png (the map's value, not x 1.7). The fixture's gamma is off:
   compare light with light (the World's value, V-Ray's rule applied to the decoded swatch), and as a displayed value say
   what the multiplier does. The numbers go to FORMAT.md and the closeout note. Commit.
 
 ### Task 4: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 169eb38..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff 169eb38..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 

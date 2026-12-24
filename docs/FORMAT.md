@@ -3116,6 +3116,9 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 | invisible dome | background | dome | dome | background |
 | dome with affect diffuse off | dome | background, as without the dome | dome | dome |
 | dome with affect specular and reflections off | dome | dome | background | dome |
+| V-Ray current, GI override on | background | the override | background | background |
+| V-Ray current, reflection / refraction override on | background | background | the override | the override |
+| the same with the refraction override on | background | background | reflection / refraction | refraction |
 
 - The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
   ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
@@ -3132,6 +3135,16 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - Another mapping (a line naming it: V-Ray shows a Bitmap in texture coordinates as its center texel, a screen one by
   the frame) or another class of map (a line naming it) is not converted, and the background color stands in for it. So
   it does, with a line, for an image that is not found or does not load; a black one then leaves the scene its World.
+- V-Ray's overrides (maxdrop-zuw.4.10; the renderer's block 7 above) stand between the dome and the environment: the
+  rays a dome serves see the dome, the camera never sees an override. Strength: the color x the multiplier in a white
+  background's unit, or the map alone, its multiplier left out. Its map is converted as the environment's (a Bitmap or a
+  VRayBitmap in spherical mapping); the directions of a map in an override were not measured, V-Ray's of the
+  environment's slot are used, a Bitmap's U offset too. Another map, or an image that is not there: the color x the
+  multiplier and a line. An override that is on and black makes its rays see black, but when the environment and every
+  override are black no World is made. A line each: the secondary matte override, a refraction override without the
+  reflection / refraction one, an override a dome hides. A block without an override's five ids at their types (bool,
+  color, float, texture map, bool) has none.
+- With an override over a black environment and no dome the rays without a source see black.
 - With Use Map off a map counts for nothing. An ambient color, a tint, a level that are not the
   defaults, an animated value, a background a dome hides and a dome that feeds no ray are a line each.
 - One affect switch of the two for glossy rays keeps the dome in them, as before (V-Ray's specular off: a black mirror).
@@ -3154,6 +3167,17 @@ gamma is off, so V-Ray's 0.5 is a displayed value, 0.214 as light: against that 
 decoded ones, which agree for an image of one value and not for one of light and dark parts. The sky, mirror and glass
 agree. With the gamma on V-Ray decodes the image first ([Scene gamma](#scene-gamma)), so its floor should be the World's:
 this map was not rendered so.
+
+The fixture environment, Cycles 5.2 (maxdrop-zuw.4.10), a white diffuse plane, a mirror, an IOR 1 refraction and the sky,
+the images of its maps missing, so each source is a color. Read as with the gamma on (the swatches at their stored
+values, V-Ray's pixels): the floor 0.3999, 0.7331, 1.3329 against (60, 110, 200) / 255 x 1.7 = 0.4, 0.7333, 1.3333;
+the mirror 0.4704, 0.3528, 0.2352 against 0.4706, 0.3529, 0.2353; the refraction 0.1724, 1.7241, 0.7758 against 0.1725,
+1.7255, 0.7765; the sky 0.1568, 0.3136, 0.4704, the background. With a (51, 102, 153) image as the GI map the floor is
+0.0331, 0.1328, 0.3185, V-Ray's VRayBitmap (0.0331, 0.1329, 0.3185) without the 1.7. As the file is, with the gamma off,
+the colors are decoded and the multiplier stays linear, as a dome's: the floor is 0.0768, 0.2650, 0.9816, as sRGB 0.307,
+0.552, 0.992 where V-Ray shows 0.4, 0.733, 1.333; at multiplier 1 the two agree. EEVEE: in 5.2 the floor has the GI
+override's light (0.0762, 0.2617, 0.9688) and glass the mirrors' source; in 4.2 and 4.5 the floor has the mirrors'
+source too (0.344, 0.182, 0.076), so a GI override alone over a black environment lights nothing there.
 
 ### Daylight, measured
 
@@ -5354,7 +5378,8 @@ Not shown by any fixture yet, so not stated above:
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): a map in it under Corona (its direction and strength); an environment
   Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in spherical mapping
-  by its own coordinates (its offset, tiling and angles are not used, without a line), none in this slot in a fixture;
+  by its own coordinates (its offset, tiling and angles are not used, without a line), none in this slot in a fixture; the directions of a map in
+  one of V-Ray's overrides, and whether a Bitmap's U offset turns it there;
   the V-Ray renderer's parameters 230 and 380 (its log file names), which the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.

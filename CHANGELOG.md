@@ -21,6 +21,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Environment: beside a dome light, the rays the dome leaves (the camera's and those through glass of an invisible
   dome, the diffuse or glossy ones it does not affect) see the environment's map or background color, as in V-Ray,
   where 1.2.0 left the environment out. The report's "World:" line names each source with its rays.
+- Environment: V-Ray's environment overrides, with V-Ray the current renderer: the GI override lights the scene, the
+  reflection / refraction override is what mirrors and glass show, the refraction override what glass shows while that
+  one is on, at their color times their multiplier or by their map alone, as V-Ray 5.2 renders them (measured). A scene
+  lit through its GI override imported dark. A dome light comes first; the secondary matte override is a line in the
+  report. In the EEVEE of Blender 4.2 and 4.5 the GI override does not light the scene.
 - Report: an environment map in use of another class (not imported yet), an ambient color, a global light tint and a
   global light level are a line each. A VRaySky switched off (Use Map) no longer is.
 
