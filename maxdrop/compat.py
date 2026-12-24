@@ -62,7 +62,7 @@ def ies_gain(horizontal):
 
 
 SKY_PHYSICAL = "PHYSICAL"  # sky_texture's request for the sky a version computes from an atmosphere
-SKY_TURBIDITY = (2.0, 10.0)  # what Preetham's formula covers (below 2 it goes dark or negative) and the node takes
+SKY_TURBIDITY = (2.0, 10.0)  # from where Preetham's formula holds to the node's limit
 _SKY_NAMES = {"PREETHAM": "Preetham", "HOSEK_WILKIE": "Hosek / Wilkie", "NISHITA": "Nishita",
               "SINGLE_SCATTERING": "Single Scattering", "MULTIPLE_SCATTERING": "Multiple Scattering"}
 _PHYSICAL_SKIES = ("SINGLE_SCATTERING", "NISHITA", "MULTIPLE_SCATTERING")
@@ -88,8 +88,9 @@ def sky_texture(tree, wanted, sun, turbidity=2.5, albedo=0.2):
     """(node, sky_type, notes) of a new Sky Texture in tree: the model wanted (see sky_type), its sun toward the vector
     sun of Blender's world, without the sun's disc. notes: what is not as asked, a text each. Every other value is the
     one build.sky's table was measured at, not the version's default (an altitude of 0 on 4.x, 100 m on 5.x). A property
-    the version lacks is left out: the haze is dust_density on 4.x, aerosol_density on 5.x. turbidity counts for Preetham
-    and Hosek / Wilkie, albedo (the ground's, 0 to 1) for the latter; a physical sky has neither, which is no note.
+    the version lacks is left out: the haze is dust_density on 4.x, aerosol_density on 5.x. turbidity counts for
+    Preetham and Hosek / Wilkie, albedo (the ground's, 0 to 1) for the latter; a physical sky has neither, which is no
+    note.
 
     Preetham and Hosek / Wilkie read sun_direction, the physical skies sun_elevation and sun_rotation (0 is +Y, 90
     degrees +X); both are set, so the sun stays when the model is changed by hand. The first two end at the horizon: a

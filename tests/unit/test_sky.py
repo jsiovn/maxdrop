@@ -163,7 +163,8 @@ class Irradiance(unittest.TestCase):
 
     def test_past_the_ends(self):
         for args, end in ((("NISHITA", -30), ("NISHITA", -5)), (("NISHITA", 91), ("NISHITA", 90)),
-                          (("PREETHAM", -10, 1.0), ("PREETHAM", 0, 2.0)), (("PREETHAM", 45, 20.0), ("PREETHAM", 45, 10.0)),
+                          (("PREETHAM", -10, 1.0), ("PREETHAM", 0, 2.0)),
+                          (("PREETHAM", 45, 20.0), ("PREETHAM", 45, 10.0)),
                           (("HOSEK_WILKIE", 45, 4.0, 2.0), ("HOSEK_WILKIE", 45, 4.0, 1.0))):
             with self.subTest(args=args):
                 self.assertEqual(sky.irradiance(*end), sky.irradiance(*args))

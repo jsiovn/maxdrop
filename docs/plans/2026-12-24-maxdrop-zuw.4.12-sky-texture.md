@@ -100,9 +100,9 @@ def strength(sky_type, wanted, height, turbidity=2.5, albedo=0.2):   # wanted / 
 
 ### Task 4: Clean up the diff
 
-- [ ] **Step 1:** Re-read `git diff 7c96326..HEAD` in full.
-- [ ] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
-- [ ] **Step 3:** Tick these boxes and commit.
+- [x] **Step 1:** Re-read `git diff 7c96326..HEAD` in full.
+- [x] **Step 2:** Remove narration comments, debug output, dead code, guards nobody asked for, unrelated edits.
+- [x] **Step 3:** Tick these boxes and commit.
 
 ## Verification
 
