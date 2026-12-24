@@ -149,7 +149,8 @@ class WhichMap(unittest.TestCase):
         """The fixture's one, of V-Ray's GI override; no fixture has a VRayBitmap in the environment slot."""
         i = next(i for i in range(len(self.scene)) if self.scene.is_a(i, classids.SC_TEXMAP, classids.VRAY_BITMAP))
         self.assertEqual(E._map_issue(self.scene, i, "VRayBitmap"), "")
-        for kind, mapping in ((0, "angular"), (4, "3ds Max standard"), (None, "type None")):
+        for kind, mapping in ((0, "angular"), (4, "3ds Max standard"), (None, "type None"), ("2", "type '2'"),
+                              ((2, 0), "type (2, 0)")):
             with mock.patch.object(reader_materials.MtlBase, "param", lambda *args, kind=kind: kind):
                 self.assertEqual(E._map_issue(self.scene, i, "VRayBitmap"), E.MAP_MAPPING % ("VRayBitmap", mapping))
 
@@ -159,8 +160,11 @@ class WhichMap(unittest.TestCase):
         self.assertEqual(E._map_issue(self.scene, material, "VRayMtl"), E.MAP % "VRayMtl")
         renderer = next(i for i in range(len(self.scene)) if self.scene.entry(i) is not None
                         and self.scene.entry(i).class_id == VRAY)
-        self.assertEqual(E._map_issue(self.scene, renderer, "V-Ray"),
-                         E.MAP_UNREAD % ("object %d is not a material or map" % renderer))
+        self.assertEqual(E._map_issue(self.scene, renderer, "V-Ray"), E.MAP % "V-Ray")
+
+    def test_a_damaged_bitmap_is_a_line(self):
+        with mock.patch.object(reader_materials.MaterialGraph, "get", side_effect=chunks.ChunkError("cut short")):
+            self.assertEqual(E.read(self.scene)[0].map_issue, E.MAP_UNREAD % "cut short")
 
     def test_a_map_switched_off_is_not_looked_at(self):
         env = E.read(_open("environment_sky"))[0]
@@ -344,7 +348,10 @@ class Precedence(unittest.TestCase):
         other, lines = wd.without_map
         self.assertEqual((_kinds(other), other.main.label, lines, other.without_map),
                          (("color", None, "color", "color"), COLOR, [E.RENDERER % ("not known", COLOR)], None))
-        self.assertEqual(self.world(background=E.BLACK, **BITMAP)[0].without_map, (None, []))
+        black = self.world(background=E.BLACK, **BITMAP)[0]
+        self.assertEqual(black.without_map, (None, []))
+        self.assertEqual((wd.main.instead, black.main.instead),
+                         ("the background color is used", "the background color is black, it gives no World"))
         dome = _dome(camera=False, diffuse=False, glossy=False)
         wd, issues = self.world(dome, background=E.BLACK, **BITMAP)
         self.assertEqual((_kinds(wd), issues), (("map",) * 4, [E.NO_RAY % ("the dome light Dome", MAP)]))

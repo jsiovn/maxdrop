@@ -147,9 +147,10 @@ SECOND_DOME = "a second dome light: not imported (Blender has one World, %s's)"
 DOME_MIRRORED = "the dome node is mirrored: its rotation without the mirror is used"
 DOME_FLAT = ("the dome node's scale is 0: its rotation is not known, none is used (a locked texture and a hemisphere "
              "take the world's axes)")
-DOME_NO_TEXTURE = "its texture converts to nothing: its color is used"
-DOME_ROOT = "its texture is not an image map (%s): its color is used"
-DOME_NOT_FOUND = "its texture %s is not found: its color is used"
+DOME_NO_TEXTURE = "its texture converts to nothing: %s"  # %s: WorldSource.instead
+DOME_ROOT = "its texture is not an image map (%s): %s"
+DOME_NOT_FOUND = "its texture %s is not found: %s"
+DOME_NOT_LOADED = "its texture %s does not load: %s"
 DOME_PROJECTION = "its texture %s is not in spherical mapping (%s): drawn as spherical"
 DOME_CORONA = ("its texture %s is a CoronaBitmap, which V-Ray 5.2 does not project on a dome (one flat color, "
                "measured): drawn as spherical")

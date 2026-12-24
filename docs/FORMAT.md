@@ -3120,8 +3120,8 @@ A source per kind of ray (maxdrop-zuw.4.8, maxdrop-zuw.4.9, `convert/environment
 - The background is the color through the swatch rule, x 1500 / (683 π) W/m²/sr (V-Ray and Scanline), x 1 under Corona
   ([Corona lights, measured](#corona-lights-measured)), x Light Strength: V-Ray's pixel at the default 1.43, Corona's at
   1 (1.43 times it at the default). With the gamma off the camera sees the value decoded, as a dome's.
-- A black background is no source, as every new scene has one: without a dome no World is made (the scene keeps its
-  own, no line), and a dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray
+- A black background is no source, as every new scene has one: without a dome or a converted map no World is made (the scene keeps
+  its own, no line), and a dome's World is what its switches say, glass showing the dome also when it is invisible (V-Ray
   shows the black there).
 - A map in use (Use Map on, a map at reference 5) that is a Bitmap or a VRayBitmap in spherical environment mapping is
   the environment, over a black background too. Its image is converted as a dome's texture ([VRayLight](#vraylight): the
@@ -3146,9 +3146,13 @@ source; in 4.2 and 4.5 the diffuse light comes from it too. EEVEE ignores the sw
 (`cycles_visibility`). environment_vray_color over a white diffuse plane, Cycles 5.2: 0.0612, 0.1559, 0.3514, as sRGB
 0.2745, 0.4313, 0.6274, V-Ray's (70, 110, 160) / 255 times 0.9998. environment_vray_map, Cycles 5.2 (maxdrop-zuw.4.9):
 the sky toward +X, +Y, -X, -Y is blue, white, red, green at +20 degrees and yellow, black, cyan, magenta at -20, as in
-V-Ray, 0.9997 where that is 1; the white floor 0.4999, 0.4998, 0.4998 with the Environment Texture's Closest
-interpolation, 0.999 to 1.000 times V-Ray's 0.5006, 0.5000, 0.4997, and 0.4932, 0.4873, 0.4933 (0.985, 0.975, 0.987)
-with the Linear one MaxDrop leaves on, which darkens the borders between the colors of this 64 pixel wide image.
+V-Ray, 0.9997 where that is 1. The white floor: 0.4932, 0.4873, 0.4933, and 0.4999, 0.4998, 0.4998 with the Environment
+Texture's Closest interpolation (the Linear one, which MaxDrop leaves on, darkens the borders between the colors of this
+64 pixel wide image). V-Ray's numbers are 0.5006, 0.5000, 0.4997, the same half of an image of 0 and 1. But the scene's
+gamma is off, so V-Ray's 0.5 is a displayed value, 0.214 as light: against that the World's floor is 2.3 times as bright
+(0.735 as sRGB). It is the difference of [Scene gamma](#scene-gamma): V-Ray adds up the stored values, the World the
+decoded ones, which agree for an image of one value and not for one of light and dark parts. The sky, mirror and glass
+agree. With the gamma on V-Ray adds up decoded values too.
 
 ### Daylight, measured
 
@@ -5348,7 +5352,8 @@ Not shown by any fixture yet, so not stated above:
   Point flags seen there besides the fixture's: `0x1`, `0x11`, `0x103`, `0x110`, `0x113` (MaxDrop does not use the
   flags). Not known: the layout written by a 3ds Max newer than 2020.
 - Of the environment ([Environment](#environment)): a map in it under Corona (its direction and strength); an environment
-  Bitmap's V offset, tiling, mirror and angles; the V-Ray renderer's parameters 230 and 380 (its log file names), which
+  Bitmap's V offset, tiling, mirror, angles and real-world scale; whether V-Ray moves a VRayBitmap in spherical mapping
+  by its own coordinates (its offset, tiling and angles are not used, without a line); the V-Ray renderer's parameters 230 and 380 (its log file names), which
   the read-back left empty
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.

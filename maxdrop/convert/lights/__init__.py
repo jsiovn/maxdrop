@@ -11,7 +11,8 @@
     ld, issues = describe(key, name, values, meters, swatches, scale)   # LightDescription, or None and the reason
     is_dome(values)                     # a VRayLight dome: the scene's World, not a light (describe_dome)
     dd, issues = describe_dome(node, name, values, swatches, world)     # DomeDescription
-    dt, issues = dome_texture(graph_ir, material_graph, swatches)   # DomeTexture of the dome's converted map, or None
+    dt, issues = dome_texture(graph_ir, material_graph, source, swatches)   # DomeTexture of the converted map of a
+                                        # WorldSource (a dome's, the environment's), or None
     is_mesh_light(values)               # a VRayLight mesh light: an emissive mesh, not a light (describe_emitter)
     ed, issues = describe_emitter(key, name, values, swatches, area)   # EmitterDescription (area: the mesh's, m^2)
     gone, added = spread(ed, area)      # its radiance over another area (build: the mesh under its modifiers)
@@ -180,7 +181,8 @@ from .ids import (
     P_DOME_SPHERICAL, P_MESH_SOURCE, P_DOME_LOCKED, P_SHADOW, P_MESH_FLIP, SLOT_MESH, MESH_OBJECT, DEFAULTS, _NAMES,
     NO_MESH, EMITTER, EMITTER_CLASS, EMITTER_UNREAD, EMITTER_MODIFIERS, EMITTER_TEXMAP, EMITTER_CONTRIBUTION,
     EMITTER_GLOSSY, EMITTER_SHADOW, SPREAD_UNITS, EMITTER_FLAT, NOT_SKYLIGHT, DOME_OFF, SECOND_DOME, DOME_MIRRORED,
-    DOME_FLAT, DOME_NO_TEXTURE, DOME_ROOT, DOME_NOT_FOUND, DOME_PROJECTION, DOME_CORONA, DOME_VERTICAL, DOME_AXIAL,
+    DOME_FLAT, DOME_NO_TEXTURE, DOME_ROOT, DOME_NOT_FOUND, DOME_NOT_LOADED, DOME_PROJECTION, DOME_CORONA, DOME_VERTICAL,
+    DOME_AXIAL,
     DOME_SWITCH, DOME_PLACEMENT, ENV_PLACEMENT, DOME_OUTPUT, DOME_GAMMA, DOME_FLOAT_OFF, DOME_CROP, DOME_SHADOW,
     NO_DECAY,
     INVERSE, ZERO_START, BEAM, RECTANGLE_CONE, OVERSHOOT, AMBIENT, FAR, NEGATIVE, SHAPE, WEB_FILE, IES_FILE, IES_ZERO,

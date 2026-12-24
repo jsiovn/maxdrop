@@ -81,7 +81,7 @@ def _dome_texture(sc, source, table, index, renderer=None):
     tex = convert_texmaps.TexmapConverter(graph, table, textures=index, swatches=convert_colors.of_scene(sc),
                                           renderer=renderer)
     graph_ir = tex.convert(convert_materials.MapRef(source.texmap), convert_texmaps.COLOR, source.color)
-    return convert_lights.dome_texture(graph_ir, graph, environment=source.node is None)
+    return convert_lights.dome_texture(graph_ir, graph, source)
 
 
 def _world_textures(sc, desc, table, files, renderer, name):
@@ -98,8 +98,9 @@ def _world_textures(sc, desc, table, files, renderer, name):
             source.texture, issues = _dome_texture(sc, source, table, files.share(), renderer)
         except Exception as e:  # a texture rule's bug costs the World its texture, never the scene
             print("MaxDrop: World texture of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
-            issues = ["its texture is not converted (%s: %s): its color is used" % (type(e).__name__, e)]
-        desc.issues.extend((_world_label(source), "light: %s" % x) for x in issues)
+            issues = ["its texture is not converted (%s: %s): %s" % (type(e).__name__, e, source.instead)]
+        source.notes = [(_world_label(source), "light: %s" % x) for x in issues]
+        desc.issues.extend(source.notes)
         if source.texture is None and source.node is None:
             _drop_environment_map(desc)
 
@@ -122,13 +123,20 @@ def _make_world(scene, desc, builder, strength, axis, state):
     the World made and the one faked. None, or the reason the World is not built: a failure removes what it made
     (one World never costs the scene)."""
     from .build import world as build_world
+    from .convert.lights import DOME_NOT_LOADED
     worlds = {w.as_pointer() for w in bpy.data.worlds}
     images = {i.as_pointer() for i in bpy.data.images}
     wd = desc.world
     try:
         sources, drawn = wd.sources(), _world_images(wd, builder)
-        if any(s.node is None and s.texture is not None and image is None for s, image in zip(sources, drawn)):
+        lost = next((s for s, image in zip(sources, drawn)
+                     if s.node is None and s.texture is not None and image is None), None)
+        if lost is not None:
+            for x in lost.notes:  # they say how the image is drawn
+                desc.issues.remove(x)
             _drop_environment_map(desc)
+            desc.issues.append((_world_label(lost), "light: %s" % (DOME_NOT_LOADED % (lost.texture.image.name,
+                                                                                    lost.instead))))
             wd = desc.world
             if wd is None:
                 return None

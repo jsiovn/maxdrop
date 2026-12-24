@@ -28,8 +28,9 @@ class WorldSource:
     glossy: which rays see it; texture: the DomeTexture the pipeline sets (dome_texture), None: the color; shown: the
     scene's gamma is off, so camera rays see the color's value (the swatch as stored times the strength) through the
     sRGB curve, as V-Ray 5.2 shows it (maxdrop-6n0.6.21: an untextured dome at multiplier 0.5, sky 0.5, target 0.214).
-    label: what the import report calls it."""
-    __slots__ = ("node", "name", "color", "radiance", "hemisphere", "rotation", "locked", "texmap", "camera",
+    label: what the import report calls it; instead: what it says stands in for a texture without an image; notes: the
+    issues of its texture, as the pipeline gave them."""
+    __slots__ = ("notes", "node", "name", "color", "radiance", "hemisphere", "rotation", "locked", "texmap", "camera",
                  "diffuse", "glossy", "texture", "shown")
 
     def __init__(self, node, name, color=(1.0, 1.0, 1.0), radiance=0.0, hemisphere=False,
@@ -38,11 +39,15 @@ class WorldSource:
         self.node, self.name, self.color, self.radiance = node, name, color, radiance
         self.hemisphere, self.rotation, self.locked, self.texmap = hemisphere, rotation, locked, texmap
         self.camera, self.diffuse, self.glossy = camera, diffuse, glossy
-        self.texture, self.shown = None, False
+        self.texture, self.shown, self.notes = None, False, []
 
     @property
     def label(self):
         return "the environment map" if self.texmap is not None else "the background color"
+
+    @property
+    def instead(self):
+        return "the background color is used" if any(self.color) else "the background color is black, it gives no World"
 
     def __repr__(self):
         return "%s(%r, %g W/m2/sr%s)" % (type(self).__name__, self.name, self.radiance,
@@ -56,6 +61,10 @@ class DomeDescription(WorldSource):
     @property
     def label(self):
         return "the dome light %s" % (self.name or "object %d" % self.node)
+
+    @property
+    def instead(self):
+        return "the World has its color"
 
 
 class DomeTexture:
@@ -143,15 +152,16 @@ def projection(m, scene):
                                                                                 "an unknown environment mapping")
 
 
-def dome_texture(graph_ir, material_graph, swatches=None, environment=False):
+def dome_texture(graph_ir, material_graph, source, swatches=None):
     """(DomeTexture of a WorldSource's converted texture map (convert.texmaps.TextureGraphIR of kind COLOR, None when it
-    converts to nothing), or None: the World keeps the color, issues). material_graph (reader.materials
+    converts to nothing), or None: source.instead, issues). material_graph (reader.materials
     MaterialGraph) reads the map's projection, a parameter a controller holds at frame 0 (params.at_frame_zero; what
     that meets in the issues, a line the conversion gave already not again); swatches: the scene's colors.Swatches
-    (None: read from material_graph's scene); environment: the map is the environment's, whose Bitmap's U offset turns
-    it (V-Ray 5.2: u = 0.75 + phi / 2 pi - offset, maxdrop-zuw.4.4; not measured on a dome: an issue there)."""
+    (None: read from material_graph's scene); source: the WorldSource; the U offset of
+    the environment's Bitmap turns it (V-Ray 5.2: u = 0.75 + phi / 2 pi - offset, maxdrop-zuw.4.4; not measured on a
+    dome: an issue there)."""
     if graph_ir is None:
-        return None, [DOME_NO_TEXTURE]
+        return None, [DOME_NO_TEXTURE % source.instead]
     issues = list(graph_ir.issues)
 
     def heard(_index, line):
@@ -160,13 +170,14 @@ def dome_texture(graph_ir, material_graph, swatches=None, environment=False):
     material_graph = params.at_frame_zero(material_graph, heard) if material_graph is not None else None
     img = graph_ir.root
     if not isinstance(img, texmaps.Image):  # a gamma-off Mix, Composite or CoronaMix is named, not its Decode
-        return None, issues + [DOME_ROOT % type(img.input if isinstance(img, texmaps.Decode) else img).__name__]
+        return None, issues + [DOME_ROOT % (type(img.input if isinstance(img, texmaps.Decode) else img).__name__,
+                                           source.instead)]
     m = material_graph.get(img.index) if material_graph is not None else None
     if m is not None:  # the converter names the root's environment mapping: wrong for a material, expected here
         own = tuple("%s %r: environment mapping" % (cls, m.name) for cls in ("Bitmap", "VRayBitmap"))
         issues = [x for x in issues if not x.startswith(own)]
     if img.found is None or m is None:
-        return None, issues + [DOME_NOT_FOUND % img.name]
+        return None, issues + [DOME_NOT_FOUND % (img.name, source.instead)]
     cid = classids.ClassId(*m.class_id)
     turn = 0.0
     other = projection(m, material_graph.scene) if cid != classids.CORONA_BITMAP else None
@@ -190,9 +201,9 @@ def dome_texture(graph_ir, material_graph, swatches=None, environment=False):
         turn = math.pi / 2.0
         mp = img.mapping
         plain = (mp.tiling, mp.angle) == ((1.0, 1.0), (0.0, 0.0, 0.0))
-        if environment:
-            turn -= 2.0 * math.pi * (mp.offset[0] % 1.0)
-            if not plain or mp.offset[1] or any(mp.mirror) or (mp.offset[0] and not mp.tile[0]):
+        if source.node is None:
+            turn -= 2.0 * math.pi * (mp.offset[0] % 1.0) if not mp.real_world else 0.0  # there a length, not a part
+            if not plain or mp.offset[1] or any(mp.mirror) or (mp.offset[0] and (mp.real_world or not mp.tile[0])):
                 issues.append(ENV_PLACEMENT % img.name)
         elif not plain or mp.offset != (0.0, 0.0):
             issues.append(DOME_PLACEMENT % img.name)

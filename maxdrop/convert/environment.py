@@ -48,13 +48,13 @@ TOLERANCE = 1e-6  # a tint or level this close to 3ds Max's default is the defau
 NAME = "Environment"  # the World's name when the environment is its main source
 CAMERA, DIFFUSE, GLOSSY, TRANSMISSION = RAYS = ("camera", "diffuse", "glossy", "transmission")
 CORONA_RADIANCE = 1.0  # W/m2/sr of a white environment in Corona 12, as its lights: its pixel at Light Strength 1
+_IMAGES = ((classids.SC_TEXMAP, classids.BITMAP_TEX), (classids.SC_TEXMAP, classids.VRAY_BITMAP))
 _LIT_BY_IT = (classids.VRAY_RENDERER, texmaps.CORONA_RENDERER)  # the renderers whose environment lights surfaces
 
 UNREAD = "the environment cannot be read: %s"
 MAP = "the environment map is a %s: not imported yet (environment -> World is later work)"
-MAP_MAPPING = ("the environment map is a %s that is not in spherical environment mapping (%s): not imported, the "
-               "background color is used")
-MAP_UNREAD = "the environment map cannot be read (%s): the background color is used"
+MAP_MAPPING = ("the environment map is a %s that is not in spherical environment mapping (%s): not imported")
+MAP_UNREAD = "the environment map cannot be read (%s): not imported"
 KIND = "the %s is held by a controller of another kind: 3ds Max's default is used"
 SWITCH = "Use Map cannot be read (%s): it counts as off"
 ANIMATED = "the %s is animated: its value at frame 0 is used"
@@ -147,12 +147,11 @@ def _class_of(scene, i):
 def _map_issue(scene, i, name):
     """Why the map at object index i, of the class name, is not converted; "" for a Bitmap or VRayBitmap in spherical
     environment mapping."""
+    entry = scene.entry(i)
+    if entry is None or (entry.superclass, entry.class_id) not in _IMAGES:
+        return MAP % (name or "map of an unknown class")
     try:
-        m = params.at_frame_zero(reader_materials.MaterialGraph(scene)).get(i)
-        if m.superclass != classids.SC_TEXMAP or classids.ClassId(*m.class_id) not in (classids.BITMAP_TEX,
-                                                                                    classids.VRAY_BITMAP):
-            return MAP % (name or "map of an unknown class")
-        mapping = lights.projection(m, scene)
+        mapping = lights.projection(params.at_frame_zero(reader_materials.MaterialGraph(scene)).get(i), scene)
     except ChunkError as exc:
         return MAP_UNREAD % exc
     return "" if mapping is None else MAP_MAPPING % (name, mapping)

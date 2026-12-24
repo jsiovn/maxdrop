@@ -5,10 +5,12 @@
 """Checks of the World made from the environment's map or background color, alone or beside a dome light
 (convert.environment, build.world): the fixtures through the operator, a World of a source per kind of ray (its
 tree), undo and failures, two files in one run."""
+import contextlib
 import math
 import os
 import shutil
 import tempfile
+import types
 
 import bpy
 
@@ -20,6 +22,9 @@ DEFAULT_UNIT = 1500.0 / (683.0 * math.pi)  # W/m2/sr of the background color 1 (
 # kind of ray -> the Light Path outputs that are 1 for it (Cycles)
 RAYS = {"camera": ("Is Camera Ray",), "diffuse": ("Is Diffuse Ray",), "glossy": ("Is Glossy Ray", "Is Reflection Ray"),
         "transmission": ("Is Glossy Ray", "Is Transmission Ray")}
+
+
+_NONE = types.SimpleNamespace(name="")  # the entry of an object without a class
 
 
 def _path(name):
@@ -62,11 +67,11 @@ def _visible(world):
     return rays.camera, rays.diffuse, rays.glossy
 
 
-def _import(names, folder=os.path.join(ROOT, "tests", "fixtures")):
+def _import(names, folder=os.path.join(ROOT, "tests", "fixtures"), **options):
     """Import fixtures (or their copies in another folder) into an emptied scene in one run: the report's text."""
     empty_scene()
     bpy.ops.import_scene.maxdrop(filepath=os.path.join(folder, names[0] + ".max"), directory=folder,
-                                 files=[{"name": n + ".max"} for n in names])
+                                 files=[{"name": n + ".max"} for n in names], **options)
     text = bpy.data.texts.get("MaxDrop Report")
     return text.as_string() if text is not None else ""
 
@@ -129,43 +134,123 @@ def check_world_map():
     check("environment_vray_map: every ray sees it", _visible(world) == (True, True, True), str(_visible(world)))
 
 
-def check_world_map_lost():
-    """An environment map without its image: the background color is the World, a black one leaves the scene's World
-    alone; the image not found (environment's file does not exist) or not an image (found at build)."""
+@contextlib.contextmanager
+def _environment(**changes):
+    """What an import reads as the environment, changed (a value, or a function of the scene)."""
     from maxdrop.convert import environment
     read = environment.read
 
-    def black(scene):
+    def changed(scene):
         env, issues = read(scene)
-        return env._replace(background=environment.BLACK), issues
+        return env._replace(**{k: v(scene) if callable(v) else v for k, v in changes.items()}), issues
 
+    environment.read = changed
+    try:
+        yield
+    finally:
+        environment.read = read
+
+
+@contextlib.contextmanager
+def _broken_map(name):
+    """A folder with the fixture beside a fixture_dome.png that is no image."""
     folder = tempfile.mkdtemp(prefix="maxdrop-world-")
     try:
-        shutil.copy(_path("environment_vray_map"), folder)
+        shutil.copy(_path(name), folder)
         with open(os.path.join(folder, "fixture_dome.png"), "wb") as f:
             f.write(b"not an image")
-        for name, where, swatch, line in (
-                ("environment", os.path.dirname(_path("environment")), (40, 80, 120),
-                 "environment: light: its texture fixture_env.png is not found: its color is used"),
-                ("environment_vray_map", folder, (200, 120, 40), "World: texture not loaded: fixture_dome.png")):
-            body = _import([name], where)
-            world, value = bpy.context.scene.world, DEFAULT_UNIT * _strength()
-            made = world.name == "Environment"
-            got = _light(_background(world, "diffuse")) if made else ()
-            check("%s without its image: the background color is the World, a line" % name,
-                  made and close(got, tuple(c * value for c in _linear(swatch)), 1e-5) and body.count(line) == 1 and
-                  "\nWorld: the background color, in place of %s (kept)\n" % USER_WORLD in body,
-                  "%s %s" % (got, body[:900]))
-            environment.read = black
-            try:
-                body = _import([name], where)
-            finally:
-                environment.read = read
-            check("%s without its image over a black background: the scene's World stays, a line" % name,
-                  bpy.context.scene.world.name == USER_WORLD and len(bpy.data.worlds) == 1 and
-                  body.count(line) == 1 and "\nWorld: the" not in body, body[:900])
+        yield folder
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def check_world_map_lost():
+    """An environment map without its image: the background color is the World, a black one leaves the scene's World
+    alone, a line each; the image not found (environment's file does not exist) or not an image (found at build, the
+    lines of how it is drawn gone), with materials and without."""
+    from maxdrop import pipeline
+    texture = pipeline._dome_texture
+
+    def noted(*args):  # a line of how the image is drawn
+        drawn, issues = texture(*args)
+        return drawn, issues + ["maxdrop test: drawn so"]
+
+    fixtures = os.path.join(ROOT, "tests", "fixtures")
+    with _broken_map("environment_vray_map") as folder:
+        for name, where, swatch, line in (
+                ("environment", fixtures, (40, 80, 120), "its texture fixture_env.png is not found: "),
+                ("environment_vray_map", folder, (200, 120, 40), "its texture fixture_dome.png does not load: ")):
+            line, value = "environment: light: " + line, DEFAULT_UNIT * _strength()
+            pipeline._dome_texture = noted if where is folder else texture
+            try:
+                body = _import([name], where)
+                world = bpy.context.scene.world
+                got = _light(_background(world, "diffuse")) if world.name == "Environment" else ()
+                check("%s without its image: the background color is the World, a line" % name,
+                      got and close(got, tuple(c * value for c in _linear(swatch)), 1e-5) and
+                      body.count(line + "the background color is used") == 1 and "drawn so" not in body and
+                      "\nWorld: the background color, in place of %s (kept)\n" % USER_WORLD in body,
+                      "%s %s" % (got, body[:900]))
+                for options in ({}, {"object_filter": {'UV'}}):
+                    with _environment(background=(0.0, 0.0, 0.0)):
+                        body = _import([name], where, **options)
+                    loaded = "World: texture not loaded: fixture_dome.png"
+                    check("%s without its image over a black background: the scene's World stays, a line %s"
+                          % (name, options or ""),
+                          bpy.context.scene.world.name == USER_WORLD and len(bpy.data.worlds) == 1 and
+                          body.count(line + "the background color is black, it gives no World") == 1 and
+                          body.count(loaded) == (where is folder) and "\nWorld: the" not in body, body[:900])
+            finally:
+                pipeline._dome_texture = texture
+
+
+def check_world_map_dome():
+    """vray_dome with its own texture map in the environment slot too: the invisible dome keeps its rays, camera and
+    transmission rays see the map; without the map's image the dome is the World alone, as over a black background,
+    also when it fed no ray before (its texture is then converted after the map's)."""
+    from maxdrop import pipeline
+    from maxdrop.convert import lights
+
+    def dome_map(scene):
+        return next(i for i in range(len(scene)) if (scene.entry(i) or _NONE).name == "VRayBitmap")
+
+    def lost(sc, source, *args):
+        return (None, ["maxdrop test: lost"]) if source.node is None else texture(sc, source, *args)
+
+    def unseen(*args):
+        dd, issues = describe(*args)
+        dd.camera = dd.diffuse = dd.glossy = False
+        return dd, issues
+
+    def images(world):
+        return sum(n.bl_idname == "ShaderNodeTexEnvironment" and n.image is not None for n in world.node_tree.nodes)
+
+    texture, describe = pipeline._dome_texture, lights.describe_dome
+    alone = "\nWorld: the dome light FixtureDome, in place of %s (kept)\n" % USER_WORLD
+    with _environment(use_map=True, map=dome_map, map_issue=""):
+        body, world = _import(["vray_dome"]), bpy.context.scene.world
+        check("a dome and a map: the dome's rays its own, camera and transmission rays the map's",
+              "\nWorld: the dome light FixtureDome (diffuse and glossy rays), the environment map (camera and "
+              "transmission rays), in place of" in body and world.name == "FixtureDome" and images(world) == 2 and
+              _background(world, "camera") == _background(world, "transmission") != _background(world, "diffuse") and
+              _visible(world) == (True, True, True), "%d %s" % (images(world), body[:900]))
+        pipeline._dome_texture = lost
+        try:
+            for made, label in ((describe, "a dome"), (unseen, "a dome that feeds no ray")):
+                lights.describe_dome = made
+                body, world = _import(["vray_dome"]), bpy.context.scene.world
+                check("%s and a map without its image: the dome is the World with its texture, a line" % label,
+                      alone in body.replace("FixtureDome (transmission rays)", "FixtureDome") and images(world) == 1 and
+                      body.count("maxdrop test: lost") == 1 and "feeds no ray" not in body,
+                      "%d %s" % (images(world), body[:900]))
+        finally:
+            pipeline._dome_texture, lights.describe_dome = texture, describe
+        with _broken_map("vray_dome") as folder:
+            body, world = _import(["vray_dome"], folder), bpy.context.scene.world
+            check("a dome and a map that does not load: the dome is the World with its color, a line",
+                  alone in body and images(world) == 0 and _visible(world) == (False, True, True) and
+                  body.count("environment: light: its texture fixture_dome.png does not load: ") == 1,
+                  "%d %s" % (images(world), body[:900]))
 
 
 def check_world_split():

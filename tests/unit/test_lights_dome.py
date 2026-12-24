@@ -79,6 +79,9 @@ class DomeRules(unittest.TestCase):
                                                                  [L.NEGATIVE % ("multiplier", -1.0), L.DOME_FLAT]))
 
 
+DOME, ENVIRONMENT = L.DomeDescription(1, "d"), L.WorldSource(None, "Environment", texmap=3)
+
+
 class _Map:
     def __init__(self, class_id, params, parts=None, name="sky"):
         self.class_id, self.params, self.parts, self.name = class_id, params, parts or {}, name
@@ -114,7 +117,7 @@ class DomeTextureRules(unittest.TestCase):
     def test_a_vray_bitmap_in_spherical_mapping(self):
         env = "VRayBitmap 'sky': environment mapping (type 2), drawn with the UVs"
         other = "VRayBitmap 'sky2': environment mapping (type 2), drawn with the UVs"  # not the root's: kept
-        dt, issues = L.dome_texture(self.ir(self.image(), [env, other]), self.vray({L.VB_H_ROTATION: 0.5}))
+        dt, issues = L.dome_texture(self.ir(self.image(), [env, other]), self.vray({L.VB_H_ROTATION: 0.5}), DOME)
         self.assertEqual((dt.image.name, dt.turn, dt.amount, issues), ("sky.hdr", 0.5, 1.0, [other]))
 
     def test_its_amount_and_the_issues_of_what_is_not_imported(self):
@@ -122,7 +125,7 @@ class DomeTextureRules(unittest.TestCase):
                          crop=texmaps.Crop(0.0, 0.0, 0.5, 0.5))
         dt, issues = L.dome_texture(self.ir(img), self.vray({texmaps.VB_MAP_TYPE: 0, L.VB_V_ROTATION: math.pi,
                                                              L.VB_AXIAL: math.pi / 2.0, L.VB_H_FLIP: 1,
-                                                             L.VB_V_FLIP: 1, L.VB_GROUND: 1}))
+                                                             L.VB_V_FLIP: 1, L.VB_GROUND: 1}), DOME)
         self.assertEqual(dt.amount, 3.0)
         self.assertEqual(issues, [L.DOME_PROJECTION % ("sky.hdr", "angular"), L.DOME_VERTICAL % ("sky.hdr", 180.0),
                                   L.DOME_AXIAL % ("sky.hdr", 90.0), L.DOME_SWITCH % ("sky.hdr", "horizontal flip"),
@@ -166,19 +169,19 @@ class DomeTextureRules(unittest.TestCase):
         line = "'sky': parameter %d at frame 0 (controller 40): %s" % (L.VB_H_ROTATION, controllers.ANIMATED)
         issue = controllers.Issue(None, 40, None, None, controllers.ANIMATED)
         with mock.patch.object(params.controllers, "parameter_value", return_value=(0.7, [issue])):
-            dt, issues = L.dome_texture(self.ir(self.image()), graph)
+            dt, issues = L.dome_texture(self.ir(self.image()), graph, DOME)
             self.assertEqual((dt.turn, issues), (0.7, [line]))
-            dt, issues = L.dome_texture(self.ir(self.image(), [line]), graph)
+            dt, issues = L.dome_texture(self.ir(self.image(), [line]), graph, DOME)
             self.assertEqual(issues, [line])
         with mock.patch.object(params.controllers, "parameter_value", return_value=(None, [])):
-            dt, issues = L.dome_texture(self.ir(self.image()), graph)
+            dt, issues = L.dome_texture(self.ir(self.image()), graph, DOME)
         self.assertEqual(dt.turn, 0.0)
         self.assertEqual(issues, ["'sky': parameter %d at frame 0 (controller 40): %s, %s" % (
             L.VB_H_ROTATION, params.NOT_READ, params.DEFAULT_USED)])
 
     def test_a_gamma_the_world_draws_is_no_issue(self):
         for gamma, space in ((2.2, texmaps.SRGB), (texmaps.SRGB_TWICE, texmaps.LINEAR), (0.5, texmaps.LINEAR)):
-            dt, issues = L.dome_texture(self.ir(self.image(gamma=gamma, colorspace=space)), self.vray({}))
+            dt, issues = L.dome_texture(self.ir(self.image(gamma=gamma, colorspace=space)), self.vray({}), DOME)
             self.assertEqual(issues, [], gamma)
 
     def test_a_float_texture_in_a_gamma_off_scene_keeps_its_own_decode(self):
@@ -189,7 +192,7 @@ class DomeTextureRules(unittest.TestCase):
                                              (None, texmaps.SRGB, 1.0, texmaps.LINEAR),
                                              (1.1, texmaps.LINEAR, 0.5, texmaps.LINEAR)):
             with self.subTest(gamma=gamma):
-                dt, issues = L.dome_texture(self.ir(self.image(gamma=gamma, colorspace=space)), self.vray({}),
+                dt, issues = L.dome_texture(self.ir(self.image(gamma=gamma, colorspace=space)), self.vray({}), DOME,
                                             colors.GAMMA_OFF)
                 self.assertEqual(dt.image.colorspace, own_space)
                 if own is None:
@@ -198,10 +201,10 @@ class DomeTextureRules(unittest.TestCase):
                     self.assertAlmostEqual(dt.image.gamma, own, delta=1e-9)
                 self.assertEqual(issues, [L.DOME_FLOAT_OFF % "sky.hdr"])
         lin = self.image(gamma=1.0, colorspace=texmaps.LINEAR)
-        dt, issues = L.dome_texture(self.ir(lin), self.vray({}), colors.GAMMA_ON)
+        dt, issues = L.dome_texture(self.ir(lin), self.vray({}), DOME, colors.GAMMA_ON)
         self.assertEqual((dt.image, issues), (lin, []), "gamma on: as converted")
         png = texmaps.Image(3, "sky.png", found=self.FOUND, gamma=texmaps.SRGB_TWICE, colorspace=texmaps.LINEAR)
-        dt, issues = L.dome_texture(self.ir(png), self.vray({}), colors.GAMMA_OFF)
+        dt, issues = L.dome_texture(self.ir(png), self.vray({}), DOME, colors.GAMMA_OFF)
         self.assertEqual((dt.image, issues), (png, []), "an 8-bit file: decoded once more, as on a material")
 
     def test_the_camera_sees_a_gamma_off_float_texture_decoded(self):
@@ -210,14 +213,14 @@ class DomeTextureRules(unittest.TestCase):
         gamma-on or 8-bit texture has none."""
         for gamma, space in ((2.2, texmaps.SRGB), (None, texmaps.SRGB), (texmaps.SRGB_TWICE, texmaps.LINEAR)):
             with self.subTest(gamma=gamma):
-                dt, _issues = L.dome_texture(self.ir(self.image(gamma=gamma, colorspace=space)), self.vray({}),
+                dt, _issues = L.dome_texture(self.ir(self.image(gamma=gamma, colorspace=space)), self.vray({}), DOME,
                                              colors.GAMMA_OFF)
                 self.assertTrue(dt.shown)
                 self.assertIn("shown", repr(dt))
         lin = self.image(gamma=1.0, colorspace=texmaps.LINEAR)
-        self.assertFalse(L.dome_texture(self.ir(lin), self.vray({}), colors.GAMMA_ON)[0].shown, "gamma on")
+        self.assertFalse(L.dome_texture(self.ir(lin), self.vray({}), DOME, colors.GAMMA_ON)[0].shown, "gamma on")
         png = texmaps.Image(3, "sky.png", found=self.FOUND, gamma=texmaps.SRGB_TWICE, colorspace=texmaps.LINEAR)
-        self.assertFalse(L.dome_texture(self.ir(png), self.vray({}), colors.GAMMA_OFF)[0].shown, "an 8-bit file")
+        self.assertFalse(L.dome_texture(self.ir(png), self.vray({}), DOME, colors.GAMMA_OFF)[0].shown, "an 8-bit file")
         self.assertIn("the camera sees the sky decoded", L.DOME_FLOAT_OFF)
         self.assertFalse(L.DomeTexture(lin).shown, "none by default")
 
@@ -228,25 +231,25 @@ class DomeTextureRules(unittest.TestCase):
         self.assertNotIn("not measured", L.DOME_FLOAT_OFF)
         shown = dict(gamma=2.2, colorspace=texmaps.SRGB)
         upper = texmaps.Image(3, "SKY.EXR", found=self.FOUND, **shown)
-        dt, issues = L.dome_texture(self.ir(upper), self.vray({}), colors.GAMMA_OFF)
+        dt, issues = L.dome_texture(self.ir(upper), self.vray({}), DOME, colors.GAMMA_OFF)
         self.assertEqual((dt.image.gamma, dt.image.colorspace, issues),
                          (1.0, texmaps.LINEAR, [L.DOME_FLOAT_OFF % "SKY.EXR"]))
         corona = self.image(**shown)
-        dt, issues = L.dome_texture(self.ir(corona), _Graph({3: _Map(tuple(classids.CORONA_BITMAP), {})}),
+        dt, issues = L.dome_texture(self.ir(corona), _Graph({3: _Map(tuple(classids.CORONA_BITMAP), {})}), DOME,
                                     colors.GAMMA_OFF)
         self.assertEqual((dt.image.gamma, dt.image.colorspace, issues),
                          (1.0, texmaps.LINEAR, [L.DOME_CORONA % "sky.hdr", L.DOME_FLOAT_OFF % "sky.hdr"]))
-        dt, issues = L.dome_texture(self.ir(corona), _Graph({3: _Map(tuple(classids.CORONA_BITMAP), {})}),
+        dt, issues = L.dome_texture(self.ir(corona), _Graph({3: _Map(tuple(classids.CORONA_BITMAP), {})}), DOME,
                                     colors.GAMMA_ON)
         self.assertEqual((dt.image, issues), (corona, [L.DOME_CORONA % "sky.hdr"]), "gamma on: as converted")
 
     def test_a_bitmap_is_turned_a_quarter(self):
         graph = _Graph({3: _Map(tuple(classids.BITMAP_TEX), {})})  # no Placement part: texture mapping
-        dt, issues = L.dome_texture(self.ir(self.image()), graph)
+        dt, issues = L.dome_texture(self.ir(self.image()), graph, DOME)
         self.assertEqual((dt.turn, issues), (math.pi / 2.0, [L.DOME_PROJECTION % ("sky.hdr", "texture")]))
         with self.placed(env_mapping=9) as graph:
             tiled = self.image(mapping=texmaps.Mapping(tiling=(2.0, 1.0), environment=True))
-            dt, issues = L.dome_texture(self.ir(tiled), graph)
+            dt, issues = L.dome_texture(self.ir(tiled), graph, DOME)
         self.assertEqual(issues, [L.DOME_PROJECTION % ("sky.hdr", "an unknown environment mapping"),
                                   L.DOME_PLACEMENT % "sky.hdr"])
 
@@ -264,11 +267,11 @@ class DomeTextureRules(unittest.TestCase):
         0.600, 0.851, 0.098, 0.349. On a dome it is not measured: a line."""
         with self.placed() as graph:
             moved = self.ir(self.image(mapping=texmaps.Mapping(offset=(0.15, 0.0), environment=True)))
-            dt, issues = L.dome_texture(moved, graph, environment=True)
+            dt, issues = L.dome_texture(moved, graph, ENVIRONMENT)
             self.assertEqual(issues, [])
             for quarter, u in enumerate((0.600, 0.851, 0.098, 0.349)):
                 self.assertAlmostEqual((0.5 + quarter / 4.0 + dt.turn / (2.0 * math.pi)) % 1.0, u, delta=0.003)
-            dt, issues = L.dome_texture(moved, graph)
+            dt, issues = L.dome_texture(moved, graph, DOME)
             self.assertEqual((dt.turn, issues), (math.pi / 2.0, [L.DOME_PLACEMENT % "sky.hdr"]))
 
     def test_what_else_places_the_environments_bitmap_is_a_line(self):
@@ -276,27 +279,32 @@ class DomeTextureRules(unittest.TestCase):
             for changes, lines in (({}, 0), ({"mirror": (True, False)}, 1), ({"tiling": (2.0, 1.0)}, 1),
                                    ({"offset": (0.0, 0.1)}, 1), ({"angle": (0.0, 0.0, 0.5)}, 1),
                                    ({"tile": (False, False)}, 0),  # one image all round, as tiled
-                                   ({"tile": (False, True), "offset": (0.1, 0.0)}, 1)):
+                                   ({"tile": (False, True), "offset": (0.1, 0.0)}, 1), ({"real_world": True}, 0),
+                                   ({"real_world": True, "offset": (0.1, 0.0)}, 1)):  # a length: no turn
                 img = self.image(mapping=texmaps.Mapping(environment=True, **changes))
-                _dt, issues = L.dome_texture(self.ir(img), graph, environment=True)
+                dt, issues = L.dome_texture(self.ir(img), graph, ENVIRONMENT)
                 self.assertEqual(issues, [L.ENV_PLACEMENT % "sky.hdr"] * lines, changes)
+                self.assertEqual(dt.turn == math.pi / 2.0, "offset" not in changes or changes["offset"][0] == 0.0
+                                 or "real_world" in changes, changes)
 
     def test_a_corona_bitmap_is_drawn_spherical_with_a_line(self):
         """V-Ray 5.2 renders a CoronaBitmap on a dome as one flat color (measured): drawn as V-Ray's spherical, the
         line says so."""
-        dt, issues = L.dome_texture(self.ir(self.image()), _Graph({3: _Map(tuple(classids.CORONA_BITMAP), {})}))
+        dt, issues = L.dome_texture(self.ir(self.image()), _Graph({3: _Map(tuple(classids.CORONA_BITMAP), {})}), DOME)
         self.assertEqual((dt.turn, issues), (0.0, [L.DOME_CORONA % "sky.hdr"]))
 
     def test_no_texture_the_color(self):
-        self.assertEqual(L.dome_texture(None, None), (None, [L.DOME_NO_TEXTURE]))
-        self.assertEqual(L.dome_texture(self.ir(texmaps.Constant((1.0, 0.0, 0.0)), ["x"]), None),
-                         (None, ["x", L.DOME_ROOT % "Constant"]))
+        self.assertEqual(L.dome_texture(None, None, DOME), (None, [L.DOME_NO_TEXTURE % DOME.instead]))
+        self.assertEqual(L.dome_texture(self.ir(texmaps.Constant((1.0, 0.0, 0.0)), ["x"]), None, DOME),
+                         (None, ["x", L.DOME_ROOT % ("Constant", DOME.instead)]))
         mix = texmaps.Decode(texmaps.Mix(texmaps.Constant((0.0,) * 3), texmaps.Image(3, "sky.hdr")))
-        self.assertEqual(L.dome_texture(self.ir(mix), None), (None, [L.DOME_ROOT % "Mix"]), "gamma off: the Mix named")
+        self.assertEqual(L.dome_texture(self.ir(mix), None, DOME), (None, [L.DOME_ROOT % ("Mix", DOME.instead)]),
+                         "gamma off: the Mix named")
         lost = texmaps.Image(3, "gone.png")
-        self.assertEqual(L.dome_texture(self.ir(lost), None), (None, [L.DOME_NOT_FOUND % "gone.png"]))
+        gone = [L.DOME_NOT_FOUND % ("gone.png", DOME.instead)]
+        self.assertEqual(L.dome_texture(self.ir(lost), None, DOME), (None, gone))
         env = "VRayBitmap 'sky': environment mapping (type 2), drawn with the UVs"  # the root's: not named
-        self.assertEqual(L.dome_texture(self.ir(lost, [env]), self.vray({})), (None, [L.DOME_NOT_FOUND % "gone.png"]))
+        self.assertEqual(L.dome_texture(self.ir(lost, [env]), self.vray({}), DOME), (None, gone))
 
 
 @unittest.skipIf(conv is None, "numpy missing")
@@ -363,7 +371,7 @@ class DomeFixture(unittest.TestCase):
             tex = texmaps.TexmapConverter(graph, assets.AssetTable.from_file(cf), textures=_Found(),
                                           swatches=colors.of_scene(sc))
             dd = self.desc.dome
-            dt, issues = L.dome_texture(tex.convert(materials.MapRef(dd.texmap), texmaps.COLOR, dd.color), graph)
+            dt, issues = L.dome_texture(tex.convert(materials.MapRef(dd.texmap), texmaps.COLOR, dd.color), graph, DOME)
         self.assertEqual((dt.image.name, issues), ("fixture_dome.png", []))
         self.assertAlmostEqual(dt.turn, math.radians(30.0), delta=1e-6)
         self.assertEqual(dt.amount, 1.0)

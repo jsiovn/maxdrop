@@ -64,7 +64,7 @@ class Worlds(unittest.TestCase):
             tex = texmaps.TexmapConverter(graph, read["assets"].AssetTable.from_file(cf), textures=found,
                                           swatches=colors.of_scene(s))
             dt, issues = L.dome_texture(tex.convert(rules.MapRef(source.texmap), texmaps.COLOR, source.color), graph,
-                                        environment=True)
+                                        source)
             del s, graph, tex
         self.assertEqual((dt.image.name, dt.amount, dt.shown, issues), ("fixture_dome.png", 1.0, False, []))
         self.assertAlmostEqual(dt.turn, math.radians(90.0 - 54.0), delta=1e-6)
