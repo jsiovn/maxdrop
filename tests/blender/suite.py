@@ -41,6 +41,10 @@ from .checks_failures import (
 )
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_two_sided import check_builder_two_sided
+from .checks_world import (
+    check_split_render, check_split_tree, check_world_background, check_world_split, check_world_two_files,
+    check_world_undo,
+)
 from .checks_mix_weights import check_builder_mix_weights
 from .checks_xyz import check_builder_cellular, check_builder_xyz_sources, check_import_procedurals
 from .fixture import run_fixture
@@ -115,6 +119,10 @@ def main():
                                  ("builder saturation", check_builder_saturation),
                                  ("world shown sky", check_world_shown_sky),
                                  ("world shown render", check_world_shown_render),
+                                 ("world background", check_world_background),
+                                 ("world split", check_world_split), ("split tree", check_split_tree),
+                                 ("split render", check_split_render), ("world undo", check_world_undo),
+                                 ("world two files", check_world_two_files),
                                  ("curve step", check_curve_step),
                                  ("crease open edges", check_crease_open_edges),
                                  ("linear fallback", check_linear_fallback),

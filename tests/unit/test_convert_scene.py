@@ -370,8 +370,20 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "environment_sky": ["light: its color is its filter color: the sky model's sun color is not imported",
                               "light: its strength is the sun's at the zenith: the sky model's dimming toward the "
                               "horizon is not imported"]
-          + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3
-          + ["light: the environment map is a VRaySky: not imported yet (environment -> World is later work)"],
+          + ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"] * 3,  # Use Map off
+          "environment": ["light: the ambient color is not black: not imported (V-Ray does not use it, the Scanline "
+                          "Renderer adds it to every surface)",
+                          "light: the environment map is a Bitmap: not imported yet (environment -> World is later "
+                          "work)",
+                          "light: the global light level is 1.3, not 1: not imported, the lights keep their own "
+                          "strength",
+                          "light: the global light tint is not white: not imported, the lights keep their own colors"],
+          "environment_vray_map": ["light: the environment map is a Bitmap: not imported yet (environment -> World is "
+                                   "later work)"],
+          "corona_lights": ["light: the environment map is a CoronaSky: not imported yet (environment -> World is "
+                            "later work)"],
+          "corona_environment": ["light: the environment map is a CoronaSky: not imported yet (environment -> World "
+                                 "is later work)"],
           "environment_owner": ["light: not built: a Skylight is not imported yet (Skylight -> World is later work)"],
           "daylight_vray": ["light: its color is its filter color: the sky model's sun color is not imported",
                             "light: its strength is the sun's at the zenith: the sky model's dimming toward the "

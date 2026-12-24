@@ -10,7 +10,8 @@
     desc.curves[node.curve]             # CurveDescription of a shape node, shared the same way
     desc.lights[node.light]             # convert.lights LightDescription of a LIGHT node, shared the same way
     desc.cameras[node.camera]           # convert.cameras CameraDescription of a CAMERA node, shared the same way
-    desc.dome                           # convert.lights DomeDescription of the dome light that is the World, or None
+    desc.dome                           # convert.lights DomeDescription of the first dome light that is on, or None
+    desc.world                          # convert.environment WorldDescription: a source per kind of ray, or None
     desc.camera                         # the node index of the scene camera, None without a camera
     desc.render                         # convert.cameras RenderSettings (render size), None when not stored
     desc.placeholders                   # Counter: class name -> nodes built as an empty
@@ -86,8 +87,9 @@ rest are an issue. A mesh light without such a
 mesh, a Skylight (not built yet), or a light whose parameters cannot be read, is an EMPTY with the reason as an
 issue, on every node, not counted as a placeholder. A VRayLight dome is an EMPTY too (its children
 stay placed), not a placeholder: the first dome node that is on (in walk order) gives desc.dome
-(lights.describe_dome), the World build/ makes; any other dome node, an instance of it too, and one that is off are
-an issue each (Blender has one World). A VRaySky as the environment map is an issue labelled ENVIRONMENT.
+(lights.describe_dome), a source of the World build/ makes; any other dome node, an instance of it too, and one that is
+off are an issue each (Blender has one World). desc.world is what each kind of ray gets, the dome or the environment's
+background color (convert.environment); what the World leaves out of the environment is an issue labelled ENVIRONMENT.
 describe(..., assets) takes the scene's reader.assets.AssetTable for the names of the web and IES files (read()
 reads it); describe(..., files), a convert.textures.TextureIndex, finds the IES file of a VRayIES or a photometric
 web light, read once per file (convert.ies.Lookup): the light's profile, and a VRayIES's power when it depends on it;

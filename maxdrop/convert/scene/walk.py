@@ -9,7 +9,7 @@ import math
 from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
-from .. import cameras, colors, ies, lights, modifiers as rules, primitives, stackeval
+from .. import cameras, colors, environment, ies, lights, modifiers as rules, primitives, stackeval
 from .descriptions import (
     _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
     MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription,
@@ -221,8 +221,9 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         desc.render, views, [n.index for n in desc.nodes if n.kind == CAMERA], names)
     if reason is not None:
         desc.issues.append((desc.camera, "camera: %s" % reason))
-    if lights.environment_sky(scene) is not None:
-        desc.issues.append((ENVIRONMENT, "light: %s" % lights.SKY))
+    env, issues = environment.read(scene)
+    desc.world, more = environment.world(desc.dome, env, swatches if swatches is not None else colors.of_scene(scene))
+    desc.issues.extend((ENVIRONMENT, "light: %s" % x) for x in issues + more)
     desc.issues.extend((issue.node, "transform: %s" % issue.reason) for issue in t.issues)
     desc.unknown_controllers.update(
         _class_name(scene, issue.controller) if issue.controller is not None else ""

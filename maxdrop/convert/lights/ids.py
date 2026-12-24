@@ -59,7 +59,6 @@ MIN_CONE = math.radians(1.0)  # Blender's smallest spot size
 # Cycles (docs/FORMAT.md, "VRayLight"); the lm modes measured 0.00213024 / 1.43109 (1 / 671.8, not 1 / 683)
 DOME_LM = 0.00213024 / 1.43109
 DOME_RADIANCE = {0: IMAGE_UNIT / (math.pi * LUMENS_PER_WATT), 1: DOME_LM, 2: DOME_LM, 3: 1.0, 4: 1.0}
-ENVIRONMENT_MAP_SLOT = 5  # RenderEnvironment's reference to the environment map
 
 # standard lights: chunks of the light object, old ParamBlock indices
 _ON, _DECAY, _CONE, _OVERSHOOT, _NO_DIFFUSE, _NO_SPECULAR, _AMBIENT, _SHADOW = \
@@ -167,7 +166,6 @@ DOME_FLOAT_OFF = ("its texture %s is a float image in a scene saved with the gam
                   "would be orders of magnitude too bright)")
 DOME_CROP = "its texture %s's crop or placement is not imported"
 DOME_SHADOW = "cast shadows off is not imported: the World casts shadows"
-SKY = "the environment map is a VRaySky: not imported yet (environment -> World is later work)"
 NO_DECAY = "no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at %g m"
 INVERSE = "inverse decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at %g m"
 ZERO_START = "decay start 0: its power grows with the square of the decay start, so 0 W"

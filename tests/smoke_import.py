@@ -143,7 +143,10 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "stack_soft.max": 4,  # stack_soft: the FFDs above a soft selection refused (a line each)
                   "stack_rest_b.max": 8,  # stack_rest_b: its Skins and Morphers passed (a line each)
                   "stack_basic.max": 2,  # stack_basic: the shared Noise refused on each node (its context)
-                  "environment_sky.max": 6,  # its VRaySun (2), its three Skylights, its VRaySky (Use Map off)
+                  "environment_sky.max": 5,  # its VRaySun (2), its three Skylights (its VRaySky is not in use)
+                  "environment.max": 4,  # its environment Bitmap, ambient color, light tint and level
+                  "environment_vray_map.max": 1,  # its environment Bitmap
+                  "corona_lights.max": 1, "corona_environment.max": 1,  # their CoronaSky
                   "environment_owner.max": 1,  # its Skylight
                   "daylight_vray.max": 3}  # its VRaySun (2), its VRaySky (in use)
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture not found

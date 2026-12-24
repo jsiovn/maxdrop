@@ -2,9 +2,12 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The scene's World from a dome light (convert.lights DomeDescription).
+"""The scene's World from its sources (convert.lights WorldSource: a dome light, the environment's background color).
 
-    world = make_world(dd, image, strength, axis)   # a new World; image: the bpy Image of dd.texture, or None
+    world = make_world(dd, image, strength, axis)   # a new World of one source; image: the bpy Image of dd.texture, or
+                                                    # None
+    world = make_split_world(wd, images, strength, axis)   # of several, a source per kind of ray (convert.environment
+                                                    # WorldDescription); images: one or None for each of wd.sources()
 
 The World's Background has the dome's color, or with a texture an Environment Texture of its image, and the
 strength dd.radiance x strength (the import's Light Strength) x the texture's amount; an image the converter made
@@ -23,6 +26,13 @@ the Light Path's Is Camera Ray; every other ray (reflections, and the sky seen t
 the texture as it is (maxdrop-6n0.6.21). An untextured dome of a gamma-off scene (DomeDescription.shown) alike, its
 camera color computed exactly. The strength includes the import's Light Strength, so the camera's sky is V-Ray's
 value at the default one.
+
+Several sources (make_split_world) are joined by Mix Shaders on the Light Path node, camera rays first, then Is Glossy
+Ray (every ray that is not diffuse), then Is Reflection Ray (the rest of those: transmission). Cycles samples a World
+with an image as a light without saying for which ray: that sample takes the last branch, so the diffuse source is
+there, and a rough reflection gets a part of its light from it (measured on 5.2, an eighth at roughness 0.4; exact with
+plain colors). EEVEE asks the World once for reflections and refractions, with both outputs 1: glass shows the glossy
+source there.
 """
 import bpy
 from mathutils import Matrix
@@ -32,6 +42,7 @@ from ..convert import colors
 from ..convert import texmaps as tx
 
 X_STEP = 220.0
+SOURCE_STEP = 8 * X_STEP  # between the nodes of two sources, downward
 MIRROR = Matrix.Diagonal((1.0, -1.0, 1.0))
 SRGB_A, SRGB_B, SRGB_POWER = 1.0 / 1.055, 0.055 / 1.055, 2.4  # the sRGB curve above its knee: (a x + b) ^ power
 CAMERA_BACKGROUND = "Camera Background"  # the Background camera rays see (DomeTexture.shown)
@@ -42,15 +53,80 @@ def _turn_z(angle):
 
 
 def make_world(dd, image=None, strength=1.0, axis=None):
-    """A new World named after the dome (not assigned to any scene)."""
-    world = bpy.data.worlds.new(dd.name or "Dome")
+    """A new World named after its one source (not assigned to any scene)."""
+    world, nodes, links, out = _new_world(dd.name or "Dome")
+    bg, seen = _source(nodes, links, dd, image, strength, axis)
+    shader = bg.outputs["Background"]
+    if seen is not None:
+        path = nodes.new("ShaderNodeLightPath")
+        path.location = (0.0, 4 * X_STEP)
+        shader = _mix(nodes, links, path.outputs["Is Camera Ray"], shader, seen.outputs["Background"],
+                      (X_STEP, X_STEP))
+        out.location = (2 * X_STEP, 0.0)
+    links.new(shader, out.inputs["Surface"])
+    _show(world, dd.camera, dd.diffuse, dd.glossy)
+    return world
+
+
+def make_split_world(wd, images, strength=1.0, axis=None):
+    """A new World named after wd.main (not assigned to any scene), each kind of ray reaching its own source."""
+    world, nodes, links, out = _new_world(wd.main.name or "Dome")
+    drawn = {}  # source -> (the shader of the camera's rays, the one of the others)
+    for k, (source, image) in enumerate(zip(wd.sources(), images)):
+        bg, seen = _source(nodes, links, source, image, strength, axis, source is wd.camera, -k * SOURCE_STEP)
+        bg.label = source.name
+        drawn[source] = ((seen or bg).outputs["Background"], bg.outputs["Background"])
+        if seen is not None and wd.rays(source) == ["camera"]:
+            nodes.remove(bg)
+    path = nodes.new("ShaderNodeLightPath")
+    path.location = (0.0, 4 * X_STEP)
+
+    def split(ray, no, yes, column):  # a kind of ray no source feeds takes the other's: _show switches it off
+        if no is None or yes is None or no == yes:
+            return no if yes is None else yes
+        return _mix(nodes, links, path.outputs[ray], no, yes, (column * X_STEP, X_STEP))
+
+    diffuse, glossy, transmission = (drawn[s][1] if s is not None else None for s in (wd.diffuse, wd.glossy,
+                                                                                    wd.transmission))
+    rest = split("Is Glossy Ray", diffuse, split("Is Reflection Ray", transmission, glossy, 1), 2)
+    shader = split("Is Camera Ray", rest, drawn[wd.camera][0] if wd.camera is not None else None, 3)
+    out.location = (4 * X_STEP, 0.0)
+    links.new(shader, out.inputs["Surface"])
+    _show(world, wd.camera is not None, wd.diffuse is not None, wd.glossy is not None)
+    return world
+
+
+def _new_world(name):
+    """(a new World with a World Output alone, its nodes, its links, that output)."""
+    world = bpy.data.worlds.new(name)
     tree = compat.node_tree(world)
-    nodes, links = tree.nodes, tree.links
-    nodes.clear()
-    out = nodes.new("ShaderNodeOutputWorld")
+    tree.nodes.clear()
+    out = tree.nodes.new("ShaderNodeOutputWorld")
     out.location = (X_STEP, 0.0)
+    return world, tree.nodes, tree.links, out
+
+
+def _show(world, camera, diffuse, glossy):
+    rays = getattr(world, "cycles_visibility", None)  # Cycles' property group: not there without Cycles
+    if rays is not None:
+        rays.camera, rays.diffuse, rays.glossy = camera, diffuse, glossy
+
+
+def _mix(nodes, links, factor, no, yes, location):
+    """The output of a Mix Shader: no where factor is 0, yes where it is 1."""
+    mix = nodes.new("ShaderNodeMixShader")
+    mix.location = location
+    links.new(factor, mix.inputs[0])
+    links.new(no, mix.inputs[1])
+    links.new(yes, mix.inputs[2])
+    return mix.outputs["Shader"]
+
+
+def _source(nodes, links, dd, image, strength, axis, camera=True, y=0.0):
+    """The nodes of the source dd, moved up by y: (its Background, the one camera rays see instead: None without one or
+    without camera, for a source they do not see)."""
+    before = set(nodes)
     bg = nodes.new("ShaderNodeBackground")
-    links.new(bg.outputs["Background"], out.inputs["Surface"])
     dome = Matrix(dd.rotation)  # the dome's axes in the file's frame
     to_file = (axis if axis is not None else Matrix.Identity(3)).transposed()  # a rotation: its inverse
     texture = dd.texture if image is not None else None
@@ -80,12 +156,12 @@ def make_world(dd, image=None, strength=1.0, axis=None):
             links.new(color, power.inputs["Color"])
             color = power.outputs["Color"]
         links.new(color, bg.inputs["Color"])
-        if texture.shown:
-            seen = _camera_split(nodes, links, out, bg, color, value)
+        if texture.shown and camera:
+            seen = _camera_background(nodes, links, color, value)
     else:
         bg.inputs["Color"].default_value = tuple(dd.color) + (1.0,)
-        if dd.shown:
-            seen = _camera_split(nodes, links, out, bg, tuple(dd.color), value)
+        if dd.shown and camera:
+            seen = _camera_background(nodes, links, tuple(dd.color), value)
     if dd.hemisphere:
         up = nodes.new("ShaderNodeMapping")
         up.vector_type = 'VECTOR'
@@ -110,16 +186,15 @@ def make_world(dd, image=None, strength=1.0, axis=None):
             links.new(above.outputs["Value"], seen.inputs["Strength"])
     else:
         bg.inputs["Strength"].default_value = value
-    rays = getattr(world, "cycles_visibility", None)  # Cycles' property group: not there without Cycles
-    if rays is not None:
-        rays.camera, rays.diffuse, rays.glossy = dd.camera, dd.diffuse, dd.glossy
-    return world
+    for node in nodes:
+        if node not in before:
+            node.location.y += y
+    return bg, seen
 
 
-def _camera_split(nodes, links, out, bg, color, value):
-    """The World's output a Mix Shader of bg (every ray but the camera's) and a Background named CAMERA_BACKGROUND
-    of color x value through the sRGB curve (camera rays) at strength 1, returned. color: a socket (the texture's),
-    or the dome's linear color (a swatch made so by the sRGB curve: as stored again first, then exact)."""
+def _camera_background(nodes, links, color, value):
+    """A Background named CAMERA_BACKGROUND of color x value through the sRGB curve at strength 1. color: a socket (the
+    texture's), or the source's linear color (a swatch made so by the sRGB curve: as stored again first, then exact)."""
     seen = nodes.new("ShaderNodeBackground")
     seen.name = seen.label = CAMERA_BACKGROUND
     seen.location = (0.0, 2 * X_STEP)
@@ -139,13 +214,4 @@ def _camera_split(nodes, links, out, bg, color, value):
         power.inputs["Gamma"].default_value = SRGB_POWER
         links.new(power.outputs["Color"], seen.inputs["Color"])
     seen.inputs["Strength"].default_value = 1.0
-    path = nodes.new("ShaderNodeLightPath")
-    path.location = (0.0, 4 * X_STEP)
-    mix = nodes.new("ShaderNodeMixShader")
-    mix.location = (X_STEP, X_STEP)
-    links.new(path.outputs["Is Camera Ray"], mix.inputs[0])
-    links.new(bg.outputs["Background"], mix.inputs[1])
-    links.new(seen.outputs["Background"], mix.inputs[2])
-    out.location = (2 * X_STEP, 0.0)
-    links.new(mix.outputs["Shader"], out.inputs["Surface"])
     return seen

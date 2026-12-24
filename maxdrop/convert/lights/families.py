@@ -9,9 +9,9 @@ import math
 from ...reader import classids
 from .. import colors, texmaps
 from .ids import (
-    _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, ChunkError, CLASS, CONTRIBUTION, DECAY_NONE, DECAY_SQUARE,
+    _FAMILIES, _PHOTOMETRIC, _STANDARD, AMBIENT, AREA, BEAM, CLASS, CONTRIBUTION, DECAY_NONE, DECAY_SQUARE,
     DIFFUSE_DISTRIBUTION, DIRECT, DIRECTIONAL, DIRECTIONAL_ABOVE, DIRECTIONAL_SPREAD, DISC, DISK, DOME, DOUBLE_SIDED,
-    EMITTER, ENVIRONMENT_MAP_SLOT, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
+    EMITTER, FAR, GLOSSY, IES, IES_DARK, IES_FILE, IES_PROFILE, IES_RATED, IES_SHAPE, IES_SHAPES,
     IES_SPHERE, IES_UNREAD, IES_WATTS, IES_ZERO, IMAGE_UNIT, INVERSE, ISOTROPIC, LINE_WIDTH, LUMENS_PER_WATT,
     LUX_PER_UNIT, MAX_FLOAT, MAX_POWER, MESH, MIN_CONE, NEGATIVE, NO_DECAY, NO_FILE, NOT_FINITE, NOT_SKYLIGHT,
     OUT_OF_RANGE, OVERSHOOT, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_COLOR, P_COLOR_MODE,
@@ -151,23 +151,6 @@ def light_class(scene, i):
     if cid in _PHOTOMETRIC:
         return PHOTOMETRIC
     return _FAMILIES.get(cid)
-
-
-def environment_sky(scene):
-    """The object index of the VRaySky that is the scene's environment map, None when there is none."""
-    holders = {e.index for e in scene.classes
-               if e.superclass == classids.SC_RENDER_ENVIRONMENT and e.class_id == classids.RENDER_ENVIRONMENT}
-    if not holders:
-        return None
-    for i in range(len(scene)):
-        if scene.class_index(i) in holders:
-            try:
-                sky = scene.refs(i).get(ENVIRONMENT_MAP_SLOT)
-            except ChunkError:
-                continue
-            if sky is not None and 0 <= sky < len(scene) and scene.is_a(sky, classids.SC_TEXMAP, classids.VRAY_SKY):
-                return sky
-    return None
 
 
 def area(kind, size0, size1, double_sided, meters, units=UNITS_DEFAULT):

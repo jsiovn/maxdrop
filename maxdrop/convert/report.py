@@ -29,8 +29,8 @@ swatch rule (convert.colors.Swatches: its line, and its note as an issue when th
 attribute. The blocks follow the order of the log of the 3ds Max -> FBX exporter these rules come from: the scene,
 the materials, the textures. A texture not found in a scene just unpacked from a pack says whether the archive
 held a file of that name and why it was not written: that tells an archive at fault from the lookup.
-rep.world names the dome light that became the scene's World (and the World it replaced), a line of its own: not an
-issue.
+rep.world names what became the scene's World (world_line: each source with the rays it feeds, and the World it
+replaced), a line of its own: not an issue.
 
 The report names nodes and files of the user's scene: it is shown to the user and never written into the
 repository. Lists are cut after MAX_LISTED entries. No bpy.
@@ -40,7 +40,7 @@ import os
 
 from .. import pathnames
 from ..reader import controllers
-from . import textures
+from . import environment, lights, textures
 
 MAX_LISTED = 50
 APPLIED, CONVERTED, IGNORED = "applied", "converted", "ignored"
@@ -94,7 +94,7 @@ class Report:
         self.textures_found = []  # [(lookup rule name, files found)] in lookup order
         self.textures_missing, self.texture_search_stopped, self.material_issues = [], [], []
         self.swatches = ""  # how color swatches were made linear (the scene's gamma)
-        self.world = ""  # the dome light that is the scene's World now, and the World it replaced
+        self.world = ""  # what the scene's World is now, and the World it replaced (world_line)
 
     def add_modifiers(self, outcome, class_names):
         """Count one node's modifiers under outcome (APPLIED, CONVERTED or IGNORED): each class once."""
@@ -391,6 +391,21 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
             rep.issues.append((label, reason))
     rep.pack, rep.pack_name = pack, pack_name
     return rep
+
+
+def world_line(wd, before=None):
+    """What the report's "World:" line says of a convert.environment.WorldDescription: its sources, each with the kinds
+    of ray it feeds (not a lone dome light, whose own switches say so, nor a source that feeds them all), and before,
+    the name of the World it replaced."""
+    sources = wd.sources()
+    parts = []
+    for source in sources:
+        rays = wd.rays(source)
+        if len(sources) == 1 and (isinstance(source, lights.DomeDescription) or len(rays) == len(environment.RAYS)):
+            parts.append(source.label)
+        else:
+            parts.append("%s (%s rays)" % (source.label, " and ".join(filter(None, (", ".join(rays[:-1]), rays[-1])))))
+    return ", ".join(parts) + (", in place of %s (kept)" % before if before else "")
 
 
 def search_stopped(lookup):

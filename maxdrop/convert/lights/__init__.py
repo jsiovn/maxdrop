@@ -16,7 +16,6 @@
     ed, issues = describe_emitter(key, name, values, swatches, area)   # EmitterDescription (area: the mesh's, m^2)
     gone, added = spread(ed, area)      # its radiance over another area (build: the mesh under its modifiers)
     watts(units, multiplier, area(kind, size0, size1, double_sided, meters))
-    environment_sky(scene)              # the object index of a VRaySky that is the environment map, else None
 
 A VRayLight's values are {parameter id: value}; every other family's {name: value}, with CLASS naming the family
 (light_class).
@@ -70,7 +69,8 @@ describes the mesh below the modifiers MaxDrop converts, build/ measures it unde
 Invisible: not seen by the camera and no occluder (a visible one shadows other lights, measured); affect diffuse / specular / reflections as a light's; its texture,
 directional spread, contributions and cast shadows off are not imported (issues). convert.scene builds the mesh.
 
-A dome light is the scene's World (describe_dome; docs/FORMAT.md, "VRayLight"): V-Ray 5.2 lights a white floor under
+A dome light is a source of the scene's World (convert.environment: the rays it leaves go to the environment's
+background; describe_dome; docs/FORMAT.md, "VRayLight"): V-Ray 5.2 lights a white floor under
 a white dome of multiplier m with m in the default units, m x 0.00213024 in lm and lm/m2/sr, m x 1.43109 in W and
 W/m2/sr (a dome has no area: the flux and radiance units agree), and Cycles with S under a World of strength S. So the
 dome's radiance in W/m2/sr is m x DOME_RADIANCE[units] and the World's strength that times the Light Strength (1.43:
@@ -141,8 +141,7 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   WEB_FILE or IES_FILE, UPWARD appended when the file sends light upward; a file without light, also with the
   override on, IES_DARK and 0 W. A file whose ballast-lamp factor is not above 0 gives no Profile, nor a web's file
   whose ballast factor is not.
-- Skylight: not built (the reason; its World is later work). environment_sky finds a VRaySky as the environment map
-  (RenderEnvironment reference ENVIRONMENT_MAP_SLOT) for convert.scene's report line.
+- Skylight: not built (the reason; its World is later work).
 
 Every light shines along its local -Z, as Blender's spot, area and sun lights do: the node transform stays. Off ->
 hidden; affect diffuse / specular and V-Ray's contributions as for the VRayLight; ambient only, far attenuation: issues.
@@ -154,8 +153,7 @@ Their instances share one description (area_scale is 1 but for VRayLights).
 The file comes from anywhere: a parameter that is animated, missing or no finite number takes its default (the
 animated one an issue; for a standard light a missing one too); a block that cannot be read raises LightError (a
 photometric light's, VRaySun's or VRayIES's other blocks are skipped, an issue, their parameters take defaults);
-a power past the float32 range (sizes near the float range) is 0 W, an issue; environment_sky skips a
-RenderEnvironment whose references cannot be read. No bpy.
+a power past the float32 range (sizes near the float range) is 0 W, an issue. No bpy.
 """
 
 import math
@@ -172,7 +170,7 @@ from .ids import (
     CLASS, VRAY, STANDARD, PHOTOMETRIC, SUN, IES, SKYLIGHT, OMNI, SPOTLIGHT, DIRECT, SHAPE_POINT, SHAPE_LINE,
     SHAPE_RECTANGLE, SHAPE_DISC, SHAPE_SPHERE, SHAPE_CYLINDER, _FAMILIES, _STANDARD, _PHOTOMETRIC, LUX_PER_UNIT,
     REFERENCE_DISTANCE, SUN_IRRADIANCE, SUN_ANGLE, WEB_FALLOFF, WEB_HOTSPOT, LINE_WIDTH, MIN_CONE, DOME_LM,
-    DOME_RADIANCE, ENVIRONMENT_MAP_SLOT, _ON, _DECAY, _CONE, _OVERSHOOT, _NO_DIFFUSE, _NO_SPECULAR, _AMBIENT, _SHADOW,
+    DOME_RADIANCE, _ON, _DECAY, _CONE, _OVERSHOOT, _NO_DIFFUSE, _NO_SPECULAR, _AMBIENT, _SHADOW,
     DECAY_NONE, DECAY_INVERSE, DECAY_SQUARE, _OLD_COLOR, _OLD_MULTIPLIER, _OLD_HOTSPOT, _OLD_FALLOFF, _OLD_START,
     _OLD_NAMES, _OLD_DEFAULTS, ISOTROPIC, SPOT_DISTRIBUTION, DIFFUSE_DISTRIBUTION, WEB, _PHOTOMETRIC_PARAMS,
     _PHOTOMETRIC_FILE, _SUN_PARAMS, _IES_PARAMS, _IES_FILE, IES_SPHERE, IES_SHAPES, P_ON, P_TYPE, P_SIZE0, P_SIZE1,
@@ -182,14 +180,14 @@ from .ids import (
     NO_MESH, EMITTER, EMITTER_CLASS, EMITTER_UNREAD, EMITTER_MODIFIERS, EMITTER_TEXMAP, EMITTER_CONTRIBUTION,
     EMITTER_GLOSSY, EMITTER_SHADOW, SPREAD_UNITS, EMITTER_FLAT, NOT_SKYLIGHT, DOME_OFF, SECOND_DOME, DOME_MIRRORED,
     DOME_FLAT, DOME_NO_TEXTURE, DOME_ROOT, DOME_NOT_FOUND, DOME_PROJECTION, DOME_CORONA, DOME_VERTICAL, DOME_AXIAL,
-    DOME_SWITCH, DOME_PLACEMENT, DOME_OUTPUT, DOME_GAMMA, DOME_FLOAT_OFF, DOME_CROP, DOME_SHADOW, SKY, NO_DECAY,
+    DOME_SWITCH, DOME_PLACEMENT, DOME_OUTPUT, DOME_GAMMA, DOME_FLOAT_OFF, DOME_CROP, DOME_SHADOW, NO_DECAY,
     INVERSE, ZERO_START, BEAM, RECTANGLE_CONE, OVERSHOOT, AMBIENT, FAR, NEGATIVE, SHAPE, WEB_FILE, IES_FILE, IES_ZERO,
     IES_RATED, IES_UNREAD, IES_DARK, IES_SHAPE, NO_FILE, SUN_ZENITH, SUN_COLOR, MISSING, DOUBLE_SIDED, TEXMAP,
     DIRECTIONAL, GLOSSY, NOT_FINITE, OUT_OF_RANGE, MAX_FLOAT, MAX_POWER, CONTRIBUTION, _WEB_ROTATION, IES_NODE_CD,
     IES_WATTS, WEB_PROFILE, IES_PROFILE, UPWARD, DIRECTIONAL_SPREAD, DIRECTIONAL_ABOVE,
 )
 from .families import (
-    LightDescription, light_class, environment_sky, area, area_scale, watts, light_color, is_dome, is_mesh_light,
+    LightDescription, light_class, area, area_scale, watts, light_color, is_dome, is_mesh_light,
     not_built, describe, _rays, _nonnegative, _cone, WEB_CONE, WEB_BLEND, point_watts, _describe_standard,
     _describe_photometric, _describe_sun, _describe_ies, _ies_radius, _DESCRIBE, Profile, _profile, _shine, _turn,
     _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread,
@@ -197,6 +195,6 @@ from .families import (
 from .reading import _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard
 from .emitters import EmitterDescription, emitter_radiance, _emitter_strength, spread, describe_emitter
 from .dome import (
-    DomeDescription, DomeTexture, _rotation, describe_dome, VB_H_ROTATION, VB_V_ROTATION, VB_SPHERICAL, VB_H_FLIP,
-    VB_V_FLIP, VB_GROUND, VB_AXIAL, _VB_PROJECTIONS, ENV_SPHERICAL, _ENV_PROJECTIONS, dome_texture,
+    WorldSource, DomeDescription, DomeTexture, _rotation, describe_dome, VB_H_ROTATION, VB_V_ROTATION, VB_SPHERICAL,
+    VB_H_FLIP, VB_V_FLIP, VB_GROUND, VB_AXIAL, _VB_PROJECTIONS, ENV_SPHERICAL, _ENV_PROJECTIONS, dome_texture,
 )

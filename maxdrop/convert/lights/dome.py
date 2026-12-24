@@ -18,15 +18,16 @@ from .ids import (
 from .families import _nonnegative, light_color
 
 
-class DomeDescription:
-    """A dome light as the World: node (object index) and name; color linear RGB; radiance in W/m^2/sr (the World's
-    strength before the Light Strength); hemisphere: only the half above the dome's local XY plane shines; rotation
-    the dome node's world rotation (3 rows of 3, Blender's convention: the columns are its local axes in world space,
-    in the file's frame); locked: its texture turns with the node; texmap the object index of its texture map, None
-    without one (or switched off); camera, diffuse, glossy: which rays see it; texture: the DomeTexture ops sets
-    (dome_texture), None: the color; shown: the scene's gamma is off, so camera rays see the color's value (the
-    swatch as stored times the strength) through the sRGB curve, as V-Ray 5.2 shows it (maxdrop-6n0.6.21: an
-    untextured dome at multiplier 0.5, sky 0.5, target 0.214)."""
+class WorldSource:
+    """What gives the World its light, for all rays or some (convert.environment.WorldDescription): node (object index,
+    None for the environment's) and name; color linear RGB; radiance in W/m^2/sr (the World's strength before the Light
+    Strength); hemisphere: only the half above the source's local XY plane shines; rotation its world rotation (3 rows
+    of 3, Blender's convention: the columns are its local axes in world space, in the file's frame); locked: its texture
+    turns with it; texmap the object index of its texture map, None without one (or switched off); camera, diffuse,
+    glossy: which rays see it; texture: the DomeTexture the pipeline sets (dome_texture), None: the color; shown: the
+    scene's gamma is off, so camera rays see the color's value (the swatch as stored times the strength) through the
+    sRGB curve, as V-Ray 5.2 shows it (maxdrop-6n0.6.21: an untextured dome at multiplier 0.5, sky 0.5, target 0.214).
+    label: what the import report calls it."""
     __slots__ = ("node", "name", "color", "radiance", "hemisphere", "rotation", "locked", "texmap", "camera",
                  "diffuse", "glossy", "texture", "shown")
 
@@ -38,8 +39,22 @@ class DomeDescription:
         self.camera, self.diffuse, self.glossy = camera, diffuse, glossy
         self.texture, self.shown = None, False
 
+    @property
+    def label(self):
+        return "the background color"
+
     def __repr__(self):
-        return "DomeDescription(%r, %g W/m2/sr%s)" % (self.name, self.radiance, ", texture" if self.texture else "")
+        return "%s(%r, %g W/m2/sr%s)" % (type(self).__name__, self.name, self.radiance,
+                                         ", texture" if self.texture else "")
+
+
+class DomeDescription(WorldSource):
+    """A dome light as a source of the World: node and rotation are its node's."""
+    __slots__ = ()
+
+    @property
+    def label(self):
+        return "the dome light %s" % (self.name or "object %d" % self.node)
 
 
 class DomeTexture:
@@ -114,7 +129,7 @@ _ENV_PROJECTIONS = {2: "cylindrical environment", 3: "shrink-wrap environment", 
 
 
 def dome_texture(graph_ir, material_graph, swatches=None):
-    """(DomeTexture of a dome's converted texture map (convert.texmaps.TextureGraphIR of kind COLOR, None when it
+    """(DomeTexture of a WorldSource's converted texture map (convert.texmaps.TextureGraphIR of kind COLOR, None when it
     converts to nothing), or None: the World keeps the color, issues). material_graph (reader.materials
     MaterialGraph) reads the map's projection, a parameter a controller holds at frame 0 (params.at_frame_zero; what
     that meets in the issues, a line the conversion gave already not again); swatches: the scene's colors.Swatches
