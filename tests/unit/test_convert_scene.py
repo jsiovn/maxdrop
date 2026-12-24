@@ -379,7 +379,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "light: its IES file fixture_crn.ies is not used (not found: beside the scene, in its maps "
                             "or textures folder or a texture search folder it would be): it shines as without one",
                             "light: its cylinder shape is a sphere of its radius where the cylinder starts (Corona's "
-                            "runs 0.04 m along the light's own Z from there and gives no light off its ends)",
+                            "runs 0.04 m along the light's own Z from there) that sheds its light from the side, as "
+                            "Corona's does; only Cycles does (EEVEE shines with the same power in every direction)",
                             "light: its texture FixtureCrnTexMap colors it through its nodes in Cycles, a 2D map laid "
                             "over its whole face; EEVEE ignores a light's nodes and draws it white; "
                             "an image that does not load leaves the light its color",

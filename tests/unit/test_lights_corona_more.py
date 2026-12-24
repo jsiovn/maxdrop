@@ -79,9 +79,11 @@ class Fixture(unittest.TestCase):
         self.assertIsNone(self.ld("FixtureCrnRect").spread)
 
     def test_the_cylinder(self):
-        """Radius 4, height 40 mm: a point light, the flux of its 16-sided side."""
+        """Radius 4, height 40 mm: a point light, the flux of its 16-sided side, shed as a side sheds it."""
         node, ld = self.nodes["FixtureCrnCyl"], self.ld("FixtureCrnCyl")
         self.assertEqual((node.kind, ld.kind, ld.shape, ld.profile), (conv.LIGHT, L.POINT, None, None))
+        self.assertEqual(ld.face, L.FACE_SIDE)
+        self.assertIsNone(self.ld("FixtureCrnSphere").face)
         self.assertAlmostEqual(ld.radius, 0.004)
         self.assertAlmostEqual(ld.power, math.pi * 5.0 * 32.0 * math.sin(math.pi / 16.0) * 0.004 * 0.04, delta=1e-9)
         self.assertEqual(self.lines("FixtureCrnCyl"), ["light: " + L.SHAPE % ("cylinder", L.CRN_CYLINDER_SHAPE % 0.04)])
@@ -253,6 +255,14 @@ class Cylinder(unittest.TestCase):
             self.assertAlmostEqual(ld.power, want, delta=want * 1e-9)
         ld, _ = describe(shape=L.CRN_CYLINDER, width=50.0, height=400.0, segments=2)
         self.assertAlmostEqual(ld.power, math.pi * math.pi * 0.1 * 0.4)
+
+    def test_what_sheds_the_light(self):
+        """The side, by 4 / pi sin t from the axis; with an IES file the Profile says so, not the light too."""
+        for shape in (L.CRN_SPHERE, L.CRN_RECTANGLE, L.CRN_DISK, L.CRN_CYLINDER):
+            ld, _ = describe(shape=shape)
+            self.assertEqual(ld.face, L.FACE_SIDE if shape == L.CRN_CYLINDER else None)
+        ld, _ = shining(shape=L.CRN_CYLINDER)
+        self.assertEqual((ld.face, ld.profile.face), (None, L.FACE_SIDE))
 
     def test_both_sides_mean_nothing(self):
         ld, issues = describe(shape=L.CRN_CYLINDER, two_sided=1)

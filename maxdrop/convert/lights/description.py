@@ -14,12 +14,14 @@ class LightDescription:
     the camera); diffuse_rays, glossy_rays and transmission_rays whether those rays see it (Cycles); diffuse and
     specular Blender's factors (EEVEE); shadow whether it casts shadows; profile the Profile of the IES file it shines
     with (a photometric web or a VRayIES whose file is found and read: it then is a POINT light, _shine), else None;
+    face how a POINT without a profile sheds its light (Cycles): FACE_SIDE, a cylinder's side, by 4 / pi sin t of the
+    angle from its axis, None alike in every direction (with one, Profile.face says it);
     spread (radians) an AREA's emission angle around its normal (Blender's spread), None for the whole hemisphere;
     texture the convert.texmaps TextureGraphIR build/ draws as its color, None without one;
     users the object indices of the nodes that share it, in walk order."""
     __slots__ = ("key", "name", "kind", "shape", "size", "size_y", "radius", "spot_size", "spot_blend", "angle",
                  "watts", "power", "color", "on", "invisible", "diffuse_rays", "glossy_rays", "transmission_rays",
-                 "diffuse", "specular", "shadow", "profile", "spread", "texture", "users")
+                 "diffuse", "specular", "shadow", "profile", "face", "spread", "texture", "users")
 
     def __init__(self, key, name, kind, shape=None, size=0.0, size_y=0.0, radius=0.0, watts=0.0, power=0.0,
                  color=(1.0, 1.0, 1.0), on=True, invisible=False, diffuse_rays=True, glossy_rays=True, diffuse=1.0,
@@ -32,7 +34,7 @@ class LightDescription:
         self.on, self.invisible, self.diffuse_rays, self.glossy_rays = on, invisible, diffuse_rays, glossy_rays
         self.transmission_rays = transmission_rays
         self.diffuse, self.specular, self.shadow, self.profile = diffuse, specular, shadow, profile
-        self.texture, self.users = None, []
+        self.face, self.texture, self.users = None, None, []
 
     def __repr__(self):
         return "LightDescription(%r, %s%s, %g W)" % (self.name, self.kind, " " + self.shape if self.shape else "",

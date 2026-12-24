@@ -4208,9 +4208,13 @@ above; 4.2.23 and 4.5.16 render the same but for the IES files, 0.995 and 1.009 
 each.
 
 - **Cylinder**: a point light of its radius where the node stands, the cylinder's lower end, with the flux of the units
-  above from the side area 2 r n sin(π / n) h of its polygon of n = `segments` corners. Blender has no cylinder light: a
-  sphere sheds the flux evenly, so the floor under the lying cylinder gets 9.910 (Corona 11.851, 0.84 of it in every
-  unit), and as much under the standing one, where Corona's dark end leaves 0.032310.
+  above from the side area 2 r n sin(π / n) h of its polygon of n = `segments` corners. Blender has no cylinder light, and
+  a sphere sheds the flux evenly: the floor under the lying cylinder got 9.910 (Corona 11.851, 0.84 of it in every
+  unit), and as much under the standing one, where Corona's dark end leaves 0.032310. So its nodes weigh the light by
+  4 / π sin t, t the angle from the axis (maxdrop-zuw.4.23; `LightDescription.face`), as those of one with an IES file
+  do: 12.553 lying, 1.059 of Corona in every unit, as the light stands at the cylinder's end and not along its 400 mm,
+  and 0.730 standing. The fixture's (radius 4, height 40 mm), lying, gets 1.001 of what a side of that radiance gives.
+  EEVEE ignores the nodes: the same flux, evenly.
 - **IES**: a file found (as a VRayIES's) and read makes it a point light with an IES Texture, its flux the one of its
   unit whatever the file's. The isotropic file gives 0.03708 at 1000 lm and 0.11649 at 1000 cd (1.005 of Corona), a cone
   of 30 degrees puts 1.500 W on the floor (1.019). The file is turned as a VRayIES's of no rotation, as measured. A
