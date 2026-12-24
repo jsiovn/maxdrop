@@ -354,6 +354,27 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual((bare.name, bare.enabled, bare.enabled_in_views, bare.enabled_in_renders),
                          ("Bend", True, True, True))
 
+    def test_info_one_container_down(self):
+        """Edit Poly keeps its 0x39BF in 0x0080, VRayDisplacementMod in 0x0101, CoronaDisplacementMod in 0x0FA0; one
+        in the modifier's own chunk comes first, and a holder that is a leaf or without a 0x39BF gives none."""
+        def read(*children):
+            s = _scene(node(0), node(1, leaf(0x204B, b"\x2e"), *children), _derived(0x2032, (1, 0), [_context()]))
+            st = modifiers.Modifiers(s).object_stack(2)
+            self.assertEqual(st.issues, ())
+            m = st.modifiers[0]
+            return m.name, m.enabled, m.enabled_in_views, m.enabled_in_renders
+
+        name = leaf(0x0100, "Moved".encode("utf-16-le"))
+        on = ("Bend", True, True, True)
+        for holder in (0x0080, 0x0101, 0x0FA0):
+            self.assertEqual(read(node(holder, node(0x39BF, name, leaf(0x0110)))), ("Moved", False, True, True))
+            self.assertEqual(read(node(holder, node(0x39BF, name, leaf(0x0120)))), ("Moved", True, False, True))
+            self.assertEqual(read(node(holder, node(0x39BF, name, leaf(0x0130)))), ("Moved", True, True, False))
+            self.assertEqual(read(node(0x39BF, leaf(0x0100)), node(holder, node(0x39BF, name, leaf(0x0110)))), on)
+            self.assertEqual(read(leaf(holder, b"\x01\x00\x00\x00")), on)
+            self.assertEqual(read(node(holder, leaf(0x0100))), on)
+        self.assertEqual(read(node(0x0200, node(0x39BF, name, leaf(0x0110)))), on)  # another container is not looked in
+
     def test_cycle(self):
         s = _scene(node(0), _modifier(1), _derived(0x2032, (1, 3), [_context()]),
                    _derived(0x2032, (1, 2), [_context()]))

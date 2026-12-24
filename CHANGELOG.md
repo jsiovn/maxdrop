@@ -8,6 +8,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+### Fixed
+
+- Modifiers: an Edit Poly that is switched off, or off in renders, is left out, as 3ds Max leaves it out: it was
+  applied. The same switches of VRayDisplacementMod and CoronaDisplacementMod are read, and a name given to one of
+  the three.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added
