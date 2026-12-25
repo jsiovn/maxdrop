@@ -120,7 +120,7 @@ class Lookup:
             try:
                 self._read[path] = vrmesh.read(path, self._left, check=check)
             except vrmesh.VrmeshError as exc:
-                self._read[path] = exc.with_traceback(None)  # a kept traceback would hold the file's arrays
+                self._read[path] = type(exc)(str(exc))  # its own traceback and context would hold the file's arrays
         self._waiting[path] -= 1
         return self._read[path] if self._waiting[path] else self._read.pop(path)
 
