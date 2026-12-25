@@ -265,16 +265,18 @@ footer p { margin: 0; }
             <li><strong>Layers</strong> as collections, with their hidden, frozen and non-rendering flags.</li>
             <li><strong>Materials</strong>, as a Principled BSDF with their maps as nodes (tiling, offset, rotation, cropping, Mix, Color Correction, Falloff, Composite, Checker, Gradient, normal and bump maps; Noise and Cellular with Blender's own patterns, approximately): VRayMtl and the other V-Ray materials and wrappers, VRayBlendMtl and Blend as their layers, VRay2SidedMtl with its translucency and back material, Standard, Physical, Multi/Sub-Object, CoronaPhysicalMtl, CoronaMtl, CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl and CoronaHairMtl (simplified), CoronaVolumeMtl as a volume.</li>
             <li><strong>Textures</strong> that are plain image files, next to the <code>.max</code> file, in a <code>maps</code> or <code>textures</code> folder beside it, or in folders you add in the preferences.</li>
-            <li><strong>Lights and cameras</strong>: V-Ray plane, disc and sphere lights (a directional plane or disc as a narrower beam in Cycles), V-Ray mesh lights as glowing meshes, the V-Ray dome light as the World, standard and photometric lights, VRaySun and VRayIES, CoronaLight and CoronaSun, as bright as V-Ray or Corona renders them (Corona's at a Light Strength of 1), with an IES file's distribution in Cycles when the file is found; Free, Target, Physical and VRayPhysicalCamera cameras with 3ds Max's framing, Physical and VRayPhysicalCamera with their depth of field, the one the file renders as the scene camera (with a VRayPhysicalCamera's exposure, or else Corona's).</li>
+            <li><strong>Lights and cameras</strong>: V-Ray plane, disc and sphere lights (a directional plane or disc as a narrower beam in Cycles), V-Ray mesh lights as glowing meshes, the V-Ray dome light as the World, standard and photometric lights, VRaySun and VRayIES, CoronaLight and CoronaSun (a cylinder CoronaLight as a glowing mesh, which gives light in Cycles only), as bright as V-Ray or Corona renders them (Corona's at a Light Strength of 1), with an IES file's distribution in Cycles when the file is found; Free, Target, Physical and VRayPhysicalCamera cameras with 3ds Max's framing, Physical and VRayPhysicalCamera with their depth of field, the one the file renders as the scene camera (with a VRayPhysicalCamera's exposure, the one V-Ray's exposure control or the Physical Camera exposure control at its default scale gives when V-Ray is the renderer, or else Corona's).</li>
             <li><strong>Environment</strong> as the World: the background color, a Bitmap or VRayBitmap in spherical mapping, a VRaySky or CoronaSky as Blender's Sky Texture, V-Ray's and Corona's own environment settings, and a Skylight when the Scanline Renderer is current.</li>
+            <li><strong>Proxies</strong>: a V-Ray proxy's <code>.vrmesh</code> and a Corona proxy's <code>.cgeo</code> as the mesh 3ds Max shows of them, when the file is found (an animated one at its first frame).</li>
+            <li><strong>Displacement</strong>, with V-Ray or Corona as the renderer: a material's displacement map as its Displacement output, which moves the surface where the mesh is fine enough and is bump only elsewhere (MaxDrop adds no mesh detail for it); VRayDisplacementMod and CoronaDisplacementMod with one image of their own as a Displace modifier, over a subdivision.</li>
           </ul>
         </div>
         <div class="card">
           <h3>Not imported yet</h3>
           <ul class="marks no">
             <li><strong>Other modifiers</strong> (Bend, Taper, Twist, Edit Poly's extrude and bevel, Physique…): the object arrives as it was before them.</li>
-            <li><strong>Some light and camera settings</strong>: the scene's exposure control (a Physical camera's exposure), CoronaCam, Corona's LightMix maps (EEVEE draws an IES light without its distribution).</li>
-            <li><strong>Proxies and displacement</strong>: a V-Ray proxy's <code>.vrmesh</code> mesh (a Corona proxy if its file can be read), displacement maps and modifiers.</li>
+            <li><strong>Some light and camera settings</strong>: the other exposure controls (Linear, Automatic, Logarithmic), CoronaCam, Corona's LightMix maps (EEVEE draws an IES light without its distribution).</li>
+            <li><strong>The rest of proxies and displacement</strong>: Alembic files and a proxy's playback; vector displacement, water levels and displacement modifiers whose map is not one image.</li>
             <li><strong>Teapot</strong>: it arrives as an empty until a later version.</li>
             <li><strong>Star, Text, Helix, Donut</strong> and NURBS curves.</li>
             <li><strong>Other procedural maps</strong> (Gradient Ramp, VRayDirt…): simplified to the image below them, or the channel keeps its plain color.</li>
@@ -329,7 +331,7 @@ footer p { margin: 0; }
             <li>Click <strong>Import</strong>. A large scene takes a while: the status bar shows the progress, and Esc cancels the import and removes what it made.</li>
             <li>The text <strong>MaxDrop Report</strong> in the Text Editor lists what arrived and what did not. It also says what became of the materials: converted, simplified, and the textures not found.</li>
           </ol>
-          <p>Scene packs work too: choose the <code>.zip</code>, <code>.rar</code> or <code>.7z</code> in <em>File › Import</em>, or drop the <code>.rar</code> or <code>.7z</code>. MaxDrop unpacks the scene with the maps it uses into a folder named after the archive, next to it, and imports it from there. Nothing else in the pack is written or run.</p>
+          <p>Scene packs work too: choose the <code>.zip</code>, <code>.rar</code> or <code>.7z</code> in <em>File › Import</em>, or drop the <code>.rar</code> or <code>.7z</code>. MaxDrop unpacks the scene with the maps and proxy files it uses into a folder named after the archive, next to it, and imports it from there. Nothing else in the pack is written or run.</p>
           <figure>
             <img src="assets/options.webp" width="408" height="538" loading="lazy"
                  alt="The MaxDrop options: the file with its 3ds Max version, renderer, object count and unit, then Include and Transform settings">
@@ -342,7 +344,7 @@ footer p { margin: 0; }
             <li><strong>Scene</strong> picks the <code>.max</code> to import from a pack that holds several.</li>
             <li><strong>Image Search</strong> also looks for the textures in the subfolders of the scene's folder.</li>
             <li><strong>Object Filter</strong> picks whether materials and UV maps come along.</li>
-            <li><strong>Modifiers</strong> keeps TurboSmooth, MeshSmooth, Shell and Symmetry as Blender modifiers, or ignores them.</li>
+            <li><strong>Modifiers</strong> keeps TurboSmooth, MeshSmooth, Shell, Symmetry and the displacement modifiers as Blender modifiers, or ignores them.</li>
             <li><strong>Light Strength</strong> scales every light and the World; the default makes Cycles as bright as V-Ray, 1 as bright as Corona. <strong>Keep Targets</strong> aims target cameras and lights at their targets with a Track To constraint.</li>
             <li><strong>Units</strong> overrides the unit of the file (millimeters, centimeters, meters, inches, feet); <strong>Scale</strong> is an extra factor; <strong>Forward</strong> and <strong>Up</strong> turn the scene.</li>
             <li><strong>Text Encoding</strong> picks the code page of the names in a file of 3ds Max 2012 or older; files of 3ds Max 2013 and later ignore it.</li>
@@ -394,7 +396,7 @@ footer p { margin: 0; }
       </details>
       <details>
         <summary>Materials arrive without textures</summary>
-        <p>Put the texture files in the folder of the <code>.max</code> file, in a <code>maps</code> or <code>textures</code> folder beside it, or add their folder under <strong>Texture Search Folders</strong> in the MaxDrop preferences. <strong>Image Search</strong> also searches the subfolders of the scene's folder. Mix, Color Correction, Falloff, Composite, Checker, Gradient and normal maps arrive as nodes, Noise and Cellular as Blender's own patterns (approximately); other procedural maps (Gradient Ramp, VRayDirt…) are simplified to the image below them, and a channel with no image below keeps its plain color.</p>
+        <p>Put the texture files (and a proxy's <code>.vrmesh</code> or <code>.cgeo</code>) in the folder of the <code>.max</code> file, in a <code>maps</code> or <code>textures</code> folder beside it, or add their folder under <strong>Texture Search Folders</strong> in the MaxDrop preferences. <strong>Image Search</strong> also searches the subfolders of the scene's folder. Mix, Color Correction, Falloff, Composite, Checker, Gradient and normal maps arrive as nodes, Noise and Cellular as Blender's own patterns (approximately); other procedural maps (Gradient Ramp, VRayDirt…) are simplified to the image below them, and a channel with no image below keeps its plain color.</p>
       </details>
       <details>
         <summary>Dropping a <code>.zip</code> opens Blender's extension installer</summary>
@@ -430,7 +432,7 @@ footer p { margin: 0; }
         </div>
         <div>
           <h3>Privacy</h3>
-          <p>The importer reads the file you give it and the textures beside it, on your computer; from a scene pack it writes the scene and its maps into a folder next to the archive. The add-on goes online for one thing only, when you press Check for Updates: it reads the version list of this site. No telemetry, no account.</p>
+          <p>The importer reads the file you give it and the textures, IES and proxy files it names, on your computer; from a scene pack it writes the scene with its maps and proxy files into a folder next to the archive. The add-on goes online for one thing only, when you press Check for Updates: it reads the version list of this site. No telemetry, no account.</p>
         </div>
         <div>
           <h3>Open source</h3>
