@@ -69,8 +69,9 @@ included; one convert.primitives refuses (a PrimitiveError) is a placeholder (an
 
 A VRayProxy becomes the mesh of its .vrmesh (convert.proxies), flipped and scaled as it says, found by describe(...,
 files) with the names of assets; without them it is a placeholder. The proxies of one file, flip and scale share one
-mesh, as instances do: the first one's base object stands for the others' in the mesh key. A file that is not found, an Alembic file, one the
-reader refuses and a mesh past convert.proxies.MAX_PROXY_CORNERS are a placeholder with an issue ("proxy: ..."); desc.proxies_missing names the files not found.
+mesh, as instances do: the first one's base object stands for the others' in the mesh key. A file that is not found,
+an Alembic file, one the reader refuses and a mesh past convert.proxies.MAX_PROXY_CORNERS are a placeholder with an
+issue ("proxy: ..."); desc.proxies_missing names the files not found.
 
 A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a primitive built
 here, a proxy or a shape read here, when it has no object, or when the reader refuses its geometry or its record;
