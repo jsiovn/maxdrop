@@ -134,9 +134,9 @@ has an entry for (stackeval.REGISTRY: Smooth, Edit Mesh, Edit Poly, the FFDs, XF
 Morpher and the displacement modifiers passed), in stack order; the first modifier that is neither ends the run, and
 what is above it is converted to Blender modifiers (below) or listed in node.modifiers, not applied. Per node: the
 run first (cached per run key and let go with the base's last node), then the Blender modifiers on what is above
-where it stopped, then the mesh description. The base mesh rides in a convert.stackeval Carrier (its kind and order from the base object's
-class); an evaluator gets it and returns a new one, or refuses: one issue "modifiers: <Class> not applied: <reason>"
-per run key, the mesh as it was below that modifier, the modifier and those above it then follow the rules of what
+where it stopped, then the mesh description. The base mesh rides in a convert.stackeval Carrier (its kind and order
+from the base object's class); an evaluator gets it and returns a new one, or refuses: one issue
+"modifiers: <Class> not applied: <reason>" per run key, the mesh as it was below that modifier, the modifier and those above it then follow the rules of what
 is above the run. A class passed (its entry's passes: Skin, Morpher) leaves the mesh as it is and the run goes on;
 it stays in node.modifiers, not applied, with one issue "modifiers: <Class> is not applied: <reason>" on every node.
 A displacement modifier is passed too, in the run and above it: convert.displace makes a Displace of it, in

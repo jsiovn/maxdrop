@@ -4595,9 +4595,8 @@ gives them (the oracle holds none). MaxDrop evaluates the stack above both as if
 (the `.eval.jsonl` of `displacement_vray` and `displacement_corona`: a TurboSmooth and an FFD above one get the mesh
 without the displacement), and builds a Displace from each or says why not (`maxdrop/convert/displace.py`). What type
 and mapSource do is measured below (maxdrop-r9a.7, maxdrop-r9a.9). `displacement_corona` and
-`displacement_corona_dense` show Corona's
-modifier in its cases and the slots of CoronaPhysicalMtl, CoronaLegacyMtl and Physical Material with Corona 12 current, the
-same image and the same sidecars.
+`displacement_corona_dense` show Corona's modifier in its cases and the slots of CoronaPhysicalMtl, CoronaLegacyMtl and
+Physical Material with Corona 12 current, the same image and the same sidecars.
 
 | Class | Parameters |
 |---|---|
