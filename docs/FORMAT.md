@@ -4721,8 +4721,8 @@ value, a flat image loaded from its file, in the image's color space sRGB / Non-
 | float EXR 3, 2, 1 | 6.261 / 2 / 2 | the same | the same |
 | float EXR -0.5 | -0.0387 / -0.5 / -0.5 | the same | the same |
 
-- The value is the mean of red, green and blue. An 8-bit file gives its stored bytes whatever the color space; a 16-bit or
-  float one is converted from its color space, and a 16-bit PNG loads as sRGB: Non-Color gives the stored value.
+- The value is the mean of red, green and blue. An 8-bit file gives its stored bytes whatever the color space; a 16-bit
+  or float one is converted from its color space, and a 16-bit PNG loads as sRGB: Non-Color gives the stored value.
 - Alpha: the color as stored with the texture's *Use Alpha* on, times the alpha with it off. A 16-bit Non-Color image is
   the other way round (0.9115 is 0.4575 / 0.502): the helper switches it off there. Where the alpha is 0 the value is 0.
 - `ImageTexture.use_clamp` on cuts negative values, not those above 1. At the middle of a texel the value is the texel's
@@ -4740,10 +4740,10 @@ value, a flat image loaded from its file, in the image's color space sRGB / Non-
 | gamma 1.8, 32 stops | 0.023 % | 0.023 % | 0.023 % |
 | 0.25 to 0.75 alone, 2 stops | 0.0001 % | 0.0001 % | 0.0001 % |
 
-- The ramp reads the alpha, 1 on an opaque image; with *Calculate Alpha* on the largest of red, green and blue, times the
-  alpha on an 8-bit image, cut to 0 to 1. Its output is not cut.
-- So it **holds** for an opaque grey image, and does not for a color one: pure red reads 1, not 1/3. `is_grey` tells them apart
-  by the pixels (0.4 s for 4096 x 4096, most of it the load).
+- The ramp reads the alpha, 1 on an opaque image; with *Calculate Alpha* on the largest of red, green and blue, times
+  the alpha on an 8-bit image, cut to 0 to 1. Its output is not cut.
+- So it **holds** for an opaque grey image, and does not for a color one: pure red reads 1, not 1/3. `is_grey` tells
+  them apart by the pixels (0.4 s for 4096 x 4096, most of it the load).
 - The sRGB curve and gamma 2.2 differ by at most 0.85 % of the range, at 0.75.
 
 **The modifier**, the same on the three versions:
@@ -4760,16 +4760,16 @@ value, a flat image loaded from its file, in the image's color space sRGB / Non-
 | a vertex on a UV seam | the UV of one of its faces | the same | the same |
 | `use_mirror_x` / `_y` with repeats | **ignored** | **ignored** | every second repeat mirrored |
 
-- **Placement.** An axis is read at crop_min + u x (crop_max - crop_min), and those two may lie anywhere from -10 to 10:
-  with the extension Repeat they are a tiling of any size to about 19, negative too, with any offset; with Clip
-  (0 outside the image) both ends have to be within -10 to 10. `repeat_x` / `repeat_y` (whole, to 512, counted with Repeat only) go before
-  the crop: a larger whole tiling, with an offset. Read within 0.004 texels of the place asked.
-- **What a texture cannot express:** a rotation (only the two axes swapped), a mirror (4.2 and 4.5), one axis repeating and the
-  other not, a crop of the image repeated once, a tiling above 19 that is not whole. With Clip and a ramp the
+- **Placement.** An axis is read at crop_min + u x (crop_max - crop_min), and those two may lie anywhere from -10 to
+  10: with the extension Repeat they are a tiling of any size to about 19, negative too, with any offset; with Clip (0
+  outside the image) both ends have to be within -10 to 10. `repeat_x` / `repeat_y` (whole, to 512, counted with Repeat
+  only) go before the crop: a larger whole tiling, with an offset. Read within 0.004 texels of the place asked.
+- **What a texture cannot express:** a rotation (only the two axes swapped), a mirror (4.2 and 4.5), one axis repeating
+  and the other not, a crop of the image repeated once, a tiling above 19 that is not whole. With Clip and a ramp the
   outside is the ramp's first value, not 0.
 
-**A simple Subdivision Surface**: seconds for the evaluated mesh and the growth of the process's peak memory, one process
-per cell, 6 cores; the objects are grids of quads:
+**A simple Subdivision Surface**: seconds for the evaluated mesh and the growth of the process's peak memory, one
+process per cell, 6 cores; the objects are grids of quads:
 
 | Result, objects | 4.2.23 | 4.5.16 | 5.2.0 |
 |---|---|---|---|
@@ -4785,11 +4785,77 @@ per cell, 6 cores; the objects are grids of quads:
 | 1,048,576 faces with a Displace, 1 object, a Cycles render of 64 x 64 at 1 sample | 1.10 s, 447 MB | 0.97 s, 448 MB | 0.85 s, 411 MB |
 | 4,194,304 faces with a Displace, 64 objects, the same render | 3.15 s, 1733 MB | 2.73 s, 1720 MB | 2.41 s, 1661 MB |
 
-- A level makes one quad per face corner: L levels give (face corners) x 4 ^ L corners, so 4 ^ L faces of a quad and
-  3 x 4 ^ (L - 1) of a triangle. It moves no vertex and no UV, whatever `uv_smooth` and `use_limit_surface` say, and a flat face
-  stays flat.
+- A level makes one quad per face corner: L levels give (face corners) x 4 ^ L corners, so 4 ^ L faces of a quad and 3
+  x 4 ^ (L - 1) of a triangle. It moves no vertex and no UV, whatever `uv_smooth` and `use_limit_surface` say, and a
+  flat face stays flat.
 - The epic's bounds hold as they are, in face corners: 262,144 in the viewport and 4,194,304 at render for one object,
   4,000,000 and 1 << 24 for a scene.
+
+**The Displacement node** in Cycles, a dense grid from above, Height 1, Midlevel 0, Scale 0.1:
+
+| Case | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| nine settings, Height -1 to 3, Midlevel -1 to 2 | (Height - Midlevel) x Scale, nothing cut | the same | the same |
+| Space Object, the object's scale 1; 2; 1, 1.5, 2 | 0.1; 0.2; 0.2 | the same | the same |
+| Space World, the same three | 0.1; 0.1; 0.1 | the same | the same |
+| a face at 45 degrees, scale 1, 1, 2, Object | the object's normal x 0.1, then scaled | the same | the same |
+| the same, World | 0.1 along the world's normal | the same | the same |
+| an 8-bit grey 128 image node, sRGB / Non-Color | 0.2159 / 0.502 | the same | the same |
+| the node's own default Scale | 1.0 | 0.01 | 0.01 |
+
+- Unlike a Displace modifier's texture, the Image Texture node decodes an 8-bit file by its color space.
+- EEVEE moves the grid by the same amounts, in both spaces, whatever `max_vertex_displacement` says (0 and 0.5).
+
+**The three methods on a coarse mesh**, in Cycles: a box of 2 m with 12 and with 300 triangles, each side with a UV
+square of its own, and a sphere of 16 x 8, flat and smooth, the box with its edges marked sharp too; a constant and
+images; moves of 0.1, 0.25, 0.5, 1 and 2 times the mean edge. BUMP moves nothing; DISPLACEMENT and BOTH give the same
+shape:
+
+| Mesh | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| the vertices of sides are shared, flat or smooth | closed at every move; an edge's vertices go along the mean normal (the 12-face box rises by 0.577 of the move) | the same | the same |
+| the edges marked sharp | **open** at them by any move: each side along its own normal (12 faces: up by the whole move) | the same | closed; an edge's vertices go along **one** side's normal: the 12-face box grows sideways and its top stays |
+| the sides are elements of their own | open by any move | the same | the same |
+| a UV seam between shared vertices | closed; the vertex takes the height of one side | the same | the same |
+| an inner corner of three sides, faces of 0.4 m, a noise image | no face turned over up to 1.5 edges, some at 2 and 3 | the same | the same |
+| an image of 2 x 2 waves on a side, against a box of 64 x 64 squares a side | off by 14 % of the move in the mean with 5 x 5 squares a side, 1.5 % with 16 x 16, at 0.1 to 2 edges alike | the same | the same |
+
+- **A tear is as wide as the move**, small moves included, so no factor on the move removes it. It is what V-Ray does
+  without keepContinuity (above): a box of separate or sharp sides comes apart there too.
+- What gets worse with the move over the edge is a face turning over: none up to 1.5 mean edges here.
+- **The shading**, a relief of 0.05 on a 2 m plane under a sun, its contrast against the same relief as real geometry:
+
+| Method, mesh, the object's scale | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| Cycles BUMP, 4 x 4 or 128 x 128 squares, scale 0.5, 1 or 2 | 1.00 | 1.00 | 1.00 |
+| Cycles DISPLACEMENT, 128 x 128, any of them | 1.00 | 1.00 | 1.00 |
+| Cycles DISPLACEMENT, 4 x 4, any of them | 0.30 | 0.30 | 0.30 |
+| Cycles BOTH, either mesh, scale 1 | 1.00 | 1.00 | 1.00 |
+| Cycles BOTH, either mesh, scale 2 / 0.5, Space Object or World | **1.96 / 0.50** | **1.96 / 0.50** | **1.96 / 0.50** |
+| Cycles BOTH, scale 1, 1.5, 2 / 2, 1.5, 1 (the plane faces Z) | 1.96 / 1.00 | 1.96 / 1.00 | 1.96 / 1.00 |
+| EEVEE, all three methods, all of these | 1.01 | 1.01 to 1.02 | 1.01 to 1.02 |
+
+- With BOTH, Cycles multiplies the relief's shading by the object's scale along the normal; the shape is right.
+- **EEVEE** on the three versions: BUMP moves nothing, DISPLACEMENT and BOTH move the vertices alike and shade as BUMP.
+  The mesh opens at every edge between flat faces of different directions and at every sharp edge, on 5.2 as well (a
+  flat sphere comes apart into its faces); a smooth one stays closed.
+
+**For a rule** (what maxdrop-r9a.17, maxdrop-r9a.18 and maxdrop-r9a.20 build on):
+
+- **Decoding and a range through the ramp: holds** (0.03 % at 32 stops) for an opaque image whose three channels are
+  alike; any other image keeps its stored values, with a line. A 16-bit or float file is loaded as Non-Color.
+- **A tiling a texture expresses:** repeating on both axes, any offset, a tiling from -19 to 19 or a whole one to 512;
+  not repeating on either axis (0 outside), with both ends of the read range within -10 to 10. No rotation, no mirror,
+  no axis on its own.
+- **Uneven node scale:** a Displace moves in object space, so the scale along the normal counts. Corona's own rule is d
+  over the mean scale in object space (above), which a Strength of d / mean gives exactly; V-Ray's d is a world length,
+  which no Strength gives on more than one direction.
+- **Density:** 262,144 face corners in the viewport and 4,194,304 at render for one object, 4,000,000 and 1 << 24 for a
+  scene: confirmed. Over a dense box a Displace raises a side's inside by the whole move and rounds the edges in.
+- **The method:** "BOTH where the largest move is at most the mean edge of the coarsest user, or the map is a constant"
+  is confirmed, factor 1. An open sharp edge is no reason against it. It is tightened by one condition, for a map that
+  is not a constant: every user's scale is 1 within 10 %, or the shading is off by more than that; else BUMP, which is
+  right at any scale. A constant has no relief to shade.
 
 ## System unit
 

@@ -2,13 +2,15 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""What displaces a surface in Blender: a Displace modifier with its texture and the subdivision below it. The one
-place that knows how Blender behaves here; every fact is from docs/FORMAT.md, "Blender's displacement, measured".
+"""What displaces a surface in Blender: a Displace modifier with its texture and the subdivision below it, or a
+material's Displacement output. The one place that knows how Blender behaves here; every fact is from docs/FORMAT.md,
+"Blender's displacement, measured".
 
     textures = {}                                              # one per import: (image, settings) -> ImageTexture
     tex = texture(image, textures, scale=(2.0, 2.0), gamma=2.2)
     densify(ob, "Density", levels=3, render_levels=5)          # before the Displace: a coarse mesh has no vertices to move
     displace(ob, "Displacement", strength, mid_level, tex, "UVMap")
+    set_method(material, 'BOTH')
 """
 import math
 
@@ -117,3 +119,11 @@ def densify(ob, name, levels, render_levels):
     mod.levels = levels
     mod.render_levels = render_levels
     return mod
+
+
+def set_method(material, method):
+    """What material's Displacement output does: 'BUMP' (shading alone, right on any mesh), 'DISPLACEMENT' (Cycles moves
+    the vertices and nothing more) or 'BOTH' (the vertices and the shading; Cycles multiplies that shading by the
+    object's scale along the normal). EEVEE shades all three alike, moves the vertices with the last two, and opens the
+    mesh where flat faces of different directions meet. No method adds a vertex."""
+    material.displacement_method = method

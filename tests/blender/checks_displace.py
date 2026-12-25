@@ -66,7 +66,7 @@ def check_displace():
     (the mean) and half-transparent, 16-bit; a named UV layer that is not the active one; a scale and an offset, whole
     and not, with crop, with repeats, clipped; the ramp's gamma and limits within 1e-3; without a texture a uniform
     move. One texture per image and settings. The density modifier: 4^levels faces of a quad, 3 x 4^(levels - 1) of a
-    triangle, positions and UVs kept."""
+    triangle, positions and UVs kept. The method helper sets each of a material's three displacement methods."""
     from maxdrop.build import displace
     empty_scene()
     before = (set(bpy.data.images), set(bpy.data.textures))
@@ -76,6 +76,11 @@ def check_displace():
             _check_placement(displace, folder)
             _check_ramp(displace, folder)
         _check_density(displace)
+        material = bpy.data.materials.new("Method")
+        for method in ('BOTH', 'DISPLACEMENT', 'BUMP'):
+            displace.set_method(material, method)
+            check("displace: a material's method %s" % method, material.displacement_method == method,
+                  material.displacement_method)
     finally:
         empty_scene()
         for blocks, kept in zip((bpy.data.textures, bpy.data.images), reversed(before)):
