@@ -30,9 +30,9 @@ from ..reader import classids, geometry, pblock, vrmesh
 from ..reader.errors import MaxFileError
 from . import params, textures
 
-# face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: Blender 5.2 peaks at 1.22 GB with one
-# mapping channel, 1.79 GB with the three they allow (docs/FORMAT.md "Proxies")
-MAX_PROXY_CORNERS = 1 << 24
+# face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: the heaviest they
+# allow, three mapping channels and no shared vertex, peaks at 1.94 GB in Blender 5.2 (docs/FORMAT.md "Proxies")
+MAX_PROXY_CORNERS = 14 << 20
 
 SLOT_BLOCK = 0  # the proxy's only reference, its ParamBlock2
 P_FILE, P_SCALE, P_FLIP = 0, 2, 20

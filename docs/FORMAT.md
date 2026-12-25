@@ -4347,10 +4347,10 @@ What MaxDrop follows of a VRayProxy (`maxdrop/convert/proxies.py`): the file, lo
 `flip_axis` and `proxy_scale` (an animated one at frame 0). An animated file gives its first frame with a line; its
 playback, `display`, the list of the objects shown and the import switches (6, 7, 38, 39) are not followed, and an
 Alembic file is not read. The proxies of one file, flip and scale are one mesh. The distinct proxy meshes of a scene may
-have 2^24 face corners together (5.6 million triangles): with 5,592,000 triangles in two meshes Blender 5.2 peaked at
-1.22 GB with one mapping channel and 1.79 GB with three, against 0.24 GB with proxies of 12 triangles; at 2.09 GB with
-three when no two faces share a vertex (maxdrop-r9a.13). Eight channels would take 3.04 GB, so a mesh counts a third of
-its map corners (the vertex color's too), or of its map vertices, or its vertices, where that is more than its corners.
+have 14 x 2^20 face corners together (4.9 million triangles). With 4,892,000 triangles in two meshes Blender 5.2 peaked
+at 1.16 GB with one mapping channel, 1.59 GB with three and 1.94 GB with three where no two faces share a vertex, against
+0.24 GB with proxies of 12 triangles (maxdrop-r9a.13). Eight channels would pass 2 GB, so a mesh counts a third of its
+map corners (the vertex color's too), or of its map vertices, or its vertices, where that is more than its corners.
 
 ### The .vrmesh file
 
