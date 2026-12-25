@@ -4294,12 +4294,13 @@ Filmic's curves.
 Two geometry classes whose mesh is in a file beside the scene. `proxies` shows both nodes and one `.vrmesh`
 (`proxies.vrmesh`); `proxy_voxels` shows ten VRayProxy nodes and three more files: `proxy_voxels.vrmesh` (three meshes
 in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
-voxels). What only scratch files of the probe showed is marked *probe*. MaxDrop makes a placeholder of both nodes today.
+voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`. What only scratch files showed is
+marked *probe*. MaxDrop makes a placeholder of both nodes today.
 
 | Class | Block 0 |
 |---|---|
 | VRayProxy `(0x6CF53873, 0x1FF85498)` | 0 fileName, 52 fileNamePreview (type 9, a file), 1 display (3 as created: *probe*), 2 proxy_scale, 20 flip_axis, 3 anim_type, 4 anim_offset, 5 anim_speed, 6 import_useExplicitNormals, 7 import_weldVertices, 38 / 39 first_map_channel (forced), 53 / 54 / 55 Alembic layers (count, on, file), 10 to 14, 23 to 27 and 33 to 37 lists of objects shown |
-| CProxy (Corona proxy) `(0x2B0264BC, 0x05EC07F5)` | 0 filename (type 9), 1 cacheInRam, 3 pointcloudDensity, 4 viewportIconSize, 5 animationEnabled, 6 animationMode, 7 animationOffset, 8 animationSpeedMultiplier, 9 filenameeditbox (type 9, the same asset as 0), 10 subMeshesVisibility, 11 forceFileUnits (-1), 12 cosmosAssetId, 13 previzType |
+| CProxy (Corona proxy) `(0x2B0264BC, 0x05EC07F5)` | 0 filename (type 9), 1 cacheInRam, 3 pointcloudDensity, 4 viewportIconSize, 5 animationEnabled, 6 animationMode, 7 animationOffset, 8 animationSpeedMultiplier, 9 filenameeditbox (type 9, the same asset as 0), 10 subMeshesVisibility, 11 forceFileUnits (-1 as created; a unit, [below](#the-cgeo-file)), 12 cosmosAssetId, 13 previzType |
 
 - Both have superclass `0x10` and one reference, the block at slot 0.
 - The file parameter holds an asset id. Its record in `FileAssetMetaData3` ([Asset metadata](#asset-metadata)) has the
@@ -4407,8 +4408,80 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   counts against what is left of the file, the unpacked size and the indices of 1, 5 and 2000 + k all need a check, the
   numbers of tables, voxels and channels a limit, and several records may name one voxel.
 
-The Corona proxy's file (`.cgeo`, version 8) was read to its last byte in three probe exports. It holds a creation date,
-so no fixture has one, and nothing of its layout is stated here.
+### The .cgeo file
+
+Version 8, as Corona 12 writes it from 3ds Max. Little-endian. Every byte of `corona_proxy.cgeo` (1,336) has its place
+in this layout (maxdrop-r9a.5), and so has every byte of the probe exports.
+
+| Part | Type | Meaning |
+|---|---|---|
+| lead | 1 byte, `u32` | `C`, the length of the text head |
+| text head | text | lines that end in LF, below |
+| flag | `u32` | 0; 1 in an export of a mesh that moves, but not in one of a mesh that stays still for two frames (*probe*) |
+| offsets | tag `a1ccd0fa`, `u64` each, tag `23ac80e5` | per snapshot, the offset in the file of its first block |
+| snapshot | tag `00efcda3`, blocks, tag `11bad3fe` | one after the other, to the end of the file |
+
+A tag is written here as its four bytes stand in the file. A block is a tag, a `u64` packed length and a zlib stream:
+
+| Block | Unpacked |
+|---|---|
+| `b5a8892f` | bounding box: 6 `f32`, minimum and maximum |
+| `a81ef735` | the mesh, below |
+| `ebeb8713` | the points of the viewport display: a `u64` count, then 16 bytes each, 3 `f32` and a `u32` 0. The block is not there when the export was told to make no points (*probe*) |
+
+The mesh:
+
+| Part | Type | Meaning |
+|---|---|---|
+| lead | `u8` | 1: a whole mesh |
+| counts | 5 `u32` | vertices, normals, mapping channels, faces, hair |
+| vertices | 3 `f32` each, tag `cc42c342` | in the source object's own space: its pivot offset, position, turn and scale are not in the file (*probe*) |
+| normals | 3 `f32` each, tag `b0060bb0` | one per corner that differs, not per vertex: 18 for the fixture's 8 vertices |
+| mapping channels | per channel a `u32` count and 3 `f32` each; one tag `ca04acca` after the last | from channel 0 (vertex color) on; a channel the mesh does not have has a count of 0 |
+| faces | below, tag `66e56f5d` | |
+
+A face is 3 `u32` vertices, 3 `u32` normals, 3 `u32` for each channel whose count is not 0, a `u16` material ID and a
+`u8` of visible edges (bits 1, 2, 4 for its edges 1 to 3). The indices are from 0, and the material ID is one less than
+3ds Max's.
+
+The text head is an empty line, three lines that name the format, then `Key: value` lines: `Version`, `Date created`,
+the numbers of faces, vertices, mapping channels (the empty ones too), normals and hair, the size of the bounding box
+in the file's units and in millimeters, `Original material name` and `Original object name`, `Animation snapshot count`,
+the time per snapshot, the start time, `Scale` and `Compressed: True`.
+
+- The date is the line `Date created: 2026-12-25 08:47:58`. `tools/fixtures/blank_cgeo.py` makes it
+  `Date created: 0000-00-00 00:00:00`, at the same length, for the offsets are absolute. Corona loads the blanked file: the
+  meshes of the six nodes, read again from the committed scene, are those of the sidecar, taken before the blanking.
+- `tests/fixtures/corona_proxy.mesh.jsonl` holds the source mesh and 3ds Max's mesh of each proxy. The decoded file equals
+  the source in vertices, faces, material IDs, hidden edges, channels 1 and 3 and the normal of every corner, and
+  each proxy in all of these but the normals, in the same order of vertices and faces: 8 vertices, 12 faces.
+- **The file has normals and no smoothing groups.** A normal the source set by hand (Edit Normals) is in the file (*probe*).
+  3ds Max's own mesh of the proxy has neither, and `duplicateToMesh` gives normals 3ds Max calculates again from the
+  corners that share one: the one set by hand is lost (*probe*).
+- **Units.** `Scale` is how many of the file's units make a millimeter: 0.1 for a file in centimeters, 0.04 where a unit
+  was 2.5 cm (*probe*). It is this line Corona reads: with another number in it the mesh has another size (*probe*).
+  forceFileUnits of 0 to 6 takes the file's numbers as inches, feet, miles, millimeters, centimeters, meters or
+  kilometers in place of `Scale`; -1, as created, uses `Scale`, and so do -2, 7 and 8 (*probe*). Either way the result
+  is converted to the system unit of the scene, its scale included. The fixture's file, 24 x 30 x 50 centimeters, in
+  its scene in millimeters:
+
+  | forceFileUnits | Node | Size |
+  |---|---|---|
+  | -1 | FixtureGeoProxy | 240 x 300 x 500 |
+  | 0 (inches) | FixtureGeoInches | 609.6 x 762 x 1270 |
+  | 3 (millimeters) | FixtureGeoMillimeters | 24 x 30 x 50 |
+
+  1, 2, 4, 5 and 6 were measured in scratch scenes (*probe*).
+- An export of several frames has a snapshot per frame. The second of a box that stays still has a mesh of another form
+  (*probe*): `u8` 0, no counts and no faces, only the vertices, normals and mapping vertices in the numbers of the first,
+  with the same tags and every value 0. They look like differences; to which snapshot is not shown. The snapshots of a
+  box that grows are whole meshes. The first is a whole mesh in every export seen.
+- A `.cgeo` is untrusted input. The head's length, the offsets and the packed lengths need a check against the size of the
+  file. The snapshot count is only in the text: it is good when the offsets fit into the file and the tag
+  `23ac80e5` follows them. The unpacked size needs a limit; the five counts and each channel's count then have to
+  give exactly that size (a face is 27 bytes and 12 more per channel in use), before anything is allocated by them.
+  Every index needs a check against its count, `Scale` has to be a finite number above 0, and a first snapshot with the
+  lead 0 or any hair is not decoded.
 
 ## Displacement
 
@@ -6183,7 +6256,8 @@ Not shown by any fixture yet, so not stated above:
   0 of an object in channel 12, what the values of `anim_type` do and whether V-Ray moves a frame on by channel 7 or by
   the step from the frame before (the fixture's box grows evenly: both give the same), the channels of a point cloud
   (10, 100, 200, 300 and 3000 upwards) and of hair; an Alembic file named by a VRayProxy; the names behind `display` 5
-  to 7; a `.cgeo` version other than 8, its hair and point data.
+  to 7; a `.cgeo` version other than 8, one with hair, a snapshot stored without its faces (`u8` 0), what the flag after
+  the head says.
 - Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type with
   useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); a CoronaDisplacementMod under a node scaled unevenly (one probe fitted d x the axis' scale /
   the mean scale); a constant black CoronaColor as map gave 0 where a black Checker gave levelMin.
