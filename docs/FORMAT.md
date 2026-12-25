@@ -4292,8 +4292,9 @@ Filmic's curves.
 ## Proxies
 
 Two geometry classes whose mesh is in a file beside the scene. `proxies` shows both nodes and one `.vrmesh`
-(`proxies.vrmesh`); what only scratch files of the probe showed is marked *probe*. MaxDrop makes a placeholder of both
-nodes today.
+(`proxies.vrmesh`); `proxy_voxels` shows ten VRayProxy nodes and three more files: `proxy_voxels.vrmesh` (three meshes
+in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
+voxels). What only scratch files of the probe showed is marked *probe*. MaxDrop makes a placeholder of both nodes today.
 
 | Class | Block 0 |
 |---|---|
@@ -4310,13 +4311,18 @@ nodes today.
   empty mesh. Found or not, only the paths and the VRayProxy's lists 11 to 14 differ, the names and ids of the objects
   in the file (all *probe*).
 - `display` is what the viewport shows: 0 a bounding box, 1 and 3 the preview, 2 a point, 4 the whole mesh (*probe*).
-  With 4, `snapshotAsMesh` gives the file's mesh: that is how the sidecar's `FixtureProxy` lines were taken.
+  With 4, `snapshotAsMesh` gives the file's mesh: that is how the sidecars' lines of the proxies were taken. A file that
+  does not exist (`FixtureVoxMissing`, `FixtureVoxAlembic`) gives an empty mesh.
 - `flip_axis` takes `(x, y, z)` of the file to `(x, -z, y)`, then `proxy_scale` multiplies it (`FixtureProxyFlip`:
-  2.5). The node's own transform applies after both.
+  2.5, `FixtureVoxProxyFlip`: 0.5). The node's own transform applies after both.
+- An animated file as created (`anim_type` 0, `anim_offset` 0, `anim_speed` 1): scene frames 0 and 1 show the file's
+  first and second frame (`FixtureVoxFrames`). `FixtureVoxFramesAnim` (1, 1.0, 0.5) shows the file at `anim_offset` +
+  `anim_speed` x the scene frame: its second frame at frame 0; at frame 1, half a frame past the file's last, the
+  vertices of that frame + 0.5 x channel 7.
 
 ### The .vrmesh file
 
-Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the fixture's file and of seven
+Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the four fixture files and of seven
 probe exports has its place in this layout; the values whose meaning is not known are under [Open](#open).
 
 | Offset | Type | Meaning |
@@ -4325,9 +4331,10 @@ probe exports has its place in this layout; the values whose meaning is not know
 | 7 | `u32` | version, `0x1000` |
 | 11 | `u64` | offset of the voxel tables, at the end of the file |
 
-The voxel tables, one per frame (one for a static export; 101 for frames 0 to 100, *probe*): a `u32` count, then as many
+The voxel tables, one per frame (one for a static export, two in `proxy_frames.vrmesh`): a `u32` count, then as many
 records of 36 bytes: `u64` offset of the voxel, 6 `f32` its bounding box (minimum, maximum), `u32` flags (1 geometry, 2
-the preview). A `u32` 0 ends the file.
+the preview). A `u32` 0 ends the file. Every frame has voxels of its own, with all their channels, and a preview of its
+own. The box of a geometry voxel of an animated file also holds its vertices one frame on (vertex + channel 7).
 
 A voxel is a `u32` count of channels, their 16-byte heads, their data in the same order, then one `u32` sum each:
 
@@ -4345,7 +4352,7 @@ of channel: `0x1` on 0, 4, 7 and 1000 + k, `0x2` on 1, 5 and 2000 + k, `0x4` on 
 every channel listed below but 0, 1 and 6 of the preview voxel.
 
 The sum is modulo 2^32: the unpacked data as `u32` words, plus size, count, both ids and flags. Channel 12 of the
-fixture has 74 bytes, the last two of them 0: how a rest of 1 to 3 bytes counts is not shown. A channel of no elements
+fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts is not shown. A channel of no elements
 (*probe*) has another word there.
 
 | Channel | Element | Meaning |
@@ -4355,19 +4362,41 @@ fixture has 74 bytes, the last two of them 0: how a rest of 1 to 3 bytes counts 
 | 3 | 20 bytes | first 3 `f32`: the node's wire color |
 | 4, 5 | 3 `f32`, 3 `i32` | normals, and the faces' indices into them |
 | 6 | `u32`, `u16`, `u16`, `i32` | per face: smoothing groups, visible edges (bits 1, 2, 4 for its edges 1 to 3), material ID from 0, the same ID again |
-| 7 | 3 `f32` | velocity of each vertex, in an animated export (*probe*) |
+| 7 | 3 `f32` | in an animated export, the velocity of each vertex: its move in a frame, in units of length |
 | 1000 + k, 2000 + k | 3 `f32`, 3 `i32` | mapping channel k: its vertices, and the faces' indices into them (0: vertex color) |
-| 8, 12 | strings and counts | of the preview voxel: channel and material names; per object its name, counts and voxels |
+| 8, 12 | strings and counts | of the preview voxel: names of channels and materials; the objects (below) |
 
-- The file's vertices are in another order than the source's; its faces are in the source's order.
-  `tests/fixtures/proxies.mesh.jsonl` holds the source mesh: the decoded file equals it face by face (positions,
-  channels 1 and 3, smoothing groups, visible edges, material IDs), 8 vertices and 12 faces.
+- The file's vertices are in another order than the source's; its faces are in the source's order, but in a mesh cut
+  into voxels. `tests/fixtures/proxies.mesh.jsonl` holds the source mesh: the decoded file equals it face by face
+  (positions, channels 1 and 3, smoothing groups, visible edges, material IDs), 8 vertices and 12 faces.
 - A material ID is one less than 3ds Max's, as elsewhere in the `.max` format.
 - The preview voxel holds the faces unwelded, three vertices each. A reader takes the voxels with flag 1 only.
-- A large mesh is cut into several geometry voxels, whose vertices on the cut are in both (*probe*: 39,600 faces as
-  19,998 and 19,602; 19,802 vertices as 10,100 and 9,902). The exporter's `oneVoxelPerMesh` turns that off (*probe*).
+- `tests/fixtures/proxy_voxels.mesh.jsonl` holds 3ds Max's own mesh of each node of `proxy_voxels`; the three decoded
+  files equal it face by face, in its order of vertices and faces (maxdrop-r9a.4):
+
+  | File | Geometry voxels per frame | Vertices | Faces |
+  |---|---|---|---|
+  | `proxy_voxels.vrmesh` | 3 | 8 + 26 + 6 | 12 + 48 + 8 |
+  | `proxy_frames.vrmesh` | 1, two frames | 8 | 12 |
+  | `proxy_cut.vrmesh` | 2 | 20 + 20 | 24 + 24 |
+
+- A mesh of more faces than the exporter's `facesPerVoxel` is cut into several geometry voxels, whose vertices on the cut
+  are in both. `proxy_cut.vrmesh` is a plane of 48 faces and 35 vertices exported at 30: cut at its middle, the faces of
+  a voxel in an order of their own. Without that argument the limit is 20,000: 20,000 faces stay in one voxel, 20,200 do
+  not (*probe*). `oneVoxelPerMesh` turns the cut off (*probe*).
+- 3ds Max's mesh of a file is its geometry voxels joined, the last of the table first, each with its vertices and faces
+  in the order of the file. Nothing is welded: the vertices on a cut stay double (40 for the plane's 35).
 - Exported one file per object, the vertices are in the object's own space; exported as a single file, in world space,
-  each object in voxels of its own (*probe*).
+  each object in voxels of its own (`proxy_voxels.vrmesh`: one each).
+- A voxel has the mapping channels its mesh has: the pyramid of `proxy_voxels.vrmesh` has none, the sphere only
+  channel 1. In 3ds Max's mesh such a voxel's faces have `(0, 0, 0)` at every corner in a channel that another voxel has.
+- Channel 7 is a forward difference: the move over the next 8 ticks, scaled to a frame, at 25, 30 and 60 frames per
+  second (*probe*). In `proxy_frames.vrmesh` a width that grows by 2 a frame and a height that grows by 10 give 1 and 10.
+- Channel 8: a `u32` count and as many names of mapping channels (`vray_max_channel_0`...), `u32` 0, `u32` 1, a `u32`
+  count and as many names of materials (`mtl1`..., one per material ID in use); a name is a `u32` length and its bytes.
+  Channel 12: `u32` vertices, faces, vertices and faces of the preview, voxels (the preview's too), objects; then per
+  object `u32` its index, its name, `u32` vertices, faces, 0, faces of the preview (0 in a single file), its first voxel
+  and the one after its last.
 - **No unit is stored.** A length is taken in the unit of the scene that reads it: a box of 10 inches is a box of 10 cm
   in a scene in centimeters (*probe*).
 - A `.vrmesh` is untrusted input: size x count and the packed length are the file's own numbers. The offsets, the
@@ -6145,10 +6174,12 @@ Not shown by any fixture yet, so not stated above:
   outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; what else no render measured: the end of
   [Corona lights, measured](#corona-lights-measured).
 - Of proxies ([Proxies](#proxies)): a `.vrmesh` version other than `0x1000`; what channel flag `0x400` means, the word
-  after a channel of no elements, how the last 1 to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3,
-  the unit of channel 7, parts of channel 12, the channels of a point cloud (10, 100, 200, 300 and 3000 upwards) and of
-  hair; an Alembic file named by a VRayProxy; the names behind `display` 5 to 7; a `.cgeo` version other than 8, its
-  hair and point data.
+  after a channel of no elements, how the last 1 to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3
+  (0, but an `i32` 1 on the sphere of `proxy_voxels.vrmesh`), the 0 and the 1 between the names of channel 8 and the 0 of
+  an object in channel 12, what the values of `anim_type` do and whether V-Ray moves a frame on by channel 7 or by the
+  step from the frame before (the fixture's box grows evenly: both give the same), the channels of a point cloud (10,
+  100, 200, 300 and 3000 upwards) and of hair; an Alembic file named by a VRayProxy; the names behind `display` 5 to 7;
+  a `.cgeo` version other than 8, its hair and point data.
 - Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type with
   useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); a CoronaDisplacementMod under a node scaled unevenly (one probe fitted d x the axis' scale /
   the mean scale); a constant black CoronaColor as map gave 0 where a black Checker gave levelMin.
