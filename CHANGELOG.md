@@ -27,23 +27,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   over a subdivision that gives a coarse mesh something to move, bounded per object and per scene. The report has a
   line for each one that is not built and for what is left out of one that is.
 - Displacement: the displacement slot of a material arrives as its Displacement output, by the lengths V-Ray 5.2 and
-  Corona 12 move the surface. It moves the mesh where the mesh is fine enough for it and has the map's UV map, and its
-  objects are not scaled, or where the whole surface moves by one length; elsewhere it shows as bump only, with a line. No mesh is subdivided for
-  it. The report counts the materials that move, show bump only and are skipped, names what is left out of one, and
-  counts by class the materials whose slot was not measured with the scene's renderer or is switched off for the whole
-  scene. V-Ray's heights relative to the bounding box become one height per material, exact for instances at any scale;
-  where its objects differ, the median and a line. An object that has a displacement modifier beside such a material
-  gets a line.
-- Exposure control: with V-Ray the renderer, an active Physical Camera Exposure Control at its default physical scale
-  gives the cameras their exposure, as bright as V-Ray 5.2 renders it (measured): a Physical camera's own exposure value
-  or the control's global one. The scene camera's becomes the scene's view exposure, the others are named in the
-  report's render line. Its white balance and vignetting are a line each. Another physical scale, another renderer, a
-  view through no camera and any other exposure control are one line in the report, where there was none.
-- Exposure control: V-Ray's own exposure control, with V-Ray the renderer, gives every camera but a VRayPhysicalCamera
-  its exposure, as bright as V-Ray 5.2 renders it (measured): from the control's ISO, shutter speed and f-number, its
-  exposure value, or the VRayPhysicalCamera picked in it. A scene exposed that way arrived about five stops too bright at
-  the control's defaults. Its white balance is a line in the report, and so is a mode or a picked camera that was not
-  measured.
+  Corona 12 move the surface. It is bump only, with a line, when the longest move is longer than the mean edge of the
+  coarsest mesh that has the material, an object's scale is off 1 by more than 10 % or a mesh lacks the map's UV map;
+  else, and always where the whole surface moves by one length, it moves the mesh. No mesh is subdivided for a material,
+  only for a displacement modifier. The report counts the materials that move, show bump only and are skipped, names
+  what is left out of one, and counts by class the materials whose slot was not measured with the scene's renderer or
+  is switched off for the whole scene. V-Ray's heights relative to the bounding box become one height per material,
+  exact for instances at any scale; where its objects differ, the median and a line. An object that has a displacement
+  modifier beside such a material gets a line.
+- Exposure control: with V-Ray the renderer, an active Physical Camera Exposure Control at its default physical scale or
+  V-Ray's own exposure control gives the cameras their exposure, as bright as V-Ray 5.2 renders it (measured). Under the
+  first: a Physical camera's own exposure value or the control's global one. Under V-Ray's, every camera but a
+  VRayPhysicalCamera: that of the control's ISO, shutter speed and f-number, its exposure value, or the
+  VRayPhysicalCamera picked in it; such a scene arrived about five stops too bright at the control's defaults. The scene
+  camera's becomes the scene's view exposure, the others are named in the report's render line. White balance and
+  vignetting are a line each, and so are another physical scale, another renderer, a view through no camera, a mode or
+  a picked camera that was not measured and any other exposure control, where there was none.
 
 ### Changed
 
