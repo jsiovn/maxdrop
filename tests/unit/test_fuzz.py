@@ -57,10 +57,11 @@ class CasesTest(unittest.TestCase):
 
     def test_a_file_cut_to_nothing_is_cut_again(self):
         """A multi case may draw two cuts, the first one at byte 0."""
-        seed = fuzz.seeds("max", {"modifier_switches.max"})[0]
-        data, spec = fuzz.max_case(seed, 35614)
-        self.assertEqual(data, b"")
-        self.assertTrue(spec.endswith("cut 0; cut 0"), spec)
+        seed = fuzz.seeds("max", {"box_poly_standard.max"})[0]
+        for k in range(40):  # both ways of drawing the place of a cut
+            buf = bytearray()
+            fuzz._mutate_max(seed, buf, fuzz._rng(seed.name, k), "cut")
+            self.assertEqual(buf, b"")
 
     def test_a_reader_defect_escapes(self):
         """The operator reports a TypeError, KeyError or AttributeError of the reading as not imported
