@@ -348,7 +348,8 @@ class VRayControl(Fixture):
         self.assertEqual(len([x for x in self.lines(desc) if x[0] == conv.EXPOSURE_CONTROL]), 1)
 
     def test_the_renders_of_v_ray(self):
-        """Each mode's factor in the sidecar, the mean of its channels; the picked camera's white balance is neutral."""
+        """Each mode's factor in the sidecar, the mean of its channels; the picked camera's white balance is
+        neutral."""
         with open(os.path.join(support.ROOT, "tests", "fixtures", self.FILE + ".measured.jsonl"), encoding="ascii") as f:
             factors = {r["mode"]: r["factor"] for r in map(json.loads, f)}
         self.assertEqual(sorted(factors), [105, 106, 107])
@@ -388,6 +389,18 @@ class VRayControl(Fixture):
                 self.assertIsNone(desc.view_exposure)
             else:
                 self.assertAlmostEqual(desc.view_exposure, want, places=4)
+
+    def test_the_other_cameras(self):
+        """The control's for a Free and a Target camera, never for a VRayPhysicalCamera."""
+        block = _changed(E._renderer_block(self.scene, self.control, 0, 1), {50: 106, 52: 0.0, 54: (1.0, 1.0, 1.0)})
+        for values, want in (({C.CLASS: C.FREE}, True), ({C.CLASS: C.TARGET}, True),
+                             ({C.CLASS: C.VRAY, "exposure": 0}, False), ({C.CLASS: C.VRAY, "exposure": 1}, False)):
+            cd = C.CameraDescription(("base", None), "Cam")
+            cd.users.append(5)
+            with mock.patch.object(E, "_renderer_block", return_value=block):
+                self.assertEqual(X.expose(self.scene, self.env, [cd], {"base": values}, True), ([], []))
+            self.assertEqual((cd.exposure, cd.exposure_source),
+                             (math.log2(0.093897), "VRay Exposure Control") if want else (None, ""), values)
 
     def test_no_camera_picked(self):
         """The default pixel of mode 107, whatever the control's own settings."""
