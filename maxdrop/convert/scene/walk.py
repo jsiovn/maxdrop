@@ -22,7 +22,8 @@ from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
 from .stack import (
     _above, _class_name, _converted, _described, _displacements, _evaluated, _extruded, _Extrusions, _layer,
-    _layer_descriptions, _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped, _split,
+    _layer_descriptions, _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped,
+    _split,
 )
 from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors, _seam, _shading, _unit
 from .smoothed import _below

@@ -130,7 +130,8 @@ class Stack(unittest.TestCase):
         lines = {i: x for i, x in desc.issues if "DisplacementMod" in x}
         curves = [n.index for n in desc.nodes if n.kind == conv.CURVE and n.modifiers]
         self.assertTrue(curves)
-        self.assertEqual({lines[i] for i in curves}, {displace.NOT_APPLIED % ("VRayDisplacementMod", displace.ON_CURVE)})
+        self.assertEqual({lines[i] for i in curves}, {
+            displace.NOT_APPLIED % ("VRayDisplacementMod", displace.ON_CURVE)})
 
 
 @unittest.skipIf(numpy is None, "numpy not installed")

@@ -8,7 +8,7 @@ material's Displacement output. The one place that knows how Blender behaves her
 
     textures = {}                                              # one per import: (image, settings) -> ImageTexture
     tex = texture(image, textures, scale=(2.0, 2.0), gamma=2.2)
-    densify(ob, "Density", levels=3, render_levels=5)          # before the Displace: a coarse mesh has no vertices to move
+    densify(ob, "Density", levels=3, render_levels=5)     # before the Displace: a coarse mesh has nothing to move
     displace(ob, "Displacement", strength, mid_level, tex, "UVMap")
     set_method(material, 'BOTH')
 """
@@ -20,6 +20,8 @@ from ..convert.displace import axis
 
 RAMP_STOPS = 32  # the most a color ramp takes
 GREY_TOLERANCE = 1.5 / 255.0  # one step of an 8-bit channel, what a JPEG does to a grey image
+GREY_PIXELS = 1 << 26  # 8192 x 8192: the largest image is_grey may read (1 GB of floats)
+GREY_BLOCK = 1 << 20  # pixels compared at once
 
 
 def ramp_stops(gamma=1.0, low=0.0, high=1.0):
@@ -37,17 +39,21 @@ def ramp_stops(gamma=1.0, low=0.0, high=1.0):
 
 def is_grey(image):
     """True when a ramp reads image right: opaque, its three channels alike. A ramp takes the largest channel (times
-    the alpha), a texture without one their mean. False for a file Blender cannot decode. Reads every pixel: 0.4 s and, at
-    its peak, 28 bytes a pixel for 4096 x 4096."""
+    the alpha), a texture without one their mean. False for a file Blender cannot decode. Reads every pixel, 16 bytes
+    each: 0.4 s for 4096 x 4096. The caller keeps to GREY_PIXELS."""
     import numpy
     if not len(image.pixels):
         return False
     pixels = numpy.empty(len(image.pixels), dtype=numpy.float32)
     image.pixels.foreach_get(pixels)
     pixels = pixels.reshape(-1, image.channels)
-    color = pixels[:, :3]
-    return bool((image.channels < 4 or pixels[:, 3].min() >= 1.0)
-                and (color.max(axis=1) - color.min(axis=1)).max() <= GREY_TOLERANCE)
+    for start in range(0, len(pixels), GREY_BLOCK):  # in blocks: the comparison takes no second copy of the image
+        block = pixels[start:start + GREY_BLOCK]
+        color = block[:, :3]
+        if image.channels >= 4 and not block[:, 3].min() >= 1.0 or \
+                not (color.max(axis=1) - color.min(axis=1)).max() <= GREY_TOLERANCE:
+            return False
+    return True
 
 
 def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT', gamma=1.0, limits=None):

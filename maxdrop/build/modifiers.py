@@ -114,6 +114,8 @@ class _Displacements:
         if limits and not (image.is_float or limits[0] > 0.0 or limits[1] < 1.0):
             limits = None  # an 8-bit image is within them
         if gamma != 1.0 or limits:
+            if image.size[0] * image.size[1] > displace.GREY_PIXELS:
+                return rule.TOO_LARGE % tuple(image.size)
             if image not in self.grey:
                 self.grey[image] = displace.is_grey(image)
             if not self.grey[image]:

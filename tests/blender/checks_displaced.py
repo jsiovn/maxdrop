@@ -91,7 +91,8 @@ def _check_node(label, node, ob, md, want, meters):
         if normal.z > 0.9999:  # the top, not its rim, where a normal leans outward
             heights.setdefault(band, []).append((world @ (b - a)).z / meters)
     check(label + ": the evaluated mesh keeps its vertices, moved by the rule along their normals",
-          len(before) == len(after) and bool(heights) and worst < RULE * abs(settings["strength"]) / meters + 1e-5, "%d, %d, %g" % (len(before), len(after), worst))
+          len(before) == len(after) and bool(heights) and worst
+          < RULE * abs(settings["strength"]) / meters + 1e-5, "%d, %d, %g" % (len(before), len(after), worst))
     if "not_measured" in want:
         return
     bands = want["bands"] if "bands" in want else [want["move"]]
@@ -159,8 +160,8 @@ def check_displacement_failures():
 
 
 def check_displacement_textures():
-    """What only the build sees: a mesh without room for the UV map of the modifier's own channel, a color image (used as
-    stored, a line), a texture that raises: a line each, never the import."""
+    """What only the build sees: a mesh without room for the UV map of the modifier's own channel, a color image
+    (used as stored), one past the cap, a texture that raises: a line each, never the import."""
     from maxdrop.build import displace as helpers, objects, report
     from maxdrop.convert import displace
 
@@ -184,6 +185,11 @@ def check_displacement_textures():
         bpy.ops.import_scene.maxdrop(filepath=path, object_filter={'UV'})
     check("displacement: a texture that raises costs its modifiers, not the import", displaced() == {"FixtureDVZero"}
           and text().count(displace.NOT_MADE % ("ValueError", "a texture that fails")) == len(whole) - 1, text())
+    empty_scene()
+    with mock.patch.object(helpers, "GREY_PIXELS", 160 * 32 - 1), mock.patch.object(helpers, "is_grey") as read:
+        bpy.ops.import_scene.maxdrop(filepath=path, object_filter={'UV'})
+    check("displacement: an image past the cap is not read, a line per node", displaced() == {"FixtureDVZero"}
+          and not read.called and text().count(displace.TOO_LARGE % (160, 32)) == len(whole) - 1, text())
     with tempfile.TemporaryDirectory() as folder:
         scene = os.path.join(folder, "scene.max")
         shutil.copyfile(path, scene)

@@ -218,12 +218,12 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2}}  # a file that does not exist and an Alembic one
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
-# the issues the fixtures are made to raise
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
 # displacement modifiers, each named once per node (convert/displace.py)
 _V, _C = "modifiers: VRayDisplacementMod is not applied: ", "modifiers: CoronaDisplacementMod is not applied: "
 _OTHER_RENDERER = "%s alone displaces with it, and the scene has another renderer"
+# the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                      "uvw map: shrink-wrap mapping is not evaluated: the stored channel stays"],
           "stack_convert": ["modifiers: TurboSmooth above Bend is not converted"],

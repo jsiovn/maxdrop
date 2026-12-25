@@ -97,10 +97,11 @@ def _emitter_mesh(scene, desc, values, node, meters, built, check=None, stacks=N
     return reasons[0] if reasons else lights.NO_MESH
 
 
-def _active(stacks, obj):
-    """The reader Modifiers of object obj that render, bottom first (ChunkError when its stack cannot be read)."""
+def _active(stacks, obj, displaced=False):
+    """The reader Modifiers of object obj that render, bottom first (ChunkError when its stack cannot be read);
+    displaced: with the displacement modifiers that count though they are off in renders (V-Ray's)."""
     return [m for m in stacks.object_stack(obj).modifiers
-            if m.renders or displace.is_displacement(m) and displace.counts(m)]
+            if m.renders or displaced and displace.is_displacement(m) and displace.counts(m)]
 
 
 def _emitter_rest(scene, desc, stacks, obj, stack, ext, node):
@@ -109,7 +110,7 @@ def _emitter_rest(scene, desc, stacks, obj, stack, ext, node):
     reader cannot read them (an issue on node), () and the class names of reader Stack stack's modifiers."""
     if stacks is not None:
         try:
-            active = _active(stacks, obj)
+            active = _active(stacks, obj, displaced=True)
         except ChunkError as exc:
             desc.issues.append((node, "modifiers: the modifier stack cannot be read: %s" % exc))
         else:

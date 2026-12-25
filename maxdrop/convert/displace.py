@@ -8,7 +8,7 @@ surface as V-Ray 5.2 and Corona 12 do, or the reason there is none.
     facts = of_stack(scene, modifiers, renderer)    # a Facts per modifier of a stack (reader Modifiers) that counts
     facts[0].reason, facts[0].role                  # why it is not built whatever its map is, or None; what it does
     m = move(facts[0], scales(world), diagonal, meters)     # Move(strength, mid_level, limits, notes)
-    p = placed(facts[0], graph)                     # Placed(image, channel, scale, offset, extension, gamma) or a reason
+    p = placed(facts[0], graph)                     # Placed(image, channel, scale, offset, ...) or a reason
     n = levels(corners, limit, edge, stop)          # how often the mesh is subdivided for it
     found, lowered = spread([(corners, n), ...], limit)     # the same over a scene
     wire(scene, desc, assets, files, renderer)      # all of it for a scene description: node.converted gets a DISPLACE
@@ -60,6 +60,7 @@ SEVERAL = "the object has more than one displacement modifier"
 NOTHING = "it moves nothing"
 NOT_FOUND = "its image file was not found: %s"
 NOT_LOADED = "its image file does not load: %s"
+TOO_LARGE = "its image is too large to be read: %d x %d pixels"
 NOT_MADE = "its texture is not made (%s: %s)"
 NO_UVS = "the mesh has no UV map for its map channel %d"
 NO_SCALE = "the node's scale is 0, or its move is too large"
@@ -74,8 +75,8 @@ UNEVEN_NOTE = "the node is scaled unevenly: the move is right for the mean of it
 BOX_NOTE = "relative to the object's box, taken without the modifiers above it that Blender applies"
 GAMMA_NOTE = "how it reads its map with the scene's gamma off was not measured"
 COLOR_NOTE = "its image is not an opaque grey one: its values are used as stored"
-LOWERED = ("displacement: %d of the %d objects subdivided for it get fewer levels: together they have at most %d face "
-           "corners in the viewport and %d at render")
+LOWERED = ("displacement: %d of the %d objects subdivided for it get fewer levels, to keep them within %d face corners "
+           "together in the viewport and %d at render")
 CONTROLLER_NOTE = "parameter %d is animated: %s"
 
 EVEN = 1e-4  # how much the scales of a node may differ, relative, and be one
@@ -109,9 +110,11 @@ class Move(collections.namedtuple("Move", "strength mid_level limits notes")):
     __slots__ = ()
 
 
-class Displace(collections.namedtuple("Displace", "image channel uv_layer scale offset extension gamma limits density")):
+class Displace(collections.namedtuple("Displace", "image channel uv_layer scale offset extension gamma limits "
+                                                  "density")):
     """What a DISPLACE description has beside its settings: image the texmaps.Image (None: a uniform move, nothing else
-    set), read through mapping channel channel, the UV map uv_layer, as Placed says, its value cut to limits after the decode; density a Density or None."""
+    set), read through mapping channel channel, the UV map uv_layer, as Placed says, its value cut to limits after the
+    decode; density a Density or None."""
     __slots__ = ()
 
 
@@ -212,7 +215,7 @@ def _reason(role, vector=False):
 
 def scales(world):
     """The lengths of the three axes of a node's world matrix (Blender's: columns)."""
-    return tuple(math.sqrt(sum(world[r][c] ** 2 for r in range(3))) for c in range(3))
+    return tuple(math.hypot(*(world[r][c] for r in range(3))) for c in range(3))
 
 
 def move(facts, scale, diagonal=None, meters=1.0):
@@ -404,14 +407,15 @@ def _dense(desc, made):
     """(made with the Density of each Displace that has one, the issue of a scene that got fewer levels than its objects
     alone)."""
     rows, both = [i for i, (_node, _f, _move, d) in enumerate(made) if d is not None], []
+    edges = {i: mean_edge(desc.meshes[made[i][0].mesh], made[i][0].world, desc.meters)
+             for i in rows if made[i][1].edge is not None}
     for key, alone, together in (("levels", OBJECT_VIEWPORT, SCENE_VIEWPORT),
                                  ("render_levels", OBJECT_RENDER, SCENE_RENDER)):
         items = []
         for i in rows:
             node, f = made[i][:2]
             md = desc.meshes[node.mesh]
-            edge = mean_edge(md, node.world, desc.meters) if f.edge is not None else 0.0
-            corners, edge = above(node.converted, len(md.loop_vertices), edge, key)
+            corners, edge = above(node.converted, len(md.loop_vertices), edges.get(i, 0.0), key)
             items.append((corners, levels(corners, alone, edge, f.edge)))
         both.append((items, spread(items, together)[0]))
     (alone_v, view), (alone_r, render) = both

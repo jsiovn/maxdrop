@@ -198,8 +198,8 @@ def oracle_modifiers(path):
     through the EVALUATED classes (convert/stackeval/; a UVW Map in NOT_EVALUATED is left unapplied and the run goes
     on, and so does a class of PASSED, not applied; a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an
     Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is converted to
-    Blender modifiers (convert/modifiers.py), a DISPLACEMENT between them stepped over: those are not counted. A DISPLACEMENT is,
-    whether it is built (DISPLACED) or not."""
+    Blender modifiers (convert/modifiers.py), a DISPLACEMENT between them stepped over: those are not counted. A
+    DISPLACEMENT is, whether it is built (DISPLACED) or not."""
     try:
         with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
             nodes = json.load(f)["nodes"]

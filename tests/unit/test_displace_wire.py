@@ -53,7 +53,8 @@ def _path(name):
 
 def _wired(name, beside=None, uvs=True, change=None, **options):
     """The description of fixture name with its displacement modifiers wired, and its image lookup; beside: the folder
-    the image is looked up in, the fixtures' by default; change(desc): what is done to it before; options: describe's."""
+    the image is looked up in, the fixtures' by default; change(desc): what is done to it before; options:
+    describe's."""
     with cfb.CompoundFile(_path(name)) as cf:
         sc = reader_scene.Scene.from_file(cf)
         files = textures.TextureIndex(os.path.join(beside, "scene.max") if beside else _path(name))
@@ -97,7 +98,8 @@ class Wire(unittest.TestCase):
                     if n.name in OFF or n.name in LEFT:
                         self.assertNotIn(rules.DISPLACE, kinds)
                         self.assertEqual(n.modifiers, held[n.name])
-                        self.assertEqual([x.split(": ", 2)[2] for x in refused], [LEFT[n.name]] if n.name in LEFT else [])
+                        self.assertEqual([x.split(": ", 2)[2] for x in refused],
+                                         [LEFT[n.name]] if n.name in LEFT else [])
                         continue
                     built[name] += 1
                     self.assertEqual((kinds.count(rules.DISPLACE), kinds[-1], refused), (1, rules.DISPLACE, []))
@@ -166,7 +168,7 @@ class Wire(unittest.TestCase):
         textured = 10
         lines = [x for v in _lines(desc).values() for x in v]
         self.assertEqual(sum(x.endswith(displace.NOT_FOUND % IMAGE) for x in lines), textured)
-        self.assertEqual((desc.textures_missing, files.report.missing), ([IMAGE], []))  # the share's, not the materials'
+        self.assertEqual((desc.textures_missing, files.report.missing), ([IMAGE], []))  # the share's alone
         rep = convert_report.gather(desc, source="scene.max", objects_built=0, meshes_built=0)
         self.assertEqual(rep.textures_missing, [IMAGE])
         self.assertEqual([n.name for n in desc.nodes if n.converted and n.converted[-1].kind == rules.DISPLACE],
