@@ -4741,7 +4741,7 @@ value, a flat image loaded from its file, in the image's color space sRGB / Non-
 | 0.25 to 0.75 alone, 2 stops | 0.0001 % | 0.0001 % | 0.0001 % |
 
 - The ramp reads the alpha, 1 on an opaque image; with *Calculate Alpha* on the largest of red, green and blue, times
-  the alpha on an 8-bit image, cut to 0 to 1. Its output is not cut.
+  the alpha on an 8-bit image, cut to 0 to 1. Its output may be above 1, not below 0.
 - So it **holds** for an opaque grey image, and does not for a color one: pure red reads 1, not 1/3. `is_grey` tells
   them apart by the pixels (0.4 s for 4096 x 4096, most of it the load).
 - The sRGB curve and gamma 2.2 differ by at most 0.85 % of the range, at 0.75.

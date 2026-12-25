@@ -24,10 +24,11 @@ GREY_TOLERANCE = 1.5 / 255.0  # one step of an 8-bit channel, what a JPEG does t
 
 def ramp_stops(gamma=1.0, low=0.0, high=1.0):
     """((position, value), ...) of a linear color ramp that gives min(max(m ** gamma, low), high) for m in 0 to 1. With
-    32 stops spaced for an equal error between each two, gamma 2.2 is met within 0.0003."""
+    32 stops spaced for an equal error between each two, gamma 2.2 is met within 0.0003. A ramp holds no negative value:
+    a high below 0 gives 0."""
     a, b = (min(max(v, 0.0), 1.0) for v in (low, high))
     if a >= b:
-        return ((0.0, low if 1.0 <= low < high else high),)
+        return ((0.0, low if 1.0 <= low < high else max(high, 0.0)),)
     count = 2 if gamma == 1.0 else RAMP_STOPS
     a, b = math.sqrt(a), math.sqrt(b)
     roots = [a + (b - a) * i / (count - 1) for i in range(count)]
