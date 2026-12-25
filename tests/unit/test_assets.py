@@ -24,8 +24,9 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
                 "corona_light": 3, "vray_texmaps": 12, "texmap_wrappers": 17,
                 "falloff_curve": 2,
                 "corona_mix_blends": 1,
-                "layered": 3,  # no other fixture's material names a file
+                "layered": 3,
                 "displacement_vray": 1, "displacement_vray_dense": 1}  # one image, one record for all their Bitmaps
+# no other fixture's material names a file
 # maps a modifier holds, which the oracle does not list: {fixture: how many are Bitmaps}
 MODIFIER_BITMAPS = {"displacement_vray": 22, "displacement_vray_dense": 1}
 # files no material names: lights_photometric's web and IES file (one asset for both)

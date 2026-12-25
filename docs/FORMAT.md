@@ -166,8 +166,8 @@ anything evaluated its stacks, holds empty boxes for its Bend and its TurboSmoot
 evaluating the scene, reports one. A box is read only where stored.
 
 A modifier keeps its name and its three switches in `0x39BF`, a child of its own chunk; three classes keep it one
-container down: Edit Poly in `0x0080`, VRayDisplacementMod in `0x0101` (FixtureDVOff, FixtureDVOffRender) and
-CoronaDisplacementMod in `0x0FA0` (each switch turned off by script and read back, maxdrop-r9a.6):
+container down: Edit Poly in `0x0080` and CoronaDisplacementMod in `0x0FA0` (`modifier_switches`: each named, and with each switch off),
+VRayDisplacementMod in `0x0101` (FixtureDVOff, FixtureDVOffRender):
 
 | Chunk in `0x39BF` | Meaning | Shown by |
 |---|---|---|
@@ -4396,7 +4396,7 @@ is held by the modifier at reference 1, as its `0x0013` table says (`displacemen
 `owner_slots.py` has the slot too, for a file without `0x0013`.
 
 V-Ray 5.2's renderer keeps its displacement settings in two of its blocks. The names are its MAXScript properties, the
-values those of a new scene; the seven fixtures saved with V-Ray current hold the same, and their oracles list them
+values those of a new scene; the nine fixtures saved with V-Ray current hold the same, and their oracles list them
 (maxdrop-r9a.3). Each property was changed by script and the parameter that followed it noted.
 
 | Block | Parameter | Name | As created |
@@ -4416,7 +4416,8 @@ values those of a new scene; the seven fixtures saved with V-Ray current hold th
 Side views of a self-lit box under an orthographic camera, rendered in V-Ray 5.2 and Corona 12, 0.25 mm per pixel; the
 values are good to about 0.03 mm. d is the move along the normal in scene units, m the map's value.
 
-- **VRayDisplacementMod**: d = amount x clamp(m, texmap_min, texmap_max) + shift. The node's scale does not change it.
+- **VRayDisplacementMod**: d = amount x clamp(m, texmap_min, texmap_max) + shift; the 2D type (0) uses m as it is, without
+  the range (maxdrop-r9a.7, below). The node's scale does not change it.
   With relativeToBBox, amount and shift are both multiplied by the diagonal of the object's scaled bounding box / 10.
   With a water level, the surface is cut away where d is lower than it.
 - A VRayDisplacementMod without a map turns the material's own slot off. With useObjectMtl it takes the material's
@@ -4437,7 +4438,9 @@ values are good to about 0.03 mm. d is the move along the normal in scene units,
 `displacement_vray` and `displacement_vray_dense`, measured in V-Ray 5.2 (maxdrop-r9a.7): each node alone from straight
 above, an orthographic camera and a VRayZDepth element, a height per pixel at the middle of each grey band, as the
 difference to the same view with nothing displaced. `tools/fixtures/displacement_heights.ms` writes
-`<name>.heights.jsonl` (five moves, dark to light, in scene units); two runs give the same bytes. The control (a white
+`<name>.heights.jsonl`: per node `bands` (five moves, dark to light, in scene units), `move` (one value for the whole
+top) or `not_measured` with the reason (FixtureDVWater, FixtureDVVector, FixtureDVChecker, and the tops subdivision or
+a TurboSmooth rounds: FixtureDVType2, FixtureDVRelTurbo, FixtureDVTurbo); two runs give the same bytes. The control (a white
 map at amount 5) moves 5; a side view, 1600 pixels wide, agreed within 0.03 on nine nodes where a band is not hidden
 behind another. Rows marked *session* were changed in the session, the fixture does not hold them.
 
@@ -4462,7 +4465,12 @@ behind another. Rows marked *session* were changed in the session, the fixture d
 | slot at 50, node scaled 1, 1.5, 2 (MtlUneven) | 0, 0.064, 0.296, 0.721, 1.346 | the same with the box 10 x 15 x 20 |
 | slot at 50, a plane of 40 x 40 (MtlPlane) | 0, 0.135, 0.621, 1.515, 2.828 | the same |
 | slot at 100, a VRayColor of 0.5 (MtlConst) | 0.866 everywhere | a constant map moves the whole top; the color is not decoded |
+| slot at 50, switched off (MtlOff) | 0 | nothing |
 | Standard, Physical, VRayLightMtl at half; a sub-material at 50 (MtlStandard, MtlPhysical, MtlLight, MtlMulti) | as MtlSharedA | the same; a Multi/Sub-Object's sub-material by the whole object's box |
+
+Subdivision rounds a box of 12 faces, displaced or not, as a TurboSmooth does: no five heights there, but the middle of
+the top moves as the rule says (Type2 0.878, Turbo 0.877, RelTurbo 0.76). `displacement_vray.eval.jsonl` holds the
+meshes 3ds Max evaluates for the three nodes with a modifier above the displacement: nothing in them is displaced.
 
 More on the cases, all *session*:
 
@@ -4473,8 +4481,6 @@ More on the cases, all *session*:
 - Without keepContinuity a box whose sides have a corner per side comes apart: each side moves along its own normal. With
   it the corners stay together and move along the averaged normal: the white map at amount 5 raises the box of 12
   faces by 2.887 (5 / the square root of 3). The 2D type ignores it.
-- Subdivision rounds a box of 12 faces, displaced or not, so its nodes and those below a TurboSmooth have no five heights;
-  the middle of the top moves as the rule says (0.878, 0.877; relative 0.76).
 - The global switch off stops both the modifiers and the slots. *Override Max's settings*, 233 and 234 change no
   modifier with a map of its own. For the slots 233 at 2.0 doubles the move; 234 off gives 233 x multiplier / 100 x m in
   scene units (0.5 at 255 for a slot at 50).

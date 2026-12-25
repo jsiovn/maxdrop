@@ -16,8 +16,8 @@
 -- One line of JSON per node, in scene order: "bands" (the five moves, dark to light), "move" where the five agree
 -- within 0.01 (a map of one value, no displacement), or "not_measured" with the reason: a top that is not flat when
 -- nothing is displaced moves straight up in its middle only.
--- The first render is the control: FixtureDVControl's white map at amount 5 has to move its top by 5 within 0.03, or
--- nothing is written.
+-- The control comes first: FixtureDVControl's white map at amount 5 has to move its top by 5 within 0.03. A scene is
+-- refused without it, and one without that node (displacement_vray_dense) until another passed in the session.
 -- The image must lie beside the scene. It resets the scene: run it in a 3ds Max session with nothing to keep, with
 -- V-Ray (5, the one this was written with), as `3dsmaxbatch` does.
 global MaxDropHeights
@@ -27,6 +27,7 @@ struct MaxDropHeightsStruct
 	pixels = 512,
 	far = 200.0,  -- the camera's height, and the depth element's range
 	control = #("FixtureDVControl", 5.0, 0.03),
+	passed = false,  -- the control, in this session
 	-- no five heights on top of these: why
 	notMeasured = #( \
 		#("FixtureDVWater", "a water level cuts the surface away"), \
@@ -189,14 +190,17 @@ struct MaxDropHeightsStruct
 		local nodes = loadScene path
 		local check = getNodeByName control[1]
 		local s = ""
-		if check != undefined do
+		if check != undefined then
 		(
+			passed = false
 			local points = bandPoints check
 			local up = heights check points, base = flat check points
 			for k = 1 to points.count where abs (up[k] - base[k] - control[2]) > control[3] do
 				throw ("MaxDrop heights: the control moved by " + (num (up[k] - base[k])))
+			passed = true
 			s = ", control " + (num (up[3] - base[3]))
 		)
+		else if not passed do throw "MaxDrop heights: no control in this scene and none passed before: measure its scene first"
 		local lines = for o in nodes collect record o
 		local file = createFile out
 		for l in lines do format "%\n" l to:file

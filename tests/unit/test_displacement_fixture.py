@@ -4,7 +4,8 @@
 
 """The VRayDisplacementMods of displacement_vray and displacement_vray_dense as maxdrop/reader reads them, against
 <name>.params.jsonl, which tools/fixtures/displacement_vray.ms writes from 3ds Max (the oracle holds no parameter of a
-modifier): every parameter, the map by its name and class, and the map again without the block's 0x0013 table.
+modifier): every parameter, the map by its name and class, and the owner's reference slot it sits at. The evaluated
+meshes of displacement_vray.eval.jsonl say where 3ds Max's stack stands below the displacement.
 
     python -I -m unittest discover tests
 """
@@ -79,10 +80,10 @@ class DisplacementParameters(unittest.TestCase):
         held = graph.get(got.index)
         self.assertEqual((held.name, tuple(held.class_id)), (want, tuple(MAP_CLASSES[class_name])))
 
-    def test_the_map_without_the_table(self):
-        """A file of the 3ds Max 2012 format has no 0x0013 and may store -1 for the map: owner_slots.py names the
-        modifier's reference slot (tests/unit/test_pblock.py reads every block of the fixtures that way)."""
-        self.assertEqual(owner_slots.slots(DISPLACEMENT, 0), {TEXMAP_PARAM: 1})
+    def test_the_map_is_the_owners_slot(self):
+        """The map is what the modifier holds at the slot owner_slots.py names, for a file of the 3ds Max 2012 format,
+        which has no 0x0013 (tests/unit/test_pblock.py reads every block of the fixtures without theirs)."""
+        slot = owner_slots.slots(DISPLACEMENT, 0)[TEXMAP_PARAM]
         for name in FIXTURES:
             with cfb.CompoundFile(_path(name + ".max")) as cf:
                 s = scene.Scene.from_file(cf)
@@ -90,7 +91,7 @@ class DisplacementParameters(unittest.TestCase):
                 for n in s.nodes():
                     for m in reader.stack(n).modifiers:
                         if (m.superclass, m.class_id) == DISPLACEMENT:
-                            self.assertEqual(m.blocks[0].get(TEXMAP_PARAM), pblock.Reference(m.refs.get(1)), n.name)
+                            self.assertEqual(m.blocks[0].get(TEXMAP_PARAM), pblock.Reference(m.refs.get(slot)), n.name)
                 del cf
 
     def test_the_cases(self):
@@ -112,6 +113,21 @@ class DisplacementParameters(unittest.TestCase):
         for name, changed in want.items():
             got = records["FixtureDV" + name]
             self.assertEqual({k: v for k, v in got.items() if v != base[k]}, changed, name)
+
+
+class EvaluatedMeshes(unittest.TestCase):
+    def test_the_stack_goes_on_above_the_displacement(self):
+        """snapshotAsMesh of the nodes with a modifier above it, in object space: the FFD raised the top by 3, the
+        TurboSmooth (one iteration) made 48 faces of 12, and nothing is displaced: V-Ray does that as it renders."""
+        with open(_path("displacement_vray.eval.jsonl"), encoding="ascii") as f:
+            meshes = {r["name"]: r["eval"] for r in map(json.loads, f)}
+        self.assertEqual(sorted(meshes), ["FixtureDVFFD", "FixtureDVRelTurbo", "FixtureDVTurbo"])
+        for name, (faces, verts, top) in {"FixtureDVFFD": (12, 8, 13.0), "FixtureDVRelTurbo": (48, 26, 10.0),
+                                          "FixtureDVTurbo": (48, 26, 10.0)}.items():
+            mesh = meshes[name]
+            self.assertEqual((len(mesh["faces"]), len(mesh["verts"])), (faces, verts), name)
+            self.assertAlmostEqual(max(v[2] for v in mesh["verts"]), top, places=3, msg=name)
+            self.assertAlmostEqual(min(v[2] for v in mesh["verts"]), 0.0, places=3, msg=name)
 
 
 class MaterialSlots(unittest.TestCase):
