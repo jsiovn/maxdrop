@@ -81,8 +81,8 @@ are read by MaxDrop too; the parser inherited from io_scene_max is gone. What it
   same way. A proxy or IES file that cannot be read costs its own object or light beam and a line in the report; the
   rest of the scene is imported.
 
-The reader is fuzzed: the plain test suite runs a fixed slice of mutated fixtures (and mutated scene packs) on
-every change, and this version was run against 100,000 mutations of every fixture (bits flipped, files cut,
+The `.max` reader is fuzzed: the plain test suite runs a fixed slice of mutated fixtures (and mutated scene packs) on
+every change, and this version was run against 100,000 mutations of every `.max` fixture (bits flipped, files cut,
 chunk sizes and counts set to extremes, directory entries, FAT entries and sectors bent), each required to read,
 be refused, or fail only in the material conversion the import already guards, within 5 seconds, with no worker
 process going past 1 GB. Fuzzing finds defects; it does not prove there are none. A hostile file can still make
@@ -92,7 +92,8 @@ code execution: treat files from unknown sources with the usual care and save yo
 
 Scene packs are fuzzed the same way (central directory, local headers, names, sizes, flags, compression methods,
 attributes, truncation): each must unpack into its own folder or be refused, never write outside it or leave a
-staging folder behind, and the name rules are tested on random names.
+staging folder behind, and the name rules are tested on random names. The readers of proxy files are not part of these
+runs: the test suite gives each of them some thousand damaged files, which it must read or refuse.
 
 A texture file found by its stored path is checked (a local drive, a plain file, no link or junction in the path)
 when the scene is imported, and Blender opens it a moment later. Something that can already write into that
