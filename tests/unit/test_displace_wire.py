@@ -162,6 +162,17 @@ class Wire(unittest.TestCase):
             self.assertEqual(n.displacements, ())
             self.assertIn((n.index, displace.NOT_APPLIED % ("VRayDisplacementMod", displace.ON_LIGHT)), desc.issues)
 
+    def test_one_off_in_renders_under_a_mesh_light(self):
+        """V-Ray displaces by it all the same, so the emitter's lines name it; its shape's Extrude is the lowest modifier
+        that renders."""
+        emitters = importlib.import_module(_PKG + ".convert.scene.emitters")
+        off = types.SimpleNamespace(superclass=displace.VRAY[0], class_id=displace.VRAY[1], enabled=True, renders=False)
+        other = types.SimpleNamespace(superclass=displace.VRAY[0], class_id=(1, 1), enabled=True, renders=True)
+        stacks = mock.Mock()
+        stacks.object_stack.return_value.modifiers = (off, other)
+        self.assertEqual(emitters._active(stacks, 0), [other])
+        self.assertEqual(emitters._active(stacks, 0, displaced=True), [off, other])
+
     def test_no_image_and_no_uv_map(self):
         with tempfile.TemporaryDirectory() as folder:
             desc, files = _wired("displacement_corona", beside=folder)
