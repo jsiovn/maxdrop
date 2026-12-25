@@ -116,7 +116,8 @@ class FirstBytes(Proxies):
             with self.subTest(references=references is not None):
                 r = archive.unpack(path, dest_parent=self.out, references=references)
                 self.assert_holds(r, "good.vrmesh")
-                self.assertEqual(r.refused, [(n, NOT_VRMESH if n.endswith(".vrmesh") else "not a .cgeo file") for n in names[:-1]])
+                self.assertEqual(r.refused, [(n, NOT_VRMESH if n.endswith(".vrmesh") else "not a .cgeo file")
+                                             for n in names[:-1]])
                 self.assertEqual(os.listdir(self.out), ["pack"])
                 shutil.rmtree(r.folder)
 

@@ -686,6 +686,145 @@ not 1 where a multiplier is not 1, nor under an image of light and dark parts; [
   Blender uses the sRGB curve. Both curves are older than 1.3.0, drawn on materials the same; the World that uses them
   is new.
 
+## Version 1.4.0: the gate
+
+Proxies, displacement, exposure controls and the cylinder CoronaLight, measured on 2026-12-25 and 26 on the 1.4.0
+release candidate: the add-on at `4a1a2cf`, its manifest still 1.3.0 (the release bumps it); the proxies' cap once more
+at `9e20535`, which changes nothing else that is measured here. The machine of 1.3.0's gate, Blender 5.2.0 where no
+version is named.
+
+The answer is yes. Three things are for the owner to know, none a miss by the gate's rules:
+
+- **Most real proxy files are not read.** Of the 66 `.vrmesh` files of two downloaded scenes 64 have an older layout,
+  which V-Ray 5.2 opens and MaxDrop refuses with a line ("Two scenes with proxies" below).
+- Nine materials of scene C move their whole surface, by 6 to 22 mm on ornaments 9 to 32 cm tall, which look swollen.
+  V-Ray renders them as fat ("What displaces" below).
+- Where a surface moves, a sharp edge opens or follows one side ("Sharp edges" below).
+
+### Scenes A, B and C
+
+- First open (`tools/first_open.py`) on 5.2.0, 4.5.16 and 4.2.23, scene C on 5.2.0: every answer as in 1.3.0 (A and B
+  all yes on all three; C exposed no and scale no). The same objects, lights, placeholders and polygons. One texture
+  more in A (138), one in B (142), three in C: the height maps. The report's counts balance.
+- Mean luminance 0.079 (A), 0.335 (B) and 0.443 (C), clipped 0.2 %, 0.06 % and 8.9 %, as in 1.3.0.
+- The images beside 1.3.0's, same camera: B is the same pixel for pixel; in A 0.003 % of the pixels differ by more than
+  1/255; in C 1.0 %. With the displacement taken out A and B are 1.3.0's, and what is left in C (0.44 %) is one object:
+  the FFD 3x3x3 and the Edit Mesh above its displacement modifier are applied now. Its box is within 0.005 mm of 3ds
+  Max's, where 1.3.0's was 53 mm off.
+- Modifiers: only that object's two changed from left out to applied. Scene B's one displacement modifier (2D) is a
+  line: its Bitmap names no file. So nothing is subdivided, and there is no face count at render levels to measure.
+  Scene C's eleven are Corona's in a V-Ray scene: a line each.
+- Material parity (the M2 gate's tool), not lower than 1.3.0: scene A 214 of 214, scene B 220 of 220, the fixtures 325
+  of 325 (277 of 277).
+
+`tools/baseline.py`, three runs each (scene C one), the slowest given, in brackets 1.3.0 as its gate measured it:
+
+| | Budget | 1.4.0 (1.3.0) |
+|---|---:|---:|
+| Scene A wall time | 30 s | 16.4 s (18.2 s) |
+| Scene A import time (operator) | | 15.1 s (16.8 s) |
+| Scene A peak memory | 2 GB | 1.50 GB (1.48 GB) |
+| Scene B wall time | 102 s | 21.5 s (21.2 s) |
+| Scene B import time (operator) | | 19.7 s (19.7 s) |
+| Scene B peak memory | 6 GB | 1.43 GB (1.42 GB) |
+| Scene C wall time | | 27.1 s (27.3 s) |
+| Scene C import time (operator) | | 25.6 s (25.8 s) |
+| Scene C peak memory | | 2.37 GB (2.37 GB) |
+
+### What displaces
+
+The materials with a displacement map switched on. "Moves" is the method Displacement and Bump, "bump only" shades; the
+move is the longest one, the edge the mean edge of the coarsest mesh that has the material.
+
+| Scene | Moves | Bump only | Not converted (a line or a count) |
+|---|---|---|---|
+| A | 1: 0.93 mm, edge 10.4 mm | 1: 37.4 mm, longer than the edge of 5.35 mm | 0 |
+| B | 0 | 1: 0.66 mm, edge 6.65 mm, an object's scale of 1.27 | 3: two maps that come to one color, a VRayFastSSS2 |
+| C | 9, all one color (0.502): 6.3 to 21.5 mm, edges 0.99 to 12.8 mm | 4: two for a scale of 0.51 to 0.65 (0.65 and 0.33 mm), two longer than the edge (33.7 mm for 5.78, 31.6 mm for 5.09) | 2 that no face uses |
+
+None passes the rule of maxdrop-r9a.20, and none was skipped.
+
+Eight objects of scene C were rendered in V-Ray 5.2 with the displacement on and off, from one side, and their outlines
+compared with Blender's (the shared area over the joint one, 1 is the same). Off: 0.992 to 0.999.
+
+| Object | V-Ray's outline, off and on | Blender's, on | Shared, on |
+|---|---:|---:|---:|
+| 1, moves | 191 to 279 cm² | 280 cm² | 0.997 |
+| 2, bump only (scale) | 198 to 199 cm² | 198 cm² | 0.994 |
+| 3, moves | 17.0 to 34.5 cm² | 34.6 cm² | 0.999 |
+| 4, moves | 125 to 298 cm² | 298 cm² | 0.998 |
+| 5, moves | 45.9 to 73.3 cm² | 73.6 cm² | 0.993 |
+| 6, moves | 257 to 336 cm² | 337 cm² | 0.999 |
+| 7, its main material bump only, another moves | 259 to 339 cm² | 259 cm² | 0.763 |
+| 8, as 7 | 234 to 320 cm² | 250 cm² | 0.754 |
+
+So the rule for one color is V-Ray's on real objects. Objects 7 and 8 show the price of the other rule: V-Ray moves the
+main material by up to 34 mm, MaxDrop only shades it, its mesh being too coarse (a line in the report), while a second
+material on the same object, of one color, moves by about 17 mm.
+
+### Fixtures against V-Ray, Corona and 3ds Max
+
+| Fixture | Rule | Result |
+|---|---|---|
+| proxies, proxy_voxels, corona_proxy | the mesh against 3ds Max's: vertices, faces, mapping | 15 of 16 proxies 0 differences (positions within 0.0001 units); FixtureVoxFramesAnim is 10 units off: its playback is not followed, a line |
+| displacement_vray, _dense | the Displace modifier, 5 heights each, 0.05 mm | 17 of 18 within 0.002 mm; FixtureDVUneven, scaled unevenly, 5.33 for 4 mm: approximated, a line |
+| displacement_corona, _dense | the same | 11 of 11 within 0.003 mm |
+| the dense plane with a displacing material, Cycles | 5 % of the move or 0.05 mm | V-Ray 0.024 mm, Corona 0.021 mm off, with the method set by hand; as imported both are bump only, their moves being longer than the edge of 0.6 mm |
+| a slot of one color, Cycles | the same | V-Ray 0.866 for 0.866 mm, Corona 2.500 for 2.499 mm |
+| exposure_control | the factor, 0.1 % | 0.8964 stops; the other camera 3.5403 |
+| exposure_vray | the factor, 0.1 % | 0.6366 (-0.6515 stops) |
+| corona_lights, the cylinder | 5 % | lying 1.000, standing 1.014; in Corona's own setup lying 0.995 to 1.000 in the four units, standing 1.007 |
+
+- Not compared: a height map on the slot of a box of 12 faces. MaxDrop adds no mesh detail for a slot, so only its
+  corners move ([SUPPORT.md](SUPPORT.md)).
+- A displacement modifier that is a line in the report, so nothing moves: a map of one color (Corona moves it by 2.5 to
+  5 mm, V-Ray by 5), no map, the material's map, vector displacement, a Checker.
+- Not measured, each stated in [SUPPORT.md](SUPPORT.md): a material and a renderer of another pairing than those listed
+  there, a Standard with another shader, a map other than the renderer's own color that comes to one color, the slots of
+  a scene whose V-Ray switch is off, a map read with the scene's gamma off (modifiers), the sub-meshes a Corona proxy
+  hides, whether Corona's cylinder blocks other lights.
+
+The proxies' cap (10 x 2^20 face corners), `tools/baseline.py`, one mesh of 3,495,000 triangles, no vertex shared, three
+mapping channels: `.vrmesh` 12.7 s and 1.71 GB, `.cgeo` 13.3 s and 1.91 GB of committed memory (1.63 and 1.80 GB peak
+working set). A second mesh in the scene is refused with a line. A `.cgeo` with a normal of its own per corner peaked at
+2.06 GB; the normals now count too, and such a mesh is refused past 2.62 million triangles (1.62 GB there).
+
+### Two scenes with proxies
+
+Downloaded scene packs (`.rar`), each opened by MaxDrop itself, in brackets 1.3.0, which makes a placeholder of every
+proxy:
+
+| | Proxy scene 1 | Proxy scene 2 |
+|---|---:|---:|
+| `.vrmesh` files; read; refused | 17; 1; 16 | 49; 1; 48 |
+| VRayProxy nodes; built | 2292; 27 | 204; 4 |
+| Objects | 3068 (3068) | 5580 (5580) |
+| Polygons | 4,068,670 (1,896,250) | 9,935,152 (5,407,968) |
+| Wall time | 8.7 s (7.1 s) | 28.0 s (24.9 s) |
+| Peak memory | 0.40 GB (0.38 GB) | 1.25 GB (1.17 GB) |
+
+- Every refused file starts with `vray`, the layout of older V-Ray versions; MaxDrop reads the one V-Ray 5.2 writes.
+  V-Ray 5.2 opens all 66. The report names each file with the reason, and its nodes stay placeholders.
+- The two files that are read (80,460 and 1,131,796 triangles) have 3ds Max's vertices, faces, box and vertex sum, and
+  no note.
+- The cap is not met. All the files of a scene together hold 2.61 and 3.03 million triangles; the cap is 3.5 million, less
+  where a file has more than three mapping channels or is used at several scales.
+- The images beside 1.3.0's: some low plants more in scene 1, one kind of tree more in scene 2. No traceback, no hang.
+- Materials that displace in proxy scene 2: none moves, 1 bump only; none in proxy scene 1.
+
+### Sharp edges
+
+A box of 10 mm whose slot has one color, as imported, seen from a corner:
+
+| | The renderer itself | Cycles 5.2 | Cycles 4.2, EEVEE 5.2 |
+|---|---|---|---|
+| V-Ray's (moves 0.87 mm) | open, each side up by the move | closed: top and bottom move, the sides do not | open: each side out by 0.87 mm |
+| Corona's (moves 2.5 mm) | closed, corners along the mean normal | the top lifts off by 2.5 mm, the sides lean outward | open: each side out by 2.5 mm |
+
+Corona's boxes are the worst case: Corona keeps them closed and every Blender engine opens them. In scene C (V-Ray) the
+swollen ornaments show dark seams where parts meet; on the two looked at closely V-Ray's render has them at the same
+places.
+
 ## Reproduce
 
 ```powershell

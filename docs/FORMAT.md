@@ -4483,15 +4483,16 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   counts against what is left of the file, the unpacked size and the indices of 1, 5 and 2000 + k all need a check, the
   numbers of tables, voxels and channels a limit, and several records may name one voxel.
 
-What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 + k
-and 2000 + k; not the preview, the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and channels
-3, 8 and 12. Another version than 0x1000 is refused, and so is a file past 65,536 frames, 65,536 voxels in a frame, 256
-channels in a voxel, 131,072 in a frame, 2^26 vertices or 2^27 face corners in the frame, the last two also counted over
-its mapping channels together. A caller's lower limit holds for the vertices and for the face corners, and three times
-over for the map vertices and the map corners of all channels together. All of that, each offset and each count is checked on the heads, before a channel is unpacked; a declared size
-over 1,032 times the packed one (more than deflate can give) is refused too, and unpacking stops one byte past the
-declared size. Two records that name one voxel, or voxels that overlap, are refused. A sum that does not hold is a line in
-the report, the mesh is read.
+What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 +
+k and 2000 + k; not the preview, the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and
+channels 3, 8 and 12. Another version than 0x1000 is refused, and so is a file that does not start with `vrmesh` and a
+NUL, or one past 65,536 frames, 65,536 voxels in a frame, 256 channels in a voxel, 131,072 in a frame, 2^26 vertices or
+2^27 face corners in the frame, the last two also counted over its mapping channels together. A caller's lower limit
+holds for the vertices and for the face corners, and three times over for the map vertices and the map corners of all
+channels together. All of that, each offset and each count is checked on the heads, before a channel is unpacked; a
+declared size over 1,032 times the packed one (more than deflate can give) is refused too, and unpacking stops one byte
+past the declared size. Two records that name one voxel, or voxels that overlap, are refused. A sum that does not hold
+is a line in the report, the mesh is read.
 
 ### The .cgeo file
 
@@ -6659,14 +6660,15 @@ Not shown by any fixture yet, so not stated above:
   several CoronaSuns before it stores the name; the size of a CoronaSun's disc, and the realistic sun under a turbidity
   outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; what else no render measured: the end of
   [Corona lights, measured](#corona-lights-measured).
-- Of proxies ([Proxies](#proxies)): a `.vrmesh` version other than `0x1000`; what channel flag `0x400` means, the word
-  after a channel of no elements, how the last 1 to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3
-  (0, but an `i32` 1 on the sphere of `proxy_voxels.vrmesh`), the 0 and the 1 between the names of channel 8 and the two
-  0 of an object in channel 12, what the values of `anim_type` do and whether V-Ray moves a frame on by channel 7 or by
-  the step from the frame before (the fixture's box grows evenly: both give the same), the channels of a point cloud
-  (10, 100, 200, 300 and 3000 upwards) and of hair; an Alembic file named by a VRayProxy; the names behind `display` 5
-  to 7; a `.cgeo` version other than 8, one with hair, a snapshot stored without its faces (`u8` 0), what the flag after
-  the head says.
+- Of proxies ([Proxies](#proxies)): the older `.vrmesh` layout, which starts with `vray` in place of `vrmesh`: 64 of the
+  66 files of two downloaded scenes, all of which V-Ray 5.2 opens; MaxDrop refuses it (maxdrop-r9a.24). A `.vrmesh`
+  version other than `0x1000`; what channel flag `0x400` means, the word after a channel of no elements, how the last 1
+  to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3 (0, but an `i32` 1 on the sphere of
+  `proxy_voxels.vrmesh`), the 0 and the 1 between the names of channel 8 and the two 0 of an object in channel 12, what
+  the values of `anim_type` do and whether V-Ray moves a frame on by channel 7 or by the step from the frame before (the
+  fixture's box grows evenly: both give the same), the channels of a point cloud (10, 100, 200, 300 and 3000 upwards)
+  and of hair; an Alembic file named by a VRayProxy; the names behind `display` 5 to 7; a `.cgeo` version other than 8,
+  one with hair, a snapshot stored without its faces (`u8` 0), what the flag after the head says.
 - Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type
   with useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); how Corona
   weights the sides at a vertex they share, other than at a box's corner; its uneven node scale for a move along X or Y;
