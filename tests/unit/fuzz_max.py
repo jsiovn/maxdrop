@@ -365,7 +365,7 @@ def _mutate_max(seed, buf, rng, kind):
             region = rng.choice(list(seed.regions))
             n = _region_offset(rng, seed.regions[region])
         else:
-            n = rng.randrange(len(buf))
+            n = rng.randrange(len(buf)) if buf else 0  # an earlier cut may have left nothing
         del buf[n:]
         return "cut %d" % n
     if kind in ("chunk_size", "container"):
