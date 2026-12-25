@@ -4725,6 +4725,8 @@ value, a flat image loaded from its file, in the image's color space sRGB / Non-
   or float one is converted from its color space, and a 16-bit PNG loads as sRGB: Non-Color gives the stored value.
 - Alpha: the color as stored with the texture's *Use Alpha* on, times the alpha with it off. A 16-bit Non-Color image is
   the other way round (0.9115 is 0.4575 / 0.502): the helper switches it off there. Where the alpha is 0 the value is 0.
+  An EXR with alpha (0.4, 0.2, 0 at alpha 0.5, stored times its alpha): 0.4 with it on, the stored 0.2 with it off, in
+  Non-Color and Linear Rec.709 alike, on the three versions; the helper gives the stored value for Non-Color.
 - `ImageTexture.use_clamp` on cuts negative values, not those above 1. At the middle of a texel the value is the texel's
   own (within 1e-6), between two it is interpolated, but not over the image's border with the extension Extend.
 
@@ -4804,7 +4806,8 @@ process per cell, 6 cores; the objects are grids of quads:
 | the node's own default Scale | 1.0 | 0.01 | 0.01 |
 
 - Unlike a Displace modifier's texture, the Image Texture node decodes an 8-bit file by its color space.
-- EEVEE moves the grid by the same amounts, in both spaces, whatever `max_vertex_displacement` says (0 and 0.5).
+- EEVEE moves the grid by the same amounts (0.0999 and 0.2000 read), in both spaces, whatever `max_vertex_displacement`
+  says (0 and 0.5).
 
 **The three methods on a coarse mesh**, in Cycles: a box of 2 m with 12 and with 300 triangles, each side with a UV
 square of its own, and a sphere of 16 x 8, flat and smooth, the box with its edges marked sharp too; a constant and
@@ -4814,14 +4817,18 @@ shape:
 | Mesh | 4.2.23 | 4.5.16 | 5.2.0 |
 |---|---|---|---|
 | the vertices of sides are shared, flat or smooth | closed at every move; an edge's vertices go along the mean normal (the 12-face box rises by 0.577 of the move) | the same | the same |
-| the edges marked sharp | **open** at them by any move: each side along its own normal (12 faces: up by the whole move) | the same | closed; an edge's vertices go along **one** side's normal: the 12-face box grows sideways and its top stays |
+| the edges marked sharp | **open** at them by any move: each side along its own normal (12 faces: up by the whole move) | the same | closed; an edge's vertices go along **one** side's normal, which one depends on the order of the faces: a 12-face box grows sideways and its top stays, or its top rises and its sides stay |
+| boxes as MaxDrop builds them from `displacement_vray` and `displacement_corona` (sharp edges between the smoothing groups), a constant | open at the sharp edges, each side up by the whole move | the same | shared vertices: closed, the top up by the whole move, the sides not out; separate sides: open |
+| a box with every edge sharp and one square a side (`primitives`, FixtureBoxDown) | closed, along the mean normal, as flat | the same | the same |
 | the sides are elements of their own | open by any move | the same | the same |
 | a UV seam between shared vertices | closed; the vertex takes the height of one side | the same | the same |
 | an inner corner of three sides, faces of 0.4 m, a noise image | no face turned over up to 1.5 edges, some at 2 and 3 | the same | the same |
 | an image of 2 x 2 waves on a side, against a box of 64 x 64 squares a side | off by 14 % of the move in the mean with 5 x 5 squares a side, 1.5 % with 16 x 16, at 0.1 to 2 edges alike | the same | the same |
 
-- **A tear is as wide as the move**, small moves included, so no factor on the move removes it. It is what V-Ray does
-  without keepContinuity (above): a box of separate or sharp sides comes apart there too.
+- **A tear is as wide as the move**, small moves included, so no factor on the move removes it, and the wrong place of
+  an edge on 5.2 is off by no more than the move. V-Ray without keepContinuity opens a box whose sides have a corner
+  each (above); sides that share their corners, with a smoothing group each, are not measured there. Corona keeps those
+  closed, along the mean normal: for it 4.x's gap and 5.2's one-sided edge are both errors.
 - What gets worse with the move over the edge is a face turning over: none up to 1.5 mean edges here.
 - **The shading**, a relief of 0.05 on a 2 m plane under a sun, its contrast against the same relief as real geometry:
 
@@ -4840,22 +4847,28 @@ shape:
   The mesh opens at every edge between flat faces of different directions and at every sharp edge, on 5.2 as well (a
   flat sphere comes apart into its faces); a smooth one stays closed.
 
-**For a rule** (what maxdrop-r9a.17, maxdrop-r9a.18 and maxdrop-r9a.20 build on):
+**For a rule** (what maxdrop-r9a.17, maxdrop-r9a.18, maxdrop-r9a.20 and maxdrop-r9a.26 build on):
 
 - **Decoding and a range through the ramp: holds** (0.03 % at 32 stops) for an opaque image whose three channels are
-  alike; any other image keeps its stored values, with a line. A 16-bit or float file is loaded as Non-Color.
-- **A tiling a texture expresses:** repeating on both axes, any offset, a tiling from -19 to 19 or a whole one to 512;
-  not repeating on either axis (0 outside), with both ends of the read range within -10 to 10. No rotation, no mirror,
-  no axis on its own.
+  alike; any other image keeps its stored values, with a line. A 16-bit or float file is loaded as Non-Color. A ramp
+  cuts what it reads to 0 to 1: a float file's values beyond that are kept only without one (no gamma, no range).
+- **A tiling a texture expresses:** repeating on both axes, any offset, a tiling from -19 to 19 or a whole one from 1
+  to 512; not repeating on either axis (0 outside), with both ends of the read range within -10 to 10. No rotation, no
+  mirror, no axis on its own.
 - **Uneven node scale:** a Displace moves in object space, so the scale along the normal counts. Corona's own rule is d
   over the mean scale in object space (above), which a Strength of d / mean gives exactly; V-Ray's d is a world length,
   which no Strength gives on more than one direction.
 - **Density:** 262,144 face corners in the viewport and 4,194,304 at render for one object, 4,000,000 and 1 << 24 for a
   scene: confirmed. Over a dense box a Displace raises a side's inside by the whole move and rounds the edges in.
 - **The method:** "BOTH where the largest move is at most the mean edge of the coarsest user, or the map is a constant"
-  is confirmed, factor 1. An open sharp edge is no reason against it. It is tightened by one condition, for a map that
-  is not a constant: every user's scale is 1 within 10 % (the shading is off by as much as the scale); else BUMP, which
-  is right at any scale. A constant has no relief to shade.
+  is confirmed, factor 1, on the three versions. It is tightened by one condition, for a map that is not a constant:
+  every user's scale in the world, its parents' included, is 1 within 10 % (the shading is off by as much as the scale);
+  else BUMP, which is right at any scale. A constant has no relief to shade. What counts is the scale along the normal;
+  maxdrop-r9a.26 has to hand over the users' scales beside the largest move and the coarsest edge.
+- **What BOTH costs at a sharp edge** is an accepted limit, not a reason for BUMP: in Cycles a gap on 4.2 and 4.5 and an
+  edge that follows one side alone on 5.2, in EEVEE a gap on all three, between flat faces too. Each is at most as wide
+  as the move, at any factor; Corona shows none of it. Only BUMP avoids it, and a constant map then does nothing. The
+  rule needs no branch by version.
 
 ## System unit
 

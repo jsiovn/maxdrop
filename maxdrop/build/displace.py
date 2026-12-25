@@ -37,18 +37,23 @@ def ramp_stops(gamma=1.0, low=0.0, high=1.0):
 
 def is_grey(image):
     """True when a ramp reads image right: opaque, its three channels alike. A ramp takes the largest channel (times
-    the alpha), a texture without one their mean. Reads every pixel: 0.4 s and 16 bytes a pixel for 4096 x 4096."""
+    the alpha), a texture without one their mean. False for a file Blender cannot decode. Reads every pixel: 0.4 s and, at
+    its peak, 28 bytes a pixel for 4096 x 4096."""
     import numpy
+    if not len(image.pixels):
+        return False
     pixels = numpy.empty(len(image.pixels), dtype=numpy.float32)
     image.pixels.foreach_get(pixels)
     pixels = pixels.reshape(-1, image.channels)
     color = pixels[:, :3]
-    return bool(len(pixels) and (image.channels < 4 or pixels[:, 3].min() >= 1.0)
+    return bool((image.channels < 4 or pixels[:, 3].min() >= 1.0)
                 and (color.max(axis=1) - color.min(axis=1)).max() <= GREY_TOLERANCE)
 
 
 def _axis(scale, offset, tiles):
     """(repeat, crop_min, crop_max) that reads an axis at scale * u + offset; ValueError when a texture cannot."""
+    if not (math.isfinite(scale) and math.isfinite(offset)):
+        raise ValueError("a texture cannot read %g u + %g" % (scale, offset))
     if tiles:
         offset -= math.floor(offset + 0.5 * scale + 0.5)  # whole tiles do not count: keep the crop's ends in range
     if max(abs(offset), abs(offset + scale)) <= CROP_LIMIT:
@@ -59,7 +64,7 @@ def _axis(scale, offset, tiles):
     raise ValueError("a texture cannot read %g u + %g" % (scale, offset))
 
 
-def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT', gamma=1.0, limits=(0.0, 1.0)):
+def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT', gamma=1.0, limits=None):
     """The ImageTexture that gives a Displace modifier image's stored values at (scale * uv + offset), per axis; the
     one of cache (a dict of the caller's, who removes what a failed import made) when image and settings are the same.
 
@@ -67,10 +72,14 @@ def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT
     beyond about 19 that is not a whole number of repeats, beyond 10 with CLIP. A rotation, a mirror (4.2 and 4.5
     ignore it) and one axis repeating alone have no parameter.
 
-    gamma, limits: other than the defaults, a color ramp makes min(max(m ** gamma, low), high) of the stored value m;
-    only for an image that is_grey. The value is the mean of red, green and blue, whatever an 8-bit image's color
-    space; a 16-bit or float image comes through its color space: load it as Non-Color for the stored values."""
-    key = (image, tuple(scale), tuple(offset), extension, gamma, tuple(limits))
+    The value is the mean of red, green and blue, whatever an 8-bit image's color space; a 16-bit or float image comes
+    through its color space: load it as Non-Color for the stored values.
+
+    gamma, limits (low, high): a color ramp makes min(max(m ** gamma, low), high) of the stored value m; only for an
+    image that is_grey. The ramp cuts m itself to 0 to 1, and with CLIP gives its value for m = 0 outside the image.
+    There is none without the two (a float image keeps its values below 0 and above 1), nor on an 8-bit image for
+    limits its values are always within."""
+    key = (image, tuple(scale), tuple(offset), extension, gamma, limits and tuple(limits))
     if key in cache:
         return cache[key]
     x, y = (_axis(s, o, extension == 'REPEAT') for s, o in zip(scale, offset))
@@ -82,14 +91,14 @@ def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT
     tex.use_clamp = False  # on, it cuts a float image's negative values
     # on, it divides by the alpha, which only a Non-Color float image was not multiplied by
     tex.use_alpha = not (image.colorspace_settings.is_data and image.is_float)
-    if gamma != 1.0 or tuple(limits) != (0.0, 1.0):
+    if gamma != 1.0 or limits and (image.is_float or limits[0] > 0.0 or limits[1] < 1.0):
         tex.use_calculate_alpha = True  # the ramp reads the alpha: this makes it the largest channel
         tex.use_color_ramp = True
         ramp = tex.color_ramp
         ramp.interpolation = 'LINEAR'
         while len(ramp.elements) > 1:
             ramp.elements.remove(ramp.elements[-1])
-        for i, (position, value) in enumerate(ramp_stops(gamma, *limits)):
+        for i, (position, value) in enumerate(ramp_stops(gamma, *(limits or (0.0, 1.0)))):
             element = ramp.elements.new(position) if i else ramp.elements[0]
             element.position = position
             element.color = (value, value, value, 1.0)

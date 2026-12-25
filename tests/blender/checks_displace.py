@@ -81,6 +81,12 @@ def check_displace():
             displace.set_method(material, method)
             check("displace: a material's method %s" % method, material.displacement_method == method,
                   material.displacement_method)
+        try:
+            displace.set_method(material, 'BUMPY')
+            refused = False
+        except TypeError:
+            refused = True
+        check("displace: a method Blender does not know is refused", refused and material.displacement_method == 'BUMP')
     finally:
         empty_scene()
         for blocks, kept in zip((bpy.data.textures, bpy.data.images), reversed(before)):
@@ -138,10 +144,11 @@ def _check_values(displace, folder):
 def _check_placement(displace, folder):
     image, cache = _load(folder, "placed.png", _greys(), GREY), {}
 
-    def read(texel):  # vertex i reads this texel of the endless pattern: from two images before to three after
-        return 5 * texel - 2 * SIZE
     for scale, offset, extension in (((2.5, 0.5), (0.3, -0.4), 'REPEAT'), ((-1.0, 3.0), (0.0, 7.25), 'REPEAT'),
                                      ((40.0, 15.0), (0.25, -3.5), 'REPEAT'), ((2.5, 0.5), (0.3, -0.4), 'CLIP')):
+        def read(texel):  # vertex i reads this texel of the endless pattern: from two images before to three after
+            return 2 * texel - 4 if extension == 'CLIP' else 5 * texel - 2 * SIZE  # CLIP: half of them inside
+
         def uv(x, y):
             return tuple(((read(i) + 0.5) / SIZE - o) / s for i, s, o in zip((x, y), scale, offset))
 
@@ -155,12 +162,12 @@ def _check_placement(displace, folder):
         off = _off(ob, value)
         check("displace: scale %s, offset %s, %s" % (scale, offset, extension), off <= 1e-4, "off by %.6f" % off)
     refused, made = 0, len(bpy.data.textures)
-    for scale, extension in ((40.5, 'REPEAT'), (513.0, 'REPEAT'), (12.0, 'CLIP')):
+    for scale, extension in ((40.5, 'REPEAT'), (513.0, 'REPEAT'), (12.0, 'CLIP'), (float("inf"), 'REPEAT')):
         try:
             displace.texture(image, cache, (scale, 1.0), extension=extension)
         except ValueError:
             refused += 1
-    check("displace: a placement no texture expresses is refused, nothing made", refused == 3
+    check("displace: a placement no texture expresses is refused, nothing made", refused == 4
           and len(bpy.data.textures) == made, "%d refused" % refused)
 
 
@@ -170,6 +177,10 @@ def _check_ramp(displace, folder):
     clear = _load(folder, "clear.png", [[(9, 9, 9, 128)] * SIZE] * SIZE, RGBA)
     check("displace: is_grey of a grey, a red and a half-transparent image",
           [displace.is_grey(i) for i in (image, tinted, clear)] == [True, False, False])
+    with open(os.path.join(folder, "ramp.png"), "rb") as f, open(os.path.join(folder, "cut.png"), "wb") as g:
+        g.write(f.read(40))
+    cut = bpy.data.images.load(os.path.join(folder, "cut.png"), check_existing=False)
+    check("displace: is_grey of a file cut off after its header", displace.is_grey(cut) is False)
     for gamma, low, high in ((2.2, 0.0, 1.0), (2.2, 0.25, 0.75), (1.0, 0.25, 0.75), (2.2, 0.0, 3.0), (1.0, 0.5, 0.5),
                              (1.0, 0.75, 0.25), (2.2, 2.0, 3.0), (1.0, -1.0, 0.0)):
         ob = _grid("Ramp", _center)
@@ -177,6 +188,36 @@ def _check_ramp(displace, folder):
         displace.displace(ob, "Displacement", 1.0, 0.0, tex, "Map")
         off = _off(ob, lambda x, y: min(max((_level(x, y) / 255.0) ** gamma, low), high))
         check("displace: the ramp, gamma %g, %g to %g" % (gamma, low, high), off <= 1e-3, "off by %.6f" % off)
+    check("displace: 0 to 1 needs no ramp on an 8-bit image",
+          not displace.texture(tinted, cache, limits=(0.0, 1.0)).use_color_ramp)
+    tex = displace.texture(image, cache, (2.0, 2.0), (-0.5625, -0.5625), 'CLIP', limits=(0.25, 0.75))
+    ob = _grid("Clipped ramp", _center)
+    displace.displace(ob, "Displacement", 1.0, 0.0, tex, "Map")
+
+    def clipped(x, y):  # vertex i reads texel 2 i - 4
+        i, j = 2 * x - 4, 2 * y - 4
+        level = _level(i, j) / 255.0 if 0 <= i < SIZE and 0 <= j < SIZE else 0.0
+        return min(max(level, 0.25), 0.75)
+    off = _off(ob, clipped)
+    check("displace: a ramp with CLIP gives its value for 0 outside", off <= 1e-3, "off by %.6f" % off)
+    _check_float(displace, folder)
+
+
+def _check_float(displace, folder):
+    def value(x, y):  # -1 to 2.875 in eighths, exact in half floats
+        return (_level(x, y) // 8) / 8.0 - 1.0
+    made = bpy.data.images.new("Float", SIZE, SIZE, float_buffer=True, is_data=True)
+    made.pixels[:] = [v for y in range(SIZE) for x in range(SIZE) for v in (value(x, y),) * 3 + (1.0,)]
+    made.filepath_raw = os.path.join(folder, "float.exr")
+    made.file_format = 'OPEN_EXR'
+    made.save()
+    image = bpy.data.images.load(made.filepath_raw, check_existing=False)
+    image.colorspace_settings.name = "Non-Color"
+    for limits in (None, (0.0, 1.0)):
+        ob = _grid("Float", _center)
+        displace.displace(ob, "Displacement", 1.0, 0.0, displace.texture(image, {}, limits=limits), "Map")
+        off = _off(ob, lambda x, y: min(max(value(x, y), 0.0), 1.0) if limits else value(x, y))
+        check("displace: a float image, limits %s" % (limits,), off <= 1e-3, "off by %.6f" % off)
 
 
 def _check_density(displace):
