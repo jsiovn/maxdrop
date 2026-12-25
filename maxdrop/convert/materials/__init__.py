@@ -162,7 +162,7 @@ Rules (the decisions of an earlier 3ds Max -> FBX exporter, without its FBX work
 - A displacement slot (displacement.py) of the classes whose renderer reads it by a measured rule becomes
   ir.displacement, two heights and whether the map is clamped, when the converter was told the scene's renderer
   (MaterialConverter(..., displacing=convert.environment.displacing(scene))); its map is a data input. A layered
-  material has its base's.
+  material has its base's. displacement.join() then fits it to the objects of the scene description.
 - Any other class -> a grey material that keeps its name (specular 1, the IOR's own Fresnel), counted by class name.
 
 The slots of a mesh (assign): its distinct face IDs, each keyed by the materials its users (the nodes sharing the
@@ -217,7 +217,8 @@ from .ids import (
     BLEND_MAP2, BLEND_MASK, BLEND_MASK_ON, BLEND_ON,
 )
 from .ir import (
-    MapRef, DiffuseLevel, Input, Medium, Displacement, Displacing, MaterialIR, Layer, ConvertStats, MIX, ADD, BACK,
+    MapRef, DiffuseLevel, Input, Medium, WORLD, OBJECT, Users, Displacement, Displacing, MaterialIR, Layer, ConvertStats,
+    MIX, ADD, BACK,
 )
 from .values import (
     mean, class_name, _clamp01, _mix, _ior, ior_from_reflectance, _roughness, corona_legacy_roughness, _scene_meters,

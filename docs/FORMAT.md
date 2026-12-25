@@ -4757,6 +4757,23 @@ it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureD
   displacement channels of Standard's other shaders are in [Materials and maps](#materials-and-maps); no fixture fills
   one.
 
+**One material on several objects** (`join()` in the same module, maxdrop-r9a.26;
+`tests/unit/test_material_displacement_join.py`, against the same heights):
+
+- V-Ray's relative move of an object is the slot's height x the diagonal of its box / 10 (own axes, under the node's
+  scale). A Blender material has one output, so the first that fits: in object space with move / scale, when every object
+  is scaled evenly and those agree within 1 % (instances at any scale are exact); in world space, when the moves agree
+  within 1 %; else in world space with the median, and a line with the count and the range. Absolute heights and
+  Corona's levels: world space.
+- The box is that of the described mesh, which lies below the modifiers kept as Blender modifiers; the measured one is of
+  the whole stack.
+- With the heights go the number of objects, the longest move of any, the mean edge of the coarsest mesh (halved by each
+  viewport level of a smoother kept as a modifier) and the smallest and largest scale of any axis, for the choice of the
+  method.
+- An object with a displacement modifier whose material displaces too gets a line: a modifier with a map of its own
+  (built: both act; not built: the material's stays), one that takes the material's map with other heights, one without a
+  map. V-Ray gives such a modifier the map times the slot's multiplier, Corona the map alone.
+
 ### Blender's displacement, measured
 
 What MaxDrop has to build the displacements above with (maxdrop-r9a.11; Blender 4.2.23, 4.5.16 and 5.2.0, headless,

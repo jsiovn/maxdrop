@@ -47,16 +47,16 @@ _ACTIVE = []
 _WORKERS = []
 
 
-def _material_slots(sc, desc, table, index, meters=None, renderer=None):
+def _material_slots(sc, desc, table, index, meters=None, renderer=None, displacing=None):
     """(the material slots of desc's meshes and curves (convert.materials.Slots), (the material converter's, the
     texture-map converter's and the texture lookup's counters, the scene's swatch rule) for the import report): every
     material converted, its texture files looked up. sc: the reader Scene, which the converters read; table: the
     file's reader.assets.AssetTable (the one the scene description got); index: the texture lookup
     (convert.textures.TextureIndex, a share of the import's: its counts are the materials'); meters: per file unit,
     as the geometry is scaled (lengths such as an SSS radius; None: the file's own unit); the counters hold no
-    reference to sc or table. renderer: the scene's renderer ClassID (_renderer_id). Touches no Blender data."""
+    reference to sc or table. renderer: the scene's renderer ClassID (_renderer_id); displacing: how it displaces by
+    materials (convert.environment.displacing; None: not at all). Touches no Blender data."""
     from .convert import colors as convert_colors
-    from .convert import environment as convert_environment
     from .convert import materials as convert_materials
     from .convert import texmaps as convert_texmaps
     from .reader import materials as reader_materials
@@ -65,7 +65,7 @@ def _material_slots(sc, desc, table, index, meters=None, renderer=None):
     tex = convert_texmaps.TexmapConverter(graph, table, textures=index, swatches=swatches, renderer=renderer,
                                           meters=meters)
     conv = convert_materials.MaterialConverter(graph, texmaps=tex, swatches=swatches, meters=meters,
-                                               displacing=convert_environment.displacing(sc))
+                                               displacing=displacing)
     slots = convert_materials.assign(desc, convert_materials.node_materials(sc, desc), conv)
     return slots, (conv.stats, tex.stats, index.report, swatches)
 
@@ -118,6 +118,22 @@ def _displacements(sc, desc, table, files, renderer, name, uvs):
         print("MaxDrop: displacement modifiers of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
         desc.issues.append((None, "displacement: no displacement modifier is converted (%s: %s)"
                             % (type(e).__name__, e)))
+
+
+def _join_displacements(sc, desc, read, displacing, name):
+    """Fit the displacements of read's material slots to the objects that use them (convert.materials.displacement
+    .join), its lines into the report's counters and desc."""
+    from .convert.materials import displacement
+    try:
+        on_materials, on_nodes = displacement.join(sc, desc, read.slots, displacing)
+    except Exception as e:  # a bug of the join costs the materials their displacement, never the scene
+        print("MaxDrop: material displacements of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
+        displacement.drop(read.slots)
+        desc.issues.append((None, "displacement: no material's displacement is converted (%s: %s)"
+                            % (type(e).__name__, e)))
+        return
+    read.counts[0].issues.extend(on_materials)
+    desc.issues.extend(on_nodes)
 
 
 def _drop_map(desc, source):
@@ -335,7 +351,7 @@ def _renderer_id(cf):
 
 def _read_file(max_path, opts, dirs, cancel):
     """_read_scene() without its net for _DEFECTS."""
-    from .convert import cameras, colors
+    from .convert import cameras, colors, environment
     from .convert import scene as convert_scene
     from .convert import textures as convert_textures
     from .reader import assets, cfb, units
@@ -362,12 +378,14 @@ def _read_file(max_path, opts, dirs, cancel):
             if cancel is not None and cancel():
                 raise convert_scene.Cancelled()
             try:
-                read.slots, read.counts = _material_slots(sc, desc, table, files.share(), meters,
-                                                            renderer)
+                displacing = environment.displacing(sc)
+                read.slots, read.counts = _material_slots(sc, desc, table, files.share(), meters, renderer, displacing)
             except Exception as e:  # a material rule's bug costs the materials, never the scene
                 print("MaxDrop: materials of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
                 read.failed.append(("materials", "not converted (%s: %s): the scene is imported without materials"
                                     % (type(e).__name__, e)))
+            if read.slots is not None:
+                _join_displacements(sc, desc, read, displacing, name)
             if cancel is not None and cancel():
                 raise convert_scene.Cancelled()
         # colors of lights and the World follow the swatch rule too; converted materials bring its note to the report

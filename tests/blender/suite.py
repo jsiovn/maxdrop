@@ -37,8 +37,8 @@ from .checks_placement import (
     check_builder_mirror, check_builder_noise, check_import_noise_meters,
 )
 from .checks_failures import (
-    check_asset_table_once, check_conversion_failure, check_ies_header, check_ies_search_stopped,
-    check_light_note_on_failure, check_reader_defect, check_renderer_reaches_converters,
+    check_asset_table_once, check_conversion_failure, check_displacement_join_failure, check_ies_header,
+    check_ies_search_stopped, check_light_note_on_failure, check_reader_defect, check_renderer_reaches_converters,
 )
 from .checks_corona_exposure import check_corona_exposure
 from .checks_corona_world import (
@@ -164,6 +164,8 @@ def main():
                                      os.path.join(ROOT, "tests", "fixtures", "primitives.max"))),
                                  ("conversion failure", lambda: check_conversion_failure(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_maps.max"))),
+                                 ("displacement join failure", lambda: check_displacement_join_failure(
+                                     os.path.join(ROOT, "tests", "fixtures", "displacement_vray.max"))),
                                  ("light note on failure", lambda: check_light_note_on_failure(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_lights.max"))),
                                  ("dome undo", lambda: check_dome_undo(

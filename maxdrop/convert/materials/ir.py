@@ -48,19 +48,37 @@ class Medium:
     single: bool = False
 
 
+WORLD, OBJECT = "world", "object"  # Displacement.space
+
+
+@dataclasses.dataclass(frozen=True)
+class Users:
+    """What the objects of a displacing material say about how to draw it, in meters in the world: count of those with a
+    mesh; largest the longest move of any; edge the mean edge of the coarsest mesh (halved by each viewport level of a
+    smoother kept as a modifier); scales the smallest and the largest scale of any of their axes."""
+    count: int
+    largest: float
+    edge: float
+    scales: tuple
+
+
 @dataclasses.dataclass(frozen=True)
 class Displacement:
     """How far a material's displacement map moves a surface along its normal: by low where the map's value is 0, by high
     where it is 1, in proportion between and, unless clamp cuts the value to 0..1, beyond. map: its MapRef (amount 1:
     the slot's amount is in the heights). In meters; relative (V-Ray's Relative to bbox): per meter of the diagonal of
     the object's box / 10, so times that of each object. low == high is a uniform move: no graph of the map is kept.
-    water: the slot's water level is on, which is not cut away."""
+    water: the slot's water level is on, which is not cut away. displacement.join(), which knows the objects, makes a
+    relative one absolute and fills users; space: whether the heights are lengths in the world or, OBJECT, in the
+    objects' own units, which their scale multiplies."""
     map: MapRef
     low: float
     high: float
     clamp: bool = False
     relative: bool = False
     water: bool = False
+    space: str = WORLD
+    users: object = None  # Users, None before the join and without an object that has a mesh
 
     @property
     def uniform(self):

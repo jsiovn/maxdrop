@@ -158,8 +158,9 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "corona_environment.max": 4,
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
                   "daylight_vray.max": 1,  # its VRaySky's sky model
-                  # the displacement modifiers not built, what is left out of the others, their lowered subdivision
-                  "displacement_vray.max": 9, "displacement_corona.max": 10,
+                  # the displacement modifiers not built, what is left out of the others, their lowered subdivision,
+                  # two of them each on an object whose material displaces
+                  "displacement_vray.max": 11, "displacement_corona.max": 12,
                   "modifier_switches.max": 2,  # its CoronaDisplacementMods that count, the scene not Corona's
                   "proxies.max": 2,  # its two displacement modifiers, of renderers the scene does not have
                   "exposure_vray.max": 1,  # its Omni without decay
@@ -169,11 +170,12 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
 # displacement modifiers built (tests/unit/test_displace_wire.py), and those of them that read an image: without it each
-# is not applied, with a line instead of its notes, and nothing is left to lower the subdivision of
+# is not applied, with a line instead of its notes, and nothing is left to lower the subdivision of; the materials do not
+# displace either, so the two lines of the objects that have both go
 DISPLACED = {"displacement_vray.max": (21, 20), "displacement_vray_dense.max": (1, 1),
              "displacement_corona.max": (11, 10), "displacement_corona_dense.max": (1, 1)}
-MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4, "displacement_vray_dense.max": 1,
-                       "displacement_corona.max": 10 - 2, "displacement_corona_dense.max": 1})
+MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4 - 2, "displacement_vray_dense.max": 1,
+                       "displacement_corona.max": 10 - 2 - 2, "displacement_corona_dense.max": 1})
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
