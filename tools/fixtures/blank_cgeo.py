@@ -17,7 +17,7 @@ import re
 import sys
 
 _VERSION = re.compile(rb"^Version:[^\n]*", re.MULTILINE)
-_DATE = re.compile(rb"^Date created:[^\n]*", re.MULTILINE)
+_DATE = re.compile(rb"^Date created:[^\n]*", re.MULTILINE | re.IGNORECASE)
 _DATE_SHAPE = re.compile(rb"Date created: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d")
 
 

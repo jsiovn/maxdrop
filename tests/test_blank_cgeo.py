@@ -44,6 +44,7 @@ class BlankCgeo(unittest.TestCase):
             "no version": cgeo(version="Kind: 8"), "two versions": cgeo(version="Version: 8\nVersion: 9"),
             "no date": cgeo("Author: 8"), "two dates": cgeo(DATED + "\n" + DATED),
             "another shape": cgeo("Date created: 24 Dec 2026"), "more on the line": cgeo(DATED + " +07:00"),
+            "a second date in lower case": cgeo(DATED + "\n" + DATED.lower()),
             "a second date behind a CR": cgeo(DATED + "\nOriginal material name: a\r" + DATED),
             "a second date behind a NUL": cgeo(DATED + "\nOriginal material name: a\0" + DATED),
         }

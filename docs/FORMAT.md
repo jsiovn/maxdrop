@@ -4475,9 +4475,9 @@ object.` is in a static file too.
   1, 2, 4, 5 and 6 were measured in scratch scenes (*probe*).
 - An export of several frames has a snapshot per frame. The second of a box that stays still has a mesh of another form
   (*probe*): `u8` 0, neither the five counts nor a channel's, no faces, only the vertices, normals and mapping
-  vertices in the numbers of the first, with the same tags and every value 0. They look like differences; to which
-  snapshot is not shown. The snapshots of a box that grows are whole meshes. The first is a whole mesh in every export
-  seen.
+  vertices in the numbers of the first, a tag after each of the three and every value 0. They look like differences; to
+  which snapshot is not shown. The snapshots of a box that grows are whole meshes. The first is a whole mesh in every
+  export seen.
 - A `.cgeo` is untrusted input:
   - The head: its length needs a check against the size of the file; of the keys a reader takes (`Version`,
     `Animation snapshot count`, `Scale`) a second line has to be refused, for the names of the material and the object
