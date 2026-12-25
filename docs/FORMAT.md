@@ -4534,6 +4534,17 @@ object.` is in a static file too.
     scaled coordinates finite, for 1 / `Scale` can overflow.
   - A first snapshot with the lead 0, or one with hair, is not decoded.
 
+What MaxDrop reads of it (`maxdrop/reader/cgeo.py`): of the head `Version`, `Animation snapshot count` and `Scale`, each
+of which has to stand there once; the mesh block of one snapshot, whole, with its normals. The bounding box is skipped;
+the points, hair and blocks with another tag are skipped with a line in the report. Another version than 8 is refused,
+and so is a file past 65,536 bytes of head, 65,536 snapshots, 256 blocks in the snapshot, 256 mapping channels, 2^26
+vertices, as many normals or 2^27 face corners, the first and the last also counted over its mapping channels together. A
+caller's lower limit holds for the vertices, the normals and the face corners, and three times over for the map vertices
+and the map corners of all channels together. The offsets of all snapshots and the lengths of the blocks of the one read are
+checked before anything is unpacked, the five counts before an array is, a channel's count before the channel; counts
+that need over 1,032 times the packed bytes (more than deflate can give) are refused. Unpacking stops one byte past what
+the counts allow; behind a mesh with hair up to 2^28 bytes are unpacked and dropped.
+
 ## Displacement
 
 Two modifiers and a slot in most materials (the table below is not all of them). `proxies` shows the modifiers'
