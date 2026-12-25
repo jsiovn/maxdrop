@@ -34,6 +34,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   scene. V-Ray's heights relative to the bounding box become one height per material, exact for instances at any scale;
   where its objects differ, the median and a line. An object that has a displacement modifier beside such a material
   gets a line.
+- Exposure control: with V-Ray the renderer, an active Physical Camera Exposure Control at its default physical scale
+  gives the cameras their exposure, as bright as V-Ray 5.2 renders it (measured): a Physical camera's own exposure value
+  or the control's global one. The scene camera's becomes the scene's view exposure, the others are named in the
+  report's render line. Its white balance and vignetting are a line each. Another physical scale, another renderer, a
+  view through no camera and any other exposure control are one line in the report, where there was none.
 
 ### Fixed
 

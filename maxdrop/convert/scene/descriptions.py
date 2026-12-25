@@ -43,6 +43,7 @@ OFFSET = "its object is offset from its pivot: the camera looks from the pivot, 
 NO_RECEIVE = "shadows: Receive Shadows is off: Blender has no such switch per object, it receives shadows"
 ENVIRONMENT = "environment"  # the label of an issue of the scene's environment (no node holds it)
 TONE_MAPPING = "tone mapping"  # the same for Corona's tone mapping
+EXPOSURE_CONTROL = "exposure control"  # the same for the scene's exposure control
 
 ChunkError = chunks.ChunkError
 
@@ -235,13 +236,14 @@ class SceneDescription:
 
     @property
     def camera_exposure(self):
-        """The scene camera's own exposure in stops, None without one."""
+        """The scene camera's exposure in stops, its own or the exposure control's, None without one."""
         return next((cd.exposure for cd in self.cameras.values() if self.camera in cd.users), None)
 
     @property
     def view_exposure(self):
-        """The stops the scene's view exposure takes, None to leave it: the scene camera's own, else Corona's. A file
-        without a camera whose Corona adds none (a model saved with Corona's defaults) leaves it."""
+        """The stops the scene's view exposure takes, None to leave it: the scene camera's (a VRayPhysicalCamera's own,
+        else what the exposure control gives it: convert.exposure), else Corona's. A file without a camera whose Corona
+        adds none (a model saved with Corona's defaults) leaves it."""
         own = self.camera_exposure
         if own is not None or self.exposure is None:
             return own

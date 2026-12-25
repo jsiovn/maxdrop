@@ -45,8 +45,10 @@ distance), fstop the f-number. Exposure (VRayPhysicalCamera; docs/FORMAT.md, "Ex
 5.2): exposure_stops, log2 of (12.5 / pi) ISO t / N^2 (mode 1, t the camera type's exposure time: 1 / shutter speed,
 shutter angle / 360 / frame rate, or 1 / frame rate + latency, the scene's frame rate 4800 / ticks per frame) or
 (1250 / pi) 2^-EV (mode 2, whatever the type), plus 2 log2(f / v) of the thin lens focused at d; mode 0 (off) gives
-None. A Physical camera's exposure belongs to the scene's exposure control, which is not read: None and no issue; its
-exposure_time is for Corona's Photographic Exposure (convert.tonemap).
+None. A Physical camera's exposure counts only under the scene's exposure control, which convert.exposure reads and
+gives the cameras: None here and no issue. Its values are read for that (exposure_ and what follows, balance the white
+balance, edges the vignetting; None for one that is animated, damaged or no number), f-number and time also for Corona's
+Photographic Exposure (convert.tonemap).
 
 Render settings: the RenderEnvironment object's chunk 0x0110 / 0x2000: width, height, pixel aspect and, when the
 render view is locked, its viewport index. Saved views: the Config stream's current layout, each viewport's view type
@@ -111,8 +113,11 @@ _VRAY = {"targeted": (8, 1), "target_distance": (5, 200.0), "film": (0, 36.0), "
          "shutter": (12, 200.0), "iso": (16, 100.0), "ev": (56, 13.0), "vignetting": (11, 0),
          "vignetting_amount": (39, 1.0), "clip": (32, 0), "near": (33, 0.0), "far": (34, 1000.0),
          "camera_type": (13, 0), "shutter_angle": (14, 180.0), "latency": (15, 0.0)}
-# a Physical camera's shutter: its unit (0, 1 seconds; 2, 3 frames), the seconds, the frames; read apart, for Corona
+# a Physical camera's shutter: its unit (0, 1 seconds; 2, 3 frames), the seconds, the frames; read apart, for Corona and
+# the exposure control, as its gain type (0 manual: the ISO counts, 1 target: the exposure value), ISO (no default is
+# known) and exposure value
 _SHUTTER_UNIT, _SHUTTER_SECONDS, _SHUTTER_FRAMES = (12, 3), (13, 0.001), (15, 0.5)
+_GAIN, _ISO, _EXPOSURE_VALUE = (22, 1), (23, None), (24, 6.0)
 _WHITE_BALANCE = (19, (0.999149, 0.999506, 1.0))  # VRayPhysicalCamera's white balance: a color, read apart
 _NEEDED = ("film", "focal", "fov_degrees", "zoom")
 STILL, CINEMATIC, VIDEO = 0, 1, 2
@@ -157,17 +162,18 @@ class CameraDescription:
     """One camera: kind PERSP or ORTHO; lens and sensor (mm; sensor_fit HORIZONTAL), fov the horizontal field of view
     (radians); shift_x, shift_y in image widths; clip_start, clip_end in meters (None: Blender's own); ortho_scale the
     orthographic width in meters; users the object indices of the nodes that share it, in walk order. exposure: stops
-    for the scene's view exposure (None: the camera has none); dof_distance: the focus distance in meters (None: depth
+    for the scene's view exposure (None: the camera has none), exposure_source the name of the exposure control that gives
+    it ("": the camera's own); dof_distance: the focus distance in meters (None: depth
     of field off) and fstop its f-number (None: Blender's)."""
     __slots__ = ("key", "name", "kind", "lens", "sensor", "fov", "shift_x", "shift_y", "clip_start", "clip_end",
-                 "ortho_scale", "users", "exposure", "dof_distance", "fstop")
+                 "ortho_scale", "users", "exposure", "exposure_source", "dof_distance", "fstop")
 
     def __init__(self, key, name, kind=PERSP, lens=50.0, sensor=STANDARD_SENSOR, fov=0.0, shift_x=0.0, shift_y=0.0,
                  clip_start=None, clip_end=None, ortho_scale=1.0, exposure=None, dof_distance=None, fstop=None):
         self.key, self.name, self.kind, self.lens, self.sensor, self.fov = key, name, kind, lens, sensor, fov
         self.shift_x, self.shift_y, self.clip_start, self.clip_end = shift_x, shift_y, clip_start, clip_end
         self.ortho_scale = ortho_scale
-        self.exposure, self.dof_distance, self.fstop = exposure, dof_distance, fstop
+        self.exposure, self.exposure_source, self.dof_distance, self.fstop = exposure, "", dof_distance, fstop
         self.users = []
 
     def __repr__(self):
@@ -248,6 +254,9 @@ def read_params(scene, i):
     if family == PHYSICAL:
         values["exposure_f_number"] = _known(block, _PHYSICAL["f_number"])
         values["exposure_time"] = _physical_time(block, scene)
+        values["exposure_gain"], values["exposure_iso"] = _known(block, _GAIN), _known(block, _ISO)
+        values["exposure_value"] = _known(block, _EXPOSURE_VALUE)
+        values["balance"], values["edges"] = balance_of(block, 25, 26, 27, 28), edges_of(block, 29, 30)
     if family == VRAY:
         values["breathing"] = 1.0
         values["frame_rate"] = reader_scene.TICKS_PER_SECOND / scene.ticks_per_frame
@@ -264,16 +273,31 @@ def read_params(scene, i):
 
 
 def _known(block, parameter):
-    """The number a camera's block holds as parameter (id, default), its default when not stored; None when it is
-    animated or no number."""
+    """The number a block holds as parameter (id, default), its default when not stored; None when it is animated,
+    damaged or no number."""
     pid, default = parameter
-    raw = block.get(pid)
-    return default if raw is None else None if isinstance(raw, pblock.Animated) else _number(raw, default)
+    if pid not in block:
+        return default
+    return _number(block.get(pid), default)
+
+
+def balance_of(block, kind, illuminant, kelvin, custom):
+    """(type, illuminant, kelvin, custom color) of 3ds Max's white balance, a Physical camera's or its exposure
+    control's, from the parameters of those ids: a new one's (6500 K daylight) when not stored, None as _known."""
+    color = block.get(custom) if custom in block else (1.0, 1.0, 1.0)
+    color = tuple(color[:3]) if isinstance(color, (tuple, list)) else ()
+    return (_known(block, (kind, 0)), _known(block, (illuminant, 0)), _known(block, (kelvin, 6500.0)),
+            color if len(color) == 3 and all(finite(c) for c in color) else None)
+
+
+def edges_of(block, on, amount):
+    """(vignetting on, its amount) of the same two, as balance_of."""
+    return _known(block, (on, 0)), _known(block, (amount, 1.0))
 
 
 def _physical_time(block, scene):
-    """The exposure time in seconds of a Physical camera's block, as Corona 12 takes it (docs/FORMAT.md, "Corona
-    lights"); None when a value it needs is animated or no number."""
+    """The exposure time in seconds of a Physical camera's block, as Corona 12 and the exposure control take it
+    (docs/FORMAT.md, "Corona lights", "Exposure control"); None when a value it needs is not known."""
     unit = _known(block, _SHUTTER_UNIT)
     if unit in (0, 1):
         return _known(block, _SHUTTER_SECONDS)
@@ -338,7 +362,7 @@ def _log_time(values):
 
 
 def exposure_stops(values, mm=1.0, target=None, issues=None):
-    """The exposure of a camera in stops, as V-Ray renders it, for the scene's view exposure: None for a camera
+    """A camera's own exposure in stops, as V-Ray renders it, for the scene's view exposure: None for a camera
     without one (a Free, Target or Physical camera, a VRayPhysicalCamera with the exposure off) or one that cannot be
     computed (an issue). Mode 1 takes the exposure time t of the camera type: a still camera's 1 / shutter speed, a
     cinematic one's shutter angle / 360 / frame rate, a video one's 1 / frame rate + latency; mode 2 ignores the type
@@ -371,16 +395,20 @@ def exposure_stops(values, mm=1.0, target=None, issues=None):
     else:
         issues.append(EXPOSURE_MODE % (mode,))
         return None
-    stops += _lens_stops(values, mm, target)
+    return in_range(stops + _lens_stops(values, mm, target), issues)
+
+
+def in_range(stops, issues):
+    """A camera's exposure within what Blender takes, an issue when it is not."""
     low, high = EXPOSURE_RANGE
-    if not low <= stops <= high:
-        clamped = min(high, max(low, stops))
-        issues.append(EXPOSURE_CLAMPED % (stops, clamped))
-        stops = clamped
-    return stops
+    if low <= stops <= high:
+        return stops
+    clamped = min(high, max(low, stops))
+    issues.append(EXPOSURE_CLAMPED % (stops, clamped))
+    return clamped
 
 
-def _white_balance_shows(wb):
+def white_balance_shows(wb):
     """Whether a white balance color changes the image: V-Ray multiplies channel c by (1 / wb_c) / the mean of the
     three 1 / wb (docs/FORMAT.md); a channel at or below 0 cannot be applied either."""
     if any(c <= 0 for c in wb):
@@ -466,7 +494,7 @@ def describe(key, name, values, meters=1.0, mm=1.0, target=None):
             cd.exposure = exposure_stops(values, mm, target, issues)
             if values["vignetting"] and values["vignetting_amount"]:
                 issues.append(VIGNETTING % values["vignetting_amount"])
-            if cd.exposure is not None and _white_balance_shows(values["white_balance"]):
+            if cd.exposure is not None and white_balance_shows(values["white_balance"]):
                 issues.append(WHITE_BALANCE % values["white_balance"])
     elif values["multipass"]:
         issues.append(MULTIPASS)

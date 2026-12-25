@@ -140,14 +140,15 @@ class Overrides(collections.namedtuple("Overrides", "gi reflection refraction di
 
 class Environment(collections.namedtuple("Environment", "renderer renderer_name map map_name map_issue use_map "
                                                         "background ambient tint level overrides sky own "
-                                                        "renderer_index",
-                                         defaults=(Overrides(), None, False, None))):
+                                                        "renderer_index index",
+                                         defaults=(Overrides(), None, False, None, None))):
     """The RenderEnvironment object: renderer the current renderer's ClassID (None without one) and renderer_name its
     class's name; map the environment map's object index (None: an empty slot), map_name its class's name and map_issue
     why it is not converted ("" for one that is, or is not in use); use_map the Use Map switch; background, ambient and
     tint colors as stored (0 to 1), level the light level, at frame 0; overrides V-Ray's or Corona's, with that renderer
     current; sky the convert.vraysky SkyDescription of a VRaySky or CoronaSky in use, which read() leaves None; own:
-    background, map and use_map are Corona's own environment's; renderer_index: the renderer's object index."""
+    background, map and use_map are Corona's own environment's; renderer_index: the renderer's object index, index the
+    RenderEnvironment's own."""
     __slots__ = ()
 
     @property
@@ -257,7 +258,7 @@ def read(scene):
         if renderer == classids.VRAY_RENDERER:
             overrides = _overrides(scene, refs[RENDERER_SLOT], issues)
         env = Environment(renderer, renderer_name, texmap, map_name, map_issue, use_map, background, ambient, tint,
-                          level, overrides, renderer_index=refs.get(RENDERER_SLOT))
+                          level, overrides, renderer_index=refs.get(RENDERER_SLOT), index=i)
         return (_corona(scene, refs[RENDERER_SLOT], env, issues) if renderer == classids.CORONA_RENDERER else env), \
             issues
     return None, issues

@@ -32,6 +32,7 @@ SC_TEXOUTPUT = 0x0C40
 SC_TEXMAP_CONTAINER = 0x1080
 SC_LAYER = 0x10F0
 SC_RENDER_ENVIRONMENT = 0x1010  # RenderEnvironment's superclass in every class directory
+SC_EXPOSURE_CONTROL = 0x1180
 SC_RENDERER = 0x0F00
 SC_SHADER = 0x10B0
 SC_SAMPLER = 0x1110
@@ -51,6 +52,7 @@ RENDER_ENVIRONMENT = ClassId(0xEE448B23, 0)
 VRAY_RENDERER = ClassId(0x73BAB286, 0x77F8FD0C)  # V-Ray 5's renderer (environment, environment_owner)
 CORONA_RENDERER = ClassId(0x62A85DCC, 0x523C3604)  # Corona 12 (corona_lights, corona_environment)
 SCANLINE_RENDERER = ClassId(0x00000001, 0)  # a new scene's (environment_color and every fixture not named here)
+PHYSICAL_CAMERA_EXPOSURE = ClassId(0x27964A9B, 0x2EA5376A)  # exposure_control
 # the operators of Corona 12's tone mapping (convert/tonemap.py), superclass SC_REF_TARGET
 CORONA_SIMPLE_EXPOSURE = ClassId(0xD074A0D6, 0x21915CE9)  # corona_lights
 CORONA_PHOTOGRAPHIC_EXPOSURE = ClassId(0x337EB141, 0x84C88698)  # corona_environment, as Reinhard and Filmic
@@ -254,6 +256,7 @@ CLASSES = {
     (SC_RENDERER, VRAY_RENDERER): "V-Ray 5, update 2.1",
     (SC_RENDERER, CORONA_RENDERER): "Corona",
     (SC_RENDERER, SCANLINE_RENDERER): "Scanline Renderer",
+    (SC_EXPOSURE_CONTROL, PHYSICAL_CAMERA_EXPOSURE): "Physical Camera Exposure Control",
     (SC_REF_TARGET, CORONA_SIMPLE_EXPOSURE): "SimpleExposureOperatorPlugin",
     (SC_REF_TARGET, CORONA_PHOTOGRAPHIC_EXPOSURE): "PhotographicExposureOperatorPlugin",
     (SC_REF_TARGET, CORONA_WHITE_BALANCE): "WhiteBalanceOperatorPlugin",

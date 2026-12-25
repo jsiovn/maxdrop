@@ -78,7 +78,8 @@ class Report:
         self.scene_camera = self.render_size = None  # the scene camera's name; "W x H" or NO_RENDER_SIZE
         self.scene_camera_note = None  # why the scene camera is the first one, when that is no issue
         self.exposure = None  # the scene's view exposure (stops): the scene camera's, else Corona's
-        self.exposure_source = ""  # whose it is when Corona's tone mapping has one, and that it is not applied
+        self.exposure_source = ""  # whose it is: an exposure control's, or when Corona's tone mapping has one; and
+        # that it is not applied
         self.exposure_others = []  # [(camera name, its exposure or None)] of the cameras whose exposure differs
         self.hidden = self.unrenderable = self.frozen = self.groups = self.dropped_uv_layers = 0
         self.unknown_controller_nodes = 0  # their issues, listed by class in unknown_controllers instead
@@ -400,6 +401,8 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
         cds = list(getattr(desc, "cameras", {}).values())
         own = next((cd for cd in cds if camera in cd.users), None)
         rep.exposure = own.exposure if own is not None else None
+        if own is not None and own.exposure_source:
+            rep.exposure_source = " (%s)" % own.exposure_source
         if corona is not None:
             rep.exposure_source = " (%s)" % corona.source if rep.exposure is None else OWN_EXPOSURE % corona.source
             cds = [cd for cd in cds if cd.exposure is not None]  # one without an exposure of its own gets Corona's too

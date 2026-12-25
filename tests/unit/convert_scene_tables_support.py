@@ -396,7 +396,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
               _C + "it takes the map of the material's displacement"] * 2,
           # one of its four is off, one off in renders
           "modifier_switches": [_C + _OTHER_RENDERER % "Corona"] * 2,
-          "exposure_vray": [NO_DECAY],  # its Omni
+          "exposure_vray": ["VRay Exposure Control: not imported: 3ds Max may show the scene brighter, darker or in other "
+                            "colors", NO_DECAY],  # its Omni
+          "exposure_control": ["camera: its white balance (4000 K) is not imported"],  # FixtureCtlManual's
           "proxies": [_C + _OTHER_RENDERER % "Corona", _V + _OTHER_RENDERER % "V-Ray",
                       "proxy: 'proxies.cgeo' not found"],
           "corona_proxy": ["proxy: 'corona_proxy.cgeo': its point cloud, what the viewport shows, is not read"],

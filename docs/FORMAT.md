@@ -2300,7 +2300,7 @@ control exposes the image (its 1500 row, about 8.23 times the unexposed pixel) a
 except the VRayLight's pixel, which stays at its 1500 value (Omni / Free Light 1.504 at both); Logarithmic tone-maps
 (not linear) and its active switch does not stop it. Pseudo Color shows false colors when active (not a row) and
 nothing when inactive. 3ds Max gamma 2.2 changes nothing here (Omni 180 grey 0.7049, white
-0.9986). MaxDrop reads no exposure control: its rules are those of a scene without one. By setting and camera:
+0.9986). MaxDrop's light rules are those of a scene without one; the control is the cameras' exposure. By setting and camera:
 [Exposure control, measured](#exposure-control-measured).
 
 **VRayIES power, measured** (the same scene, an isotropic LM-63 file of 100 cd, whose flux is 1256.6 lm, with rated
@@ -2722,7 +2722,7 @@ factor** below. A white balance preset stores its color in 19 (FixtureExpTint's 
 other from the default 4: 1 white, 2 0.75 0.886365 1, 3 0.816122 0.889125 1, 4 the color above, 5 1 0.890094 0.755618, 6
 1 0.825353 0.628004, 7 white; 0 (after 4), 8 and 9 (after 7) left the color as it was, whether they set or keep one is
 not measured (maxdiff of 4 -> 0 changes 37 only). What each preset stands for is not read. **Physical**, block 0: 6 f-number (float, 8); its exposure (22 exposure gain
-type, 23 ISO, 24 exposure value) counts only under the scene's exposure control, not read: [Exposure
+type, 23 ISO, 24 exposure value) counts only under the scene's exposure control: [Exposure
 control](#exposure-control). The camera type sets the exposure time of mode 1 (**Exposure factor**). The exposure
 fixture (its cameras all still ones)
 (`tools/fixtures/exposure.ms`, system unit millimeters; values read back through `maxdrop/reader`; the column heads
@@ -2853,7 +2853,7 @@ term is left out (not measured); f-number, shutter speed or ISO at or below 0, o
 exposure, a line. The scene camera's exposure becomes the scene's view exposure (build/cameras.py). Vignetting on with
 an amount, and a white balance (19) whose channel factors (1 / wb_c over the mean of the three) are off 1 by more than
 1 % with the exposure imported (the default preset 4's color is within 0.05 %; a channel at or below 0 too), are lines in the report; a
-Physical camera's exposure has none (the exposure control it depends on is not read). Distortion, tilt and a
+Physical camera's exposure counts only under the scene's exposure control ([Exposure control](#exposure-control)). Distortion, tilt and a
 multi-pass effect are lines in the report. The render size and pixel aspect go to the Blender scene, with the scene
 camera, only for a file that has a camera (build/cameras.py).
 
@@ -3637,8 +3637,8 @@ Scattering's), a linked Vector input, 4.3, 4.4, 5.0 and 5.1, GPU rendering.
 ## Exposure control
 
 What a file stores for the scene's exposure control (Rendering > Environment > Exposure Control), and what V-Ray 5.2
-renders with one (maxdrop-zuw.4.7; 3ds Max 2020). MaxDrop does not read it: this section is a probe, its last table
-says which rules are possible. None of the corpus scenes A, B and C has one.
+renders with one (maxdrop-zuw.4.7; 3ds Max 2020). MaxDrop imports the Physical Camera control at physical scale 1500;
+the end of this section says how, its last table which rules are possible. None of the corpus scenes A, B and C has one.
 
 **Where it is.** Reference 11 of the RenderEnvironment object ([Environment](#environment)), superclass `0x1180`; a new
 scene has none and the reference is not there (two saves of a scene without one, one with it). Its two switches are
@@ -3804,6 +3804,16 @@ lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
 | Logarithmic, also when not active; Pseudo Color when active | no-go: a tone curve, false colors; a line | the class, chunk `0x4000` | with V-Ray's |
 | none, or not active (but Logarithmic) | today's import is right | chunk `0x4000` | none |
 | any, the Scanline Renderer current | no-go: a tone curve (Physical Camera; the others not measured) | the current renderer | none |
+
+**In MaxDrop** (`maxdrop/convert/exposure.py`, maxdrop-r9a.21). With V-Ray current, the control active and the view 3ds
+Max renders through an imported camera, the Physical Camera control at physical scale custom 1500 gives every camera
+log2(526.49) − EV stops, EV by the table above, clamped to Blender's −32 .. 32 (a line); a VRayPhysicalCamera with its
+exposure on keeps its own. The scene camera's becomes the scene's view exposure, the others are named in the report. In
+exposure_control FixtureCtlManual gets 0.8964 stops, FixtureCtlTarget 3.5402. Beside it a line each: the white balance
+that counts, when it is not the default illuminant, 6500 K or a neutral color, and vignetting, of whichever of the
+camera and the control the bullets above say. One line and no exposure: another physical scale, another renderer, a view
+that is not stored or looks through no imported camera, a setting that is animated, damaged or not stored, and any other
+control that is active (Logarithmic also when it is not). A setting that only some cameras need costs only those theirs.
 
 Not measured: any of them under Corona; a view through no camera; the environment, a sun and a sky under Logarithmic and
 Pseudo Color (under Automatic the background only); a VRayLight in another unit at another physical scale; the

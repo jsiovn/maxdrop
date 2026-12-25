@@ -497,6 +497,9 @@ class _Block:
     def get(self, pid, default=None):
         return self.stored.get(pid, default)
 
+    def __contains__(self, pid):
+        return pid in self.stored
+
 
 class Params(unittest.TestCase):
     def test_animated_or_no_number_takes_the_default(self):

@@ -118,8 +118,9 @@ size (None, or a size of None, when not stored: the report says so; an issue whe
 camera of the view 3ds Max renders (convert.cameras render_camera, with describe(..., views) the file's saved views;
 read() reads them), else the first camera: desc.camera_note says why when that view looks through no camera (the
 report's render line), an issue when the saved views cannot be read. Scene-level issues have the index None (the
-report labels them "scene") or a label of their own (ENVIRONMENT, TONE_MAPPING), a string the report uses as it is.
-With Corona current the exposure of its tone mapping (convert.tonemap) is desc.exposure; the scene camera's own comes
+report labels them "scene") or a label of their own (ENVIRONMENT, TONE_MAPPING, EXPOSURE_CONTROL), a string the report uses as it
+is. With V-Ray current the scene's exposure control (convert.exposure) gives the cameras their exposure.
+With Corona current the exposure of its tone mapping (convert.tonemap) is desc.exposure; the scene camera's comes
 before it (desc.view_exposure).
 
 Look At: the matrices of a node aimed by a Look At controller or a LookAt Constraint are the ones 3ds Max computes
@@ -206,8 +207,8 @@ from .. import cameras, colors, extrude, ies, lights, modifiers as rules, primit
 from .descriptions import (
     MESH, CURVE, EMPTY, LIGHT, CAMERA, EMITTER, ADAPTIVE, UV_FIRST, UV_NAME, MAX_EDGE_MASKS, MAX_BUILT_CORNERS,
     MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE, SEAM_STAYS,
-    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, ChunkError, CurveError,
-    MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS,
+    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, EXPOSURE_CONTROL,
+    ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS,
     look_at_description, MeshDescription, SplineDescription, CurveDescription, LayerDescription, SceneDescription,
     blender_matrix, determinant3,
 )

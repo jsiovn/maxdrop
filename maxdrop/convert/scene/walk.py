@@ -10,11 +10,11 @@ import math
 from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
-from .. import cameras, colors, coronasky, displace, environment, ies, lights, modifiers as rules, primitives, \
-    proxies, skylight, stackeval, tonemap, vraysky
+from .. import cameras, colors, coronasky, displace, environment, exposure, ies, lights, modifiers as rules, \
+    primitives, proxies, skylight, stackeval, tonemap, vraysky
 from .descriptions import (
-    _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
-    MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
+    _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, EXPOSURE_CONTROL, LIGHT,
+    look_at_description, MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
 )
 from .curves import sheared
 from .meshes import normal_edges
@@ -263,6 +263,10 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         desc.issues.append((desc.camera, "camera: %s" % reason))
     seen = cameras.rendered_view(desc.render, views)
     unbuilt = seen is not None and seen[1] == cameras.CAMERA_VIEW and (seen[2] is None or seen[2] != desc.camera)
+    of_cameras, issues = exposure.expose(scene, env, desc.cameras.values(), camera_params,
+                                         seen is not None and seen[1] == cameras.CAMERA_VIEW and not unbuilt)
+    desc.issues.extend((i, "camera: %s" % x) for i, x in of_cameras)
+    desc.issues.extend((EXPOSURE_CONTROL, x) for x in issues)
     through = next((n.camera for n in desc.nodes if n.index == desc.camera), None)  # its key: (base object, ...)
     desc.exposure, issues = tonemap.read(scene, env, camera_params[through[0]] if through is not None else None,
                                          unbuilt, desc.camera_exposure is not None)
