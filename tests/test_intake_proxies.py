@@ -37,6 +37,7 @@ except ImportError:  # optional here: CI installs it, Blender ships it
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 TRIANGLE = [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)]
+NOT_VRMESH = "not a .vrmesh file of the layout V-Ray 5.2 writes"
 VRMESH = vrmesh([[(GEOMETRY, voxel(mesh_channels(*TRIANGLE)))]])
 CGEO = cgeo([block(MESH, mesh(*TRIANGLE))])
 ALL_OUT = "every proxy file left out: with them the scene is over "
@@ -115,7 +116,7 @@ class FirstBytes(Proxies):
             with self.subTest(references=references is not None):
                 r = archive.unpack(path, dest_parent=self.out, references=references)
                 self.assert_holds(r, "good.vrmesh")
-                self.assertEqual(r.refused, [(n, "not a .%s file" % n.split(".")[1]) for n in names[:-1]])
+                self.assertEqual(r.refused, [(n, NOT_VRMESH if n.endswith(".vrmesh") else "not a .cgeo file") for n in names[:-1]])
                 self.assertEqual(os.listdir(self.out), ["pack"])
                 shutil.rmtree(r.folder)
 
@@ -125,8 +126,8 @@ class FirstBytes(Proxies):
         r = self.unpack(path, "a.vrmesh", "b.jpg")
         self.assert_holds(r, "b.jpg")
         self.assertEqual(r.collided, ["far/b.jpg"])
-        self.assertEqual(r.refused, [("s/a.vrmesh", "not a .vrmesh file"),
-                                     ("far/A.vrmesh", "not tried: the copy nearer the scene is not a .vrmesh file")])
+        self.assertEqual(r.refused, [("s/a.vrmesh", NOT_VRMESH),
+                                     ("far/A.vrmesh", "not tried: the copy nearer the scene is " + NOT_VRMESH)])
 
     def fault(self, data, name):
         path = os.path.join(self.tmp, name)

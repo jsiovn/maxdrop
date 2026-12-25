@@ -243,7 +243,8 @@ def proxy_fault(path):
         return None
     with open(path, "rb") as f:
         if extension(os.path.basename(path)) == "vrmesh":
-            return None if f.read(len(_VRMESH_MAGIC)) == _VRMESH_MAGIC else "not a .vrmesh file"
+            return None if f.read(len(_VRMESH_MAGIC)) == _VRMESH_MAGIC else \
+                "not a .vrmesh file of the layout V-Ray 5.2 writes"
         lead = f.read(_CGEO_LEAD.size)
         if len(lead) == _CGEO_LEAD.size:
             first, length = _CGEO_LEAD.unpack(lead)

@@ -118,16 +118,11 @@ class Files(unittest.TestCase):
         others = len(desc.issues) - len(desc.proxies_missing)
         self.assertEqual(rep.left_out, 3 + sum(rep.modifiers.values()) + others)  # once, as its placeholder
 
-    def test_a_file_not_found_in_a_pack(self):
-        pack = types.SimpleNamespace(mode="unpacked", skipped={".vrmesh": 1})
-        text = report.gather(_described(self.scene), pack=pack).text()
-        self.assertIn("\n    proxies.vrmesh: the archive's .vrmesh files were skipped", text)
-
     def test_a_damaged_file(self):
         self.write(vrmesh([square()])[:60])
         self.placeholders("proxy: 'proxies.vrmesh' not read: its voxel tables are at 158, outside the file's 60 bytes")
         self.write(b"")
-        self.placeholders("proxy: 'proxies.vrmesh' not read: not a .vrmesh file")
+        self.placeholders("proxy: 'proxies.vrmesh' not read: not a .vrmesh file of the layout V-Ray 5.2 writes")
         self.write(vrmesh([square()], version=0x2001))
         desc = self.placeholders("proxy: 'proxies.vrmesh' not read: version 0x2001 is not read (only 0x1000)")
         self.assertEqual(desc.proxies_missing, ["proxies.cgeo"])

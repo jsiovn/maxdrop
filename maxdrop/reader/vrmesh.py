@@ -135,7 +135,7 @@ def _tables(f, size, frame, asked):
     """(the number of frames, [(offset, flags)] of frame's voxels, the offset of the tables)."""
     head = f.read(_HEAD.size)
     if head[:len(MAGIC)] != MAGIC:
-        raise VrmeshError("not a .vrmesh file")
+        raise VrmeshError("not a .vrmesh file of the layout V-Ray 5.2 writes")  # V-Ray opens others, older ones
     if len(head) != _HEAD.size:
         raise VrmeshError("the file ends inside its head")
     _magic, version, tables = _HEAD.unpack(head)

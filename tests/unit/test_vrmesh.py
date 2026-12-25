@@ -249,8 +249,8 @@ class Damaged(unittest.TestCase):
         self.assertTrue(issubclass(vr.VrmeshError, errors.MaxFileError))
 
     def test_not_a_vrmesh(self):
-        self._refused(b"", "not a .vrmesh file")
-        self._refused(b"Ogawa" + bytes(100), "not a .vrmesh file")
+        self._refused(b"", "not a .vrmesh file of the layout V-Ray 5.2 writes")
+        self._refused(b"Ogawa" + bytes(100), "not a .vrmesh file of the layout V-Ray 5.2 writes")
         self._refused(vrmesh([[(GEOMETRY, voxel(quad()))]], version=0x2001), r"version 0x2001 is not read \(only 0x1000\)")
 
     def test_a_missing_file(self):
@@ -259,7 +259,7 @@ class Damaged(unittest.TestCase):
                 vr.read(os.path.join(folder, "none.vrmesh"))
             empty = os.path.join(folder, "empty.vrmesh")
             open(empty, "wb").close()
-            with self.assertRaisesRegex(vr.VrmeshError, "not a .vrmesh file"):
+            with self.assertRaisesRegex(vr.VrmeshError, "not a .vrmesh file of the layout V-Ray 5.2 writes"):
                 vr.read(empty)
 
     def test_offsets(self):

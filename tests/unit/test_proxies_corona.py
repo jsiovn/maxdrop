@@ -256,7 +256,7 @@ class BothClasses(unittest.TestCase):
             found = real(table, value)
             return None if found is None else found._replace(path="one.bin", resolved="")
         for data, right, wrong, reason in (
-                (folded(), "CProxy", "VRayProxy", "proxy: 'one.bin' not read: not a .vrmesh file"),
+                (folded(), "CProxy", "VRayProxy", "proxy: 'one.bin' not read: not a .vrmesh file of the layout V-Ray 5.2 writes"),
                 (vrmesh([square()]), "VRayProxy", "CProxy", "proxy: 'one.bin' not read: not a .cgeo file")):
             self.write("one.bin", data)
             with mock.patch.object(assets.AssetTable, "entry", entry):
