@@ -45,6 +45,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   the control's defaults. Its white balance is a line in the report, and so is a mode or a picked camera that was not
   measured.
 
+### Changed
+
+- Lights: a CoronaLight of cylinder shape is a glowing mesh, the cylinder's side without its ends, scaled with its node,
+  and lights the scene in Cycles as Corona 12 does (measured, within 2 %). It was a point light, which left the floor
+  under a lying one 0.8 times as bright and the floor under a standing one up to 300 times. EEVEE shows the mesh glowing
+  but takes no light from it, where it had the point light's; the line in the report says so. One with an IES file
+  that is read stays a point light.
+
 ### Fixed
 
 - Modifiers: the modifiers above a VRayDisplacementMod or a CoronaDisplacementMod are evaluated or kept as Blender

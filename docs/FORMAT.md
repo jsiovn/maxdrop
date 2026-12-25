@@ -4230,7 +4230,7 @@ had not switched the gamma on before switching it off rendered every Bitmap deco
 Bitmap (0.502 with the gamma off) is the control to render first.
 
 **A CoronaLight in MaxDrop** (`maxdrop/convert/lights/corona.py`, maxdrop-zuw.4.15). A sphere is a point light of its
-radius, a rectangle and a disk an area light of their whole size where the node stands. Blender's power per side,
+radius, a rectangle and a disk an area light of their whole size where the node stands (a cylinder a mesh: below). Blender's power per side,
 times Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in lx, with A in m², a
 disk's that of its polygon of `segments` corners. So Corona's brightness is met at Light Strength 1. Emitting on both
 sides, the side Blender's area light has keeps its whole power (Corona doubles the flux in every unit; a VRayLight in
@@ -4249,10 +4249,18 @@ imported: a line in the report each.
 above; 4.2.23 and 4.5.16 render the same but for the IES files, 0.995 and 1.009 of Corona there). A line in the report
 each.
 
-- **Cylinder**: a point light of its radius where the node stands, the cylinder's lower end, with the flux of the units
-  above from the side area 2 r n sin(π / n) h of its polygon of n = `segments` corners. Blender has no cylinder light: a
-  sphere sheds the flux evenly, so the floor under the lying cylinder gets 9.910 (Corona 11.851, 0.84 of it in every
-  unit), and as much under the standing one, where Corona's dark end leaves 0.032310.
+- **Cylinder** (`corona_cylinder`, maxdrop-em3.172): Blender has no cylinder light, so it is a glowing mesh, as a V-Ray
+  mesh light is: the side of its polygon of n = `segments` corners (64 below 3, at most 1024) from where the node stands
+  along +Z, a corner on +X, bright outside, black inside, no ends. Its radiance is I in the default unit,
+  I / (683 π A) in lm, I / (683 A) in cd and I / (683 π) in lx, A = 2 r n sin(π / n) h the side's area without the
+  node's scale: the scale widens the mesh and so the flux. The imported light, radius 50 and height 400, intensity 1000,
+  lying: 11.852, 0.044238, 0.13898, 0.0054970 in the four units (Corona 11.851, 0.044223, 0.13896, 0.0055242); standing
+  0.032549 (0.032310). The flux of one of radius 25 and height 200 at a scale of 2, 1, 1: 1.510 times the unscaled one's
+  (1.502); 1, 2, 1: 1.574 (1.588); 1, 1, 2: 2.000 (1.999); 2, 2, 2: 3.997 (3.999). 1.3.0 made it a point light of its
+  radius, 9.910 under the lying and the standing one. "On" and 122, 128 and 119 are the object's, which casts no shadow,
+  as no Blender light blocks another's (whether Corona's cylinder blocks one: not measured). EEVEE shows it glowing and
+  lights nothing with it (rendered on 4.2.23 and 5.2, its raytracing off and on). With an IES file read it is a point
+  light: next.
 - **IES**: a file found (as a VRayIES's) and read makes it a point light with an IES Texture, its flux the one of its
   unit whatever the file's. The isotropic file gives 0.03708 at 1000 lm and 0.11649 at 1000 cd (1.005 of Corona), a cone
   of 30 degrees puts 1.500 W on the floor (1.019). The file is turned as a VRayIES's of no rotation, as measured. A
@@ -4293,8 +4301,9 @@ each.
   face, a disk's over its square, as Corona lays it. `Light.color` multiplies the nodes, so it is
   white; EEVEE ignores the nodes and draws that white. A 3D map in object space takes Texture Coordinate > Object: the
   light's own space on 4.5 and 5.2, the world's on 4.2 (rendered); one in world space and a Falloff read the light's
-  face as a surface. Blender's point light has one UV all over: a sphere, a cylinder and a light with an IES file keep
-  their color, where Corona's wear the map. A map made of colors alone gives its color to a light of any shape.
+  face as a surface. Blender's point light has one UV all over: a sphere and a light with an IES file keep
+  their color, where Corona's wear the map; so does a cylinder, whose light with a map was not rendered. A map made of
+  colors alone gives its color to a light of any shape.
 
 **A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier
 (the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
