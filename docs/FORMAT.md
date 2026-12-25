@@ -4645,8 +4645,9 @@ More on the cases, all *session* but the welded box:
   group per side or with none moves alike; a side view gives the same 2.887). A box whose top is an element of its own, as the
   fixture's other boxes, comes apart, and its top moves by the whole d. V-Ray does the first only with keepContinuity.
 - The scale: d x the axis' scale / the arithmetic mean of the three. At 1, 1, 2 the move along Z is x 1.5; at 2, 1, 1 and
-  at 1, 2, 1 x 0.75; at 0.5, 1, 1 x 1.2; at 1, 1, 4 x 2; at 2, 2, 2 x 1; the same for a slot (1, 1, 2 and 2, 2, 2). A plane
-  mirrored in X moves as the one that is not.
+  at 1, 2, 1 x 0.75; at 0.5, 1, 1 x 1.2; at 1, 1, 4 x 2; at 2, 2, 2 x 1; the same for a slot (1, 1, 2 and 2, 2, 2). A node
+  mirrored in X by its matrix (a plane, a box, the box also at -1, 1.5, 2) moves as the one that is not: the sign of a
+  scale does not count. (MAXScript's `.scale = [-1,1,1]` negates all three axes, which turns the node over.)
 - Black: only a CoronaColor of exactly 0 that is the map itself moves nothing, at every pair of levels tried (1 to 4, -1 to
   4, 2 to 2). At 0.0001 it moves by levelMin, as do a black VRayColor, Checker or Mix, an Output of a black CoronaColor and
   a CoronaMix of two. A CoronaColor of 1 at multiplier 2 gives 7 between 1 and 4 (no clamp), a pure red or blue one 2 (m is
