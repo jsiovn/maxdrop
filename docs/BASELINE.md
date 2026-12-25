@@ -690,8 +690,8 @@ not 1 where a multiplier is not 1, nor under an image of light and dark parts; [
 
 Proxies, displacement, exposure controls and the cylinder CoronaLight, measured on 2026-12-25 and 26 on the 1.4.0
 release candidate: the add-on at `4a1a2cf`, its manifest still 1.3.0 (the release bumps it); the proxies' cap once more
-at `9e20535`, which changes nothing else that is measured here. The machine of 1.3.0's gate, Blender 5.2.0 where no
-version is named.
+at `553ec03`, which changes nothing else that is measured here (scene A again: 16.3 s, 1.50 GB). The machine of 1.3.0's
+gate, Blender 5.2.0 where no version is named.
 
 The answer is yes. One proxy of the fixtures does not match what 3ds Max shows: FixtureVoxFramesAnim plays its file from
 another frame, and MaxDrop builds every file's first frame and says so in a line. That is the rule put back to a line,
@@ -773,8 +773,8 @@ material on the same object, of one color, moves by about 17 mm.
 | displacement_corona, _dense | the same | 11 of 11 within 0.003 mm |
 | the dense plane with a displacing material, Cycles | 5 % of the move or 0.05 mm | V-Ray 0.024 mm, Corona 0.021 mm off, with the method set by hand; as imported both are bump only, their moves being longer than the edge of 0.6 mm |
 | a slot of one color, Cycles | the same | V-Ray 0.866 for 0.866 mm, Corona 2.500 for 2.499 mm |
-| exposure_control | the factor, 0.1 % | 0.8964 stops; the other camera 3.5403 |
-| exposure_vray | the factor, 0.1 % | 0.6366 (-0.6515 stops) |
+| exposure_control | the factor, 0.1 % | 1.8614 for 1.8614; the other camera 11.634 for 11.634 |
+| exposure_vray | the factor, 0.1 % | 0.63662 for 0.63662, mode 105, the one the file has |
 | corona_lights, the cylinder | 5 % | lying 1.000, standing 1.014; in Corona's own setup lying 0.995 to 1.000 in the four units, standing 1.007 |
 
 - Not compared: a height map on the slot of a box of 12 faces. MaxDrop adds no mesh detail for a slot, so only its
