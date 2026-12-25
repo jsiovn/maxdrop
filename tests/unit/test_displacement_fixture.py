@@ -127,14 +127,16 @@ class DisplacementParameters(unittest.TestCase):
         records = {r["name"]: dict({p[1]: p[3] for p in r["params"] if p[1] != "texmap"}, map=r["map_class"])
                    for r in _params("displacement_corona")}
         base = records["FixtureDCBitmap"]
-        self.assertEqual((base["levelMin"], base["levelMax"], base["mapSource"], base["useWaterLevel"], base["overrideSize"]),
-                         (-1, 3, 1, 0, 0))
+        self.assertEqual([base[k] for k in ("levelMin", "levelMax", "mapSource", "useWaterLevel", "overrideSize")],
+                         [-1, 3, 1, 0, 0])
         color = {"map": "CoronaColor"}
         want = {"Control": dict(color, levelMin=0, levelMax=5), "Welded": dict(color, levelMin=0, levelMax=5),
                 "Bitmap": {}, "CrnBitmap": {"map": "CoronaBitmap"}, "Checker": {"map": "Checker"},
                 "ObjectMtl": {"map": None, "mapSource": 0}, "ObjectMtlNone": {"map": None, "mapSource": 0},
-                "NoMap": {"map": None}, "Water": {"useWaterLevel": 1}, "OffRender": {}, "Equal": {"levelMin": 2, "levelMax": 2},
-                "World": {"overrideSize": 1, "sizeType": 1, "worldSize": 0.5}, "Screen": {"overrideSize": 1, "screenSize": 4},
+                "NoMap": {"map": None}, "Water": {"useWaterLevel": 1}, "OffRender": {},
+                "Equal": {"levelMin": 2, "levelMax": 2},
+                "World": {"overrideSize": 1, "sizeType": 1, "worldSize": 0.5},
+                "Screen": {"overrideSize": 1, "screenSize": 4},
                 "Turbo": {}, "FFD": {}, "Uneven": {}, "SharedA": {}, "SharedB": {},
                 "ConstGrey": dict(color, levelMin=1, levelMax=4), "ConstBlack": dict(color, levelMin=1, levelMax=4)}
         self.assertEqual({"FixtureDC" + name for name in want}, set(records))
@@ -191,8 +193,8 @@ class MaterialSlots(unittest.TestCase):
         self.assertGreater(len(switches), 5)
 
     def test_coronas_slots(self):
-        """The oracle's CoronaPhysicalMtl and CoronaLegacyMtl slots with a map: (switch, minimum, maximum, water level on)
-        is (on, -0.5, 2, off) but where the material's name says otherwise."""
+        """The oracle's CoronaPhysicalMtl and CoronaLegacyMtl slots with a map: (switch, minimum, maximum, water level
+        on) is (on, -0.5, 2, off) but where the material's name says otherwise."""
         keys = {tuple(classids.CORONA_PHYSICAL_MTL): (325, 326, 321, 322, 323),
                 tuple(classids.CORONA_LEGACY_MTL): (154, 174, 207, 208, 316)}
         slots = {}

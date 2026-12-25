@@ -101,8 +101,8 @@ class Heights(unittest.TestCase):
                                delta=TOLERANCE)
 
     def test_corona_modifiers(self):
-        """d = levelMin + (levelMax - levelMin) x m for every CoronaDisplacementMod with an image, its own or with mapSource
-        0 the material's, whatever the material's levels and the size of its subdivision."""
+        """d = levelMin + (levelMax - levelMin) x m for every CoronaDisplacementMod with an image, its own or with
+        mapSource 0 the material's, whatever the material's levels and the size of its subdivision."""
         checked = 0
         for name in CORONA:
             for record in _lines(name, "params"):
