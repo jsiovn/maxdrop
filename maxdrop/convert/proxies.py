@@ -100,7 +100,7 @@ class Lookup:
             return None, None, proxy.lines + [self.past_cap(stand)]
         if isinstance(found, MaxFileError):
             return None, None, proxy.lines + ["proxy: %r not read: %s" % (proxy.name, found)]
-        weight = vrmesh.weight(found.data, 0 if proxy.reader is vrmesh else len(found.normals))
+        weight = vrmesh.weight(found.data, _normals(proxy.reader, found))
         if weight > self._left:
             return None, None, proxy.lines + [self.past_cap(stand)]
         self._left -= weight  # here, not when it is made: the data itself is held until then
@@ -118,7 +118,9 @@ class Lookup:
         return _placed(found.data, False, scale), (found.normals, found.corners), lines
 
     def room(self, stand, data):
-        weight = vrmesh.weight(data) - self._paid.get(stand, 0)
+        proxy = self._proxies[stand]
+        held = self._read.get((proxy.reader, proxy.path))  # a .cgeo's normals stay while another stand-in waits for it
+        weight = vrmesh.weight(data, _normals(proxy.reader, held)) - self._paid.get(stand, 0)
         if weight > self._left:
             return False
         self._left -= weight
@@ -190,6 +192,11 @@ class Lookup:
             raise MaxFileError("no parameter block (reference slot 0)")
         return pblock.ParamBlock2.from_chunk(scene.chunk(target), scene.refs(target), refs, len(scene),
                                              (entry.superclass, entry.class_id))
+
+
+def _normals(reader, found):
+    """How many normals found, what reader gave of a file (or None, or its error), holds beside its mesh."""
+    return len(found.normals) if reader is cgeo and isinstance(found, cgeo.Proxy) else 0
 
 
 def names(missing):

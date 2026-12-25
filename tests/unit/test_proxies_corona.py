@@ -248,6 +248,23 @@ class BothClasses(unittest.TestCase):
                 mock.patch.object(proxies.cgeo, "read_stream", lambda f, size, *_a, **_k: found(f, size)):
             self.assertEqual({n.kind for n in nodes_of(_described(self.scene), "CProxy").values()}, {conv.EMPTY})
 
+    def test_the_normals_share_comes_back_with_the_normals(self):
+        """The mesh above weighs 7 while its normals are held and 6 without them: they are until the last proxy of the
+        file, in another unit here, has asked."""
+        normals = [(0.0, 0.0, 1.0)] * 6
+        data = cgeo([block(MESH, mesh(*SQUARE, normals, [(0, 1, 2), (3, 4, 5)],
+                                      maps={1: ([(0.0, 0.0, 0.0)] * 13, [(0, 1, 2)] * 2)}))])
+        file = proxies.cgeo.read_stream(io.BytesIO(data), len(data))
+        lookup = proxies.Lookup(None, None, None, 0.001)
+        for k, unit in enumerate((None, 1.0)):
+            lookup._proxies[k] = proxies._Proxy(proxies.cgeo, "a.cgeo", "a.cgeo", None, False, False, 1.0, unit, [])
+        lookup._waiting[proxies.cgeo, "a.cgeo"] = 2
+        with mock.patch.object(proxies.cgeo, "read", return_value=file):
+            for stand, spent in ((0, 7), (1, 13)):
+                made, _normals, _lines = lookup.mesh(stand)
+                self.assertTrue(lookup.room(stand, made))
+                self.assertEqual(proxies.MAX_PROXY_CORNERS - lookup._left, spent)
+
     def test_the_class_names_the_reader_not_the_file(self):
         """Both classes name one file: each is read by its own reader."""
         real = assets.AssetTable.entry
