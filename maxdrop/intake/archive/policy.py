@@ -117,6 +117,14 @@ class _OverLimit(PackError):
         self.needs = needs  # the free bytes the whole unpack asks for when the disk is short of them, else 0
 
 
+# Why a proxy file whose data in the archive is damaged is left out.
+DAMAGED = "damaged, its data cannot be unpacked"
+
+
+class _DamagedEntry(PackError):
+    """The data of one entry cannot be unpacked: an unpack ends with it, except for a proxy file."""
+
+
 def password_message(path):
     """The one message for a pack with a password, whichever backend found it and on which entry."""
     return "%s is password-protected: MaxDrop does not ask for passwords. %s" % (os.path.basename(path),

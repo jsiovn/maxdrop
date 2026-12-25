@@ -29,13 +29,15 @@ def _system32():
 
 
 class ToolFailed(Exception):
-    """A program ended without doing its job; the next program may do better."""
+    """A program ended without doing its job; the next program may do better. code: its exit code, when it ended by
+    itself while unpacking."""
 
-    def __init__(self, tool_label, detail, output=""):
+    def __init__(self, tool_label, detail, output="", code=None):
         super().__init__("%s: %s" % (tool_label, detail))
         self.tool_label = tool_label
         self.detail = detail
         self.output = output
+        self.code = code
 
 
 def _environment():

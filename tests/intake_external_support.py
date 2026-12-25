@@ -69,3 +69,50 @@ class TempCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="maxdrop-ext-")
         self.addCleanup(external._remove_tree, external._long(self.tmp))
+
+
+FAKE_RAR = rar5_header(1)
+PLAN = ["pack\\scene.max", "pack\\maps\\wood.jpg"]
+
+
+class StandIn(TempCase):
+    """A backend with Python standing in for the unpacker: scripts holds what each flavor runs."""
+
+    # Writes each name of its list file into out, under its base name.
+    WRITE_LISTED = ("import os, sys\nout, names = sys.argv[1], sys.argv[2]\n"
+                    "for n in open(names, encoding='utf-8').read().split('\\n'):\n"
+                    "    if n:\n"
+                    "        open(os.path.join(out, n.replace('\\\\', '/').rsplit('/', 1)[-1]), 'wb').write(b'X')\n")
+
+    def setUp(self):
+        super().setUp()
+        self.pack = os.path.join(self.tmp, "scene.rar")
+        with open(self.pack, "wb") as f:
+            f.write(FAKE_RAR)
+        self.first = Tool(UNRAR, PY, (7, 23))
+        self.second = Tool(SEVENZIP, PY, (26, 6))
+        self.scripts = {}
+        self.unlistable = set()     # flavors whose listing fails
+        saved = (external.list_entries, external.extract_args, archive._BACKENDS.get("rar"))
+        self.addCleanup(self._restore, saved)
+        external.list_entries = self._list
+        external.extract_args = self._extract_args
+
+    def _restore(self, saved):
+        external.list_entries, external.extract_args, backend = saved
+        archive._BACKENDS["rar"] = backend
+
+    def _list(self, tool, path):
+        if tool.flavor in self.unlistable:
+            raise external.ToolFailed(tool.label, "exit code 2")
+        return [archive.Entry(name=n, size=3, key=(tool, n)) for n in PLAN]
+
+    def _extract_args(self, tool, path, list_file, out):
+        return [PY, "-I", "-c", self.scripts[tool.flavor], out, list_file]
+
+    def use(self, *tools, limits=archive.DEFAULT_LIMITS):
+        archive._BACKENDS["rar"] = external.ExternalBackend("rar", tools=list(tools))
+        return lambda: archive.unpack(self.pack, limits=limits)
+
+    def left(self):
+        return sorted(os.listdir(self.tmp))

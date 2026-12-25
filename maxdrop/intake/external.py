@@ -9,12 +9,14 @@ script or a file inside the pack's folder) and only at or above the version that
 traversal and link problems (FLOORS). processes.py runs it: an argument list, no shell, a timeout, a capped output.
 
 The listing only builds the plan of archive/. Extraction asks for the exact archive paths of that plan, into a
-private work folder inside the staging folder; a non-zero exit, a timeout or a limit discards that folder. Then
+private work folder inside the staging folder; a non-zero exit, a timeout or a limit discards that folder. The proxy
+files are asked for apart, after the scene and its maps: a program has one exit code for all of them. Then
 every file is checked (a regular file with one link, inside the work folder, no link or reparse point, a name the
 policy accepts, exactly the planned names) and moved flat into staging. archive/ registers these backends
 through install(); this file never imports archive/, so either may be loaded first.
 """
 
+import contextlib
 import dataclasses
 import os
 import re
@@ -71,6 +73,11 @@ _PATTERN_CHARS = {UNRAR: "*?", SEVENZIP: "", BSDTAR: "\\"}
 _BSDTAR_ESCAPE = re.compile(r"([\[\]*?])")
 # 7-Zip asks for a password on an encrypted archive unless one is given.
 _DUMMY_PASSWORD = "maxdrop-no-password"
+
+# The exit codes of a program whose archive data is damaged. UnRAR has others for a failed write; 7-Zip and bsdtar end
+# with the same (ExternalBackend._damaged tells them apart).
+_DATA_CODES = {UNRAR: (2, 3), SEVENZIP: (2,), BSDTAR: (1,)}
+_BSDTAR_WRITE = re.compile("Write failed|Can't create")
 
 PROBE_SECONDS = 15.0
 LIST_SECONDS = 120.0
@@ -524,6 +531,12 @@ def extract_args(tool, archive, list_file, out):
             "-C", out, "--null", "-T", list_file]
 
 
+def verify_args(tool, archive, list_file):
+    """7-Zip's command that reads the files of list_file and writes nothing."""
+    return [tool.path, "t", "-bd", "-bso0", "-bsp0", "-sccUTF-8", "-scsUTF-8", "-spd", "-r-", "-p" + _DUMMY_PASSWORD,
+            "-i@" + list_file, "--", archive]
+
+
 def list_file_bytes(tool, names):
     if tool.flavor == BSDTAR:
         encoding = _output_encoding(BSDTAR)
@@ -657,6 +670,16 @@ def _normal(name):
     return unicodedata.normalize("NFC", name.replace("\\", "/"))
 
 
+@contextlib.contextmanager
+def _work_folder(staging):
+    """A folder for one run of a program, removed with all it holds."""
+    work = tempfile.mkdtemp(prefix=WORK_PREFIX, dir=staging)
+    try:
+        yield work
+    finally:
+        _remove_tree(_long(work))
+
+
 class ExternalBackend:
     """The archive/ backend of one archive kind ("rar" or "7z"), through the first usable program."""
 
@@ -744,35 +767,104 @@ class ExternalBackend:
             if names is None:
                 failures.append(ToolFailed(tool.label, "cannot ask for every file of the scene by its name"))
                 continue
-            work = tempfile.mkdtemp(prefix=WORK_PREFIX, dir=staging)
             try:
-                self._extract_with(tool, path, wanted, names, work, staging, budget)
+                with _work_folder(staging) as work:
+                    self._extract_with(tool, path, wanted, names, work, staging, budget)
                 return tool.label
             except ToolFailed as e:
                 failures.append(e)
-            finally:
-                _remove_tree(_long(work))
         raise _error(self._failure(path, failures))
 
-    def _extract_with(self, tool, path, wanted, names, work, staging, budget):
+    def extract_proxies(self, path, wanted, staging, budget, labels):
+        """As extract(), for proxy files: (the labels of the programs that wrote them, the pairs of wanted whose data is
+        damaged, not written). labels: the programs that wrote the scene and its maps, asked first.
+
+        All are asked for at once; a set a program stops at is halved, down to the damaged file. The next program is not
+        asked about data one found damaged: bsdtar writes some of it and says nothing."""
+        first = wanted[0][0].key[0]
+        tools = [first] + [t for t in self._usable(path) if t != first]
+        tools.sort(key=lambda t: t.label not in labels)
+        asked, wrote, damaged = {}, [], []
+        parts = [wanted]
+        while parts:
+            part = parts.pop()
+            failures = []
+            for tool in tools:
+                try:
+                    if tool not in asked:
+                        names = self._names_for(tool, path, wanted)
+                        if names is None:
+                            raise ToolFailed(tool.label, "cannot ask for every proxy file of the scene by its name")
+                        asked[tool] = {target: n for (_e, target), n in zip(wanted, names)}
+                    names = [asked[tool][target] for _e, target in part]
+                    with _work_folder(staging) as work:
+                        self._extract_with(tool, path, part, names, work, staging, budget)
+                    wrote.append(tool.label)
+                    break
+                except ToolFailed as e:
+                    failures.append(e)
+                    if e.code not in _DATA_CODES[tool.flavor] or _mentions_password(e.output, [path] + names):
+                        continue
+                    if len(part) > 1:
+                        half = len(part) // 2
+                        parts += [part[half:], part[:half]]
+                        break
+                    if self._damaged(tool, path, part[0], names, e.output, staging, budget):
+                        damaged += part
+                        break
+            else:
+                raise _error(self._failure(path, failures))
+        return wrote, damaged
+
+    def _damaged(self, tool, path, pair, names, output, staging, budget):
+        """Whether the data of the one file a program stopped at is the cause, not the disk it writes to."""
+        entry, target = pair
+        if tool.flavor == UNRAR:
+            return True
+        with _work_folder(staging) as work:
+            if tool.flavor == SEVENZIP:
+                list_file = self._write_names(tool, names, work)
+                try:
+                    code, _out, _err = self._run(tool, verify_args(tool, path, list_file), budget, budget.check_time)
+                except ToolFailed:
+                    return False
+                return code in _DATA_CODES[SEVENZIP]
+            # bsdtar has no such command (to stdout it pads some entries of a solid .rar without end): it names a failed
+            # write, and the disk takes a file of that name and size. An OSError here ends the unpack.
+            if _BSDTAR_WRITE.search(output):
+                return False
+            with open(os.path.join(_long(work), target), "xb") as f:
+                for at in range(0, entry.size or 0, _archive._CHUNK):
+                    f.write(bytes(min(_archive._CHUNK, entry.size - at)))
+                    budget.check_time()
+            return True
+
+    def _write_names(self, tool, names, work):
         list_file = os.path.join(work, "names.lst")
-        out = os.path.join(work, "out")
-        os.mkdir(out)
         with open(list_file, "xb") as f:
             f.write(list_file_bytes(tool, names))
+        return list_file
+
+    def _run(self, tool, args, budget, watch):
         remaining = budget.deadline - time.monotonic()
         if remaining <= 0:
             budget.check_time()
         try:
-            code, out_text, err_text = run(extract_args(tool, path, list_file, out), remaining, MESSAGE_OUTPUT_CAP,
-                                           watch=_watcher(_long(out), budget), encoding=_output_encoding(tool.flavor),
-                                           label=tool.label)
+            return run(args, remaining, MESSAGE_OUTPUT_CAP, watch=watch, encoding=_output_encoding(tool.flavor),
+                       label=tool.label)
         except ToolFailed:
             budget.check_time()     # a timeout of the pack's own budget ends everything
             raise
+
+    def _extract_with(self, tool, path, wanted, names, work, staging, budget):
+        list_file = self._write_names(tool, names, work)
+        out = os.path.join(work, "out")
+        os.mkdir(out)
+        code, out_text, err_text = self._run(tool, extract_args(tool, path, list_file, out), budget,
+                                             _watcher(_long(out), budget))
         text = _joined(out_text, err_text)
         if code != 0:
-            raise ToolFailed(tool.label, "exit code %d" % code, text)
+            raise ToolFailed(tool.label, "exit code %d" % code, text, code)
         found = collect(_long(out), tool.flavor != BSDTAR, tool.label, budget.limits.files + len(wanted) + 64)
         targets = {_archive.name_key(t): t for _e, t in wanted}
         extra = sorted(set(found) - set(targets))
@@ -790,6 +882,9 @@ class ExternalBackend:
             os.rename(src, os.path.join(_long(staging), target))
 
 
-def _mentions_password(output):
+def _mentions_password(output, names=()):
+    """names: paths the program may repeat, not words of its own."""
     low = output.casefold()
+    for name in names:
+        low = low.replace(os.path.basename(name.replace("\\", "/")).casefold(), "")
     return any(w in low for w in ("password", "encrypted", "encryption"))

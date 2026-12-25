@@ -10,8 +10,8 @@ import tempfile
 from typing import Dict, List, Tuple
 
 from .policy import (
-    _Budget, _BY_HAND, _OverLimit, _RACE_RETRIES, _size_text, _skip_key, ASSET_EXTENSIONS, DEFAULT_LIMITS, Entry,
-    extension, is_proxy, kind, name_key, PackError, password_message, proxy_fault, refused_reason, RESERVATION,
+    _Budget, _BY_HAND, _OverLimit, _RACE_RETRIES, _size_text, _skip_key, ASSET_EXTENSIONS, DAMAGED, DEFAULT_LIMITS,
+    Entry, extension, is_proxy, kind, name_key, PackError, password_message, proxy_fault, refused_reason, RESERVATION,
     SCENE_EXTENSION, STAGING_PREFIX,
 )
 from .zips import _BACKENDS
@@ -227,9 +227,17 @@ def _all_out(names, limit):
     return [(n, "every proxy file left out: with them the scene is over " + limit) for n in names]
 
 
+def _refuse_proxy(result, e, target, fault):
+    """Name a proxy file that is not in the staging folder after all. A copy farther from the scene is not tried in its
+    place: it is named as refused too, no longer as a duplicate."""
+    result.refused.append((e.name, fault))
+    others = [n for n in result.collided if name_key(Entry(n).base) == name_key(target)]
+    result.collided = [n for n in result.collided if n not in others]
+    result.refused += [(n, "not tried: the copy nearer the scene is " + fault) for n in others]
+
+
 def _drop_false_proxies(staging, plan, result):
-    """plan without the proxy files that are none (proxy_fault), which are removed from the staging folder. A copy
-    farther from the scene is not tried in its place: it is named as refused too, no longer as a duplicate."""
+    """plan without the proxy files that are none (proxy_fault), which are removed from the staging folder."""
     kept = []
     for e, target in plan:
         file = os.path.join(staging, target)
@@ -238,10 +246,7 @@ def _drop_false_proxies(staging, plan, result):
             kept.append((e, target))
         else:
             os.remove(file)
-            result.refused.append((e.name, fault))
-            others = [n for n in result.collided if name_key(Entry(n).base) == name_key(target)]
-            result.collided = [n for n in result.collided if n not in others]
-            result.refused += [(n, "not tried: the copy nearer the scene is " + fault) for n in others]
+            _refuse_proxy(result, e, target, fault)
     return kept
 
 
@@ -271,8 +276,9 @@ def _refuse_unreadable(entries, path):
 
 def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=None, references=None, watch=None):
     """Unpack the scene (its archive path, as list_pack gives it; may be None when the pack holds one) with its
-    maps and proxy files. A proxy file that cannot be written, is not one, or does not fit within the limits is left
-    out and named in the result's refused; a map like it ends the unpack, and so does a damaged entry of either.
+    maps and proxy files. A proxy file that cannot be written, is not one, whose data is damaged, or that does not fit
+    within the limits is left out and named in the result's refused; a map like it ends the unpack, and so does a limit
+    met or a write that fails while a proxy file is written.
     wanted: optional set of name_key() base names; when given, only those assets are written. references: instead of
     wanted, a callable asked about a .max path that returns the base names of the files that scene uses, or None for
     every asset. It is asked about the scene once written into the staging folder (the maps follow), or about the
@@ -399,14 +405,26 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
         labels = []
 
         def extract(part):
+            """Write part, its proxy files last and apart: a program has one exit code for all it is asked for. Returns
+            part without the proxy files whose data is damaged."""
             # A backend that tries several programs may write the scene with one and its maps with another.
-            label = backend.extract(path, part, staging, budget) or backend.name
-            if label not in labels:
-                labels.append(label)
+            proxies = [p for p in part if is_proxy(p[1])]
+            others = [p for p in part if not is_proxy(p[1])]
+            wrote, damaged = [], []
+            if others:
+                wrote.append(backend.extract(path, others, staging, budget) or backend.name)
+            if proxies:
+                by, damaged = backend.extract_proxies(path, proxies, staging, budget, labels + wrote)
+                wrote += by
+            labels.extend(label for label in dict.fromkeys(wrote) if label not in labels)
+            for e, target in damaged:
+                _refuse_proxy(result, e, target, DAMAGED)
+            gone = {target for _e, target in damaged}
+            return [p for p in part if p[1] not in gone]
 
         try:
             if references is None:
-                extract(plan)
+                plan = extract(plan)
             else:
                 # The scene alone first: only its own asset table says which maps it needs. A solid .rar or .7z
                 # is then decompressed twice, within the one time limit.
@@ -414,9 +432,7 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
                 _check_staging(staging, [chosen.base], path)
                 wanted = _wanted_at(references, os.path.join(staging, chosen.base))
                 maps = asset_plan(wanted, scene_written=budget.total)
-                if maps:
-                    extract(maps)
-                plan = scene_plan + maps
+                plan = scene_plan + (extract(maps) if maps else [])
             plan = _drop_false_proxies(staging, plan, result)
             _check_staging(staging, [t for _e, t in plan], path)
             reserved = _reserve(path, folders, ident, [t for _e, t in plan[1:]])

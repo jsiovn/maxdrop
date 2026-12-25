@@ -7,11 +7,14 @@ and how it is said, the marker of an earlier unpack, and a pack from the zip to 
 
     python -I -m unittest discover tests
 """
+import errno
 import importlib
 import json
 import os
+import random
 import shutil
 import stat
+import struct
 import sys
 import tempfile
 import types
@@ -40,6 +43,7 @@ TRIANGLE = [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)]
 NOT_VRMESH = "not a .vrmesh file of the layout V-Ray 5.2 writes"
 VRMESH = vrmesh([[(GEOMETRY, voxel(mesh_channels(*TRIANGLE)))]])
 CGEO = cgeo([block(MESH, mesh(*TRIANGLE))])
+LONG = VRMESH + random.Random(1).randbytes(20000)  # zipfile hands out what precedes the damage: it reads 4 KiB at once
 ALL_OUT = "every proxy file left out: with them the scene is over "
 
 
@@ -161,11 +165,10 @@ class FirstBytes(Proxies):
         outside = os.path.join(self.tmp, "outside.txt")
 
         class Linking(archive.ZipBackend):
-            def extract(self, path, wanted, staging, budget):
-                super().extract(path, wanted, staging, budget)
-                for _entry, target in wanted:
-                    if target == "a.vrmesh":
-                        os.link(os.path.join(staging, target), outside)
+            def extract_proxies(self, path, wanted, staging, budget, labels):
+                done = super().extract_proxies(path, wanted, staging, budget, labels)
+                os.link(os.path.join(staging, "a.vrmesh"), outside)
+                return done
         self.addCleanup(archive._BACKENDS.__setitem__, "zip", archive._BACKENDS["zip"])
         archive._BACKENDS["zip"] = Linking()
         with self.assertRaisesRegex(PackError, "wrote other files than asked for"):
@@ -270,22 +273,156 @@ class LeftOut(Proxies):
                         archive.unpack(path, dest_parent=self.out, references=references, limits=limits)
                     self.assert_clean(before)
 
-    def test_a_damaged_proxy_ends_the_unpack(self):
-        path = self.pack_of()
-        data = read(path)
-        write(path, data.replace(VRMESH, VRMESH[:-1] + b"X"))
-        before = files_under(self.tmp)
-        with self.assertRaisesRegex(PackError, "Could not unpack a.vrmesh .*CRC"):
-            self.unpack(path, "a.vrmesh")
-        self.assert_clean(before)
 
-    def test_a_size_that_lies_ends_the_unpack(self):
-        path = self.pack_of(("b.vrmesh", VRMESH * 40))
-        patch_entry(path, "b.vrmesh", size=10)
+class Damaged(Proxies):
+    """An entry whose data cannot be unpacked: a proxy is left out, anything else still ends the unpack."""
+
+    NAMES = ("a.jpg", "bad.vrmesh", "good.vrmesh", "z.cgeo")
+    zips = sys.modules[archive.__name__ + ".zips"]
+
+    def pack_of(self, bad="bad.vrmesh", method=zipfile.ZIP_STORED, damage=None):
+        """A pack of NAMES and an .ies, the entry bad damaged: by damage(data, info), else one byte in its middle."""
+        files = {"room.max": b"MAX" * 100, "a.jpg": b"A" * 100, "bad.vrmesh": LONG, "good.vrmesh": VRMESH,
+                 "l.ies": b"IESNA" * 20, "z.cgeo": CGEO}
+        path = self.pack([("p/" + n, d) for n, d in files.items()], compression=method)
+        data = bytearray(read(path))
+        with zipfile.ZipFile(path) as z:
+            info = z.getinfo("p/" + bad)
+        if damage is None:
+            data[info.header_offset + 30 + len(info.orig_filename) + info.compress_size // 2] ^= 0x55
+        else:
+            damage(data, info)
+        write(path, bytes(data))
+        return path
+
+    def assert_left_out(self, path, *others):
+        for references in (naming(*self.NAMES), None):
+            with self.subTest(named=references is not None):
+                r = archive.unpack(path, dest_parent=self.out, references=references)
+                self.assert_holds(r, "a.jpg", "good.vrmesh", "z.cgeo", *(["l.ies"] if references is None else []))
+                self.assertEqual(r.refused, [("p/bad.vrmesh", archive.DAMAGED)])
+                self.assertEqual(r.backend, "zipfile")
+                for name in ("good.vrmesh", "z.cgeo"):
+                    self.assertEqual(read(os.path.join(r.folder, name)), CGEO if name == "z.cgeo" else VRMESH)
+                self.assertEqual(os.listdir(self.out), ["pack"])
+                shutil.rmtree(r.folder)
+
+    def test_beside_a_good_one_and_a_map(self):
+        for method in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA):
+            for chunk in (1 << 20, 16):  # 16: most of the file is on the disk before its damage shows
+                with self.subTest(method=method, chunk=chunk), mock.patch.object(self.zips, "_CHUNK", chunk):
+                    self.assert_left_out(self.pack_of(method=method))
+
+    def test_a_local_header_that_is_none(self):
+        def damage(data, info):
+            data[info.header_offset] ^= 0x55
+        self.assert_left_out(self.pack_of(damage=damage))
+
+    def test_data_that_ends_too_early(self):
+        def damage(data, info):  # the last entry's place, right before the central directory
+            end = bytes(data).rindex(b"PK\x05\x06")
+            directory = struct.unpack_from("<L", data, end + 16)[0]
+            record = bytes(data).index(b"p/bad.vrmesh", directory) - 46
+            for at in (record + 20, record + 24):  # the packed and the unpacked size: past the end of the file
+                struct.pack_into("<L", data, at, len(data) * 2)
+        self.assert_left_out(self.pack_of(damage=damage))
+
+    def test_a_size_that_lies(self):
+        path = self.pack([("room.max", b"MAX"), ("a.jpg", b"A"), ("b.vrmesh", LONG)])
+        patch_entry(path, "b.vrmesh", size=10000)
+        seen = []
+        with mock.patch.object(self.zips, "_CHUNK", 16):
+            r = self.unpack(path, "a.jpg", "b.vrmesh", watch=seen.append)
+        self.assert_holds(r, "a.jpg")
+        self.assertEqual(r.refused, [("b.vrmesh", archive.DAMAGED)])
+        self.assertTrue(4000 < max(seen) <= 4 + 10000, max(seen))
+
+    def test_every_one_damaged(self):
+        path = self.pack([("room.max", b"MAX"), ("a.vrmesh", VRMESH), ("b.vrmesh", VRMESH)],
+                         compression=zipfile.ZIP_STORED)
+        write(path, read(path).replace(VRMESH, VRMESH[:-1] + b"X"))
+        for references in (naming("a.vrmesh", "b.vrmesh"), None):
+            r = archive.unpack(path, dest_parent=tempfile.mkdtemp(dir=self.tmp), references=references)
+            self.assert_holds(r)
+            self.assertEqual(r.refused, [("a.vrmesh", archive.DAMAGED), ("b.vrmesh", archive.DAMAGED)])
+
+    def test_a_farther_copy_is_not_tried(self):
+        path = self.pack([("s/room.max", b"MAX"), ("s/a.vrmesh", VRMESH[:-1] + b"Y"), ("s/b.jpg", b"B"),
+                          ("far/b.jpg", b"F"), ("far/A.vrmesh", VRMESH)], compression=zipfile.ZIP_STORED)
+        write(path, read(path).replace(VRMESH[:-1] + b"Y", VRMESH[:-1] + b"X"))
+        r = self.unpack(path, "a.vrmesh", "b.jpg")
+        self.assert_holds(r, "b.jpg")
+        self.assertEqual(r.collided, ["far/b.jpg"])
+        self.assertEqual(r.refused, [("s/a.vrmesh", archive.DAMAGED),
+                                     ("far/A.vrmesh", "not tried: the copy nearer the scene is " + archive.DAMAGED)])
+
+    def test_the_folder_is_used_again(self):
+        path = self.pack_of()
+        first = self.unpack(path, *self.NAMES)
+        again = self.unpack(path, *self.NAMES)
+        self.assertEqual((again.mode, again.folder), ("reused", first.folder))
+        self.assertEqual(self.listing(self.out), ["pack"])
+
+    def assert_ends(self, path, message, error=PackError, **options):
         before = files_under(self.tmp)
-        with self.assertRaisesRegex(PackError, "Could not unpack b.vrmesh"):
-            self.unpack(path, "b.vrmesh")
-        self.assert_clean(before)
+        for references in (naming("l.ies", *self.NAMES), None):
+            with self.subTest(message, named=references is not None):
+                with self.assertRaisesRegex(error, message):
+                    archive.unpack(path, dest_parent=self.out, references=references, **options)
+                self.assert_clean(before)
+
+    def test_anything_else_damaged_ends_the_unpack(self):
+        for bad in ("room.max", "a.jpg", "l.ies"):
+            self.assert_ends(self.pack_of(bad), "Could not unpack p/%s .*CRC" % bad)
+
+    def test_a_failed_write_ends_the_unpack(self):
+        """Of a proxy that is whole, and of one whose damage comes after what could not be written."""
+        for name in ("good.vrmesh", "bad.vrmesh"):
+            def failing(path, mode, name=name):
+                f = open(path, mode)
+                if os.path.basename(path) != name:
+                    return f
+
+                def write_to(_data):
+                    raise OSError(errno.ENOSPC, "No space left on device")
+                return mock.MagicMock(write=write_to, __enter__=lambda me: me, __exit__=lambda *_exc: f.close())
+            with mock.patch.object(self.zips, "open", failing, create=True), \
+                    mock.patch.object(self.zips, "_CHUNK", 16):
+                self.assert_ends(self.pack_of(), "Could not unpack p/%s .*No space left" % name)
+
+    def test_a_proxy_that_cannot_be_created_ends_the_unpack(self):
+        def refusing(path, mode):
+            if path.endswith("good.vrmesh"):
+                raise PermissionError(errno.EACCES, "Permission denied")
+            return open(path, mode)
+        with mock.patch.object(self.zips, "open", refusing, create=True):
+            self.assert_ends(self.pack_of(), "Could not unpack p/good.vrmesh .*Permission denied")
+
+    def test_a_failed_read_of_the_archive_ends_the_unpack(self):
+        """An error of the disk the archive is on is no damage of the entry."""
+        original = zipfile.ZipExtFile.read
+
+        def failing(me, n=-1):
+            if me.name.endswith("good.vrmesh"):
+                raise OSError(errno.EIO, "Input/output error")
+            return original(me, n)
+        with mock.patch.object(zipfile.ZipExtFile, "read", failing):
+            self.assert_ends(self.pack_of(), "Could not unpack p/good.vrmesh .*Input/output error")
+
+    def test_a_limit_met_at_a_proxy_ends_the_unpack(self):
+        policy = sys.modules[archive.__name__ + ".policy"]
+        path = self.pack_of()
+        clock = types.SimpleNamespace(now=0.0)
+
+        def late(n):  # past the scene, the map and the .ies: a proxy file is being written
+            clock.now += 1000.0 if n > 500 else 0.0
+        with mock.patch.object(policy, "time", types.SimpleNamespace(monotonic=lambda: clock.now)):
+            self.assert_ends(path, "longer than 900 seconds", watch=late)
+
+        def stop(n):
+            if n > 500:
+                raise archive.Cancelled()
+        self.assert_ends(path, "cancelled", error=archive.Cancelled, watch=stop)
 
 
 class EarlierUnpack(Proxies):
@@ -423,9 +560,23 @@ class FromZipToMesh(Proxies):
         desc, kinds = self.described(r.max_path)
         self.assertEqual(kinds, {"FixtureProxy": self.scene.EMPTY, "FixtureProxyFlip": self.scene.EMPTY})
         reason = "larger than %s, the most MaxDrop unpacks for one file" % archive._size_text(len(max_bytes))
-        text = self.report.gather(desc, pack=r).text()
-        self.assertIn("\n  Refused: 1: far/proxies.vrmesh (%s)\n" % reason, text)
+        self.assert_reported(desc, r, "far/proxies.vrmesh", reason)
+
+    def assert_reported(self, desc, result, path, reason):
+        text = self.report.gather(desc, pack=result).text()
+        self.assertIn("\n  Refused: 1: %s (%s)\n" % (path, reason), text)
         self.assertIn("\n    proxies.vrmesh: in the archive, refused: %s\n" % reason, text)
+
+    def test_a_damaged_proxy_is_a_placeholder_with_a_line(self):
+        proxy = read(os.path.join(FIXTURES, "proxies.vrmesh"))
+        path = self.pack([("room.max", read(os.path.join(FIXTURES, "proxies.max"))), ("p/proxies.vrmesh", proxy)],
+                         compression=zipfile.ZIP_STORED)
+        write(path, read(path).replace(proxy, proxy[:-1] + bytes([proxy[-1] ^ 0x55])))
+        r = archive.unpack(path, dest_parent=self.out, references=self.references)
+        self.assert_holds(r)
+        desc, kinds = self.described(r.max_path)
+        self.assertEqual(kinds, {"FixtureProxy": self.scene.EMPTY, "FixtureProxyFlip": self.scene.EMPTY})
+        self.assert_reported(desc, r, "p/proxies.vrmesh", archive.DAMAGED)
 
 
 if __name__ == "__main__":

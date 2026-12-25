@@ -20,7 +20,8 @@ name; when that name is taken or the rename is refused, it is kept under a recla
 pack clears only once it holds a stale reservation, as a destination.
 
 Formats are recognised by their magic bytes. A backend lists the entries (names) and writes chosen entries into
-the staging folder (extract); the rules here are the same for every backend. Of the add-on it imports only
+the staging folder: extract() the scene and its maps, extract_proxies() the proxy files, where damaged data leaves
+out that file alone. The rules here are the same for every backend. Of the add-on it imports only
 external.py and the bpy-free pathnames.py and reader/errors.py (PackError is a MaxFileError): the tests load it
 under a package of their own, without the add-on's __init__ (which needs bpy).
 """
@@ -51,13 +52,13 @@ from .policy import (
     PROXY_EXTENSIONS, ASSET_EXTENSIONS, SCENE_EXTENSION, MAX_NAME_LENGTH, _NAME_UNITS_MAX, _FORBIDDEN, _UNSTORABLE,
     ZIP_NAME_GUESSES, _COPY_DEPTH, _COPY_VISIT_MAX, _CANDIDATES, _STALE_SECONDS, _RESERVATION_STALE_SECONDS,
     _RACE_RETRIES, _CHUNK, _MARKER_READ_MAX, _BY_HAND_TAIL, _BY_HAND, PackError, Cancelled, _OverLimit,
-    password_message, Limits, DEFAULT_LIMITS, _size_text, _Budget, _SEP, Entry, kind, _CGEO_LEAD,
+    DAMAGED, _DamagedEntry, password_message, Limits, DEFAULT_LIMITS, _size_text, _Budget, _SEP, Entry, kind, _CGEO_LEAD,
     _CGEO_HEAD_MAX, _CGEO_LINE, _VRMESH_MAGIC, is_proxy, proxy_fault, refused_reason, extension, name_key, _skip_key,
 )
 from .zips import (
     _ZIP_FLAG_ENCRYPTED, _ZIP_FLAG_PATCHED, _ZIP_FLAG_STRONG, _ZIP_FLAG_UTF8, _WIN_DIRECTORY, _WIN_REPARSE_POINT,
     _WIN_LINK_TAGS, _EOCD, _EOCD64_LOCATOR, _EOCD64, _CENTRAL_HEAD, _zip_methods, _zip_unicode_path, zip_name,
-    _zip_regular, _zip_unsupported, _zip_entry_count, ZipBackend, _BACKENDS,
+    _zip_regular, _zip_unsupported, _zip_entry_count, _entry_data, ZipBackend, _BACKENDS,
 )
 from .folders import (
     _read_marker, _wanted_at, _strings, _marker_matches, _left_for_space, _has_space, _write_marker,
@@ -67,7 +68,7 @@ from .folders import (
 )
 from .unpacking import (
     backend_for, _read_entries, _listed_by, _is_scene, PackListing, list_pack, UnpackResult, _rank, _unwritable_proxy,
-    _select, _ident, preview, _check_space, _all_out, _drop_false_proxies, _check_staging, _refuse_unreadable, unpack,
+    _select, _ident, preview, _check_space, _all_out, _refuse_proxy, _drop_false_proxies, _check_staging, _refuse_unreadable, unpack,
 )
 
 # .rar and .7z go through a program already on the computer (external.py), which registers itself here.

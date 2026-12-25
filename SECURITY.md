@@ -39,8 +39,9 @@ unless you prefer otherwise.
   only folders it created itself.
 - **Proxy files of a pack** must start as their kind does, whatever their name says. One that does not, that is
   encrypted or stored in a way MaxDrop does not read, or that is too large is left out with a line in the report, as
-  are all of them when the scene fits the limits only without; the scene is imported without them. A damaged entry ends
-  the unpack, and so does one of a `.zip` that unpacks to more than it declares.
+  are all of them when the scene fits the limits only without; the scene is imported without them. So is one whose data
+  is damaged, or that unpacks to more than a `.zip` declares: no more than the declared size is written, and nothing of
+  it is kept. A damaged scene, image or `.ies` ends the unpack, and so does a limit met or a failed write at any file.
 - **What is never unpacked or run.** Everything else in a pack: scripts, programs, documents, other files. Links
   and other special files are refused. Nothing from a pack is executed or loaded as code. Limits on the number of
   files, the bytes really written, the time and the free disk space stop an archive that unpacks to far more than

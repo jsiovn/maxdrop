@@ -211,6 +211,47 @@ class RealToolTests(TempCase):
                     self.assertEqual(sorted(os.listdir(case_dir)), sorted([name, name.rsplit(".", 1)[0]]))
                     say(label, True)
 
+    PROXIES = {"a.vrmesh": b"vrmesh\0MAXDROP TEST PROXY A", "bad.vrmesh": b"vrmesh\0MAXDROP TEST PROXY BAD",
+               "z.cgeo": b"C\x0b\0\0\0Version: 8\nMAXDROP TEST PROXY Z"}
+
+    def pack_with(self, name, damaged):
+        """A copy of the pack in a folder of its own, one byte of each file of damaged changed (they are stored)."""
+        with open(os.path.join(PACKS, name), "rb") as f:
+            data = f.read()
+        for marked in damaged:
+            self.assertEqual(data.count(marked), 1)
+            data = data.replace(marked, marked[:-1] + b"?")
+        pack = os.path.join(tempfile.mkdtemp(dir=self.tmp), name)
+        with open(pack, "wb") as f:
+            f.write(data)
+        return pack
+
+    def test_damaged_proxy_files(self):
+        """Whole; one proxy damaged; all of them; the map damaged. bsdtar is not asked for the .rar: it writes changed
+        bytes of one and ends with 0."""
+        rest = {"scene.max": b"MAXDROP TEST SCENE", "wood.jpg": b"MAXDROP TEST WOOD"}
+        for name, flavors in (("proxies.rar", (UNRAR, SEVENZIP)), ("proxies.7z", (SEVENZIP, BSDTAR))):
+            for tool, label in self.tools_for("damaged proxy files, %s" % name, flavors):
+                for bad in ((), ("bad.vrmesh",), tuple(self.PROXIES)):
+                    for references in (None, lambda _p: ["wood.jpg", *self.PROXIES]):
+                        with self.subTest(tool=tool.label, pack=name, bad=bad, named=references is not None):
+                            self.only(tool)
+                            pack = self.pack_with(name, [self.PROXIES[n] for n in bad])
+                            result = archive.unpack(pack, references=references)
+                            whole = {n: d for n, d in self.PROXIES.items() if n not in bad}
+                            self.assertEqual(folder_files(result.folder), {**rest, **whole})
+                            self.assertEqual({p.replace("\\", "/"): why for p, why in result.refused},
+                                             {"pack/" + n: archive.DAMAGED for n in bad})
+                            self.assertEqual(result.backend, tool.label)
+                            self.assertEqual(sorted(os.listdir(os.path.dirname(pack))), ["proxies", name])
+                with self.subTest(tool=tool.label, pack=name, bad="the map"):
+                    self.only(tool)
+                    pack = self.pack_with(name, [rest["wood.jpg"], self.PROXIES["bad.vrmesh"]])
+                    with self.assertRaisesRegex(PackError, "could not be unpacked"):
+                        archive.unpack(pack)
+                    self.assertEqual(os.listdir(os.path.dirname(pack)), [name])
+                say(label, True)
+
     def test_password_on_the_data(self):
         for tool, label in self.tools_for("pwdata.rar -> PackError, nothing left", (UNRAR, SEVENZIP, BSDTAR)):
             with self.subTest(tool=tool.label):

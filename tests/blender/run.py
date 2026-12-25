@@ -88,7 +88,8 @@ Each fixture's import report is published (build.report) and must say nothing wa
 operator published for vray_wrappers lists its peeled wrapper by class (its VRayBlendMtl's coats are layers, its
 VRay2SidedMtl lets light through).
 proxy_voxels: the VRayProxy objects of one file share its mesh, flip and scale make another one; each face on the
-material of its ID in 3ds Max's mesh, the instance with its own material.
+material of its ID in 3ds Max's mesh, the instance with its own material. proxies in a .zip with its .vrmesh damaged:
+imported, the proxies empties, the report says why.
 layers_nested: the objects below a hidden parent layer (one and two levels down) are out of the view layer, the one below a frozen parent layer cannot
 be selected, as the oracle's inherited layer flags say; only the flagged layers' own collections carry a flag.
 A hand-made

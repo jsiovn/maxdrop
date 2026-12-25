@@ -302,12 +302,13 @@ name, the one nearest to the scene in the archive is kept.
   content. The chosen `.max` and the image, `.ies` and proxy files (`.vrmesh`, `.cgeo`) it names are unpacked into a
   folder named after the archive, next to it or in the folder set in the preferences, and the scene is imported from
   there; a pack with several scenes asks which one. Everything else in the pack is skipped. A proxy file that is
-  encrypted, larger than the limit for one file, stored in a way MaxDrop does not read or that does not start as a
-  `.vrmesh` or `.cgeo` of a layout it reads is left out, and all of them are when the scene fits the limits below only
+  encrypted, larger than the limit for one file, stored in a way MaxDrop does not read, damaged or that does not start
+  as a `.vrmesh` or `.cgeo` of a layout it reads is left out, and all of them are when the scene fits the limits below only
   without them: the report names each with the reason, its proxies are placeholders. Left out for want of disk space,
-  they are unpacked, into a new folder, by the next import that finds the room. A damaged file, image or proxy, stops
-  the unpack with a message. A folder MaxDrop 1.3.0 or older unpacked holds no proxy file: when the scene names one, the
-  pack is unpacked once
+  they are unpacked, into a new folder, by the next import that finds the room. A damaged scene, image or
+  `.ies` file stops the unpack with a message, and so does damage that keeps the program from unpacking them (a `.rar`
+  that is cut short, a solid archive damaged before them). A folder MaxDrop 1.3.0 or older unpacked holds no proxy
+  file: when the scene names one, the pack is unpacked once
   more into a new folder, the old one stays as it is.
 - `.zip` is read by Python's own `zipfile`: stored, Deflate, bzip2 and LZMA entries; not encrypted entries,
   Deflate64 or archives split into parts. File names without the UTF-8 flag are decoded as UTF-8, then GBK,

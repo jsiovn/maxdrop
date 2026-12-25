@@ -130,10 +130,12 @@ powershell -ExecutionPolicy Bypass -File build.ps1    # dist\ (git-ignored): zip
   name stored in an archive never decides a path: only base names are used, they pass the name policy
   (`refused_reason`) and the output is flat. Only the chosen `.max`, image files, `.ies` and proxy files (`.vrmesh`
   and `.cgeo`, whose first bytes must be their kind's: `proxy_fault`) are written; nothing from a pack is executed or
-  imported as code. A proxy file the listing shows to be unreadable or too large, one that is not its kind, and all
-  of them when the scene fits the limits only without, are left out with a line in the report, where a map ends the
-  unpack; a damaged entry or a size that lies ends it for both. Never `extract()` / `extractall()`: stream each entry
-  and count the bytes really written against the limits (`Limits`). Unpack into a staging folder beside the destination,
+  imported as code. A proxy file the listing shows to be unreadable or too large, one that is not its kind, one whose
+  data is damaged (a CRC, a broken stream, an early end, a size that lies), and all of them when the scene fits the
+  limits only without, are left out with a line in the report, where a map ends the unpack; a limit met or a write
+  that fails (no space, no permission) while a proxy file is written ends it too, and so does a program that wrote
+  other files than asked for. Never `extract()` / `extractall()`: stream each entry and
+  count the bytes really written against the limits (`Limits`). Unpack into a staging folder beside the destination,
   rename at the end, remove staging on any failure, and remove only folders this code created. A folder without
   the `.maxdrop-pack.json` marker is never written into. The one exception, and only to remove it: a real folder
   (not a link) a crash left mid-move (an hour-old `.maxdrop-reserved.json` naming the same pack, nothing but the

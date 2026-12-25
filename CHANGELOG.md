@@ -20,9 +20,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   size its file units give and with sharp edges where the file's normals break, where it was an empty. Its file is found,
   shared, counted and reported as a `.vrmesh` is; its point cloud and hair are a line in the report.
 - Scene packs: the `.vrmesh` and `.cgeo` files the scene names are unpacked with its maps, so its proxies import as
-  meshes from a `.zip`, `.rar` or `.7z` too; the Scene Pack panel counts them. One that is encrypted or
-  too large, or is not what its name says, is left out with a line in the report. A pack unpacked by 1.3.0 whose
-  scene names a proxy file is unpacked once more, into a new folder.
+  meshes from a `.zip`, `.rar` or `.7z` too; the Scene Pack panel counts them. One that is encrypted,
+  damaged or too large, or is not what its name says, is left out with a line in the report. A pack unpacked by 1.3.0
+  whose scene names a proxy file is unpacked once more, into a new folder.
 - Displacement: a VRayDisplacementMod (V-Ray the renderer) or a CoronaDisplacementMod (Corona the renderer) with an
   image of its own arrives as a Displace modifier that moves the surface by the lengths V-Ray 5.2 and Corona 12 do,
   over a subdivision that gives a coarse mesh something to move, bounded per object and per scene. The report has a
