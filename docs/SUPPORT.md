@@ -1,6 +1,6 @@
 # What MaxDrop imports
 
-**This page describes version 1.3.0.** Nodes, meshes, transforms, hierarchy, instances, layers, scene units and
+**This page describes version 1.4.0.** Nodes, meshes, transforms, hierarchy, instances, layers, scene units and
 materials are read by MaxDrop's own reader; the engine of [io_scene_max](https://github.com/nrgsille76/io_scene_max)
 1.9.2 that 0.0.3 still used for materials is gone. From 0.0.5 the room shell arrives too (shapes, Extrude, UVW
 Map), as do nine of the standard primitives and TurboSmooth, MeshSmooth, Shell and Symmetry as Blender modifiers.
@@ -33,6 +33,11 @@ CoronaSky, V-Ray's overrides, Corona's own environment and overrides, a Skylight
 VRaySun has the strength and color of its height above the horizon, CoronaLight and CoronaSun arrive as lights and
 Corona's exposure as the scene's view exposure, each within the limits of its row below; a dome light's Bitmap turns
 the World by its U offset too, and a TurboSmooth or MeshSmooth on a primitive or an Extrude smooths 3ds Max's polygons.
+From 1.4.0 a V-Ray proxy arrives as the mesh of its `.vrmesh` (only of the layout V-Ray 5.2 writes: files of older V-Ray
+versions are not read) and a Corona proxy as that of its `.cgeo`, out of a scene pack too, a material's displacement map
+becomes its Displacement output and a displacement modifier with an image of its own a Displace modifier, the Physical
+Camera Exposure Control and V-Ray's exposure control give the scene's view exposure under V-Ray, and a cylinder
+CoronaLight arrives as a glowing mesh, each within the limits of its row below.
 
 How far to trust the list: MaxDrop's test files (`tests/fixtures/`, saved by 3ds Max 2020) are compared with what
 3ds Max itself reports for every node: world matrix, bounding box, vertex and face counts, parents, instances,
@@ -48,7 +53,7 @@ the first scene's 214 do and 220 of 220 in the second (four differ in their base
 to keep as a graph: in three, the map an Output map holds in that file, saved in the 3ds Max 2012 format, is not
 read, so the Output is drawn as over a white map; in one, a Color Correction's rewiring is held by controllers,
 which MaxDrop did not read in materials and maps: it reported it and left the color unrewired). From 1.0.2 to
-1.3.0, which read both (the controllers at frame 0, the Output's map from its owner's references), 214 of 214 do
+1.4.0, which read both (the controllers at frame 0, the Output's map from its owner's references), 214 of 214 do
 again. Modifiers are checked the same way: in the test files, the meshes MaxDrop makes from shapes with an Extrude,
 from primitives, with UVW Maps and with the modifiers it keeps as Blender modifiers have 3ds Max's vertex and
 triangle counts and bounding box (Symmetry's weld aside, see its row), and UVW Map coordinates equal 3ds Max's; the
@@ -295,8 +300,8 @@ name, the one nearest to the scene in the archive is kept.
   number of objects and the unit, read in a fraction of a second even from a large scene; for a file with 8-bit
   names (3ds Max 2012 or older), the code page Auto reads them in.
 - A very large scene works but needs time and memory: see [BASELINE.md](BASELINE.md) (the performance budget
-  of 1.0.0, and each version since the inherited engine). The two commercial scenes measured there take about 18 s
-  and 1.5 GB, and 21 s and 1.4 GB (wall time and peak memory of the whole Blender run, 1.3.0 on an Intel i5-9400).
+  of 1.0.0, and each version since the inherited engine). The two commercial scenes measured there take about 16 s
+  and 1.5 GB, and 22 s and 1.4 GB (wall time and peak memory of the whole Blender run, 1.4.0 on an Intel i5-9400).
 - **Scene packs**: a `.zip`, `.rar` or `.7z` holding the scene, chosen in *File › Import*; a `.rar` or `.7z` can
   also be dropped (a dropped `.zip` goes to Blender's extension installer). The format is recognised by the file's
   content. The chosen `.max` and the image, `.ies` and proxy files (`.vrmesh`, `.cgeo`) it names are unpacked into a

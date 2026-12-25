@@ -8,6 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
 ### Added
 
 - V-Ray proxies: a VRayProxy imports as the mesh of its `.vrmesh`, with its mapping channels, smoothing groups,
