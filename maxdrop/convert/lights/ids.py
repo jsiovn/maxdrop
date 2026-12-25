@@ -258,6 +258,7 @@ CRN_MAP_CYLINDER = "none is laid around the cylinder"
 CRN_LIST = "its %s list (%d object%s) is not imported: it lights every object"
 CRN_CAUSTICS = "visible in caustics off is not imported"
 CRN_OCCLUDE = "occlude other lights off: no Blender light blocks another's light, whatever this switch says"
+CRN_OCCLUDE_CYLINDER = "occlude other lights off: its mesh casts no shadow, whatever this switch says"
 CRN_SUN_SET = "it is below the horizon (%g degrees high) in color mode realistic: 0 W, as in Corona"
 CRN_SUN_DIRECT_SET = ("it is below the horizon (%g degrees) and its color does not follow its height: as in Corona, it "
                       "keeps its strength")

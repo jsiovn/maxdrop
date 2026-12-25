@@ -236,8 +236,8 @@ def follows_height(values):
 
 def not_built(values):
     """Why a light of these values is not built (a type or shape its plugin does not have), None when it is (a dome
-    too: describe_dome; a Skylight too: convert.skylight; a mesh light too: convert.scene finds its mesh, or says why it
-    has none, NO_MESH)."""
+    too: describe_dome; a Skylight too: convert.skylight; an emitter too, is_emitter: convert.scene finds or makes its
+    mesh, or says why it has none)."""
     family = values.get(CLASS, VRAY)
     if family == CORONA and values["shape"] not in CRN_BUILT:
         return CRN_NO_SHAPE % values["shape"]

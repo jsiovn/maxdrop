@@ -108,7 +108,7 @@ class Values(unittest.TestCase):
     def test_what_is_left_out(self):
         self.assertEqual(cylinder(directionality=0.5, caustics=0, listed=2, occlude=0)[1],
                          [LINE, L.CRN_DIRECTIONALITY % (0.5, "cylinder"), L.CRN_CAUSTICS,
-                          L.CRN_LIST % ("exclude", 2, "s"), L.CRN_OCCLUDE])
+                          L.CRN_LIST % ("exclude", 2, "s"), L.CRN_OCCLUDE_CYLINDER])
         self.assertEqual(cylinder(directionality=0.5)[0].radiance, cylinder()[0].radiance)
         ed, issues = cylinder(units=7, color_mode=5)
         self.assertEqual((ed.radiance, ed.color), (1.0, (1.0, 1.0, 1.0)))
@@ -148,10 +148,10 @@ class Values(unittest.TestCase):
         for size in (dict(width=0.0), dict(height=0.0)):
             for units, word in ((L.CRN_LM, "lumens"), (L.CRN_CD, "candelas")):
                 ed, issues = cylinder(units=units, **size)
-                self.assertEqual((ed.radiance, issues), (0.0, [L.CRN_CYLINDER_FLAT % word, LINE]))
+                self.assertEqual((ed.radiance, issues), (0.0, [L.CRN_CYLINDER_FLAT % word]))
             self.assertEqual((cylinder(**size)[0].area, cylinder(**size)[1]), (0.0, [LINE]))
         ed, issues = cylinder(units=L.CRN_LM, width=1e-20, height=1e-20, intensity=3e38)
-        self.assertEqual((ed.radiance, issues), (0.0, [L.OUT_OF_RANGE, LINE]))
+        self.assertEqual((ed.radiance, issues), (0.0, [L.OUT_OF_RANGE]))
         self.assertEqual(cylinder(intensity=math.nan)[0].radiance, 0.0)
 
 

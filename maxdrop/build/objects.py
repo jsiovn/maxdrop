@@ -10,7 +10,7 @@
     built.curves[node.curve]            # the Curve of a shape node, one per CurveDescription (build.curves)
     built.lights[node.light]            # the Light of a light node, one per LightDescription (build.lights)
     built.cameras[node.camera]          # the Camera of a camera node, one per CameraDescription (build.cameras)
-    built.emitters[node.emitter]        # the Emission material of a mesh light's node, one per EmitterDescription
+    built.emitters[node.emitter]        # the Emission material of an emitter's node, one per EmitterDescription
     built.roots()                       # every object without a parent, the shear helper included
     built = build(desc, collection, slots=assign(...), material=make)   # with material slots
     built.materials[ir.index]           # the Material make(ir) returned, once per Max material
@@ -40,8 +40,8 @@ An EMPTY node becomes a plain-axes empty with the custom property maxdrop_class;
 Curve, with the slot of slots.curves (a rectangular section's hidden bevel object goes into collection, without a
 material: build.curves); a LIGHT node an object of its Light (build.lights, power times light_strength; a light
 with an IES profile its node tree, one Text per IES file in built.texts), with the light's object flags; a CAMERA
-node an object of its Camera (build.cameras). A mesh light's node (node.emitter) is a MESH of its emitter mesh,
-whose every face gets the emitter's Emission material (build.emitters, strength times light_strength), its only
+node an object of its Camera (build.cameras). A mesh light's or cylinder CoronaLight's node
+(node.emitter) is a MESH of its emitter mesh, whose every face gets the emitter's Emission material (build.emitters, strength times light_strength), its only
 slot whatever the slots say, with the emitter's object flags. An object whose every slot holds a shadow-catcher
 material (convert.materials.shadow_catcher_users: CoronaShadowCatcherMtl) gets is_shadow_catcher (Cycles; EEVEE has
 no shadow catcher and draws its grey material).
@@ -275,7 +275,7 @@ def _data_slots(built, data, plan, make):
 
 def _emitter_slots(desc, built):
     """The Emission material of each emitter mesh as its only slot, on every face (an emitter mesh is used by the
-    nodes of one mesh light only; convert.materials.assign gives it no slots)."""
+    nodes of one light only; convert.materials.assign gives it no slots)."""
     import numpy
     done = set()
     for node in desc.nodes:

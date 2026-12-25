@@ -4230,13 +4230,13 @@ had not switched the gamma on before switching it off rendered every Bitmap deco
 Bitmap (0.502 with the gamma off) is the control to render first.
 
 **A CoronaLight in MaxDrop** (`maxdrop/convert/lights/corona.py`, maxdrop-zuw.4.15). A sphere is a point light of its
-radius, a rectangle and a disk an area light of their whole size where the node stands (a cylinder a mesh: below). Blender's power per side,
-times Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in lx, with A in m², a
+radius, a rectangle and a disk an area light of their whole size where the node stands (a cylinder a mesh: below).
+Blender's power per side, times Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in lx, with A in m², a
 disk's that of its polygon of `segments` corners. So Corona's brightness is met at Light Strength 1. Emitting on both
 sides, the side Blender's area light has keeps its whole power (Corona doubles the flux in every unit; a VRayLight in
 lm and W halves the side's). A scaled node multiplies the flux by its emitting area in every unit (`area_factor`,
 maxdrop-zuw.4.29: X times Y for a rectangle and a disk, an ellipsoid's and an elliptic cylinder's area over the round
-one's), and a round light's radius by the root of that; Blender widens an area light with the object itself. Cycles 5.2
+one's, the cylinder's only with an IES file: else its mesh grows), and a round light's radius by the root of that; Blender widens an area light with the object itself. Cycles 5.2
 gives 2.905 W for the rectangle at 2, 1, 1 in lm (Corona 2.899) and 1.137 W for the sphere (1.139), which stays round:
 the floor below it gets 0.0631 (0.0739). The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959),
 linear whatever the scene's gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility
@@ -4256,8 +4256,9 @@ each.
   node's scale: the scale widens the mesh and so the flux. The imported light, radius 50 and height 400, intensity 1000,
   lying: 11.852, 0.044238, 0.13898, 0.0054970 in the four units (Corona 11.851, 0.044223, 0.13896, 0.0055242); standing
   0.032549 (0.032310). The flux of one of radius 25 and height 200 at a scale of 2, 1, 1: 1.510 times the unscaled one's
-  (1.502); 1, 2, 1: 1.574 (1.588); 1, 1, 2: 2.000 (1.999); 2, 2, 2: 3.997 (3.999). 1.3.0 made it a point light of its
-  radius, 9.910 under the lying and the standing one. "On" and 122, 128 and 119 are the object's, which casts no shadow,
+  (1.502); 1, 2, 1: 1.574 (1.588); 1, 1, 2: 2.000 (1.999); 2, 2, 2: 3.997 (3.999). Blender 4.2.23 and 4.5.16 give the
+  same within 0.1 %. 1.3.0 made it a point light of its radius, 9.910 under the lying and the standing one. A radius or
+  height of 0 in lm or cd is no light and a line (Corona's: not measured). "On" and 122, 128 and 119 are the object's, which casts no shadow,
   as no Blender light blocks another's (whether Corona's cylinder blocks one: not measured). EEVEE shows it glowing and
   lights nothing with it (rendered on 4.2.23 and 5.2, its raytracing off and on). With an IES file read it is a point
   light: next.

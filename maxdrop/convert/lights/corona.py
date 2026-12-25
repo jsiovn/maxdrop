@@ -20,8 +20,8 @@ from .ids import (
     AREA, CRN_BOTH_SIDES, CRN_CAUSTICS, CRN_CD, CRN_COLOR, CRN_CYLINDER, CRN_CYLINDER_FLAT, CRN_CYLINDER_MESH,
     CRN_DEFAULT, CRN_DIRECTIONALITY, CRN_DISK, CRN_IES, CRN_IES_BALLAST, CRN_IES_MISSING, CRN_IES_SHAPE,
     CRN_KELVIN, CRN_LIST, CRN_LM, CRN_LX, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_CYLINDER, CRN_MAP_ISSUE, CRN_MAP_KEPT,
-    CRN_MAP_ONE, CRN_MAP_POINT, CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SPREAD,
-    CRN_SUN_DIRECT_SET, CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK,
+    CRN_MAP_ONE, CRN_MAP_POINT, CRN_NO_MAP, CRN_OCCLUDE, CRN_OCCLUDE_CYLINDER, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE,
+    CRN_SPREAD, CRN_SUN_DIRECT_SET, CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK,
     LUMENS_PER_WATT, MAX_FLOAT, MAX_POWER, NO_FILE, OUT_OF_RANGE, POINT, RECTANGLE, SHAPE, SUN_ANGLE, SUN_LIGHT,
     SUN_NO_DIRECTION, TEXMAP,
 )
@@ -203,18 +203,17 @@ def corona_cylinder(key, name, v, meters, swatches):
     issues = []
     units, mode = _modes(v, issues)
     area = _area(CRN_CYLINDER, abs(v["width"]) * meters, abs(v["height"]) * meters, cylinder_corners(v["segments"]))
+    dark = None  # why it gives no light
     try:
         radiance = corona_radiance(units, _nonnegative("intensity", v["intensity"], issues), area)
     except ZeroDivisionError:
-        issues.append(CRN_CYLINDER_FLAT % ("lumens" if units == CRN_LM else "candelas"))
-        radiance = 0.0
+        radiance, dark = 0.0, CRN_CYLINDER_FLAT % ("lumens" if units == CRN_LM else "candelas")
     if not radiance <= MAX_POWER:  # also NaN
-        issues.append(OUT_OF_RANGE)
-        radiance = 0.0
+        radiance, dark = 0.0, OUT_OF_RANGE
     ed = EmitterDescription(key, name, _color(v, mode, swatches), radiance, area, on=bool(v["on"]),
                             camera=bool(v["visible"]), occluder=False, glossy_rays=bool(v["reflections"]),
                             transmission_rays=bool(v["refractions"]))
-    issues.append(SHAPE % (_SHAPES[CRN_CYLINDER], CRN_CYLINDER_MESH))
+    issues.append(dark or SHAPE % (_SHAPES[CRN_CYLINDER], CRN_CYLINDER_MESH))
     if mode == CRN_TEXMAP:
         _textured(ed, v, meters, issues)
     if v["ies"]:
@@ -223,7 +222,7 @@ def corona_cylinder(key, name, v, meters, swatches):
         issues.append(CRN_DIRECTIONALITY % (v["directionality"], _SHAPES[CRN_CYLINDER]))
     _no_switch(v, issues)
     if not v["occlude"]:
-        issues.append(CRN_OCCLUDE)
+        issues.append(CRN_OCCLUDE_CYLINDER)
     return ed, issues
 
 

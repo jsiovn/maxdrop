@@ -147,8 +147,8 @@ def check_corona_cylinder(max_path):
     """max_path (corona_lights) with its cylinder's values changed: off, not visible directly, in reflections and in
     refractions, in lm, its color mode texmap with a product of two colors as the map. The object is hidden in the
     viewport and in renders, no camera, glossy or transmission ray sees it and it casts no shadow; its Emission is that
-    product, without a node more than with a color, of the radiance of its lumens. A map that fails leaves its color.
-    undo() leaves no mesh or material."""
+    product, without a node more than with a color, of the radiance of its lumens. One color that takes nodes is linked
+    into the Emission's Color. A map that fails leaves its color. undo() leaves no mesh or material."""
     from maxdrop import options
     from maxdrop.convert import lights as L
     from maxdrop.convert import texmaps as tx
@@ -157,6 +157,8 @@ def check_corona_cylinder(max_path):
     try:
         for root, want, word in ((tx.Multiply(tx.Constant((0.5, 0.5, 0.0)), tx.Constant((0.5, 1.0, 1.0))),
                                   (0.25, 0.5, 0.0), ""),
+                                 (tx.ColorRamp(tx.Constant((0.5, 0.5, 0.5)), ((0.0, (0.0,) * 3), (1.0, (1.0,) * 3))),
+                                  None, ""),
                                  (tx.ColorRamp(tx.Constant((0.5, 0.5, 0.5)), None), (1.0, 0.0, 1.0), "Traceback")):
             graph = tx.TextureGraphIR(root, tx.COLOR)
 
@@ -184,9 +186,15 @@ def check_corona_cylinder(max_path):
             nodes = ob.data.materials[0].node_tree.nodes
             lit = next(n for n in nodes if n.bl_idname == "ShaderNodeEmission" and n.inputs["Strength"].default_value)
             color = tuple(lit.inputs["Color"].default_value)[:3]
-            check("corona cylinder: its map's one color, or its own when that fails", max(
-                abs(a - b) for a, b in zip(color, want)) < 1e-6 and len(nodes) == 5 and
-                not lit.inputs["Color"].is_linked and word in out.getvalue(), "%s %s" % (color, len(nodes)))
+            links = lit.inputs["Color"].links
+            if want is None:
+                check("corona cylinder: one color that takes nodes is linked", len(links) == 1 and
+                      links[0].from_node.bl_idname == "ShaderNodeValToRGB" and "Traceback" not in out.getvalue(),
+                      str([n.bl_idname for n in nodes]))
+            else:
+                check("corona cylinder: its map's one color, or its own when that fails", max(
+                    abs(a - b) for a, b in zip(color, want)) < 1e-6 and len(nodes) == 5 and not links and
+                    word in out.getvalue(), "%s %s" % (color, len(nodes)))
             area = 32.0 * math.sin(math.pi / 16.0) * 0.004 * 0.04
             radiance = 100.0 / 683.0 / math.pi / area * options.LIGHT_STRENGTH
             check("corona cylinder: the radiance of its lumens", abs(

@@ -74,7 +74,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     unlit = {}  # light base object index -> why it is not built
     light_params = {}  # light base object index -> its values (convert.lights.read_params)
     emitter_meshes = {}  # V-Ray mesh light base -> its mesh (_emitter_mesh) or why it has none, until its last node
-    emitter_refused = {}  # (emitter's light base, node offset) -> why its emitter mesh does not fit single precision
+    emitter_refused = {}  # (emitter's light base, node offset) -> why its emitter mesh is not made (MeshError)
     ies_files = ies.Lookup(files) if files is not None else None
     swatches = None  # the scene's swatch rule, read for the first light
     skylights = []  # (node, its name, its values) of each Skylight
@@ -161,7 +161,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                             key, emitter, converted = _emitter(scene, t, desc, emitter_meshes, light_params[base],
                                                                base, i, name, meters, swatches, built, check, stacks,
                                                                told, convert_modifiers, extrusions)
-                        except MeshError as exc:  # its mesh with the node's offset: nothing of it is written yet
+                        except MeshError as exc:  # single precision, or the corners are spent: nothing of it is written
                             emitter_refused[refused] = str(exc)
                             desc.issues.append((i, "light: not built: %s" % exc))
                         else:

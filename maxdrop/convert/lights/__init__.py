@@ -162,17 +162,17 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   emitting area A of a side (a disk's and a cylinder's side are a polygon's of its segments) the flux is pi I A W in
   the default unit, I / 683 in lm, pi I / 683 in cd, I A / 683 in lx: at Light Strength 1 a surface is as bright as in
   Corona. Emitting on both sides doubles it in every unit, so the side Blender lights keeps it whole (an issue). The
-  flux follows the scaled node's emitting area in every unit (corona.area_factor, measured). Its color, or Corona's
-  own of its temperature (texmaps.corona_kelvin). Visible directly, in reflections and in refractions: the light's
-  visibility to camera, glossy and transmission rays. An IES file found and read: a POINT light with its Profile
-  (turned as a VRayIES's of no rotation, measured), the flux its unit's (the file gives the shape only, measured),
-  shed as the light's shape sheds it (Profile.face: a rectangle and a disk from both faces by 4 |cos t|, measured; a
-  cylinder by 4 / pi sin t), whatever its directionality and its other side; else the light as without one, an issue
-  (3ds Max keeps IES on without a file: no issue). A rectangle's or disk's directionality: Blender's spread and a
-  factor on the power (corona_spread, measured), an issue; on another shape not imported, an issue. A texture map:
-  LightDescription.texture, the converted map build/ draws on a rectangle or disk (an issue); its color when it gives
-  one color (on any shape); else the light's own color, a cylinder's too, an issue that names the map. An issue each:
-  an exclude or include list, visible in caustics off, occlude other lights off.
+  flux follows the scaled node's emitting area in every unit (corona.area_factor, measured; a cylinder's mesh grows
+  with the node). Its color, or Corona's own of its temperature (texmaps.corona_kelvin). Visible directly, in
+  reflections and in refractions: the light's visibility to camera, glossy and transmission rays. An IES file found
+  and read: a POINT light with its Profile (turned as a VRayIES's of no rotation, measured), the flux its unit's (the
+  file gives the shape only, measured), shed as the light's shape sheds it (Profile.face: a rectangle and a disk from
+  both faces by 4 |cos t|, measured; a cylinder by 4 / pi sin t), whatever its directionality and its other side; else
+  the light as without one, an issue (3ds Max keeps IES on without a file: no issue). A rectangle's or disk's
+  directionality: Blender's spread and a factor on the power (corona_spread, measured), an issue; on another shape not
+  imported, an issue. A texture map: LightDescription.texture, the converted map build/ draws on a rectangle or disk
+  (an issue); its color when it gives one color (on any shape); else the light's own color, a cylinder's too, an issue
+  that names the map. An issue each: an exclude or include list, visible in caustics off, occlude other lights off.
 - CoronaSun (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py) -> SUN, angle SUN_ANGLE x its size
   multiplier. Color mode direct and Kelvin: its color or temperature at DIRECT_IRRADIANCE per unit of intensity, at
   every height. Realistic: what Corona renders at its height, less under a CoronaSky of more turbidity
@@ -231,8 +231,9 @@ from .ids import (
     CRN_KELVIN, CRN_TEXMAP, _CORONA_PARAMS, _CORONA_FILE, _CORONA_MAP, _CORONA_LIST, CRN_NO_SHAPE,
     CRN_UNKNOWN, CRN_NO_MAP, CRN_BOTH_SIDES, CRN_IES, CRN_DIRECTIONALITY, CRN_LIST, CRN_CAUSTICS, CRN_OCCLUDE,
     CRN_REALISTIC, _CORONA_SUN_PARAMS, _CORONA_SUN_LIST, _CORONA_SKY_TURBIDITY, CRN_SUN_SET, CRN_SUN_DIRECT_SET,
-    CRN_SUN_TURBIDITY, CRN_CYLINDER_MESH, CRN_CYLINDER_FLAT, CRN_IES_MISSING, CRN_IES_BALLAST, CRN_IES_SHAPE, FACE_FLAT,
-    FACE_SIDE, CRN_SPREAD, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_KEPT, CRN_MAP_ISSUE, CRN_MAP_LOST, CRN_MAP_NOTHING,
+    CRN_SUN_TURBIDITY, CRN_CYLINDER_MESH, CRN_CYLINDER_FLAT, CRN_OCCLUDE_CYLINDER, CRN_IES_MISSING, CRN_IES_BALLAST,
+    CRN_IES_SHAPE, FACE_FLAT, FACE_SIDE, CRN_SPREAD, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_KEPT, CRN_MAP_ISSUE,
+    CRN_MAP_LOST, CRN_MAP_NOTHING,
     CRN_MAP_POINT, CRN_MAP_PEELED, CRN_MAP_PATTERN, CRN_MAP_ONE, CRN_MAP_CYLINDER,
     SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST, SUN_OZONE, SUN_LOW,
 )
