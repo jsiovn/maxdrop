@@ -4349,12 +4349,12 @@ playback, `display`, the list of the objects shown and the import switches (6, 7
 Alembic file is not read. The proxies of one file, flip and scale are one mesh. The distinct proxy meshes of a scene, of
 both classes together, may have 10 x 2^20 face corners (3.5 million triangles). One mesh of 3,495,000 triangles with
 three mapping channels, no two faces sharing a vertex, peaked at 1.85 GB in Blender 5.2 as a `.vrmesh` and at 1.86 GB as
-a `.cgeo` (1.47 GB where faces share vertices and no two corners a normal), against 0.24 GB with proxies of 12 triangles
-(maxdrop-r9a.15). Eight channels would pass 2 GB, so a mesh counts a third of its map corners (the vertex color's too),
+a `.cgeo` (1.47 GB where faces share vertices and no two corners a normal; maxdrop-r9a.15), against 0.24 GB with proxies
+of 12 triangles (maxdrop-r9a.13). Eight channels would pass 2 GB, so a mesh counts a third of its map corners (the vertex color's too),
 or of its map vertices, or its vertices, where that is more than its corners.
 
-What MaxDrop follows of a Corona proxy: the file, looked up the same way and read whatever its name ends in, and
-forceFileUnits. The mesh is scaled from the file's unit to the scene's as [Units](#the-cgeo-file) says. The proxies of
+What MaxDrop follows of a Corona proxy: the file, looked up the same way and read whatever its name ends in, but
+`.abc`, and forceFileUnits. The mesh is scaled from the file's unit to the scene's as [Units](#the-cgeo-file) says. The proxies of
 one file and unit are one mesh. Every face gets one smoothing group and the file's normals make the sharp edges: an edge
 is sharp where two of its faces have normals at one of its ends that differ by more than 1e-4 in x, y or z (the fixture
 has one direction as 1.0 and as 0.99999994). `corona_proxy` has 9 such edges, those of the source's normals; the normals

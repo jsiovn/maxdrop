@@ -327,6 +327,37 @@ class SameAsUnique(unittest.TestCase):
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
+class Positions(unittest.TestCase):
+    """_positions gives what the plain expression gives, or refuses what it finds past single precision."""
+
+    def test_as_the_plain_expression(self):
+        rng, largest = numpy.random.default_rng(3), float(numpy.finfo(numpy.float32).max)
+        offset = numpy.array([[0, 2, 0, 0], [-1, 0, 0, 0], [0, 0, 1, 0], [5, 6, 7, 1]], dtype=float)
+        some = rng.normal(size=(20, 3)).astype(numpy.float32)
+        cases = [some, some[:0]]
+        for value in (float("nan"), float("inf"), -float("inf"), largest, -largest):
+            cases.append(some.copy())
+            cases[-1][7, 1] = value
+        refused = 0
+        for points in cases:
+            before = points.tobytes()
+            for matrix in (None, offset):
+                for meters in (0.001, 1.0, 39.37):
+                    with numpy.errstate(all="ignore"):
+                        p = numpy.asarray(points, dtype=numpy.float64)
+                        want = (p if matrix is None else p @ matrix[:3, :3] + matrix[3, :3]) * meters
+                        good = (numpy.abs(want) < conv.lights.MAX_FLOAT).all()
+                    data = types.SimpleNamespace(positions=points)
+                    if good:
+                        self.assertEqual(conv._positions(data, matrix, meters).tolist(), want.tolist())
+                    else:
+                        refused += 1
+                        self.assertRaises(conv.MeshError, conv._positions, data, matrix, meters)
+            self.assertEqual(points.tobytes(), before)  # the reader's array
+        self.assertGreater(refused, 18)
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
 class InvalidFaces(unittest.TestCase):
     def test_repeated_vertex_and_doubled_faces_are_refused(self):
         # 0: good tri; 1: repeated vertex; 2: same vertex set as 0, other order; 3: good quad; 4: quad repeating 5

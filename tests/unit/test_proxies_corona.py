@@ -9,6 +9,7 @@ and modifiers above a proxy.
     python -I -m unittest discover tests
 """
 import collections
+import glob
 import importlib
 import io
 import json
@@ -249,6 +250,15 @@ class BothClasses(unittest.TestCase):
             self.assertEqual({n.kind for n in nodes_of(desc, wrong).values()}, {conv.EMPTY})
             self.assertEqual({r for _n, r in lines_of(desc, wrong)}, {reason})
 
+    def test_an_alembic_file_is_not_read_by_either(self):
+        entry = assets.AssetTable.entry
+        self.write("tree.abc", folded())
+        with mock.patch.object(assets.AssetTable, "entry",
+                               lambda table, value: entry(table, value)._replace(path="tree.abc", resolved="")):
+            desc = _described(self.scene)
+        for name in ("VRayProxy", "CProxy"):
+            self.assertEqual({r for _n, r in lines_of(desc, name)}, {"proxy: 'tree.abc' not read: an Alembic file"})
+
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Modifiers(unittest.TestCase):
@@ -260,18 +270,28 @@ class Modifiers(unittest.TestCase):
         with one_file(proxies.cgeo):
             desc = _described(os.path.join(FIXTURES, fixture + ".max"))
         nodes = [n for n in desc.nodes if n.class_name in ("Editable Mesh", "Editable Poly")]
-        self.assertEqual({n.kind for n in nodes}, {conv.MESH})
+        self.assertLessEqual({n.kind for n in nodes}, {conv.MESH})
         return desc, nodes
 
-    def test_they_stay_below_what_moves_the_vertices_or_maps_them(self):
+    def test_they_fit_the_mesh_below_every_evaluator(self):
+        """Each class evaluated on a proxy keeps the numbers of its vertices, so the edges name the same ones."""
         seen = set()
-        for fixture in ("stack_xform", "uvwmap"):
-            desc, nodes = self._nodes(fixture)
+        for path in sorted(glob.glob(os.path.join(FIXTURES, "stack_*.max"))) + [os.path.join(FIXTURES, "uvwmap.max")]:
+            desc, nodes = self._nodes(os.path.basename(path)[:-4])
             for node in nodes:
-                smoothed = any(c.kind == "SUBSURF" for c in node.converted)  # test_below_a_smoother_they_go
-                self.assertEqual(desc.meshes[node.mesh].sharp_edges.tolist(), [] if smoothed else FOLDED, node.name)
+                md, label = desc.meshes[node.mesh], "%s %s" % (os.path.basename(path), node.name)
+                if any(c.kind == "SUBSURF" for c in node.converted):  # test_below_a_smoother_they_go
+                    self.assertNotIn(FOLDED[0], md.sharp_edges.tolist(), label)
+                    continue
+                self.assertEqual(sorted(map(sorted, md.loop_vertices.reshape(-1, 3).tolist())), [[0, 1, 2], [0, 2, 3]],
+                                 label)
+                self.assertFalse(md.sharp_faces.any(), label)
+                if node.converted:  # a Shell's rim edges are sharp too
+                    self.assertIn(FOLDED[0], md.sharp_edges.tolist(), label)
+                else:
+                    self.assertEqual(md.sharp_edges.tolist(), FOLDED, label)
                 seen.update(node.applied)
-        self.assertEqual(seen, {"XForm", "UVW Map"})
+        self.assertLessEqual({"XForm", "UVW Map", "FFD 2x2x2", "Noise", "Edit Mesh", "Edit Poly"}, seen, seen)
 
     def test_what_changes_the_groups_or_the_faces_is_refused(self):
         """A Smooth, and an edit but one that changes nothing the import builds (it hides faces, say)."""

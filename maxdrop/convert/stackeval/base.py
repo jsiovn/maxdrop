@@ -27,7 +27,8 @@ class Carrier(collections.namedtuple("Carrier", "data order groups_native kind d
     below a smoother; 3ds Max's triangles, or a primitive's or an extrusion's polygons whose edges between 3ds Max
     hides), None where data's faces are the polygons 3ds Max smooths; sharp, the edges (vertex pairs (E, 2)) a Corona
     proxy's normals make sharp, beside those of the smoothing groups, None on anything else: such a carrier has no
-    kind, and every evaluator that changes the vertices or the groups refuses it."""
+    kind, and every evaluator that numbers the vertices anew or changes the faces or the groups refuses it; one that
+    only moves vertices keeps them."""
     __slots__ = ()
 
 
