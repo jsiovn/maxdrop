@@ -109,6 +109,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # boxes and planes under VRayDisplacementMods or with a map in the material's displacement slot, V-Ray current
     "displacement_vray": {"FixtureDVMtlPlane": ["UVMap"], None: ["UVMap", "UVChannel_2"]},
     "displacement_vray_dense": ["UVMap"],
+    "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims

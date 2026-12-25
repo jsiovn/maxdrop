@@ -276,10 +276,14 @@ def _modifier(cls, *info):
 
 
 def _scene(*objects):
-    """Class indices: 0 Editable Poly, 1 Bend (modifier), 2 Map Scaler (world-space modifier), 3 Node."""
+    """Class indices: 0 Editable Poly, 1 Bend (modifier), 2 Map Scaler (world-space modifier), 3 Node, 4 Edit Poly,
+    5 VRayDisplacementMod, 6 CoronaDisplacementMod."""
     classes = classdir.ClassDirectory.parse(
         _entry(0x1BF8338D, 0x192F6098, 0x10, "Editable Poly") + _entry(0x10, 0, 0x810, "Bend") +
-        _entry(0x2A3C4D5E, 0, 0x820, "MapScaler") + _entry(1, 0, 1, "Node"))
+        _entry(0x2A3C4D5E, 0, 0x820, "MapScaler") + _entry(1, 0, 1, "Node") +
+        _entry(0x79AA6E1D, 0x71A075B7, 0x810, "Edit Poly") +
+        _entry(0x765F3FE6, 0x15716C20, 0x810, "VRayDisplacementMod") +
+        _entry(0xAB654816, 0x55168506, 0x810, "CoronaDisplacementMod"))
     return scene.Scene(node(0x2025, *objects), classes)
 
 
@@ -355,25 +359,35 @@ class TestSynthetic(unittest.TestCase):
                          ("Bend", True, True, True))
 
     def test_info_one_container_down(self):
-        """Edit Poly keeps its 0x39BF in 0x0080, VRayDisplacementMod in 0x0101, CoronaDisplacementMod in 0x0FA0; one
-        in the modifier's own chunk comes first, and a holder that is a leaf or without a 0x39BF gives none."""
-        def read(*children):
-            s = _scene(node(0), node(1, leaf(0x204B, b"\x2e"), *children), _derived(0x2032, (1, 0), [_context()]))
-            st = modifiers.Modifiers(s).object_stack(2)
-            self.assertEqual(st.issues, ())
-            m = st.modifiers[0]
-            return m.name, m.enabled, m.enabled_in_views, m.enabled_in_renders
-
+        """Three classes keep their 0x39BF in a container of their own (displacement_vray and modifier_switches show them, against
+        their oracles above);
+        no other class is looked at there."""
         name = leaf(0x0100, "Moved".encode("utf-16-le"))
-        on = ("Bend", True, True, True)
-        for holder in (0x0080, 0x0101, 0x0FA0):
-            self.assertEqual(read(node(holder, node(0x39BF, name, leaf(0x0110)))), ("Moved", False, True, True))
-            self.assertEqual(read(node(holder, node(0x39BF, name, leaf(0x0120)))), ("Moved", True, False, True))
-            self.assertEqual(read(node(holder, node(0x39BF, name, leaf(0x0130)))), ("Moved", True, True, False))
-            self.assertEqual(read(node(0x39BF, leaf(0x0100)), node(holder, node(0x39BF, name, leaf(0x0110)))), on)
-            self.assertEqual(read(leaf(holder, b"\x01\x00\x00\x00")), on)
-            self.assertEqual(read(node(holder, leaf(0x0100))), on)
-        self.assertEqual(read(node(0x0200, node(0x39BF, name, leaf(0x0110)))), on)  # another container is not looked in
+
+        def read(cls, *children):
+            s = _scene(node(0), node(cls, leaf(0x204B, b"\x2e"), *children), _derived(0x2032, (1, 0), [_context()]))
+            m = modifiers.Modifiers(s).object_stack(2)
+            self.assertEqual(m.issues, ())
+            return m.modifiers[0].name, m.modifiers[0].enabled
+
+        for cls, holder, shown in ((4, 0x0080, "Edit Poly"), (5, 0x0101, "VRayDisplacementMod"),
+                                   (6, 0x0FA0, "CoronaDisplacementMod")):
+            info = node(0x39BF, name, leaf(0x0110))
+            self.assertEqual(read(cls, node(holder, info)), ("Moved", False))
+            self.assertEqual(read(cls, leaf(holder, b"\x01\x00\x00\x00")), (shown, True))
+            self.assertEqual(read(cls, node(holder, leaf(0x0100))), (shown, True))
+            self.assertEqual(read(cls), (shown, True))
+            self.assertEqual(read(1, node(holder, info)), ("Bend", True))
+
+    def test_damaged_holder_poisons_only_its_modifier(self):
+        """As a damaged 0x39BF: an issue, the class name and every switch on, the other modifier read."""
+        bad = struct.pack("<HI", 0x39BF, 6 + 400) + b"ab"
+        s = _scene(node(0), node(4, leaf(0x204B, b"\x2e"), node(0x0080, bad)), _modifier(1, leaf(0x0110)),
+                   _derived(0x2032, (1, 2, 0), [_context(), _context()]))
+        st = modifiers.Modifiers(s).object_stack(3)
+        self.assertEqual([(m.index, m.name, m.enabled) for m in st.modifiers],
+                         [(2, "Bend", False), (1, "Edit Poly", True)])
+        self.assertEqual([i for i, _why in st.issues], [1])
 
     def test_cycle(self):
         s = _scene(node(0), _modifier(1), _derived(0x2032, (1, 3), [_context()]),

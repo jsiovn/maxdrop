@@ -48,7 +48,10 @@ ChunkError = chunks.ChunkError
 
 _CONTEXT, _CONTEXT_TM, _CONTEXT_BOX, _CONTEXT_DATA = 0x2500, 0x2510, 0x2511, 0x2512
 _INFO, _NAME, _OFF, _OFF_IN_VIEWS, _OFF_IN_RENDERS = 0x39BF, 0x0100, 0x0110, 0x0120, 0x0130
-_INFO_HOLDERS = (0x0080, 0x0101, 0x0FA0)  # Edit Poly's, VRayDisplacementMod's, CoronaDisplacementMod's
+# the classes that keep their 0x39BF one container down, and in which
+_INFO_HOLDERS = {(classids.SC_OSMODIFIER, classids.EDIT_POLY): 0x0080,
+                 (classids.SC_OSMODIFIER, classids.VRAY_DISPLACEMENT_MOD): 0x0101,
+                 (classids.SC_OSMODIFIER, classids.CORONA_DISPLACEMENT_MOD): 0x0FA0}
 MODIFIER_SUPERCLASSES = (classids.SC_OSMODIFIER, classids.SC_WSMODIFIER)
 _TM = struct.Struct("<12f")
 _IDENTITY = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
@@ -115,16 +118,11 @@ def _detached(chunk):
     return chunks.index(buf, strings=chunk.strings)[0]
 
 
-def _info_chunk(chunk):
+def _info_chunk(chunk, superclass, class_id):
     """The 0x39BF of a modifier's container chunk: its own, or inside the container its class keeps it in."""
-    held = chunk.first(_INFO)
-    for cid in _INFO_HOLDERS if held is None else ():
-        holder = chunk.first(cid)
-        if holder is not None and holder.container:
-            held = holder.first(_INFO)
-            if held is not None:
-                break
-    return held
+    cid = _INFO_HOLDERS.get((superclass, class_id))
+    holder = chunk if cid is None else chunk.first(cid)
+    return holder.first(_INFO) if holder is not None and holder.container else None
 
 
 def _box(chunk):
@@ -189,7 +187,7 @@ class Modifiers:
         try:
             chunk = self.scene.chunk(i)
             flags = frozenset()
-            held = _info_chunk(chunk) if chunk.container else None
+            held = _info_chunk(chunk, superclass, class_id) if chunk.container else None
             if held is not None and held.container:
                 text = held.first(_NAME)
                 if text is not None:

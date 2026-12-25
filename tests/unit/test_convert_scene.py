@@ -142,6 +142,7 @@ UV_LAYERS = {
     # boxes and planes under VRayDisplacementMods or with a map in the material's displacement slot, V-Ray current
     "displacement_vray": collections.defaultdict(lambda: ["UVMap", "UVChannel_2"], {"FixtureDVMtlPlane": ["UVMap"]}),
     "displacement_vray_dense": ["UVMap"],
+    "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -616,6 +617,8 @@ class Fixtures(unittest.TestCase):
                 if node.kind != conv.MESH or any(m != "UVW Map" for m in node.modifiers) or node.converted or \
                         (o["modifiers"] and not node.applied) or node.emitter is not None:
                     continue
+                if any(not m["enabled_in_views"] for m in o["modifiers"]):  # the oracle's box is the viewport's
+                    continue  # test_modifier_switches.py
                 p = _world_points(node, desc.meshes[node.mesh]) / desc.meters
                 # under an approximated Noise: each side within the Noise's reach (its pattern is not 3ds Max's)
                 reach = NOISE_REACH.get(node.name) if name == "stack_noise" else None
