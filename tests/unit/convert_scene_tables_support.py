@@ -123,7 +123,7 @@ UV_LAYERS = {
     # a box and the proxies of its .vrmesh; the animated box's and the plane's .vrmesh have channel 1 alone
     "proxy_voxels": collections.defaultdict(lambda: ["UVMap", "UVChannel_2", "UVChannel_3"], {
         "FixtureVoxFrames": ["UVMap"], "FixtureVoxCut": ["UVMap"]}),
-    "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
+    "corona_proxy": ["UVMap", "UVChannel_3"],  # a box and its Corona proxies
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
@@ -215,9 +215,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
-                "proxies": {"CProxy": 1},  # its mesh is in a file; the VRayProxies' file is beside the scene
-                "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
-                "corona_proxy": {"CProxy": 6}}
+                "proxies": {"CProxy": 1},  # its file does not exist
+                "proxy_voxels": {"VRayProxy": 2}}  # a file that does not exist and an Alembic one
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -389,6 +388,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "displacement_vray": ["modifiers: TurboSmooth above VRayDisplacementMod is not converted"] * 2,
           "displacement_corona": ["modifiers: TurboSmooth above CoronaDisplacementMod is not converted"],
           "exposure_vray": [NO_DECAY],  # its Omni
+          "proxies": ["proxy: 'proxies.cgeo' not found"],
+          "corona_proxy": ["proxy: 'corona_proxy.cgeo': its point cloud, what the viewport shows, is not read"],
           "proxy_voxels": ["proxy: 'fixture_missing.abc' not read: an Alembic file",
                            "proxy: 'fixture_missing.vrmesh' not found"] + [
                                "proxy: 'proxy_frames.vrmesh' is animated (2 frames): its first frame is built, its "
@@ -490,13 +491,17 @@ SHARP_EDGES_PROXIES.update({"FixtureProxy": 9, "FixtureProxyFlip": 9, "FixtureVo
 PARTLY_FLAT.update({"FixtureProxy": 1, "FixtureProxyFlip": 1})
 SHARP_EDGES_PROXIES.update({"FixtureVoxProxy": 9 + 12, "FixtureVoxProxyFlip": 9 + 12})
 PARTLY_FLAT.update({"FixtureVoxProxy": 1 + 8, "FixtureVoxProxyFlip": 1 + 8})
-# (vertices, faces) of each VRayProxy with a file, from the sidecars: the oracle has none (base_verts null)
+# corona_proxy: the edges its file's normals make sharp (tests/unit/test_proxies_corona.py: which)
+SHARP_EDGES_PROXIES.update({"FixtureGeoProxy": 9, "FixtureGeoInches": 9, "FixtureGeoMillimeters": 9})
+# (vertices, faces) of each proxy with a file, from the sidecars: the oracle has none (base_verts null)
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
+PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
 # the proxies of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the
 # file's first (tests/unit/test_proxies.py holds it to the sidecar)
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 # the proxies that show one file with one flip and scale: objects of their own in 3ds Max, one mesh here
 ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", "FixtureVoxProxyAInst"},
-                    {"FixtureVoxFrames", "FixtureVoxFramesAnim"}]
+                    {"FixtureVoxFrames", "FixtureVoxFramesAnim"},
+                    {"FixtureGeoProxy", "FixtureGeoAnim", "FixtureGeoPair", "FixtureGeoPairInst"}]

@@ -17,6 +17,7 @@ from .descriptions import (
     MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
 )
 from .curves import sheared
+from .meshes import normal_edges
 from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
 from .stack import (
@@ -35,14 +36,15 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     convert.cameras.SavedViews, picks the scene camera (None: the first camera); cancel, a callable asked before each
     node of both walks and inside the read and description of a large mesh, ends it with Cancelled once it returns
     true; files, a convert.textures.TextureIndex, finds the IES files of VRayIES lights and, with assets, the mesh files
-    of VRayProxy objects (None: not looked up, a proxy is a placeholder without an issue)."""
+    of VRayProxy and CProxy objects (None: not looked up, a proxy is a placeholder without an issue)."""
     if not (math.isfinite(meters) and meters > 0):
         raise ValueError("meters per unit must be a positive number, not %r" % (meters,))
     check = _raising(cancel)
     t = controllers.Transforms(scene)
     stacks = reader_modifiers.Modifiers(scene)
     desc = SceneDescription(meters, unit)
-    proxy_files = proxies.Lookup(scene, files, assets) if files is not None and assets is not None else None
+    stored = unit.meters if unit is not None else meters  # what the file's own numbers are in
+    proxy_files = proxies.Lookup(scene, files, assets, stored) if files is not None and assets is not None else None
     order = scene.walk()
     found = {}  # node -> (reader Node, Stack or None), or the ChunkError its record or object stack raised
     shape_of = {}  # base object index -> reader Shape, or the text of the reader's refusal (_shape)
@@ -81,7 +83,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     corona_sky = lights.corona_sky(scene, env)
     unseen = {}  # camera base object index -> why it is not built
     camera_params = {}  # camera base object index -> its values (convert.cameras.read_params)
-    mm = unit.meters * 1000.0 if unit is not None else meters * 1000.0  # the thin lens is in the file's own unit
+    mm = stored * 1000.0  # the thin lens is in the file's own unit
     for i in order:
         if check is not None:
             check()
@@ -275,19 +277,25 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
 
 def _stand(proxy_files, base):
     """The base object whose mesh base object base has, in every table of describe() and in the mesh key: base, or the
-    first VRayProxy of its file, flip and scale (convert.proxies)."""
+    first proxy of its file, flip and scale (convert.proxies)."""
     return base if proxy_files is None else proxy_files.stand(base)
 
 
 def _base_mesh(scene, desc, base, node, built, check, proxy_files=None):
     """The convert.stackeval Carrier of base object base's mesh (an Editable Mesh, an Editable Poly or a primitive:
-    its kind from the class, its order from it: stackeval.order_of; the file of a VRayProxy that proxy_files, a
+    its kind from the class, its order from it: stackeval.order_of; the file of a proxy that proxy_files, a
     convert.proxies.Lookup, finds: no kind), None when the reader refuses it (an issue on node) or reads no mesh of
     its class."""
     if proxy_files is not None and proxy_files.is_proxy(base):
-        data, lines = proxy_files.mesh(base, check)
+        data, normals, lines = proxy_files.mesh(base, check)
         desc.issues.extend((node, x) for x in lines)
-        return None if data is None else stackeval.of_base(data, None)
+        if data is None:
+            return None
+        carrier = stackeval.of_base(data, None)
+        if normals is None:
+            return carrier
+        return carrier._replace(sharp=normal_edges(data.loop_vertices, data.loop_starts, data.loop_totals, *normals,
+                                                   check))
     try:
         data = geometry.read_mesh(scene, base, check)
     except geometry.GeometryError as exc:

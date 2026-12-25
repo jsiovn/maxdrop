@@ -13,8 +13,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - V-Ray proxies: a VRayProxy imports as the mesh of its `.vrmesh`, with its mapping channels, smoothing groups,
   material IDs, Flip axis and Scale, where it was an empty. The file is found as a texture is; proxies of one file
   share one mesh. An animated file gives its first frame, a line in the report says so. A file that is not found
-  (listed in the report), an Alembic file, a damaged one and more than 14.7 million face corners of proxies in a scene
+  (listed in the report), an Alembic file, a damaged one and more than 10.5 million face corners of proxies in a scene
   leave the placeholder with a line.
+- Corona proxies: a Corona proxy imports as the mesh of its `.cgeo`, with its mapping channels and material IDs, at the
+  size its file units give and with sharp edges where the file's normals break, where it was an empty. Its file is found,
+  shared, counted and reported as a `.vrmesh` is; its point cloud and hair are a line in the report.
 
 ### Fixed
 

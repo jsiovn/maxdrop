@@ -19,13 +19,15 @@ class Refused(Exception):
     """A modifier not evaluated on this mesh; str() is the short reason the report gives."""
 
 
-class Carrier(collections.namedtuple("Carrier", "data order groups_native kind diagonals remap selection hidden",
-                                     defaults=(None, None, None, None))):
+class Carrier(collections.namedtuple("Carrier", "data order groups_native kind diagonals remap selection hidden sharp",
+                                     defaults=(None, None, None, None, None))):
     """A reader MeshData (data) and what is known of it (the package docstring); selection, what the object below
     passes up: None (everything: object level), a Selected or an Unknown (convert.stackeval.selection); hidden, a bool
     per loop of data (the edge from it to its face's next loop is hidden: convert.polygons joins the faces across it
     below a smoother; 3ds Max's triangles, or a primitive's or an extrusion's polygons whose edges between 3ds Max
-    hides), None where data's faces are the polygons 3ds Max smooths."""
+    hides), None where data's faces are the polygons 3ds Max smooths; sharp, the edges (vertex pairs (E, 2)) a Corona
+    proxy's normals make sharp, beside those of the smoothing groups, None on anything else: such a carrier has no
+    kind, and every evaluator that changes the vertices or the groups refuses it."""
     __slots__ = ()
 
 

@@ -4317,7 +4317,7 @@ Two geometry classes whose mesh is in a file beside the scene. `proxies` shows b
 (`proxies.vrmesh`); `proxy_voxels` shows ten VRayProxy nodes and three more files: `proxy_voxels.vrmesh` (three meshes
 in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
 voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`. What only scratch files showed is
-marked *probe*. MaxDrop makes a mesh of a VRayProxy and a placeholder of a Corona proxy.
+marked *probe*. MaxDrop makes a mesh of both.
 
 | Class | Block 0 |
 |---|---|
@@ -4346,11 +4346,22 @@ marked *probe*. MaxDrop makes a mesh of a VRayProxy and a placeholder of a Coron
 What MaxDrop follows of a VRayProxy (`maxdrop/convert/proxies.py`): the file, looked up by the rules of the textures,
 `flip_axis` and `proxy_scale` (an animated one at frame 0). An animated file gives its first frame with a line; its
 playback, `display`, the list of the objects shown and the import switches (6, 7, 38, 39) are not followed, and an
-Alembic file is not read. The proxies of one file, flip and scale are one mesh. The distinct proxy meshes of a scene may
-have 14 x 2^20 face corners together (4.9 million triangles). With 4,892,000 triangles in two meshes Blender 5.2 peaked
-at 1.16 GB with one mapping channel, 1.59 GB with three and 1.94 GB with three where no two faces share a vertex, against
-0.24 GB with proxies of 12 triangles (maxdrop-r9a.13). Eight channels would pass 2 GB, so a mesh counts a third of its
-map corners (the vertex color's too), or of its map vertices, or its vertices, where that is more than its corners.
+Alembic file is not read. The proxies of one file, flip and scale are one mesh. The distinct proxy meshes of a scene, of
+both classes together, may have 10 x 2^20 face corners (3.5 million triangles). One mesh of 3,495,000 triangles with
+three mapping channels, no two faces sharing a vertex, peaked at 1.85 GB in Blender 5.2 as a `.vrmesh` and at 1.86 GB as
+a `.cgeo` (1.47 GB where faces share vertices and no two corners a normal), against 0.24 GB with proxies of 12 triangles
+(maxdrop-r9a.15). Eight channels would pass 2 GB, so a mesh counts a third of its map corners (the vertex color's too),
+or of its map vertices, or its vertices, where that is more than its corners.
+
+What MaxDrop follows of a Corona proxy: the file, looked up the same way and read whatever its name ends in, and
+forceFileUnits. The mesh is scaled from the file's unit to the scene's as [Units](#the-cgeo-file) says. The proxies of
+one file and unit are one mesh. Every face gets one smoothing group and the file's normals make the sharp edges: an edge
+is sharp where two of its faces have normals at one of its ends that differ by more than 1e-4 in x, y or z (the fixture
+has one direction as 1.0 and as 0.99999994). `corona_proxy` has 9 such edges, those of the source's normals; the normals
+themselves are not taken over, so a normal set by hand bends no shading. A modifier that is evaluated above the proxy
+keeps the sharp edges; below a TurboSmooth or MeshSmooth they are left out, for 3ds Max's own mesh of the proxy has no
+normals either. A file of several snapshots gives its first, with a line; a point cloud, hair and blocks of an unknown
+kind are a line per file. Parameters 1 to 8, 10, 12 and 13 are not followed.
 
 ### The .vrmesh file
 

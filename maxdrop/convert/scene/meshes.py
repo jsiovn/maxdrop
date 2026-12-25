@@ -10,6 +10,9 @@ from .. import lights
 from .descriptions import determinant3, MAX_EDGE_MASKS, MeshDescription, MeshError, UV_FIRST, UV_NAME
 
 
+NORMAL_STEP = 1e-4  # a .cgeo holds one direction as 1.0 and as 0.99999994
+
+
 def sharp_edges(loop_vertices, loop_starts, loop_totals, groups):
     """The edges, as sorted vertex pairs int32 (E, 2), where two faces meet that share no smoothing group."""
     import numpy
@@ -19,7 +22,7 @@ def sharp_edges(loop_vertices, loop_starts, loop_totals, groups):
     starts = numpy.asarray(loop_starts, dtype=numpy.int64)
     totals = numpy.asarray(loop_totals, dtype=numpy.int64)
     groups = numpy.asarray(groups, dtype=numpy.uint32)
-    if not len(lv) or groups.min() == groups.max() != 0:  # one mask on every face
+    if not len(lv) or groups.min() == groups.max() != 0:  # one mask on every face: a Corona proxy's, a smooth mesh's
         return numpy.zeros((0, 2), dtype=numpy.int32)
     following = numpy.arange(1, len(lv) + 1, dtype=numpy.int32)
     following[starts + totals - 1] = starts  # the last loop of a face closes it
@@ -43,6 +46,45 @@ def sharp_edges(loop_vertices, loop_starts, loop_totals, groups):
     if more:
         sharp = numpy.sort(numpy.concatenate((sharp, numpy.asarray(more, dtype=sharp.dtype))))
     return numpy.stack(numpy.divmod(key[sharp], n), axis=1).astype(numpy.int32)
+
+
+def normal_edges(loop_vertices, loop_starts, loop_totals, normals, corners, check=None):
+    """The edges, as sharp_edges() gives them, where two faces meet whose normals differ at one of its ends by more
+    than NORMAL_STEP in a component: normals (N, 3), corners the index of each loop's. Of the faces Blender keeps
+    alone (valid_faces): the back of a doubled face would make every edge of it sharp. check() between the passes."""
+    import numpy
+    check = check or (lambda: None)
+    starts = numpy.asarray(loop_starts, dtype=numpy.int64)
+    totals = numpy.asarray(loop_totals, dtype=numpy.int64)
+    lv = numpy.asarray(loop_vertices, dtype=numpy.int32)
+    following = numpy.arange(1, len(lv) + 1, dtype=numpy.int32)
+    following[starts + totals - 1] = starts  # the last loop of a face closes it
+    loops = numpy.flatnonzero(numpy.repeat(valid_faces(lv, starts, totals), totals)).astype(numpy.int32)
+    check()
+    if not len(loops):
+        return numpy.zeros((0, 2), dtype=numpy.int32)
+    key = numpy.minimum(lv[loops], lv[following[loops]]).astype(numpy.int64)
+    key *= int(lv.max()) + 1
+    key += numpy.maximum(lv[loops], lv[following[loops]])
+    order = numpy.argsort(key, kind="stable")
+    key, loops = key[order], loops[order]
+    del order
+    check()
+    same = numpy.flatnonzero(key[1:] == key[:-1]) + 1  # each face of an edge but its first, against the one before it
+    sharp = []
+    for a in range(0, len(same), geometry.CHECK_EVERY):
+        at = same[a:a + geometry.CHECK_EVERY]
+        ends = []
+        for loop in (loops[at - 1], loops[at]):
+            here, there = loop, following[loop]
+            low = lv[here] < lv[there]
+            ends.append([normals[corners[numpy.where(low, x, y)]] for x, y in ((here, there), (there, here))])
+        with numpy.errstate(invalid="ignore"):  # inf - inf: not a number, sharp
+            smooth = [(numpy.abs(x - y) <= NORMAL_STEP).all(axis=1) for x, y in zip(*ends)]
+        sharp.append(key[at[~(smooth[0] & smooth[1])]])
+        check()
+    keys = numpy.unique(numpy.concatenate(sharp)) if sharp else numpy.zeros(0, dtype=numpy.int64)
+    return numpy.stack(numpy.divmod(keys, int(lv.max()) + 1), axis=1).astype(numpy.int32)
 
 
 def open_edges(loop_vertices, loop_starts, loop_totals, check=None):
@@ -281,12 +323,12 @@ def _positions(data, offset, meters):
     return p
 
 
-def mesh_description(key, name, data, offset, meters, check=None):
+def mesh_description(key, name, data, offset, meters, check=None, more_sharp=None):
     """A MeshDescription of reader MeshData: faces Blender cannot hold left out (counted in dropped_faces), the
     offset (a reader matrix) applied, then meters; MeshError when a position does not fit single precision
     (_positions). U and V coordinates that are not numbers become 0 (counted in zeroed_uvs). check() between the
     numpy passes of a mesh of more than reader.geometry.CHECK_EVERY face corners; what it raises passes
-    unchanged."""
+    unchanged. more_sharp: edges of faces it keeps, vertex pairs, sharp beside those of the smoothing groups."""
     import numpy
     if check is not None and len(data.loop_vertices) <= geometry.CHECK_EVERY:
         check = None  # one pass of a small mesh is quick: the call counts stay once per node
@@ -327,5 +369,7 @@ def mesh_description(key, name, data, offset, meters, check=None):
     if check is not None:
         check()
     sharp = sharp_edges(lv, starts, totals, groups)
+    if more_sharp is not None:
+        sharp = _merged_edges(sharp, more_sharp)
     return MeshDescription(key, name, positions, lv, starts.astype(numpy.int32), totals.astype(numpy.int32),
                            materials.astype(numpy.int32), groups == 0, sharp, uv_layers, dropped, zeroed)

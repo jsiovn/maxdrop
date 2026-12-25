@@ -113,7 +113,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # a box and the proxies of its .vrmesh; the animated box's and the plane's .vrmesh have channel 1 alone
     "proxy_voxels": {"FixtureVoxFrames": ["UVMap"], "FixtureVoxFramesAnim": ["UVMap"], "FixtureVoxCut": ["UVMap"],
                      None: ["UVMap", "UVChannel_2", "UVChannel_3"]},
-    "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
+    "corona_proxy": ["UVMap", "UVChannel_3"],  # a box and its Corona proxies
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
@@ -226,7 +226,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # a group per side; a plane
                "proxy_voxels": {"FixtureVoxSource": 9, "FixtureVoxFrames": 12, "FixtureVoxFramesAnim": 12,
                                 "FixtureVoxCut": 0, None: 9 + 12},
-               "corona_proxy": 9,  # the same groups
+               "corona_proxy": 9,  # the same groups; its proxies: what their file's normals make sharp
                # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
                "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, None: 8},
                "displacement_corona_dense": 0}  # a plane
@@ -525,16 +525,18 @@ EDIT_SPLINE_REFUSED = set()
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle's base counts count them, the mesh
 # and 3ds Max's evaluated one not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
-# (vertices, faces) of each VRayProxy whose .vrmesh is beside the scene (proxies, proxy_voxels), from the sidecars'
+# (vertices, faces) of each proxy whose file is beside the scene (proxies, proxy_voxels, corona_proxy), from the sidecars'
 # meshes: the oracle has no base mesh of a proxy
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
+PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
 # of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the file's first
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 # the proxies that show one file with one flip and scale: objects of their own in 3ds Max, one mesh here
 ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", "FixtureVoxProxyAInst"},
-                    {"FixtureVoxFrames", "FixtureVoxFramesAnim"}]
+                    {"FixtureVoxFrames", "FixtureVoxFramesAnim"},
+                    {"FixtureGeoProxy", "FixtureGeoAnim", "FixtureGeoPair", "FixtureGeoPairInst"}]
 # the nodes under an approximated Noise (convert/stackeval/noise.py), from tools/fixtures/stack_noise.ms: the Noise's
 # reach per axis in file units, its strength (|N| < 1), with fractal times the sum of the octave weights 2^(-i H).
 # MaxDrop's pattern is not 3ds Max's: such a node's counts and layout are compared exactly, each side of its world

@@ -67,11 +67,13 @@ A standard primitive (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tu
 builds from its parameters (convert.primitives) and from there on is a mesh like any other, Slice and hemispheres
 included; one convert.primitives refuses (a PrimitiveError) is a placeholder (an issue).
 
-A VRayProxy becomes the mesh of its .vrmesh (convert.proxies), flipped and scaled as it says, found by describe(...,
-files) with the names of assets; without them it is a placeholder. The proxies of one file, flip and scale share one
-mesh, as instances do: the first one's base object stands for the others' in the mesh key. A file that is not found,
-an Alembic file, one the reader refuses and a mesh past convert.proxies.MAX_PROXY_CORNERS are a placeholder with an
-issue ("proxy: ..."); desc.proxies_missing names the files not found.
+A VRayProxy becomes the mesh of its .vrmesh, a Corona proxy that of its .cgeo (convert.proxies), flipped and scaled as
+it says, found by describe(..., files) with the names of assets; without them it is a placeholder. The proxies of one
+file, flip and scale share one mesh, as instances do: the first one's base object stands for the others' in the mesh
+key. A .cgeo has normals instead of smoothing groups: they make its sharp edges (normal_edges), which its Carrier takes
+through the modifiers evaluated on it (sharp) but not below a converted smoother. A file that is not found, an Alembic
+file, one the reader refuses and a mesh past convert.proxies.MAX_PROXY_CORNERS are a placeholder with an issue
+("proxy: ..."); desc.proxies_missing names the files not found.
 
 A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a primitive built
 here, a proxy or a shape read here, when it has no object, or when the reader refuses its geometry or its record;
@@ -104,7 +106,7 @@ the environment's map, VRaySky (convert.vraysky), CoronaSky (convert.coronasky) 
 describe(..., assets) takes the scene's reader.assets.AssetTable for the names of the web and IES files (read()
 reads it); describe(..., files), a convert.textures.TextureIndex, finds the IES file of a VRayIES or a photometric
 web light, read once per file (convert.ies.Lookup): the light's profile, and a VRayIES's power when it depends on it;
-without it the power is taken as the flux (an issue) and no light has a profile. It finds the .vrmesh files too.
+without it the power is taken as the flux (an issue) and no light has a profile. It finds the proxies' files too.
 
 A camera (Free, Target, Physical, VRayPhysicalCamera) becomes a CAMERA (convert.cameras): the lens, sensor, shift,
 clipping and orthographic width that frame what 3ds Max renders. It is keyed by its base object index and, when its
@@ -211,7 +213,7 @@ from .descriptions import (
 )
 from .meshes import (
     sharp_edges, open_edges, _open_loops, _merged_edges, rim_corners, _disjoint, mesh_area, valid_faces,
-    _reversed_loops, _positions, mesh_description,
+    _reversed_loops, _positions, mesh_description, normal_edges,
 )
 from .curves import _straight, segment_ids, curve_description, rectangular_section, _fits, _flat, sheared
 from .nodes import _dome, _light, _camera, _primitive, _shape, _curve

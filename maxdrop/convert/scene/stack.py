@@ -354,10 +354,12 @@ def _described(desc, ran, node, name, offset, meters, shading=None, check=None, 
         data = carrier.data
         if room is not None and not room(data):
             return None
+        sharp = carrier.sharp
         if part is not None:
             data, issues = _smoothed(data, carrier.hidden, below, offset, meters, check)
             desc.issues.extend((node, x) for x in issues)
-        md = desc.meshes[key] = mesh_description(key, name, data, offset, meters, check)
+            sharp = None  # the join numbers the vertices anew; 3ds Max's mesh of the proxy has no normals to go by
+        md = desc.meshes[key] = mesh_description(key, name, data, offset, meters, check, sharp)
         md.applied = ran.done
         if shading == rules.SMOOTH:
             md.sharp_faces[:] = False

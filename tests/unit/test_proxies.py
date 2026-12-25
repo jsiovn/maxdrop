@@ -4,13 +4,11 @@
 
 """Tests of maxdrop/convert/proxies.py through the scene description: no Blender. Every VRayProxy of the fixtures
 whose file is there against 3ds Max's mesh of it (the sidecars tests/fixtures/*.mesh.jsonl); the files that leave a
-placeholder; what the report says of them.
+placeholder; what the report says of them. The Corona proxies: test_proxies_corona.py.
 
     python -I -m unittest discover tests
 """
-import contextlib
 import importlib
-import io
 import json
 import os
 import shutil
@@ -28,50 +26,19 @@ if _TESTS not in sys.modules:
 from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402
     _described, _PKG, cfb, conv, numpy, reader_scene, ROOT, textures,
 )
+from maxdrop_unit_tests.proxies_support import (  # noqa: E402
+    lines_of, nodes_of, one_file, proxies, SQUARE, square,
+)
 from maxdrop_unit_tests.vrmesh_support import (  # noqa: E402
     channel, GEOMETRY, grid, mesh_channels, voxel, vrmesh, words,
 )
 
-proxies = importlib.import_module(_PKG + ".convert.proxies")
 report = importlib.import_module(_PKG + ".convert.report")
 scene_stack = importlib.import_module(_PKG + ".convert.scene.stack")
 assets = importlib.import_module(_PKG + ".reader.assets")
-classids = importlib.import_module(_PKG + ".reader.classids")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 OWN_PLAYBACK = "FixtureVoxFramesAnim"  # shows a later frame in 3ds Max: anim_type, anim_offset, anim_speed
 NO_FILE = {"FixtureVoxMissing", "FixtureVoxAlembic"}
-SQUARE = ([(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 5)], [(0, 1, 2), (0, 2, 3)])
-
-
-def nodes_of(desc, class_name="VRayProxy"):
-    return {n.name: n for n in desc.nodes if n.class_name == class_name}
-
-
-def lines_of(desc):
-    names = {n.index: n.name for n in desc.nodes}
-    return [(names[i], reason) for i, reason in desc.issues if reason.startswith("proxy: ")]
-
-
-def square(**options):
-    return [(GEOMETRY, voxel(mesh_channels(*SQUARE, **options)))]
-
-
-@contextlib.contextmanager
-def one_file():
-    """Every Editable Mesh and Editable Poly is taken for a VRayProxy of one .vrmesh, a square, meanwhile; yields its
-    vrmesh.Proxy. No fixture has a proxy under modifiers."""
-    data = vrmesh([square()])
-    file = proxies.vrmesh.read_stream(io.BytesIO(data), len(data))
-    meshes = (classids.EDITABLE_MESH, classids.EDITABLE_POLY)
-
-    def is_proxy(lookup, base):
-        return any(lookup.scene.is_a(base, classids.SC_GEOMOBJECT, cid) for cid in meshes)
-
-    def proxy(lookup, base):
-        return proxies._Proxy("a.vrmesh", "a.vrmesh", None, False, False, 1.0, [])
-    with mock.patch.object(proxies.Lookup, "is_proxy", is_proxy), mock.patch.object(proxies.Lookup, "_proxy", proxy), \
-            mock.patch.object(proxies.vrmesh, "read", lambda *args, **options: file):
-        yield file
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
@@ -143,11 +110,11 @@ class Files(unittest.TestCase):
 
     def test_a_file_not_found(self):
         desc = self.placeholders("proxy: 'proxies.vrmesh' not found")
-        self.assertEqual(set(desc.proxies_missing), {"proxies.vrmesh"})
+        self.assertEqual(set(desc.proxies_missing), {"proxies.vrmesh", "proxies.cgeo"})  # the scene's CProxy too
         rep = report.gather(desc)
         lines = rep.text().split("\n")
-        k = lines.index("  Proxy files not found: 1")  # each file once
-        self.assertEqual(lines[k + 1], "    proxies.vrmesh")
+        k = lines.index("  Proxy files not found: 2")  # each file once
+        self.assertEqual(sorted(lines[k + 1:k + 3]), ["    proxies.cgeo", "    proxies.vrmesh"])
         others = len(desc.issues) - len(desc.proxies_missing)
         self.assertEqual(rep.left_out, 3 + sum(rep.modifiers.values()) + others)  # once, as its placeholder
 
@@ -163,7 +130,7 @@ class Files(unittest.TestCase):
         self.placeholders("proxy: 'proxies.vrmesh' not read: not a .vrmesh file")
         self.write(vrmesh([square()], version=0x2001))
         desc = self.placeholders("proxy: 'proxies.vrmesh' not read: version 0x2001 is not read (only 0x1000)")
-        self.assertEqual(desc.proxies_missing, [])
+        self.assertEqual(desc.proxies_missing, ["proxies.cgeo"])
 
     def test_a_wrong_sum_is_a_line(self):
         channels = mesh_channels(*SQUARE)

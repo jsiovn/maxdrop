@@ -7,7 +7,7 @@
     found = entry(modifier)             # Entry(evaluate, moves, key, passes) of a reader Modifier's class, None without
                                         # one
     c = of_base(data, kind)             # a base mesh's Carrier(data, order, groups_native, kind, diagonals, remap,
-                                        # selection, hidden)
+                                        # selection, hidden, sharp)
     mask = selected(c, VERTEX, modifier.context)    # an evaluator's hook: None (everything) or what it acts on
     sel = passed(scene, modifier, cls, incoming, before, after)    # what goes on above a modifier of the run
     c, notes = found.evaluate(scene, modifier, c)     # a new Carrier; Refused (a short reason) when not evaluated

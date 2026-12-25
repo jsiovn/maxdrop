@@ -679,7 +679,7 @@ class Rim(unittest.TestCase):
             for order in orders[first:] + orders[:first]:
                 rim, (seam, above) = conv._rim(order), conv._seam(order)
                 mirrors = conv._mirrors(order, seam if rim is None else rim)
-                carrier = types.SimpleNamespace(data=data, hidden=None)
+                carrier = types.SimpleNamespace(data=data, hidden=None, sharp=None)
                 ran = conv._mapped_mesh(None, desc, conv._Runs(), {}, (7, None), carrier, (), 0, None, 1.0)
                 key = conv._described(desc, ran, 0, "n", None, 1.0, None, None, True, mirrors, above)
                 md = desc.meshes[key]

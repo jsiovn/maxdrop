@@ -158,20 +158,21 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "displacement_vray.max": 2,  # its TurboSmooths above a VRayDisplacementMod
                   "displacement_corona.max": 1,  # its TurboSmooth above a CoronaDisplacementMod
                   "exposure_vray.max": 1,  # its Omni without decay
-                  "proxy_voxels.max": 2}  # its animated file, its .abc
+                  "proxy_voxels.max": 2,  # its animated file, its .abc
+                  "corona_proxy.max": 1}  # the point cloud of its file
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
-                        "proxies.max": 1,  # a Corona proxy
-                        "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
-                        "corona_proxy.max": 6}  # six Corona proxies
+                        "proxies.max": 1,  # a Corona proxy of a file that does not exist
+                        "proxy_voxels.max": 2}  # two VRayProxy, one of a file that does not exist, one of an .abc
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone
-UNFOUND = {"proxy_voxels.max": 1}  # a file that does not exist
-# (placeholders, issues, "not found" lines) of a fixture imported without its .vrmesh files, which no pack brings: every
-# VRayProxy is a placeholder, with such a line per file, flip and scale; proxy_voxels' .abc has its own
-PROXYLESS = {"proxies.max": (3, 0, 2), "proxy_voxels.max": (10, 1, 5)}
+UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
+# (placeholders, issues, "not found" lines) of a fixture imported without its proxy files, which no pack brings: every
+# proxy is a placeholder, with such a line per file, flip and scale (a CProxy's forced unit); proxy_voxels' .abc has its
+# own
+PROXYLESS = {"proxies.max": (3, 0, 3), "proxy_voxels.max": (10, 1, 5), "corona_proxy.max": (6, 0, 3)}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
@@ -334,7 +335,7 @@ def only_known_gaps(body):
 
 @contextlib.contextmanager
 def without_proxy_files(name):
-    """The counts of fixture name in FIXTURE are those without its .vrmesh files (PROXYLESS) meanwhile."""
+    """The counts of fixture name in FIXTURE are those without its proxy files (PROXYLESS) meanwhile."""
     before = dict(FIXTURE)
     if not argv and name in PROXYLESS:
         FIXTURE["placeholders"], FIXTURE["issues"], FIXTURE["unfound"] = PROXYLESS[name]
