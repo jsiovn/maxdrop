@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Where the texture files of a scene are on this computer: a fixed lookup order that never follows a stored path
-to a place the file should not reach.
+"""Where the texture files of a scene, its IES and its proxy files are on this computer: a fixed lookup order that never
+follows a stored path to a place the file should not reach.
 
     index = TextureIndex(max_path, prefs.texture_dirs(), scene_subfolders=image_search)   # once per import
     found = index.find(entry.path, entry.resolved)    # Found(path, rule) or None (reader/assets.AssetEntry)

@@ -100,9 +100,9 @@ def _write_reservation(folder, ident, maps):
 def _stale_reservation(folder, ident):
     """The files of a destination an unpack of this pack (ident) reserved and never finished, or None. Stale only
     when the folder is a real one holding regular files only: its reservation file, untouched for
-    _RESERVATION_STALE_SECONDS, and some of the maps that file lists; no marker and no .max (a folder whose scene
-    was moved is complete but for its marker, and may be in use already). The file may come from an archive
-    extracted by hand: it must name this pack, and listed names count only as maps the policy allows. Judged from
+    _RESERVATION_STALE_SECONDS, and some of the maps and proxy files that file lists; no marker and no .max (a folder
+    whose scene was moved is complete but for its marker, and may be in use already). The file may come from an archive
+    extracted by hand: it must name this pack, and listed names count only when the policy allows them. Judged from
     the scan, never from the stored names."""
     if _is_link(folder) or not os.path.lexists(os.path.join(folder, RESERVATION)):
         return None
@@ -450,9 +450,9 @@ def _only_marker(folder):
 
 
 def _refilled(folder):
-    """A folder a clear took aside holds more than a stale one can (_stale_reservation: its reservation file and
-    maps, regular files only): a marker, a .max, anything else. Another unpack had filled it anew, or it holds a
-    file this code never wrote. True when it cannot be read: kept."""
+    """A folder a clear took aside holds more than a stale one can (_stale_reservation: its reservation file,
+    maps and proxy files, regular files only): a marker, a .max, anything else. Another unpack had filled it anew, or
+    it holds a file this code never wrote. True when it cannot be read: kept."""
     reservation = name_key(RESERVATION)
     try:
         with os.scandir(folder) as it:

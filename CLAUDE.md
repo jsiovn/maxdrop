@@ -56,8 +56,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1    # dist\ (git-ignored): zip
   reloaded, and a kept package would go on using stale submodules after an upgrade.
 - `maxdrop/build/materials/`: a MaterialIR and its texture graphs as a Principled BSDF node tree, one material
   per 3ds Max material, images reused per file and color space. `MaterialBuilder` is in `builder.py`; `_Tree`
-  (`tree.py`, one material's tree) takes its methods also from the mixins `_Surface`, `_Textures` and `_MapNodes`
-  (`surface.py`, `textures.py`, `map_nodes.py`).
+  (`tree.py`, one material's tree) takes its methods also from the mixins `_Surface`, `_Textures`, `_MapNodes` and
+  `_Displacement` (`surface.py`, `textures.py`, `map_nodes.py`, `displacement.py`).
 - `maxdrop/prefs.py`: add-on preferences: version, Check for Updates, the texture search folders
   (`texture_dirs()`, read by the texture lookup).
 - `maxdrop/update.py`: reads the published `index.json`, compares with the manifest version, adds the remote

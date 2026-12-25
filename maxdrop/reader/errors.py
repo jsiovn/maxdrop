@@ -9,6 +9,8 @@
         chunks.ChunkError           the chunk tree, and what is read from it: geometry.GeometryError,
                                     shapes.ShapeError, the convert/ rules' errors (lights, cameras, primitives...)
         metadata.MetadataError      the summary streams
+        vrmesh.VrmeshError          the file of a V-Ray proxy
+        cgeo.CgeoError              the file of a Corona proxy
         intake.archive.PackError    a scene pack (.zip, .rar, .7z)
 
 Its message is written for the user: the operator reports it as the reason a file was not imported. It is a

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Listing a pack, choosing its scene and maps, and unpacking them: list_pack(), preview(), unpack()."""
+"""Listing a pack, choosing its scene, maps and proxy files, and unpacking them: list_pack(), preview(), unpack()."""
 import dataclasses
 import os
 import shutil

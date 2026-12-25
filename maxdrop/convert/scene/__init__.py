@@ -130,15 +130,17 @@ LookAtDescription: the Track To constraint that keeps it aimed in Blender (built
 or why none can (a roll, the Y axis: Track To has no roll and no downward up axis).
 Modifiers are evaluated as a run from the bottom of the stack (stack.py): on a shape the Edit Splines at its bottom
 (stackeval.SHAPES) and an Extrude right above them, then the UVW Maps and the modifiers of a class convert.stackeval
-has an entry for (stackeval.REGISTRY: Smooth, Edit Mesh, Edit Poly, the FFDs, XForm, Noise, Attribute Holder; Skin
-and Morpher passed), in stack order; the first modifier that is neither ends the run, and what is above it is
-converted to Blender modifiers (below) or listed in node.modifiers, not applied. Per node: the run first (cached per
-run key and let go with the base's last node), then the Blender modifiers on what is above where it stopped, then
-the mesh description. The base mesh rides in a convert.stackeval Carrier (its kind and order from the base object's
+has an entry for (stackeval.REGISTRY: Smooth, Edit Mesh, Edit Poly, the FFDs, XForm, Noise, Attribute Holder; Skin,
+Morpher and the displacement modifiers passed), in stack order; the first modifier that is neither ends the run, and
+what is above it is converted to Blender modifiers (below) or listed in node.modifiers, not applied. Per node: the
+run first (cached per run key and let go with the base's last node), then the Blender modifiers on what is above
+where it stopped, then the mesh description. The base mesh rides in a convert.stackeval Carrier (its kind and order from the base object's
 class); an evaluator gets it and returns a new one, or refuses: one issue "modifiers: <Class> not applied: <reason>"
 per run key, the mesh as it was below that modifier, the modifier and those above it then follow the rules of what
 is above the run. A class passed (its entry's passes: Skin, Morpher) leaves the mesh as it is and the run goes on;
 it stays in node.modifiers, not applied, with one issue "modifiers: <Class> is not applied: <reason>" on every node.
+A displacement modifier is passed too, in the run and above it: convert.displace makes a Displace of it, in
+node.converted, or names why not.
 Each evaluated or passed modifier adds its key part (stackeval.key_part: its index, its context's matrix and box,
 (derived object, slot) for per-node data, or the part its entry gives) to the mesh key, so instances share a mesh;
 the run key is the mesh key up to the last evaluated modifier. The positions are checked against single precision on

@@ -6,13 +6,13 @@
 
 A name stored in an archive never decides where a file is written. Of every entry only the base name is used, it must
 pass the name policy (refused_reason) and the allow-list (the chosen .max, images, .ies, the proxy files .vrmesh and
-.cgeo), and the output is flat: the .max and its maps side by side. A proxy file must also start as its kind does
-(proxy_fault). Directory parts only rank duplicates. Everything is written into a staging folder beside the
+.cgeo), and the output is flat: the .max, its maps and proxy files side by side. A proxy file must also start as its
+kind does (proxy_fault). Directory parts only rank duplicates. Everything is written into a staging folder beside the
 destination; once complete, the destination is created (never an existing folder) and the files move into it, the
 marker last. Staging is removed on any failure, and one a crash left behind is removed by a later unpack (unless it is
 a folder a clear took aside holding more than a stale folder can: kept under a reclaim name). A destination holds a
 reservation file while the files move in: one a crash left (old, of the same pack, no marker, no .max yet, nothing but
-the maps it lists) is cleared by a later unpack of that pack, which takes the name again unless a later folder serves.
+the files it lists) is cleared by a later unpack of that pack, which takes the name again unless a later folder serves.
 A destination, and the folder of a several-scene pack, is made under a staging name already holding its reservation
 file (or marker) and renamed into place: a crash does not leave it empty (unless the rename is refused, when it is
 made and filled as before). A folder such a clear took aside and found filled anew by another unpack goes back to its
