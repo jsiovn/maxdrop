@@ -4552,11 +4552,11 @@ values are good to about 0.03 mm. d is the move along the normal in scene units,
   Measured on VRayMtl, VRayLightMtl, Physical and Standard, with *Override Max's settings* on; off, the result is
   another one, not decoded.
 - **CoronaDisplacementMod**: d = levelMin + (levelMax - levelMin) x m. m is not clamped (2.0 between 2 and 8 gave 14).
-  One case did not follow it: a constant black CoronaColor as map gave 0, where a black Checker gave levelMin.
-  A uniform node scale does not change it. The water level is a value of the map, not a length: grey 0.5 stays at 0.49
-  and is cut away at 0.51.
+  A CoronaColor of exactly black as the map moves nothing, not even by levelMin (maxdrop-r9a.9, below).
+  A uniform node scale does not change it, an uneven one does (below). The water level is a value of the map, not a
+  length: grey 0.5 stays at 0.49 and is cut away at 0.51.
 - With mapSource 0 it takes the material's map with its own levels; with 1 and no map it turns the material's
-  slot off. *Off in renders* stops it.
+  slot off. *Off in renders* stops it, and the material's slot counts again.
 - **A material's slot in Corona** (CoronaPhysicalMtl, CoronaLegacyMtl): the same rule with the material's own two
   levels. For 3ds Max's Physical Material in Corona, an amount of 1 is one unit.
 
@@ -4614,6 +4614,52 @@ More on the cases, all *session*:
   across it; with the Bitmap at 50 every band moved by about 0.71, and by twice that on the box of 20.
 - A CoronaDisplacementMod (a white map, levels 0 to 5) moves nothing under V-Ray and leaves the material's slot as it
   is.
+
+`displacement_corona` and `displacement_corona_dense`, measured in Corona 12 (maxdrop-r9a.9) by the same script and in the
+same form, with a CGeometry_ZDepth element. Its control render, in every session: a white diffuse plane under a white
+background and a CoronaLightMtl of 1 read 1.0; then the control node, a white map at 0 to 5, moved 4.999. The
+values are good to 0.003. Two runs give the same bytes. Not measured as five heights: FixtureDCWater, FixtureDCMtlWater,
+FixtureDCChecker. m is the decoded value again, (byte / 255) ^ 2.2.
+
+| Case | Moves at grey 0, 64, 128, 192, 255 | Rule |
+|---|---|---|
+| its own map, levels -1 to 3: a Bitmap, a CoronaBitmap, the dense plane, one modifier on boxes of 10 and 20 (Bitmap, CrnBitmap, Plane, SharedA, SharedB) | -1, -0.809, -0.122, 1.141, 2.999 | levelMin + (levelMax - levelMin) x m, in scene units, whatever the object's size |
+| a world size of 0.5, a screen size of 4 (World, Screen) | the same | the size only says how finely the mesh is cut; too coarse (a world size of 5, *session*) it misses parts of the image |
+| below a TurboSmooth, below an FFD that raises the top by 3 (Turbo, FFD) | the same, from the top as they leave it | the mesh the whole stack gives is displaced |
+| mapSource 0, levels -1 to 3, over a material at -0.5 to 2 (ObjectMtl) | the same | the material's map with the modifier's levels |
+| mapSource 0 over a material without a map (ObjectMtlNone); no map over a displacing material (NoMap) | 0 | nothing; the material's slot is silent |
+| off in renders (OffRender) | 0 | nothing; over a displacing material its slot, as with the modifier off (*session*) |
+| both levels 2 (Equal) | 2.001 | the map does not matter |
+| a CoronaColor of 0.5, levels 1 to 4, in the modifier and in a slot (ConstGrey, MtlConst) | 2.499 | the color is not decoded |
+| a CoronaColor of 0, levels 1 to 4, in the modifier and in a slot (ConstBlack, MtlBlack) | 0 | **not** levelMin: as if nothing were displaced |
+| the node scaled 1, 1.5, 2 (Uneven) | -1.334, -1.079, -0.162, 1.522, 3.998 | d x the scale along the move / the mean of the three scales: 2 / 1.5 |
+| a white map, levels 0 to 5, a box whose top shares its corners with the sides (Welded) | 2.887 | 5 / the square root of 3, see below |
+| slot at -0.5 to 2: CoronaPhysicalMtl, CoronaLegacyMtl, a sub-material, one material on boxes of 10 and 20, a plane (MtlPhysical, MtlLegacy, MtlMulti, MtlSharedA, MtlSharedB, MtlPlane) | -0.5, -0.381, 0.049, 0.839, 2.001 | the same rule with the material's levels; the size does not count |
+| the same slot, the node scaled 1, 1.5, 2 (MtlUneven) | -0.667, -0.508, 0.065, 1.119, 2.667 | as the modifier: x 2 / 1.5 |
+| slot switched off (MtlOff) | 0 | nothing |
+| Physical Material at 2 (MtlStdPhysical) | 0, 0.095, 0.438, 1.071, 2.001 | amount x m, in scene units |
+
+More on the cases, all *session* but the welded box:
+
+- Corona moves a vertex along the mean normal of the faces that share it, smoothing groups or not (a box of 12 faces with a
+  group per side or with none moves alike; a side view gives the same 2.887). A box whose top is an element of its own, as the
+  fixture's other boxes, comes apart, and its top moves by the whole d. V-Ray does the first only with keepContinuity.
+- The scale: d x the axis' scale / the arithmetic mean of the three. At 1, 1, 2 the move along Z is x 1.5; at 2, 1, 1 and
+  at 1, 2, 1 x 0.75; at 0.5, 1, 1 x 1.2; at 1, 1, 4 x 2; at 2, 2, 2 x 1; the same for a slot (1, 1, 2 and 2, 2, 2). A plane
+  mirrored in X moves as the one that is not.
+- Black: only a CoronaColor of exactly 0 that is the map itself moves nothing, at every pair of levels tried (1 to 4, -1 to
+  4, 2 to 2). At 0.0001 it moves by levelMin, as do a black VRayColor, Checker or Mix, an Output of a black CoronaColor and
+  a CoronaMix of two. A CoronaColor of 1 at multiplier 2 gives 7 between 1 and 4 (no clamp), a pure red or blue one 2 (m is
+  the mean of red, green and blue).
+- mapSource 0 does not look at the slot's switch: with the slot off the modifier displaces by the material's map all the
+  same. It works over CoronaPhysicalMtl, a Multi/Sub-Object material and a Physical Material too. The material's water level
+  is not taken. A map of its own is ignored with mapSource 0; with mapSource 1 it counts and the material's slot is
+  silent.
+- A water level of 0.5 leaves the bands of 192 and 255 where they are without it and cuts the three darker ones away.
+- A VRayDisplacementMod (types 0, 1 and 2, its own map, amount 4, shift 1) moves nothing under Corona and leaves the
+  material's slot as it is.
+- A Standard material's slot at 50 moves by 0.499 at 255 under Corona: amount / 100 x m, in scene units. A VRayMtl's slot
+  (50) moves nothing.
 
 | Material | Displacement slot |
 |---|---|
@@ -6272,5 +6318,4 @@ Not shown by any fixture yet, so not stated above:
   to 7; a `.cgeo` version other than 8, one with hair, a snapshot stored without its faces (`u8` 0), what the flag after
   the head says.
 - Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type with
-  useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); a CoronaDisplacementMod under a node scaled unevenly (one probe fitted d x the axis' scale /
-  the mean scale); a constant black CoronaColor as map gave 0 where a black Checker gave levelMin.
+  useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found).

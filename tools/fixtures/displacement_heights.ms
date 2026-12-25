@@ -2,41 +2,49 @@
 --
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
--- Measures how far V-Ray moves the surface of every node of a displacement fixture (docs/FORMAT.md, "Displacement,
--- measured"):
+-- Measures how far V-Ray or Corona, whichever is the scene's renderer, moves the surface of every node of a
+-- displacement fixture (docs/FORMAT.md, "Displacement, measured"):
 --
 --   fileIn @"<repo>\tools\fixtures\displacement_heights.ms"
 --   MaxDropHeights.measureFile @"<repo>\tests\fixtures\displacement_vray.max" @"<out>\displacement_vray.heights.jsonl"
 --
--- Each node is rendered alone from straight above by an orthographic camera with a VRayZDepth element: a distance per
--- pixel, so a height. Read are five points of its top, the middles of the height map's bands (at 0.1, 0.3, 0.5, 0.7 and
--- 0.9 of its own width, half its depth), as the difference of two renders: as the scene is, and with nothing
--- displaced (the modifier's amount and shift 0, which keeps what a subdivision does to the mesh; without such a
--- modifier the renderer's displacement switch off). A move is in scene units, up along Z.
+-- Each node is rendered alone from straight above by an orthographic camera with a depth element (VRayZDepth,
+-- CGeometry_ZDepth): a distance per pixel, so a height. Read are five points of its top, the middles of the height map's
+-- bands (at 0.1, 0.3, 0.5, 0.7 and 0.9 of its own width, half its depth), as the difference of two renders: as the scene
+-- is, and with nothing displaced. For V-Ray that is the modifier's amount and shift 0, which keeps what a subdivision
+-- does to the mesh, or without such a modifier the renderer's displacement switch off; for Corona, which has no such
+-- switch, the modifier off and no material. A move is in scene units, up along Z.
 -- One line of JSON per node, in scene order: "bands" (the five moves, dark to light), "move" where the five agree
 -- within 0.01 (a map of one value, no displacement), or "not_measured" with the reason: a top that is not flat when
 -- nothing is displaced moves straight up in its middle only.
--- The control comes first: FixtureDVControl's white map at amount 5 has to move its top by 5 within 0.03. A scene is
--- refused without it, and one without that node (displacement_vray_dense) until another passed in the session.
+-- The control comes first: the white map at 5 of FixtureDVControl or FixtureDCControl has to move its top by 5 within
+-- 0.03. A scene is refused without it, and one without that node (displacement_vray_dense, displacement_corona_dense)
+-- until its renderer's control passed in the session. Before Corona's, a white diffuse plane under a white background and
+-- a CoronaLightMtl of 1 have to read 1 within 1 % (a render without a licence does not).
 -- The image must lie beside the scene. It resets the scene: run it in a 3ds Max session with nothing to keep, with
--- V-Ray (5, the one this was written with), as `3dsmaxbatch` does.
+-- the scene's renderer (V-Ray 5 and Corona 12, the ones this was written with), as `3dsmaxbatch` does.
 global MaxDropHeights
 
 struct MaxDropHeightsStruct
 (
 	pixels = 512,
-	far = 200.0,  -- the camera's height, and the depth element's range
-	control = #("FixtureDVControl", 5.0, 0.03),
-	passed = false,  -- the control, in this session
+	far = 200.0,  -- the camera's height, and the range of V-Ray's depth element
+	corona = false,  -- the scene's renderer: Corona, or V-Ray
+	controls = #("FixtureDVControl", "FixtureDCControl"),  -- V-Ray's, Corona's: a move of 5
+	passed = #(false, false),  -- each control, in this session
 	-- no five heights on top of these: why
 	notMeasured = #( \
 		#("FixtureDVWater", "a water level cuts the surface away"), \
 		#("FixtureDVVector", "vector displacement moves the surface sideways"), \
-		#("FixtureDVChecker", "a Checker has no bands") \
+		#("FixtureDVChecker", "a Checker has no bands"), \
+		#("FixtureDCWater", "a water level cuts the surface away"), \
+		#("FixtureDCMtlWater", "a water level cuts the surface away"), \
+		#("FixtureDCChecker", "a Checker has no bands") \
 	),
 	-- a map laid out otherwise: its bands lie along the depth, at these fractions
 	alongDepth = #(#("FixtureDVType0Channel", #(0.3, 0.4, 0.5, 0.6, 0.7))),
 	cam,
+	shots = 0,
 
 	fn num x =
 	(
@@ -45,7 +53,7 @@ struct MaxDropHeightsStruct
 	),
 
 	-- V-Ray set up to give a depth per pixel, unfiltered, through its own frame buffer
-	fn prepare =
+	fn prepareVRay =
 	(
 		local r = renderers.current
 		r.output_on = true
@@ -60,11 +68,49 @@ struct MaxDropHeightsStruct
 		elements.RemoveAllRenderElements()
 		elements.AddRenderElement (VRayZDepth zdepth_min:0.0 zdepth_max:far clamp_zdepth:false invert_zdepth:false \
 			filterOn:false)
+	),
+
+	-- Corona: a few passes without tone mapping under a white background, and the depth per pixel, unfiltered
+	fn prepareCorona =
+	(
+		local r = renderers.current
+		r.progressive_passLimit = 5
+		r.progressive_timeLimit = 60000
+		r.colorMap_enabled = false
+		backgroundColor = white
+		useEnvironmentMap = false
+		local elements = maxOps.GetCurRenderElementMgr()
+		elements.RemoveAllRenderElements()
+		elements.AddRenderElement (CGeometry_ZDepth filter:false clipping:false)
+		elements.SetElementsActive true
+	),
+
+	fn prepare =
+	(
+		corona = (matchPattern ((classOf renderers.current) as string) pattern:"Corona*")
+		if corona then prepareCorona() else prepareVRay()
 		cam = Targetcamera name:"HeightsCam" target:(Targetobject name:"HeightsCam.Target")
 		cam.orthoProjection = true
 	),
 
-	-- the depth image of node o alone: #(bitmap, its middle, its width in units)
+	-- Corona's depth element is read from the file it saves: its frame buffer is empty in 3dsmaxbatch. The range starts 1.5
+	-- below the undisplaced top, as the file's half floats are finest near 0. #(bitmap, the height at 0, the range)
+	fn renderCorona o bm =
+	(
+		local elements = maxOps.GetCurRenderElementMgr(), element = elements.GetRenderElement 0
+		local low = o.max.z - 1.5, range = 10.0
+		element.maxZ = far - low
+		element.minZ = far - low - range
+		shots += 1  -- a file of its own per render: 3ds Max keeps an image it read under its name
+		local path = (getDir #temp) + "\\maxdrop_heights_" + ((timeStamp()) as string) + "_" + (shots as string)
+		elements.SetRenderElementFilename 0 (path + ".exr")
+		render camera:cam to:bm vfb:false quiet:true progressbar:false outputfile:(path + "_beauty.exr")
+		local out = openBitMap (path + ".exr")
+		for f in #(path + ".exr", path + "_beauty.exr") do deleteFile f
+		#(out, low, range)
+	),
+
+	-- the depth image of node o alone: #(bitmap, its middle, its width in units, the height at 0, that at 1)
 	fn depth o =
 	(
 		hide (for x in objects where not (matchPattern x.name pattern:"HeightsCam*") collect x)
@@ -75,10 +121,16 @@ struct MaxDropHeightsStruct
 		cam.target.pos = [middle.x, middle.y, 0]
 		cam.fov = 2.0 * atan (0.5 * size / far)
 		local bm = bitmap pixels pixels hdr:true
+		if corona do
+		(
+			local image = renderCorona o bm
+			close bm
+			return #(image[1], middle, size, image[2], image[2] + image[3])
+		)
 		render camera:cam to:bm vfb:false quiet:true progressbar:false
 		close bm
 		-- after the color and the alpha channel come the elements
-		#(vrayVFBGetChannelBitmap 3, middle, size)
+		#(vrayVFBGetChannelBitmap 3, middle, size, far, 0.0)
 	),
 
 	-- the surface's height above world point p: the mean of 3 x 3 pixels
@@ -88,12 +140,13 @@ struct MaxDropHeightsStruct
 		local y = ((0.5 - (p.y - image[2].y) / image[3]) * pixels) as integer
 		local total = 0.0
 		for k = -1 to 1 do for c in (getPixels image[1] [x - 1, y + k] 3 linear:true) do total += c.r
-		far - total / 9.0 / 255.0 * far
+		if corona and (total <= 0.0 or total >= 9 * 255.0) do throw "MaxDrop heights: a height outside the depth element's range"
+		image[4] + total / 9.0 / 255.0 * (image[5] - image[4])
 	),
 
 	fn displacementOf o =
 	(
-		for m in o.modifiers where (classOf m) == VRayDisplacementMod do return m
+		for m in o.modifiers where (classOf m) == (if corona then CoronaDisplacementMod else VRayDisplacementMod) do return m
 		undefined
 	),
 
@@ -132,7 +185,17 @@ struct MaxDropHeightsStruct
 	fn flat o points =
 	(
 		local m = displacementOf o
-		if m == undefined or not m.enabled or (m.texmap == undefined and not m.useObjectMtl) then
+		if corona then
+		(
+			local mtl = o.material, active = m != undefined and m.enabled
+			if active do m.enabled = false
+			o.material = undefined
+			local out = heights o points
+			o.material = mtl
+			if active do m.enabled = true
+			out
+		)
+		else if m == undefined or not m.enabled or (m.texmap == undefined and not m.useObjectMtl) then
 		(
 			local r = renderers.current, was = r.options_displacement
 			r.options_displacement = false
@@ -185,22 +248,50 @@ struct MaxDropHeightsStruct
 		for o in objects where not (matchPattern o.name pattern:"HeightsCam*") collect o
 	),
 
+	-- what a pixel of a plane of material m reads in Corona, seen as the nodes are
+	fn coronaPixel m =
+	(
+		local p = Plane name:"HeightsCamPlane" width:100 length:100 material:m
+		hide (for x in geometry where x != p collect x)
+		cam.pos = [0, 0, far]
+		cam.target.pos = [0, 0, 0]
+		cam.fov = 2.0 * atan (10.0 / far)
+		local bm = bitmap 64 64 hdr:true
+		render camera:cam to:bm vfb:false quiet:true progressbar:false
+		local c = (getPixels bm [32, 32] 1 linear:true)[1]
+		close bm
+		delete p
+		c.g / 255.0
+	),
+
+	fn checkCorona =
+	(
+		local elements = maxOps.GetCurRenderElementMgr()
+		elements.SetElementsActive false  -- they have no file to go to yet
+		local read = #(coronaPixel (CoronaLegacyMtl colorDiffuse:white levelDiffuse:1.0 levelReflect:0.0), \
+			coronaPixel (CoronaLightMtl()))
+		elements.SetElementsActive true
+		for v in read where abs (v - 1.0) > 0.01 do throw ("MaxDrop heights: Corona's control reads " + (v as string))
+		", white plane " + (read[1] as string) + ", light material " + (read[2] as string)
+	),
+
 	fn measureFile path out =
 	(
 		local nodes = loadScene path
-		local check = getNodeByName control[1]
-		local s = ""
+		local mine = if corona then 2 else 1
+		local check = getNodeByName controls[mine]
+		local s = if corona then checkCorona() else ""
 		if check != undefined then
 		(
-			passed = false
+			passed[mine] = false
 			local points = bandPoints check
 			local up = heights check points, base = flat check points
-			for k = 1 to points.count where abs (up[k] - base[k] - control[2]) > control[3] do
+			for k = 1 to points.count where abs (up[k] - base[k] - 5.0) > 0.03 do
 				throw ("MaxDrop heights: the control moved by " + (num (up[k] - base[k])))
-			passed = true
-			s = ", control " + (num (up[3] - base[3]))
+			passed[mine] = true
+			s += ", control " + (num (up[3] - base[3]))
 		)
-		else if not passed do throw "MaxDrop heights: no control in this scene and none passed before: measure its scene first"
+		else if not passed[mine] do throw "MaxDrop heights: no control in this scene and none passed before: measure its scene first"
 		local lines = for o in nodes collect record o
 		local file = createFile out
 		for l in lines do format "%\n" l to:file

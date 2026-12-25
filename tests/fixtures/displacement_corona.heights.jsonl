@@ -1,0 +1,32 @@
+{"node":"FixtureDCControl","move":4.999}
+{"node":"FixtureDCWelded","move":2.887}
+{"node":"FixtureDCBitmap","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCCrnBitmap","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCObjectMtl","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCObjectMtlNone","move":0}
+{"node":"FixtureDCNoMap","move":0}
+{"node":"FixtureDCWater","not_measured":"a water level cuts the surface away"}
+{"node":"FixtureDCOffRender","move":0}
+{"node":"FixtureDCEqual","move":2.001}
+{"node":"FixtureDCChecker","not_measured":"a Checker has no bands"}
+{"node":"FixtureDCWorld","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCScreen","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCTurbo","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCFFD","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCUneven","bands":[-1.334,-1.079,-0.162,1.522,3.998]}
+{"node":"FixtureDCConstGrey","move":2.499}
+{"node":"FixtureDCConstBlack","move":0}
+{"node":"FixtureDCSharedA","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCSharedB","bands":[-1,-0.809,-0.122,1.141,2.999]}
+{"node":"FixtureDCMtlPhysical","bands":[-0.5,-0.381,0.049,0.839,2.001]}
+{"node":"FixtureDCMtlLegacy","bands":[-0.5,-0.381,0.049,0.839,2.001]}
+{"node":"FixtureDCMtlConst","move":2.499}
+{"node":"FixtureDCMtlBlack","move":0}
+{"node":"FixtureDCMtlWater","not_measured":"a water level cuts the surface away"}
+{"node":"FixtureDCMtlOff","move":0}
+{"node":"FixtureDCMtlStdPhysical","bands":[0,0.095,0.438,1.071,2.001]}
+{"node":"FixtureDCMtlMulti","bands":[-0.5,-0.381,0.049,0.839,2.001]}
+{"node":"FixtureDCMtlSharedA","bands":[-0.5,-0.381,0.049,0.839,2.001]}
+{"node":"FixtureDCMtlSharedB","bands":[-0.5,-0.381,0.049,0.839,2.001]}
+{"node":"FixtureDCMtlUneven","bands":[-0.667,-0.508,0.065,1.119,2.667]}
+{"node":"FixtureDCMtlPlane","bands":[-0.5,-0.381,0.049,0.839,2.001]}

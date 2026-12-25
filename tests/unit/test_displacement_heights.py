@@ -2,8 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The measured displacement of <name>.heights.jsonl (tools/fixtures/displacement_heights.ms, V-Ray 5.2): a record per
-node of the fixture, in its form, and the rules docs/FORMAT.md, "Displacement, measured", takes from the numbers.
+"""The measured displacement of <name>.heights.jsonl (tools/fixtures/displacement_heights.ms, V-Ray 5.2 and Corona 12): a
+record per node of the fixture, in its form, and the rules docs/FORMAT.md, "Displacement, measured", takes from the
+numbers.
 
     python -I -m unittest discover tests
 """
@@ -13,10 +14,12 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FIXTURES = ("displacement_vray", "displacement_vray_dense")
+VRAY = ("displacement_vray", "displacement_vray_dense")
+CORONA = ("displacement_corona", "displacement_corona_dense")
 GREYS = (0, 64, 128, 192, 255)  # fixture_heights.png's bands
-DECODED = [(g / 255.0) ** 2.2 for g in GREYS]  # both fixtures are saved with the gamma on 2.2
-CONTROL = "FixtureDVControl"  # a white map at amount 5
+DECODED = [(g / 255.0) ** 2.2 for g in GREYS]  # the fixtures are saved with the gamma on 2.2
+CONTROLS = ("FixtureDVControl", "FixtureDCControl")  # a white map at 5
+UNEVEN = 2.0 / ((1.0 + 1.5 + 2.0) / 3.0)  # a node scaled 1, 1.5, 2 in Corona: its Z scale / the mean of the three
 TOLERANCE = 0.005
 
 
@@ -37,7 +40,7 @@ def _diagonal(*sizes):
 class Heights(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.records = {name: _lines(name, "heights") for name in FIXTURES}
+        cls.records = {name: _lines(name, "heights") for name in VRAY + CORONA}
         cls.by_node = {r["node"]: r for records in cls.records.values() for r in records}
 
     def _bands(self, node, want):
@@ -60,14 +63,15 @@ class Heights(unittest.TestCase):
                     self.assertIsInstance(r[kind], (int, float))
 
     def test_the_control(self):
-        self.assertAlmostEqual(self.by_node[CONTROL]["move"], 5.0, delta=0.03)
+        for node in CONTROLS:
+            self.assertAlmostEqual(self.by_node[node]["move"], 5.0, delta=0.03, msg=node)
 
     def test_modifiers(self):
         """The modifier's own map: d = amount x m + shift, m decoded and clamped to the range but by the 2D type, times
         the diagonal of the object's scaled box / 10 with relativeToBBox (the parameters are 3ds Max's own)."""
         boxes = {"FixtureDVRel20": 20.0, "FixtureDVRelScaled": 20.0, "FixtureDVSharedB": 20.0}
         checked = 0
-        for name in FIXTURES:
+        for name in VRAY:
             for record in _lines(name, "params"):
                 node, p = record["name"], {q[1]: q[3] for q in record["params"]}
                 measured = self.by_node[node]
@@ -95,6 +99,35 @@ class Heights(unittest.TestCase):
         # a constant grey of 0.5 at full: not decoded
         self.assertAlmostEqual(self.by_node["FixtureDVMtlConst"]["move"], 0.5 * _diagonal(10, 10, 10) / 10.0,
                                delta=TOLERANCE)
+
+    def test_corona_modifiers(self):
+        """d = levelMin + (levelMax - levelMin) x m for every CoronaDisplacementMod with an image, its own or with mapSource
+        0 the material's, whatever the material's levels and the size of its subdivision."""
+        checked = 0
+        for name in CORONA:
+            for record in _lines(name, "params"):
+                node, p = record["name"], {q[1]: q[3] for q in record["params"]}
+                if "bands" not in self.by_node[node]:
+                    continue
+                factor = UNEVEN if node == "FixtureDCUneven" else 1.0
+                self._bands(node, [(p["levelMin"] + (p["levelMax"] - p["levelMin"]) * m) * factor for m in DECODED])
+                checked += 1
+        self.assertEqual(checked, 11)
+
+    def test_corona_moves(self):
+        want = {"Welded": 5.0 / math.sqrt(3.0),  # the mean normal of the three sides at a corner
+                "Equal": 2.0, "ConstGrey": 1.0 + 3.0 * 0.5, "MtlConst": 1.0 + 3.0 * 0.5,  # the color as it is
+                "ConstBlack": 0.0, "MtlBlack": 0.0,  # not the minimum of 1: a black CoronaColor is no map
+                "ObjectMtlNone": 0.0, "NoMap": 0.0, "OffRender": 0.0, "MtlOff": 0.0}
+        for name, move in want.items():
+            self.assertAlmostEqual(self.by_node["FixtureDC" + name]["move"], move, delta=TOLERANCE, msg=name)
+
+    def test_corona_material_slots(self):
+        """The same rule with the material's levels, -0.5 to 2; a Physical Material at 2 moves by 2 x m."""
+        for name in ("Physical", "Legacy", "Multi", "SharedA", "SharedB", "Plane"):
+            self._bands("FixtureDCMtl" + name, [-0.5 + 2.5 * m for m in DECODED])
+        self._bands("FixtureDCMtlUneven", [(-0.5 + 2.5 * m) * UNEVEN for m in DECODED])
+        self._bands("FixtureDCMtlStdPhysical", [2.0 * m for m in DECODED])
 
 
 if __name__ == "__main__":
