@@ -22,11 +22,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   meshes from a `.zip`, `.rar` or `.7z` too; the Scene Pack panel counts them. One that is encrypted or
   too large, or is not what its name says, is left out with a line in the report. A pack unpacked by 1.3.0 whose
   scene names a proxy file is unpacked once more, into a new folder.
+- Displacement: a VRayDisplacementMod (V-Ray the renderer) or a CoronaDisplacementMod (Corona the renderer) with an
+  image of its own arrives as a Displace modifier that moves the surface by the lengths V-Ray 5.2 and Corona 12 do,
+  over a subdivision that gives a coarse mesh something to move, bounded per object and per scene. The report has a
+  line for each one that is not built and for what is left out of one that is.
 
 ### Fixed
 
 - Modifiers: the modifiers above a VRayDisplacementMod or a CoronaDisplacementMod are evaluated or kept as Blender
-  modifiers, as 3ds Max applies them; they were left out. The report says why a displacement modifier is not applied.
+  modifiers, as 3ds Max applies them; they were left out.
 - Modifiers: an Edit Poly that is switched off, or off in renders, is left out, as 3ds Max leaves it out: it was
   applied. The same switches of VRayDisplacementMod and CoronaDisplacementMod are read, and a name given to one of
   the three.

@@ -156,6 +156,9 @@ manual sun node, Hosek / Wilkie), one that gets no World.
 displace (checks_displace.py): build.displace on meshes and PNGs the check makes: a Displace moves each vertex by (value -
 mid level) x strength, through a named UV layer, a scale and an offset, a ramp's gamma and limits; the density
 modifier's faces, positions and UVs; a material's displacement method.
+displaced (checks_displaced.py): each node of the displacement fixtures that gets a Displace, its modifiers' order and
+levels, every vertex moved by the rule along its normal, the flat tops by the heights V-Ray and Corona gave; a build that
+fails after the textures, an image not found or not loaded, an import without UV maps or without materials.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and

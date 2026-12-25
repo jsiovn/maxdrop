@@ -25,6 +25,7 @@ from .checks_objects import (
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
 from .checks_proxies import check_corona_proxies, check_proxies
+from .checks_displaced import check_displaced, FIXTURES as DISPLACED
 from .checks_layers import check_layers_more, check_layers_nested, check_layers_render
 
 
@@ -314,6 +315,8 @@ def run_fixture(path, modules):
     print("COUNTS %s: objects=%d meshes=%d placeholders=%d issues=%d" % (
         name, len(bpy.data.objects), len(bpy.data.meshes), sum(desc.placeholders.values()), len(desc.issues)))
     check_render(name, oracle, obs, desc)
+    if name in DISPLACED:
+        check_displaced(name, desc, obs, meters)
     if name == "lookat":  # imports the file again: last
         check_lookat(path, desc, obs, nodes, meters)
     if name == "vray_lights":

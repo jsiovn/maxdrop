@@ -11,6 +11,7 @@ Solidify, Symmetry as Mirror.
     md.mirror                           # Mirror: the mirror object's matrix in the object's space, or None
     md.shading                          # a smoother: SMOOTH, CREASE or None (what it does to the mesh's shading)
     md.rim                              # a Shell: a RimRule (auto smooth, its angle, the override group)
+    md.displace                         # a displacement modifier, which convert.displace makes: a Displace
 
 Each keeps one ParamBlock2 in reference slot 0 (docs/FORMAT.md, "Modifiers converted to Blender modifiers"):
 TurboSmooth 0 iterations, 1 use render iterations, 2 render iterations, 4 smooth result, 5 separate by materials, 6
@@ -49,6 +50,7 @@ from ..reader import chunks, classids, controllers, pblock
 ChunkError = chunks.ChunkError
 
 SUBSURF, SOLIDIFY, MIRROR = "SUBSURF", "SOLIDIFY", "MIRROR"
+DISPLACE = "DISPLACE"  # convert.displace's: the last of an object's, with a subdivision of its own that is no SUBSURF
 SMOOTH, CREASE = "smooth", "crease"
 MAX_ITERATIONS = 10  # 3ds Max's own limit for TurboSmooth and MeshSmooth
 SLOT_BLOCK, SLOT_GIZMO = 0, 1
@@ -69,12 +71,12 @@ class ModifierError(ChunkError):
 
 class ModifierDescription(collections.namedtuple("ModifierDescription",
                                                  "index kind name class_name show_viewport settings mirror shading "
-                                                 "rim", defaults=(None,))):
-    """One Blender modifier: index the 3ds Max modifier's object index, kind SUBSURF / SOLIDIFY / MIRROR, name the
+                                                 "rim displace", defaults=(None, None))):
+    """One 3ds Max modifier as Blender's: index its object index, kind SUBSURF / SOLIDIFY / MIRROR / DISPLACE, name the
     modifier's name in 3ds Max, class_name its class directory's name, show_viewport whether it is on in the
     viewport, settings ((attribute, value), ...) in the order to set them, mirror a 4x4 Blender
     matrix (columns, translation in meters) of the mirror object in the object's space or None, shading SMOOTH,
-    CREASE or None, rim a Shell's RimRule (None for the others)."""
+    CREASE or None, rim a Shell's RimRule (None for the others), displace a DISPLACE's convert.displace Displace."""
     __slots__ = ()
 
 

@@ -114,19 +114,6 @@ class Stack(unittest.TestCase):
                 md = desc.meshes[n.mesh]
                 self.assertEqual(len(md.loop_starts), 6, n.name)  # the box's triangles joined
 
-    def test_one_line_per_node(self):
-        """Every modifier that counts is named once, V-Ray's that is off in renders too; one that is off is only
-        listed."""
-        for name in VRAY + CORONA + ("proxies", "modifier_switches"):
-            desc = _described(_path(name))
-            lines = collections.Counter(i for i, x in desc.issues if "DisplacementMod is not applied: " in x)
-            held = [n for n in desc.nodes if any("DisplacementMod" in m for m in n.modifiers)]
-            self.assertTrue(held)
-            self.assertLessEqual(max(lines.values()), 1)
-            silent = {n.name for n in held if n.index not in lines}
-            self.assertEqual(silent, {n.name for n in held} & (SWITCHED_OFF | {
-                "FixtureSwCoronaOff", "FixtureSwCoronaOffRenders"}), name)
-
     def test_the_option_that_ignores_modifiers(self):
         for name in ("displacement_vray", "displacement_corona"):
             with cfb.CompoundFile(_path(name)) as cf:

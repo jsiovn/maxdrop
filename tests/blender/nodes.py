@@ -16,10 +16,20 @@ from .tables import (
 
 
 def described(path):
-    """convert.scene.read of path with the files beside it (its proxies' .vrmesh), as the operator finds them."""
+    """convert.scene.read of path with the files beside it (its proxies' .vrmesh) and its displacement modifiers, as the
+    operator finds them."""
+    from maxdrop.convert import displace, textures
     from maxdrop.convert import scene as convert_scene
-    from maxdrop.convert import textures
-    return convert_scene.read(path, files=textures.TextureIndex(path))
+    from maxdrop import pipeline
+    from maxdrop.reader import assets, cfb, scene as reader_scene
+    files = textures.TextureIndex(path)
+    desc = convert_scene.read(path, files=files)
+    if any(n.displacements for n in desc.nodes):
+        with cfb.CompoundFile(path) as cf:
+            sc = reader_scene.Scene.from_file(cf)
+            displace.wire(sc, desc, assets.AssetTable.from_file(cf), files.share(), pipeline._renderer_id(cf))
+            del sc
+    return desc
 
 
 def _irs(path):

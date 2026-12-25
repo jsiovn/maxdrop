@@ -4931,6 +4931,11 @@ heights within 0.05 mm on every node of the four fixtures that has some):
 - Subdivision: the most levels within 262,144 face corners in the viewport and 4,194,304 at render, fewer once the mean
   edge is at most Corona's world size (overrideSize on, sizeType 1; V-Ray's edgeLength was not measured and counts for
   nothing); then the largest of a scene lowered until all are within 4,000,000 and 1 << 24.
+- Built (maxdrop-r9a.18, `maxdrop/build/modifiers.py`): after the object's other modifiers the simple subdivision, then
+  the Displace. A uniform move of V-Ray's gets the subdivision too (FixtureDVZero's top rises by 2 where the corners
+  alone would raise it by 1.155), one of Corona's does not: Corona moves the corners as a Displace does (Welded).
+  `tests/blender/checks_displaced.py`: every vertex of every node by the rule within 0.0005 of the Strength, every flat
+  top by the measured heights within 0.05 mm on every band; FixtureDVUneven by 2 / 1.5 times them, the note it carries.
 
 ## System unit
 

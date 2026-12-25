@@ -89,7 +89,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
             check()
         local, world = t.local(i), t.world(i)
         kind, key, class_name, modifiers, name, node, layer, base = EMPTY, None, "", (), "", None, None, None
-        curve, applied, converted, light, camera, emitter = None, (), (), None, None, None
+        curve, applied, converted, light, camera, emitter, stack = None, (), (), None, None, None, None
         if isinstance(found[i], ChunkError):  # a damaged node record or object stack: an empty, children placed
             desc.issues.append((i, "node: %s" % found[i]))
         else:
@@ -227,11 +227,17 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                                                                    classids.TARGET_OBJECT) or base in unlit
                                                         or base in light_params or base in unseen)):
             desc.placeholders[class_name] += 1
-        if convert_modifiers and modifiers:
+        displacements = ()
+        if convert_modifiers and stack is not None:
             where = displace.ON_CURVE if kind == CURVE else displace.ON_LIGHT if light is not None \
                 or emitter is not None else None if kind == MESH else displace.NO_MESH
-            for f in _displacements(scene, stacks, node.object, stack, env.renderer if env is not None else None):
-                desc.issues.append((i, displace.NOT_APPLIED % (f.class_name, where or f.reason or displace.NOT_BUILT)))
+            facts = _displacements(scene, stacks, node.object, stack, env.renderer if env is not None else None)
+            desc.issues.extend((i, displace.NOT_APPLIED % (f.class_name, where or f.reason)) for f in facts
+                               if where or f.reason)  # the others: displace.wire, which has their maps
+            if where is None:
+                displacements = tuple(f._replace(diagonal=displace.box_diagonal(
+                    desc.meshes[key].positions, meters, _offset(t, i), t.object_world(i))) if f.relative else f
+                                      for f in facts)
         flags = {}
         if node is not None:
             render = reader_scene.render_flags(node, None if layer is None else layers[layer])
@@ -246,7 +252,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                                           determinant3(world) < 0, modifiers, layer, sheared=sheared(local),
                                           curve=curve, applied=applied, converted=converted,
                                           look_at=look_at_description(t.look_at(i)), light=light, camera=camera,
-                                          emitter=emitter, **flags))
+                                          emitter=emitter, displacements=displacements, **flags))
     desc.render, issues = cameras.render_settings(scene)
     desc.issues.extend((None, "render: %s" % x) for x in issues)
     names = {node.index: node.name or "object %d" % node.index for node in desc.nodes}

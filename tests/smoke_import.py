@@ -158,9 +158,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "corona_environment.max": 4,
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
                   "daylight_vray.max": 1,  # its VRaySky's sky model
-                  # a line per displacement modifier that counts (one is off, one of Corona's off in renders)
-                  "displacement_vray.max": 26, "displacement_vray_dense.max": 1,
-                  "displacement_corona.max": 19, "displacement_corona_dense.max": 1,
+                  # the displacement modifiers not built, what is left out of the others, their lowered subdivision
+                  "displacement_vray.max": 9, "displacement_corona.max": 10,
                   "modifier_switches.max": 2,  # its CoronaDisplacementMods that count, the scene not Corona's
                   "proxies.max": 2,  # its two displacement modifiers, of renderers the scene does not have
                   "exposure_vray.max": 1,  # its Omni without decay
@@ -169,6 +168,12 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
+# displacement modifiers built (tests/unit/test_displace_wire.py), and those of them that read an image: without it each
+# is not applied, with a line instead of its notes, and nothing is left to lower the subdivision of
+DISPLACED = {"displacement_vray.max": (21, 20), "displacement_vray_dense.max": (1, 1),
+             "displacement_corona.max": (11, 10), "displacement_corona_dense.max": (1, 1)}
+MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4, "displacement_vray_dense.max": 1,
+                       "displacement_corona.max": 10 - 2, "displacement_corona_dense.max": 1})
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
@@ -193,7 +198,8 @@ def oracle_modifiers(path):
     through the EVALUATED classes (convert/stackeval/; a UVW Map in NOT_EVALUATED is left unapplied and the run goes
     on, and so does a class of PASSED, not applied; a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an
     Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is converted to
-    Blender modifiers (convert/modifiers.py), a DISPLACEMENT between them stepped over: those are not counted."""
+    Blender modifiers (convert/modifiers.py), a DISPLACEMENT between them stepped over: those are not counted. A DISPLACEMENT is,
+    whether it is built (DISPLACED) or not."""
     try:
         with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
             nodes = json.load(f)["nodes"]
@@ -500,7 +506,9 @@ def two_scenes(max_path, scratch, ops):
           str(labels))
     check("Scene Pack panel: the preview wrote nothing", not os.path.exists(os.path.join(folder, "two")))
     with without_proxy_files(name):
-        FIXTURE["issues"] += 0 if argv else MAPLESS_ISSUES.get(name, 0)  # the pack holds the two .max files, no map
+        if not argv:  # the pack holds the two .max files, no map
+            FIXTURE["issues"] += MAPLESS_ISSUES.get(name, 0)
+            FIXTURE["modifiers"] += DISPLACED.get(name, (0, 0))[1]
         import_one(zip_path, "two scenes in a .zip, %s named" % SECOND, max_name=SECOND, pack_name="two.zip",
                    pack_scene=SECOND)
     check("two scenes in a .zip: the named scene is unpacked into its own folder",
@@ -777,7 +785,8 @@ def run():
             if not os.path.isfile(path):
                 continue
             # set for every file, an archive too: nothing of the file before may carry over
-            FIXTURE["modifiers"] = 0 if argv else oracle_modifiers(path)
+            FIXTURE["modifiers"] = 0 if argv else oracle_modifiers(path) - DISPLACED.get(
+                os.path.basename(path), (0, 0))[0]
             FIXTURE["issues"] = 0 if argv else FIXTURE_ISSUES.get(os.path.basename(path), 0)
             FIXTURE["placeholders"] = 0 if argv else FIXTURE_PLACEHOLDERS.get(os.path.basename(path), 0)
             FIXTURE["unfound"] = 0 if argv else UNFOUND.get(os.path.basename(path), 0)

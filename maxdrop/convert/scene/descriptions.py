@@ -81,16 +81,18 @@ class NodeDescription:
     receive_shadows those it renders with (its layer's when By Layer); sheared whether matrix has shear (see
     sheared()); converted the modifiers that become Blender modifiers (convert.modifiers ModifierDescriptions,
     bottom first); look_at the LookAtDescription of a Look At controller aimed at a node, else None; emitter the
-    key into SceneDescription.emitters of a mesh light's MESH node (its mesh an emitter mesh), else None."""
+    key into SceneDescription.emitters of a mesh light's MESH node (its mesh an emitter mesh), else None;
+    displacements the convert.displace Facts of the displacement modifiers that count on a MESH node, whether they
+    become a Displace modifier (in converted then) or not: whose map each displaces by, with which numbers."""
     __slots__ = ("index", "name", "parent", "matrix", "world", "kind", "mesh", "class_name", "mirrored",
                  "modifiers", "layer", "hidden", "frozen", "renderable", "group_head", "group_member", "sheared",
                  "curve", "applied", "converted", "look_at", "light", "camera", "cast_shadows", "receive_shadows",
-                 "emitter")
+                 "emitter", "displacements")
 
     def __init__(self, index, name, parent, matrix, world, kind, mesh, class_name, mirrored, modifiers, layer=None,
                  hidden=False, frozen=False, renderable=True, group_head=False, group_member=False, sheared=False,
                  curve=None, applied=(), converted=(), look_at=None, light=None, camera=None, cast_shadows=True,
-                 receive_shadows=True, emitter=None):
+                 receive_shadows=True, emitter=None, displacements=()):
         self.index, self.name, self.parent, self.matrix, self.world = index, name, parent, matrix, world
         self.kind, self.mesh, self.class_name, self.mirrored, self.modifiers = kind, mesh, class_name, mirrored, \
             modifiers
@@ -99,6 +101,7 @@ class NodeDescription:
         self.curve, self.applied, self.converted, self.look_at = curve, applied, converted, look_at
         self.light, self.camera = light, camera
         self.cast_shadows, self.receive_shadows, self.emitter = cast_shadows, receive_shadows, emitter
+        self.displacements = displacements
 
     def __repr__(self):
         return "NodeDescription(%d, %r, %s, parent=%r)" % (self.index, self.name, self.kind, self.parent)
@@ -216,10 +219,10 @@ class SceneDescription:
     exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per
     file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
     unknown_controllers and issues, proxies_missing the file name of each issue that says a proxy's file was not found
-    (convert.proxies)."""
+    (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
                  "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
-                 "exposure", "proxies_missing")
+                 "exposure", "proxies_missing", "textures_missing")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
@@ -228,7 +231,7 @@ class SceneDescription:
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
         self.issues = []
-        self.proxies_missing = []
+        self.proxies_missing, self.textures_missing = [], []
 
     @property
     def camera_exposure(self):

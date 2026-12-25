@@ -390,12 +390,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                                  "2.5)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"],
-          "displacement_vray": [_V + "it has no map", _V + "it takes the map of the material's displacement"] + [
-              _V + "not built"] * 23 + [_V + "vector displacement"],
-          "displacement_vray_dense": [_V + "not built"],
+          "displacement_vray": [_V + "it has no map", _V + "it takes the map of the material's displacement",
+                                _V + "vector displacement"],  # the others' lines: test_displace_wire.py
           "displacement_corona": [_C + "it has no map"] + [
-              _C + "it takes the map of the material's displacement"] * 2 + [_C + "not built"] * 16,
-          "displacement_corona_dense": [_C + "not built"],
+              _C + "it takes the map of the material's displacement"] * 2,
           # one of its four is off, one off in renders
           "modifier_switches": [_C + _OTHER_RENDERER % "Corona"] * 2,
           "exposure_vray": [NO_DECAY],  # its Omni

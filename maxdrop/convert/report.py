@@ -381,6 +381,7 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
     rep.placeholders.update(desc.placeholders)
     rep.unknown_controllers.update(desc.unknown_controllers)
     rep.proxies_missing = list(getattr(desc, "proxies_missing", ()))
+    rep.textures_missing = list(getattr(desc, "textures_missing", ()))
     labels = {node.index: node.name or "object %d" % node.index for node in desc.nodes}
     corona = getattr(desc, "exposure", None)
     if camera is not None:
@@ -458,7 +459,8 @@ def add_materials(rep, materials_built, classes=(), conv_stats=None, tex_stats=N
         rep.material_issues.extend(("object %d" % index, reason) for index, reason in tex_stats.issues)
     if lookup is not None:
         rep.textures_found = [(textures.RULE_NAMES[r], lookup.found.get(r, 0)) for r in textures.RULES]
-        rep.textures_missing = list(lookup.missing)
+        rep.textures_missing = sorted({x.lower(): x for x in rep.textures_missing + lookup.missing}.values(),
+                                      key=str.lower)  # a displacement modifier's (gather) may be a material's too
         rep.texture_search_stopped = search_stopped(lookup)
     rep.material_issues.extend(build_issues)
     return rep

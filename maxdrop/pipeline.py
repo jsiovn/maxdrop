@@ -26,7 +26,7 @@ from .packs import (
 
 # What a build makes besides objects and collections, in the order a failed build removes them. Addresses, not
 # names: a new datablock could reuse the address of one freed meanwhile, but the build frees none.
-_MADE = ("meshes", "curves", "lights", "cameras", "materials", "worlds", "images")
+_MADE = ("meshes", "curves", "lights", "cameras", "materials", "worlds", "textures", "images")
 # The render settings build.cameras.set_render() changes, put back when a run is cancelled (with the scene camera and
 # scene.view_settings.exposure).
 _RENDER = ("resolution_x", "resolution_y", "resolution_percentage", "pixel_aspect_x", "pixel_aspect_y")
@@ -104,6 +104,18 @@ def _world_textures(sc, desc, table, files, renderer, name):
         desc.issues.extend(source.notes)
         if source.texture is None and not source.dome:
             _drop_map(desc, source)
+
+
+def _displacements(sc, desc, table, files, renderer, name, uvs):
+    """Describe the displacement modifiers of desc as Displace modifiers (convert.displace.wire), their images looked
+    up by a share of files (the materials' counts stay theirs); uvs: the import has the UV maps."""
+    from .convert import displace as convert_displace
+    try:
+        convert_displace.wire(sc, desc, table, files.share(), renderer, uvs)
+    except Exception as e:  # a bug of the rule costs the displacement, never the scene
+        print("MaxDrop: displacement modifiers of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
+        desc.issues.append((None, "displacement: no displacement modifier is converted (%s: %s)"
+                            % (type(e).__name__, e)))
 
 
 def _drop_map(desc, source):
@@ -342,6 +354,7 @@ def _read_file(max_path, opts, dirs, cancel):
                                       files=files.share())
         read.slots, read.counts, read.failed = None, None, []
         _world_textures(sc, desc, table, files, renderer, name)
+        _displacements(sc, desc, table, files, renderer, name, 'UV' in opts.object_filter)
         if 'MATERIAL' in opts.object_filter:
             # asked here, not inside: the except below would take a Cancelled for a material rule's bug
             if cancel is not None and cancel():
@@ -428,7 +441,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
                 break
             progress("building %s: %d / %d" % (name, done, total), _READ_SHARE + (1.0 - _READ_SHARE) * done / total)
             yield
-        settings_skipped = build_modifiers.add(desc, built)
+        settings_skipped = build_modifiers.add(desc, built, builder)
         spread = build_emitters.spread(desc, built, scene.collection, view_layer, opts.light_strength)
         try:  # closed here, not left to the collector: its copies are in scene.collection, out of _remove's reach
             for done, total in spread:

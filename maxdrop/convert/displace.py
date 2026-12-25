@@ -11,6 +11,7 @@ surface as V-Ray 5.2 and Corona 12 do, or the reason there is none.
     p = placed(facts[0], graph)                     # Placed(image, channel, scale, offset, extension, gamma) or a reason
     n = levels(corners, limit, edge, stop)          # how often the mesh is subdivided for it
     found, lowered = spread([(corners, n), ...], limit)     # the same over a scene
+    wire(scene, desc, assets, files, renderer)      # all of it for a scene description: node.converted gets a DISPLACE
 
 The rules are measured (docs/FORMAT.md, "Displacement, measured"). With m the map's decoded value (the mean of red,
 green and blue, each stored value ^ 2.2) a point moves along its normal by
@@ -23,8 +24,8 @@ which is base + span x m in both. Blender's Displace moves by (value - mid level
 is span, mid level -base / span, over the node's scale. Without a span every point moves alike: no texture.
 
 Each reads its own renderer's modifier alone. V-Ray does not look at the switch "off in renders", Corona does. A
-Displace moves vertices, so a coarse mesh is subdivided first (levels), within bounds in face corners. No bpy; numpy is imported
-where a mesh is measured.
+Displace moves vertices, so a coarse mesh is subdivided first (levels), within bounds in face corners. No bpy; numpy is
+imported where a mesh is measured.
 """
 import collections
 import heapq
@@ -50,7 +51,6 @@ OWN, MATERIAL, MAPLESS = "own", "material", "mapless"  # Facts.role: the map it 
 
 NOT_APPLIED = "modifiers: %s is not applied: %s"
 NOTE = "modifiers: %s: %s"
-NOT_BUILT = "not built"
 UNREAD = "its parameters cannot be read"
 OTHER_RENDERER = "%s alone displaces with it, and the scene has another renderer"
 MATERIAL_MAP = "it takes the map of the material's displacement"
@@ -58,6 +58,9 @@ NO_MAP = "it has no map"
 VECTOR = "vector displacement"
 SEVERAL = "the object has more than one displacement modifier"
 NOTHING = "it moves nothing"
+NOT_FOUND = "its image file was not found: %s"
+NOT_LOADED = "its image file does not load: %s"
+NO_UVS = "the mesh has no UV map for its map channel %d"
 NO_SCALE = "the node's scale is 0, or its move is too large"
 NOT_ONE_IMAGE = "its map is not one image file, read as it is"
 COORDINATES = "its map is placed in a way a texture cannot repeat (an angle, a mirror, a crop, one axis alone)"
@@ -67,6 +70,11 @@ NO_MESH = "the object has no mesh"
 
 WATER_NOTE = "its water level is not cut away"
 UNEVEN_NOTE = "the node is scaled unevenly: the move is right for the mean of its scales"
+BOX_NOTE = "relative to the object's box, taken without the modifiers above it that Blender applies"
+GAMMA_NOTE = "how it reads its map with the scene's gamma off was not measured"
+COLOR_NOTE = "its image is not an opaque grey one: its values are used as stored"
+LOWERED = ("displacement: %d of the %d objects subdivided for it get fewer levels: together they have at most %d face "
+           "corners in the viewport and %d at render")
 CONTROLLER_NOTE = "parameter %d is animated: %s"
 
 EVEN = 1e-4  # how much the scales of a node may differ, relative, and be one
@@ -82,20 +90,37 @@ MAX_LEVELS = 11  # what a Subdivision Surface takes
 
 
 class Facts(collections.namedtuple("Facts", "index name class_name show_viewport role reason base span limits texmap "
-                                            "channel relative world edge notes")):
+                                            "channel relative world edge notes diagonal", defaults=(None,))):
     """What the file says of one displacement modifier that counts. index its object index, name the user's; role OWN,
     MATERIAL or MAPLESS (None when it is another renderer's or cannot be read); reason why it is not built whatever its
     map is, else None. The move is base + span x m, m in limits (low, high; None: not clamped), in file units (times the
     diagonal of the object's box x RELATIVE when relative); texmap its map's object index; channel the mapping channel
     it reads instead of the map's (None: the map's); world whether the move is a length in the world (V-Ray's), not one
     over the node's mean scale (Corona's); edge the length in file units it subdivides to, None when it does
-    not say one in the world; notes: what is left out though it is built."""
+    not say one in the world; notes: what is left out though it is built; diagonal: of the object's box (box_diagonal),
+    when relative and known."""
     __slots__ = ()
 
 
 class Move(collections.namedtuple("Move", "strength mid_level limits notes")):
     """What a Displace modifier gets: strength in the object's own units; mid_level; limits, the range its texture's
     value is cut to, or None. Without a span: mid_level 0 and no texture (Facts.span is 0)."""
+    __slots__ = ()
+
+
+class Displace(collections.namedtuple("Displace", "image uv_layer scale offset extension gamma limits density")):
+    """What a DISPLACE description has beside its settings: image the texmaps.Image (None: a uniform move, nothing else
+    set), read through uv_layer as Placed says, its value cut to limits after the decode; density a Density or None."""
+    __slots__ = ()
+
+
+# V-Ray moves each side of a box by the whole length, a Displace a vertex along the mean normal: over a subdivision the
+# sides' insides rise whole. Corona moves the corners as a Displace does: no subdivision
+UNIFORM = Displace(None, "", None, None, None, 1.0, None, None)
+
+
+class Density(collections.namedtuple("Density", "levels render_levels")):
+    """The simple subdivision right below a Displace: never a SUBSURF description, which is a 3ds Max smoother's."""
     __slots__ = ()
 
 
@@ -313,3 +338,84 @@ def spread(items, limit):
         if found[i]:
             heapq.heappush(heap, (size // 4, i))
     return found, sum(a != b for a, (_corners, b) in zip(found, items))
+
+
+def wire(scene, desc, assets=None, files=None, renderer=None, uvs=True):
+    """Turn the displacement modifiers that desc, scene's SceneDescription, holds Facts of (NodeDescription
+    .displacements) into DISPLACE descriptions at the end of node.converted, a reason in desc.issues for each other one.
+    assets, files, renderer: as a texmaps.TexmapConverter gets them (files a share of the import's TextureIndex: its
+    names not found go to desc.textures_missing); uvs False: the import leaves the UV maps out."""
+    from ..reader import materials as reader_materials
+    from . import colors
+    from .materials import MapRef
+    wanted = [(node, f) for node in desc.nodes for f in node.displacements if f.reason is None]
+    if not wanted:
+        return
+    graph, swatches = reader_materials.MaterialGraph(scene), colors.of_scene(scene)
+    tex = texmaps.TexmapConverter(graph, assets, textures=files, swatches=swatches, renderer=renderer,
+                                  meters=desc.meters)
+    made, issues = [], []
+    for node, f in wanted:
+        found = move(f, scales(node.world), f.diagonal, desc.meters)
+        d = notes = None
+        if isinstance(found, Move):
+            notes = found.notes + ((BOX_NOTE,) if f.relative and node.converted else ())
+            if f.span != 0.0:
+                ir = tex.convert(MapRef(f.texmap), texmaps.DATA)
+                d = _displace(f, found, ir, desc.meshes[node.mesh], uvs)
+                notes += (() if swatches.linear else (GAMMA_NOTE,)) + (ir.issues if ir is not None else ())
+            elif f.world:
+                d = UNIFORM
+        if isinstance(found, str) or isinstance(d, str):
+            issues.append((node.index, NOT_APPLIED % (f.class_name, found if isinstance(found, str) else d)))
+            continue
+        made.append((node, f, found, d))
+        issues.extend((node.index, NOTE % (f.class_name, x)) for x in notes)
+    made, line = _dense(desc, made)
+    desc.issues.extend(issues + line)  # nothing of desc is changed before this: an error above leaves it as it was
+    for node, f, found, d in made:
+        settings = (("direction", "NORMAL"), ("strength", found.strength), ("mid_level", found.mid_level))
+        node.converted += (rules.ModifierDescription(f.index, rules.DISPLACE, f.name, f.class_name, f.show_viewport,
+                                                     settings, None, None, None, d),)
+        left = list(node.modifiers)
+        left.remove(f.class_name)
+        node.modifiers = tuple(left)
+    if files is not None:
+        desc.textures_missing = files.report.missing
+
+
+def _displace(facts, found, graph, md, uvs):
+    """The Displace, without its density, of Facts whose Move is found and whose map converts to graph, on
+    MeshDescription md; or a reason."""
+    from .scene import UV_FIRST, UV_NAME
+    p = placed(facts, graph)
+    if isinstance(p, str):
+        return p
+    if p.image.found is None:
+        return NOT_FOUND % p.image.name
+    layer = UV_FIRST if p.channel == 1 else UV_NAME % p.channel
+    if not uvs or layer not in (name for name, _uv in md.uv_layers):
+        return NO_UVS % p.channel
+    return Displace(p.image, layer, p.scale, p.offset, p.extension, p.gamma, found.limits, None)
+
+
+def _dense(desc, made):
+    """(made with the Density of each Displace that has one, the issue of a scene that got fewer levels than its objects
+    alone)."""
+    rows, both = [i for i, (_node, _f, _move, d) in enumerate(made) if d is not None], []
+    for key, alone, together in (("levels", OBJECT_VIEWPORT, SCENE_VIEWPORT),
+                                 ("render_levels", OBJECT_RENDER, SCENE_RENDER)):
+        items = []
+        for i in rows:
+            node, f = made[i][:2]
+            md = desc.meshes[node.mesh]
+            edge = mean_edge(md, node.world, desc.meters) if f.edge is not None else 0.0
+            corners, edge = above(node.converted, len(md.loop_vertices), edge, key)
+            items.append((corners, levels(corners, alone, edge, f.edge)))
+        both.append((items, spread(items, together)[0]))
+    (alone_v, view), (alone_r, render) = both
+    lowered = sum(v < a[1] or r < b[1] for v, r, a, b in zip(view, render, alone_v, alone_r))
+    for i, n, m in zip(rows, view, render):
+        node, f, found, d = made[i]
+        made[i] = node, f, found, d._replace(density=Density(n, m) if n or m else None)
+    return made, [(None, LOWERED % (lowered, len(rows), SCENE_VIEWPORT, SCENE_RENDER))] if lowered else []
