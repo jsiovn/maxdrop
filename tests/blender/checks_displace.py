@@ -170,7 +170,8 @@ def _check_ramp(displace, folder):
     clear = _load(folder, "clear.png", [[(9, 9, 9, 128)] * SIZE] * SIZE, RGBA)
     check("displace: is_grey of a grey, a red and a half-transparent image",
           [displace.is_grey(i) for i in (image, tinted, clear)] == [True, False, False])
-    for gamma, low, high in ((2.2, 0.0, 1.0), (2.2, 0.25, 0.75), (1.0, 0.25, 0.75), (2.2, 0.0, 3.0), (1.0, 0.5, 0.5)):
+    for gamma, low, high in ((2.2, 0.0, 1.0), (2.2, 0.25, 0.75), (1.0, 0.25, 0.75), (2.2, 0.0, 3.0), (1.0, 0.5, 0.5),
+                             (1.0, 0.75, 0.25), (2.2, 2.0, 3.0), (1.0, -2.0, -1.0)):
         ob = _grid("Ramp", _center)
         tex = displace.texture(image, cache, gamma=gamma, limits=(low, high))
         displace.displace(ob, "Displacement", 1.0, 0.0, tex, "Map")

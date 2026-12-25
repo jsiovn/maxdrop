@@ -4854,8 +4854,8 @@ shape:
   scene: confirmed. Over a dense box a Displace raises a side's inside by the whole move and rounds the edges in.
 - **The method:** "BOTH where the largest move is at most the mean edge of the coarsest user, or the map is a constant"
   is confirmed, factor 1. An open sharp edge is no reason against it. It is tightened by one condition, for a map that
-  is not a constant: every user's scale is 1 within 10 %, or the shading is off by more than that; else BUMP, which is
-  right at any scale. A constant has no relief to shade.
+  is not a constant: every user's scale is 1 within 10 % (the shading is off by as much as the scale); else BUMP, which
+  is right at any scale. A constant has no relief to shade.
 
 ## System unit
 

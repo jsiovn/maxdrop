@@ -27,7 +27,7 @@ def ramp_stops(gamma=1.0, low=0.0, high=1.0):
     32 stops spaced for an equal error between each two, gamma 2.2 is met within 0.0003."""
     a, b = (min(max(v, 0.0), 1.0) for v in (low, high))
     if a >= b:
-        return ((0.0, low if low >= 1.0 else high if high <= 0.0 else a),)
+        return ((0.0, low if 1.0 <= low < high else high),)
     count = 2 if gamma == 1.0 else RAMP_STOPS
     a, b = math.sqrt(a), math.sqrt(b)
     roots = [a + (b - a) * i / (count - 1) for i in range(count)]
