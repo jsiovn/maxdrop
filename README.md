@@ -46,9 +46,9 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   in folders you add in the preferences.
 - **Lights**: V-Ray plane, disc and sphere lights, standard and photometric lights, VRaySun, VRayIES, CoronaLight
   and CoronaSun as Blender area, point, spot and sun lights, V-Ray mesh lights and a cylinder CoronaLight as
-  glowing meshes (the cylinder gives light in Cycles only) and the V-Ray dome light as the World, as bright as
-  V-Ray or Corona renders them (the import option **Light Strength** scales them all: its default fits V-Ray, 1
-  fits Corona). A VRaySun or CoronaSun has, by default, the strength and color of its height above the horizon. In
+  glowing meshes (both give light in Cycles only) and the V-Ray dome light as the World, as bright as V-Ray or
+  Corona renders them (the import option **Light Strength** scales them all: its default fits V-Ray, 1 fits
+  Corona). A VRaySun or CoronaSun has, by default, the strength and color of its height above the horizon. In
   Cycles a VRayIES, photometric web light or CoronaLight whose IES file is found shines with the file's
   distribution, and the directional of a V-Ray plane or disc light, or the directionality of a rectangle or disk
   CoronaLight, narrows its beam.
@@ -182,10 +182,10 @@ The table in [docs/SUPPORT.md](docs/SUPPORT.md#files) has the details. Tell us i
 
 ## Privacy
 
-The importer reads the file you give it and the textures beside it, on your computer; from a scene pack it writes
-the scene and its maps into a folder next to the archive (or the folder you chose). The add-on goes online for
-one thing only, when you press **Check for Updates**: it reads the version list on `jsiovn.github.io`. No
-telemetry, no account.
+The importer reads the file you give it and the textures, IES and proxy files it names, on your computer; from a
+scene pack it writes the scene with its maps, IES and proxy files into a folder next to the archive (or the folder
+you chose). The add-on goes online for one thing only, when you press **Check for Updates**: it reads the version
+list on `jsiovn.github.io`. No telemetry, no account.
 
 ## Credits
 

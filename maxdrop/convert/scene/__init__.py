@@ -138,8 +138,8 @@ where it stopped, then the mesh description. The base mesh rides in a convert.st
 from the base object's class); an evaluator gets it and returns a new one, or refuses: one issue
 "modifiers: <Class> not applied: <reason>" per run key, the mesh as it was below that modifier, the modifier and those
 above it then follow the rules of what is above the run. A class passed (its entry's passes: Skin, Morpher) leaves the
-mesh as it is and the run goes on; it stays in node.modifiers, not applied, with one issue "modifiers: <Class> is not applied:
-<reason>" on every node.
+mesh as it is and the run goes on; it stays in node.modifiers, not applied, with one issue
+"modifiers: <Class> is not applied: <reason>" on every node.
 A displacement modifier is passed too, in the run and above it: convert.displace makes a Displace of it, in
 node.converted, or names why not.
 Each evaluated or passed modifier adds its key part (stackeval.key_part: its index, its context's matrix and box,

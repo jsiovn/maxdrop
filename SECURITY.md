@@ -39,8 +39,8 @@ unless you prefer otherwise.
   only folders it created itself.
 - **Proxy files of a pack** must start as their kind does, whatever their name says. One that does not, that is
   encrypted or stored in a way MaxDrop does not read, or that is too large is left out with a line in the report, as
-  are all of them when the scene fits the limits only without; the scene is imported without them. A damaged entry, or
-  one that unpacks to more than it declares, ends the unpack.
+  are all of them when the scene fits the limits only without; the scene is imported without them. A damaged entry ends
+  the unpack, and so does one of a `.zip` that unpacks to more than it declares.
 - **What is never unpacked or run.** Everything else in a pack: scripts, programs, documents, other files. Links
   and other special files are refused. Nothing from a pack is executed or loaded as code. Limits on the number of
   files, the bytes really written, the time and the free disk space stop an archive that unpacks to far more than
@@ -73,11 +73,13 @@ are read by MaxDrop too; the parser inherited from io_scene_max is gone. What it
   1 million objects per scene, 64 million vertices and 128 million face corners per mesh, and a cap on the
   generated geometry of primitives, extrusions and modifiers; a compressed stream inflates to at most 4 GiB.
 - **Proxy and IES files** are read under limits of their own: the offsets and counts of a `.vrmesh` or `.cgeo` are
-  checked before the data they describe is read, a compressed part is inflated no further than they allow, at most
-  65,536 frames in a file and 10 x 2^20 face corners of proxy meshes in a scene; an IES file of more than 4 MiB is
-  refused.
-- **One kind of error:** anything malformed raises MaxFileError, and the import ends in "Not imported" with its
-  message; a memory or recursion failure that slips past these checks is reported the same way.
+  checked before the data they describe is read, a compressed part is inflated no further than they allow (hair
+  in a `.cgeo`, which is dropped: at most 256 MiB), at most 65,536 frames in a file and 10 x 2^20 face corners of proxy
+  meshes in a scene; an IES file of more than 4 MiB is refused.
+- **One kind of error:** anything malformed in the `.max` that stops its reading raises MaxFileError, and the import
+  ends in "Not imported" with its message; a memory or recursion failure that slips past these checks is reported the
+  same way. A proxy or IES file that cannot be read costs its own object or light beam and a line in the report; the
+  rest of the scene is imported.
 
 The reader is fuzzed: the plain test suite runs a fixed slice of mutated fixtures (and mutated scene packs) on
 every change, and this version was run against 100,000 mutations of every fixture (bits flipped, files cut,
