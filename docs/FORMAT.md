@@ -4700,6 +4700,97 @@ More on the cases, all *session* but the welded box:
 | CoronaLegacyMtl | 154 map, 174 on, 207 / 208 minimum / maximum, 316 / 206 water level (on, value) |
 | Standard | map channel 11 of the Phong, Blinn and Metal shaders ([Materials and maps](#materials-and-maps)) |
 
+### Blender's displacement, measured
+
+What MaxDrop has to build the displacements above with (maxdrop-r9a.11; Blender 4.2.23, 4.5.16 and 5.2.0, headless,
+factory startup, scratch scripts not committed). `maxdrop/build/displace.py` holds the helpers,
+`tests/blender/checks_displace.py` checks them on the three versions. **For a rule** at the end sums it up.
+
+**A Displace modifier's value**: a vertex moves along its normal by (value - Mid level) x Strength; the table is the
+value, a flat image loaded from its file, in the image's color space sRGB / Non-Color / Linear Rec.709:
+
+| Image | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| 8-bit grey 128 | 0.502 / 0.502 / 0.502 | the same | the same |
+| 8-bit color 255, 64, 0 | 0.417 / 0.417 / 0.417 | the same | the same |
+| 8-bit color 200, 100, 50, alpha 128 | 0.4575 / 0.4575 / 0.4575 | the same | the same |
+| 16-bit grey 32896 | 0.2159 / 0.502 / 0.502 | the same | the same |
+| 16-bit color 65535, 16448, 0 | 0.3504 / 0.417 / 0.417 | the same | the same |
+| 16-bit color 51400, 25700, 12850, alpha 32896 | 0.2456 / 0.9115 / 0.4575 | the same | the same |
+| float EXR 0.5 | 0.214 / 0.5 / 0.5 | the same | the same |
+| float EXR 3, 2, 1 | 6.261 / 2 / 2 | the same | the same |
+| float EXR -0.5 | -0.0387 / -0.5 / -0.5 | the same | the same |
+
+- The value is the mean of red, green and blue. An 8-bit file gives its stored bytes whatever the color space; a 16-bit or
+  float one is converted from its color space, and a 16-bit PNG loads as sRGB: Non-Color gives the stored value.
+- Alpha: the color as stored with the texture's *Use Alpha* on, times the alpha with it off. A 16-bit Non-Color image is
+  the other way round (0.9115 is 0.4575 / 0.502): the helper switches it off there. Where the alpha is 0 the value is 0.
+- `ImageTexture.use_clamp` on cuts negative values, not those above 1. At the middle of a texel the value is the texel's
+  own (within 1e-6), between two it is interpolated, but not over the image's border with the extension Extend.
+
+**A color ramp on the texture**, the largest error over 0 to 1 (256 byte values and 4096 of 16 bits), stops at
+(i / (n - 1)) ^ (2 / gamma):
+
+| Curve | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| gamma 2.2, 8 stops | 0.58 % | 0.58 % | 0.58 % |
+| gamma 2.2, 16 stops | 0.13 % | 0.13 % | 0.13 % |
+| gamma 2.2, 32 stops (the most a ramp takes) | 0.029 % | 0.029 % | 0.029 % |
+| gamma 2.2, then 0.25 to 0.75, 32 stops | 0.004 % | 0.004 % | 0.004 % |
+| gamma 1.8, 32 stops | 0.023 % | 0.023 % | 0.023 % |
+| 0.25 to 0.75 alone, 2 stops | 0.0001 % | 0.0001 % | 0.0001 % |
+
+- The ramp reads the alpha, 1 on an opaque image; with *Calculate Alpha* on the largest of red, green and blue, times the
+  alpha on an 8-bit image, cut to 0 to 1. Its output is not cut.
+- So it **holds** for an opaque grey image, and does not for a color one: pure red reads 1, not 1/3. `is_grey` tells them apart
+  by the pixels (0.4 s for 4096 x 4096, most of it the load).
+- The sRGB curve and gamma 2.2 differ by at most 0.85 % of the range, at 0.75.
+
+**The modifier**, the same on the three versions:
+
+| Case | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| Strength -2 to 5000, Mid level -0.5 to 2 | (value - Mid level) x Strength | the same | the same |
+| no texture | Strength x (1 - Mid level) | the same | the same |
+| the object's scale 2; 1, 1.5, 2; 1, 1, -1; Space Local or Global | the move in the object's own units: the scale multiplies it, along the normal in object space | the same | the same |
+| a box of 12 triangles, a uniform move of 1 | each corner by 1 along the mean normal: the top rises by 0.577 | the same | the same |
+| the same box over a simple subdivision | the top's inside rises by 1, its edges by 0.707, its corners by 0.577 | the same | the same |
+| a UV layer by name, not the active one | that layer | the same | the same |
+| a UV layer the mesh lacks, or no name | the active layer; without any layer the object's coordinates | the same | the same |
+| a vertex on a UV seam | the UV of one of its faces | the same | the same |
+| `use_mirror_x` / `_y` with repeats | **ignored** | **ignored** | every second repeat mirrored |
+
+- **Placement.** An axis is read at crop_min + u x (crop_max - crop_min), and those two may lie anywhere from -10 to 10:
+  with the extension Repeat they are a tiling of any size to about 19, negative too, with any offset; with Clip
+  (0 outside the image) both ends have to be within -10 to 10. `repeat_x` / `repeat_y` (whole, to 512, counted with Repeat only) go before
+  the crop: a larger whole tiling, with an offset. Read within 0.004 texels of the place asked.
+- **What a texture cannot express:** a rotation (only the two axes swapped), a mirror (4.2 and 4.5), one axis repeating and the
+  other not, a crop of the image repeated once, a tiling above 19 that is not whole. With Clip and a ramp the
+  outside is the ramp's first value, not 0.
+
+**A simple Subdivision Surface**: seconds for the evaluated mesh and the growth of the process's peak memory, one process
+per cell, 6 cores; the objects are grids of quads:
+
+| Result, objects | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| 65,536 faces, 1 object | 0.02 s, 6 MB | 0.01 s, 6 MB | 0.01 s, 7 MB |
+| 65,536 faces, 64 objects | 0.02 s, 11 MB | 0.03 s, 11 MB | 0.02 s, 12 MB |
+| 262,144 faces, 1 object | 0.06 s, 25 MB | 0.05 s, 26 MB | 0.04 s, 26 MB |
+| 262,144 faces, 64 objects | 0.06 s, 31 MB | 0.07 s, 31 MB | 0.06 s, 32 MB |
+| 1,048,576 faces, 1 object | 0.25 s, 103 MB | 0.17 s, 104 MB | 0.17 s, 102 MB |
+| 1,048,576 faces, 64 objects | 0.22 s, 109 MB | 0.24 s, 109 MB | 0.21 s, 107 MB |
+| the same with a Displace, 1 object | 0.32 s, 160 MB | 0.28 s, 160 MB | 0.24 s, 158 MB |
+| the same with a Displace, 64 objects | 0.30 s, 156 MB | 0.27 s, 157 MB | 0.23 s, 154 MB |
+| 4,194,304 faces (1 << 24 corners) with a Displace, 64 objects | 1.15 s, 599 MB | 0.97 s, 600 MB | 0.85 s, 592 MB |
+| 1,048,576 faces with a Displace, 1 object, a Cycles render of 64 x 64 at 1 sample | 1.10 s, 447 MB | 0.97 s, 448 MB | 0.85 s, 411 MB |
+| 4,194,304 faces with a Displace, 64 objects, the same render | 3.15 s, 1733 MB | 2.73 s, 1720 MB | 2.41 s, 1661 MB |
+
+- A level makes one quad per face corner: L levels give (face corners) x 4 ^ L corners, so 4 ^ L faces of a quad and
+  3 x 4 ^ (L - 1) of a triangle. It moves no vertex and no UV, whatever `uv_smooth` and `use_limit_surface` say, and a flat face
+  stays flat.
+- The epic's bounds hold as they are, in face corners: 262,144 in the viewport and 4,194,304 at render for one object,
+  4,000,000 and 1 << 24 for a scene.
+
 ## System unit
 
 `maxdrop/reader/units.py` reads it; `tests/unit/test_units.py` checks every fixture against the oracle's

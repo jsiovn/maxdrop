@@ -151,6 +151,9 @@ compat.sky_texture makes each sky model of this version with the values it was m
 stands in for a model taken out. A VRaySky as the World: daylight_vray (every ray, its sun over the imported sun light,
 also with another Forward), lights_standard (the Skylight keeps the diffuse rays), environment_sky read as in use (its
 manual sun node, Hosek / Wilkie), one that gets no World.
+displace (checks_displace.py): build.displace on meshes and PNGs the check makes: a Displace moves each vertex by (value -
+mid level) x strength, through a named UV layer, a scale and an offset, a ramp's gamma and limits; the density
+modifier's faces, positions and UVs.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and
