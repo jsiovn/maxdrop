@@ -6,12 +6,15 @@
 
     found = Lookup(scene, files, assets)    # files a convert.textures.TextureIndex, assets a reader.assets.AssetTable
     found.is_proxy(base)                    # whether base object index base is a VRayProxy
-    data, lines = found.mesh(base, check)   # reader.geometry MeshData in file units, None for a placeholder, and the
+    found.stand(base)                       # the base object whose mesh it has: the first proxy of the same file, flip
+                                            #   and scale (every proxy shows its first frame); base itself for the rest
+    data, lines = found.mesh(stand, check)  # reader.geometry MeshData in file units, None for a placeholder, and the
                                             #   lines the report gets
     found.missing                           # the file name of each "not found" line
 
 The file is looked up as a texture is (TextureIndex.find: the scene's folder first, never a UNC path) and read once per
-import, whatever the number of proxies that show it; nothing is kept from one import to the next.
+import, whatever the number of proxies that show it; nothing is kept from one import to the next. Call stand() for
+every proxy before the first mesh(): a file's data goes with the last stand-in that needs it.
 
 Of V-Ray's parameters fileName, proxy_scale and flip_axis are followed. The playback of an animated file (anim_type,
 anim_offset, anim_speed) is not: its first frame is taken, a line says so. An Alembic file (.abc) is not read.
@@ -28,9 +31,10 @@ P_FILE, P_SCALE, P_FLIP = 0, 2, 20
 ALEMBIC = ".abc"
 
 
-class _Proxy(collections.namedtuple("_Proxy", "name path refusal flip scale lines")):
+class _Proxy(collections.namedtuple("_Proxy", "name path refusal unfound flip scale lines")):
     """What a proxy object says: name, its file's base name; path, the file found, or None and refusal, the line that
-    says why it has none; flip, scale; lines, what its parameters are reported for."""
+    says why it has none (unfound: that it was not found); flip, scale; lines, what its parameters are reported for (a
+    stand-in's: those of the proxies it stands for too)."""
     __slots__ = ()
 
 
@@ -40,60 +44,81 @@ class Lookup:
     def __init__(self, scene, index, assets):
         self.scene, self.index, self.assets = scene, index, assets
         self.missing = []
-        self._read = {}  # path -> its vrmesh.Proxy or the refusal
+        self._stand_of = {}  # base object index of a proxy -> its stand-in
+        self._stands = {}  # what makes two proxies one mesh -> their stand-in
+        self._proxies = {}  # stand-in -> _Proxy
+        self._waiting = collections.Counter()  # path -> stand-ins that have not asked for their mesh
+        self._read = {}  # path -> its vrmesh.Proxy or the refusal, while a stand-in waits
 
     def is_proxy(self, base):
         return self.scene.is_a(base, classids.SC_GEOMOBJECT, classids.VRAY_PROXY)
 
-    def mesh(self, base, check=None):
-        proxy = self._proxy(base)
+    def stand(self, base):
+        if not self.is_proxy(base):
+            return base
+        if base not in self._stand_of:
+            proxy = self._proxy(base)
+            stand = self._stand_of[base] = self._stands.setdefault(
+                (proxy.path, proxy.refusal, proxy.flip, proxy.scale), base)
+            if stand != base:
+                self._proxies[stand].lines.extend(proxy.lines)
+            else:
+                self._proxies[base] = proxy
+                self._waiting[proxy.path] += 1
+        return self._stand_of[base]
+
+    def mesh(self, stand, check=None):
+        proxy = self._proxies[stand]
         if proxy.path is None:
-            return None, list(proxy.lines) + [proxy.refusal]
+            if proxy.unfound:
+                self.missing.append(proxy.name)
+            return None, proxy.lines + [proxy.refusal]
         found = self._file(proxy.path, check)
         if isinstance(found, str):
-            return None, list(proxy.lines) + ["proxy: %r not read: %s" % (proxy.name, found)]
-        lines = list(proxy.lines) + ["proxy: %r: %s" % (proxy.name, note) for note in found.notes]
+            return None, proxy.lines + ["proxy: %r not read: %s" % (proxy.name, found)]
+        lines = proxy.lines + ["proxy: %r: %s" % (proxy.name, note) for note in found.notes]
         if found.frames > 1:
             lines.append("proxy: %r is animated (%d frames): its first frame is built, its playback is not followed"
                          % (proxy.name, found.frames))
         return _placed(found.data, proxy.flip, proxy.scale), lines
 
     def _file(self, path, check):
-        """The vrmesh.Proxy of the file at path or the reader's refusal."""
+        """The vrmesh.Proxy of the file at path or the reader's refusal, read for its first stand-in."""
         if path not in self._read:
             try:
                 self._read[path] = vrmesh.read(path, check=check)
             except vrmesh.VrmeshError as exc:
                 self._read[path] = str(exc)
-        return self._read[path]
+        self._waiting[path] -= 1
+        return self._read[path] if self._waiting[path] else self._read.pop(path)
 
     def _proxy(self, base):
         lines = []
         try:
             block = self._block(base)
         except MaxFileError as exc:
-            return _Proxy("", None, "proxy: its parameters cannot be read: %s" % exc, False, 1.0, lines)
+            return _Proxy("", None, "proxy: its parameters cannot be read: %s" % exc, False, False, 1.0, lines)
         heard = params.hearing(lambda _index, line: lines.append("proxy: " + line), base, "VRayProxy")
         scale, flip = (params.frame_zero(self.scene, block, pid, block.get(pid), heard) for pid in (P_SCALE, P_FLIP))
         scale = float(scale) if params.finite(scale) else 1.0
         flip = bool(flip) if params.finite(flip) else False
         entry = self.assets.entry(block.get(P_FILE))
         name = pathnames.base_name(entry.path) or pathnames.base_name(entry.resolved) if entry is not None else ""
-        path = None
+        path, unfound = None, False
         if not name:
             refusal = "proxy: no file named"
         elif name.casefold().endswith(ALEMBIC):
             refusal = "proxy: %r not read: an Alembic file" % name
         else:
             path, refusal = self._find(name, entry)
-        return _Proxy(name, path, refusal, flip, scale, lines)
+            unfound = path is None
+        return _Proxy(name, path, refusal, unfound, flip, scale, lines)
 
     def _find(self, name, entry):
         found = self.index.find(entry.path, entry.resolved)
         if found is not None:
             return found.path, None
         stopped = self.index.stopped_for(entry.path, entry.resolved)
-        self.missing.append(name)
         return None, "proxy: %r not found%s" % (name, ": " + "; ".join(stopped) if stopped else "")
 
     def _block(self, base):

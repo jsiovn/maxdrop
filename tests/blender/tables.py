@@ -532,6 +532,9 @@ PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVo
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 # of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the file's first
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
+# the proxies that show one file with one flip and scale: objects of their own in 3ds Max, one mesh here
+ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", "FixtureVoxProxyAInst"},
+                    {"FixtureVoxFrames", "FixtureVoxFramesAnim"}]
 # the nodes under an approximated Noise (convert/stackeval/noise.py), from tools/fixtures/stack_noise.ms: the Noise's
 # reach per axis in file units, its strength (|N| < 1), with fractal times the sum of the octave weights 2^(-i H).
 # MaxDrop's pattern is not 3ds Max's: such a node's counts and layout are compared exactly, each side of its world

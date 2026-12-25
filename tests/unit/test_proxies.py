@@ -9,6 +9,7 @@ placeholder; what the report says of them.
     python -I -m unittest discover tests
 """
 import importlib
+import io
 import json
 import os
 import shutil
@@ -232,6 +233,58 @@ class Files(unittest.TestCase):
         desc = _described(self.scene)  # at a scale of 2.5 past it, in meters or not
         self.assertEqual(nodes_of(desc)["FixtureProxyFlip"].kind, conv.EMPTY)
         self.assertIn("geometry: not built", " ".join(r for _i, r in desc.issues))
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class OneMesh(unittest.TestCase):
+    """Proxies of one file, flip and scale are one mesh, whatever objects they are."""
+
+    def test_the_nodes_of_one_file_share_their_mesh(self):
+        with mock.patch.object(proxies.vrmesh, "read", side_effect=proxies.vrmesh.read) as read:
+            desc = _described(os.path.join(FIXTURES, "proxy_voxels.max"))
+        keys = {name: node.mesh for name, node in nodes_of(desc).items() if node.mesh is not None}
+        shared = {keys["FixtureVoxProxy" + k] for k in ("", "A", "B", "AInst")}
+        self.assertEqual(len(shared), 1)
+        self.assertEqual(keys["FixtureVoxFrames"], keys["FixtureVoxFramesAnim"])
+        self.assertEqual(len(set(keys.values())), 4)  # those two, the flipped one, the plane
+        self.assertEqual(len(desc.meshes[shared.pop()].users), 4)
+        self.assertEqual(read.call_count, 3)  # the flipped one reads no file of its own
+
+    def test_nothing_of_a_file_is_kept_past_its_last_node(self):
+        made = []
+        real = proxies.Lookup.__init__
+
+        def init(lookup, *args):
+            real(lookup, *args)
+            made.append(lookup)
+        with mock.patch.object(proxies.Lookup, "__init__", init):
+            _described(os.path.join(FIXTURES, "proxy_voxels.max"))
+        self.assertEqual([lookup._read for lookup in made], [{}])
+
+    def test_each_node_keeps_its_own_modifiers(self):
+        """stack_xform's Editable Meshes taken for proxies of one file: the nodes without a modifier are one mesh, each
+        with one has the mesh its own XForms make of the file's."""
+        path = os.path.join(FIXTURES, "stack_xform.max")
+        plain = conv.read(path)
+        data = vrmesh([square()])
+        file = proxies.vrmesh.read_stream(io.BytesIO(data), len(data))
+        same = proxies._Proxy("a.vrmesh", "a.vrmesh", None, False, False, 1.0, [])
+        with mock.patch.object(proxies.Lookup, "is_proxy", lambda lookup, base: lookup.scene.is_a(
+                base, classids.SC_GEOMOBJECT, classids.EDITABLE_MESH) or lookup.scene.is_a(
+                base, classids.SC_GEOMOBJECT, classids.EDITABLE_POLY)), \
+                mock.patch.object(proxies.Lookup, "_proxy", lambda lookup, base: same._replace(lines=[])), \
+                mock.patch.object(proxies.vrmesh, "read", lambda *a, **k: file):
+            desc = _described(path)
+        self.assertEqual([n.applied for n in desc.nodes], [n.applied for n in plain.nodes])
+        bases = {n.mesh[0] for n in desc.nodes}
+        self.assertEqual(len(bases), 1)
+        self.assertGreater(len({n.mesh[0] for n in plain.nodes}), 1)
+        for node in desc.nodes:
+            users = desc.meshes[node.mesh].users
+            self.assertEqual({n.applied for n in desc.nodes if n.index in users}, {node.applied}, node.name)
+        moved = [desc.meshes[n.mesh].positions.tolist() for n in desc.nodes if n.applied == ("XForm",)]
+        self.assertGreater(len(moved), 1)
+        self.assertNotEqual(moved[0], (file.data.positions * desc.meters).tolist())
 
 
 class Names(unittest.TestCase):

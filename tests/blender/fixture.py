@@ -13,7 +13,7 @@ from mathutils import Vector
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
-    NOISE_REACH, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
+    NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
     SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs, described
@@ -23,6 +23,7 @@ from .checks_objects import (
 )
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
+from .checks_proxies import check_proxies
 from .checks_layers import check_layers_more, check_layers_nested, check_layers_render
 
 
@@ -174,9 +175,12 @@ def run_fixture(path, modules):
               str(indices))
         sharing = sorted(handle_of[other.as_pointer()] for other in obs if other.data == mesh)
         # the object offset is baked into the mesh: only the instances with the same offset share it
-        same_offset = [h for h in o["instances"] if offset_of[h] == offset_of[o["handle"]]
+        one_file = next((group for group in ONE_FILE_PROXIES if o["name"] in group), ())
+        alike = sorted(other["handle"] for other in nodes
+                       if other["handle"] in o["instances"] or other["name"] in one_file)
+        same_offset = [h for h in alike if offset_of[h] == offset_of[o["handle"]]
                        and shading_of[h] == shading_of[o["handle"]]]  # a converted smoother's shading: own mesh
-        check(label + ": objects sharing the mesh = oracle instances with its offset", sharing == same_offset,
+        check(label + ": objects sharing the mesh = oracle instances (or proxies of one file) with its offset", sharing == same_offset,
               str(sharing))
         box = (lo, hi) if o["modifiers"] or o["name"] in PLAYED_PROXIES else (o["bbox_min"], o["bbox_max"])
         center = (Vector(box[0]) + Vector(box[1])) * (meters / 2.0)
@@ -325,6 +329,8 @@ def run_fixture(path, modules):
         check_light_strength(path)
     if name == "vray_dome":
         check_dome(desc)
+    if name == "proxy_voxels":
+        check_proxies(path)
     if name == "vray_mesh_light":
         lit = sorted(ob.name for ob in obs if ob.type == 'MESH' and ob.name.startswith("FixtureEmitter")
                      and ob.name != "FixtureEmitterSource")

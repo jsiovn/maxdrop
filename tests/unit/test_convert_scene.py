@@ -29,7 +29,7 @@ from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the 
 )
 from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     UV_LAYERS, SHARP_EDGES_POLY_BOX, SHARP_EDGES_EDITABLE_MESH, SHARP_EDGES_TALL_BOX, SHARP_EDGES_OPEN_BOX,
-    SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, FLAT_MESHES, PARTLY_FLAT, PLAYED_PROXIES, PROXY_COUNTS,
+    SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, FLAT_MESHES, ONE_FILE_PROXIES, PARTLY_FLAT, PLAYED_PROXIES, PROXY_COUNTS,
     PRIMITIVE_CLASSES, PLACEHOLDERS, ISSUES, LIGHT_CLASSES, UNBUILT_LIGHTS, EMITTERS, SHARP_EDGES_SMOOTHED,
     SHARP_EDGES_SEGMENTED_BOX, SHARP_EDGES_DEFORM, SHARP_EDGES_TWO_SEGMENT_BOX, SHARP_EDGES_EDITS,
     SHARP_EDGES_CONTEXTS, SHARP_EDGES_EMESH, CURVES_UNDER_EXTRUDE, BUILT_BELOW, SHARP_EDGES_BASES, SHARP_EDGES_FFD_B,
@@ -223,7 +223,8 @@ class Fixtures(unittest.TestCase):
                     self.assertEqual(int(md.loop_totals.sum()), len(md.loop_vertices))
 
     def test_shared_meshes_equal_the_oracle_instances(self):
-        """The nodes sharing a base object and the same object offset share one mesh (the offset is baked)."""
+        """The nodes sharing a base object, or the file of a VRayProxy, and the same object offset share one mesh (the
+        offset is baked)."""
         for name, desc, oracle in self.cases:
             handle = {node.index: o["handle"] for node, o in zip(desc.nodes, oracle["nodes"])}
             by_handle = {o["handle"]: o for o in oracle["nodes"]}
@@ -235,9 +236,12 @@ class Fixtures(unittest.TestCase):
             for node, o in zip(desc.nodes, oracle["nodes"]):
                 if node.kind == conv.MESH:
                     # a converted smoother's shading is the mesh's own: an instance without it has another mesh
-                    want = [h for h in o["instances"] if offset(by_handle[h]) == offset(o)
+                    one_file = next((g for g in ONE_FILE_PROXIES if o["name"] in g), ())
+                    alike = [n["handle"] for n in oracle["nodes"]
+                             if n["handle"] in o["instances"] or n["name"] in one_file]
+                    want = [h for h in alike if offset(by_handle[h]) == offset(o)
                             and shading[h] == shading[o["handle"]]]
-                    self.assertEqual(sorted(handle[u] for u in desc.meshes[node.mesh].users), want,
+                    self.assertEqual(sorted(handle[u] for u in desc.meshes[node.mesh].users), sorted(want),
                                      "%s %s" % (name, node.name))
 
     def test_rotated_pivot_leaves_the_object_in_place(self):

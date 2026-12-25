@@ -46,7 +46,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     found = {}  # node -> (reader Node, Stack or None), or the ChunkError its record or object stack raised
     shape_of = {}  # base object index -> reader Shape, or the text of the reader's refusal (_shape)
     unbuilt = set()  # curve keys refused for their range (CurveError), named on their first node
-    remaining = collections.Counter()  # base object -> nodes still to build: its MeshData goes with the last
+    remaining = collections.Counter()  # base object (_stand) -> nodes still to build: its MeshData goes with the last
     for i in order:
         if check is not None:
             check()
@@ -55,7 +55,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
             stack = scene.object_stack(node.object) if node.object is not None else None
             found[i] = (node, stack)
             if stack is not None and stack.base is not None:
-                remaining[stack.base] += 1
+                remaining[_stand(proxy_files, stack.base)] += 1
         except ChunkError as exc:
             found[i] = exc
     data_of = {}  # base object index -> its convert.stackeval Carrier, or None when there is no mesh (_base_mesh)
@@ -176,6 +176,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 kind = CAMERA if camera is not None else EMPTY
             elif base is not None:
                 class_name = _class_name(scene, base)
+                base = _stand(proxy_files, base)
                 if base not in data_of:
                     data_of[base] = _base_mesh(scene, desc, base, i, built, check, proxy_files)
                 carrier = data_of[base]
@@ -259,6 +260,12 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     if proxy_files is not None:
         desc.proxies_missing = proxy_files.missing
     return desc
+
+
+def _stand(proxy_files, base):
+    """The base object whose mesh base object base has, in every table of describe() and in the mesh key: base, or the
+    first VRayProxy of its file, flip and scale (convert.proxies)."""
+    return base if proxy_files is None else proxy_files.stand(base)
 
 
 def _base_mesh(scene, desc, base, node, built, check, proxy_files=None):
