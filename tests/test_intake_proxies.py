@@ -383,25 +383,47 @@ class EarlierUnpack(Proxies):
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class FromZipToMesh(Proxies):
-    def test_the_proxy_is_found_in_the_pack_folder(self):
+    def setUp(self):
+        super().setUp()
         package = archive.__name__.split(".")[0]
-        scene, textures, assets, cfb = (importlib.import_module(package + n) for n in (
-            ".convert.scene", ".convert.textures", ".reader.assets", ".reader.cfb"))
+        self.scene, self.textures, self.report, self.assets, self.cfb = (importlib.import_module(package + n) for n in (
+            ".convert.scene", ".convert.textures", ".convert.report", ".reader.assets", ".reader.cfb"))
 
-        def references(max_path):  # what packs._referenced_maps does (packs.py needs bpy)
-            with cfb.CompoundFile(max_path) as cf:
-                return {e.name for e in assets.AssetTable.from_file(cf) if e.name}
+    def references(self, max_path):
+        """What packs._referenced_maps does (packs.py needs bpy)."""
+        with self.cfb.CompoundFile(max_path) as cf:
+            return {e.name for e in self.assets.AssetTable.from_file(cf) if e.name}
+
+    def described(self, max_path):
+        """The scene description, and the kind of each VRayProxy node."""
+        desc = self.scene.read(max_path, files=self.textures.TextureIndex(max_path))
+        return desc, {n.name: n.kind for n in desc.nodes if n.class_name == "VRayProxy"}
+
+    def test_the_proxy_is_found_in_the_pack_folder(self):
         path = self.pack([("Pack/scene/room.max", read(os.path.join(FIXTURES, "proxies.max"))),
                           ("Pack/proxies/proxies.vrmesh", read(os.path.join(FIXTURES, "proxies.vrmesh"))),
                           ("Pack/proxies/other.vrmesh", VRMESH)])
-        r = archive.unpack(path, dest_parent=self.out, references=references)
+        r = archive.unpack(path, dest_parent=self.out, references=self.references)
         self.assert_holds(r, "proxies.vrmesh")
         self.assertEqual(r.unwanted, 1)
-        index = textures.TextureIndex(r.max_path)
+        index = self.textures.TextureIndex(r.max_path)
         self.assertEqual(index.find("proxies.vrmesh", "").path, os.path.join(r.folder, "proxies.vrmesh"))
-        desc = scene.read(r.max_path, files=index)
-        kinds = {n.name: n.kind for n in desc.nodes if n.class_name == "VRayProxy"}
-        self.assertEqual(kinds, {"FixtureProxy": scene.MESH, "FixtureProxyFlip": scene.MESH})
+        _desc, kinds = self.described(r.max_path)
+        self.assertEqual(kinds, {"FixtureProxy": self.scene.MESH, "FixtureProxyFlip": self.scene.MESH})
+
+    def test_a_proxy_left_out_is_a_placeholder_with_a_line(self):
+        max_bytes = read(os.path.join(FIXTURES, "proxies.max"))
+        big = read(os.path.join(FIXTURES, "proxies.vrmesh")) + b"\0" * len(max_bytes)
+        path = self.pack([("room.max", max_bytes), ("far/proxies.vrmesh", big)])
+        r = archive.unpack(path, dest_parent=self.out, references=self.references,
+                           limits=archive.Limits(file_bytes=len(max_bytes)))
+        self.assert_holds(r)
+        desc, kinds = self.described(r.max_path)
+        self.assertEqual(kinds, {"FixtureProxy": self.scene.EMPTY, "FixtureProxyFlip": self.scene.EMPTY})
+        reason = "larger than %s, the most MaxDrop unpacks for one file" % archive._size_text(len(max_bytes))
+        text = self.report.gather(desc, pack=r).text()
+        self.assertIn("\n  Refused: 1: far/proxies.vrmesh (%s)\n" % reason, text)
+        self.assertIn("\n    proxies.vrmesh: in the archive, refused: %s\n" % reason, text)
 
 
 if __name__ == "__main__":
