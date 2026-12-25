@@ -4391,6 +4391,12 @@ type and mapSource are from the probe's renders.
 | VRayDisplacementMod `(0x765F3FE6, 0x15716C20)` | 0 amount, 2 texmap, 5 shift, 7 texmapChannel, 8 / 9 water level (on, value), 11 type (0 2D, 1 3D, 2 subdivision), 13 useObjectMtl, 17 keepContinuity, 20 edgeLength, 23 relativeToBBox, 25 vectorDisplacement, 27 / 28 texmap_min / texmap_max |
 | CoronaDisplacementMod `(0xAB654816, 0x55168506)` | 100 texmap, 101 / 102 water level (on, value), 103 levelMin, 104 levelMax, 105 mapSource (1 the modifier's map, 0 the material's), 106 overrideSize, 107 sizeType, 108 screenSize, 109 worldSize |
 
+VRayDisplacementMod's other parameters, by the names 3ds Max gives (`displacement_vray.params.jsonl`; their effect was not
+measured): 1 resolution, 3 precision, 4 tightBounds, 6 useAverage, 10 filterMap, 12 maxSubdivs, 14 acceleration, 15
+cacheSize, 16 precalcLevel, 18 edgeThresh, 19 minSubdivs, 21 tightBounds3d, 22 viewDependent, 24 filterBlur, 26
+splitMethod, 29 smoothUVsAtBorders, 30 smoothUVs, 31 staticGeometry, 32 catmullClark, 33 cacheNormals, 35
+preserveGeometryBorders, 36 write_vrmesh (a file name).
+
 Both have superclass `0x810` and their ParamBlock2 (block 0) at reference 0. Corona's map is held by the block. V-Ray's
 is held by the modifier at reference 1, as its `0x0013` table says (`displacement_vray`: 24 modifiers with a map);
 `owner_slots.py` has the slot too, for a file without `0x0013`.
