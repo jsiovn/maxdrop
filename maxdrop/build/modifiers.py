@@ -23,6 +23,7 @@ builder (a build.materials.MaterialBuilder) loads; one that does not load, or a 
 the modifier out: the description then says so as if it had not been converted, for the report.
 """
 import dataclasses
+import traceback
 
 import bpy
 from mathutils import Matrix
@@ -84,7 +85,11 @@ class _Displacements:
         cannot be made."""
         d, tex = md.displace, None
         if d is not None and d.image is not None:
-            tex = self._texture(node, ob, md, d)
+            try:
+                tex = self._texture(node, ob, md, d)
+            except Exception as e:  # a texture never costs the import
+                print("MaxDrop: displacement texture of %s not made:\n%s" % (ob.name, traceback.format_exc()), end="")
+                tex = rule.NOT_MADE % (type(e).__name__, e)
             if isinstance(tex, str):
                 node.converted = tuple(m for m in node.converted if m is not md)
                 node.modifiers += (md.class_name,)
@@ -98,7 +103,7 @@ class _Displacements:
     def _texture(self, node, ob, md, d):
         """The Texture of Displace d, or why there is none."""
         if ob.data.uv_layers.get(d.uv_layer) is None:
-            return rule.NO_UVS % d.image.mapping.channel
+            return rule.NO_UVS % d.channel
         # Non-Color: a 16-bit or float image comes through its color space, an 8-bit one is read as stored in any
         image = self.builder.image(dataclasses.replace(d.image, colorspace=texmaps.NON_COLOR), ob.name)
         if image is None or not image.size[0]:

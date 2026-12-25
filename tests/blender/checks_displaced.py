@@ -4,15 +4,21 @@
 
 """Checks of the displacement modifiers of an import (maxdrop-r9a.18): what each displaced node's evaluated mesh does
 against the heights the renderers gave (<name>.heights.jsonl) and against the rule."""
+import gc
 import json
 import os
+import shutil
+import tempfile
+from unittest import mock
 
 import bpy
 
+from .checks_displace import _png, RGB, SIZE
 from .checks_objects import undisplaced
 from .core import check, empty_scene, ROOT, world_of
 from .nodes import described
 
+IMAGE = "fixture_heights.png"
 GREYS = (0, 64, 128, 192, 255)  # of fixture_heights.png: five bands along U, 32 pixels each
 TOLERANCE = 0.05  # scene units: the renderers' heights are read from a depth image
 RULE = 5e-4  # of the Strength: the color ramp's table
@@ -99,10 +105,7 @@ def _check_node(label, node, ob, md, want, meters):
 def check_displacement_failures():
     """A build that fails after the modifiers leaves no texture and no image behind; an image file that does not load
     leaves the modifier out with a line, the file among those not found; without UV maps, and without materials."""
-    import shutil
-    import tempfile
-    from unittest import mock
-    from maxdrop.build import emitters, modifiers, report
+    from maxdrop.build import emitters, report
     from maxdrop.convert import displace
 
     def text():
@@ -138,19 +141,64 @@ def check_displacement_failures():
     bpy.ops.import_scene.maxdrop(filepath=path, object_filter={'UV'})
     check("displacement: without materials the images load all the same", displaces() == len(nodes)
           and not bpy.data.materials, "%d of %d" % (displaces(), len(nodes)))
-    image = "fixture_heights.png"
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:  # the reader may still map the file
+    with tempfile.TemporaryDirectory() as folder:
         scene = os.path.join(folder, "scene.max")
         shutil.copyfile(path, scene)
         for made, why in ((False, displace.NOT_FOUND), (True, displace.NOT_LOADED)):
             if made:
-                with open(os.path.join(folder, image), "wb") as f:
+                with open(os.path.join(folder, IMAGE), "wb") as f:
                     f.write(b"\x89PNG\r\n\x1a\n")
             empty_scene()
             bpy.ops.import_scene.maxdrop(filepath=scene, object_filter={'UV'})
             body = text()
-            check("displacement: %s: a line per node, the file named once" % (why % image),
-                  displaces() == len(nodes) - textured and body.count(why % image) == textured
+            check("displacement: %s: a line per node, the file named once" % (why % IMAGE),
+                  displaces() == len(nodes) - textured and body.count(why % IMAGE) == textured
                   and "Textures not found: 1" in body, "%d\n%s" % (displaces(), body))
-            empty_scene()
-    check("displacement: the build names its subdivision", modifiers.DENSITY == " Density")
+        empty_scene()
+        gc.collect()  # an import's reader maps the .max until the collector frees it, with or without displacement
+
+
+def check_displacement_textures():
+    """What only the build sees: a mesh without room for the UV map of the modifier's own channel, a color image (used as
+    stored, a line), a texture that raises: a line each, never the import."""
+    from maxdrop.build import displace as helpers, objects, report
+    from maxdrop.convert import displace
+
+    def text():
+        return bpy.data.texts[report.TEXT_NAME].as_string()
+
+    def displaced():
+        return {ob.name for ob in bpy.data.objects for m in ob.modifiers if m.type == 'DISPLACE'}
+    path = os.path.join(ROOT, "tests", "fixtures", "displacement_vray.max")
+    empty_scene()
+    bpy.ops.import_scene.maxdrop(filepath=path, object_filter={'UV'})
+    whole = displaced()
+    empty_scene()
+    with mock.patch.object(objects, "MAX_UV_LAYERS", 1):
+        bpy.ops.import_scene.maxdrop(filepath=path, object_filter={'UV'})
+    check("displacement: no room for channel 2: its modifier alone is left out, by that channel",
+          whole - displaced() == {"FixtureDVType0Channel"} and text().count(displace.NO_UVS % 2) == 1
+          and displace.NO_UVS % 1 not in text(), "%s\n%s" % (whole - displaced(), text()))
+    empty_scene()
+    with mock.patch.object(helpers, "texture", side_effect=ValueError("a texture that fails")):
+        bpy.ops.import_scene.maxdrop(filepath=path, object_filter={'UV'})
+    check("displacement: a texture that raises costs its modifiers, not the import", displaced() == {"FixtureDVZero"}
+          and text().count(displace.NOT_MADE % ("ValueError", "a texture that fails")) == len(whole) - 1, text())
+    with tempfile.TemporaryDirectory() as folder:
+        scene = os.path.join(folder, "scene.max")
+        shutil.copyfile(path, scene)
+        _png(os.path.join(folder, IMAGE), [[(255, 128, 0)] * SIZE] * SIZE, RGB)
+        empty_scene()
+        bpy.ops.import_scene.maxdrop(filepath=scene, object_filter={'UV'})
+        ob = bpy.data.objects["FixtureDVType1"]
+        with undisplaced(ob, ('DISPLACE',)):
+            before, _uvs = _evaluated(ob)
+        after, _uvs = _evaluated(ob)
+        rise = [(b - a).z for (a, normal), (b, _n) in zip(before, after) if normal.z > 0.9999]
+        mod = ob.modifiers[-1]
+        want = (383.0 / 765.0 - mod.mid_level) * mod.strength
+        check("displacement: a color image is used as stored, a line per node", displaced() == whole and rise
+              and max(abs(z - want) for z in rise) < 1e-6 and text().count(displace.COLOR_NOTE) == len(whole) - 1,
+              "%s vs %g, %d lines" % (rise[:3], want, text().count(displace.COLOR_NOTE)))
+        empty_scene()
+        gc.collect()

@@ -138,6 +138,15 @@ class Wire(unittest.TestCase):
                 "FixtureDVNoMap": [displace.MAPLESS], "FixtureDVOff": [], "FixtureDVMtlPlane": []})
         self.assertAlmostEqual(nodes["FixtureDVRel20"].displacements[0].diagonal, 20.0 * 3 ** 0.5, places=3)
 
+    def test_a_scene_with_the_gamma_off(self):
+        """How the renderers read a map then was not measured: a note on each that reads one."""
+        off = mock.Mock(wraps=None, linear=False, color=lambda c, *_a: c)
+        with mock.patch.object(importlib.import_module(_PKG + ".convert.colors"), "of_scene", return_value=off):
+            desc, _files = _wired("displacement_corona")
+        noted = {k for k, v in _lines(desc).items() if any(x.endswith(displace.GAMMA_NOTE) for x in v)}
+        self.assertEqual(noted, {n.name for n in desc.nodes if n.converted and n.converted[-1].kind == rules.DISPLACE}
+                         - UNIFORM)
+
     def test_a_mesh_light_keeps_none(self):
         """build.emitters pairs the modifiers of a mesh light's object with its converted ones, one for one: a
         displacement modifier there is a line, and leaves nothing for wire."""

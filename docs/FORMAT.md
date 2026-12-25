@@ -4916,7 +4916,7 @@ shape:
   constant map then does nothing. The rule needs no branch by version.
 
 **The rule** (`maxdrop/convert/displace.py`, maxdrop-r9a.17; `tests/unit/test_displace_rules.py` holds it to the measured
-heights within 0.05 mm on every node of the four fixtures that has some):
+heights within 0.05 mm on every node of the four fixtures that has some, but FixtureDVUneven, below):
 
 - Strength is the amount (V-Ray) or levelMax - levelMin (Corona), Mid Level -shift / amount or -levelMin / Strength, in
   meters over the mean of the node's three world scales; with relativeToBBox times the diagonal / 10 of the box in the
@@ -4927,7 +4927,7 @@ heights within 0.05 mm on every node of the four fixtures that has some):
   the modifier's own channel.
 - Not built, with a reason: vector displacement, the material's map, no map, a map that is not one image, another
   renderer's modifier, two modifiers that count on one object (not measured). Built with a note: a water level, an uneven
-  scale in V-Ray.
+  scale in V-Ray (FixtureDVUneven, scaled 1, 1.5, 2: its top rises by 5.333 where V-Ray gives 4, 2 / 1.5 times it).
 - Subdivision: the most levels within 262,144 face corners in the viewport and 4,194,304 at render, fewer once the mean
   edge is at most Corona's world size (overrideSize on, sizeType 1; V-Ray's edgeLength was not measured and counts for
   nothing); then the largest of a scene lowered until all are within 4,000,000 and 1 << 24.

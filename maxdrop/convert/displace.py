@@ -60,6 +60,7 @@ SEVERAL = "the object has more than one displacement modifier"
 NOTHING = "it moves nothing"
 NOT_FOUND = "its image file was not found: %s"
 NOT_LOADED = "its image file does not load: %s"
+NOT_MADE = "its texture is not made (%s: %s)"
 NO_UVS = "the mesh has no UV map for its map channel %d"
 NO_SCALE = "the node's scale is 0, or its move is too large"
 NOT_ONE_IMAGE = "its map is not one image file, read as it is"
@@ -108,15 +109,15 @@ class Move(collections.namedtuple("Move", "strength mid_level limits notes")):
     __slots__ = ()
 
 
-class Displace(collections.namedtuple("Displace", "image uv_layer scale offset extension gamma limits density")):
+class Displace(collections.namedtuple("Displace", "image channel uv_layer scale offset extension gamma limits density")):
     """What a DISPLACE description has beside its settings: image the texmaps.Image (None: a uniform move, nothing else
-    set), read through uv_layer as Placed says, its value cut to limits after the decode; density a Density or None."""
+    set), read through mapping channel channel, the UV map uv_layer, as Placed says, its value cut to limits after the decode; density a Density or None."""
     __slots__ = ()
 
 
 # V-Ray moves each side of a box by the whole length, a Displace a vertex along the mean normal: over a subdivision the
 # sides' insides rise whole. Corona moves the corners as a Displace does: no subdivision
-UNIFORM = Displace(None, "", None, None, None, 1.0, None, None)
+UNIFORM = Displace(None, None, "", None, None, None, 1.0, None, None)
 
 
 class Density(collections.namedtuple("Density", "levels render_levels")):
@@ -396,7 +397,7 @@ def _displace(facts, found, graph, md, uvs):
     layer = UV_FIRST if p.channel == 1 else UV_NAME % p.channel
     if not uvs or layer not in (name for name, _uv in md.uv_layers):
         return NO_UVS % p.channel
-    return Displace(p.image, layer, p.scale, p.offset, p.extension, p.gamma, found.limits, None)
+    return Displace(p.image, p.channel, layer, p.scale, p.offset, p.extension, p.gamma, found.limits, None)
 
 
 def _dense(desc, made):
