@@ -4,7 +4,7 @@
 
 """Emitters: a mesh light's source mesh or shape, made as the light's own mesh."""
 from ...reader import geometry, shapes
-from .. import extrude, lights, modifiers as rules, primitives, uvwmap
+from .. import displace, extrude, lights, modifiers as rules, primitives, uvwmap
 from .descriptions import ChunkError, EMITTER, MeshError
 from .meshes import _positions, mesh_area, mesh_description, valid_faces
 from .nodes import _primitive
@@ -99,7 +99,8 @@ def _emitter_mesh(scene, desc, values, node, meters, built, check=None, stacks=N
 
 def _active(stacks, obj):
     """The reader Modifiers of object obj that render, bottom first (ChunkError when its stack cannot be read)."""
-    return [m for m in stacks.object_stack(obj).modifiers if m.renders]
+    return [m for m in stacks.object_stack(obj).modifiers
+            if m.renders or displace.is_displacement(m) and displace.counts(m)]
 
 
 def _emitter_rest(scene, desc, stacks, obj, stack, ext, node):

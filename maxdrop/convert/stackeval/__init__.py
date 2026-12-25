@@ -21,7 +21,8 @@ Refused; moves says whether it can move positions (the caller then checks them a
 key, when given, is a callable(modifier) -> its own key part, else key_part's default is used.
 
 A class that changes nothing at rest but is not applied (Skin, Morpher: rest.py) has passes instead of evaluate: a
-callable(scene, modifier) -> the reason the report gives after "<Class> is not applied: " (never raises). The run
+callable(scene, modifier) -> the reason the report gives after "<Class> is not applied: " (never raises), or None
+where the scene walk names the modifier itself (the displacement modifiers: convert/displace.py). The run
 goes on above it with the carrier as it received it (convert/scene/stack.py): it is not in the modifiers applied,
 the mesh key gets its key part, and every node of the run gets its line. An Attribute Holder, which changes nothing
 in any state, is an ordinary entry (applied).
@@ -66,7 +67,7 @@ from .selection import passed  # noqa: F401
 class Entry(collections.namedtuple("Entry", "evaluate moves key passes", defaults=(False, None, None))):
     """A registered class: evaluate(scene, modifier, carrier) -> (Carrier, notes); moves: it can move positions;
     key: None, or a callable(modifier) -> the key part it gives for itself; passes: None, or (evaluate None) a
-    callable(scene, modifier) -> the reason a class passed is not applied."""
+    callable(scene, modifier) -> the reason a class passed is not applied (None: named elsewhere)."""
     __slots__ = ()
 
 
@@ -106,6 +107,8 @@ REGISTRY = {
     (classids.SC_OSMODIFIER, classids.ATTRIBUTE_HOLDER): Entry(rest.attribute_holder),
     (classids.SC_OSMODIFIER, classids.SKIN): Entry(None, passes=rest.skin),
     (classids.SC_OSMODIFIER, classids.MORPHER): Entry(None, passes=rest.morpher),
+    (classids.SC_OSMODIFIER, classids.VRAY_DISPLACEMENT_MOD): Entry(None, passes=rest.displacement),
+    (classids.SC_OSMODIFIER, classids.CORONA_DISPLACEMENT_MOD): Entry(None, passes=rest.displacement),
 }
 
 SHAPES = {

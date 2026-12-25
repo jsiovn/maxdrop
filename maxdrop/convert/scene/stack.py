@@ -7,7 +7,7 @@ layers."""
 import collections
 
 from ...reader import controllers, shapes
-from .. import extrude, modifiers as rules, stackeval, uvwmap
+from .. import displace, extrude, modifiers as rules, stackeval, uvwmap
 from .descriptions import _SPENT, ChunkError, LayerDescription, MAX_BUILT_CORNERS, MeshError
 from .meshes import _merged_edges, _positions, mesh_description
 from .nodes import _shape
@@ -114,12 +114,15 @@ def _offset(t, i):
 def _converted(scene, rest, meters, offset, told, convert):
     """(ModifierDescriptions, issues): the bottom run of rest (the modifiers that render above those evaluated,
     bottom first) that convert.modifiers turns into Blender modifiers. The first other modifier, or one the rules
-    refuse, ends the run; each convertible modifier above it is an issue. A UVW Map left unapplied is not in rest
-    (it changes no geometry). The rules' own issues are named once per modifier (told). convert False: nothing."""
+    refuse, ends the run; each convertible modifier above it is an issue. A displacement modifier is stepped over: 3ds
+    Max's stack goes on without the displacement (_displacements names it). A UVW Map left unapplied is not in rest (it
+    changes no geometry). The rules' own issues are named once per modifier (told). convert False: nothing."""
     out, issues, stop = [], [], None
     if not convert:
         return (), []
     for m in rest:
+        if displace.is_displacement(m):
+            continue
         cls = _class_name(scene, m.index) or "another modifier"
         if stop is not None:
             if rules.is_convertible(m):
@@ -140,6 +143,19 @@ def _converted(scene, rest, meters, offset, told, convert):
         if first:
             issues.extend("modifiers: %s: %s" % (cls, x) for x in more)
     return tuple(out), issues
+
+
+def _displacements(scene, stacks, obj, stack, renderer):
+    """The convert.displace Facts of the displacement modifiers of object obj that count (reader Stack stack; renderer:
+    the ClassID of the scene's), from its full stack: the evaluated run has only what is on in renders, a switch V-Ray
+    does not look at."""
+    if not any(entry is not None and (entry.superclass, entry.class_id) in displace.CLASSES
+               for entry in map(scene.entry, stack.modifiers)):
+        return ()  # the common case, without reading the stack once more
+    try:
+        return displace.of_stack(scene, stacks.object_stack(obj).modifiers, renderer)
+    except ChunkError:  # _evaluated named it
+        return ()
 
 
 def _split(scene, stack_modifiers, done, converted=()):
@@ -296,8 +312,10 @@ def _ran(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ran
             continue
         found = stackeval.entry(m)
         if found.passes is not None:  # the mesh goes on as it is; the modifier stays not applied, a line per node
-            repeat.append("modifiers: %s is not applied: %s" % (cls, found.passes(scene, m)))
-            desc.issues.append((node, repeat[-1]))
+            reason = found.passes(scene, m)
+            if reason is not None:  # None: a displacement modifier (_displacements)
+                repeat.append(displace.NOT_APPLIED % (cls, reason))
+                desc.issues.append((node, repeat[-1]))
             carrier = carrier._replace(selection=stackeval.passed(scene, m, cls, before.selection, before, carrier))
             key = key + (stackeval.key_part(m),)
             continue

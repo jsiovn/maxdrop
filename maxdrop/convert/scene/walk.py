@@ -10,8 +10,8 @@ import math
 from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
-from .. import cameras, colors, coronasky, environment, ies, lights, modifiers as rules, primitives, proxies, \
-    skylight, stackeval, tonemap, vraysky
+from .. import cameras, colors, coronasky, displace, environment, ies, lights, modifiers as rules, primitives, \
+    proxies, skylight, stackeval, tonemap, vraysky
 from .descriptions import (
     _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
     MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
@@ -21,8 +21,8 @@ from .meshes import normal_edges
 from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
 from .stack import (
-    _above, _class_name, _converted, _described, _evaluated, _extruded, _Extrusions, _layer, _layer_descriptions,
-    _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped, _split,
+    _above, _class_name, _converted, _described, _displacements, _evaluated, _extruded, _Extrusions, _layer,
+    _layer_descriptions, _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped, _split,
 )
 from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors, _seam, _shading, _unit
 from .smoothed import _below
@@ -227,6 +227,11 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                                                                    classids.TARGET_OBJECT) or base in unlit
                                                         or base in light_params or base in unseen)):
             desc.placeholders[class_name] += 1
+        if convert_modifiers and modifiers:
+            where = displace.ON_CURVE if kind == CURVE else displace.ON_LIGHT if light is not None \
+                or emitter is not None else None if kind == MESH else displace.NO_MESH
+            for f in _displacements(scene, stacks, node.object, stack, env.renderer if env is not None else None):
+                desc.issues.append((i, displace.NOT_APPLIED % (f.class_name, where or f.reason or displace.NOT_BUILT)))
         flags = {}
         if node is not None:
             render = reader_scene.render_flags(node, None if layer is None else layers[layer])

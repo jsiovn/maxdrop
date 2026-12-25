@@ -219,6 +219,11 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "proxy_voxels": {"VRayProxy": 2}}  # a file that does not exist and an Alembic one
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
+# fixtures with a smoother over an Editable Mesh, whose triangles it joins
+JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
+# displacement modifiers, each named once per node (convert/displace.py)
+_V, _C = "modifiers: VRayDisplacementMod is not applied: ", "modifiers: CoronaDisplacementMod is not applied: "
+_OTHER_RENDERER = "%s alone displaces with it, and the scene has another renderer"
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                      "uvw map: shrink-wrap mapping is not evaluated: the stored channel stays"],
           "stack_convert": ["modifiers: TurboSmooth above Bend is not converted"],
@@ -385,10 +390,17 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                                  "2.5)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"],
-          "displacement_vray": ["modifiers: TurboSmooth above VRayDisplacementMod is not converted"] * 2,
-          "displacement_corona": ["modifiers: TurboSmooth above CoronaDisplacementMod is not converted"],
+          "displacement_vray": [_V + "it has no map", _V + "it takes the map of the material's displacement"] + [
+              _V + "not built"] * 23 + [_V + "vector displacement"],
+          "displacement_vray_dense": [_V + "not built"],
+          "displacement_corona": [_C + "it has no map"] + [
+              _C + "it takes the map of the material's displacement"] * 2 + [_C + "not built"] * 16,
+          "displacement_corona_dense": [_C + "not built"],
+          # one of its four is off, one off in renders
+          "modifier_switches": [_C + _OTHER_RENDERER % "Corona"] * 2,
           "exposure_vray": [NO_DECAY],  # its Omni
-          "proxies": ["proxy: 'proxies.cgeo' not found"],
+          "proxies": [_C + _OTHER_RENDERER % "Corona", _V + _OTHER_RENDERER % "V-Ray",
+                      "proxy: 'proxies.cgeo' not found"],
           "corona_proxy": ["proxy: 'corona_proxy.cgeo': its point cloud, what the viewport shows, is not read"],
           "proxy_voxels": ["proxy: 'fixture_missing.abc' not read: an Alembic file",
                            "proxy: 'fixture_missing.vrmesh' not found"] + [
@@ -413,6 +425,8 @@ EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmi
 # meshes under a converted smoother with Smooth Result: no sharp edge (modifier_pivot's reference, stack_basic's box)
 SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne": 0, "FixtureMeshSmooth": 0,
                         "FixtureOrder": 0, "FixtureTurboSymHalf": 0}
+# displacement_vray, displacement_corona: a TurboSmooth above a displacement modifier
+SHARP_EDGES_SMOOTHED.update({"FixtureDVTurbo": 0, "FixtureDVRelTurbo": 0, "FixtureDCTurbo": 0})
 # stack_deform: boxes of 4 x 4 x 4 segments, a group per side: every edge of the box, 12 x 4
 SHARP_EDGES_SEGMENTED_BOX = 48
 # stack_deform's Smooth nodes (raised tops): auto smooth the box's edges, prevent indirect two more, the bits none

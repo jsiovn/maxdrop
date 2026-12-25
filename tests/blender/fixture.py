@@ -12,8 +12,8 @@ from mathutils import Vector
 
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
-    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
-    NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS,
+    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED, LIVE_COUNTS,
+    MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS,
     SHARP_EDGES,
     SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
@@ -136,7 +136,7 @@ def run_fixture(path, modules):
                 triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
                 check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
                       (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
-        elif name == "stack_smoothed" and any(c.kind == "SUBSURF" for c in node.converted):
+        elif name in JOINED and any(c.kind == "SUBSURF" for c in node.converted):
             pass  # its triangles joined (tests/unit/test_polygons.py); the evaluated counts are check_converted's
         elif not node.modifiers and ("Edit Mesh" in node.applied
                                      or ("Edit Poly" in node.applied and not node.converted)):

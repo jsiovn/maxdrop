@@ -220,7 +220,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
                # a box of groups 0 (one face), 1 and 6, and its proxies; the displaced boxes
                "proxies": {"FixtureDispVRay": 12, "FixtureDispCorona": 12, None: 9},
-               "displacement_vray": {"FixtureDVMtlPlane": 0, None: 12},  # boxes with a group per side and a plane
+               # boxes with a group per side and a plane; below a TurboSmooth (Smooth Result): none
+               "displacement_vray": {"FixtureDVMtlPlane": 0, "FixtureDVTurbo": 0, "FixtureDVRelTurbo": 0, None: 12},
                "displacement_vray_dense": 0,  # a plane
                # a box of groups 0 (one face), 1 and 6; its proxies hold a pyramid of no group too; an animated box with
                # a group per side; a plane
@@ -228,7 +229,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                                 "FixtureVoxCut": 0, None: 9 + 12},
                "corona_proxy": 9,  # the same groups; its proxies: what their file's normals make sharp
                # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
-               "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, None: 8},
+               "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCTurbo": 0, None: 8},
                "displacement_corona_dense": 0}  # a plane
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
@@ -266,6 +267,8 @@ PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displ
 PLANE_NORMALS.update({"FixtureVoxCut": 1.0})  # proxy_voxels: a plane
 PLANE_NORMALS.update({"FixtureDCMtlPlane": 1.0, "FixtureDCPlane": 1.0})  # displacement_corona, displacement_corona_dense
 INSIDE_OUT = {"FixtureBoxInside"}
+# fixtures with a smoother over an Editable Mesh, whose triangles it joins
+JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided
 # plane's one side); the shape and size in meters the script made; the linear colors (the fixture is saved with the

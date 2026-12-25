@@ -81,6 +81,9 @@ EVALUATED.add(NOISE)  # Noise: applied, approximated (convert/stackeval/noise.py
 EVALUATED.update({("0x8ab36cc5", "0x82d7fe74"), ("0x98f37a63", "0x3ffe9bca")})
 # Skin, Morpher: passed (the run goes on above them), not applied (convert/stackeval/rest.py)
 PASSED = {("0x0095c723", "0x00015666"), ("0x17bb6854", "0xa5cba2a3")}
+# VRayDisplacementMod, CoronaDisplacementMod: passed too, also among the converted ones (convert/displace.py)
+DISPLACEMENT = {("0x765f3fe6", "0x15716c20"), ("0xab654816", "0x55168506")}
+PASSED.update(DISPLACEMENT)
 # evaluated classes refused above an extrusion (not measured): Smooth; an Edit Poly with an operation (not measured;
 # one without passes: no fixture has it). An Edit Mesh there is applied on the side faces of one closed spline's
 # extrusion (stack_bases), its moves refused: REFUSED names them
@@ -155,8 +158,11 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "corona_environment.max": 4,
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
                   "daylight_vray.max": 1,  # its VRaySky's sky model
-                  "displacement_vray.max": 2,  # its TurboSmooths above a VRayDisplacementMod
-                  "displacement_corona.max": 1,  # its TurboSmooth above a CoronaDisplacementMod
+                  # a line per displacement modifier that counts (one is off, one of Corona's off in renders)
+                  "displacement_vray.max": 26, "displacement_vray_dense.max": 1,
+                  "displacement_corona.max": 19, "displacement_corona_dense.max": 1,
+                  "modifier_switches.max": 2,  # its CoronaDisplacementMods that count, the scene not Corona's
+                  "proxies.max": 2,  # its two displacement modifiers, of renderers the scene does not have
                   "exposure_vray.max": 1,  # its Omni without decay
                   "proxy_voxels.max": 2,  # its animated file, its .abc
                   "corona_proxy.max": 1}  # the point cloud of its file
@@ -171,8 +177,8 @@ FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max"
 UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
 # (placeholders, issues, "not found" lines) of a fixture imported from a pack without its proxy files (two_scenes):
 # every proxy is a placeholder, with such a line per file, flip and scale (a CProxy's forced unit); proxy_voxels' .abc
-# has its own
-PROXYLESS = {"proxies.max": (3, 0, 3), "proxy_voxels.max": (10, 1, 5), "corona_proxy.max": (6, 0, 3)}
+# has its own, proxies its displacement modifiers' two
+PROXYLESS = {"proxies.max": (3, 2, 3), "proxy_voxels.max": (10, 1, 5), "corona_proxy.max": (6, 0, 3)}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
@@ -187,7 +193,7 @@ def oracle_modifiers(path):
     through the EVALUATED classes (convert/stackeval/; a UVW Map in NOT_EVALUATED is left unapplied and the run goes
     on, and so does a class of PASSED, not applied; a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an
     Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is converted to
-    Blender modifiers (convert/modifiers.py): those are not counted."""
+    Blender modifiers (convert/modifiers.py), a DISPLACEMENT between them stepped over: those are not counted."""
     try:
         with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
             nodes = json.load(f)["nodes"]
@@ -219,8 +225,9 @@ def oracle_modifiers(path):
             else:
                 applied.append(mods[k])
             k += 1
-        while k < len(mods) and tuple(mods[k]["class_id"]) in CONVERTIBLE:
-            applied.append(mods[k])
+        while k < len(mods) and tuple(mods[k]["class_id"]) in CONVERTIBLE | DISPLACEMENT:
+            if tuple(mods[k]["class_id"]) in CONVERTIBLE:
+                applied.append(mods[k])
             k += 1
         return {tuple(m["class_id"]) for m in n["modifiers"] if not any(m is a for a in applied)}
 

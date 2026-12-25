@@ -31,7 +31,7 @@ from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     UV_LAYERS, SHARP_EDGES_POLY_BOX, SHARP_EDGES_EDITABLE_MESH, SHARP_EDGES_TALL_BOX, SHARP_EDGES_OPEN_BOX,
     SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, FLAT_MESHES,
     ONE_FILE_PROXIES, PARTLY_FLAT, PLAYED_PROXIES, PROXY_COUNTS,
-    PRIMITIVE_CLASSES, PLACEHOLDERS, ISSUES, LIGHT_CLASSES, UNBUILT_LIGHTS, EMITTERS, SHARP_EDGES_SMOOTHED,
+    PRIMITIVE_CLASSES, PLACEHOLDERS, ISSUES, JOINED, LIGHT_CLASSES, UNBUILT_LIGHTS, EMITTERS, SHARP_EDGES_SMOOTHED,
     SHARP_EDGES_SEGMENTED_BOX, SHARP_EDGES_DEFORM, SHARP_EDGES_TWO_SEGMENT_BOX, SHARP_EDGES_EDITS,
     SHARP_EDGES_CONTEXTS, SHARP_EDGES_EMESH, CURVES_UNDER_EXTRUDE, BUILT_BELOW, SHARP_EDGES_BASES, SHARP_EDGES_FFD_B,
     SHARP_EDGES_FFD_C, SHARP_EDGES_FFD, SHARP_EDGES_XFORM, SHARP_EDGES_SELECT, SHARP_EDGES_EPOLY, SHARP_EDGES_REST,
@@ -205,8 +205,8 @@ class Fixtures(unittest.TestCase):
                     elif o["name"] in BUILT_BELOW:
                         self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                          BUILT_BELOW[o["name"]], "%s %s" % (name, node.name))
-                    elif name == "stack_smoothed" and any(c.kind == "SUBSURF" for c in node.converted):
-                        pass  # its triangles joined: test_polygons.py, against the sidecar's polygons
+                    elif name in JOINED and any(c.kind == "SUBSURF" for c in node.converted):
+                        pass  # its triangles joined: test_polygons.py, test_displace_rules.py
                     elif primitive and o["modifiers"]:  # 3ds Max's counts are after the TurboSmooth
                         self.assertTrue(node.converted, "%s %s" % (name, node.name))
                     elif extruded or primitive:  # 3ds Max's counts are of triangles, after converted modifiers
