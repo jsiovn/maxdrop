@@ -27,8 +27,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   over a subdivision that gives a coarse mesh something to move, bounded per object and per scene. The report has a
   line for each one that is not built and for what is left out of one that is.
 - Displacement: the displacement slot of a material arrives as its Displacement output, by the lengths V-Ray 5.2 and
-  Corona 12 move the surface. It moves the mesh where the mesh is fine enough for it and its objects are not scaled, or
-  where the whole surface moves by one length; elsewhere it shows as bump only, with a line. No mesh is subdivided for
+  Corona 12 move the surface. It moves the mesh where the mesh is fine enough for it and has the map's UV map, and its
+  objects are not scaled, or where the whole surface moves by one length; elsewhere it shows as bump only, with a line. No mesh is subdivided for
   it. The report counts the materials that move, show bump only and are skipped, names what is left out of one, and
   counts by class the materials whose slot was not measured with the scene's renderer or is switched off for the whole
   scene. V-Ray's heights relative to the bounding box become one height per material, exact for instances at any scale;

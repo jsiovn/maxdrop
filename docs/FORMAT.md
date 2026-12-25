@@ -4785,11 +4785,13 @@ Against the measured heights, in Cycles on Blender 5.2, the outline from the sid
 | Object | Measured in V-Ray or Corona | Blender | Method as imported |
 |---|---|---|---|
 | FixtureDVMtlPlane | 0, 0.135, 0.621, 1.515, 2.828 | 0, 0.145, 0.611, 1.490, 2.829 | bump only: 2.828 is more than the edge, 0.625; set to BOTH by hand for the render |
-| FixtureDCMtlPlane | -0.5, -0.381, 0.049, 0.839, 2.001 | -0.5, -0.372, 0.040, 0.818, 2 | the same |
+| FixtureDCMtlPlane | -0.5, -0.381, 0.049, 0.839, 2.001 | -0.5, -0.372, 0.040, 0.818, 2.000 | the same |
 | FixtureDVMtlConst | 0.866 | 0.866 | BOTH |
-| FixtureDCMtlConst | 2.499 | 2.5 | BOTH |
+| FixtureDCMtlConst | 2.499 | 2.500 | BOTH |
 
-The differences between the bands are those of the sRGB curve, by which Blender decodes the image, against the gamma 2.2.
+The Blender values are off from the measured ones on the middle bands because Blender decodes the image by the sRGB
+curve, the renderers by the gamma 2.2 (at most 0.9 % of the relief). A mesh without the UV map the height map reads
+gets bump only: the map would be read at one point and move the whole surface.
 
 ### Blender's displacement, measured
 

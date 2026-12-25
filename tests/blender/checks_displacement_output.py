@@ -100,6 +100,7 @@ def check_displacement_report():
     """The report of an import counts the materials that move, show bump only and are skipped, and names each that does
     not move. An image that holds no pixels leaves its materials without a displacement, a line each."""
     from maxdrop.build.materials import displacement
+    from maxdrop.convert.materials import displacement as rule
     for name, counts in (("displacement_vray", (8, 3, 0)), ("displacement_corona", (9, 2, 0))):
         empty_scene()
         bpy.ops.import_scene.maxdrop(filepath=os.path.join(ROOT, "tests", "fixtures", name + ".max"))
@@ -112,6 +113,16 @@ def check_displacement_report():
         coarse = [x for x in lines if "the mesh is too coarse" in x]
         check("%s: the plane's names the mesh, the others the scale" % name, len(coarse) == 1 and "PlaneMtl" in coarse[0]
               and all("scaled by 1 to 2" in x for x in lines if x not in coarse), str(lines))
+        empty_scene()
+        bpy.ops.import_scene.maxdrop(filepath=os.path.join(ROOT, "tests", "fixtures", name + ".max"),
+                                     object_filter={'MATERIAL'})
+        moving = sorted(m.name for m in bpy.data.materials if m.displacement_method == 'BOTH')
+        constant = [k for k, row in DISPLACED_MATERIALS[name].items() if row[5] is not None]
+        mapped = len(DISPLACED_MATERIALS[name]) - len(constant)
+        check("%s: without UV maps only the constant moves the surface" % name, moving == constant
+              and _text().count(displacement.NO_UVS % 1) == mapped
+              and "1 move the surface, %d show it as bump only, 0 skipped" % mapped in _text(), "%s\n%s" % (
+                  moving, _text()))
     with tempfile.TemporaryDirectory() as folder:
         scene, image = os.path.join(folder, "scene.max"), os.path.join(folder, IMAGE)
         shutil.copyfile(os.path.join(ROOT, "tests", "fixtures", "displacement_vray.max"), scene)
@@ -126,6 +137,13 @@ def check_displacement_report():
                   result == {'FINISHED'} and _linked() == ["FixtureDVMtlConstMtl"] and body.count(why) == mapped
                   and "1 move the surface, 0 show it as bump only, %d skipped" % mapped in body,
                   "%s %s\n%s" % (_linked(), body.count(why), body))
+        os.remove(image)
+        empty_scene()
+        bpy.ops.import_scene.maxdrop(filepath=scene)
+        body = _text()
+        check("displacement output: a file not found: the constant's alone, the conversion's line per material", _linked()
+              == ["FixtureDVMtlConstMtl"] and body.count("displacement: " + rule.NOT_FOUND % IMAGE) == mapped
+              and "1 move the surface, 0 show it as bump only, 0 skipped" in body, "%s\n%s" % (_linked(), body))
         empty_scene()
         gc.collect()  # an import's reader maps the .max until the collector frees it
 
@@ -181,6 +199,7 @@ def check_builder_displacement():
                 ("scales of 0.91 to 1.09", Users(2, 0.01, 0.02, (0.91, 1.09)), None),
                 ("a scale of 0.89", Users(2, 0.01, 0.02, (0.89, 1.0)), "scaled by 0.89 to 1"),
                 ("a scale of 1.11", Users(2, 0.01, 0.02, (1.0, 1.11)), "scaled by 1 to 1.11"),
+                ("a mesh without the map's UV map", Users(2, 0.01, 0.02, (1.0, 1.0), (1, 3)), "map channel 1, 3"),
                 ("no object to measure", None, "no object with a mesh")):
             m, node, counts, lines = make(0.0, 0.01, users=users)
             check("displacement built: %s: %s" % (what, "BUMP and a line" if reason else "BOTH"), node is not None
@@ -203,6 +222,7 @@ def check_builder_displacement():
         with mock.patch.object(output.displace, "set_method", side_effect=RuntimeError("a method that fails")):
             m, node, counts, lines = make(0.0, 0.01)
         check("displacement built: a failure costs the displacement, not the material", m is not None and node is None
+              and {n.bl_idname for n in m.node_tree.nodes} == {"ShaderNodeOutputMaterial", "ShaderNodeBsdfPrincipled"}
               and counts == {SKIPPED: 1} and lines == [output.ISSUE % (output.NOT_MADE % (
                   "RuntimeError", "a method that fails"))], str(lines))
         empty_scene()

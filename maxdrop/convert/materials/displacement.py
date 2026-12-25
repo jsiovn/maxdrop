@@ -157,12 +157,13 @@ def _drop(ir, displacement):
     ir.textures.pop(SLOT, None)
 
 
-def join(scene, desc, slots, displacing):
+def join(scene, desc, slots, displacing, uvs=True):
     """Join each displacing material of slots (assign()'s Slots) with the objects that use it: its Displacement gets
     heights in meters, a space and its Users; a relative one without an object to measure is dropped. Returns (material
     issues [(object index, line)], node issues of desc, likewise), changing nothing before all of it is known. scene,
-    desc: the reader's Scene and the SceneDescription made from it; displacing: what the converter was given. The IRs in
-    MaterialIR.layers are not joined: a layer's displacement does not count."""
+    desc: the reader's Scene and the SceneDescription made from it; displacing: what the converter was given; uvs False:
+    the import leaves the UV maps out. The IRs in MaterialIR.layers are not joined: a layer's displacement does not
+    count."""
     nodes = {n.index: n for n in desc.nodes}
     users, irs = collections.defaultdict(dict), {}
     for plan in list(slots.values()) + list(slots.curves.values()):
@@ -177,6 +178,9 @@ def join(scene, desc, slots, displacing):
     measure, found, issues = _Measure(scene, desc), {}, []
     for key, ir in irs.items():
         made, lines = _joined(ir.displacement, users[key].values(), measure, desc.meters, displacing)
+        if made is not None and made.users is not None and SLOT in ir.textures:
+            made = dataclasses.replace(made, users=dataclasses.replace(made.users, unmapped=_unmapped(
+                ir.textures[SLOT].root, [desc.meshes[n.mesh] for n in users[key].values()] if uvs else [])))
         found[key] = made
         issues.extend((ir.index, ISSUE % (ir.source, ir.name, x)) for x in lines)
     on_nodes = _precedence(desc, irs, users, found, displacing, measure)
@@ -280,6 +284,14 @@ def _joined(d, nodes, measure, meters, displacing):
     users = Users(len(moved), height * max(factors), max(measure.edge(n) for n, _size, _k in moved),
                   (min(min(size) for _n, size, _k in moved), max(max(size) for _n, size, _k in moved)))
     return dataclasses.replace(d, low=d.low * k, high=d.high * k, relative=False, space=space, users=users), lines
+
+
+def _unmapped(root, meshes):
+    """The map channels of a graph that one of meshes has no UV map for; no meshes: all of them."""
+    from ..scene import UV_FIRST, UV_NAME
+    named = [{name for name, _uv in md.uv_layers} for md in meshes] or [set()]
+    return tuple(sorted(c for c in _texmaps.channels(root)
+                        if any((UV_FIRST if c == 1 else UV_NAME % c) not in names for names in named)))
 
 
 def _precedence(desc, irs, users, found, displacing, measure):

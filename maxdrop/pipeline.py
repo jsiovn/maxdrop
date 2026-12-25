@@ -136,12 +136,12 @@ def _no_displacement(desc, name, e):
     desc.issues.append((None, "displacement: no material's displacement is converted (%s: %s)" % (type(e).__name__, e)))
 
 
-def _join_displacements(sc, desc, read, displacing, name):
+def _join_displacements(sc, desc, read, displacing, name, uvs):
     """Fit the displacements of read's material slots to the objects that use them (convert.materials.displacement
-    .join), its lines into the report's counters and desc."""
+    .join), its lines into the report's counters and desc; uvs: the import has the UV maps."""
     from .convert.materials import displacement
     try:
-        on_materials, on_nodes = displacement.join(sc, desc, read.slots, displacing)
+        on_materials, on_nodes = displacement.join(sc, desc, read.slots, displacing, uvs)
     except Exception as e:  # a bug of the join costs the materials their displacement, never the scene
         displacement.drop(read.slots)
         _no_displacement(desc, name, e)
@@ -399,7 +399,7 @@ def _read_file(max_path, opts, dirs, cancel):
                 read.failed.append(("materials", "not converted (%s: %s): the scene is imported without materials"
                                     % (type(e).__name__, e)))
             if read.slots is not None:
-                _join_displacements(sc, desc, read, displacing, name)
+                _join_displacements(sc, desc, read, displacing, name, 'UV' in opts.object_filter)
             if cancel is not None and cancel():
                 raise convert_scene.Cancelled()
         # colors of lights and the World follow the swatch rule too; converted materials bring its note to the report

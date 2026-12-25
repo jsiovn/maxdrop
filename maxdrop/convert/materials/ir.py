@@ -55,11 +55,13 @@ WORLD, OBJECT = "world", "object"  # Displacement.space
 class Users:
     """What the objects of a displacing material say about how to draw it, in meters in the world: count of those with a
     mesh; largest the longest move of any; edge the mean edge of the coarsest mesh (halved by each viewport level of a
-    smoother kept as a modifier); scales the smallest and the largest scale of any of their axes."""
+    smoother kept as a modifier); scales the smallest and the largest scale of any of their axes; unmapped the map
+    channels the map reads that a mesh of theirs has no UV map for."""
     count: int
     largest: float
     edge: float
     scales: tuple
+    unmapped: tuple = ()
 
 
 @dataclasses.dataclass(frozen=True)

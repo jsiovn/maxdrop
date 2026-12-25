@@ -34,7 +34,8 @@ def described(path):
 
 def _irs(path):
     """described(path) and the slot plan of its materials, converted with the texture-map rules, their displacements
-    joined with the objects."""
+    joined with the objects. No file is looked up: an image that is not there stays in the plan, where an import leaves
+    it out; join()'s lines are dropped."""
     from maxdrop.convert import environment, materials as convert_materials
     from maxdrop.convert import texmaps as convert_texmaps
     from maxdrop.convert.materials import displacement

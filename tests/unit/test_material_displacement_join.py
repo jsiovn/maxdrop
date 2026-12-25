@@ -175,7 +175,7 @@ def _mesh(size=10.0):
     """A square of that side in scene units, one face."""
     p = numpy.array([[0, 0, 0], [size, 0, 0], [size, size, 0], [0, size, 0]], dtype=numpy.float32) * MM
     return types.SimpleNamespace(positions=p, loop_vertices=numpy.arange(4), loop_starts=numpy.array([0]),
-                                 loop_totals=numpy.array([4]))
+                                 loop_totals=numpy.array([4]), uv_layers=[("UVMap", None)])
 
 
 @unittest.skipIf(numpy is None, "numpy not installed")
@@ -186,7 +186,7 @@ class Join(unittest.TestCase):
     def _join(self, nodes, meshes, d=None, renderer=VRAY, offset=None, curves=None, **settings):
         """(the joined Displacement, material lines, node lines) of one material on nodes."""
         ir = mat.MaterialIR(7, "M", "VRayMtl", displacement=d or mat.Displacement(mat.MapRef(9), 0.0, 1.0, True, True))
-        ir.textures["displacement"] = object()
+        ir.textures["displacement"] = texmaps.TextureGraphIR(texmaps.Image(1, "a.png"), texmaps.DATA)
         slots = mat.Slots()
         for key in meshes:
             users = [n.index for n in nodes if n.mesh == key]
@@ -341,6 +341,21 @@ class Join(unittest.TestCase):
         grey = mat.Displacement(mat.MapRef(9), 2.5 * MM, 2.5 * MM, constant=0.5)  # 1 to 4
         self.assertEqual(self._lines(facts(None, 1.0, 3.0), (), grey, CORONA), [])
         self.assertEqual(self._lines(facts(None, 1.0, 5.0), (), grey, CORONA), [rule.NUMBERS % (3.5, 3.5, 2.5, 2.5)])
+
+    def test_uv_maps_that_are_not_there(self):
+        """The map channels a map reads, and those of them an object's mesh has no UV map for: all without UV maps."""
+        image, noise = texmaps.Image(1, "a.png"), texmaps.Noise(texmaps.Coordinates())
+        third = dataclasses.replace(image, mapping=texmaps.Mapping(channel=3))
+        vertex = dataclasses.replace(image, mapping=texmaps.Mapping(channel=0))
+        laid = texmaps.Noise(texmaps.Coordinates(texmaps.EXPLICIT, 2))
+        mix = texmaps.Mix(texmaps.Mix(image, third, 0.5), texmaps.Mix(noise, laid, 0.5), 0.5)
+        for root, want in ((image, {1}), (vertex, {1}), (noise, set()), (laid, {2}), (mix, {1, 2, 3})):
+            self.assertEqual(texmaps.channels(root), want)
+        one = types.SimpleNamespace(uv_layers=[("UVMap", None)])
+        both = types.SimpleNamespace(uv_layers=[("UVMap", None), ("UVChannel_3", None)])
+        for root, meshes, want in ((mix, [one, both], (2, 3)), (mix, [both], (2,)), (image, [one, both], ()),
+                                   (mix, [], (1, 2, 3)), (noise, [], ())):
+            self.assertEqual(rule._unmapped(root, meshes), want)
 
     def test_drop(self):
         ir = mat.MaterialIR(7, "M", "VRayMtl", displacement=mat.Displacement(mat.MapRef(9), 0.0, 1.0))

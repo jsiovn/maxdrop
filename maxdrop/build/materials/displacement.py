@@ -26,17 +26,21 @@ COARSE = ("shown as shading only (bump): the mesh is too coarse for it, it moves
           "edge is %.4g m")
 SCALED = ("shown as shading only (bump): its objects are scaled by %.4g to %.4g, which Cycles would multiply the relief's "
           "shading by")
+NO_UVS = ("shown as shading only (bump): an object that has it has no UV map for its map channel %s, so the map would move "
+          "it by one arbitrary length")
 NO_MESH = "shown as shading only (bump): no object with a mesh to measure it by"
 
 
 def _bumps(d):
     """Why a convert.materials.Displacement is drawn as shading only, None when it moves the surface: a uniform one
-    always does; a relief on a mesh with an edge as long as its move, on objects at their own size (docs/FORMAT.md,
-    "Blender's displacement, measured")."""
+    always does; a relief on meshes that have its UV maps and edges as long as its move, on objects at their own size
+    (docs/FORMAT.md, "Blender's displacement, measured")."""
     if d.uniform:
         return None
     if d.users is None:
         return NO_MESH
+    if d.users.unmapped:
+        return NO_UVS % ", ".join(map(str, d.users.unmapped))
     if not d.users.largest <= d.users.edge:
         return COARSE % (d.users.largest, d.users.edge)
     low, high = d.users.scales
@@ -53,12 +57,15 @@ class _Displacement:
         left out. A failure in here costs the displacement, never the material."""
         if d.low == d.high == 0.0:
             return
-        bumps = _bumps(d)
+        bumps, before = _bumps(d), {n.name for n in self.nodes}
         try:
             left_out = self.displaced(d, out, 'BUMP' if bumps else 'BOTH')
         except Exception as e:
             print("MaxDrop: displacement of %s not built:\n%s" % (self.label, traceback.format_exc()), end="")
             left_out = NOT_MADE % (type(e).__name__, e)
+        if left_out:
+            for n in [n for n in self.nodes if n.name not in before]:
+                self.nodes.remove(n)
         why = left_out or bumps
         if why:
             self.builder.issue(self.label, ISSUE % why)
@@ -76,14 +83,12 @@ class _Displacement:
         target, source = out.inputs.get(OUTPUT), node.outputs.get(OUTPUT)
         sockets = [node.inputs.get(name) for name in ("Height", "Midlevel", "Scale")]
         if None in (target, source, *sockets):
-            self.nodes.remove(node)
             return NO_SOCKET
         if root is None:
             values = d.low, 0.0, 1.0
         else:
             height = self.height(root, d.clamp)
             if height is None:
-                self.nodes.remove(node)
                 return NO_HEIGHT
             scale = d.high - d.low
             values = height, 0.0 - d.low / scale, scale  # not -0.0

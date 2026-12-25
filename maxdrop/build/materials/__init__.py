@@ -49,7 +49,7 @@ Displacement (MaterialIR.displacement, displacement.py): a Displacement node on 
 Height the map's graph as a float, clamped to 0..1 where the IR says so, Scale the height at 1 minus the height at 0 and
 Midlevel -(height at 0) / Scale, in meters, in object or world space as the IR's join decided; a uniform move is a constant
 Height at Midlevel 0. The displacement method is BOTH for a uniform move and for a relief no longer than the mean
-edge of the coarsest mesh on objects whose scale is 1 within 10 %, else BUMP with a line (measured: docs/FORMAT.md,
+edge of the coarsest mesh on objects whose scale is 1 within 10 % and that have the map's UV maps, else BUMP with a line (measured: docs/FORMAT.md,
 "Blender's displacement, measured"). No mesh is subdivided. An image of the map that does not load leaves the
 displacement out with a line. A layer's displacement does not count.
 
