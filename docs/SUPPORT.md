@@ -63,9 +63,10 @@ out (see Editable Poly below) and one extruded shape that also holds a closed sp
 [BASELINE.md](BASELINE.md)). Lights are checked against what V-Ray 5.2 renders, Corona's lights,
 sun, sky and environment against what Corona 12 renders (their brightness measured), and
 cameras against the field of view 3ds Max computes, on the test files and on both scenes' cameras. Proxies are
-compared with the mesh 3ds Max shows of their file, displacement and the exposure controls with what V-Ray 5.2 (and,
-for displacement, Corona 12) renders, on the test files alone. Dropped on
-Blender 4.2, 4.5 and 5.2 with the default options, both scenes open, through their own camera, as a closed, textured
+compared with the mesh 3ds Max shows of their file, displacement and the exposure controls with what V-Ray 5.2 (and, for
+displacement, Corona 12) renders, on the test files, two `.vrmesh` files of downloaded scenes and eight displaced
+objects of the third interior. Dropped on Blender 4.2, 4.5 and 5.2 with the default options, both scenes open, through
+their own camera, as a closed, textured
 room at its real height (3.4 m and 3.3 m floor to ceiling), lit by their own lights, with no missing texture and a
 report that accounts for every light, camera and modifier of the file (the *first open* in
 [BASELINE.md](BASELINE.md)). The page is updated with every version.
@@ -301,11 +302,12 @@ name, the one nearest to the scene in the archive is kept.
   content. The chosen `.max` and the image, `.ies` and proxy files (`.vrmesh`, `.cgeo`) it names are unpacked into a
   folder named after the archive, next to it or in the folder set in the preferences, and the scene is imported from
   there; a pack with several scenes asks which one. Everything else in the pack is skipped. A proxy file that is
-  encrypted, larger than the limit for one file, stored in a way MaxDrop does not read or not a `.vrmesh` or `.cgeo` of
-  a layout it reads is left out, and all of them are when the scene fits the limits below only without them: the report names
-  each with the reason, its proxies are placeholders. Left out for want of disk space, they are unpacked, into a new
-  folder, by the next import that finds the room. A damaged file, image or proxy, stops the unpack with a message. A
-  folder MaxDrop 1.3.0 or older unpacked holds no proxy file: when the scene names one, the pack is unpacked once
+  encrypted, larger than the limit for one file, stored in a way MaxDrop does not read or that does not start as a
+  `.vrmesh` or `.cgeo` of a layout it reads is left out, and all of them are when the scene fits the limits below only
+  without them: the report names each with the reason, its proxies are placeholders. Left out for want of disk space,
+  they are unpacked, into a new folder, by the next import that finds the room. A damaged file, image or proxy, stops
+  the unpack with a message. A folder MaxDrop 1.3.0 or older unpacked holds no proxy file: when the scene names one, the
+  pack is unpacked once
   more into a new folder, the old one stays as it is.
 - `.zip` is read by Python's own `zipfile`: stored, Deflate, bzip2 and LZMA entries; not encrypted entries,
   Deflate64 or archives split into parts. File names without the UTF-8 flag are decoded as UTF-8, then GBK,

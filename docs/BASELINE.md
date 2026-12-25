@@ -693,7 +693,9 @@ release candidate: the add-on at `4a1a2cf`, its manifest still 1.3.0 (the releas
 at `9e20535`, which changes nothing else that is measured here. The machine of 1.3.0's gate, Blender 5.2.0 where no
 version is named.
 
-The answer is yes. Three things are for the owner to know, none a miss by the gate's rules:
+The answer is yes. One proxy of the fixtures does not match what 3ds Max shows: FixtureVoxFramesAnim plays its file from
+another frame, and MaxDrop builds every file's first frame and says so in a line. That is the rule put back to a line,
+as the gate allows, not 0 differences. Three things are for the owner to know:
 
 - **Most real proxy files are not read.** Of the 66 `.vrmesh` files of two downloaded scenes 64 have an older layout,
   which V-Ray 5.2 opens and MaxDrop refuses with a line ("Two scenes with proxies" below).
@@ -786,8 +788,9 @@ material on the same object, of one color, moves by about 17 mm.
 
 The proxies' cap (10 x 2^20 face corners), `tools/baseline.py`, one mesh of 3,495,000 triangles, no vertex shared, three
 mapping channels: `.vrmesh` 12.7 s and 1.71 GB, `.cgeo` 13.3 s and 1.91 GB of committed memory (1.63 and 1.80 GB peak
-working set). A second mesh in the scene is refused with a line. A `.cgeo` with a normal of its own per corner peaked at
-2.06 GB; the normals now count too, and such a mesh is refused past 2.62 million triangles (1.62 GB there).
+working set). The scene has another proxy of the `.vrmesh`, flipped, and two more of the `.cgeo` in other units: they
+are refused with a line, the `.cgeo` stays in memory until they are. A `.cgeo` with a normal of its own per corner
+peaked at 2.06 GB; the normals now count too, and such a mesh is refused past 2.62 million triangles (1.62 GB there).
 
 ### Two scenes with proxies
 
