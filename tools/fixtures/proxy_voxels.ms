@@ -5,7 +5,7 @@
 -- .vrmesh files of several voxels and of two frames, and the VRayProxy nodes that name them (docs/FORMAT.md,
 -- "Proxies"). Millimeters, V-Ray current. Three files, written by V-Ray's own exporter:
 -- proxy_voxels.vrmesh: three meshes as a single file, a voxel each: FixtureVoxSource (a box of 20 x 30 x 40, material
---   IDs 1 and 3, a hidden edge on four more faces, smoothing-group values 0, 1 and 6, mapping channels 1 and 3), a
+--   IDs 1 and 3, a second hidden edge on four faces, smoothing-group values 0, 1 and 6, mapping channels 1 and 3), a
 --   sphere (ID 2, one smoothing group, channel 1) and a pyramid turned on its side (ID 3, no group, no mapping).
 -- proxy_frames.vrmesh: a box whose width and height grow evenly, by 2 and 10 a frame, over frames 0 and 1.
 -- proxy_cut.vrmesh: a plane of 60 x 40, 6 x 4 segments (48 triangles), at 30 faces per voxel: two voxels.
@@ -21,7 +21,8 @@
 --   folders below, and would store the absolute path it found.
 -- - proxy_voxels.mesh.jsonl, 3ds Max's own answers, a JSON object per line. First the mesh of each proxy as V-Ray
 --   shows it (display 4, snapshotAsMesh, object space) as in proxies.mesh.jsonl; "uv" and "uv3" are null where the
---   mesh has no such channel, and a missing file gives an empty mesh. A line of an animated file has its scene frame
+--   mesh has no such channel, and a missing file gives an empty mesh. The channels 0 and 2 that the box has in the file
+--   (they come with channel 3) are not in the sidecar. A line of an animated file has its scene frame
 --   ("frame") and, for the node with animation parameters of its own, "own_animation":true: that node shows the file
 --   at 1 + 0.5 x the scene frame. Then what rebuilds the plane of proxy_cut.vrmesh ("source"), and the parameters of
 --   every proxy ([id, name, type, value]; a file as its name alone).
