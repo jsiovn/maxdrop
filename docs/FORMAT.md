@@ -4430,6 +4430,15 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   counts against what is left of the file, the unpacked size and the indices of 1, 5 and 2000 + k all need a check, the
   numbers of tables, voxels and channels a limit, and several records may name one voxel.
 
+What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 + k
+and 2000 + k; not the preview, the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and channels
+3, 8 and 12. Another version than 0x1000 is refused, and so is a file past 65,536 frames, 65,536 voxels in a frame, 256
+channels in a voxel, 2^26 vertices or 2^27 face corners in the frame, the last two also counted over its mapping channels
+together. All of that, each offset and each count is checked on the heads, before a channel is unpacked; a declared size
+over 1,032 times the packed one (more than deflate can give) is refused too, and unpacking stops one byte past the
+declared size. Two records that name one voxel, or voxels that overlap, are refused. A sum that does not hold is a line in
+the report, the mesh is read.
+
 ### The .cgeo file
 
 Version 8, as Corona 12 writes it from 3ds Max. Little-endian. Every byte of `corona_proxy.cgeo` (1,336) has its place
