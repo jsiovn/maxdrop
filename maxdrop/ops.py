@@ -92,6 +92,8 @@
 # and ImportOptions are in options.py, the pack listing and the pre-flight in packs.py, the import pipeline
 # (_read_file, _scene_steps, _Run) in pipeline.py; this file keeps the operators, the panels, the file handler
 # and the registration.
+# Modified for MaxDrop, 2026-12-25 (jsiovn). The Scene Pack panel counts a pack's proxy files (.vrmesh, .cgeo) on a
+# line of their own.
 
 
 __author__ = "Sebastian Sille <nrgsille@gmail.com>"
@@ -511,6 +513,8 @@ def import_pack(layout, operator, packs):
         else:
             body.label(text="Scene: " + _base(listing.scenes[0]))
         body.label(text=_plural(listing.assets, "texture file"))
+        if listing.proxies:
+            body.label(text=_plural(listing.proxies, "proxy file"))
         parent, problem, _previews = _target_of(path) or (None, None, None)
         found = None if problem else _drawn_preview(operator, path, listing)
         if problem:

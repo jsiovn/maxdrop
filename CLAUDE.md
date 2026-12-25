@@ -74,7 +74,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1    # dist\ (git-ignored): zip
   a package does it with `patch_all` (`tests/patching.py`): each module of the package reads its own binding.
 - `maxdrop/intake/`: what a scene was downloaded as, turned into a `.max` on disk. `archive/` lists a scene
   pack (`.zip` through `zipfile`; `.rar` and `.7z` through backends of the same interface) and unpacks the
-  chosen `.max` with its maps into a flat folder. Imported on demand, **never imports `bpy` or `mathutils`**.
+  chosen `.max` with its maps and proxy files into a flat folder. Imported on demand, **never
+  imports `bpy` or `mathutils`**.
 - `maxdrop/pathnames.py`: name rules reader/, convert/ and intake/ share (`base_name()`, the reserved Windows
   device names): the one module outside those packages they may import (`from .. import pathnames`), bpy-free
   like them and importing nothing of the add-on (`tests/unit/test_reader_no_bpy.py` scans it). A test of a
@@ -122,19 +123,21 @@ powershell -ExecutionPolicy Bypass -File build.ps1    # dist\ (git-ignored): zip
   same file again (`tests/test_license.py` keeps them identical; `tools/check_zip.py` fails a zip without it).
 - **Naming:** operators `maxdrop.*` (the importer is `import_scene.maxdrop`), classes `MAXDROP_OT_*`, handler
   `IO_FH_maxdrop`, console prefix `MaxDrop:`. These ids are public: never rename them.
-- **Untrusted input:** a `.max` file comes from anywhere. Bounded reads, depth and cycle guards, a size cap on
-  compressed streams; texture lookup never follows a UNC path. No network except the update button, no
+- **Untrusted input:** a `.max` file comes from anywhere, and so does a proxy file (`.vrmesh`, `.cgeo`).
+  Bounded reads, depth and cycle guards, a size cap on compressed streams; texture lookup never follows a UNC path. No network except the update button, no
   telemetry.
 - **Archives (scene packs) are untrusted too:** the format comes from the magic bytes, never the extension. A
   name stored in an archive never decides a path: only base names are used, they pass the name policy
-  (`refused_reason`) and the output is flat. Only the chosen `.max`, image files and `.ies` are written; nothing
-  from a pack is executed or imported as code. Never `extract()` / `extractall()`: stream each entry and count
-  the bytes really written against the limits (`Limits`). Unpack into a staging folder beside the destination,
+  (`refused_reason`) and the output is flat. Only the chosen `.max`, image files, `.ies` and proxy files (`.vrmesh`
+  and `.cgeo`, whose first bytes must be their kind's: `proxy_fault`) are written; nothing from a pack is executed or
+  imported as code. A proxy file that cannot be written or does not fit the limits is left out with a line in the
+  report, where a map ends the unpack. Never `extract()` / `extractall()`: stream each entry and count the bytes
+  really written against the limits (`Limits`). Unpack into a staging folder beside the destination,
   rename at the end, remove staging on any failure, and remove only folders this code created. A folder without
   the `.maxdrop-pack.json` marker is never written into. The one exception, and only to remove it: a real folder
   (not a link) a crash left mid-move (an hour-old `.maxdrop-reserved.json` naming the same pack, nothing but the
-  maps it lists, no `.max`) is first renamed to staging (one unpack wins), judged again and cleared, file by
-  file; the new unpack takes the name with a folder of its own.
+  maps and proxy files it lists, no `.max`) is first renamed to staging (one unpack wins), judged again and
+  cleared, file by file; the new unpack takes the name with a folder of its own.
 - **Install from the repository, not from disk:** Blender only upgrades an extension inside the repository it
   came from.
 - English only for UI strings, comments and docs; comment only non-obvious *why*.

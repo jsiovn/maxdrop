@@ -13,10 +13,10 @@ Each file is imported into an emptied scene with the default options and must br
 and one material (a fixture of lights only, LIGHTS_ONLY, in tests/fixtures, named or not: a light); the counts are
 printed so that runs on different Blender versions can be compared.
 
-Every .max is then packed into a .zip in a scratch folder (the scene with the image and .ies files of its folder
+Every .max is then packed into a .zip in a scratch folder (the scene with the image, .ies and proxy files of its folder
 tree, plus one image no scene names) and imported from it: same checks, no fewer images, unpacked beside the zip;
 when the scene's asset list is read, that image stays in the zip and the report counts it (`Files the scene does
-not use, left out: N`, N computed: 1 while the fixtures carry no images). A zip holding it twice under two
+not use, left out: N`, N computed: that image and the files of other fixtures). A zip holding it twice under two
 names must be refused in EXEC mode with both names in the message, then import once the scene is named; its Scene
 Pack panel names the exact folder of the scene the Scene field names, and the reused one after the import. The same
 files are also chosen through directory + files, as the file browser and a drop pass them: a .max with a
@@ -169,9 +169,9 @@ FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max"
                         "proxy_voxels.max": 2}  # two VRayProxy, one of a file that does not exist, one of an .abc
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone
 UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
-# (placeholders, issues, "not found" lines) of a fixture imported without its proxy files, which no pack brings: every
-# proxy is a placeholder, with such a line per file, flip and scale (a CProxy's forced unit); proxy_voxels' .abc has its
-# own
+# (placeholders, issues, "not found" lines) of a fixture imported from a pack without its proxy files (two_scenes):
+# every proxy is a placeholder, with such a line per file, flip and scale (a CProxy's forced unit); proxy_voxels' .abc
+# has its own
 PROXYLESS = {"proxies.max": (3, 0, 3), "proxy_voxels.max": (10, 1, 5), "corona_proxy.max": (6, 0, 3)}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
@@ -382,7 +382,7 @@ def committed_fixture(path):
 
 
 def maps_of(max_path, extensions):
-    """(path in the zip, file) of the image and .ies files of the scene's folder tree."""
+    """(path in the zip, file) of the image, .ies and proxy files of the scene's folder tree."""
     root = os.path.dirname(os.path.abspath(max_path))
     for folder, _dirs, names in os.walk(root):
         for n in sorted(names):
@@ -426,11 +426,14 @@ def as_pack(max_path, scratch, images_of_max, archive, ops):
         f.write(b"\x89PNG\r\n\x1a\n not used")
     entries.append((stem + "/unused/" + UNUSED, unused))
     zip_path = make_zip(os.path.join(folder, stem + ".zip"), entries)
-    with without_proxy_files(name):
-        images = import_one(zip_path, "%s in a .zip (%d map files)" % (name, len(entries) - 2), max_name=name,
-                            pack_name=os.path.basename(zip_path))
+    images = import_one(zip_path, "%s in a .zip (%d map and proxy files)" % (name, len(entries) - 2), max_name=name,
+                        pack_name=os.path.basename(zip_path))
     check("%s in a .zip: no fewer images than from the .max" % name, images >= images_of_max,
           "%d from the .zip, %d from the .max" % (images, images_of_max))
+    proxies = len({archive.name_key(arc.rsplit("/", 1)[-1]) for arc, _full in entries if archive.is_proxy(arc)})
+    labels = [s for s in pack_panel(ops, zip_path, "") if "proxy file" in s]
+    check("%s in a .zip: the Scene Pack panel counts its proxy files apart" % name,
+          labels == ([packs._plural(proxies, "proxy file")] if proxies else []), str(labels))
     pack = os.path.join(folder, stem)
     check("%s in a .zip: unpacked beside the zip with its marker" % name,
           os.path.isfile(os.path.join(pack, name)) and os.path.isfile(os.path.join(pack, archive.MARKER)), pack)
