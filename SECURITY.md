@@ -16,11 +16,11 @@ unless you prefer otherwise.
 
 ## What MaxDrop does with a file
 
-- It **reads** the `.max` file you choose and the texture files it names, found as below. It never runs anything
-  from a file: no MAXScript, no embedded code.
+- It **reads** the `.max` file you choose and the texture, IES and proxy files (`.vrmesh`, `.cgeo`) it names, found as
+  below. It never runs anything from a file: no MAXScript, no embedded code.
 - It sends nothing anywhere. The only network request of the add-on is the **Check for Updates** button, which
   reads `https://jsiovn.github.io/maxdrop/index.json`.
-- Texture paths stored in a scene are untrusted. Only their file name is looked up: in the scene's folder, in
+- The paths of these files stored in a scene are untrusted. Only their file name is looked up: in the scene's folder, in
   `maps` or `textures` folders beside it, and in the texture search folders you set in the preferences. The stored
   path itself is opened only when it is a full path on a local drive and names a plain file; a network path
   (`\\server\share`), a device path, a relative path or one that climbs with `..` is never opened, and the search
@@ -29,13 +29,18 @@ unless you prefer otherwise.
 
 ### Scene packs (`.zip`, `.rar`, `.7z`)
 
-- **What is written, and where.** Only the `.max` you import and the pack's image and `.ies` files it names (all of
-  them when its asset list cannot be read), into one new folder named after the archive: next to the archive, or
-  inside the folder set under *Unpack Scene Packs Into* in the preferences. The folder is flat: a path stored in
-  the archive never decides where a file goes, only its file name is used, and names that Windows or macOS cannot
-  store, reserved device names and over-long names are refused. Files are written into a temporary folder beside
-  the destination and renamed when complete; on any error that folder is removed. A folder without MaxDrop's marker
-  file (`.maxdrop-pack.json`) is never written into, and MaxDrop removes only folders it created itself.
+- **What is written, and where.** Only the `.max` you import and the pack's image, `.ies` and proxy files
+  (`.vrmesh`, `.cgeo`) it names (all of them when its asset list cannot be read), into one new folder named after
+  the archive: next to the archive, or inside the folder set under *Unpack Scene Packs Into* in the preferences.
+  The folder is flat: a path stored in the archive never decides where a file goes, only its file name is used, and
+  names that Windows or macOS cannot store, reserved device names and over-long names are refused. Files are
+  written into a temporary folder beside the destination and renamed when complete; on any error that folder is
+  removed. A folder without MaxDrop's marker file (`.maxdrop-pack.json`) is never written into, and MaxDrop removes
+  only folders it created itself.
+- **Proxy files of a pack** must start as their kind does, whatever their name says. One that does not, that is
+  encrypted or stored in a way MaxDrop does not read, or that is too large is left out with a line in the report, as
+  are all of them when the scene fits the limits only without; the scene is imported without them. A damaged entry, or
+  one that unpacks to more than it declares, ends the unpack.
 - **What is never unpacked or run.** Everything else in a pack: scripts, programs, documents, other files. Links
   and other special files are refused. Nothing from a pack is executed or loaded as code. Limits on the number of
   files, the bytes really written, the time and the free disk space stop an archive that unpacks to far more than
@@ -55,8 +60,8 @@ unless you prefer otherwise.
 ## Known limits of this version
 
 A `.max` file is a complex binary format. From version 0.0.4 MaxDrop's own reader reads everything it imports,
-nodes, meshes, transforms and materials (and from 0.1.0 lights and cameras; an IES file a light names is not
-opened); the parser inherited from io_scene_max is gone. What it guards against:
+nodes, meshes, transforms and materials (and from 0.1.0 lights and cameras), and the IES and proxy files a scene names
+are read by MaxDrop too; the parser inherited from io_scene_max is gone. What it guards against:
 
 - **Sizes, offsets and indices** taken from the file are checked against the stream or the array they point into
   before anything is read or allocated: every sector of the compound file, every chunk against its parent, every
@@ -67,6 +72,10 @@ opened); the parser inherited from io_scene_max is gone. What it guards against:
 - **Counts:** at most 65,536 directory entries, 4 million chunks per level, 1 million references per object,
   1 million objects per scene, 64 million vertices and 128 million face corners per mesh, and a cap on the
   generated geometry of primitives, extrusions and modifiers; a compressed stream inflates to at most 4 GiB.
+- **Proxy and IES files** are read under limits of their own: the offsets and counts of a `.vrmesh` or `.cgeo` are
+  checked before the data they describe is read, a compressed part is inflated no further than they allow, at most
+  65,536 frames in a file and 10 x 2^20 face corners of proxy meshes in a scene; an IES file of more than 4 MiB is
+  refused.
 - **One kind of error:** anything malformed raises MaxFileError, and the import ends in "Not imported" with its
   message; a memory or recursion failure that slips past these checks is reported the same way.
 
