@@ -18,31 +18,31 @@ def sharp_edges(loop_vertices, loop_starts, loop_totals, groups):
     lv = numpy.asarray(loop_vertices, dtype=numpy.int32)
     starts = numpy.asarray(loop_starts, dtype=numpy.int64)
     totals = numpy.asarray(loop_totals, dtype=numpy.int64)
-    if not len(lv):
+    groups = numpy.asarray(groups, dtype=numpy.uint32)
+    if not len(lv) or groups.min() == groups.max() != 0:  # one mask on every face
         return numpy.zeros((0, 2), dtype=numpy.int32)
-    face = numpy.repeat(numpy.arange(len(starts), dtype=numpy.int32), totals)
     following = numpy.arange(1, len(lv) + 1, dtype=numpy.int32)
     following[starts + totals - 1] = starts  # the last loop of a face closes it
     b = lv[following]
     del following
-    lo, hi = numpy.minimum(lv, b), numpy.maximum(lv, b)
+    n = int(lv.max()) + 1
+    key = numpy.minimum(lv, b).astype(numpy.int64)
+    key *= n
+    key += numpy.maximum(lv, b)
     del b
-    key = lo.astype(numpy.int64)
-    key *= int(lv.max()) + 1
-    key += hi
     order = numpy.argsort(key, kind="stable")
-    key, face = key[order], face[order]
-    groups = numpy.asarray(groups, dtype=numpy.uint32)
-    first = numpy.flatnonzero(numpy.concatenate(([True], key[1:] != key[:-1])))  # key is sorted: its runs
-    counts = numpy.diff(numpy.append(first, len(key)))
+    key = key[order]
+    face = numpy.repeat(numpy.arange(len(starts), dtype=numpy.int32), totals)
+    again = numpy.flatnonzero(key[1:] == key[:-1])  # key is sorted: the places whose next one is the same edge
+    run = numpy.flatnonzero(numpy.diff(again, prepend=-2) != 1)  # where in again the places of another edge start
+    first, counts = again[run], numpy.diff(numpy.append(run, len(again))) + 1
     two = first[counts == 2]
-    sharp = two[(groups[face[two]] & groups[face[two + 1]]) == 0]
-    more = [start for start, n in zip(first[counts > 2], counts[counts > 2])
-            if _disjoint(groups[face[start:start + n]])]
+    sharp = two[(groups[face[order[two]]] & groups[face[order[two + 1]]]) == 0]
+    more = [start for start, count in zip(first[counts > 2], counts[counts > 2])
+            if _disjoint(groups[face[order[start:start + count]]])]
     if more:
         sharp = numpy.sort(numpy.concatenate((sharp, numpy.asarray(more, dtype=sharp.dtype))))
-    src = order[sharp]
-    return numpy.stack((lo[src], hi[src]), axis=1).astype(numpy.int32)
+    return numpy.stack(numpy.divmod(key[sharp], n), axis=1).astype(numpy.int32)
 
 
 def open_edges(loop_vertices, loop_starts, loop_totals, check=None):
@@ -235,7 +235,7 @@ def valid_faces(loop_vertices, loop_starts, loop_totals):
     """bool (F,): False for a face Blender cannot hold, one of fewer than three vertices, one that uses a vertex twice
     or has the vertex set of an earlier face (3ds Max keeps both: degenerate and doubled triangles occur in files)."""
     import numpy
-    lv = numpy.asarray(loop_vertices, dtype=numpy.int64)
+    lv = numpy.asarray(loop_vertices, dtype=numpy.int32)
     starts = numpy.asarray(loop_starts, dtype=numpy.int64)
     totals = numpy.asarray(loop_totals, dtype=numpy.int64)
     keep = totals >= 3
@@ -270,12 +270,13 @@ def _positions(data, offset, meters):
     float32)."""
     import numpy
     with numpy.errstate(over="ignore", invalid="ignore"):  # inf and NaN are refused below
-        p = numpy.asarray(data.positions, dtype=numpy.float64)
+        p = numpy.array(data.positions, dtype=numpy.float64)  # a copy, changed in place: large meshes
         if offset is not None:
             m = numpy.asarray(offset, dtype=numpy.float64)
-            p = p @ m[:3, :3] + m[3, :3]
-        p = p * meters
-    if not (numpy.abs(p) < lights.MAX_FLOAT).all():  # False for NaN too
+            p = p @ m[:3, :3]
+            p += m[3, :3]
+        p *= meters
+    if p.size and not (-lights.MAX_FLOAT < p.min() and p.max() < lights.MAX_FLOAT):  # False for NaN too
         raise MeshError("its points do not fit single precision (Blender's meshes hold no larger value)")
     return p
 

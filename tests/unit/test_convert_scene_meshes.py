@@ -321,8 +321,9 @@ class SameAsUnique(unittest.TestCase):
             starts = numpy.concatenate(([0], numpy.cumsum(totals)[:-1])).astype(numpy.int32)
             if not len(totals):
                 continue
-            self.assertEqual(conv.sharp_edges(lv, starts, totals, groups).tolist(),
-                             _sharp_edges_by_unique(lv, starts, totals, groups).tolist())
+            for masks in (groups, numpy.full_like(groups, groups[0])):  # one mask on every face, often 0, is a case
+                self.assertEqual(conv.sharp_edges(lv, starts, totals, masks).tolist(),
+                                 _sharp_edges_by_unique(lv, starts, totals, masks).tolist())
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
