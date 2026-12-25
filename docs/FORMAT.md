@@ -4641,31 +4641,33 @@ FixtureDCChecker. m is the decoded value again, (byte / 255) ^ 2.2.
 
 More on the cases, all *session* but the welded box:
 
-- Corona moves a vertex along a mean of the normals of the sides that share it, smoothing groups or not. At a box's corner
-  the three sides count alike, however they are cut into triangles (a mean over the triangles would not give one height),
-  and the whole top rises by 2.887, its middle too: the corners' moves are interpolated and not brought back to length d. A
-  box with a group per side and one with none move alike; a side view gives the same 2.887. How sides of unequal corners
-  are weighted is open: the top of an equilateral prism (side 10, height 10 and 4, a white map at 5) read 2.88 to 2.94 at
-  five points, where each side once gives 3.54 and by the corner's angle 2.77. A box whose top is an element of its own, as
-  the fixture's other boxes, comes apart, and its top moves by the whole d. V-Ray does the first only with keepContinuity.
-- The scale, read along Z only: d x the Z scale / the arithmetic mean of the three. At 1, 1, 2 the move is x 1.5; at 2, 1, 1 and
-  at 1, 2, 1 x 0.75; at 0.5, 1, 1 x 1.2; at 1, 1, 4 x 2; at 2, 2, 2 x 1; the same for a slot (1, 1, 2 and 2, 2, 2). A node
-  mirrored in X by its matrix (a plane, a box, the box also at -1, 1.5, 2) moves as the one that is not.
+- Corona moves a vertex along a mean of the normals of the sides that share it, smoothing groups or not. At a box's
+  corner the three sides count alike, however they are cut into triangles (a mean over the triangles would not give one
+  height), and the whole top rises by 2.887, its middle too: the corners' moves are interpolated and not brought back to
+  length d. A box with a group per side and one with none move alike; a side view gives the same 2.887. How sides of
+  unequal corners are weighted is open: the top of an equilateral prism (side 10, height 10 and 4, a white map at 5)
+  read 2.88 to 2.94 at five points, where each side once gives 3.54 and by the corner's angle 2.77. A box whose top is
+  an element of its own, as the fixture's other boxes, comes apart, and its top moves by the whole d. V-Ray does the
+  first only with keepContinuity.
+- The scale, read along Z only: d x the Z scale / the arithmetic mean of the three. At 1, 1, 2 the move is x 1.5; at 2,
+  1, 1 and at 1, 2, 1 x 0.75; at 0.5, 1, 1 x 1.2; at 1, 1, 4 x 2; at 2, 2, 2 x 1; the same for a slot (1, 1, 2 and 2, 2,
+  2). A node mirrored in X by its matrix (a plane, a box, the box also at -1, 1.5, 2) moves as the one that is not.
   (MAXScript's `.scale = [-1,1,1]` negates all three axes, which turns the node over.) Derived, not measured: that is a
   move by d / the mean scale in object space, before the node's scale.
 - Black: of the maps tried only a CoronaColor of exactly 0 that is the map itself moves nothing, at every pair of levels
-  tried (1 to 4, -1 to 4, 2 to 2), also as the material's map with mapSource 0. At 0.0001 it moves by levelMin, as do a black VRayColor, Checker or Mix, an Output of a black CoronaColor and
-  a CoronaMix of two. A CoronaColor of 1 at multiplier 2 gives 7 between 1 and 4 (no clamp), a pure red or blue one 2 (m is
-  the mean of red, green and blue).
+  tried (1 to 4, -1 to 4, 2 to 2), also as the material's map with mapSource 0. At 0.0001 it moves by levelMin, as do a
+  black VRayColor, Checker or Mix, an Output of a black CoronaColor and a CoronaMix of two. A CoronaColor of 1 at
+  multiplier 2 gives 7 between 1 and 4 (no clamp), a pure red or blue one 2 (m is the mean of red, green and blue).
 - mapSource 0 does not look at the slot's switch: with the slot off the modifier displaces by the material's map all the
-  same. It works over CoronaPhysicalMtl, a Multi/Sub-Object material and a Physical Material too. The material's water level
-  is not taken. A map of its own is ignored with mapSource 0; with mapSource 1 it counts and the material's slot is
-  silent.
-- A water level of 0.5, the modifier's or the slot's, leaves the bands of 192 and 255 where they are without it and cuts the three darker ones away.
+  same. It works over CoronaPhysicalMtl, a Multi/Sub-Object material and a Physical Material too. The material's water
+  level is not taken. A map of its own is ignored with mapSource 0; with mapSource 1 it counts and the material's slot
+  is silent.
+- A water level of 0.5, the modifier's or the slot's, leaves the bands of 192 and 255 where they are without it and cuts
+  the three darker ones away.
 - A VRayDisplacementMod (types 0, 1 and 2, its own map, amount 4, shift 1) moves nothing under Corona and leaves the
   material's slot as it is.
-- A Standard material's slot at 50 moves by 0.499 at 255 under Corona: amount / 100 x m, in scene units. A VRayMtl's slot
-  (50) moves nothing.
+- A Standard material's slot at 50 moves by 0.499 at 255 under Corona: amount / 100 x m, in scene units. A VRayMtl's
+  slot (50) moves nothing.
 
 | Material | Displacement slot |
 |---|---|
@@ -6323,6 +6325,6 @@ Not shown by any fixture yet, so not stated above:
   (10, 100, 200, 300 and 3000 upwards) and of hair; an Alembic file named by a VRayProxy; the names behind `display` 5
   to 7; a `.cgeo` version other than 8, one with hair, a snapshot stored without its faces (`u8` 0), what the flag after
   the head says.
-- Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type with
-  useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); how Corona weights the sides at
-  a vertex they share, other than at a box's corner; its uneven node scale for a move along X or Y.
+- Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type
+  with useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); how Corona
+  weights the sides at a vertex they share, other than at a box's corner; its uneven node scale for a move along X or Y.
