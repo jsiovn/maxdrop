@@ -25,10 +25,12 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
                 "falloff_curve": 2,
                 "corona_mix_blends": 1,
                 "layered": 3,
-                "displacement_vray": 1, "displacement_vray_dense": 1}  # one image, one record for all their Bitmaps
+                "displacement_vray": 1, "displacement_vray_dense": 1,  # one image, one record for all their Bitmaps
+                "displacement_corona": 1, "displacement_corona_dense": 1}  # the same, a CoronaBitmap among them
 # no other fixture's material names a file
-# maps a modifier holds, which the oracle does not list: {fixture: how many are Bitmaps}
-MODIFIER_BITMAPS = {"displacement_vray": 22, "displacement_vray_dense": 1}
+# maps a modifier holds, which the oracle does not list: {fixture: how many are Bitmaps or CoronaBitmaps}
+MODIFIER_BITMAPS = {"displacement_vray": 22, "displacement_vray_dense": 1, "displacement_corona": 11,
+                    "displacement_corona_dense": 1}
 # files no material names: lights_photometric's web and IES file (one asset for both)
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
                 "corona_lights": [("Photometric", "fixture_crn.ies")],  # corona_lights: a CoronaLight's IES file
@@ -272,7 +274,7 @@ class FixtureTest(unittest.TestCase):
                 self.assertEqual(found, expected)
                 # the maps of modifiers, which the oracle does not list: each names an asset record of the file
                 held = [assets.bitmap_file(t, g.get(i)) for i in _modifier_maps(s)
-                        if tuple(g.get(i).class_id) == tuple(classids.BITMAP_TEX)]
+                        if tuple(g.get(i).class_id) in (tuple(classids.BITMAP_TEX), tuple(classids.CORONA_BITMAP))]
                 self.assertNotIn(None, held)
                 self.assertEqual(len(held), MODIFIER_BITMAPS.get(name, 0))
                 if name in MODIFIER_BITMAPS:  # one record for every Bitmap of the image

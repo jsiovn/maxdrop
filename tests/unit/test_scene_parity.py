@@ -81,6 +81,8 @@ COUNTS = {
     "displacement_vray_dense": {"renderer": (37, 0, 0)},
     "proxy_voxels": {"renderer": (37, 0, 0)},
     "corona_proxy": {"renderer": (39, 0, 0), "operators": (24, 0, 0)},
+    "displacement_corona": {"renderer": (39, 0, 0), "operators": (24, 0, 0)},
+    "displacement_corona_dense": {"renderer": (39, 0, 0), "operators": (24, 0, 0)},
 }
 
 

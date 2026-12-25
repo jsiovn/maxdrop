@@ -4500,12 +4500,14 @@ parameters (`FixtureDispVRay`, `FixtureDispCorona`); `displacement_vray` and `di
 plane, in a file of its own for its size) show V-Ray's modifier with a map in its cases and the material slots, with
 the image `fixture_heights.png` beside them, and `<name>.params.jsonl` lists each modifier's parameters as 3ds Max
 gives them (the oracle holds none). MaxDrop reports both modifiers as not applied. The meanings of
-type and mapSource are from the probe's renders.
+type and mapSource are from the probe's renders. `displacement_corona` and `displacement_corona_dense` show Corona's
+modifier in its cases and the slots of CoronaPhysicalMtl, CoronaLegacyMtl and Physical Material with Corona 12 current, the
+same image and the same sidecars.
 
 | Class | Parameters |
 |---|---|
 | VRayDisplacementMod `(0x765F3FE6, 0x15716C20)` | 0 amount, 2 texmap, 5 shift, 7 texmapChannel, 8 / 9 water level (on, value), 11 type (0 2D, 1 3D, 2 subdivision), 13 useObjectMtl, 17 keepContinuity, 20 edgeLength, 23 relativeToBBox, 25 vectorDisplacement, 27 / 28 texmap_min / texmap_max |
-| CoronaDisplacementMod `(0xAB654816, 0x55168506)` | 100 texmap, 101 / 102 water level (on, value), 103 levelMin, 104 levelMax, 105 mapSource (1 the modifier's map, 0 the material's), 106 overrideSize, 107 sizeType, 108 screenSize, 109 worldSize |
+| CoronaDisplacementMod `(0xAB654816, 0x55168506)` | 100 texmap, 101 / 102 water level (on, value), 103 levelMin, 104 levelMax, 105 mapSource (1 the modifier's map, 0 the material's), 106 overrideSize, 107 sizeType (0 the screen size, 1 the world size), 108 screenSize, 109 worldSize |
 
 VRayDisplacementMod's other parameters, by the names 3ds Max gives (`displacement_vray.params.jsonl`; their effect was not
 measured): 1 resolution, 3 precision, 4 tightBounds, 6 useAverage, 10 filterMap, 12 maxSubdivs, 14 acceleration, 15
@@ -4513,7 +4515,8 @@ cacheSize, 16 precalcLevel, 18 edgeThresh, 19 minSubdivs, 21 tightBounds3d, 22 v
 splitMethod, 29 smoothUVsAtBorders, 30 smoothUVs, 31 staticGeometry, 32 catmullClark, 33 cacheNormals, 35
 preserveGeometryBorders, 36 write_vrmesh (a file name).
 
-Both have superclass `0x810` and their ParamBlock2 (block 0) at reference 0. Corona's map is held by the block. V-Ray's
+Both have superclass `0x810` and their ParamBlock2 (block 0) at reference 0. Corona's map is held by the block
+(`displacement_corona`: 16 modifiers with a map). V-Ray's
 is held by the modifier at reference 1, as its `0x0013` table says (`displacement_vray`: 24 modifiers with a map);
 `owner_slots.py` has the slot too, for a file without `0x0013`.
 
@@ -4647,7 +4650,7 @@ picker and Material Editor switches off).
 - The Scene stream has one object of class RenderEnvironment `(0xEE448B23, 0)`, superclass `0x1010`. Its `0x6010`
   chunk is a `u32` (1: gamma on, 0: off), then two `f32`: the file input gamma and the file output gamma. Every
   fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches, gradients_gamma,
-  displacement_vray and displacement_vray_dense: `1`, `2.2`, `2.2`.
+  displacement_vray, displacement_vray_dense, displacement_corona and displacement_corona_dense: `1`, `2.2`, `2.2`.
   The probes: off `0`; input gamma 1.0 changes the first `f32`, output gamma 1.0 the second.
 - The display gamma and the two switches are not in the file: those probes differ from the first save only in the
   thumbnail. LUT mode left the Scene chunk at `1` (`Config` `0x2160/0x0100`, which otherwise repeats the 12 bytes,

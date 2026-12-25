@@ -145,6 +145,8 @@ UV_LAYERS = {
     "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
     "proxy_voxels": ["UVMap", "UVChannel_2", "UVChannel_3"],  # its one mesh, a box; its VRayProxies are placeholders
     "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
+    # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
+    "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -404,7 +406,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                                  "2.5)"],
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"],
-          "displacement_vray": ["modifiers: TurboSmooth above VRayDisplacementMod is not converted"] * 2}
+          "displacement_vray": ["modifiers: TurboSmooth above VRayDisplacementMod is not converted"] * 2,
+          "displacement_corona": ["modifiers: TurboSmooth above CoronaDisplacementMod is not converted"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -492,6 +495,10 @@ SHARP_EDGES_PROXIES.update({"FixtureVoxSource": 9})
 PARTLY_FLAT.update({"FixtureVoxSource": 1})
 SHARP_EDGES_PROXIES.update({"FixtureGeoSource": 9})  # corona_proxy: the same groups
 PARTLY_FLAT.update({"FixtureGeoSource": 1})
+# displacement_corona, displacement_corona_dense: a box whose top is an element of its own has no edge at its rim; a box
+# without one and the planes
+SHARP_EDGES_DETACHED_TOP = 8
+SHARP_EDGES_PROXIES.update({"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCPlane": 0})
 
 
 def _run_py_table(name):
@@ -748,7 +755,8 @@ class Fixtures(unittest.TestCase):
                     "stack_smoothed": 0,
                     "stack_smoothed_caps": 0,
                     "stack_soft": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "stack_rest_b": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
+                    "stack_rest_b": SHARP_EDGES_TWO_SEGMENT_BOX,
+                    "displacement_corona": SHARP_EDGES_DETACHED_TOP}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]

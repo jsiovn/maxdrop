@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of maxdrop/convert/colors.py, the swatch rule: no Blender. The curve, each setting, and the rule read from
-the committed fixtures (every one saved with the gamma off but gamma_swatches, gradients_gamma, displacement_vray and
-displacement_vray_dense).
+the committed fixtures (every one saved with the gamma off but gamma_swatches, gradients_gamma, displacement_vray,
+displacement_vray_dense, displacement_corona and displacement_corona_dense).
 
     python -I -m unittest discover tests
 """
@@ -91,7 +91,8 @@ class Fixtures(unittest.TestCase):
     def test_every_fixture(self):
         for path in sorted(glob.glob(os.path.join(FIXTURE_DIR, "*.max"))):
             name = os.path.basename(path)[:-4]
-            on = name in ("gamma_swatches", "gradients_gamma", "displacement_vray", "displacement_vray_dense")
+            on = name in ("gamma_swatches", "gradients_gamma", "displacement_vray", "displacement_vray_dense",
+                          "displacement_corona", "displacement_corona_dense")
             want = colors.GAMMA_ON if on else colors.GAMMA_OFF
             with self.subTest(name), cfb.CompoundFile(path) as cf:
                 self.assertIs(colors.of_scene(cf), want)

@@ -112,6 +112,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
     "proxy_voxels": ["UVMap", "UVChannel_2", "UVChannel_3"],  # its one mesh, a box; its VRayProxies are placeholders
     "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
+    # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
+    "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -217,7 +219,10 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "displacement_vray": {"FixtureDVMtlPlane": 0, None: 12},  # boxes with a group per side and a plane
                "displacement_vray_dense": 0,  # a plane
                "proxy_voxels": 9,  # a box of groups 0 (one face), 1 and 6
-               "corona_proxy": 9}  # the same groups
+               "corona_proxy": 9,  # the same groups
+               # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
+               "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, None: 8},
+               "displacement_corona_dense": 0}  # a plane
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -248,6 +253,7 @@ PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
     "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
     "FixtureCrnDay")})
 PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displacement_vray, displacement_vray_dense
+PLANE_NORMALS.update({"FixtureDCMtlPlane": 1.0, "FixtureDCPlane": 1.0})  # displacement_corona, displacement_corona_dense
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided
