@@ -33,17 +33,21 @@ def described(path):
 
 
 def _irs(path):
-    """described(path) and the slot plan of its materials, converted with the texture-map rules."""
-    from maxdrop.convert import materials as convert_materials
+    """described(path) and the slot plan of its materials, converted with the texture-map rules, their displacements
+    joined with the objects."""
+    from maxdrop.convert import environment, materials as convert_materials
     from maxdrop.convert import texmaps as convert_texmaps
+    from maxdrop.convert.materials import displacement
     from maxdrop.reader import assets, cfb, materials as reader_materials, scene as reader_scene
     desc = described(path)
     with cfb.CompoundFile(path) as cf:
         sc = reader_scene.Scene.from_file(cf)
         graph = reader_materials.MaterialGraph(sc)
         tex = convert_texmaps.TexmapConverter(graph, assets.AssetTable.from_file(cf))
-        conv = convert_materials.MaterialConverter(graph, texmaps=tex)
+        displacing = environment.displacing(sc)
+        conv = convert_materials.MaterialConverter(graph, texmaps=tex, displacing=displacing)
         slots = convert_materials.assign(desc, convert_materials.node_materials(sc, desc), conv)
+        displacement.join(sc, desc, slots, displacing)
     return desc, slots
 
 

@@ -561,3 +561,35 @@ TRANSLUCENCY_LABEL = "Translucency"  # the Translucent BSDF's Mix Shader by the 
 TRANSLUCENCY_ALPHA_LABEL = "Translucency alpha"  # its Mix Shader from a Transparent BSDF by the alpha (maxdrop-o53.1.7)
 THIN_LABEL = "Thin surface"  # a Value of 0 on the Material Output's Thickness: EEVEE's thin surface (maxdrop-o53.1.10)
 DEG = math.pi / 180.0
+MM = 0.001  # meters per scene unit of the displacement fixtures
+# materials that displace: {fixture: {material: (its node in <fixture>.heights.jsonl, None where the material's own move was
+# not measured alone; method; space; Scale in scene units; Midlevel; the constant Height in scene units, None for the
+# image)}}, by hand: V-Ray's slot of 0.5 x the diagonal of the box / 10 (10 x 10 x 10: the square root of 3), Corona's
+# levels -0.5 to 2. BUMP: the planes of 64 x 64 squares, 0.625 a side, move by more than that; the others are on objects
+# scaled by 2 (an instance) or 1, 1.5, 2
+_BOX = 0.5 * 3.0 ** 0.5
+_VRAY = ("BOTH", "OBJECT", _BOX, 0.0, None)
+_CORONA = ("BOTH", "WORLD", 2.5, 0.2, None)
+DISPLACED_MATERIALS = {
+    "displacement_vray": {
+        "FixtureDVObjectMtlMtl": (None,) + _VRAY, "FixtureDVNoMapMtl": (None,) + _VRAY,
+        "FixtureDVMtlShared": (None, "BOTH", "WORLD", 1.5 * _BOX, 0.0, None),  # boxes of 10 and 20: the median
+        "FixtureDVMtlInst": ("FixtureDVMtlInstA", "BUMP", "OBJECT", _BOX, 0.0, None),
+        "FixtureDVMtlUnevenMtl": ("FixtureDVMtlUneven", "BUMP", "WORLD", 725.0 ** 0.5 / 20.0, 0.0, None),
+        "FixtureDVMtlPlaneMtl": ("FixtureDVMtlPlane", "BUMP", "OBJECT", 8.0 ** 0.5, 0.0, None),
+        "FixtureDVMtlConstMtl": ("FixtureDVMtlConst", "BOTH", "OBJECT", 1.0 / MM, 0.0, _BOX),
+        "FixtureDVMtlStandardMtl": ("FixtureDVMtlStandard",) + _VRAY,
+        "FixtureDVMtlPhysicalMtl": ("FixtureDVMtlPhysical",) + _VRAY,
+        "FixtureDVMtlLightMtl": ("FixtureDVMtlLight",) + _VRAY,
+        "FixtureDVMultiDisplacing": ("FixtureDVMtlMulti",) + _VRAY},
+    "displacement_corona": {
+        "FixtureDCObjectMtlMtl": (None,) + _CORONA, "FixtureDCNoMapMtl": (None,) + _CORONA,
+        "FixtureDCMtlPhysicalMtl": ("FixtureDCMtlPhysical",) + _CORONA,
+        "FixtureDCMtlLegacyMtl": ("FixtureDCMtlLegacy",) + _CORONA,
+        "FixtureDCMtlConstMtl": ("FixtureDCMtlConst", "BOTH", "WORLD", 1.0 / MM, 0.0, 2.5),
+        "FixtureDCMtlWaterMtl": (None,) + _CORONA,
+        "FixtureDCMtlStdPhysicalMtl": ("FixtureDCMtlStdPhysical", "BOTH", "WORLD", 2.0, 0.0, None),
+        "FixtureDCMultiDisplacing": ("FixtureDCMtlMulti",) + _CORONA,
+        "FixtureDCMtlShared": ("FixtureDCMtlSharedA",) + _CORONA,
+        "FixtureDCMtlUnevenMtl": (None, "BUMP", "WORLD", 2.5, 0.2, None),  # Corona's move there depends on the direction
+        "FixtureDCMtlPlaneMtl": ("FixtureDCMtlPlane", "BUMP", "WORLD", 2.5, 0.2, None)}}

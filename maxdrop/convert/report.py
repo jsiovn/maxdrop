@@ -52,6 +52,7 @@ NOT_APPLIED = " (not applied: the file has no camera)"
 NO_STOPS = " (not applied: it adds no stops, and the file has no camera)"
 EARLIER_EXPOSURE = " (not applied: %s, imported before it, gave the scene camera or the exposure)"
 OWN_EXPOSURE = " (its own, in place of %s)"  # the scene camera's, over that of Corona's tone mapping
+MOVED, BUMPED, SKIPPED = "moved", "bumped", "skipped"  # what became of a material's displacement: Report.displacements
 UNKNOWN_CONTROLLER = "transform: " + controllers.UNKNOWN_CLASS  # convert.scene's wording of that issue
 
 
@@ -64,7 +65,7 @@ class Report:
                  "hidden_layers", "hidden", "unrenderable", "frozen", "groups", "placeholders", "unknown_controllers", "modifiers",
                  "modifiers_applied", "modifiers_converted",
                  "dropped_uv_layers", "unknown_controller_nodes", "geometry_errors", "issues", "pack", "pack_name",
-                 "materials_built", "materials", "wrappers", "grey_materials", "undisplaced", "maps_peeled", "maps_unsupported",
+                 "materials_built", "materials", "wrappers", "grey_materials", "undisplaced", "displacements", "maps_peeled", "maps_unsupported",
                  "maps_approximated",
                  "sockets_skipped", "blender", "textures_found", "textures_missing", "texture_search_stopped",
                  "proxies_missing",
@@ -94,6 +95,7 @@ class Report:
         self.grey_materials = collections.Counter()  # class name -> materials without a rule, made grey
         # reason -> {class name: materials whose displacement map does not count for it}
         self.undisplaced = collections.defaultdict(collections.Counter)
+        self.displacements = collections.Counter()  # MOVED, BUMPED or SKIPPED -> materials; the last two have a line each
         self.maps_peeled = collections.Counter()  # class name -> map objects peeled to the map below
         self.maps_unsupported = collections.Counter()  # class name -> map objects without a usable map below
         self.maps_approximated = collections.Counter()  # class name -> map objects drawn with Blender's own pattern
@@ -201,6 +203,9 @@ class Report:
         if self.materials_built is not None:
             lines.append("Materials built: %d" % self.materials_built
                          + (" (converted by class: %s)" % _counts(self.materials) if self.materials else ""))
+        if self.displacements:
+            lines.append("Material displacement: %d move the surface, %d show it as bump only, %d skipped" % tuple(
+                self.displacements[k] for k in (MOVED, BUMPED, SKIPPED)))
         if self.swatches:
             lines.append(self.swatches)
         if self.textures_found:
@@ -438,13 +443,14 @@ def search_stopped(lookup):
 
 
 def add_materials(rep, materials_built, classes=(), conv_stats=None, tex_stats=None, lookup=None, sockets=(),
-                  blender="", swatches=None, build_issues=()):
+                  blender="", swatches=None, build_issues=(), displacements=()):
     """Add what the material import did to rep: materials_built (Blender materials made), classes {class name:
     materials converted by a rule} and sockets {Principled input name: materials that needed it} from
     build.materials; conv_stats (peeled, unknown, undisplaced, issues), tex_stats (peeled, unsupported, approximated, issues) and
     lookup (a TextureReport: found, missing, truncated) from the converters; blender: the version the sockets are
     missing from; swatches: the converters' convert.colors.Swatches (its line; its note, set when the scene's gamma
-    was not found, an issue); build_issues: build.materials' [(Blender material label, reason)], material issues too.
+    was not found, an issue); build_issues: build.materials' [(Blender material label, reason)], material issues too;
+    displacements: build.materials' {MOVED, BUMPED or SKIPPED: materials}.
     """
     rep.materials_built, rep.blender = materials_built, blender
     if swatches is not None:
@@ -453,6 +459,7 @@ def add_materials(rep, materials_built, classes=(), conv_stats=None, tex_stats=N
             rep.issues.append(("color swatches", swatches.note))
     rep.materials.update(classes)
     rep.sockets_skipped.update(sockets)
+    rep.displacements.update(displacements)
     if conv_stats is not None:
         rep.wrappers.update(conv_stats.peeled)
         rep.grey_materials.update(conv_stats.unknown)

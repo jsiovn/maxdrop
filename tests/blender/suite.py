@@ -47,6 +47,7 @@ from .checks_corona_world import (
 )
 from .checks_displace import check_displace
 from .checks_displaced import check_displacement_failures, check_displacement_textures
+from .checks_displacement_output import check_builder_displacement, check_displacement_report
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
 from .checks_two_sided import check_builder_two_sided
@@ -198,6 +199,8 @@ def main():
                                  ("displace", check_displace),
                                  ("displacement failures", check_displacement_failures),
                                  ("displacement textures", check_displacement_textures),
+                                 ("displacement report", check_displacement_report),
+                                 ("builder displacement", check_builder_displacement),
                                  ("benchmark", lambda: _bench().run(check))):
             try:
                 run_check()

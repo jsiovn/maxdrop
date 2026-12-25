@@ -536,7 +536,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
         convert_report.add_materials(rep, made_materials, builder.classes, conv_stats=conv_stats,
                                      tex_stats=tex_stats, lookup=lookup, sockets=builder.sockets_skipped,
                                      blender=bpy.app.version_string, swatches=swatches,
-                                     build_issues=failed + builder.issues())
+                                     build_issues=failed + builder.issues(), displacements=builder.displacements)
     # the walk every lookup shared (the materials' lookup has the same stops): also without materials
     rep.texture_search_stopped = convert_report.search_stopped(read.walk)
     del desc

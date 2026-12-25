@@ -322,6 +322,15 @@ class TestMaterials(unittest.TestCase):
         self.assertEqual(rep.summary(), ("WARNING", "Imported box.max: 1 object, 1 mesh, 1 material; "
                                                     "1 material problem. See the text MaxDrop Report."))
 
+    def test_displacements_are_counted(self):
+        rep = report.gather(box(), source="box.max")
+        report.add_materials(rep, 6, displacements={report.MOVED: 2, report.BUMPED: 3, report.SKIPPED: 1})
+        lines = rep.text().split("\n")
+        self.assertEqual(lines[lines.index("Materials built: 6") + 1],
+                         "Material displacement: 2 move the surface, 3 show it as bump only, 1 skipped")
+        self.assertEqual(rep.material_problems, 0)  # each that does not move has a line of its own
+        self.assertNotIn("Material displacement: ", self.rep.text())
+
     def test_only_approximated_warns(self):
         rep = report.gather(box(), source="box.max")
         report.add_materials(rep, 1, {"VRayMtl": 1}, conv_stats=stats(

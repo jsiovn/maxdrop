@@ -26,6 +26,7 @@ from .checks_lights import check_dome, check_emitter, check_light, check_light_s
 from .checks_maps import check_fixture_materials, check_wrappers_report
 from .checks_proxies import check_corona_proxies, check_proxies
 from .checks_displaced import check_displaced, FIXTURES as DISPLACED
+from .checks_displacement_output import check_displacement_outputs
 from .checks_layers import check_layers_more, check_layers_nested, check_layers_render
 
 
@@ -270,6 +271,7 @@ def run_fixture(path, modules):
                   and ob.name not in BARE_MESHES)
     check("%s: a material on every mesh" % name, bare == [], str(bare))
     check_fixture_materials(name, plan, desc, obs)
+    check_displacement_outputs(name)
     rep = convert_report.gather(desc, source=os.path.basename(path), objects_built=len(obs),
                                 meshes_built=len(meshes))
     level, line = build_report.publish(rep)

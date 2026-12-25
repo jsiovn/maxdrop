@@ -4777,6 +4777,20 @@ it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureD
   map. V-Ray gives such a modifier the map times the slot's multiplier, Corona the map alone. V-Ray's was measured for
   the 3D type at a texmap range of 0 to 1; for the 2D type and another range the line says that it was not.
 
+**Built** (`maxdrop/build/materials/displacement.py`, maxdrop-r9a.20): a Displacement node, Height the map's graph as a
+float (the mean of its channels; V-Ray's clamped to 0 to 1), Scale the height at 1 minus the height at 0, Midlevel -(the
+height at 0) / Scale; a uniform move a constant Height at Midlevel 0. The method follows the rule below ("For a rule").
+Against the measured heights, in Cycles on Blender 5.2, the outline from the side, in mm at grey 0, 64, 128, 192 and 255:
+
+| Object | Measured in V-Ray or Corona | Blender | Method as imported |
+|---|---|---|---|
+| FixtureDVMtlPlane | 0, 0.135, 0.621, 1.515, 2.828 | 0, 0.145, 0.611, 1.490, 2.829 | bump only: 2.828 is more than the edge, 0.625; set to BOTH by hand for the render |
+| FixtureDCMtlPlane | -0.5, -0.381, 0.049, 0.839, 2.001 | -0.5, -0.372, 0.040, 0.818, 2 | the same |
+| FixtureDVMtlConst | 0.866 | 0.866 | BOTH |
+| FixtureDCMtlConst | 2.499 | 2.5 | BOTH |
+
+The differences between the bands are those of the sRGB curve, by which Blender decodes the image, against the gamma 2.2.
+
 ### Blender's displacement, measured
 
 What MaxDrop has to build the displacements above with (maxdrop-r9a.11; Blender 4.2.23, 4.5.16 and 5.2.0, headless,

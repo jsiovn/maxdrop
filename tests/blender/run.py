@@ -159,6 +159,10 @@ modifier's faces, positions and UVs; a material's displacement method.
 displaced (checks_displaced.py): each node of the displacement fixtures that gets a Displace, its modifiers' order and
 levels, every vertex moved by the rule along its normal, the flat tops by the heights V-Ray and Corona gave; a build
 that fails after the textures, an image not found or not loaded, an import without UV maps or without materials.
+displacement output (checks_displacement_output.py): the materials of every fixture whose Material Output has a
+Displacement are those of a table by hand (DISPLACED_MATERIALS: method, space, Scale, Midlevel, Height), moving by the
+heights V-Ray and Corona gave; the report's counts; an image that does not load, the limits of the method and the
+failures on descriptions made there.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and

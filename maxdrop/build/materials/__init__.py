@@ -9,6 +9,7 @@
     builder.issues()                    # [(label, reason)]: textures that do not load, channel 0, failed materials
     builder.classes                     # Counter {class name: materials made by a rule (grey ones not counted)}
     builder.sockets_skipped             # Counter {Principled input name: materials that needed it on this Blender}
+    builder.displacements               # Counter {convert.report.MOVED, BUMPED or SKIPPED: materials with a displacement}
 
 The Principled BSDF's inputs are looked up by name with an existence check: Thin Wall exists from Blender 5.0 and
 Diffuse Roughness from 4.5, so on an older Blender a value the IR asks for there is skipped and counted. Other
@@ -43,6 +44,14 @@ scene inside. Without a medium it keeps its Principled BSDF at Alpha 0: an unlin
 renders black in Cycles. A medium that scatters is a builder issue (VOLUME_BOUNCES): Cycles scatters once at its
 default Volume Bounces of 0, and the import changes no scene setting (owner, 2026-11-24); not with Corona's single
 bounce on (Medium.single), which that default renders.
+
+Displacement (MaterialIR.displacement, displacement.py): a Displacement node on the Material Output's Displacement, its
+Height the map's graph as a float, clamped to 0..1 where the IR says so, Scale the height at 1 minus the height at 0 and
+Midlevel -(height at 0) / Scale, in meters, in object or world space as the IR's join decided; a uniform move is a constant
+Height at Midlevel 0. The displacement method is BOTH for a uniform move and for a relief no longer than the mean
+edge of the coarsest mesh on objects whose scale is 1 within 10 %, else BUMP with a line (measured: docs/FORMAT.md,
+"Blender's displacement, measured"). No mesh is subdivided. An image of the map that does not load leaves the
+displacement out with a line. A layer's displacement does not count.
 
 Reflection weight: V-Ray (and 3ds Max's Physical and Corona materials) multiply the whole Fresnel curve by it, where
 Specular IOR Level scales only the reflectance facing the camera and the curve still rises to 1 at grazing. So a
@@ -195,5 +204,6 @@ from .sockets import (
 from .builder import MaterialBuilder, _PREMUL_ON_LOAD, _input_colorspaces, _load_alpha_mode, _key
 from .tree import _volume_only, _Tree
 from .surface import _Surface
+from .displacement import _Displacement
 from .textures import _Textures
 from .map_nodes import _MapNodes
