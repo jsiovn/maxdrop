@@ -33,7 +33,11 @@ MODIFIER_BITMAPS = {"displacement_vray": 22, "displacement_vray_dense": 1}
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
                 "corona_lights": [("Photometric", "fixture_crn.ies")],  # corona_lights: a CoronaLight's IES file
                 # a Corona proxy's file, and one record for the two VRayProxy nodes that name the same file
-                "proxies": [("ExternalLink", "proxies.cgeo"), ("ExternalLink", "proxies.vrmesh")]}
+                "proxies": [("ExternalLink", "proxies.cgeo"), ("ExternalLink", "proxies.vrmesh")],
+                # proxy_voxels: one record per file its ten VRayProxy nodes name, found or not
+                "proxy_voxels": [("ExternalLink", "fixture_missing.abc"), ("ExternalLink", "fixture_missing.vrmesh"),
+                                 ("ExternalLink", "proxy_cut.vrmesh"), ("ExternalLink", "proxy_frames.vrmesh"),
+                                 ("ExternalLink", "proxy_voxels.vrmesh")]}
 # images no material names: vray_dome's dome texture
 DOME_ASSETS = {"vray_dome": [("Bitmap", "fixture_dome.png")],
                # environment: its environment map and V-Ray's GI environment map

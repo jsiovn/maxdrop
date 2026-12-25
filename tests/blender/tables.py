@@ -110,6 +110,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "displacement_vray": {"FixtureDVMtlPlane": ["UVMap"], None: ["UVMap", "UVChannel_2"]},
     "displacement_vray_dense": ["UVMap"],
     "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
+    "proxy_voxels": ["UVMap", "UVChannel_2", "UVChannel_3"],  # its one mesh, a box; its VRayProxies are placeholders
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -213,7 +214,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
                "proxies": {"FixtureProxySource": 9, None: 12},  # a box of groups 0 (one face), 1 and 6
                "displacement_vray": {"FixtureDVMtlPlane": 0, None: 12},  # boxes with a group per side and a plane
-               "displacement_vray_dense": 0}  # a plane
+               "displacement_vray_dense": 0,  # a plane
+               "proxy_voxels": 9}  # a box of groups 0 (one face), 1 and 6
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -224,6 +226,7 @@ FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
 PARTLY_FLAT.update({"FixtureEPClearSmooth": 2})  # stack_epoly: its two polygons whose group was cleared
 PARTLY_FLAT.update({"FixtureProxySource": 1})  # proxies: its face of group 0
+PARTLY_FLAT.update({"FixtureVoxSource": 1})  # proxy_voxels: its face of group 0
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,
