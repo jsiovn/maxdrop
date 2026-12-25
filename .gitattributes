@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.max binary
 *.vrmesh binary
+*.cgeo binary
 *.png binary
 *.jpg binary
 *.webp binary
