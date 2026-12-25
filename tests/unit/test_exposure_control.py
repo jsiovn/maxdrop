@@ -350,7 +350,8 @@ class VRayControl(Fixture):
     def test_the_renders_of_v_ray(self):
         """Each mode's factor in the sidecar, the mean of its channels; the picked camera's white balance is
         neutral."""
-        with open(os.path.join(support.ROOT, "tests", "fixtures", self.FILE + ".measured.jsonl"), encoding="ascii") as f:
+        path = os.path.join(support.ROOT, "tests", "fixtures", self.FILE + ".measured.jsonl")
+        with open(path, encoding="ascii") as f:
             factors = {r["mode"]: r["factor"] for r in map(json.loads, f)}
         self.assertEqual(sorted(factors), [105, 106, 107])
         for mode, factor in factors.items():
