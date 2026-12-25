@@ -3695,6 +3695,13 @@ Physical Camera control (global 9.5, compensation 0.5, process background off: `
 cameras, FixtureCtlManual (manual, ISO 400, f/4, 0.01 s, 4000 K: 24 holds 8.64386) and FixtureCtlTarget (untouched).
 The parity test compares the control and both cameras with 3ds Max's answers.
 
+**The fixture** exposure_vray (`tools/fixtures/exposure_vray.ms`, V-Ray 5.2 the current renderer, maxdrop-r9a.10): an
+active V-Ray control saved in mode 105 with the VRayPhysicalCamera FixtureVEPicked in 51 (exposure 1, f/4, 1/100 s, ISO
+400), its own settings beside it (1/60 s, f/5.6, ISO 320, exposure value −1.5, preset 0, white balance 1 0.8 0.6, 4000
+K); the active view through the Free camera FixtureVEFree, a Physical camera, a VRayPhysicalCamera with its exposure
+off, and a background of 128 grey. Every setting reads back through `maxdrop/reader`, 51 as that camera's node.
+`exposure_vray.measured.jsonl` holds what V-Ray renders of it: the end of **V-Ray's control** below.
+
 ### Exposure control, measured
 
 V-Ray 5.2 in `3dsmaxbatch`, the scene of **Power and the exposure control, measured**
@@ -3753,12 +3760,26 @@ Under the **Physical Camera control** the image is multiplied by 526.49 · 2^−
 exposure of a VRayPhysicalCamera without the lens term, by that of the VRayPhysicalCamera named in 51 (mode 105, that
 camera's lens term included; no node picked: the default pixel of mode 107) or by 0.093897 · 2^−EV (mode 106, EV its
 52: −3.4128 − EV stops; −6, 0, 3 and 12 tried), and by its white balance (54, the rule above; the default is not
-neutral: 1.146, 0.964, 0.889). Modes 104 and 108 to 110 render 1 / 1500. A Free, Target or Physical camera gets it, a
-Physical one without its own exposure value; a VRayPhysicalCamera never does (exposure on: its own; off: none). The
-factor is the same over the floor's Omni, a 128 grey background, an environment image, a VRaySun, a VRaySky, a self-lit
-plane and a VRayLight sphere in watts, within 0.01 %, 2 % more over a dome (0.03167; not looked into). In mode 105 the
-node's exposure mode counts (0: no exposure, 1, 2) and its white balance (0.692, 0.923, 1.385 for 200 150 100; the
-control's own was white), its vignetting does not (the center mean).
+neutral: 1.146, 0.964, 0.889), but in mode 105 by the picked camera's instead. Modes 104 and 108 to 110 render 1 /
+1500. A Free, Target or Physical camera gets it, a Physical one without its own exposure value; a VRayPhysicalCamera
+never does (exposure on: its own; off: none). The factor is the same over the floor's Omni, a 128 grey background, an
+environment image, a VRaySun, a VRaySky, a self-lit plane and a VRayLight sphere in watts, within 0.01 %, 2 % more over
+a dome (0.03167; not looked into). In mode 105 the node's exposure mode counts (0: no exposure, 1, 2) and its white
+balance (0.692, 0.923, 1.385 for 200 150 100; the control's own was white), its vignetting does not (the center mean).
+
+The exposure_vray fixture (maxdrop-r9a.10) confirms the three modes on a committed file: rendered through its Free
+camera with linear color mapping, the mode changed in the session, 8 x 8 pixels of the background over the same without
+the control (0.50196). The mean of the channels is the rule's within 0.001 %, each channel too:
+
+| Mode | Factor (mean) | Rule | Red, green, blue |
+|---|---|---|---|
+| 105 | 0.63662 | 12.5 / π · 400 / 100 / 4² · (1 − 40 / 200)², the lens term of the picked camera (millimeters) | 0.636876, 0.636649, 0.636334 |
+| 106 | 0.26558 | 0.093897 · 2^1.5 | 0.203423, 0.254279, 0.339038 |
+| 107 | 0.676679 | 12.5 / π · 320 / 60 / 5.6² | 0.518307, 0.647884, 0.863846 |
+
+Mode 105 takes the white balance of the picked camera (its default 0.999149 0.999506 1) and leaves the control's own
+(1 0.8 0.6) out; whose it takes with no camera picked is not measured. The modes 106 and 107 take the control's 54, not
+the temperature beside it (55, 4000 K).
 
 **Linear and Automatic** leave pixels from 0 to 1 as they are at brightness and contrast 50 and cut them at 1 (an Omni
 of 10 renders 1); an exposure value (4) of 2 does nothing. Brightness adds 2 · (6 − 0.5) (60: 0.0999 becomes 0.2999),
@@ -3776,7 +3797,7 @@ lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
 |---|---|---|---|
 | Physical Camera, physical scale custom 1500 | go, exact | reference 11, chunk `0x4000`, parameters 6 to 8; of the scene camera its class and 6, 12, 13, 15, 22 to 24, the frame rate; a VRayPhysicalCamera's exposure mode. Lines in the report: a white balance that is not neutral, vignetting | 1 |
 | Physical Camera, another physical scale | approximate: exact for VRayLights in watts and a VRaySky, the rest off by P / 1500 | also 4 and 5; a line in the report | in the same |
-| V-Ray's | go, exact but for the white balance (a line) | chunk `0x4000`, 50 to 54, 1 to 3, in mode 105 the camera node's exposure and white balance | 1 |
+| V-Ray's | go, exact but for the white balance (a line) | chunk `0x4000`, 50 to 54, 1 to 3, in mode 105 the camera node's exposure and white balance in place of the control's | 1 |
 | Linear, Automatic at brightness and contrast 50 without chromatic adaptation, scale 1500 | nothing to import but the cut at 1 (a line) | 0, 1, 5, 6 | with V-Ray's |
 | the same at another scale P | approximate: a factor 1500 / P on V-Ray's lights in watts, photometric lights, VRaySun and VRaySky, no exposure; without it a line | 0 | with V-Ray's |
 | Linear, Automatic at another brightness or contrast, or with chromatic adaptation | no-go: an offset, a stretch, a tint, not stops; a line | 1, 5, 6 | with V-Ray's |
@@ -3785,9 +3806,10 @@ lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
 | any, the Scanline Renderer current | no-go: a tone curve (Physical Camera; the others not measured) | the current renderer | none |
 
 Not measured: any of them under Corona; a view through no camera; the environment, a sun and a sky under Logarithmic and
-Pseudo Color (under Automatic the background only); a VRayLight in another unit at another physical scale; the control's
-white balance in V-Ray's mode 105, and a cinematic or video camera there; an animated setting; illuminants other than 0
-and 3; the Physical camera's shutter offset and bokeh; the exposure of V-Ray's frame buffer or color mapping on top.
+Pseudo Color (under Automatic the background only); a VRayLight in another unit at another physical scale; the
+white balance of V-Ray's mode 105 with no camera picked, and a cinematic or video camera there; an animated setting;
+illuminants other than 0 and 3; the Physical camera's shutter offset and bokeh; the exposure of V-Ray's frame buffer or
+color mapping on top.
 
 ## Corona lights
 
@@ -6304,10 +6326,10 @@ Not shown by any fixture yet, so not stated above:
   horizon; the settings of the sky V-Ray draws without a VRaySun; a VRaySky under Corona;
   what else no render measured: the end of that section, and for Blender's side the end of [Blender's Sky Texture,
   measured](#blenders-sky-texture-measured).
-- Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
-  Camera one's (526.49) are measured, where they come from is not known; why under the global value V-Ray takes a
-  Physical camera's white balance for some of its types and the control's for others; what no render measured: the end
-  of that section.
+- Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897, the
+  same in exposure_vray) and the Physical Camera one's (526.49) are measured, where they come from is not known; why
+  under the global value V-Ray takes a Physical camera's white balance for some of its types and the control's for
+  others; what no render measured: the end of that section.
 - Of Corona ([Corona lights](#corona-lights)): `bg.source` 3 (renders as 0; whether Corona ever writes it); the
   operators no fixture holds (Curves, LUT, Vignette, Tint, Advanced Filmic, Tone Curve and the others of Corona's
   list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam);
