@@ -294,6 +294,10 @@ class Damaged(unittest.TestCase):
             self._refused(data, "6 face corners, more than the 5 read here", max_loops=5)
             loose = vrmesh([[(GEOMETRY, voxel(mesh_channels(VERTS * 5, FACES)))]])
             self._refused(loose, "20 vertices, more than the 6 read here", max_loops=6)
+            many = {k: (UVW, FACES[:1] * 2) for k in range(9)}
+            data = vrmesh([[(GEOMETRY, voxel(mesh_channels(VERTS, FACES, maps=many)))]])
+            self._refused(data, "54 map face corners, more than the 48 read here", max_loops=6)
+        self.assertEqual(vr.weight(load(data, max_loops=7).data), 7)
 
     def test_counts(self):
         big = 1 << 31

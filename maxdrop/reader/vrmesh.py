@@ -41,6 +41,7 @@ VERSION = 0x1000
 MAX_FRAMES = 1 << 16  # 36 minutes at 30 frames a second; each costs a seek
 MAX_VOXELS = 1 << 16  # of one frame: at V-Ray's 20,000 faces a voxel far past geometry.MAX_LOOPS
 MAX_CHANNELS = 256  # of one voxel: two for each of 3ds Max's 100 mapping channels, and nine others
+MAPS = 8  # mapping channels max_loops allows for each face corner: the UV layers a Blender mesh holds
 MAX_RATIO = 1032  # deflate packs at most 258 bytes into 2 bits: a larger declared size cannot be true
 
 GEOMETRY, PREVIEW = 1, 2  # a voxel's flags
@@ -82,7 +83,7 @@ class _Voxel(collections.namedtuple("_Voxel", "channels vertices faces maps")):
 
 def read(path, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
     """The Proxy of frame (0: the first) of the .vrmesh at path; VrmeshError with the reason when it is not read, or
-    when the frame has more than max_loops face corners or vertices (known before any mesh data is read)."""
+    when the frame's weight() is over max_loops (known before any mesh data is read)."""
     try:
         with open(path, "rb") as f:
             return read_stream(f, os.fstat(f.fileno()).st_size, max_loops, frame, check)
@@ -240,13 +241,21 @@ def _voxel(channels):
     return _Voxel(kept, kept[VERTICES].count, faces, maps)
 
 
+def weight(data):
+    """What MeshData data takes of a caller's max_loops: its face corners; its vertices where they are more, or its map
+    vertices or map corners past MAPS channels' worth. read() gives no mesh of more than max_loops."""
+    return max(len(data.loop_vertices), len(data.positions),
+               -(-sum(len(m.uvw) for m in data.maps.values()) // MAPS),
+               -(-sum(len(m.indices) for m in data.maps.values()) // MAPS))
+
+
 def _map_channels(voxels):
     return sorted({k for v in voxels for k in v.maps})
 
 
 def _totals(voxels, max_loops):
     """The frame's totals against the limits: max_loops bounds the vertices too (more than one per corner serve no
-    face), and the map data counts over all channels together, as each costs as much as the mesh's own."""
+    face) and, MAPS times, the map data, counted over all channels together (weight())."""
     corners = 3 * sum(v.faces for v in voxels)
     if not corners:
         raise VrmeshError("no faces in its frame")
@@ -254,8 +263,8 @@ def _totals(voxels, max_loops):
     limits = ((sum(v.vertices for v in voxels), min(max_loops, geometry.MAX_VERTICES), "vertices"),
               (corners, min(max_loops, geometry.MAX_LOOPS), "face corners"),
               (sum(v.channels[MAP_VERTICES + k].count for v in voxels for k in v.maps) + len(maps),
-               geometry.MAX_VERTICES, "map vertices"),
-              (corners * len(maps), geometry.MAX_LOOPS, "map face corners"))
+               min(MAPS * max_loops, geometry.MAX_VERTICES), "map vertices"),
+              (corners * len(maps), min(MAPS * max_loops, geometry.MAX_LOOPS), "map face corners"))
     for n, limit, what in limits:
         if n > limit:
             raise VrmeshError("%d %s, more than the %d read here" % (n, what, limit))
