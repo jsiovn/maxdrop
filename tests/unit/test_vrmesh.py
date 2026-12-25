@@ -187,6 +187,14 @@ class Written(unittest.TestCase):
         p = load(vrmesh([[(GEOMETRY, voxel(extra + quad()))]]))
         self.assertEqual((p.notes, list(p.data.maps)), ([], [1]))
 
+    def test_the_check_is_asked_for_empty_channels_too(self):
+        asked = []
+        empty = voxel([channel(cid, 12, b"") for cid in [0, 1] + [1000 + k for k in range(100)]
+                       + [2000 + k for k in range(100)]])
+        with mock.patch.object(geometry, "CHECK_EVERY", 10):
+            load(vrmesh([[(GEOMETRY, voxel(quad())), (GEOMETRY, empty)]]), check=lambda: asked.append(1))
+        self.assertGreater(len(asked), 200 // 10)
+
     def test_the_check_is_asked_during_a_large_mesh(self):
         class Stop(Exception):
             pass
@@ -274,6 +282,8 @@ class Damaged(unittest.TestCase):
             self._refused(good, "more than 2 frames")
         with mock.patch.object(vr, "MAX_CHANNELS", 4):
             self._refused(good, "5 channels in a voxel, more than 4")
+        with mock.patch.object(vr, "MAX_FRAME_CHANNELS", 9):
+            self._refused(vrmesh([[(GEOMETRY, voxel(quad()))] * 2]), "more than 9 channels in a frame")
         with mock.patch.object(vr, "MAX_VOXELS", 1):
             self._refused(vrmesh([[(GEOMETRY, voxel(quad()))] * 2]), "2 voxels in a frame, more than 1")
         for name, limit, reason in (("MAX_VERTICES", 3, "4 vertices, more than the 3"),

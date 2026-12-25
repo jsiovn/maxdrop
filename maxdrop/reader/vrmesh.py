@@ -41,6 +41,7 @@ VERSION = 0x1000
 MAX_FRAMES = 1 << 16  # 36 minutes at 30 frames a second; each costs a seek
 MAX_VOXELS = 1 << 16  # of one frame: at V-Ray's 20,000 faces a voxel far past geometry.MAX_LOOPS
 MAX_CHANNELS = 256  # of one voxel: two for each of 3ds Max's 100 mapping channels, and nine others
+MAX_FRAME_CHANNELS = 1 << 17  # of a frame's voxels together: each costs an object before the totals are known
 MAPS = 8  # mapping channels max_loops allows for each face corner: the UV layers a Blender mesh holds
 MAX_RATIO = 1032  # deflate packs at most 258 bytes into 2 bits: a larger declared size cannot be true
 
@@ -168,7 +169,7 @@ def _voxels(f, records, tables, max_loops, asked):
     other = sum(1 for _offset, flags in records if not flags & (GEOMETRY | PREVIEW))
     if not wanted:
         raise VrmeshError("no geometry in its frame")
-    found, end, last = {}, _HEAD.size, None
+    found, end, last, total = {}, _HEAD.size, None, 0
     for offset, k in sorted(wanted):
         if offset == last:
             raise VrmeshError("two entries of its voxel table name one voxel")
@@ -176,6 +177,9 @@ def _voxels(f, records, tables, max_loops, asked):
             raise VrmeshError("a voxel at %d overlaps another part of the file or is outside it" % offset)
         channels, end = _channels(f, offset, tables)
         asked(len(channels))
+        total += len(channels)
+        if total > MAX_FRAME_CHANNELS:
+            raise VrmeshError("more than %d channels in a frame" % MAX_FRAME_CHANNELS)
         found[k], last = _voxel(channels), offset
     voxels = [found[k] for k in sorted(found)]
     _totals(voxels, max_loops)
@@ -317,6 +321,7 @@ class _Reading:
     def words(self, c):
         """Channel c as u32 (count, 3), its sum checked; one of no elements has another word there."""
         import numpy
+        self.asked(1)
         if not c.count:
             return numpy.zeros((0, 3), dtype="<u4")
         words = numpy.frombuffer(_data(self.f, c, self.asked), dtype="<u4")
