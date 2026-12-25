@@ -11,6 +11,7 @@ import struct
 import tempfile
 import unittest
 import zlib
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("blank_cgeo", os.path.join(ROOT, "tools", "fixtures", "blank_cgeo.py"))
@@ -43,6 +44,8 @@ class BlankCgeo(unittest.TestCase):
             "no version": cgeo(version="Kind: 8"), "two versions": cgeo(version="Version: 8\nVersion: 9"),
             "no date": cgeo("Author: 8"), "two dates": cgeo(DATED + "\n" + DATED),
             "another shape": cgeo("Date created: 24 Dec 2026"), "more on the line": cgeo(DATED + " +07:00"),
+            "a second date behind a CR": cgeo(DATED + "\nOriginal material name: a\r" + DATED),
+            "a second date behind a NUL": cgeo(DATED + "\nOriginal material name: a\0" + DATED),
         }
         for name, data in cases.items():
             with self.subTest(name), self.assertRaises(ValueError):
@@ -67,6 +70,17 @@ class BlankCgeo(unittest.TestCase):
             self.assertIn("good.cgeo: date blanked", out.getvalue())
             self.assertIn("good.cgeo: already blank", out.getvalue())
             self.assertIn("bad.cgeo: ", err.getvalue())
+
+    def test_a_failed_write_leaves_nothing_behind(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+            path = os.path.join(tmp, "a.cgeo")
+            with open(path, "wb") as f:
+                f.write(cgeo())
+            with mock.patch.object(blank_cgeo.os, "replace", side_effect=PermissionError("in use")):
+                self.assertEqual(blank_cgeo.main(["blank_cgeo", path]), 1)
+            self.assertEqual(os.listdir(tmp), ["a.cgeo"])
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), cgeo())
 
 
 if __name__ == "__main__":

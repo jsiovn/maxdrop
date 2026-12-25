@@ -4436,7 +4436,7 @@ The mesh:
 | lead | `u8` | 1: a whole mesh |
 | counts | 5 `u32` | vertices, normals, mapping channels, faces, hair |
 | vertices | 3 `f32` each, tag `cc42c342` | in the source object's own space: its pivot offset, position, turn and scale are not in the file (*probe*) |
-| normals | 3 `f32` each, tag `b0060bb0` | one per corner that differs, not per vertex: 18 for the fixture's 8 vertices |
+| normals | 3 `f32` each, tag `b0060bb0` | not one per vertex: 18 for the fixture's 8. Two corners at a vertex can have equal normals under two indices (vertex 3, on faces of the smoothing-group values 0 and 1): compare the values, not the indices |
 | mapping channels | per channel a `u32` count and 3 `f32` each; one tag `ca04acca` after the last | from channel 0 (vertex color) on; a channel the mesh does not have has a count of 0 |
 | faces | below, tag `66e56f5d` | |
 
@@ -4447,7 +4447,8 @@ A face is 3 `u32` vertices, 3 `u32` normals, 3 `u32` for each channel whose coun
 The text head is an empty line, three lines that name the format, then `Key: value` lines: `Version`, `Date created`,
 the numbers of faces, vertices, mapping channels (the empty ones too), normals and hair, the size of the bounding box
 in the file's units and in millimeters, `Original material name` and `Original object name`, `Animation snapshot count`,
-the time per snapshot, the start time, `Scale` and `Compressed: True`.
+the time per snapshot, the start time, `Scale` and `Compressed: True`. The line `This file contains an animated Mesh
+object.` is in a static file too.
 
 - The date is the line `Date created: YYYY-MM-DD hh:mm:ss`. `tools/fixtures/blank_cgeo.py` turns it into
   `Date created: 0000-00-00 00:00:00`, at the same length, for the offsets are absolute. Corona loads the blanked file:
@@ -4462,8 +4463,8 @@ the time per snapshot, the start time, `Scale` and `Compressed: True`.
   was 2.5 cm (*probe*). It is this line Corona reads: with another number in it the mesh has another size (*probe*).
   forceFileUnits of 0 to 6 takes the file's numbers as inches, feet, miles, millimeters, centimeters, meters or
   kilometers in place of `Scale`; -1, as created, uses `Scale`, and so do -2, 7 and 8 (*probe*). Either way the result
-  is converted to the system unit of the scene, its scale included. The fixture's file, 24 x 30 x 50 centimeters, in its
-  scene in millimeters:
+  is converted to the system unit of the scene, its scale included (*probe*: a unit of 2.5 cm). The fixture's
+  file, 24 x 30 x 50 centimeters, in its scene in millimeters:
 
   | forceFileUnits | Node | Size |
   |---|---|---|
@@ -4473,15 +4474,24 @@ the time per snapshot, the start time, `Scale` and `Compressed: True`.
 
   1, 2, 4, 5 and 6 were measured in scratch scenes (*probe*).
 - An export of several frames has a snapshot per frame. The second of a box that stays still has a mesh of another form
-  (*probe*): `u8` 0, no counts and no faces, only the vertices, normals and mapping vertices in the numbers of the
-  first, with the same tags and every value 0. They look like differences; to which snapshot is not shown. The snapshots
-  of a box that grows are whole meshes. The first is a whole mesh in every export seen.
-- A `.cgeo` is untrusted input. The head's length, the offsets and the packed lengths need a check against the size of
-  the file. The snapshot count is only in the text: it is good when the offsets fit into the file and the tag `23ac80e5`
-  follows them. The unpacked size needs a limit; the five counts and each channel's count then have to give exactly that
-  size (a face is 27 bytes and 12 more per channel in use), before anything is allocated by them. Every index needs a
-  check against its count, `Scale` has to be a finite number above 0, and a first snapshot with the lead 0 or any hair
-  is not decoded.
+  (*probe*): `u8` 0, neither the five counts nor a channel's, no faces, only the vertices, normals and mapping
+  vertices in the numbers of the first, with the same tags and every value 0. They look like differences; to which
+  snapshot is not shown. The snapshots of a box that grows are whole meshes. The first is a whole mesh in every export
+  seen.
+- A `.cgeo` is untrusted input:
+  - The head: its length needs a check against the size of the file; of the keys a reader takes (`Version`,
+    `Animation snapshot count`, `Scale`) a second line has to be refused, for the names of the material and the object
+    stand among them as the scene has them. The encoding of the names is not shown: read the head as bytes.
+  - The snapshots: their count is only in the text. It needs a limit, the offsets have to fit into the file with the tag
+    `23ac80e5` after them, and several offsets may name one block. A reader of the first needs only that one.
+  - A block: its packed length against what is left of the file, its unpacked size against a limit.
+  - The mesh: the five counts give the least size it can have (a face is 27 bytes, a channel at least 4), to be checked
+    before anything is allocated by them. The number of channels needs a limit of its own: millions of empty ones
+    pack into some 10 kB. Each channel's count stands before its data and is checked against what is left, the faces
+    (12 bytes more per channel in use) then have to end exactly at the last tag.
+  - The values: every index against its count; every `f32` may be NaN or infinite; `Scale` has to be above 0 and the
+    scaled coordinates finite, for 1 / `Scale` can overflow.
+  - A first snapshot with the lead 0, or one with hair, is not decoded.
 
 ## Displacement
 

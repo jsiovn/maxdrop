@@ -11,6 +11,7 @@ file"). Every digit of that line becomes 0, in place and at the same length: the
 Corona loads the file as before. A file that is not a version-8 .cgeo with one such line is refused and left as it
 is. Exit 0 when every file is blank, 1 otherwise. Standard library only.
 """
+import contextlib
 import os
 import re
 import sys
@@ -26,6 +27,8 @@ def blank(data):
     if len(data) < 5 or data[:1] != b"C" or end > len(data):
         raise ValueError("no text head of a .cgeo")
     head = data[5:end]
+    if re.search(rb"[\r\0]", head):
+        raise ValueError("a text head with another line end than LF")
     if _VERSION.findall(head) != [b"Version: 8"]:
         raise ValueError("not a .cgeo of version 8")
     dates = _DATE.findall(head)
@@ -46,9 +49,14 @@ def main(argv):
             new = blank(data)
             if new != data:
                 temp = path + ".blanking"
-                with open(temp, "wb") as f:
-                    f.write(new)
-                os.replace(temp, path)
+                try:
+                    with open(temp, "wb") as f:
+                        f.write(new)
+                    os.replace(temp, path)
+                except OSError:
+                    with contextlib.suppress(OSError):
+                        os.remove(temp)
+                    raise
         except (OSError, ValueError) as e:
             print("blank_cgeo: %s: %s" % (path, e), file=sys.stderr)
             status = 1
