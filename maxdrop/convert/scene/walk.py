@@ -185,19 +185,24 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     _stage, _ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, False) \
                         if stack.modifiers else ((), None, (), ())
                     offset = _offset(t, i)
-                    room = functools.partial(_room, desc, proxy_files, base, i) \
-                        if proxy_files is not None and proxy_files.is_proxy(base) else None
                     ran = _mapped_mesh(scene, desc, runs, mapped, (base, offset), carrier, run, i, offset, meters,
-                                       ranges, room=room)
+                                       ranges)
                     rest = _rest(run, ran, rest)
                     _above(scene, rest, desc.issues, i)
-                    if ran is not None:  # else its positions do not fit single precision: a placeholder
+                    room = functools.partial(proxy_files.room, base) \
+                        if proxy_files is not None and proxy_files.is_proxy(base) else None
+                    if ran is not None and ran.carrier is not None:  # None: its positions do not fit single precision
                         conv, conv_issues = _converted(scene, rest, meters, offset, told, convert_modifiers)
                         shell, (seam, above) = _rim(conv), _seam(conv)
                         mirrors = _mirrors(conv, seam if shell is None else shell)
                         key = _described(desc, ran, i, name, offset, meters, _shading(conv), check,
                                          shell is not None, mirrors, above, _below(conv), room)
-                    if key is not None:  # else past the cap of the proxies' meshes: a placeholder too
+                    if ran is not None and key is None:  # past the cap of the proxies' meshes: a placeholder
+                        desc.issues.append((i, proxy_files.past_cap(base)))
+                        runs.refuse(base, ran)
+                    if key is not None:
+                        if room is not None:
+                            runs.built.add(ran.key)
                         desc.issues.extend((i, x) for x in conv_issues)
                         moved = above[:desc.meshes[key].lowered]
                         converted = _lowered(conv, seam, moved)
@@ -213,6 +218,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 if not remaining[base]:
                     del data_of[base]
                     runs.drop(base)
+                    if proxy_files is not None:
+                        proxy_files.drop(base)
         if kind == EMPTY and not (base is not None and (scene.is_a(base, classids.SC_HELPER, classids.DUMMY) or
                                                         scene.is_a(base, classids.SC_GEOMOBJECT,
                                                                    classids.TARGET_OBJECT) or base in unlit
@@ -270,15 +277,6 @@ def _stand(proxy_files, base):
     """The base object whose mesh base object base has, in every table of describe() and in the mesh key: base, or the
     first VRayProxy of its file, flip and scale (convert.proxies)."""
     return base if proxy_files is None else proxy_files.stand(base)
-
-
-def _room(desc, proxy_files, base, node, data, spend=False):
-    """Whether one more mesh of data for proxy base is within convert.proxies.MAX_PROXY_CORNERS (spend: counted), an
-    issue on node when not."""
-    if proxy_files.room(base, data, spend):
-        return True
-    desc.issues.append((node, proxies.past_cap()))
-    return False
 
 
 def _base_mesh(scene, desc, base, node, built, check, proxy_files=None):

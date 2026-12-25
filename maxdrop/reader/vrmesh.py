@@ -22,8 +22,8 @@ for an Editable Mesh), the velocity (7), names, the wire color and the list of o
 
 The file comes from anywhere and is read through seeks, never whole. First the layout alone: every offset and count
 against the file's size, the numbers of frames, voxels and channels against the limits below, the vertices and corners
-of the whole frame against theirs and the caller's max_loops. Only then is a channel read; a compressed one is inflated no
-further than one byte past its declared size. The voxels of a frame may not overlap, so no byte is read twice.
+of the whole frame against theirs and the caller's max_loops. Only then is a channel read; a compressed one is inflated
+no further than one byte past its declared size. The voxels of a frame may not overlap, so no byte is read twice.
 Whatever is wrong is a VrmeshError, but a wrong sum: whoever writes a file writes its sums, and another version of
 V-Ray may count them differently, so it is a note. check is called about every geometry.CHECK_EVERY elements; what it
 raises passes unchanged. No bpy; numpy is imported when a mesh is read.
@@ -42,7 +42,7 @@ MAX_FRAMES = 1 << 16  # 36 minutes at 30 frames a second; each costs a seek
 MAX_VOXELS = 1 << 16  # of one frame: at V-Ray's 20,000 faces a voxel far past geometry.MAX_LOOPS
 MAX_CHANNELS = 256  # of one voxel: two for each of 3ds Max's 100 mapping channels, and nine others
 MAX_FRAME_CHANNELS = 1 << 17  # of a frame's voxels together: each costs an object before the totals are known
-MAPS = 8  # mapping channels max_loops allows for each face corner: the UV layers a Blender mesh holds
+MAPS = 3  # mapping channels max_loops allows for each face corner; of a mesh with more, fewer corners fit
 MAX_RATIO = 1032  # deflate packs at most 258 bytes into 2 bits: a larger declared size cannot be true
 
 GEOMETRY, PREVIEW = 1, 2  # a voxel's flags
@@ -64,6 +64,10 @@ class VrmeshError(MaxFileError):
     """A .vrmesh that is not read; str() is the reason."""
 
 
+class TooLarge(VrmeshError):
+    """A .vrmesh that is only past the caller's max_loops."""
+
+
 class Proxy(collections.namedtuple("Proxy", "data frames notes")):
     """What read() gives: data, the reader.geometry MeshData of the frame; frames, the number of frames in the file;
     notes, lines for the report."""
@@ -83,8 +87,8 @@ class _Voxel(collections.namedtuple("_Voxel", "channels vertices faces maps")):
 
 
 def read(path, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
-    """The Proxy of frame (0: the first) of the .vrmesh at path; VrmeshError with the reason when it is not read, or
-    when the frame's weight() is over max_loops (known before any mesh data is read)."""
+    """The Proxy of frame (0: the first) of the .vrmesh at path; VrmeshError with the reason when it is not read,
+    TooLarge when only the frame's weight() is over max_loops (known before any mesh data is read)."""
     try:
         with open(path, "rb") as f:
             return read_stream(f, os.fstat(f.fileno()).st_size, max_loops, frame, check)
@@ -264,14 +268,15 @@ def _totals(voxels, max_loops):
     if not corners:
         raise VrmeshError("no faces in its frame")
     maps = _map_channels(voxels)
-    limits = ((sum(v.vertices for v in voxels), min(max_loops, geometry.MAX_VERTICES), "vertices"),
-              (corners, min(max_loops, geometry.MAX_LOOPS), "face corners"),
+    limits = ((sum(v.vertices for v in voxels), max_loops, geometry.MAX_VERTICES, "vertices"),
+              (corners, max_loops, geometry.MAX_LOOPS, "face corners"),
               (sum(v.channels[MAP_VERTICES + k].count for v in voxels for k in v.maps) + len(maps),
-               min(MAPS * max_loops, geometry.MAX_VERTICES), "map vertices"),
-              (corners * len(maps), min(MAPS * max_loops, geometry.MAX_LOOPS), "map face corners"))
-    for n, limit, what in limits:
-        if n > limit:
-            raise VrmeshError("%d %s, more than the %d there is room for" % (n, what, limit))
+               MAPS * max_loops, geometry.MAX_VERTICES, "map vertices"),
+              (corners * len(maps), MAPS * max_loops, geometry.MAX_LOOPS, "map face corners"))
+    for error, which in ((VrmeshError, 2), (TooLarge, 1)):
+        for row in limits:
+            if row[0] > row[which]:
+                raise error("%d %s, more than the %d read here" % (row[0], row[3], row[which]))
 
 
 def _data(f, c, asked):

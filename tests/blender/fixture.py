@@ -13,7 +13,8 @@ from mathutils import Vector
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
-    NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
+    NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS,
+    SHARP_EDGES,
     SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs, described
@@ -180,7 +181,8 @@ def run_fixture(path, modules):
                        if other["handle"] in o["instances"] or other["name"] in one_file)
         same_offset = [h for h in alike if offset_of[h] == offset_of[o["handle"]]
                        and shading_of[h] == shading_of[o["handle"]]]  # a converted smoother's shading: own mesh
-        check(label + ": objects sharing the mesh = oracle instances (or proxies of one file) with its offset", sharing == same_offset,
+        check(label + ": objects sharing the mesh = oracle instances (or proxies of one file) with its offset",
+              sharing == same_offset,
               str(sharing))
         box = (lo, hi) if o["modifiers"] or o["name"] in PLAYED_PROXIES else (o["bbox_min"], o["bbox_max"])
         center = (Vector(box[0]) + Vector(box[1])) * (meters / 2.0)
@@ -281,7 +283,8 @@ def run_fixture(path, modules):
     modified = sum(len(set(n.modifiers)) for n in desc.nodes)
     applied = sum(len(set(n.applied)) for n in desc.nodes)
     # a proxy file not found counts as its placeholder alone, whatever its line
-    issues = len(desc.issues) - len(desc.proxies_missing)  # the issues a fixture is made to raise (tests/unit/convert_scene_tables_support.py)
+    # the issues a fixture is made to raise (tests/unit/convert_scene_tables_support.py)
+    issues = len(desc.issues) - len(desc.proxies_missing)
     check("%s: the report counts each applied modifier" % name, sum(rep.modifiers_applied.values()) == applied,
           str(dict(rep.modifiers_applied)))
     converted = sum(len({m.class_name for m in n.converted}) for n in desc.nodes)

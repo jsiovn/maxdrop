@@ -4347,8 +4347,10 @@ What MaxDrop follows of a VRayProxy (`maxdrop/convert/proxies.py`): the file, lo
 `flip_axis` and `proxy_scale` (an animated one at frame 0). An animated file gives its first frame with a line; its
 playback, `display`, the list of the objects shown and the import switches (6, 7, 38, 39) are not followed, and an
 Alembic file is not read. The proxies of one file, flip and scale are one mesh. The distinct proxy meshes of a scene may
-have 2^24 face corners together (5.6 million triangles): with 5,592,000 triangles in two meshes of one mapping channel
-Blender 5.2 peaked at 1.22 GB, against 0.24 GB with proxies of 12 triangles (maxdrop-r9a.13).
+have 2^24 face corners together (5.6 million triangles): with 5,592,000 triangles in two meshes Blender 5.2 peaked at
+1.22 GB with one mapping channel and 1.79 GB with three, against 0.24 GB with proxies of 12 triangles; at 2.09 GB with
+three when no two faces share a vertex (maxdrop-r9a.13). Eight channels would take 3.04 GB, so a mesh counts a third of
+its map corners (the vertex color's too), or of its map vertices, or its vertices, where that is more than its corners.
 
 ### The .vrmesh file
 
@@ -4440,8 +4442,9 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
 What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 + k
 and 2000 + k; not the preview, the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and channels
 3, 8 and 12. Another version than 0x1000 is refused, and so is a file past 65,536 frames, 65,536 voxels in a frame, 256
-channels in a voxel, 131,072 in a frame, 2^26 vertices or 2^27 face corners in the frame, the last two also counted over its mapping channels
-together. All of that, each offset and each count is checked on the heads, before a channel is unpacked; a declared size
+channels in a voxel, 131,072 in a frame, 2^26 vertices or 2^27 face corners in the frame, the last two also counted over
+its mapping channels together. A caller's lower limit holds for the vertices and for the face corners, and three times
+over for the map vertices and the map corners of all channels together. All of that, each offset and each count is checked on the heads, before a channel is unpacked; a declared size
 over 1,032 times the packed one (more than deflate can give) is refused too, and unpacking stops one byte past the
 declared size. Two records that name one voxel, or voxels that overlap, are refused. A sum that does not hold is a line in
 the report, the mesh is read.

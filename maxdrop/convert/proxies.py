@@ -11,8 +11,10 @@
     data, lines = found.mesh(stand, check)  # reader.geometry MeshData in file units, None for a placeholder, and the
                                             #   lines the report gets
     found.missing                           # the file name of each "not found" line
-    found.room(stand, data, spend)          # whether the scene's MAX_PROXY_CORNERS allow a mesh of data for stand;
-                                            #   spend: it is made, count it
+    found.room(stand, data)                 # whether the scene's MAX_PROXY_CORNERS allow one more mesh, of data, for
+                                            #   stand; it is counted then
+    found.past_cap(stand)                   # the line of a mesh of stand they do not allow
+    found.drop(stand)                       # no node needs stand any more
 
 The file is looked up as a texture is (TextureIndex.find: the scene's folder first, never a UNC path) and read once per
 import, whatever the number of proxies that show it; nothing is kept from one import to the next. Call stand() for
@@ -28,14 +30,14 @@ from ..reader import classids, geometry, pblock, vrmesh
 from ..reader.errors import MaxFileError
 from . import params, textures
 
-# face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: measured at 1.22 GB in Blender 5.2
-# (docs/FORMAT.md "Proxies")
+# face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: Blender 5.2 peaks at 1.22 GB with one
+# mapping channel, 1.79 GB with the three they allow (docs/FORMAT.md "Proxies")
 MAX_PROXY_CORNERS = 1 << 24
 
 SLOT_BLOCK = 0  # the proxy's only reference, its ParamBlock2
 P_FILE, P_SCALE, P_FLIP = 0, 2, 20
 ALEMBIC = ".abc"
-PAST_CAP = "proxy: not built: the scene's proxies have more than %d face corners with it"
+PAST_CAP = "proxy: %r not built: the scene's proxies have more than %d face corners with it"
 
 
 class _Proxy(collections.namedtuple("_Proxy", "name path refusal unfound flip scale lines")):
@@ -52,12 +54,12 @@ class Lookup:
         self.scene, self.index, self.assets = scene, index, assets
         self.missing = []
         self._left = MAX_PROXY_CORNERS
-        self._paid = set()  # stand-ins whose first mesh is counted (when its file's data came) and not made yet
+        self._paid = {}  # stand-in -> what was counted when its file's data came, until its first mesh is made
         self._stand_of = {}  # base object index of a proxy -> its stand-in
         self._stands = {}  # what makes two proxies one mesh -> their stand-in
         self._proxies = {}  # stand-in -> _Proxy
         self._waiting = collections.Counter()  # path -> stand-ins that have not asked for their mesh
-        self._read = {}  # path -> its vrmesh.Proxy or the refusal, while a stand-in waits
+        self._read = {}  # path -> its vrmesh.Proxy or VrmeshError, while a stand-in waits
 
     def is_proxy(self, base):
         return self.scene.is_a(base, classids.SC_GEOMOBJECT, classids.VRAY_PROXY)
@@ -83,34 +85,42 @@ class Lookup:
                 self.missing.append(proxy.name)
             return None, proxy.lines + [proxy.refusal]
         found = self._file(proxy.path, check)
-        if isinstance(found, str):
+        if isinstance(found, vrmesh.TooLarge):
+            return None, proxy.lines + [self.past_cap(stand)]
+        if isinstance(found, vrmesh.VrmeshError):
             return None, proxy.lines + ["proxy: %r not read: %s" % (proxy.name, found)]
-        if vrmesh.weight(found.data) > self._left:
-            return None, proxy.lines + [past_cap()]
-        self._left -= vrmesh.weight(found.data)  # here, not when it is made: the data itself is held until then
-        self._paid.add(stand)
+        weight = vrmesh.weight(found.data)
+        if weight > self._left:
+            return None, proxy.lines + [self.past_cap(stand)]
+        self._left -= weight  # here, not when it is made: the data itself is held until then
+        self._paid[stand] = weight
         lines = proxy.lines + ["proxy: %r: %s" % (proxy.name, note) for note in found.notes]
         if found.frames > 1:
             lines.append("proxy: %r is animated (%d frames): its first frame is built, its playback is not followed"
                          % (proxy.name, found.frames))
         return _placed(found.data, proxy.flip, proxy.scale), lines
 
-    def room(self, stand, data, spend=False):
-        weight = 0 if stand in self._paid else vrmesh.weight(data)
+    def room(self, stand, data):
+        weight = vrmesh.weight(data) - self._paid.get(stand, 0)
         if weight > self._left:
             return False
-        if spend:
-            self._left -= weight
-            self._paid.discard(stand)
+        self._left -= weight
+        self._paid.pop(stand, None)
         return True
 
+    def past_cap(self, stand):
+        return PAST_CAP % (self._proxies[stand].name, MAX_PROXY_CORNERS)
+
+    def drop(self, stand):
+        self._left += self._paid.pop(stand, 0)
+
     def _file(self, path, check):
-        """The vrmesh.Proxy of the file at path or the reader's refusal, read for its first stand-in."""
+        """The vrmesh.Proxy of the file at path or the reader's VrmeshError, read for its first stand-in."""
         if path not in self._read:
             try:
                 self._read[path] = vrmesh.read(path, self._left, check=check)
             except vrmesh.VrmeshError as exc:
-                self._read[path] = str(exc)
+                self._read[path] = exc.with_traceback(None)  # a kept traceback would hold the file's arrays
         self._waiting[path] -= 1
         return self._read[path] if self._waiting[path] else self._read.pop(path)
 
@@ -151,11 +161,6 @@ class Lookup:
             raise MaxFileError("no parameter block (reference slot 0)")
         return pblock.ParamBlock2.from_chunk(scene.chunk(target), scene.refs(target), refs, len(scene),
                                              (entry.superclass, entry.class_id))
-
-
-def past_cap():
-    """The line of a proxy mesh past MAX_PROXY_CORNERS."""
-    return PAST_CAP % MAX_PROXY_CORNERS
 
 
 def names(missing):

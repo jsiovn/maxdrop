@@ -176,21 +176,30 @@ def _mapping(scene, mapped, m, issues, node):
 
 class _Ran(collections.namedtuple("_Ran", "key carrier done stop repeat fits")):
     """A run evaluated on one base: key, the mesh key up to its last evaluated modifier; carrier, the
-    convert.stackeval Carrier it gives; done, the modifiers applied (bottom first); stop, the index in the run of
-    the modifier that refused (None: none did); repeat, the issues every node of the run gets; fits, whether its
-    positions fit single precision (checked again only when an evaluator moved them)."""
+    convert.stackeval Carrier it gives (None: refused, _Runs.refuse); done, the modifiers applied (bottom first);
+    stop, the index in the run of the modifier that refused (None: none did); repeat, the issues every node of the run
+    gets; fits, whether its positions fit single precision (checked again only when an evaluator moved them)."""
     __slots__ = ()
 
 
 class _Runs:
     """The runs evaluated in one scene, per base object index {run key: _Ran}, and the shape stages {stage key:
     _Shaped} (_shaped), let go with the base's last node (drop); noted: the modifiers whose evaluator's notes were
-    named (once per modifier)."""
+    named (once per modifier); built: the keys of the _Rans a mesh was made of, where some are refused (refuse)."""
 
     def __init__(self):
         self.made = {}
         self.shaped = {}
         self.noted = set()
+        self.built = set()
+
+    def refuse(self, base, ran):
+        """No mesh was made of ran (_described's room): its arrays go (carrier None) unless a mesh has its key, which
+        another node may share. What it says of its modifiers stays, and it is not evaluated again."""
+        if ran.key not in self.built:
+            made = self.made[base]
+            for full in [full for full, r in made.items() if r is ran]:
+                made[full] = ran._replace(carrier=None)
 
     def drop(self, base):
         self.made.pop(base, None)
@@ -206,7 +215,7 @@ def _part(m):
 
 
 def _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges=None,
-                 refusal="geometry: not built", room=None):
+                 refusal="geometry: not built"):
     """The _Ran of the convert.stackeval Carrier carrier (base object index key[0], mesh key key) under the run (the
     UVW Maps and evaluated modifiers above it, bottom first: _evaluated), evaluated on first use (runs caches it
     per run key: every modifier's _part) and applied in order: a UVW Map as convert.uvwmap applies it (one not
@@ -218,8 +227,7 @@ def _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, met
     convert.stackeval key part. None when the positions do not fit single precision (MeshError: an issue), found
     before any UVW Map is read (the maps leave the positions as they are) and again after the run when an evaluator
     moved them; ranges caches per key as given and per run key whether they fit, a refusal (its issue starts with
-    refusal) then named on the first node only. room, a callable, is asked with the carrier's data before a run is
-    evaluated: None when it returns false (it names why)."""
+    refusal) then named on the first node only."""
     if ranges is not None and key in ranges:
         if not ranges[key]:
             return None
@@ -233,8 +241,6 @@ def _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, met
     full = key + tuple(_part(m) for m in run)
     ran = made.get(full)
     if ran is None:
-        if room is not None and not room(carrier.data):
-            return None
         ran = made[full] = _ran(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges, refusal)
     else:
         desc.issues.extend((node, x) for x in ran.repeat)
@@ -330,8 +336,8 @@ def _described(desc, ran, node, name, offset, meters, shading=None, check=None, 
     (_rim_edges): marked sharp, the weld would make them a hard seam. With Mirrors above right above the Shell
     (_seam; mirrors then those below it), ("seam", the settings and matrices of mirrors, those of above) before the
     shading entry; md.lowered and md.seam_issue say which of them go below the Shell (lowered()), and the rim is that
-    of mirrors and those. check goes to mesh_description. room, a callable, is asked with the mesh's data and True before
-    a mesh is made: None when it returns false (it names why)."""
+    of mirrors and those. check goes to mesh_description. room, a callable, is asked with the mesh's data before a mesh
+    is made: None when it returns false."""
     key, carrier = ran.key, ran.carrier
     part = _polygons_part(carrier.hidden, below)
     if part is not None:
@@ -346,7 +352,7 @@ def _described(desc, ran, node, name, offset, meters, shading=None, check=None, 
     md = desc.meshes.get(key)
     if md is None:
         data = carrier.data
-        if room is not None and not room(data, True):
+        if room is not None and not room(data):
             return None
         if part is not None:
             data, issues = _smoothed(data, carrier.hidden, below, offset, meters, check)

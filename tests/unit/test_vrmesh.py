@@ -301,13 +301,14 @@ class Damaged(unittest.TestCase):
         data = vrmesh([[(GEOMETRY, voxel(quad()))]])
         self.assertEqual(len(load(data, max_loops=6).data.loop_starts), 2)
         with mock.patch.object(vr.zlib, "decompressobj", side_effect=AssertionError("unpacked")):
-            self._refused(data, "6 face corners, more than the 5 there is room for", max_loops=5)
+            self._refused(data, "6 face corners, more than the 5 read here", max_loops=5)
             loose = vrmesh([[(GEOMETRY, voxel(mesh_channels(VERTS * 5, FACES)))]])
-            self._refused(loose, "20 vertices, more than the 6 there is room for", max_loops=6)
+            self._refused(loose, "20 vertices, more than the 6 read here", max_loops=6)
             many = {k: (UVW, FACES[:1] * 2) for k in range(9)}
             data = vrmesh([[(GEOMETRY, voxel(mesh_channels(VERTS, FACES, maps=many)))]])
-            self._refused(data, "54 map face corners, more than the 48 there is room for", max_loops=6)
-        self.assertEqual(vr.weight(load(data, max_loops=7).data), 7)
+            self._refused(data, "54 map face corners, more than the 48 read here", max_loops=16)
+            self._refused(data, "54 map face corners, more than the 51 read here", max_loops=17)
+        self.assertEqual(vr.weight(load(data, max_loops=18).data), 18)
 
     def test_counts(self):
         big = 1 << 31

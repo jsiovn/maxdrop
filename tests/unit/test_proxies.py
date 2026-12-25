@@ -34,6 +34,7 @@ from maxdrop_unit_tests.vrmesh_support import (  # noqa: E402
 
 proxies = importlib.import_module(_PKG + ".convert.proxies")
 report = importlib.import_module(_PKG + ".convert.report")
+scene_stack = importlib.import_module(_PKG + ".convert.scene.stack")
 assets = importlib.import_module(_PKG + ".reader.assets")
 classids = importlib.import_module(_PKG + ".reader.classids")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
@@ -301,8 +302,9 @@ class OneMesh(unittest.TestCase):
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Cap(unittest.TestCase):
-    """MAX_PROXY_CORNERS: each distinct mesh once, in the order of the nodes. proxy_voxels: 204 corners of
-    proxy_voxels.vrmesh (68 faces), as many flipped, 36 of proxy_frames, 144 of proxy_cut."""
+    """MAX_PROXY_CORNERS: each distinct mesh once, in the order of the nodes. proxy_voxels: 272 for proxy_voxels.vrmesh
+    (204 corners, but four mapping channels where three are free), as many flipped, 36 of proxy_frames, 144 of
+    proxy_cut."""
 
     def _built(self, cap, fixture="proxy_voxels"):
         with mock.patch.object(proxies, "MAX_PROXY_CORNERS", cap):
@@ -312,21 +314,21 @@ class Cap(unittest.TestCase):
         return {n.replace("FixtureVox", "") for n in built}, desc
 
     def test_all_of_them_at_exactly_their_corners(self):
-        built, desc = self._built(2 * 204 + 36 + 144)
+        built, desc = self._built(2 * 272 + 36 + 144)
         self.assertEqual(len(built), 8)
         self.assertEqual(len(lines_of(desc)), 3)
 
     def test_the_mesh_that_does_not_fit_is_a_placeholder(self):
-        built, desc = self._built(2 * 204 + 36 + 143)
+        built, desc = self._built(2 * 272 + 36 + 143)
         self.assertEqual(built, {"Proxy", "ProxyA", "ProxyB", "ProxyAInst", "ProxyFlip", "Frames", "FramesAnim"})
-        self.assertIn(("FixtureVoxCut", "proxy: 'proxy_cut.vrmesh' not read: 144 face corners, more than the 143 there "
-                                        "is room for"), lines_of(desc))
+        self.assertIn(("FixtureVoxCut", "proxy: 'proxy_cut.vrmesh' not built: the scene's proxies have more than 723 face "
+                                        "corners with it"), lines_of(desc))
 
     def test_a_flip_of_a_file_counts_again_an_instance_does_not(self):
-        built, desc = self._built(204 + 36)
+        built, desc = self._built(272 + 36)
         self.assertEqual(built, {"Proxy", "ProxyA", "ProxyB", "ProxyAInst", "Frames", "FramesAnim"})
-        self.assertIn(("FixtureVoxProxyFlip", "proxy: not built: the scene's proxies have more than 240 face corners "
-                                              "with it"), lines_of(desc))
+        self.assertIn(("FixtureVoxProxyFlip", "proxy: 'proxy_voxels.vrmesh' not built: the scene's proxies have more "
+                                              "than 308 face corners with it"), lines_of(desc))
 
     def test_an_offset_and_a_run_of_modifiers_count(self):
         """stack_xform's meshes as proxies of one square (6 corners): a mesh per distinct key, each counted."""
@@ -340,14 +342,47 @@ class Cap(unittest.TestCase):
         left = [n for n in short.nodes if n.kind == conv.EMPTY]
         self.assertEqual([i for i, r in short.issues], [n.index for n in left])  # one line each
         self.assertEqual({r for _i, r in short.issues}, {
-            "proxy: not built: the scene's proxies have more than 23 face corners with it"})
+            "proxy: 'a.vrmesh' not built: the scene's proxies have more than 23 face corners with it"})
         self.assertEqual({(n.applied, n.converted) for n in left}, {((), ())})
         self.assertEqual([len(n.applied) + len(n.converted) + len(n.modifiers) for n in short.nodes],
                          [len(n.applied) + len(n.converted) + len(n.modifiers) for n in whole.nodes])
 
-    def _xform(self, cap):
+    def test_a_mesh_that_is_there_costs_nothing(self):
+        """stack_emesh's nodes whose modifiers are all refused have the mesh of those without any."""
+        whole, short = self._xform(1000, "stack_emesh"), self._xform(6, "stack_emesh")
+        (key, only), = short.meshes.items()
+        self.assertGreater(len({n.modifiers for n in whole.nodes if n.index in only.users}), 1)
+        self.assertEqual(only.users, whole.meshes[key].users)
+        self.assertEqual({n.index for n in short.nodes if n.kind == conv.MESH}, set(only.users))
+
+    def test_a_refused_run_is_evaluated_once_and_not_kept(self):
+        runs = []
+        real = scene_stack._Runs.refuse
+
+        def refuse(made, base, ran):
+            real(made, base, ran)
+            runs.append([r.carrier for r in made.made[base].values() if r.key == ran.key])
+        with mock.patch.object(scene_stack._Runs, "refuse", refuse):
+            self._xform(6 * 3 + 5)
+        self.assertTrue(runs)
+        self.assertEqual({carrier for run in runs for carrier in run}, {None})
+
+    def test_a_mesh_out_of_range_gives_its_corners_back(self):
+        """The first file's mesh is refused for its positions: the next ones have its room."""
+        real = proxies.vrmesh.read
+
+        def read(path, *args, **options):
+            file = real(path, *args, **options)
+            if path.endswith("proxy_voxels.vrmesh"):
+                file.data.positions[0, 0] = numpy.nan
+            return file
+        with mock.patch.object(proxies.vrmesh, "read", read):
+            built, _desc = self._built(272 + 144)
+        self.assertEqual(built, {"Cut"} | {"Frames", "FramesAnim"})
+
+    def _xform(self, cap, fixture="stack_xform"):
         with one_file(), mock.patch.object(proxies, "MAX_PROXY_CORNERS", cap):
-            return _described(os.path.join(FIXTURES, "stack_xform.max"))
+            return _described(os.path.join(FIXTURES, fixture + ".max"))
 
 
 class Names(unittest.TestCase):
