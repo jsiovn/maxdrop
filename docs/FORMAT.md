@@ -4751,7 +4751,8 @@ it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureD
   the object's box / 10. The map is converted as a data input, without the slot's amount.
 - `environment.displacing()` reads V-Ray's settings (153, 192, 233, 234); one that is not stored counts as created, a
   damaged one too, with a line.
-- A map that is one color, or equal levels, is a uniform move; a black CoronaColor under Corona none. Under Corona an
+- A VRayColor under V-Ray, a CoronaColor under Corona and equal levels are a uniform move; a black CoronaColor is none.
+  Any other map that comes to one color was not measured: a line. Under Corona an
   unevenly scaled node moves by the scale along the move over the mean of the three times the heights (FixtureDCMtlUneven).
 - Read are the pairings measured on a fixture: VRayMtl, VRayLightMtl, Physical Material and Standard (Blinn, channel 11)
   under V-Ray; CoronaPhysicalMtl, CoronaLegacyMtl and Physical Material under Corona. Any other is counted in the report. The

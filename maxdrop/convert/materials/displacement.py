@@ -35,6 +35,8 @@ from .. import displace, modifiers as rules, texmaps as _texmaps
 from .ir import Displacement, OBJECT, Users, WORLD
 from .values import mean
 
+# The renderer's own color map: the one class of a map of one color whose move was measured with it
+COLORS = {classids.VRAY_RENDERER: classids.VRAY_COLOR, classids.CORONA_RENDERER: classids.CORONA_COLOR}
 SLOT = "displacement"  # the key of the map's graph in MaterialIR.textures
 MAX_HEIGHT = 1e30  # beyond it a single-precision number of Blender's may overflow
 
@@ -49,6 +51,8 @@ NO_MAP = "its map converts to nothing: not converted"
 NOT_FOUND = "its image file was not found (%s): not converted"
 CONSTANT = "its map is one color: the whole surface moves by the same length"
 BLACK = "its map is a black CoronaColor, which moves nothing in Corona: not converted"
+OTHER_COLOR = ("its map (%s) comes to one color, whose move was measured for the renderer's own color map only: not "
+               "converted")
 NOTHING = "its map is one color that moves nothing: not converted"
 WATER = "its water level is not cut away"
 SHADER = "its map was not measured on the shader %s: not converted"
@@ -118,8 +122,9 @@ def _look(conv, m, ir):
     graph = ir.textures.get(SLOT)
     root = graph.root if graph is not None else None
     constant = _value(root) if isinstance(root, _texmaps.Constant) else None
-    if constant == 0.0 and conv.displacing.renderer == classids.CORONA_RENDERER and \
-            conv.is_class(d.map.index, classids.SC_TEXMAP, classids.CORONA_COLOR):
+    renderer = conv.displacing.renderer
+    own = conv.is_class(d.map.index, classids.SC_TEXMAP, COLORS[renderer])
+    if constant == 0.0 and own and renderer == classids.CORONA_RENDERER:
         _drop(ir, None)
         note(conv, m, ir, BLACK)
     elif d.uniform:
@@ -127,6 +132,9 @@ def _look(conv, m, ir):
     elif root is None:
         _drop(ir, None)
         note(conv, m, ir, NO_MAP)
+    elif constant is not None and not own:
+        _drop(ir, None)
+        note(conv, m, ir, OTHER_COLOR % conv._class_name(conv.graph.get(d.map.index)))
     elif constant is not None:
         h = d.low + (d.high - d.low) * (min(1.0, max(0.0, constant)) if d.clamp else constant)
         moves = h != 0.0 and abs(h) < MAX_HEIGHT

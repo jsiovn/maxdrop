@@ -355,15 +355,19 @@ class Slots(unittest.TestCase):
                 [r.rsplit("displacement: ", 1)[1] for _i, r in conv.stats.issues])
 
     def test_a_constant_map(self):
-        """A uniform move by the value as stored, clamped by V-Ray alone."""
-        C = texmaps.Constant
-        self.assertEqual(self._settled(CORONA, C(0.5), 1, 4), ((2.5, 2.5), False, [rule.CONSTANT]))
-        self.assertEqual(self._settled(CORONA, C((2.0, 2.0, 2.0)), 1, 4), ((7.0, 7.0), False, [rule.CONSTANT]))
-        self.assertEqual(self._settled(CORONA, C(0.0), 1, 4), ((1.0, 1.0), False, [rule.CONSTANT]))
-        self.assertEqual(self._settled(CORONA, C(0.0), 1, 4, classids.CORONA_COLOR), (None, False, [rule.BLACK]))
-        self.assertEqual(self._settled(CORONA, C(0.0), 2, 2, classids.CORONA_COLOR), (None, False, [rule.BLACK]))
-        self.assertEqual(self._settled(VRAY, C(2.0), 0, 3), ((3.0, 3.0), False, [rule.CONSTANT]))
-        self.assertEqual(self._settled(VRAY, C(0.0), 0, 3), (None, False, [rule.NOTHING]))
+        """A uniform move by the value as stored, clamped by V-Ray alone, for the renderer's own color map; any other
+        map that comes to one color was not measured."""
+        C, own_v, own_c = texmaps.Constant, classids.VRAY_COLOR, classids.CORONA_COLOR
+        self.assertEqual(self._settled(CORONA, C(0.5), 1, 4, own_c), ((2.5, 2.5), False, [rule.CONSTANT]))
+        self.assertEqual(self._settled(CORONA, C((2.0,) * 3), 1, 4, own_c), ((7.0, 7.0), False, [rule.CONSTANT]))
+        self.assertEqual(self._settled(CORONA, C(0.0), 1, 4, own_c), (None, False, [rule.BLACK]))
+        self.assertEqual(self._settled(CORONA, C(0.0), 2, 2, own_c), (None, False, [rule.BLACK]))
+        self.assertEqual(self._settled(VRAY, C(2.0), 0, 3, own_v), ((3.0, 3.0), False, [rule.CONSTANT]))
+        self.assertEqual(self._settled(VRAY, C(0.0), 0, 3, own_v), (None, False, [rule.NOTHING]))
+        for renderer, other in ((VRAY, own_c), (CORONA, own_v), (VRAY, classids.OUTPUT_MAP), (VRAY, classids.BITMAP_TEX)):
+            for value in (0.0, 0.5):
+                found = self._settled(renderer, C(value), 1, 4, other)
+                self.assertEqual(found, (None, False, [rule.OTHER_COLOR % classids.name_of(classids.SC_TEXMAP, other)]))
 
     def test_equal_levels(self):
         """The map does not matter: a uniform move, also where it converts to nothing."""
