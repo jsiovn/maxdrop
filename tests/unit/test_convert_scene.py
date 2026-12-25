@@ -24,12 +24,12 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the loader)
-    _name, _oracle, _shading, _world_points, BBOX_TOLERANCE, conv, FIXTURES, MATRIX_TOLERANCE, numpy,
+    _described, _name, _oracle, _shading, _world_points, BBOX_TOLERANCE, conv, FIXTURES, MATRIX_TOLERANCE, numpy,
     ROOT,
 )
 from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     UV_LAYERS, SHARP_EDGES_POLY_BOX, SHARP_EDGES_EDITABLE_MESH, SHARP_EDGES_TALL_BOX, SHARP_EDGES_OPEN_BOX,
-    SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, FLAT_MESHES, PARTLY_FLAT,
+    SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, FLAT_MESHES, PARTLY_FLAT, PLAYED_PROXIES, PROXY_COUNTS,
     PRIMITIVE_CLASSES, PLACEHOLDERS, ISSUES, LIGHT_CLASSES, UNBUILT_LIGHTS, EMITTERS, SHARP_EDGES_SMOOTHED,
     SHARP_EDGES_SEGMENTED_BOX, SHARP_EDGES_DEFORM, SHARP_EDGES_TWO_SEGMENT_BOX, SHARP_EDGES_EDITS,
     SHARP_EDGES_CONTEXTS, SHARP_EDGES_EMESH, CURVES_UNDER_EXTRUDE, BUILT_BELOW, SHARP_EDGES_BASES, SHARP_EDGES_FFD_B,
@@ -127,7 +127,7 @@ class Fixtures(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.cases = [(_name(p), conv.read(p), _oracle(p)) for p in FIXTURES]
+        cls.cases = [(_name(p), _described(p), _oracle(p)) for p in FIXTURES]
 
     def test_units_follow_the_file(self):
         meters = {name: desc.meters for name, desc, _o in self.cases}
@@ -171,6 +171,8 @@ class Fixtures(unittest.TestCase):
                 if node.kind != conv.MESH or any(m != "UVW Map" for m in node.modifiers) or node.converted or \
                         (o["modifiers"] and not node.applied) or node.emitter is not None:
                     continue
+                if node.name in PLAYED_PROXIES:
+                    continue
                 if any(not m["enabled_in_views"] for m in o["modifiers"]):  # the oracle's box is the viewport's
                     continue  # test_modifier_switches.py
                 p = _world_points(node, desc.meshes[node.mesh]) / desc.meters
@@ -188,14 +190,18 @@ class Fixtures(unittest.TestCase):
                     and o["name"] not in CURVES_UNDER_EXTRUDE  # an Extrude on the shape
                 primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES
                 light = tuple(o["base_class_id"] or ()) in LIGHT_CLASSES and o["name"] not in UNBUILT_LIGHTS | EMITTERS
-                kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or o["name"] in EMITTERS else \
+                proxy = PROXY_COUNTS.get(o["name"])
+                kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or proxy is not None or \
+                    o["name"] in EMITTERS else \
                     conv.CURVE if o["shape"] else conv.LIGHT if light else \
                     conv.CAMERA if o["camera"] is not None else conv.EMPTY
                 self.assertEqual(node.kind, kind, "%s %s" % (name, node.name))
                 self.assertEqual(node.emitter is not None, o["name"] in EMITTERS, "%s %s" % (name, node.name))
                 if node.kind == conv.MESH and node.emitter is None:
                     md = desc.meshes[node.mesh]
-                    if o["name"] in BUILT_BELOW:
+                    if proxy is not None:
+                        self.assertEqual((len(md.positions), len(md.loop_starts)), proxy, "%s %s" % (name, node.name))
+                    elif o["name"] in BUILT_BELOW:
                         self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                          BUILT_BELOW[o["name"]], "%s %s" % (name, node.name))
                     elif name == "stack_smoothed" and any(c.kind == "SUBSURF" for c in node.converted):

@@ -9,8 +9,8 @@ import math
 from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
-from .. import cameras, colors, coronasky, environment, ies, lights, modifiers as rules, primitives, skylight, \
-    stackeval, tonemap, vraysky
+from .. import cameras, colors, coronasky, environment, ies, lights, modifiers as rules, primitives, proxies, \
+    skylight, stackeval, tonemap, vraysky
 from .descriptions import (
     _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
     MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
@@ -33,13 +33,15 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     scene's reader.assets.AssetTable, names the files of web and IES lights (None: not named); views, the file's
     convert.cameras.SavedViews, picks the scene camera (None: the first camera); cancel, a callable asked before each
     node of both walks and inside the read and description of a large mesh, ends it with Cancelled once it returns
-    true; files, a convert.textures.TextureIndex, finds the IES files of VRayIES lights (None: not looked up)."""
+    true; files, a convert.textures.TextureIndex, finds the IES files of VRayIES lights and, with assets, the mesh files
+    of VRayProxy objects (None: not looked up, a proxy is a placeholder without an issue)."""
     if not (math.isfinite(meters) and meters > 0):
         raise ValueError("meters per unit must be a positive number, not %r" % (meters,))
     check = _raising(cancel)
     t = controllers.Transforms(scene)
     stacks = reader_modifiers.Modifiers(scene)
     desc = SceneDescription(meters, unit)
+    proxy_files = proxies.Lookup(scene, files, assets) if files is not None and assets is not None else None
     order = scene.walk()
     found = {}  # node -> (reader Node, Stack or None), or the ChunkError its record or object stack raised
     shape_of = {}  # base object index -> reader Shape, or the text of the reader's refusal (_shape)
@@ -175,7 +177,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
             elif base is not None:
                 class_name = _class_name(scene, base)
                 if base not in data_of:
-                    data_of[base] = _base_mesh(scene, desc, base, i, built, check)
+                    data_of[base] = _base_mesh(scene, desc, base, i, built, check, proxy_files)
                 carrier = data_of[base]
                 if carrier is not None:
                     _stage, _ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, False) \
@@ -254,13 +256,20 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         _class_name(scene, issue.controller) if issue.controller is not None else ""
         for issue in t.issues if issue.reason == controllers.UNKNOWN_CLASS)
     desc.layers = _layer_descriptions(scene, layers)
+    if proxy_files is not None:
+        desc.proxies_missing = proxy_files.missing
     return desc
 
 
-def _base_mesh(scene, desc, base, node, built, check):
+def _base_mesh(scene, desc, base, node, built, check, proxy_files=None):
     """The convert.stackeval Carrier of base object base's mesh (an Editable Mesh, an Editable Poly or a primitive:
-    its kind from the class, its order from it: stackeval.order_of), None when the reader refuses it (an issue on
-    node) or reads no mesh of its class."""
+    its kind from the class, its order from it: stackeval.order_of; the file of a VRayProxy that proxy_files, a
+    convert.proxies.Lookup, finds: no kind), None when the reader refuses it (an issue on node) or reads no mesh of
+    its class."""
+    if proxy_files is not None and proxy_files.is_proxy(base):
+        data, lines = proxy_files.mesh(base, check)
+        desc.issues.extend((node, x) for x in lines)
+        return None if data is None else stackeval.of_base(data, None)
     try:
         data = geometry.read_mesh(scene, base, check)
     except geometry.GeometryError as exc:

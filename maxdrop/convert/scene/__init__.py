@@ -67,11 +67,15 @@ A standard primitive (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tu
 builds from its parameters (convert.primitives) and from there on is a mesh like any other, Slice and hemispheres
 included; one convert.primitives refuses (a PrimitiveError) is a placeholder (an issue).
 
+A VRayProxy becomes the mesh of its .vrmesh (convert.proxies), flipped and scaled as it says, found by describe(...,
+files) with the names of assets; without them it is a placeholder. A file that is not found, an Alembic file and one the
+reader refuses are a placeholder with an issue ("proxy: ..."); desc.proxies_missing names the files not found.
+
 A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a primitive built
-here or a shape read here, when it has no object, or when the reader refuses its geometry or its record; placeholders
-counts them by the class name of the file's class directory ("" when there is none). A Dummy helper (a group head is
-one) and a Target (the node a target camera or light aims at) are EMPTYs too, but that is their conversion, not a
-placeholder. A group head keeps its members as children: that is how 3ds Max stores a group.
+here, a proxy or a shape read here, when it has no object, or when the reader refuses its geometry or its record;
+placeholders counts them by the class name of the file's class directory ("" when there is none). A Dummy helper (a
+group head is one) and a Target (the node a target camera or light aims at) are EMPTYs too, but that is their
+conversion, not a placeholder. A group head keeps its members as children: that is how 3ds Max stores a group.
 
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its
@@ -98,7 +102,7 @@ the environment's map, VRaySky (convert.vraysky), CoronaSky (convert.coronasky) 
 describe(..., assets) takes the scene's reader.assets.AssetTable for the names of the web and IES files (read()
 reads it); describe(..., files), a convert.textures.TextureIndex, finds the IES file of a VRayIES or a photometric
 web light, read once per file (convert.ies.Lookup): the light's profile, and a VRayIES's power when it depends on it;
-without it the power is taken as the flux (an issue) and no light has a profile.
+without it the power is taken as the flux (an issue) and no light has a profile. It finds the .vrmesh files too.
 
 A camera (Free, Target, Physical, VRayPhysicalCamera) becomes a CAMERA (convert.cameras): the lens, sensor, shift,
 clipping and orthographic width that frame what 3ds Max renders. It is keyed by its base object index and, when its

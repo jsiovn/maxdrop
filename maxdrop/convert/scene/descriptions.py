@@ -215,10 +215,11 @@ class SceneDescription:
     view 3ds Max renders, or an issue says why), render the convert.cameras.RenderSettings (None when not stored),
     exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per
     file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
-    unknown_controllers and issues."""
+    unknown_controllers and issues, proxies_missing the file name of each issue that says a proxy's file was not found
+    (convert.proxies)."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
                  "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
-                 "exposure")
+                 "exposure", "proxies_missing")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
@@ -227,6 +228,7 @@ class SceneDescription:
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
         self.issues = []
+        self.proxies_missing = []
 
     @property
     def camera_exposure(self):

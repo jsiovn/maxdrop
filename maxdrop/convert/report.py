@@ -40,7 +40,7 @@ import os
 
 from .. import pathnames
 from ..reader import controllers
-from . import environment, lights, textures
+from . import environment, lights, proxies, textures
 
 MAX_LISTED = 50
 APPLIED, CONVERTED, IGNORED = "applied", "converted", "ignored"
@@ -67,6 +67,7 @@ class Report:
                  "materials_built", "materials", "wrappers", "grey_materials", "maps_peeled", "maps_unsupported",
                  "maps_approximated",
                  "sockets_skipped", "blender", "textures_found", "textures_missing", "texture_search_stopped",
+                 "proxies_missing",
                  "material_issues", "swatches", "world", "exposure", "exposure_source", "exposure_others")
 
     def __init__(self, source=""):
@@ -97,6 +98,7 @@ class Report:
         self.sockets_skipped = collections.Counter()  # Principled input name -> materials that needed it
         self.textures_found = []  # [(lookup rule name, files found)] in lookup order
         self.textures_missing, self.texture_search_stopped, self.material_issues = [], [], []
+        self.proxies_missing = []  # a file name per issue that says so (its placeholder is what is left out)
         self.swatches = ""  # how color swatches were made linear (the scene's gamma)
         self.world = ""  # what the scene's World is now, and the World it replaced (world_line)
 
@@ -122,16 +124,16 @@ class Report:
 
     @property
     def left_out(self):
-        """How many things were not converted: placeholders, nodes with modifiers not applied, texture files not
-        found, and the issues (_problems)."""
+        """How many things were not converted: placeholders (a proxy whose file was not found is one, its issue adds
+        nothing), nodes with modifiers not applied, texture files not found, and the issues (_problems)."""
         return (sum(self.placeholders.values()) + sum(self.modifiers.values()) + len(self.textures_missing)
                 + self._problems())
 
     def _problems(self):
-        """UV channels without room, unknown controllers, geometry errors, other issues and the material
-        problems."""
-        return (len(self.geometry_errors) + len(self.issues) + self.dropped_uv_layers + self.unknown_controller_nodes
-                + self.material_problems)
+        """UV channels without room, unknown controllers, geometry errors, other issues but those of proxy files not
+        found, and the material problems."""
+        return (len(self.geometry_errors) + len(self.issues) - len(self.proxies_missing) + self.dropped_uv_layers
+                + self.unknown_controller_nodes + self.material_problems)
 
     def summary(self):
         """(level, one line) for the operator's report."""
@@ -234,10 +236,12 @@ class Report:
         if self.sockets_skipped:
             lines.append("  Principled inputs not on Blender %s (not set), materials: %s" % (
                 self.blender or "this version", _counts(self.sockets_skipped)))
-        if self.textures_missing:
-            where = _in_pack(self.pack)
-            lines.append("  Textures not found: %d" % len(self.textures_missing))
-            lines += _listed([name + where(name) for name in self.textures_missing])
+        for title, files in (("Textures", self.textures_missing),
+                             ("Proxy files", proxies.names(self.proxies_missing))):
+            if files:
+                where = _in_pack(self.pack)
+                lines.append("  %s not found: %d" % (title, len(files)))
+                lines += _listed([name + where(name) for name in files])
         for title, items in (("Geometry errors", self.geometry_errors), ("Material issues", self.material_issues),
                              ("Other issues", self.issues)):
             if items:
@@ -376,6 +380,7 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
         rep.add_modifiers(CONVERTED, [m.class_name for m in getattr(node, "converted", ())])
     rep.placeholders.update(desc.placeholders)
     rep.unknown_controllers.update(desc.unknown_controllers)
+    rep.proxies_missing = list(getattr(desc, "proxies_missing", ()))
     labels = {node.index: node.name or "object %d" % node.index for node in desc.nodes}
     corona = getattr(desc, "exposure", None)
     if camera is not None:

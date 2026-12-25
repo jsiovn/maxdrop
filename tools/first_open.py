@@ -61,9 +61,9 @@ LIGHTS_SHARE_MIN = 0.5    # of the mean luminance that goes when the imported li
 NOT_LOADED = "texture not loaded"  # build.materials' issue of a texture file found that does not load
 # The first parts of issue reasons that name a topic, not an object (convert.scene, convert.texmaps, ops).
 TOPICS = {"light", "camera", "render", "modifiers", "transform", "primitive", "node", "geometry", "shape", "extrude",
-          "uvw map", "layer", "Keep Targets", NOT_LOADED, "map N"}
+          "uvw map", "layer", "Keep Targets", NOT_LOADED, "map N", "proxy"}
 _QUOTED = re.compile(r"(?<!\w)'[^']*'|\"[^\"]*\"")  # not the apostrophe of "sun's"
-_FILE = re.compile(r"\S*[\\/]\S*|[\w.-]+\.(?:ies|jpe?g|png|tga|tiff?|exr|hdr|bmp|psd|gif|dds|max|vrmesh)\b",
+_FILE = re.compile(r"\S*[\\/]\S*|[\w.-]+\.(?:ies|jpe?g|png|tga|tiff?|exr|hdr|bmp|psd|gif|dds|max|vrmesh|cgeo|abc)\b",
                    re.IGNORECASE)
 # What the report says of a dome light that did not give the World (convert.lights, convert.environment, pipeline).
 _DOME = re.compile(r"light: (?:dome light off: |a second dome light: |dome light not imported: "

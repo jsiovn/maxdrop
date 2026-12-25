@@ -113,14 +113,16 @@ UV_LAYERS = {
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
-    # the source of the .vrmesh with mapping channels 1 to 3, two boxes under displacement modifiers
-    "proxies": {"FixtureProxySource": ["UVMap", "UVChannel_2", "UVChannel_3"], "FixtureDispVRay": ["UVMap"],
-                "FixtureDispCorona": ["UVMap"]},
+    # the .vrmesh, its source and its two proxies with mapping channels 1 to 3, two boxes under displacement modifiers
+    "proxies": collections.defaultdict(lambda: ["UVMap", "UVChannel_2", "UVChannel_3"], {
+        "FixtureDispVRay": ["UVMap"], "FixtureDispCorona": ["UVMap"]}),
     # boxes and planes under VRayDisplacementMods or with a map in the material's displacement slot, V-Ray current
     "displacement_vray": collections.defaultdict(lambda: ["UVMap", "UVChannel_2"], {"FixtureDVMtlPlane": ["UVMap"]}),
     "displacement_vray_dense": ["UVMap"],
     "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
-    "proxy_voxels": ["UVMap", "UVChannel_2", "UVChannel_3"],  # its one mesh, a box; its VRayProxies are placeholders
+    # a box and the proxies of its .vrmesh; the animated box's and the plane's .vrmesh have channel 1 alone
+    "proxy_voxels": collections.defaultdict(lambda: ["UVMap", "UVChannel_2", "UVChannel_3"], {
+        "FixtureVoxFrames": ["UVMap"], "FixtureVoxFramesAnim": ["UVMap"], "FixtureVoxCut": ["UVMap"]}),
     "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
@@ -213,8 +215,8 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
-                "proxies": {"VRayProxy": 2, "CProxy": 1},  # their meshes are in files beside the scene
-                "proxy_voxels": {"VRayProxy": 10},
+                "proxies": {"CProxy": 1},  # its mesh is in a file; the VRayProxies' file is beside the scene
+                "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
                 "corona_proxy": {"CProxy": 6}}
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
@@ -386,7 +388,11 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                                 "Skylight"],
           "displacement_vray": ["modifiers: TurboSmooth above VRayDisplacementMod is not converted"] * 2,
           "displacement_corona": ["modifiers: TurboSmooth above CoronaDisplacementMod is not converted"],
-          "exposure_vray": [NO_DECAY]}  # its Omni
+          "exposure_vray": [NO_DECAY],  # its Omni
+          "proxy_voxels": ["proxy: 'fixture_missing.abc' not read: an Alembic file",
+                           "proxy: 'fixture_missing.vrmesh' not found"] + [
+                               "proxy: 'proxy_frames.vrmesh' is animated (2 frames): its first frame is built, its "
+                               "playback is not followed"] * 2}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -478,3 +484,16 @@ PARTLY_FLAT.update({"FixtureGeoSource": 1})
 # without one and the planes
 SHARP_EDGES_DETACHED_TOP = 8
 SHARP_EDGES_PROXIES.update({"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCPlane": 0})
+# the proxies: the box of FixtureProxySource; proxy_voxels' box, sphere and pyramid (a pyramid of no group: 12 edges, 8
+# flat faces); its animated box, one group per side; its plane, one group
+SHARP_EDGES_PROXIES.update({"FixtureProxy": 9, "FixtureProxyFlip": 9, "FixtureVoxCut": 0})
+PARTLY_FLAT.update({"FixtureProxy": 1, "FixtureProxyFlip": 1})
+SHARP_EDGES_PROXIES.update({"FixtureVoxProxy" + k: 9 + 12 for k in ("", "A", "B", "Flip")})
+PARTLY_FLAT.update({"FixtureVoxProxy" + k: 1 + 8 for k in ("", "A", "B", "Flip")})
+# (vertices, faces) of each VRayProxy with a file, from the sidecars: the oracle has none (base_verts null)
+PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
+                "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
+PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
+# the proxies of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the
+# file's first (tests/unit/test_proxies.py holds it to the sidecar)
+PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}

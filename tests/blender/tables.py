@@ -103,14 +103,16 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
-    # the source of the .vrmesh with mapping channels 1 to 3, two boxes under displacement modifiers
-    "proxies": {"FixtureProxySource": ["UVMap", "UVChannel_2", "UVChannel_3"], "FixtureDispVRay": ["UVMap"],
-                "FixtureDispCorona": ["UVMap"]},
+    # the .vrmesh, its source and its two proxies with mapping channels 1 to 3, two boxes under displacement modifiers
+    "proxies": {"FixtureDispVRay": ["UVMap"], "FixtureDispCorona": ["UVMap"],
+                None: ["UVMap", "UVChannel_2", "UVChannel_3"]},
     # boxes and planes under VRayDisplacementMods or with a map in the material's displacement slot, V-Ray current
     "displacement_vray": {"FixtureDVMtlPlane": ["UVMap"], None: ["UVMap", "UVChannel_2"]},
     "displacement_vray_dense": ["UVMap"],
     "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
-    "proxy_voxels": ["UVMap", "UVChannel_2", "UVChannel_3"],  # its one mesh, a box; its VRayProxies are placeholders
+    # a box and the proxies of its .vrmesh; the animated box's and the plane's .vrmesh have channel 1 alone
+    "proxy_voxels": {"FixtureVoxFrames": ["UVMap"], "FixtureVoxFramesAnim": ["UVMap"], "FixtureVoxCut": ["UVMap"],
+                     None: ["UVMap", "UVChannel_2", "UVChannel_3"]},
     "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
@@ -216,10 +218,14 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
                "daylight_vray": {"FixtureDayFloor": 0, None: 12},
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
-               "proxies": {"FixtureProxySource": 9, None: 12},  # a box of groups 0 (one face), 1 and 6
+               # a box of groups 0 (one face), 1 and 6, and its proxies; the displaced boxes
+               "proxies": {"FixtureDispVRay": 12, "FixtureDispCorona": 12, None: 9},
                "displacement_vray": {"FixtureDVMtlPlane": 0, None: 12},  # boxes with a group per side and a plane
                "displacement_vray_dense": 0,  # a plane
-               "proxy_voxels": 9,  # a box of groups 0 (one face), 1 and 6
+               # a box of groups 0 (one face), 1 and 6; its proxies hold a pyramid of no group too; an animated box with
+               # a group per side; a plane
+               "proxy_voxels": {"FixtureVoxSource": 9, "FixtureVoxFrames": 12, "FixtureVoxFramesAnim": 12,
+                                "FixtureVoxCut": 0, None: 9 + 12},
                "corona_proxy": 9,  # the same groups
                # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
                "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, None: 8},
@@ -235,6 +241,9 @@ PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
 PARTLY_FLAT.update({"FixtureEPClearSmooth": 2})  # stack_epoly: its two polygons whose group was cleared
 PARTLY_FLAT.update({"FixtureProxySource": 1})  # proxies: its face of group 0
 PARTLY_FLAT.update({"FixtureVoxSource": 1})  # proxy_voxels: its face of group 0
+PARTLY_FLAT.update({"FixtureProxy": 1, "FixtureProxyFlip": 1})  # the same face of their file
+# that face and the pyramid's eight
+PARTLY_FLAT.update({"FixtureVoxProxy" + k: 1 + 8 for k in ("", "A", "B", "AInst", "Flip")})
 PARTLY_FLAT.update({"FixtureGeoSource": 1})  # corona_proxy: its face of group 0
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
@@ -254,6 +263,7 @@ PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
     "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
     "FixtureCrnDay")})
 PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displacement_vray, displacement_vray_dense
+PLANE_NORMALS.update({"FixtureVoxCut": 1.0})  # proxy_voxels: a plane
 PLANE_NORMALS.update({"FixtureDCMtlPlane": 1.0, "FixtureDCPlane": 1.0})  # displacement_corona, displacement_corona_dense
 INSIDE_OUT = {"FixtureBoxInside"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
@@ -444,6 +454,7 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
           "FixtureTubeSlice", "FixtureTorusSlice", "FixtureEPScale"}
 HOLLOW.update({"FixtureCap" + k for k in ("Tube", "TubeSlice", "TubeSliceTwo", "TubeSliceDown", "Torus",
                                           "TorusSlice")})  # stack_smoothed_caps' tubes and tori
+HOLLOW.update({"FixtureVoxProxy" + k for k in ("", "A", "B", "AInst", "Flip")})  # a box, a sphere and a pyramid
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
@@ -514,6 +525,13 @@ EDIT_SPLINE_REFUSED = set()
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle's base counts count them, the mesh
 # and 3ds Max's evaluated one not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
+# (vertices, faces) of each VRayProxy whose .vrmesh is beside the scene (proxies, proxy_voxels), from the sidecars'
+# meshes: the oracle has no base mesh of a proxy
+PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
+                "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
+PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
+# of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the file's first
+PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 # the nodes under an approximated Noise (convert/stackeval/noise.py), from tools/fixtures/stack_noise.ms: the Noise's
 # reach per axis in file units, its strength (|N| < 1), with fractal times the sum of the octave weights 2^(-i H).
 # MaxDrop's pattern is not 3ds Max's: such a node's counts and layout are compared exactly, each side of its world

@@ -15,13 +15,19 @@ from .tables import (
 )
 
 
-def _irs(path):
-    """convert.scene.read of path and the slot plan of its materials, converted with the texture-map rules."""
-    from maxdrop.convert import materials as convert_materials
+def described(path):
+    """convert.scene.read of path with the files beside it (its proxies' .vrmesh), as the operator finds them."""
     from maxdrop.convert import scene as convert_scene
+    from maxdrop.convert import textures
+    return convert_scene.read(path, files=textures.TextureIndex(path))
+
+
+def _irs(path):
+    """described(path) and the slot plan of its materials, converted with the texture-map rules."""
+    from maxdrop.convert import materials as convert_materials
     from maxdrop.convert import texmaps as convert_texmaps
     from maxdrop.reader import assets, cfb, materials as reader_materials, scene as reader_scene
-    desc = convert_scene.read(path)
+    desc = described(path)
     with cfb.CompoundFile(path) as cf:
         sc = reader_scene.Scene.from_file(cf)
         graph = reader_materials.MaterialGraph(sc)

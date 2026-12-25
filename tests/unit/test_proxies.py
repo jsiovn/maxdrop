@@ -1,0 +1,243 @@
+# SPDX-FileCopyrightText: 2026 jsiovn
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Tests of maxdrop/convert/proxies.py through the scene description: no Blender. Every VRayProxy of the fixtures
+whose file is there against 3ds Max's mesh of it (the sidecars tests/fixtures/*.mesh.jsonl); the files that leave a
+placeholder; what the report says of them.
+
+    python -I -m unittest discover tests
+"""
+import importlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+import types
+import unittest
+from unittest import mock
+
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402
+    _described, _PKG, cfb, conv, numpy, reader_scene, ROOT, textures,
+)
+from maxdrop_unit_tests.vrmesh_support import (  # noqa: E402
+    channel, GEOMETRY, grid, mesh_channels, voxel, vrmesh, words,
+)
+
+proxies = importlib.import_module(_PKG + ".convert.proxies")
+report = importlib.import_module(_PKG + ".convert.report")
+assets = importlib.import_module(_PKG + ".reader.assets")
+classids = importlib.import_module(_PKG + ".reader.classids")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures")
+OWN_PLAYBACK = "FixtureVoxFramesAnim"  # shows a later frame in 3ds Max: anim_type, anim_offset, anim_speed
+NO_FILE = {"FixtureVoxMissing", "FixtureVoxAlembic"}
+SQUARE = ([(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 5)], [(0, 1, 2), (0, 2, 3)])
+
+
+def nodes_of(desc, class_name="VRayProxy"):
+    return {n.name: n for n in desc.nodes if n.class_name == class_name}
+
+
+def lines_of(desc):
+    names = {n.index: n.name for n in desc.nodes}
+    return [(names[i], reason) for i, reason in desc.issues if reason.startswith("proxy: ")]
+
+
+def square(**options):
+    return [(GEOMETRY, voxel(mesh_channels(*SQUARE, **options)))]
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Sidecars(unittest.TestCase):
+    """The mesh of a proxy node is 3ds Max's own, in object space and file units: flip and scale are in the sidecar."""
+
+    def _same(self, md, want, meters, label):
+        faces = want["faces"]
+        corners = md.loop_vertices.reshape(-1, 3)
+        self.assertEqual((len(md.positions), corners.tolist()), (len(want["verts"]), [f["v"] for f in faces]), label)
+        numpy.testing.assert_allclose(md.positions / meters, want["verts"], atol=1e-3, err_msg=label)
+        self.assertEqual((md.material_indices + 1).tolist(), [f["mat"] for f in faces], label)
+        self.assertEqual(md.sharp_faces.tolist(), [f["sg"] == 0 for f in faces], label)
+        layers = dict(md.uv_layers)
+        for name, key in (("UVMap", "uv"), ("UVChannel_3", "uv3")):
+            self.assertEqual(name in layers, faces[0][key] is not None, label)
+            if name in layers:
+                numpy.testing.assert_allclose(layers[name].reshape(-1, 3, 2), [[c[:2] for c in f[key]] for f in faces],
+                                              atol=1e-5, err_msg=label)
+
+    def test_every_proxy_with_a_file(self):
+        seen = set()
+        for fixture in ("proxies", "proxy_voxels"):
+            desc = _described(os.path.join(FIXTURES, fixture + ".max"))
+            with open(os.path.join(FIXTURES, fixture + ".mesh.jsonl"), encoding="utf-8") as f:
+                want = {d["name"]: d for d in map(json.loads, f) if "verts" in d and not d.get("frame")}
+            for name, node in nodes_of(desc).items():
+                if name in NO_FILE:
+                    self.assertEqual((node.kind, node.mesh), (conv.EMPTY, None), name)
+                    continue
+                self.assertEqual(node.kind, conv.MESH, name)
+                if name != OWN_PLAYBACK:
+                    self._same(desc.meshes[node.mesh], want[name], desc.meters, name)
+                seen.add(name)
+        self.assertEqual(len(seen), 10)
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Files(unittest.TestCase):
+    """proxies.max (FixtureProxy, and FixtureProxyFlip: flip_axis, scale 2.5) beside other files."""
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.scene = os.path.join(self.folder, "proxies.max")
+        shutil.copy(os.path.join(FIXTURES, "proxies.max"), self.scene)
+
+    def write(self, data):
+        with open(os.path.join(self.folder, "proxies.vrmesh"), "wb") as f:
+            f.write(data)
+
+    def placeholders(self, reason):
+        desc = _described(self.scene)
+        self.assertEqual(dict(desc.placeholders), {"VRayProxy": 2, "CProxy": 1})
+        self.assertEqual({n.kind for n in nodes_of(desc).values()}, {conv.EMPTY})
+        lines = [r for _n, r in lines_of(desc)]
+        self.assertTrue(lines)
+        self.assertEqual(set(lines), {reason})
+        return desc
+
+    def test_flip_then_scale(self):
+        self.write(vrmesh([square()]))
+        desc = _described(self.scene)
+        plain, flipped = (desc.meshes[nodes_of(desc)[n].mesh] for n in ("FixtureProxy", "FixtureProxyFlip"))
+        numpy.testing.assert_allclose(plain.positions / desc.meters, SQUARE[0], rtol=1e-6)
+        numpy.testing.assert_allclose(flipped.positions / desc.meters,
+                                      [(2.5 * x, -2.5 * z, 2.5 * y) for x, y, z in SQUARE[0]], rtol=1e-6)
+        self.assertEqual(lines_of(desc), [])
+
+    def test_a_file_not_found(self):
+        desc = self.placeholders("proxy: 'proxies.vrmesh' not found")
+        self.assertEqual(set(desc.proxies_missing), {"proxies.vrmesh"})
+        rep = report.gather(desc)
+        lines = rep.text().split("\n")
+        k = lines.index("  Proxy files not found: 1")  # each file once
+        self.assertEqual(lines[k + 1], "    proxies.vrmesh")
+        others = len(desc.issues) - len(desc.proxies_missing)
+        self.assertEqual(rep.left_out, 3 + sum(rep.modifiers.values()) + others)  # once, as its placeholder
+
+    def test_a_file_not_found_in_a_pack(self):
+        pack = types.SimpleNamespace(mode="unpacked", skipped={".vrmesh": 1})
+        text = report.gather(_described(self.scene), pack=pack).text()
+        self.assertIn("\n    proxies.vrmesh: the archive's .vrmesh files were skipped", text)
+
+    def test_a_damaged_file(self):
+        self.write(vrmesh([square()])[:60])
+        self.placeholders("proxy: 'proxies.vrmesh' not read: its voxel tables are at 158, outside the file's 60 bytes")
+        self.write(b"")
+        self.placeholders("proxy: 'proxies.vrmesh' not read: not a .vrmesh file")
+        self.write(vrmesh([square()], version=0x2001))
+        desc = self.placeholders("proxy: 'proxies.vrmesh' not read: version 0x2001 is not read (only 0x1000)")
+        self.assertEqual(desc.proxies_missing, [])
+
+    def test_a_wrong_sum_is_a_line(self):
+        channels = mesh_channels(*SQUARE)
+        channels[1] = channel(1, 12, words([v for f in SQUARE[1] for v in f], "i"), 0x402, stored=5)
+        self.write(vrmesh([[(GEOMETRY, voxel(channels))]]))
+        desc = _described(self.scene)
+        self.assertEqual({r for _n, r in lines_of(desc)},
+                         {"proxy: 'proxies.vrmesh': 1 of its 3 checksums do not match their data"})
+        self.assertEqual(len([n for n in nodes_of(desc).values() if n.kind == conv.MESH]), 2)
+
+    def test_without_a_lookup_a_placeholder_and_no_line(self):
+        self.write(vrmesh([square()]))
+        desc = conv.read(self.scene)
+        self.assertEqual((dict(desc.placeholders), lines_of(desc)), ({"VRayProxy": 2, "CProxy": 1}, []))
+
+    def test_a_file_is_read_once_per_import_and_again_by_the_next(self):
+        self.write(vrmesh([square()]))
+        with mock.patch.object(proxies.vrmesh, "read", side_effect=proxies.vrmesh.read) as read:
+            _described(self.scene)
+            self.assertEqual(read.call_count, 1)
+            self.write(vrmesh([square()], version=2))
+            self.placeholders("proxy: 'proxies.vrmesh' not read: version 0x2 is not read (only 0x1000)")
+            self.assertEqual(read.call_count, 2)
+
+    def test_a_cancel_ends_the_reading(self):
+        verts, faces, _uvw = grid(200, 200)
+        self.write(vrmesh([[(GEOMETRY, voxel(mesh_channels(verts, faces)))]]))
+        reads, read = [], proxies.vrmesh.read
+
+        def reading(*args, **options):
+            reads.append("started")
+            found = read(*args, **options)
+            reads.append("ended")
+            return found
+        with mock.patch.object(proxies.vrmesh, "read", reading), cfb.CompoundFile(self.scene) as cf:
+            with self.assertRaises(conv.Cancelled):
+                conv.describe(reader_scene.Scene.from_file(cf), assets=assets.AssetTable.from_file(cf),
+                              files=textures.TextureIndex(self.scene), cancel=lambda: bool(reads))
+        self.assertEqual(reads, ["started"])
+
+    def _stored(self, path):
+        """The description of the scene as if its proxies named path, and the paths a recording lookup opened or
+        listed."""
+        opened = []
+
+        def recording(real):
+            def call(target, *args, **options):
+                opened.append(os.fspath(target) if not isinstance(target, int) else "")
+                return real(target, *args, **options)
+            return call
+        entry = assets.AssetTable.entry
+
+        def stored(table, value):
+            found = entry(table, value)
+            return None if found is None else found._replace(path=path, resolved=path)
+        with mock.patch.object(assets.AssetTable, "entry", stored), \
+                mock.patch.object(proxies.vrmesh, "read", recording(proxies.vrmesh.read)), \
+                mock.patch.object(os, "scandir", recording(os.scandir)), \
+                mock.patch.object(os, "lstat", recording(os.lstat)), \
+                mock.patch.object(os, "stat", recording(os.stat)):
+            desc = conv.read(self.scene, files=textures.TextureIndex(self.scene))
+        return desc, opened
+
+    def test_a_network_path_is_never_opened(self):
+        for path in ("\\\\server\\share\\far.vrmesh", "//server/share/far.vrmesh"):
+            desc, opened = self._stored(path)
+            self.assertEqual({r for _n, r in lines_of(desc)}, {"proxy: 'far.vrmesh' not found"})
+            self.assertTrue(opened)  # the scene's own folder
+            self.assertEqual([p for p in opened if "server" in p], [])
+
+    def test_an_alembic_file_is_not_opened(self):
+        path = os.path.join(self.folder, "tree.ABC")
+        with open(path, "wb") as f:
+            f.write(b"Ogawa")
+        desc, opened = self._stored(path)
+        self.assertEqual({r for _n, r in lines_of(desc)}, {"proxy: 'tree.ABC' not read: an Alembic file"})
+        self.assertEqual([p for p in opened if p.endswith("ABC")], [])
+        self.assertEqual(desc.proxies_missing, [])
+
+    def test_no_file_named(self):
+        with mock.patch.object(assets.AssetTable, "entry", lambda table, value: None):
+            self.placeholders("proxy: no file named")
+
+    def test_past_single_precision_is_a_placeholder(self):
+        far = [(3e38, 0, 0), (0, 3e38, 0), (0, 0, 3e38)]
+        self.write(vrmesh([[(GEOMETRY, voxel(mesh_channels(far, [(0, 1, 2)])))]]))
+        desc = _described(self.scene)  # at a scale of 2.5 past it, in meters or not
+        self.assertEqual(nodes_of(desc)["FixtureProxyFlip"].kind, conv.EMPTY)
+        self.assertIn("geometry: not built", " ".join(r for _i, r in desc.issues))
+
+
+class Names(unittest.TestCase):
+    def test_each_file_once(self):
+        self.assertEqual(proxies.names(["b.vrmesh", "A.vrmesh", "a.VRMESH", "b.vrmesh"]), ["b.vrmesh", "A.vrmesh"])
+
+
+if __name__ == "__main__":
+    unittest.main()

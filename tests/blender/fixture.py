@@ -13,9 +13,10 @@ from mathutils import Vector
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
-    NOISE_REACH, PARTLY_FLAT, PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
+    NOISE_REACH, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
+    SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
-from .nodes import _irs
+from .nodes import _irs, described
 from .checks_objects import (
     check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_render,
     check_shapes_more, edited_shape,
@@ -31,7 +32,7 @@ def run_fixture(path, modules):
     with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
         oracle = json.load(f)
     empty_scene()
-    desc = convert_scene.read(path)
+    desc = described(path)
     _same, plan = _irs(path)
     result = bpy.ops.import_scene.maxdrop(filepath=path)
     check("%s: the operator finishes" % name, result == {'FINISHED'}, str(result))
@@ -98,7 +99,7 @@ def run_fixture(path, modules):
             check_curve(label, ob, edited_shape(path, o), meters)
             continue
         primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES  # built from its parameters
-        if o["base_verts"] is None and not primitive:
+        if o["base_verts"] is None and not primitive and o["name"] not in PROXY_COUNTS:
             want = CLASS_NAMES.get(o["base_class_name"], o["base_class_name"])
             check(label + ": placeholder empty", ob.type == 'EMPTY' and ob.get("maxdrop_class") == want,
                   "%s %r" % (ob.type, ob.get("maxdrop_class")))
@@ -112,7 +113,8 @@ def run_fixture(path, modules):
         world = [mw @ v.co for v in mesh.vertices]
         lo = [min(p[k] for p in world) / meters for k in range(3)]
         hi = [max(p[k] for p in world) / meters for k in range(3)]
-        if not o["modifiers"]:  # the oracle's box is after the modifiers, the base mesh is built
+        if not o["modifiers"] and o["name"] not in PLAYED_PROXIES:
+            # the oracle's box is after the modifiers, the base mesh is built
             check(label + ": world bounding box", close(lo, o["bbox_min"], BBOX_TOLERANCE)
                   and close(hi, o["bbox_max"], BBOX_TOLERANCE),
                   "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"],
@@ -142,7 +144,7 @@ def run_fixture(path, modules):
                   (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
         else:
             check(label + ": vertex and face counts", (len(mesh.vertices), len(mesh.polygons)) ==
-                  LIVE_COUNTS.get(o["name"], (o["base_verts"], o["base_faces"])),
+                  LIVE_COUNTS.get(o["name"], PROXY_COUNTS.get(o["name"], (o["base_verts"], o["base_faces"]))),
                   "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))
         uv = [layer.name for layer in mesh.uv_layers]
         if listed:
@@ -176,7 +178,7 @@ def run_fixture(path, modules):
                        and shading_of[h] == shading_of[o["handle"]]]  # a converted smoother's shading: own mesh
         check(label + ": objects sharing the mesh = oracle instances with its offset", sharing == same_offset,
               str(sharing))
-        box = (lo, hi) if o["modifiers"] else (o["bbox_min"], o["bbox_max"])
+        box = (lo, hi) if o["modifiers"] or o["name"] in PLAYED_PROXIES else (o["bbox_min"], o["bbox_max"])
         center = (Vector(box[0]) + Vector(box[1])) * (meters / 2.0)
         normal_matrix = mw.to_3x3().inverted().transposed()
         faces = [p for p in mesh.polygons if p.area > 1e-12]  # a cone's tip cap: its points all in one place
@@ -274,7 +276,8 @@ def run_fixture(path, modules):
     check("%s: each modifier applied or not" % name, split == [len(o["modifiers"]) for o in nodes], str(split))
     modified = sum(len(set(n.modifiers)) for n in desc.nodes)
     applied = sum(len(set(n.applied)) for n in desc.nodes)
-    issues = len(desc.issues)  # the issues a fixture is made to raise (tests/unit/convert_scene_tables_support.py)
+    # a proxy file not found counts as its placeholder alone, whatever its line
+    issues = len(desc.issues) - len(desc.proxies_missing)  # the issues a fixture is made to raise (tests/unit/convert_scene_tables_support.py)
     check("%s: the report counts each applied modifier" % name, sum(rep.modifiers_applied.values()) == applied,
           str(dict(rep.modifiers_applied)))
     converted = sum(len({m.class_name for m in n.converted}) for n in desc.nodes)
