@@ -3760,12 +3760,12 @@ Under the **Physical Camera control** the image is multiplied by 526.49 · 2^−
 exposure of a VRayPhysicalCamera without the lens term, by that of the VRayPhysicalCamera named in 51 (mode 105, that
 camera's lens term included; no node picked: the default pixel of mode 107) or by 0.093897 · 2^−EV (mode 106, EV its
 52: −3.4128 − EV stops; −6, 0, 3 and 12 tried), and by its white balance (54, the rule above; the default is not
-neutral: 1.146, 0.964, 0.889), but in mode 105 by the picked camera's instead. Modes 104 and 108 to 110 render 1 /
-1500. A Free, Target or Physical camera gets it, a Physical one without its own exposure value; a VRayPhysicalCamera
-never does (exposure on: its own; off: none). The factor is the same over the floor's Omni, a 128 grey background, an
-environment image, a VRaySun, a VRaySky, a self-lit plane and a VRayLight sphere in watts, within 0.01 %, 2 % more over
-a dome (0.03167; not looked into). In mode 105 the node's exposure mode counts (0: no exposure, 1, 2) and its white
-balance (0.692, 0.923, 1.385 for 200 150 100; the control's own was white), its vignetting does not (the center mean).
+neutral: 1.146, 0.964, 0.889). Modes 104 and 108 to 110 render 1 / 1500. A Free, Target or Physical camera gets it, a
+Physical one without its own exposure value; a VRayPhysicalCamera never does (exposure on: its own; off: none). The
+factor is the same over the floor's Omni, a 128 grey background, an environment image, a VRaySun, a VRaySky, a self-lit
+plane and a VRayLight sphere in watts, within 0.01 %, 2 % more over a dome (0.03167; not looked into). In mode 105 the
+node's exposure mode counts (0: no exposure, 1, 2) and its white balance (0.692, 0.923, 1.385 for 200 150 100; the
+control's own was white), its vignetting does not (the center mean).
 
 The exposure_vray fixture (maxdrop-r9a.10) confirms the three modes on a committed file: rendered through its Free
 camera with linear color mapping, the mode changed in the session, 8 x 8 pixels of the background over the same without

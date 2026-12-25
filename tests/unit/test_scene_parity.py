@@ -4,8 +4,8 @@
 
 """The reader against 3ds Max's oracle (tests/fixtures/<name>.oracle.json, docs/ORACLE.md) outside the material graph,
 on every committed fixture: every parameter of every light's and camera's blocks, the environment, the exposure
-control, the renderer's environment, exposure and displacement parameters and Corona's tone-mapping operators. No
-Blender.
+control, the renderer's environment, exposure and displacement parameters and Corona's tone-mapping operators; and the
+factors V-Ray renders under its exposure control (exposure_vray.measured.jsonl) against their rule. No Blender.
 
     python -I -m unittest discover tests
 """
@@ -177,7 +177,7 @@ class VRayExposureControl(unittest.TestCase):
     """exposure_vray: the camera picked in V-Ray's exposure control, which the oracle does not name, and the factors
     V-Ray 5.2 rendered (exposure_vray.measured.jsonl, tools/fixtures/exposure_vray.ms) against the rule of
     docs/FORMAT.md, "Exposure control, measured"."""
-    TOLERANCE = 1e-3  # relative
+    TOLERANCE = 1e-4  # relative: the picked camera's white balance moves a channel by 4e-4
 
     @classmethod
     def setUpClass(cls):
