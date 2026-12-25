@@ -8,6 +8,7 @@ placeholder; what the report says of them.
 
     python -I -m unittest discover tests
 """
+import contextlib
 import importlib
 import io
 import json
@@ -52,6 +53,24 @@ def lines_of(desc):
 
 def square(**options):
     return [(GEOMETRY, voxel(mesh_channels(*SQUARE, **options)))]
+
+
+@contextlib.contextmanager
+def one_file():
+    """Every Editable Mesh and Editable Poly is taken for a VRayProxy of one .vrmesh, a square, meanwhile; yields its
+    vrmesh.Proxy. No fixture has a proxy under modifiers."""
+    data = vrmesh([square()])
+    file = proxies.vrmesh.read_stream(io.BytesIO(data), len(data))
+    meshes = (classids.EDITABLE_MESH, classids.EDITABLE_POLY)
+
+    def is_proxy(lookup, base):
+        return any(lookup.scene.is_a(base, classids.SC_GEOMOBJECT, cid) for cid in meshes)
+
+    def proxy(lookup, base):
+        return proxies._Proxy("a.vrmesh", "a.vrmesh", None, False, False, 1.0, [])
+    with mock.patch.object(proxies.Lookup, "is_proxy", is_proxy), mock.patch.object(proxies.Lookup, "_proxy", proxy), \
+            mock.patch.object(proxies.vrmesh, "read", lambda *args, **options: file):
+        yield file
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
@@ -266,14 +285,7 @@ class OneMesh(unittest.TestCase):
         with one has the mesh its own XForms make of the file's."""
         path = os.path.join(FIXTURES, "stack_xform.max")
         plain = conv.read(path)
-        data = vrmesh([square()])
-        file = proxies.vrmesh.read_stream(io.BytesIO(data), len(data))
-        same = proxies._Proxy("a.vrmesh", "a.vrmesh", None, False, False, 1.0, [])
-        with mock.patch.object(proxies.Lookup, "is_proxy", lambda lookup, base: lookup.scene.is_a(
-                base, classids.SC_GEOMOBJECT, classids.EDITABLE_MESH) or lookup.scene.is_a(
-                base, classids.SC_GEOMOBJECT, classids.EDITABLE_POLY)), \
-                mock.patch.object(proxies.Lookup, "_proxy", lambda lookup, base: same._replace(lines=[])), \
-                mock.patch.object(proxies.vrmesh, "read", lambda *a, **k: file):
+        with one_file() as file:
             desc = _described(path)
         self.assertEqual([n.applied for n in desc.nodes], [n.applied for n in plain.nodes])
         bases = {n.mesh[0] for n in desc.nodes}
@@ -285,6 +297,57 @@ class OneMesh(unittest.TestCase):
         moved = [desc.meshes[n.mesh].positions.tolist() for n in desc.nodes if n.applied == ("XForm",)]
         self.assertGreater(len(moved), 1)
         self.assertNotEqual(moved[0], (file.data.positions * desc.meters).tolist())
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Cap(unittest.TestCase):
+    """MAX_PROXY_CORNERS: each distinct mesh once, in the order of the nodes. proxy_voxels: 204 corners of
+    proxy_voxels.vrmesh (68 faces), as many flipped, 36 of proxy_frames, 144 of proxy_cut."""
+
+    def _built(self, cap, fixture="proxy_voxels"):
+        with mock.patch.object(proxies, "MAX_PROXY_CORNERS", cap):
+            desc = _described(os.path.join(FIXTURES, fixture + ".max"))
+        built = {n.name for n in nodes_of(desc).values() if n.kind == conv.MESH}
+        self.assertEqual(desc.placeholders["VRayProxy"], len(nodes_of(desc)) - len(built))
+        return {n.replace("FixtureVox", "") for n in built}, desc
+
+    def test_all_of_them_at_exactly_their_corners(self):
+        built, desc = self._built(2 * 204 + 36 + 144)
+        self.assertEqual(len(built), 8)
+        self.assertEqual(len(lines_of(desc)), 3)
+
+    def test_the_mesh_that_does_not_fit_is_a_placeholder(self):
+        built, desc = self._built(2 * 204 + 36 + 143)
+        self.assertEqual(built, {"Proxy", "ProxyA", "ProxyB", "ProxyAInst", "ProxyFlip", "Frames", "FramesAnim"})
+        self.assertIn(("FixtureVoxCut", "proxy: 'proxy_cut.vrmesh' not read: 144 face corners, more than the 143 there "
+                                        "is room for"), lines_of(desc))
+
+    def test_a_flip_of_a_file_counts_again_an_instance_does_not(self):
+        built, desc = self._built(204 + 36)
+        self.assertEqual(built, {"Proxy", "ProxyA", "ProxyB", "ProxyAInst", "Frames", "FramesAnim"})
+        self.assertIn(("FixtureVoxProxyFlip", "proxy: not built: the scene's proxies have more than 240 face corners "
+                                              "with it"), lines_of(desc))
+
+    def test_an_offset_and_a_run_of_modifiers_count(self):
+        """stack_xform's meshes as proxies of one square (6 corners): a mesh per distinct key, each counted."""
+        whole = self._xform(1000)
+        self.assertEqual([r for _i, r in whole.issues], [])
+        meshes = len(whole.meshes)
+        self.assertGreater(meshes, 3)
+        self.assertEqual(len(self._xform(6 * meshes).meshes), meshes)
+        short = self._xform(6 * 3 + 5)
+        self.assertEqual(len(short.meshes), 3)
+        left = [n for n in short.nodes if n.kind == conv.EMPTY]
+        self.assertEqual([i for i, r in short.issues], [n.index for n in left])  # one line each
+        self.assertEqual({r for _i, r in short.issues}, {
+            "proxy: not built: the scene's proxies have more than 23 face corners with it"})
+        self.assertEqual({(n.applied, n.converted) for n in left}, {((), ())})
+        self.assertEqual([len(n.applied) + len(n.converted) + len(n.modifiers) for n in short.nodes],
+                         [len(n.applied) + len(n.converted) + len(n.modifiers) for n in whole.nodes])
+
+    def _xform(self, cap):
+        with one_file(), mock.patch.object(proxies, "MAX_PROXY_CORNERS", cap):
+            return _described(os.path.join(FIXTURES, "stack_xform.max"))
 
 
 class Names(unittest.TestCase):

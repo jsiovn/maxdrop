@@ -4317,7 +4317,7 @@ Two geometry classes whose mesh is in a file beside the scene. `proxies` shows b
 (`proxies.vrmesh`); `proxy_voxels` shows ten VRayProxy nodes and three more files: `proxy_voxels.vrmesh` (three meshes
 in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
 voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`. What only scratch files showed is
-marked *probe*. MaxDrop makes a placeholder of both nodes today.
+marked *probe*. MaxDrop makes a mesh of a VRayProxy and a placeholder of a Corona proxy.
 
 | Class | Block 0 |
 |---|---|
@@ -4342,6 +4342,13 @@ marked *probe*. MaxDrop makes a placeholder of both nodes today.
   first and second frame (`FixtureVoxFrames`). `FixtureVoxFramesAnim` (1, 1.0, 0.5) shows the file at `anim_offset` +
   `anim_speed` x the scene frame: its second frame at frame 0; at frame 1, half a frame past the file's last, the
   vertices of that frame + 0.5 x channel 7.
+
+What MaxDrop follows of a VRayProxy (`maxdrop/convert/proxies.py`): the file, looked up by the rules of the textures,
+`flip_axis` and `proxy_scale` (an animated one at frame 0). An animated file gives its first frame with a line; its
+playback, `display`, the list of the objects shown and the import switches (6, 7, 38, 39) are not followed, and an
+Alembic file is not read. The proxies of one file, flip and scale are one mesh. The distinct proxy meshes of a scene may
+have 2^24 face corners together (5.6 million triangles): with 5,592,000 triangles in two meshes of one mapping channel
+Blender 5.2 peaked at 1.22 GB, against 0.24 GB with proxies of 12 triangles (maxdrop-r9a.13).
 
 ### The .vrmesh file
 

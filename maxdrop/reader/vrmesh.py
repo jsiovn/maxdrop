@@ -267,7 +267,7 @@ def _totals(voxels, max_loops):
               (corners * len(maps), min(MAPS * max_loops, geometry.MAX_LOOPS), "map face corners"))
     for n, limit, what in limits:
         if n > limit:
-            raise VrmeshError("%d %s, more than the %d read here" % (n, what, limit))
+            raise VrmeshError("%d %s, more than the %d there is room for" % (n, what, limit))
 
 
 def _data(f, c, asked):
