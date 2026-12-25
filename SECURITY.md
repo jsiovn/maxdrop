@@ -84,13 +84,14 @@ are read by MaxDrop too; the parser inherited from io_scene_max is gone. What it
   rest of the scene is imported.
 
 The `.max` reader is fuzzed: the plain test suite runs a fixed slice of mutated fixtures (and mutated scene packs) on
-every change, and this version was run against 100,000 mutations of every `.max` fixture (bits flipped, files cut,
-chunk sizes and counts set to extremes, directory entries, FAT entries and sectors bent), each required to read,
-be refused, or fail only in the material conversion the import already guards, within 5 seconds, with no worker
-process going past 1 GB. Fuzzing finds defects; it does not prove there are none. A hostile file can still make
-Blender use a lot of memory or take long within those caps, and a defect can still stop the import with a Python
-error. Memory safety is Python's, so the realistic risk is a hang or a crash of that Blender session, not
-code execution: treat files from unknown sources with the usual care and save your work before importing.
+every change, and this version was run against 100,000 mutations of each `.max` fixture new in it (bits flipped, files
+cut, chunk sizes and counts set to extremes, directory entries, FAT entries and sectors bent), each required to read,
+be refused, or fail only in the material conversion the import already guards, within 5 seconds, with no worker process
+going past 1 GB. The fixtures there were before 1.0.0 had as many each, at that time; those added from 1.0.1 to 1.3.0
+are in the fixed slice alone. Fuzzing finds defects; it does not prove there are none. A hostile file can still make
+Blender use a lot of memory or take long within those caps, and a defect can still stop the import with a Python error.
+Memory safety is Python's, so the realistic risk is a hang or a crash of that Blender session, not code execution:
+treat files from unknown sources with the usual care and save your work before importing.
 
 Scene packs are fuzzed the same way (central directory, local headers, names, sizes, flags, compression methods,
 attributes, truncation): each must unpack into its own folder or be refused, never write outside it or leave a
