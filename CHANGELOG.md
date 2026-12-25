@@ -51,6 +51,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Modifiers: an Edit Poly that is switched off, or off in renders, is left out, as 3ds Max leaves it out: it was
   applied. The same switches of VRayDisplacementMod and CoronaDisplacementMod are read, and a name given to one of
   the three.
+- Corona's Photographic Exposure under a Physical camera whose f-number or shutter is damaged in the file is a line in
+  the report: the default value was taken instead.
 
 ## [1.3.0] - 2026-12-24
 

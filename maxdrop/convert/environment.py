@@ -325,7 +325,8 @@ def _overrides(scene, renderer, issues):
 
 
 def _renderer_block(scene, renderer, slot, block_id):
-    """The ParamBlock2 of that id at reference slot of the renderer at object index renderer, None without it."""
+    """The ParamBlock2 of that id at reference slot of the renderer at object index renderer, or of the exposure control
+    there (convert.exposure), None without it."""
     refs = scene.refs(renderer)
     i = refs.get(slot)
     if i is None or not scene.is_a(i, classids.SC_PARAMETER_BLOCK2, classids.PARAM_BLOCK2):

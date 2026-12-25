@@ -131,8 +131,8 @@ class PhysicalCameraControl(Fixture):
 
     def test_the_report(self):
         text = report.gather(self.described()).text().split("\n")
-        self.assertIn("Render size: 640 x 480; scene camera: %s; exposure: 0.896406 (%s); other cameras' exposures, not "
-                      "applied: %s 3.54026" % (MANUAL, NAME, TARGET), text)
+        self.assertIn("Render size: 640 x 480; scene camera: %s; exposure: 0.896406 (%s); other cameras' exposures, "
+                      "not applied: %s 3.54026" % (MANUAL, NAME, TARGET), text)
 
     def test_the_renders_of_a_physical_camera(self):
         """The rows of docs/FORMAT.md's table: the pixel over that without a control, 0.9986; the defaults of a new
@@ -228,6 +228,22 @@ class PhysicalCameraControl(Fixture):
         self.check_none(self.described({6: 2}),
                         self.of_control(X.NO_EXPOSURE, X.UNKNOWN % ("choice of the exposure value", 2)))
         self.assertIsNotNone(self.described({7: pblock.Animated(3)}).view_exposure)  # no camera here gets it
+
+    def test_a_parameter_that_only_some_cameras_need(self):
+        """The compensation is for a Physical camera's own value: a Free camera keeps the global one, and the line says
+        so whichever comes first."""
+        own = {C.CLASS: C.PHYSICAL, "exposure_gain": 1, "exposure_value": 6.0, "balance": (0, 0, 6500.0, None),
+               "edges": (0, 1.0)}
+        block = _changed(E._renderer_block(self.scene, self.control, 0, 0), {8: pblock.Animated(3)})
+        for order in (("free", "own"), ("own", "free")):
+            cds = [C.CameraDescription((key, None), key) for key in order]
+            for i, cd in enumerate(cds):
+                cd.users.append(i)
+            with mock.patch.object(E, "_renderer_block", return_value=block):
+                got = X.expose(self.scene, self.env, cds, {"free": {C.CLASS: C.FREE}, "own": own}, True)
+            self.assertEqual(got, ([], [X.OF % (NAME, X.SOME % X.NO_NUMBER % "exposure compensation")]))
+            self.assertEqual({cd.name: (cd.exposure, cd.exposure_source) for cd in cds},
+                             {"free": (math.log2(526.49) - 9.5, NAME), "own": (None, "")})
 
     def test_a_parameter_of_the_camera_that_cannot_be_used(self):
         """Each camera's line, the scene's exposure left alone."""

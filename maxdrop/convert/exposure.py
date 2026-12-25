@@ -57,6 +57,7 @@ UNREAD = "the exposure control cannot be read (%s): not imported"
 OF = "%s: %s"  # the control's name, one of the lines below
 NOT_IMPORTED = "not imported: 3ds Max may show the scene brighter, darker or in other colors"
 NO_EXPOSURE = "its exposure is not imported: %s"
+SOME = "its exposure is not imported for some cameras: %s"  # the others have it
 SCANLINE = "the Scanline Renderer is current, which applies it as a tone curve"
 RENDERER = "the current renderer is %s, under which it was not measured"
 VIEW = "the view 3ds Max renders is not stored or looks through no imported camera, which was not measured"
@@ -118,7 +119,7 @@ def expose(scene, env, cds, params, looks):
         return [], [UNREAD % exc]
     except _Refused as exc:
         return [], [OF % (name, NO_EXPOSURE % exc)]
-    of_cameras, issues = [], []
+    of_cameras, issues, refused = [], [], []
     for cd in cds:
         values = params[cd.key[0]]
         if values[cameras.CLASS] == cameras.VRAY and values["exposure"]:
@@ -134,10 +135,12 @@ def expose(scene, env, cds, params, looks):
         except _CameraRefused as exc:
             theirs = [NO_EXPOSURE % exc]
         except _Refused as exc:
-            its = [NO_EXPOSURE % exc]
+            refused.append(str(exc))
         of_cameras.extend((cd.users[0], x) for x in theirs)
-        issues.extend(x for x in (OF % (name, y) for y in its) if x not in issues)
-    return of_cameras, issues
+        issues.extend(OF % (name, x) for x in its)
+    line = SOME if any(cd.exposure_source for cd in cds) else NO_EXPOSURE
+    issues.extend(OF % (name, line % x) for x in refused)
+    return of_cameras, list(dict.fromkeys(issues))
 
 
 def _number(block, pid, what):

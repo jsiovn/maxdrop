@@ -82,8 +82,8 @@ the oracle's; cameras' shifts and sensors from its script (CAMERA_SHIFTS, CAMERA
 CAMERA_DOF's focus distance and f-stop. A fixture with a camera: the scene's render size is the oracle's, and
 scene.camera the oracle's render camera (cameras: CamTarget, the locked render view; exposure: FixtureExpPhysical) or
 else the first camera (lookat: FixtureCam), the view exposure the scene camera's (SCENE_EXPOSURE), else
-kept; cameras holds eleven camera objects with a Camera each. Without a camera the scene's render size and camera stay as they
-were.
+kept; cameras holds eleven camera objects with a Camera each. Without a camera the scene's render size and camera stay
+as they were.
 Each fixture's import report is published (build.report) and must say nothing was left out; the one the
 operator published for vray_wrappers lists its peeled wrapper by class (its VRayBlendMtl's coats are layers, its
 VRay2SidedMtl lets light through).
