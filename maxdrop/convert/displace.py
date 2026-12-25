@@ -2,19 +2,36 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The displacement modifiers, VRayDisplacementMod and CoronaDisplacementMod: what the file says of one, and why it is
-not built.
+"""The displacement modifiers, VRayDisplacementMod and CoronaDisplacementMod: what a Displace modifier needs to move the
+surface as V-Ray 5.2 and Corona 12 do, or the reason there is none.
 
     facts = of_stack(scene, modifiers, renderer)    # a Facts per modifier of a stack (reader Modifiers) that counts
     facts[0].reason, facts[0].role                  # why it is not built whatever its map is, or None; what it does
+    m = move(facts[0], scales(world), diagonal, meters)     # Move(strength, mid_level, limits, notes)
+    p = placed(facts[0], graph)                     # Placed(image, channel, scale, offset, extension, gamma) or a reason
+    n = levels(corners, limit, edge, stop)          # how often the mesh is subdivided for it
+    found, lowered = spread([(corners, n), ...], limit)     # the same over a scene
 
-Each renderer reads its own modifier alone. V-Ray does not look at the switch "off in renders", Corona does
-(docs/FORMAT.md, "Displacement, measured"). No bpy.
+The rules are measured (docs/FORMAT.md, "Displacement, measured"). With m the map's decoded value (the mean of red,
+green and blue, each stored value ^ 2.2) a point moves along its normal by
+
+    V-Ray:  shift + amount x clamp(m, texmap_min, texmap_max), a length in the world; both times the diagonal of the
+            object's box / 10 with relativeToBBox. The 2D type clamps nothing and reads the modifier's own channel
+    Corona: levelMin + (levelMax - levelMin) x m, a length over the mean of the node's three scales in object space
+
+which is base + span x m in both. Blender's Displace moves by (value - mid level) x strength in object space: strength
+is span, mid level -base / span, over the node's scale. Without a span every point moves alike: no texture.
+
+Each reads its own renderer's modifier alone. V-Ray does not look at the switch "off in renders", Corona does. A
+Displace moves vertices, so a coarse mesh is subdivided first (levels), within bounds in face corners. No bpy; numpy is imported
+where a mesh is measured.
 """
 import collections
+import heapq
+import math
 
 from ..reader import classids, pblock
-from . import params
+from . import modifiers as rules, params, texmaps
 
 VRAY = (classids.SC_OSMODIFIER, classids.VRAY_DISPLACEMENT_MOD)
 CORONA = (classids.SC_OSMODIFIER, classids.CORONA_DISPLACEMENT_MOD)
@@ -27,10 +44,12 @@ C_TEXMAP, C_WATER, C_MIN, C_MAX, C_SOURCE, C_OVERRIDE, C_SIZE_TYPE, C_WORLD_SIZE
 TYPE_2D = 0
 SOURCE_MATERIAL = 0
 SIZE_WORLD = 1
+RELATIVE = 0.1  # relativeToBBox: amount and shift times the diagonal, times this
 
 OWN, MATERIAL, MAPLESS = "own", "material", "mapless"  # Facts.role: the map it displaces by
 
 NOT_APPLIED = "modifiers: %s is not applied: %s"
+NOTE = "modifiers: %s: %s"
 NOT_BUILT = "not built"
 UNREAD = "its parameters cannot be read"
 OTHER_RENDERER = "%s alone displaces with it, and the scene has another renderer"
@@ -39,12 +58,27 @@ NO_MAP = "it has no map"
 VECTOR = "vector displacement"
 SEVERAL = "the object has more than one displacement modifier"
 NOTHING = "it moves nothing"
+NO_SCALE = "the node's scale is 0, or its move is too large"
+NOT_ONE_IMAGE = "its map is not one image file, read as it is"
+COORDINATES = "its map is placed in a way a texture cannot repeat (an angle, a mirror, a crop, one axis alone)"
 ON_CURVE = "the object is a curve"
 ON_LIGHT = "the object is a light"
 NO_MESH = "the object has no mesh"
 
 WATER_NOTE = "its water level is not cut away"
+UNEVEN_NOTE = "the node is scaled unevenly: the move is right for the mean of its scales"
 CONTROLLER_NOTE = "parameter %d is animated: %s"
+
+EVEN = 1e-4  # how much the scales of a node may differ, relative, and be one
+MAX_MOVE = 1e30  # beyond it a single-precision number of Blender's may overflow
+DECODE = 2.2  # what V-Ray and Corona decode an 8-bit image by, a pure power
+CROP_LIMIT = 10.0  # an image texture's crop_min_* and crop_max_* run from -10 to 10
+REPEAT_LIMIT = 512  # its repeat_x and repeat_y, whole numbers from 1
+
+# Face corners a displaced object may reach by its subdivision, and all of them together
+OBJECT_VIEWPORT, OBJECT_RENDER = 262144, 4194304
+SCENE_VIEWPORT, SCENE_RENDER = rules.MAX_VIEWPORT_CORNERS, 1 << 24
+MAX_LEVELS = 11  # what a Subdivision Surface takes
 
 
 class Facts(collections.namedtuple("Facts", "index name class_name show_viewport role reason base span limits texmap "
@@ -52,10 +86,23 @@ class Facts(collections.namedtuple("Facts", "index name class_name show_viewport
     """What the file says of one displacement modifier that counts. index its object index, name the user's; role OWN,
     MATERIAL or MAPLESS (None when it is another renderer's or cannot be read); reason why it is not built whatever its
     map is, else None. The move is base + span x m, m in limits (low, high; None: not clamped), in file units (times the
-    diagonal of the object's box / 10 when relative); texmap its map's object index; channel the mapping channel
+    diagonal of the object's box x RELATIVE when relative); texmap its map's object index; channel the mapping channel
     it reads instead of the map's (None: the map's); world whether the move is a length in the world (V-Ray's), not one
     over the node's mean scale (Corona's); edge the length in file units it subdivides to, None when it does
     not say one in the world; notes: what is left out though it is built."""
+    __slots__ = ()
+
+
+class Move(collections.namedtuple("Move", "strength mid_level limits notes")):
+    """What a Displace modifier gets: strength in the object's own units; mid_level; limits, the range its texture's
+    value is cut to, or None. Without a span: mid_level 0 and no texture (Facts.span is 0)."""
+    __slots__ = ()
+
+
+class Placed(collections.namedtuple("Placed", "image channel scale offset extension gamma")):
+    """The image of a map as a texture reads it: image the texmaps.Image, channel its mapping channel, read at scale x
+    uv + offset per axis, extension REPEAT or CLIP (0 outside), gamma the power that decodes its stored values (1: as
+    stored)."""
     __slots__ = ()
 
 
@@ -135,3 +182,134 @@ def _corona(f, block, number):
 
 def _reason(role, vector=False):
     return {MATERIAL: MATERIAL_MAP, MAPLESS: NO_MAP}.get(role, VECTOR if vector else None)
+
+
+def scales(world):
+    """The lengths of the three axes of a node's world matrix (Blender's: columns)."""
+    return tuple(math.sqrt(sum(world[r][c] ** 2 for r in range(3))) for c in range(3))
+
+
+def move(facts, scale, diagonal=None, meters=1.0):
+    """The Move of Facts without a reason on a node whose axes are scaled by scale (scales), or a reason; diagonal, of
+    its box in file units (box_diagonal), when facts.relative."""
+    mean = sum(scale) / 3.0
+    k = meters * (diagonal * RELATIVE if facts.relative else 1.0)
+    if not (mean > 0.0 and math.isfinite(k / mean)):
+        return NO_SCALE
+    k /= mean
+    base, span = facts.base * k, facts.span * k
+    if not max(abs(base), abs(span), abs(facts.base / facts.span) if facts.span else 0.0) < MAX_MOVE:
+        return NO_SCALE
+    if base == 0.0 and span == 0.0:  # a relative one on a box of no size
+        return NOTHING
+    uneven = facts.world and max(scale) - min(scale) > EVEN * max(scale)
+    notes = facts.notes + ((UNEVEN_NOTE,) if uneven else ())
+    if facts.span == 0.0:
+        return Move(base, 0.0, None, notes)
+    return Move(span, -facts.base / facts.span, facts.limits, notes)
+
+
+def placed(facts, graph):
+    """The Placed of facts' map, graph the texmaps.TextureGraphIR its map converts to as a data input (None: to
+    nothing), or a reason."""
+    image = graph.root if graph is not None else None
+    if not isinstance(image, texmaps.Image) or graph.approximated or image.output is not None or image.alpha:
+        return NOT_ONE_IMAGE
+    m = image.mapping
+    if (m.environment or m.real_world or m.source != texmaps.EXPLICIT or m.axis != 0 or any(m.angle) or any(m.mirror)
+            or m.tile[0] != m.tile[1] or image.crop is not None):
+        return COORDINATES
+    extension = 'REPEAT' if m.tile[0] else 'CLIP'
+    # texmaps.placed_uv without an angle: 0.5 + tiling x (uv - 0.5 - offset)
+    offset = tuple(0.5 - t * (0.5 + o) for t, o in zip(m.tiling, m.offset))
+    try:
+        for t, o in zip(m.tiling, offset):
+            axis(t, o, m.tile[0])
+    except ValueError:
+        return COORDINATES
+    gamma = 1.0 if image.colorspace == texmaps.NON_COLOR else image.gamma or DECODE
+    return Placed(image, facts.channel if facts.channel is not None else m.channel, tuple(m.tiling), offset, extension,
+                  gamma)
+
+
+def axis(scale, offset, tiles):
+    """(repeat, crop_min, crop_max) of an image texture that reads an axis at scale x u + offset; ValueError when a
+    texture cannot."""
+    if not (math.isfinite(scale) and math.isfinite(offset)):
+        raise ValueError("a texture cannot read %g u + %g" % (scale, offset))
+    if tiles:
+        offset -= math.floor(offset + 0.5 * scale + 0.5)  # whole tiles do not count: keep the crop's ends in range
+    if max(abs(offset), abs(offset + scale)) <= CROP_LIMIT:
+        return 1, offset, offset + scale
+    if tiles and scale == int(scale) and 1 <= scale <= REPEAT_LIMIT:
+        offset -= math.floor(offset)
+        return int(scale), offset, offset + 1.0
+    raise ValueError("a texture cannot read %g u + %g" % (scale, offset))
+
+
+def box_diagonal(positions, meters, offset, world):
+    """The diagonal, in file units, of the box of a mesh in its object's own axes under the node's scale: positions in
+    meters with the object offset baked (convert.scene MeshDescription), offset that matrix (None: the identity), world
+    the object's matrix in the world, offset included (reader matrices: rows). 0 for a mesh without a vertex."""
+    import numpy
+    p = numpy.asarray(positions, dtype=numpy.float64) / meters
+    if not len(p):
+        return 0.0
+    rows = numpy.asarray(world, dtype=numpy.float64)[:3, :3]
+    if offset is not None:
+        o = numpy.asarray(offset, dtype=numpy.float64)
+        try:
+            p = (p - o[3, :3]) @ numpy.linalg.inv(o[:3, :3])
+        except numpy.linalg.LinAlgError:  # an object scaled flat has no axes to go back to
+            pass
+    return float(numpy.sqrt(((numpy.ptp(p, axis=0) * numpy.sqrt((rows ** 2).sum(axis=1))) ** 2).sum()))
+
+
+def mean_edge(md, world, meters):
+    """The mean length, in file units, of the edges of MeshDescription md's faces, each face's own, on a node of world
+    matrix world (Blender's: columns)."""
+    import numpy
+    if not len(md.loop_vertices):
+        return 0.0
+    p = numpy.asarray(md.positions, dtype=numpy.float64) @ numpy.asarray(world, dtype=numpy.float64)[:3, :3].T
+    after = numpy.arange(1, len(md.loop_vertices) + 1)
+    after[md.loop_starts + md.loop_totals - 1] = md.loop_starts
+    d = p[md.loop_vertices[after]] - p[md.loop_vertices]
+    return float(numpy.sqrt((d ** 2).sum(axis=1)).mean()) / meters
+
+
+def above(converted, corners, edge, key):
+    """(face corners, mean edge) of a mesh of corners and edge above its converted modifiers (ModifierDescriptions), key
+    'levels' (the viewport) or 'render_levels'; counted as modifiers.budget does."""
+    for m in converted:
+        if m.kind == rules.SUBSURF:
+            n = dict(m.settings)[key]
+            corners, edge = corners * 4 ** n, edge / 2.0 ** n
+        else:
+            corners *= {rules.SOLIDIFY: 3, rules.MIRROR: 2}.get(m.kind, 1)
+    return corners, edge
+
+
+def levels(corners, limit, edge=0.0, stop=None):
+    """How often a mesh of corners face corners is subdivided to be displaced: a level makes four of each corner, and at
+    most limit are left. stop: a length at which it ends, edge the mesh's mean one, halved by a level."""
+    n = 0
+    while n < MAX_LEVELS and corners * 4 ** (n + 1) <= limit and not (stop is not None and edge / 2.0 ** n <= stop):
+        n += 1
+    return n
+
+
+def spread(items, limit):
+    """(levels per item, how many were lowered) of items [(face corners, levels)], one per displaced object of a scene:
+    the largest lowered first, one level at a time, until all together have at most limit face corners or no level."""
+    found = [n for _corners, n in items]
+    total = sum(corners * 4 ** n for corners, n in items)
+    heap = [(-corners * 4 ** n, i) for i, (corners, n) in enumerate(items) if n]
+    heapq.heapify(heap)
+    while total > limit and heap:
+        size, i = heapq.heappop(heap)
+        found[i] -= 1
+        total += size - size // 4
+        if found[i]:
+            heapq.heappush(heap, (size // 4, i))
+    return found, sum(a != b for a, (_corners, b) in zip(found, items))

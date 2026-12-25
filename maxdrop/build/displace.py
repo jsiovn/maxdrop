@@ -16,9 +16,9 @@ import math
 
 import bpy
 
+from ..convert.displace import axis
+
 RAMP_STOPS = 32  # the most a color ramp takes
-CROP_LIMIT = 10.0  # crop_min_* and crop_max_* run from -10 to 10
-REPEAT_LIMIT = 512  # repeat_x and repeat_y, whole numbers from 1
 GREY_TOLERANCE = 1.5 / 255.0  # one step of an 8-bit channel, what a JPEG does to a grey image
 
 
@@ -50,20 +50,6 @@ def is_grey(image):
                 and (color.max(axis=1) - color.min(axis=1)).max() <= GREY_TOLERANCE)
 
 
-def _axis(scale, offset, tiles):
-    """(repeat, crop_min, crop_max) that reads an axis at scale * u + offset; ValueError when a texture cannot."""
-    if not (math.isfinite(scale) and math.isfinite(offset)):
-        raise ValueError("a texture cannot read %g u + %g" % (scale, offset))
-    if tiles:
-        offset -= math.floor(offset + 0.5 * scale + 0.5)  # whole tiles do not count: keep the crop's ends in range
-    if max(abs(offset), abs(offset + scale)) <= CROP_LIMIT:
-        return 1, offset, offset + scale
-    if tiles and scale == int(scale) and 1 <= scale <= REPEAT_LIMIT:
-        offset -= math.floor(offset)
-        return int(scale), offset, offset + 1.0
-    raise ValueError("a texture cannot read %g u + %g" % (scale, offset))
-
-
 def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT', gamma=1.0, limits=None):
     """The ImageTexture that gives a Displace modifier image's stored values at (scale * uv + offset), per axis; the
     one of cache (a dict of the caller's, who removes what a failed import made) when image and settings are the same.
@@ -84,7 +70,7 @@ def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT
     key = (image, tuple(scale), tuple(offset), extension, gamma, limits and tuple(limits))
     if key in cache:
         return cache[key]
-    x, y = (_axis(s, o, extension == 'REPEAT') for s, o in zip(scale, offset))
+    x, y = (axis(s, o, extension == 'REPEAT') for s, o in zip(scale, offset))
     tex = bpy.data.textures.new(image.name, 'IMAGE')
     tex.image = image
     tex.extension = extension

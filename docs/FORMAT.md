@@ -4915,6 +4915,23 @@ shape:
   wide as the move, at any factor. V-Ray opens such an edge itself; Corona shows none of it. Only BUMP avoids it, and a
   constant map then does nothing. The rule needs no branch by version.
 
+**The rule** (`maxdrop/convert/displace.py`, maxdrop-r9a.17; `tests/unit/test_displace_rules.py` holds it to the measured
+heights within 0.05 mm on every node of the four fixtures that has some):
+
+- Strength is the amount (V-Ray) or levelMax - levelMin (Corona), Mid Level -shift / amount or -levelMin / Strength, in
+  meters over the mean of the node's three world scales; with relativeToBBox times the diagonal / 10 of the box in the
+  object's own axes, under the node's scale. Without an amount, or with equal levels, every point moves alike: no
+  texture, Mid Level 0.
+- The map must be one Bitmap, CoronaBitmap or VRayBitmap, read as it is, in a placement a texture expresses (above). It
+  is decoded by a power of 2.2, or by the gamma its map says. V-Ray's range is clamped but for the 2D type, which reads
+  the modifier's own channel.
+- Not built, with a reason: vector displacement, the material's map, no map, a map that is not one image, another
+  renderer's modifier, two modifiers that count on one object (not measured). Built with a note: a water level, an uneven
+  scale in V-Ray.
+- Subdivision: the most levels within 262,144 face corners in the viewport and 4,194,304 at render, fewer once the mean
+  edge is at most Corona's world size (overrideSize on, sizeType 1; V-Ray's edgeLength was not measured and counts for
+  nothing); then the largest of a scene lowered until all are within 4,000,000 and 1 << 24.
+
 ## System unit
 
 `maxdrop/reader/units.py` reads it; `tests/unit/test_units.py` checks every fixture against the oracle's
