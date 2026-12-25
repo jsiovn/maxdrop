@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Tests of a CoronaLight's IES file, texture map, directionality and cylinder (maxdrop/convert/lights/corona.py,
-families.py, reading.py): the fixture corona_lights with and without its IES file, and made-up values. No Blender.
+"""Tests of a CoronaLight's IES file, texture map and directionality (maxdrop/convert/lights/corona.py, families.py,
+reading.py): the fixture corona_lights with and without its IES file, and made-up values. No Blender.
 
 The expected fluxes and directionality rows are those of docs/FORMAT.md, "Corona lights, measured".
 
@@ -38,7 +38,7 @@ reading = importlib.import_module(support._PKG + ".convert.lights.reading")
 textures = importlib.import_module(support._PKG + ".convert.textures")
 
 FIXTURE = os.path.join(support.ROOT, "tests", "fixtures", "corona_lights.max")
-SPHERES = (L.CRN_SPHERE, L.CRN_CYLINDER)
+LIGHTS = (L.CRN_SPHERE, L.CRN_RECTANGLE, L.CRN_DISK)  # a cylinder is a mesh: test_lights_corona_cylinder.py
 UNITS = (L.CRN_DEFAULT, L.CRN_LM, L.CRN_CD, L.CRN_LX)
 
 
@@ -77,14 +77,6 @@ class Fixture(unittest.TestCase):
         self.assertAlmostEqual(ld.power, math.pi * 9.0 * 0.02 ** 2 * factor, delta=1e-7)
         self.assertEqual(self.lines("FixtureCrnDir"), ["light: " + L.CRN_SPREAD % ("0.7", 19.05, factor)])
         self.assertIsNone(self.ld("FixtureCrnRect").spread)
-
-    def test_the_cylinder(self):
-        """Radius 4, height 40 mm: a point light, the flux of its 16-sided side."""
-        node, ld = self.nodes["FixtureCrnCyl"], self.ld("FixtureCrnCyl")
-        self.assertEqual((node.kind, ld.kind, ld.shape, ld.profile), (conv.LIGHT, L.POINT, None, None))
-        self.assertAlmostEqual(ld.radius, 0.004)
-        self.assertAlmostEqual(ld.power, math.pi * 5.0 * 32.0 * math.sin(math.pi / 16.0) * 0.004 * 0.04, delta=1e-9)
-        self.assertEqual(self.lines("FixtureCrnCyl"), ["light: " + L.SHAPE % ("cylinder", L.CRN_CYLINDER_SHAPE % 0.04)])
 
     def test_the_map(self):
         ld = self.ld("FixtureCrnTex")
@@ -186,7 +178,7 @@ class Ies(unittest.TestCase):
         off = ies.parse(ies_text((100, 50, 0, 0, 0), ballast="0 1"))
         for more, why in (({}, L.CRN_IES_MISSING), (dict(photometry=None, photometry_issue="no TILT line"),
                                                     "no TILT line"), (dict(photometry=off), L.CRN_IES_BALLAST)):
-            for shape in L.CRN_BUILT:
+            for shape in LIGHTS:
                 ld, issues = describe(shape=shape, ies=True, file="a.ies", **more)
                 plain, said = describe(shape=shape)
                 self.assertEqual((ld.kind, ld.power, ld.radius, ld.size, ld.profile),
@@ -237,26 +229,9 @@ class Directionality(unittest.TestCase):
         self.assertEqual((ld.spread, issues), (None, []))
 
     def test_on_a_round_shape(self):
-        for shape, word in zip(SPHERES, ("sphere", "cylinder")):
-            ld, issues = describe(shape=shape, directionality=0.5)
-            self.assertEqual((ld.spread, ld.power), (None, describe(shape=shape)[0].power))
-            self.assertEqual(issues[-1], L.CRN_DIRECTIONALITY % (0.5, word))
-
-
-class Cylinder(unittest.TestCase):
-    def test_the_flux_of_each_unit(self):
-        """Radius 50, height 400 mm: the side of its polygon of 16 corners, 0.9936 of the round one's."""
-        side = 0.1 * 16.0 * math.sin(math.pi / 16.0) * 0.4
-        self.assertAlmostEqual(side / (math.pi * 0.1 * 0.4), 0.9936, delta=1e-4)
-        for units, want in zip(UNITS, (math.pi * side, 1.0 / K, math.pi / K, side / K)):
-            ld, _ = describe(shape=L.CRN_CYLINDER, width=50.0, height=400.0, units=units)
-            self.assertAlmostEqual(ld.power, want, delta=want * 1e-9)
-        ld, _ = describe(shape=L.CRN_CYLINDER, width=50.0, height=400.0, segments=2)
-        self.assertAlmostEqual(ld.power, math.pi * math.pi * 0.1 * 0.4)
-
-    def test_both_sides_mean_nothing(self):
-        ld, issues = describe(shape=L.CRN_CYLINDER, two_sided=1)
-        self.assertEqual((ld.watts, len(issues)), (ld.power, 1))
+        ld, issues = describe(directionality=0.5)
+        self.assertEqual((ld.kind, ld.spread, ld.power), (L.POINT, None, describe()[0].power))
+        self.assertEqual(issues, [L.CRN_DIRECTIONALITY % (0.5, "sphere")])
 
 
 class Texture(unittest.TestCase):
@@ -286,9 +261,9 @@ class Texture(unittest.TestCase):
             self.assertEqual((ld.texture, ld.color, issues), (None, (0.1, 0.2, 0.3), []))
 
     def test_a_graph_of_colors_alone(self):
-        """An RGB Multiply without maps is a Multiply of two constants: any shape takes it, build/ works it out."""
+        """An RGB Multiply without maps is a Multiply of two constants: any light takes it, build/ works it out."""
         graph = tx.TextureGraphIR(tx.Multiply(tx.Constant((0.0, 0.0, 0.5)), tx.Constant((1.0, 1.0, 0.5))), tx.COLOR)
-        for shape in L.CRN_BUILT:
+        for shape in LIGHTS:
             ld, issues = self.described(graph, shape=shape)
             self.assertIs(ld.texture, graph)
             self.assertIn(L.CRN_MAP_COLOR % "Softbox", issues)

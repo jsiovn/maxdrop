@@ -249,12 +249,23 @@ def not_built(values):
     return None
 
 
+def is_corona_cylinder(values):
+    """Whether the values are those of a CoronaLight of cylinder shape without a usable IES file: a glowing mesh
+    (corona.corona_cylinder), not a light."""
+    return values.get(CLASS, VRAY) == CORONA and values["shape"] == CRN_CYLINDER and _corona_profile(values) is None
+
+
+def is_emitter(values):
+    """Whether a light of these values is a mesh of its own, not a light."""
+    return is_mesh_light(values) or is_corona_cylinder(values)
+
+
 def describe(key, name, values, meters, swatches, scale=1.0, height=None, sky=None):
     """(LightDescription of a light's values, or None, issues): None and the reason when it is not built
-    (not_built; a dome: describe_dome; a Skylight: convert.skylight; a mesh light: describe_emitter). scale: area_scale
-    of its nodes; height: sun_height of a VRaySun's or CoronaSun's (None: not known, an issue); sky: the CoronaSky a
-    CoronaSun shines through (corona_sky), or None."""
-    reason = EMITTER if is_mesh_light(values) else (
+    (not_built; a dome: describe_dome; a Skylight: convert.skylight; a mesh light: describe_emitter, a cylinder
+    CoronaLight: corona_cylinder). scale: area_scale of its nodes; height: sun_height of a VRaySun's or CoronaSun's
+    (None: not known, an issue); sky: the CoronaSky a CoronaSun shines through (corona_sky), or None."""
+    reason = EMITTER if is_emitter(values) else (
         not_built(values) or ("a dome light is the World, not a light" if is_dome(values) else
                               "a Skylight is the World, not a light" if is_skylight(values) else None))
     if reason is not None:

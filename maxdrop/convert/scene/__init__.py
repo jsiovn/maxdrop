@@ -94,7 +94,8 @@ object space with the light node's offset baked, keyed (EMITTER, light base, mes
 its users; its area (mesh_area, object space) sets the radiance in lm and W. The mesh object's modifiers that render
 above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
 node.converted, with the light node's offset; build.emitters spreads the radiance over the mesh under them); the
-rest are an issue. A mesh light without such a
+rest are an issue. A CoronaLight of cylinder shape without an IES file read is such a MESH too: the side of its cylinder
+(_cylinder), keyed (EMITTER, light base, light base, None) whatever its nodes' scales. A mesh light without such a
 mesh, or a light whose parameters cannot be read, is an EMPTY with the reason as an
 issue, on every node, not counted as a placeholder. A VRayLight dome is an EMPTY too (its children
 stay placed), not a placeholder: the first dome node that is on (in walk order) gives desc.dome
@@ -218,7 +219,9 @@ from .meshes import (
 )
 from .curves import _straight, segment_ids, curve_description, rectangular_section, _fits, _flat, sheared
 from .nodes import _dome, _light, _camera, _primitive, _shape, _curve
-from .emitters import _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_shape, _source_object, _mesh_of
+from .emitters import (
+    _cylinder, _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_shape, _source_object, _mesh_of,
+)
 from .stack import (
     _evaluated, _offset, _converted, _split, _mapping, _mapped_mesh, _name_zeroed, _extruded, _SHAPE_KIND, _SPENT_KIND,
     _EXTRUDE_KIND, _DROPPED, _Extrusions, _layer, _layer_descriptions, _out_of_sight, _class_name, _rest, _above, _Ran,

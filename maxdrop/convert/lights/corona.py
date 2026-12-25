@@ -6,6 +6,8 @@
 
     ld = corona_light(key, name, values, meters, swatches, scale, issues)   # LightDescription of a CoronaLight
     side_flux(units, intensity, area)       # W that one side of it emits
+    ed, issues = corona_cylinder(key, name, values, meters, swatches)   # EmitterDescription of a cylinder without an
+                                            # IES file: a glowing mesh of cylinder_corners(segments) corners
     spread, factor = corona_spread(directionality)   # Blender's spread in radians, the factor on the power
     ld = corona_sun(key, name, values, height, sky, swatches, issues)   # of a CoronaSun at a height in degrees
     rgb = realistic_irradiance(height, turbidity)    # W/m^2 per channel on a surface that faces the sun
@@ -13,18 +15,20 @@
 import math
 
 from .. import texmaps
-from .description import LightDescription, _nonnegative
+from .description import EmitterDescription, LightDescription, _nonnegative
 from .ids import (
-    AREA, CRN_BOTH_SIDES, CRN_CAUSTICS, CRN_CD, CRN_COLOR, CRN_CYLINDER, CRN_CYLINDER_SHAPE,
+    AREA, CRN_BOTH_SIDES, CRN_CAUSTICS, CRN_CD, CRN_COLOR, CRN_CYLINDER, CRN_CYLINDER_FLAT, CRN_CYLINDER_MESH,
     CRN_DEFAULT, CRN_DIRECTIONALITY, CRN_DISK, CRN_IES, CRN_IES_BALLAST, CRN_IES_MISSING, CRN_IES_SHAPE,
-    CRN_KELVIN, CRN_LIST, CRN_LM, CRN_LX, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_ISSUE, CRN_MAP_KEPT, CRN_MAP_POINT,
-    CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SPREAD, CRN_SUN_DIRECT_SET,
-    CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK, LUMENS_PER_WATT, MAX_FLOAT,
-    NO_FILE, POINT, RECTANGLE, SHAPE, SUN_ANGLE, SUN_LIGHT, SUN_NO_DIRECTION, TEXMAP,
+    CRN_KELVIN, CRN_LIST, CRN_LM, CRN_LX, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_CYLINDER, CRN_MAP_ISSUE, CRN_MAP_KEPT,
+    CRN_MAP_ONE, CRN_MAP_POINT, CRN_NO_MAP, CRN_OCCLUDE, CRN_REALISTIC, CRN_RECTANGLE, CRN_SPHERE, CRN_SPREAD,
+    CRN_SUN_DIRECT_SET, CRN_SUN_SET, CRN_SUN_TURBIDITY, CRN_TEXMAP, CRN_UNKNOWN, DIRECTIONAL_ABOVE, DISK,
+    LUMENS_PER_WATT, MAX_FLOAT, MAX_POWER, NO_FILE, OUT_OF_RANGE, POINT, RECTANGLE, SHAPE, SUN_ANGLE, SUN_LIGHT,
+    SUN_NO_DIRECTION, TEXMAP,
 )
 from .sun import air_mass, strength_and_color
 
 _SHAPES = {CRN_SPHERE: "sphere", CRN_RECTANGLE: "rectangle", CRN_DISK: "disk", CRN_CYLINDER: "cylinder"}
+ROUND_CORNERS, MAX_CORNERS = 64, 1024  # of a cylinder's mesh: of one of fewer than 3 segments, and the most
 # directionality -> (Blender's spread in degrees that meets Corona's pixels, the flux Corona gives over that at 0)
 SPREADS = ((0.0, 180.0, 1.0), (0.25, 180.0, 1.457 / 1.45), (0.3, 177.9, 1.493 / 1.45), (0.35, 170.7, 1.633 / 1.45),
            (0.4, 150.2, 1.966 / 1.45), (0.45, 114.9, 2.386 / 1.45), (0.5, 77.8, 2.679 / 1.45),
@@ -57,6 +61,24 @@ def side_flux(units, intensity, area):
     if units == CRN_LX:
         return intensity * area / LUMENS_PER_WATT
     return math.pi * intensity * area
+
+
+def corona_radiance(units, intensity, area):
+    """The radiance in W/m^2/sr of an emitting area in m^2 in Corona's intensity units: side_flux over pi times the
+    area. Raises ZeroDivisionError for an area of 0 in lm and cd."""
+    if units == CRN_LM:
+        return intensity / LUMENS_PER_WATT / math.pi / area
+    if units == CRN_CD:
+        return intensity / LUMENS_PER_WATT / area
+    if units == CRN_LX:
+        return intensity / LUMENS_PER_WATT / math.pi
+    return intensity
+
+
+def cylinder_corners(segments):
+    """The corners of the polygon a cylinder's mesh stands on: the light's segments, ROUND_CORNERS for fewer than 3 (a
+    round one: _area), at most MAX_CORNERS (a file may hold any number)."""
+    return min(segments, MAX_CORNERS) if segments >= 3 else ROUND_CORNERS
 
 
 def _area(shape, width, height, segments):
@@ -103,6 +125,11 @@ def _switches(ld, v, issues):
     ld.invisible = not v["visible"]
     ld.glossy_rays, ld.transmission_rays = bool(v["reflections"]), bool(v["refractions"])
     ld.specular = float(ld.glossy_rays)
+    _no_switch(v, issues)
+
+
+def _no_switch(v, issues):
+    """The lines of a CoronaLight's or CoronaSun's switches Blender has none for."""
     if not v["caustics"]:
         issues.append(CRN_CAUSTICS)
     if v["listed"] or v["include"]:
@@ -133,9 +160,21 @@ def _nodes(root):
     return seen.values()
 
 
+def _modes(v, issues):
+    """(intensity unit, color mode) of a CoronaLight's values, each the default with a line when it is not known."""
+    return (_known(v, "units", "intensity unit", (CRN_DEFAULT, CRN_LM, CRN_CD, CRN_LX), CRN_DEFAULT, issues),
+            _known(v, "color_mode", "color mode", (CRN_COLOR, CRN_KELVIN, CRN_TEXMAP), CRN_COLOR, issues))
+
+
+def _color(v, mode, swatches):
+    return texmaps.corona_kelvin(v["kelvin"]) if mode == CRN_KELVIN else swatches.color(v["color"])
+
+
 def _textured(ld, v, meters, issues):
-    """The map of a CoronaLight in color mode texmap: ld.texture, or its color when the map is one. A graph of
-    constants alone is one color too, which build/ works out: any light can take it."""
+    """The map of a CoronaLight in color mode texmap: ld.texture (ld a LightDescription or an EmitterDescription), or
+    its color when the map is one. A graph of constants alone is one color too, which build/ works out: any light can
+    take it."""
+    mesh = isinstance(ld, EmitterDescription)
     if v["map"] is None:
         issues.append(CRN_NO_MAP)
         return
@@ -144,42 +183,73 @@ def _textured(ld, v, meters, issues):
         ld.color = tuple(float(c) for c in graph.root.value[:3])
     elif graph is not None and _one_color(graph.root):
         ld.texture = graph
-        issues.append(CRN_MAP_COLOR % name)
-    elif graph is not None and ld.kind == AREA:
+        issues.append((CRN_MAP_ONE if mesh else CRN_MAP_COLOR) % name)
+    elif graph is not None and not mesh and ld.kind == AREA:
         ld.texture = graph
         issues.append(CRN_MAP % name)
     else:
-        issues.append(CRN_MAP_KEPT % (name, "; ".join(said) if graph is None else CRN_MAP_POINT))
+        issues.append(CRN_MAP_KEPT % (name, "; ".join(said) if graph is None else
+                                      CRN_MAP_CYLINDER if mesh else CRN_MAP_POINT))
         return
     issues.extend(CRN_MAP_ISSUE % (name, x) for x in said)
 
 
+def corona_cylinder(key, name, v, meters, swatches):
+    """(EmitterDescription, issues) of the values v (read_params) of a CoronaLight of cylinder shape without a usable
+    IES file: the side of a cylinder of cylinder_corners corners, bright outside, black inside, no ends (measured:
+    docs/FORMAT.md, "Corona lights, measured"). Its radiance is that of the unscaled light in every unit: a scaled node
+    widens the mesh, and so the flux, as in Corona. It never blocks another light, as no light made of a CoronaLight
+    does."""
+    issues = []
+    units, mode = _modes(v, issues)
+    area = _area(CRN_CYLINDER, abs(v["width"]) * meters, abs(v["height"]) * meters, cylinder_corners(v["segments"]))
+    try:
+        radiance = corona_radiance(units, _nonnegative("intensity", v["intensity"], issues), area)
+    except ZeroDivisionError:
+        issues.append(CRN_CYLINDER_FLAT % ("lumens" if units == CRN_LM else "candelas"))
+        radiance = 0.0
+    if not radiance <= MAX_POWER:  # also NaN
+        issues.append(OUT_OF_RANGE)
+        radiance = 0.0
+    ed = EmitterDescription(key, name, _color(v, mode, swatches), radiance, area, on=bool(v["on"]),
+                            camera=bool(v["visible"]), occluder=False, glossy_rays=bool(v["reflections"]),
+                            transmission_rays=bool(v["refractions"]))
+    issues.append(SHAPE % (_SHAPES[CRN_CYLINDER], CRN_CYLINDER_MESH))
+    if mode == CRN_TEXMAP:
+        _textured(ed, v, meters, issues)
+    if v["ies"]:
+        issues.append(CRN_IES % (v["file"] or NO_FILE, _no_profile(v)))
+    if v["directionality"] > 0:
+        issues.append(CRN_DIRECTIONALITY % (v["directionality"], _SHAPES[CRN_CYLINDER]))
+    _no_switch(v, issues)
+    if not v["occlude"]:
+        issues.append(CRN_OCCLUDE)
+    return ed, issues
+
+
 def corona_light(key, name, v, meters, swatches, scale, issues, profile=None):
-    """The LightDescription of a CoronaLight's values v (read_params); scale: area_scale of its nodes; profile: the
-    families.Profile of the IES file it uses, None without a usable one. With one it is a point light of the flux of its
-    unit, which describe() makes shine with the file (_shine): both sides and directionality then change nothing, as in
-    Corona, whose flat light sheds the file's light from both faces."""
+    """The LightDescription of a CoronaLight's values v (read_params), a cylinder's only with a profile (else
+    corona_cylinder); scale: area_scale of its nodes; profile: the families.Profile of the IES file it uses, None
+    without a usable one. With one it is a point light of the flux of its unit, which describe() makes shine with the
+    file (_shine): both sides and directionality then change nothing, as in Corona, whose flat light sheds the file's
+    light from both faces."""
     shape = v["shape"]
     width, height = abs(v["width"]) * meters, abs(v["height"]) * meters
-    units = _known(v, "units", "intensity unit", (CRN_DEFAULT, CRN_LM, CRN_CD, CRN_LX), CRN_DEFAULT, issues)
-    mode = _known(v, "color_mode", "color mode", (CRN_COLOR, CRN_KELVIN, CRN_TEXMAP), CRN_COLOR, issues)
+    units, mode = _modes(v, issues)
     flux = side_flux(units, _nonnegative("intensity", v["intensity"], issues),
                      _area(shape, width, height, v["segments"])) * scale
-    point = profile is not None or shape in (CRN_SPHERE, CRN_CYLINDER)
+    point = profile is not None or shape == CRN_SPHERE
     both = bool(v["two_sided"]) and not point
     directed = v["directionality"] > 0
     spread, factor = corona_spread(v["directionality"]) if directed and not point else (None, 1.0)
     flux *= factor
-    color = texmaps.corona_kelvin(v["kelvin"]) if mode == CRN_KELVIN else swatches.color(v["color"])
     ld = LightDescription(key, name, POINT if point else AREA, watts=2.0 * flux if both else flux, power=flux,
-                          color=color, on=bool(v["on"]), profile=profile, spread=spread)
+                          color=_color(v, mode, swatches), on=bool(v["on"]), profile=profile, spread=spread)
     if point:
         ld.radius = (math.sqrt(width * height / math.pi) if shape == CRN_RECTANGLE else width) * math.sqrt(scale)
         if not ld.radius <= MAX_FLOAT:  # past the float32 range a Blender light's radius holds
             ld.radius = 0.0
-        if shape == CRN_CYLINDER and profile is None:
-            issues.append(SHAPE % (_SHAPES[shape], CRN_CYLINDER_SHAPE % height))
-        elif shape != CRN_SPHERE:
+        if shape != CRN_SPHERE:
             issues.append(SHAPE % (_SHAPES[shape], CRN_IES_SHAPE % (2.0 * ld.radius)))
     elif shape == CRN_RECTANGLE:
         ld.shape, ld.size, ld.size_y = RECTANGLE, width, height

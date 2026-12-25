@@ -9,7 +9,9 @@ from ...reader import chunks
 
 
 MESH, CURVE, EMPTY, LIGHT, CAMERA = "MESH", "CURVE", "EMPTY", "LIGHT", "CAMERA"
-EMITTER = "emitter"  # an emitter mesh's key: (EMITTER, light base, mesh base object index, the light node's offset)
+# an emitter mesh's key: (EMITTER, light base, mesh base object index, the light node's offset); a cylinder
+# CoronaLight's: (EMITTER, light base, light base, None)
+EMITTER = "emitter"
 ADAPTIVE = 12  # Blender's default curve resolution, for a shape 3ds Max interpolates adaptively
 UV_FIRST = "UVMap"
 UV_NAME = "UVChannel_%d"
@@ -82,7 +84,8 @@ class NodeDescription:
     receive_shadows those it renders with (its layer's when By Layer); sheared whether matrix has shear (see
     sheared()); converted the modifiers that become Blender modifiers (convert.modifiers ModifierDescriptions,
     bottom first); look_at the LookAtDescription of a Look At controller aimed at a node, else None; emitter the
-    key into SceneDescription.emitters of a mesh light's MESH node (its mesh an emitter mesh), else None;
+    key into SceneDescription.emitters of a mesh light's or cylinder CoronaLight's MESH node (its mesh an emitter
+    mesh), else None;
     displacements the convert.displace Facts of the displacement modifiers that count on a MESH node, whether they
     become a Displace modifier (in converted then) or not: whose map each displaces by, with which numbers."""
     __slots__ = ("index", "name", "parent", "matrix", "world", "kind", "mesh", "class_name", "mirrored",
@@ -214,7 +217,7 @@ class SceneDescription:
     convert.lights.LightDescription} and cameras {key: convert.cameras.CameraDescription} in order of first use,
     dome the convert.lights.DomeDescription of the first dome light that is on (None without one), world the
     convert.environment.WorldDescription (None: nothing in the file gives a World), emitters {light
-    base object index: convert.lights.EmitterDescription} of the mesh lights built as emissive meshes,
+    base object index: convert.lights.EmitterDescription} of the lights built as emissive meshes,
     camera the scene camera's node index, camera_note why it is the first camera when that is no issue (None: the
     view 3ds Max renders, or an issue says why), render the convert.cameras.RenderSettings (None when not stored),
     exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per

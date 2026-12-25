@@ -4,7 +4,7 @@
 
 """Tests of a CoronaLight (maxdrop/convert/lights/corona.py): the values of the two Corona fixtures against their
 oracles, each light's description, the units, both sides, a scaled node. No Blender. Its IES file, map,
-directionality and cylinder: test_lights_corona_more.py.
+directionality: test_lights_corona_more.py; the cylinder: test_lights_corona_cylinder.py.
 
 The expected powers are the rows of docs/FORMAT.md, "Corona lights, measured".
 
@@ -218,6 +218,8 @@ class Rule(unittest.TestCase):
                     values = light(shape=shape, units=units)
                     scale = L.area_scale(values, ((x, 0.0, 0.0), (0.0, y, 0.0), (0.0, 0.0, z), (0.0, 0.0, 0.0)))
                     self.assertAlmostEqual(scale, want, delta=want * 1e-3, msg=(shape, x, y, z, units))
+                    if shape == L.CRN_CYLINDER:  # a light with an IES file only: its mesh grows with the node
+                        continue
                     plain, scaled = describe(shape=shape, units=units)[0], describe(scale, shape=shape, units=units)[0]
                     self.assertAlmostEqual(scaled.power, plain.power * scale, delta=plain.power * 1e-6)
                     self.assertAlmostEqual(scaled.radius, plain.radius * math.sqrt(scale), delta=1e-9)
@@ -253,7 +255,7 @@ class Rule(unittest.TestCase):
     def test_values_out_of_range(self):
         ld, issues = describe(intensity=-2.0)
         self.assertEqual((ld.power, issues), (0.0, [L.NEGATIVE % ("intensity", -2.0)]))
-        for shape in L.CRN_BUILT:
+        for shape in (L.CRN_SPHERE, L.CRN_RECTANGLE, L.CRN_DISK):
             ld, issues = describe(shape=shape, width=3e38, height=3e38, intensity=3e38, meters=1000.0)
             self.assertEqual((ld.power, ld.watts, issues[-1:]), (0.0, 0.0, [L.OUT_OF_RANGE]), shape)
         self.assertEqual(describe(width=0.0, units=L.CRN_LM)[0].radius, 0.0)

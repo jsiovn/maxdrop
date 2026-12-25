@@ -333,18 +333,22 @@ EMITTER_RADIANCE = {"FixtureEmitter": 2.0 * 1500.0 / (683.0 * math.pi),
                     "FixtureEmitterW": 5.0 / (2.0 * math.pi * 0.0008),
                     "FixtureEmitterOwn": 100.0 / 683.0 / (math.pi * 0.00076),  # the 30 x 10 plane under a 2 mm
                     # Shell: both surfaces and the rim, 2 x 300 + 80 x 2 mm^2
-                    "FixtureMeshLight": 10.0 / (math.pi * 0.0016)}
+                    "FixtureMeshLight": 10.0 / (math.pi * 0.0016),
+                    "FixtureCrnCyl": 5.0}  # corona_lights: a cylinder CoronaLight in the default unit, its intensity
 EMITTER_BOXES = {"FixtureEmitter": ((-20.0, -10.0, 50.0), (20.0, 10.0, 50.0)),
                  "FixtureEmitterW": ((60.0, -10.0, 50.0), (140.0, 10.0, 50.0)),
                  "FixtureEmitterOwn": ((-80.0 - 15.0 * math.cos(math.radians(30.0)) - 2.5,
                                         -7.5 - 5.0 * math.cos(math.radians(30.0)), 40.0),
                                        (-80.0 + 15.0 * math.cos(math.radians(30.0)) + 2.5,
                                         7.5 + 5.0 * math.cos(math.radians(30.0)), 40.0)),
-                 "FixtureMeshLight": ((-10.0, -70.0, 50.0), (10.0, -50.0, 60.0))}
+                 "FixtureMeshLight": ((-10.0, -70.0, 50.0), (10.0, -50.0, 60.0)),
+                 # radius 4, height 40 from the light up, a corner of its 16 on +X
+                 "FixtureCrnCyl": ((596.0, -4.0, 1000.0), (604.0, 4.0, 1040.0))}
 EMITTER_FLAGS = {"FixtureEmitter": (False, False, True, True, True, True),
                  "FixtureEmitterW": (True, True, False, False, True, True),
                  "FixtureEmitterOwn": (False, False, True, True, True, False),
-                 "FixtureMeshLight": (False, False, True, True, True, True)}
+                 "FixtureMeshLight": (False, False, True, True, True, True),
+                 "FixtureCrnCyl": (False, False, True, False, True, True)}
 
 # lights_standard, lights_photometric (tools/fixtures/*.ms) and lookat's target spot: Blender's light type, spot
 # size in degrees and blend, and the watts of the rules (docs/FORMAT.md, "Standard and photometric lights") from
@@ -412,10 +416,8 @@ STOCK_LIGHTS = {
     "FixtureCrnUnit1": ('AREA', 0.0, 0.0, 100.0 / 683.0), "FixtureCrnUnit2": ('AREA', 0.0, 0.0, 800.0 * _LAMBERT),
     "FixtureCrnUnit3": ('AREA', 0.0, 0.0, 50.0 * 0.0004 / 683.0), "FixtureCrnKelvin": _corona('AREA', 12.0, 0.0004),
     "FixtureCrnTex": _corona('AREA', 8.0, 0.0004),
-    # directionality 0.7: the flux of the measured rows 0.5 and 0.75, linear between them; the side of the cylinder's
-    # polygon of 16 corners, radius 4 and height 40 mm
+    # directionality 0.7: the flux of the measured rows 0.5 and 0.75, linear between them
     "FixtureCrnDir": _corona('AREA', 9.0, 0.0004 * (2.905 + 2.927) / 2.0 / 1.45),
-    "FixtureCrnCyl": _corona('POINT', 5.0, 32.0 * math.sin(math.pi / 16.0) * 0.004 * 0.04),
     "FixtureCrnIes": _corona('POINT', 7.0, 4.0 * math.pi * 0.005 ** 2),
     "FixtureCrnHidden": _corona('AREA', 6.0, 0.0004), "FixtureCrnTwoSided": _corona('AREA', 4.0, 0.0004),
     "FixtureCrnOff": _corona('AREA', 3.0, 0.0004), "FixtureCrnTargeted": _corona('AREA', 2.0, 0.0004),
@@ -431,7 +433,7 @@ STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "Std
                 "FixtureSkySun": (255, 240, 210),
                 "FixtureCrnSphere": (255, 220, 200), "FixtureCrnInst": (255, 220, 200),
                 "FixtureCrnRect": (200, 220, 255), "FixtureCrnDisk": (220, 255, 200),
-                "FixtureCrnCyl": (255, 255, 200),
+                "FixtureCrnCyl": (255, 255, 200),  # an emitter
                 "FixtureCrnDayLight": (255, 220, 180), "FixtureCrnSun": (255, 200, 150),
                 "FixtureCrnKelvin": (255, 189.906866, 122.381077)}  # 1, 0.5144, 0.1959 linear: Corona's 3200 K
 STOCK_GREY = ("StdOmniSquare", "StdOmniInverse", "StdOmniNegative", "StdOmniNoDiffuse", "StdOmniAmbient",

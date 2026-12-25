@@ -73,8 +73,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     layers = {}  # layer object index -> reader Layer, or None when its record cannot be read
     unlit = {}  # light base object index -> why it is not built
     light_params = {}  # light base object index -> its values (convert.lights.read_params)
-    emitter_meshes = {}  # mesh light base -> its mesh (_emitter_mesh) or why it has none, until its last node
-    emitter_refused = {}  # (mesh light base, node offset) -> why its emitter mesh does not fit single precision
+    emitter_meshes = {}  # V-Ray mesh light base -> its mesh (_emitter_mesh) or why it has none, until its last node
+    emitter_refused = {}  # (emitter's light base, node offset) -> why its emitter mesh does not fit single precision
     ies_files = ies.Lookup(files) if files is not None else None
     swatches = None  # the scene's swatch rule, read for the first light
     skylights = []  # (node, its name, its values) of each Skylight
@@ -152,7 +152,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     suns.append((i, base, light_params[base]))
                 if base in light_params and lights.is_corona_sun(light_params[base]):
                     corona_suns.append((i, dict(light_params[base], hidden=_out_of_sight(scene, node))))
-                if light is None and base in light_params and lights.is_mesh_light(light_params[base]):
+                if light is None and base in light_params and lights.is_emitter(light_params[base]):
                     refused = (base, _offset(t, i))
                     if refused in emitter_refused:  # not described again for each node
                         desc.issues.append((i, "light: not built: %s" % emitter_refused[refused]))

@@ -116,7 +116,8 @@ def named_domes(rep):
 
 
 def mesh_lights(objects, emissions):
-    """How many of objects are mesh lights: meshes with one of emissions, the materials build.emitters made."""
+    """How many of objects are mesh lights, a cylinder CoronaLight among them: meshes with one of emissions, the
+    materials build.emitters made."""
     return sum(1 for ob in objects if ob.type == 'MESH' and any(m in emissions for m in ob.data.materials))
 
 

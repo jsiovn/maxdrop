@@ -156,7 +156,7 @@ _NAMES = {P_ON: "on", P_TYPE: "type", P_SIZE0: "size0", P_SIZE1: "size1", P_COLO
           P_MESH_FLIP: "mesh_flip"}
 
 NO_MESH = "a mesh light without a mesh (none picked, or its node deleted): not imported"
-EMITTER = "a mesh light is an emitter, not a light"
+EMITTER = "a mesh light or a cylinder CoronaLight is an emitter, not a light"
 EMITTER_CLASS = "its mesh is a %s, which MaxDrop does not build: not imported"
 EMITTER_UNREAD = "its mesh cannot be read: %s"
 EMITTER_MODIFIERS = ("the modifiers of its mesh (%s) are not applied: the emitter is its mesh below them (V-Ray "
@@ -232,8 +232,9 @@ CRN_NO_SHAPE = "shape %d is not a CoronaLight shape"
 CRN_UNKNOWN = "its %s %d is not known: %d is used"
 CRN_NO_MAP = "its color mode is a texture map and it has none: the light has its color"
 CRN_BOTH_SIDES = "emits on both sides: Blender's area light shines on the side it faces, as bright as in Corona"
-CRN_CYLINDER_SHAPE = ("a sphere of its radius where the cylinder starts (Corona's runs %.3g m along the light's own Z "
-                      "from there and gives no light off its ends)")
+CRN_CYLINDER_MESH = ("a glowing mesh, the cylinder's side without its ends: it lights the scene in Cycles; EEVEE "
+                     "shows it glowing and takes no light from it")
+CRN_CYLINDER_FLAT = "its radius or height is 0: no light (its %s would be spread over no area)"
 CRN_IES = "its IES file %s is not used (%s): it shines as without one"
 CRN_IES_MISSING = "not found: beside the scene, in its maps or textures folder or a texture search folder it would be"
 CRN_IES_BALLAST = "its ballast or ballast-lamp factor is not above 0"
@@ -245,6 +246,7 @@ CRN_MAP = ("its texture %s colors it through its nodes in Cycles, a 2D map laid 
            "ignores a light's nodes and draws it white; an image that does not load leaves the light its color")
 CRN_MAP_COLOR = ("its texture %s gives one color, the light's; where Blender needs nodes for it only Cycles has it "
                  "(EEVEE draws the light white)")
+CRN_MAP_ONE = "its texture %s gives one color, the light's"
 CRN_MAP_KEPT = "its texture %s is not imported (%s): the light has its color"
 CRN_MAP_ISSUE = "its texture %s: %s"
 CRN_MAP_PEELED = "simplified: %s drawn as the map below it, or as its own color"
@@ -252,6 +254,7 @@ CRN_MAP_PATTERN = "simplified: %s drawn with Blender's own pattern"
 CRN_MAP_LOST = "its image %s is not found"
 CRN_MAP_NOTHING = "it converts to nothing"
 CRN_MAP_POINT = "Blender lays none over a point light"
+CRN_MAP_CYLINDER = "none is laid around the cylinder"
 CRN_LIST = "its %s list (%d object%s) is not imported: it lights every object"
 CRN_CAUSTICS = "visible in caustics off is not imported"
 CRN_OCCLUDE = "occlude other lights off: no Blender light blocks another's light, whatever this switch says"

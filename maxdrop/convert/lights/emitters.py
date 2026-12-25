@@ -2,38 +2,17 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Emitters: a VRayLight's mesh source and a self-illuminated material's light (describe_emitter())."""
+"""Emitters: a VRayLight's mesh source (describe_emitter()); a cylinder CoronaLight's are made in corona.py."""
 import math
 
 from .ids import (
     DIRECTIONAL, EMITTER_CONTRIBUTION, EMITTER_FLAT, EMITTER_GLOSSY, EMITTER_SHADOW, EMITTER_TEXMAP, MAX_POWER,
     NEGATIVE, OUT_OF_RANGE, P_AFFECT_DIFFUSE, P_AFFECT_REFLECTIONS, P_AFFECT_SPECULAR, P_DIFFUSE, P_DIRECTIONAL,
     P_DOUBLE_SIDED, P_INVISIBLE, P_MESH_FLIP, P_MULTIPLIER, P_ON, P_SHADOW, P_SPECULAR, P_TEXMAP, P_TEXMAP_ON, P_UNITS,
-    SPREAD_UNITS, UNITS_DEFAULT, UNITS_LM, UNITS_W,
+    SPREAD_UNITS, UNITS_LM, UNITS_W,
 )
+from .description import EmitterDescription
 from .families import light_color, watts
-
-
-class EmitterDescription:
-    """A mesh light as an emissive mesh: key and name (its first node's); color linear RGB; radiance in W/m^2/sr (the
-    Emission strength before the Light Strength); area the mesh's object-space area in m^2; double_sided: both sides
-    emit, else the side its faces' normals point to (flip: the other one); on; camera: the camera sees it; occluder:
-    it shadows other lights (V-Ray: when visible); diffuse_rays and glossy_rays as a light's; users the object
-    indices of its nodes, in walk order; units and multiplier the light's (spread)."""
-    __slots__ = ("key", "name", "color", "radiance", "area", "double_sided", "flip", "on", "camera", "occluder",
-                 "diffuse_rays", "glossy_rays", "users", "units", "multiplier")
-
-    def __init__(self, key, name, color=(1.0, 1.0, 1.0), radiance=0.0, area=0.0, double_sided=False, flip=False,
-                 on=True, camera=True, occluder=True, diffuse_rays=True, glossy_rays=True, units=UNITS_DEFAULT,
-                 multiplier=1.0):
-        self.key, self.name, self.color, self.radiance, self.area = key, name, color, radiance, area
-        self.double_sided, self.flip, self.on, self.camera, self.occluder = double_sided, flip, on, camera, occluder
-        self.diffuse_rays, self.glossy_rays = diffuse_rays, glossy_rays
-        self.units, self.multiplier = units, multiplier
-        self.users = []
-
-    def __repr__(self):
-        return "EmitterDescription(%r, %g W/m2/sr)" % (self.name, self.radiance)
 
 
 def emitter_radiance(units, multiplier, a, double_sided=False):

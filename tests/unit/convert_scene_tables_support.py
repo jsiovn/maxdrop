@@ -106,7 +106,8 @@ UV_LAYERS = {
     "environment": ["UVMap"],  # a box; V-Ray current, the environment map and V-Ray's overrides set
     "environment_sky": ["UVMap"],  # a box; a VRaySky with a sun node, a VRaySun and three Skylights
     "environment_owner": ["UVMap"],  # a box; V-Ray current with its image filter, a Skylight with a map
-    "corona_lights": ["UVMap"],  # a box; CoronaLights, a CoronaSun and a CoronaSky, Corona current
+    # and a cylinder's emitter; CoronaLights, a CoronaSun and a CoronaSky, Corona current
+    "corona_lights": {"FixtureCrnBox": ["UVMap"]},
     # a floor and a box each, one environment source: a background color, one with V-Ray current, an environment map, a
     # dome light beside a background color, a VRaySky in use with its VRaySun
     "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
@@ -376,8 +377,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "in Corona",
                             "light: its IES file fixture_crn.ies is not used (not found: beside the scene, in its maps "
                             "or textures folder or a texture search folder it would be): it shines as without one",
-                            "light: its cylinder shape is a sphere of its radius where the cylinder starts (Corona's "
-                            "runs 0.04 m along the light's own Z from there and gives no light off its ends)",
+                            "light: its cylinder shape is a glowing mesh, the cylinder's side without its ends: it "
+                            "lights the scene in Cycles; EEVEE shows it glowing and takes no light from it",
                             "light: its texture FixtureCrnTexMap colors it through its nodes in Cycles, a 2D map laid "
                             "over its whole face; EEVEE ignores a light's nodes and draws it white; "
                             "an image that does not load leaves the light its color",
@@ -420,7 +421,7 @@ LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
 UNBUILT_LIGHTS = {"FixtureMesh", "FixtureDome", "FixtureDomeColor", "FixtureEmitterNone",
                   "FixtureEnvDome"}  # environment_dome: its dome is the World
 # mesh lights built as emitters: MESH nodes whose 3ds Max counts and box are the light's icon, not the mesh
-EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmitterOwn"}
+EMITTERS = {"FixtureMeshLight", "FixtureEmitter", "FixtureEmitterW", "FixtureEmitterOwn", "FixtureCrnCyl"}
 # meshes under a converted smoother with Smooth Result: no sharp edge (modifier_pivot's reference, stack_basic's box)
 SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne": 0, "FixtureMeshSmooth": 0,
                         "FixtureOrder": 0, "FixtureTurboSymHalf": 0}
@@ -489,6 +490,7 @@ SHARP_EDGES_PROXIES = {"FixtureProxySource": 9}
 # displacement_vray, displacement_vray_dense: their planes, one group
 SHARP_EDGES_PROXIES.update({"FixtureDVMtlPlane": 0, "FixtureDVPlane": 0})
 PARTLY_FLAT.update({"FixtureProxySource": 1})
+SHARP_EDGES_PROXIES.update({"FixtureCrnCyl": 0})  # corona_lights: a cylinder CoronaLight's side, one group
 # proxy_voxels: its box has the groups of proxies' one
 SHARP_EDGES_PROXIES.update({"FixtureVoxSource": 9})
 PARTLY_FLAT.update({"FixtureVoxSource": 1})
