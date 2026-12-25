@@ -144,6 +144,7 @@ UV_LAYERS = {
     "displacement_vray_dense": ["UVMap"],
     "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
     "proxy_voxels": ["UVMap", "UVChannel_2", "UVChannel_3"],  # its one mesh, a box; its VRayProxies are placeholders
+    "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -233,7 +234,8 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"VRayProxy": 2, "CProxy": 1},  # their meshes are in files beside the scene
-                "proxy_voxels": {"VRayProxy": 10}}
+                "proxy_voxels": {"VRayProxy": 10},
+                "corona_proxy": {"CProxy": 6}}
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # the issues the fixtures are made to raise
 ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
@@ -488,6 +490,8 @@ PARTLY_FLAT.update({"FixtureProxySource": 1})
 # proxy_voxels: its box has the groups of proxies' one
 SHARP_EDGES_PROXIES.update({"FixtureVoxSource": 9})
 PARTLY_FLAT.update({"FixtureVoxSource": 1})
+SHARP_EDGES_PROXIES.update({"FixtureGeoSource": 9})  # corona_proxy: the same groups
+PARTLY_FLAT.update({"FixtureGeoSource": 1})
 
 
 def _run_py_table(name):

@@ -43,7 +43,8 @@ RENDERERS = {"environment.max": "V-Ray 5, update 2.1",
              "exposure_control.max": "V-Ray 5, update 2.1",
              "displacement_vray.max": "V-Ray 5, update 2.1",
              "displacement_vray_dense.max": "V-Ray 5, update 2.1",
-             "proxy_voxels.max": "V-Ray 5, update 2.1"}
+             "proxy_voxels.max": "V-Ray 5, update 2.1",
+             "corona_proxy.max": "Corona 12"}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
