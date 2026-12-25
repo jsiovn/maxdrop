@@ -112,8 +112,8 @@ def _std_channels(conv, m):
 
 def _std_map(conv, m, slot, ir, invert=False, channels=None, signed=False):
     """Standard's map slot (a channel of the shader's own layout): None when the shader has no such slot (None),
-    empty or switched off; its amount is a fraction, below 0 taken as 0 unless signed. From channels (_std_channels) when given, else block 3's tables
-    (mapEnables 0, maps 1, mapAmounts 2, one table element per slot)."""
+    empty or switched off; its amount is a fraction, below 0 taken as 0 unless signed. From channels (_std_channels)
+    when given, else block 3's tables (mapEnables 0, maps 1, mapAmounts 2, one table element per slot)."""
     if slot is None:
         return None
     if channels is not None:

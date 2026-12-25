@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""convert/materials/displacement.py join(), without Blender: one height for the objects of a material against the heights
-V-Ray 5.2 renders (<name>.heights.jsonl), what the build gets of its users, the lines of an object that has a displacement
-modifier too.
+"""convert/materials/displacement.py join(), without Blender: one height for the objects of a material against the
+heights V-Ray 5.2 renders (<name>.heights.jsonl), what the build gets of its users, the lines of an object that has a
+displacement modifier too.
 
     python -I -m unittest discover tests
 """
@@ -183,7 +183,7 @@ class Join(unittest.TestCase):
     """On descriptions made here: squares, their diagonal the side x the square root of 2, a slot at 1 of full."""
     ROOT2 = math.sqrt(2.0)
 
-    def _join(self, nodes, meshes, d=None, renderer=VRAY, offset=None, curves=None):
+    def _join(self, nodes, meshes, d=None, renderer=VRAY, offset=None, curves=None, **settings):
         """(the joined Displacement, material lines, node lines) of one material on nodes."""
         ir = mat.MaterialIR(7, "M", "VRayMtl", displacement=d or mat.Displacement(mat.MapRef(9), 0.0, 1.0, True, True))
         ir.textures["displacement"] = object()
@@ -201,7 +201,7 @@ class Join(unittest.TestCase):
             object_world=lambda i: numpy.array(turn) @ numpy.array(by_index[i].world).T)  # the reader's: rows
         desc = types.SimpleNamespace(nodes=nodes, meshes=meshes, meters=MM)
         with mock.patch.object(rule.controllers, "Transforms", lambda scene: transforms):
-            lines, on_nodes = rule.join(None, desc, slots, mat.Displacing(renderer))
+            lines, on_nodes = rule.join(None, desc, slots, mat.Displacing(renderer, **settings))
         self.assertEqual("displacement" in ir.textures, ir.displacement is not None)
         return ir.displacement, [x for _i, x in lines], on_nodes
 
@@ -228,7 +228,7 @@ class Join(unittest.TestCase):
             self.assertEqual((d.space, len(lines)), (space, count), size)
 
     def test_a_turned_pivot(self):
-        """The box in the object's own axes: a square baked under a pivot turned 45 degrees has the square's diagonal."""
+        """The box in the object's own axes: a square baked under a pivot turned 45 degrees has its diagonal."""
         c = math.sqrt(0.5)
         turn = ((c, c, 0.0, 0.0), (-c, c, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (5.0, 6.0, 7.0, 1.0))
         md = _mesh(10.0)
@@ -269,6 +269,31 @@ class Join(unittest.TestCase):
         d, _lines, _on = self._join([_node(1, "a"), _node(2, None)], {"a": _mesh()}, curves={"c": [2]})
         self.assertEqual(d.users.count, 1)
 
+    def test_a_size_no_number_holds(self):
+        """A move beyond Blender's numbers: dropped with a line; a scale that is not a number: no user."""
+        huge = mat.Displacement(mat.MapRef(9), 0.0, 1e29, True, True)
+        self.assertEqual(self._join([_node(1, "a", (1e6,) * 3)], {"a": _mesh()}, huge), (
+            None, [rule.ISSUE % ("VRayMtl", "M", rule.NO_HEIGHT)], []))
+        for at in range(3):
+            scale = [1.0] * 3
+            scale[at] = math.nan
+            d, _lines, _on = self._join([_node(1, "a", scale)], {"a": _mesh()},
+                                        mat.Displacement(mat.MapRef(9), 0.0, 1.0 * MM))
+            self.assertIsNone(d.users)
+
+    def test_turned_instances_are_measured_once(self):
+        """The lengths of their axes differ in the last bits."""
+        nodes = []
+        for i in range(50):
+            c, s = 1.3 * math.cos(i), 1.3 * math.sin(i)
+            nodes.append(_node(i, "a", world=((c, -s, 0.0, 0.0), (s, c, 0.0, 0.0), (0.0, 0.0, 1.3, 0.0),
+                                              (0.0, 0.0, 0.0, 1.0))))
+        self.assertGreater(len({displace.scales(n.world) for n in nodes}), 1)
+        with mock.patch.object(displace, "box_diagonal", wraps=displace.box_diagonal) as box, \
+                mock.patch.object(displace, "mean_edge", wraps=displace.mean_edge) as edge:
+            d, _lines, _on = self._join(nodes, {"a": _mesh()})
+        self.assertEqual((d.space, d.users.count, box.call_count, edge.call_count), (mat.OBJECT, 50, 1, 1))
+
     def test_a_material_that_does_not_displace(self):
         ir = mat.MaterialIR(7, "M", "VRayMtl")
         slots = mat.Slots()
@@ -292,8 +317,30 @@ class Join(unittest.TestCase):
                 (facts(displace.MATERIAL, relative=True), (), None),
                 (facts(displace.MATERIAL, span=moved, base=1.0), (), rule.NUMBERS % (1.0, 1.0 + moved, 0.0, moved))):
             with self.subTest(f):
-                _d, _lines, on_nodes = self._join([_node(1, "a", converted=converted, displacements=(f,))], {"a": _mesh()})
-                self.assertEqual(on_nodes, [] if text is None else [(1, rule.ON_NODE % ("VRayDisplacementMod", text))])
+                self.assertEqual(self._lines(f, converted), [] if text is None else [text])
+
+    def _lines(self, f, converted=(), *args, **settings):
+        """What is said of one object with the modifier of Facts f, without its head."""
+        node = _node(1, "a", converted=converted, displacements=(f,))
+        head = rule.ON_NODE % (f.class_name, "")
+        _d, _said, on_nodes = self._join([node], {"a": _mesh()}, *args, **settings)
+        self.assertTrue(all(i == 1 and x.startswith(head) for i, x in on_nodes))
+        return [x[len(head):] for _i, x in on_nodes]
+
+    def test_a_modifier_with_the_materials_map(self):
+        """The heights of both compared where V-Ray's were measured (3D, the whole range), at the renderer's amount
+        and in scene units too; Corona's levels at the value of a constant map."""
+        def facts(limits=(0.0, 1.0), base=0.0, span=1.0):
+            return displace.Facts(3, "D", "VRayDisplacementMod", True, displace.MATERIAL, None, base, span, limits, 5, None,
+                                  False, True, None, ())
+        for limits, what in ((None, rule.FLAT), ((0.25, 0.75), rule.LIMITED)):
+            self.assertEqual(self._lines(facts(limits, span=self.ROOT2)), [rule.UNMEASURED % what])
+        half = mat.Displacement(mat.MapRef(9), 0.0, 2.0 * 0.5 * MM, True)  # the renderer's amount 2, the slot at 0.5
+        self.assertEqual(self._lines(facts(span=2.0), (), half, amount=2.0), [])  # 2 x 0.5
+        self.assertEqual(self._lines(facts(span=4.0), (), half, amount=2.0), [rule.NUMBERS % (0.0, 2.0, 0.0, 1.0)])
+        grey = mat.Displacement(mat.MapRef(9), 2.5 * MM, 2.5 * MM, constant=0.5)  # 1 to 4
+        self.assertEqual(self._lines(facts(None, 1.0, 3.0), (), grey, CORONA), [])
+        self.assertEqual(self._lines(facts(None, 1.0, 5.0), (), grey, CORONA), [rule.NUMBERS % (3.5, 3.5, 2.5, 2.5)])
 
     def test_drop(self):
         ir = mat.MaterialIR(7, "M", "VRayMtl", displacement=mat.Displacement(mat.MapRef(9), 0.0, 1.0))

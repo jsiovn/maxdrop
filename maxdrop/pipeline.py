@@ -120,6 +120,22 @@ def _displacements(sc, desc, table, files, renderer, name, uvs):
                             % (type(e).__name__, e)))
 
 
+def _displacing(sc, desc, name):
+    """How the scene's renderer displaces by materials (convert.environment.displacing); None, a line in desc, when a
+    bug of it raises: no material displaces then."""
+    from .convert import environment
+    try:
+        return environment.displacing(sc)
+    except Exception as e:
+        _no_displacement(desc, name, e)
+        return None
+
+
+def _no_displacement(desc, name, e):
+    print("MaxDrop: material displacements of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
+    desc.issues.append((None, "displacement: no material's displacement is converted (%s: %s)" % (type(e).__name__, e)))
+
+
 def _join_displacements(sc, desc, read, displacing, name):
     """Fit the displacements of read's material slots to the objects that use them (convert.materials.displacement
     .join), its lines into the report's counters and desc."""
@@ -127,10 +143,8 @@ def _join_displacements(sc, desc, read, displacing, name):
     try:
         on_materials, on_nodes = displacement.join(sc, desc, read.slots, displacing)
     except Exception as e:  # a bug of the join costs the materials their displacement, never the scene
-        print("MaxDrop: material displacements of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
         displacement.drop(read.slots)
-        desc.issues.append((None, "displacement: no material's displacement is converted (%s: %s)"
-                            % (type(e).__name__, e)))
+        _no_displacement(desc, name, e)
         return
     read.counts[0].issues.extend(on_materials)
     desc.issues.extend(on_nodes)
@@ -351,7 +365,7 @@ def _renderer_id(cf):
 
 def _read_file(max_path, opts, dirs, cancel):
     """_read_scene() without its net for _DEFECTS."""
-    from .convert import cameras, colors, environment
+    from .convert import cameras, colors
     from .convert import scene as convert_scene
     from .convert import textures as convert_textures
     from .reader import assets, cfb, units
@@ -378,7 +392,7 @@ def _read_file(max_path, opts, dirs, cancel):
             if cancel is not None and cancel():
                 raise convert_scene.Cancelled()
             try:
-                displacing = environment.displacing(sc)
+                displacing = _displacing(sc, desc, name)
                 read.slots, read.counts = _material_slots(sc, desc, table, files.share(), meters, renderer, displacing)
             except Exception as e:  # a material rule's bug costs the materials, never the scene
                 print("MaxDrop: materials of %s not converted:\n%s" % (name, traceback.format_exc()), end="")

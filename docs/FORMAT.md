@@ -4749,7 +4749,8 @@ it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureD
 - Two heights, at the map's value 0 and 1: V-Ray 0 and 233 x the multiplier, the map clamped to 0 to 1; Corona the two
   levels, or 0 and the amount of a Physical Material, not clamped. In meters; while 234 is on per meter of the diagonal of
   the object's box / 10. The map is converted as a data input, without the slot's amount.
-- `environment.displacing()` reads V-Ray's settings (153, 192, 233, 234); one that is not stored counts as created.
+- `environment.displacing()` reads V-Ray's settings (153, 192, 233, 234); one that is not stored counts as created, a
+  damaged one too, with a line.
 - A map that is one color, or equal levels, is a uniform move; a black CoronaColor under Corona none. Under Corona an
   unevenly scaled node moves by the scale along the move over the mean of the three times the heights (FixtureDCMtlUneven).
 - Read are the pairings measured on a fixture: VRayMtl, VRayLightMtl, Physical Material and Standard (Blinn, channel 11)
@@ -4772,7 +4773,8 @@ it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureD
   method.
 - An object with a displacement modifier whose material displaces too gets a line: a modifier with a map of its own
   (built: both act; not built: the material's stays), one that takes the material's map with other heights, one without a
-  map. V-Ray gives such a modifier the map times the slot's multiplier, Corona the map alone.
+  map. V-Ray gives such a modifier the map times the slot's multiplier, Corona the map alone. V-Ray's was measured for
+  the 3D type at a texmap range of 0 to 1; for the 2D type and another range the line says that it was not.
 
 ### Blender's displacement, measured
 

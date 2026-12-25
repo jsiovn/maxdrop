@@ -5,12 +5,12 @@
 """A material's displacement slot as heights for Blender's Displacement node, one pair for all its objects.
 
     slot(conv, m, ir, ref, vray=..., corona=...)    # called by a material's rule: ir.displacement, or a line or count
-    settle(conv, ir)                                # once the map is a graph: a constant map, a file not found
+    settle(conv, m, ir)                             # once the map is a graph: a constant map, a file not found
     join(scene, desc, slots, displacing)            # once the objects are known: the heights of a relative one, its
                                                     # space, what the build needs of its users
 
-The rules are measured (docs/FORMAT.md, "Displacement, measured"). With m the map's decoded value a point moves along its
-normal by
+The rules are measured (docs/FORMAT.md, "Displacement, measured"). With m the map's decoded value a point moves along
+its normal by
 
     V-Ray:  the renderer's amount x the slot's multiplier x clamp(m, 0, 1), times the diagonal of the object's box / 10
             while the renderer is relative to the bounding box
@@ -21,8 +21,8 @@ counted (ConvertStats.undisplaced), not guessed.
 
 A Blender material has one Displacement output, V-Ray's relative move is another one per object. join() takes the first
 that fits: in object space where every object is scaled evenly and its move over its scale is the same (instances of any
-scale: exact); in world space where the moves are the same; else in world space the median, with a line. No bpy; numpy is
-imported where a mesh is measured.
+scale: exact); in world space where the moves are the same; else in world space the median, with a line. No bpy; numpy
+is imported where a mesh is measured.
 """
 import collections
 import dataclasses
@@ -49,12 +49,15 @@ NO_MAP = "its map converts to nothing: not converted"
 NOT_FOUND = "its image file was not found (%s): not converted"
 CONSTANT = "its map is one color: the whole surface moves by the same length"
 BLACK = "its map is a black CoronaColor, which moves nothing in Corona: not converted"
+NOTHING = "its map is one color that moves nothing: not converted"
 WATER = "its water level is not cut away"
 SHADER = "its map was not measured on the shader %s: not converted"
+DIGITS = "%.6g"  # of a scale an object is measured at
 AGREE = 0.01  # how much the moves of objects may differ, relative, and be one
-RANGE = ("relative to the bounding box, its %d objects move by %.4g to %.4g units: a material has one height, all move by "
-         "%.4g")
-UNEVEN = "%d of its %d objects are scaled unevenly, where Corona's move depends on the direction: drawn as on an even one"
+RANGE = ("relative to the bounding box, its %d objects move by %.4g to %.4g units: a material has one height, all move "
+         "by %.4g")
+UNEVEN = ("%d of its %d objects are scaled unevenly, where Corona's move depends on the direction: drawn as on an even "
+          "one")
 # A displacement modifier on an object whose material displaces too: 3ds Max uses one of the two, Blender the material's
 # and the modifier when it is built
 ON_NODE = "displacement: %s on an object whose material displaces: %s"
@@ -63,6 +66,9 @@ REFUSED = "3ds Max displaces by the modifier alone, which is not applied; the ma
 MAPLESS = "a modifier without a map silences the material's in 3ds Max, not in Blender"
 NUMBERS = ("3ds Max takes the material's map with the modifier's heights (%.4g to %.4g units), the material's own are "
            "imported (%.4g to %.4g)")
+UNMEASURED = ("3ds Max takes the material's map with the modifier's heights, which were not measured for %s; the "
+              "material's own are imported")
+FLAT, LIMITED = "the 2D type", "a texmap range other than 0 to 1"
 LAYER = "%s: %s's displacement not converted: the base material's alone counts"
 
 
@@ -117,14 +123,15 @@ def _look(conv, m, ir):
         _drop(ir, None)
         note(conv, m, ir, BLACK)
     elif d.uniform:
-        _drop(ir, d)
+        _drop(ir, dataclasses.replace(d, constant=constant))
     elif root is None:
         _drop(ir, None)
         note(conv, m, ir, NO_MAP)
     elif constant is not None:
         h = d.low + (d.high - d.low) * (min(1.0, max(0.0, constant)) if d.clamp else constant)
-        _drop(ir, dataclasses.replace(d, low=h, high=h) if h != 0.0 and abs(h) < MAX_HEIGHT else None)
-        note(conv, m, ir, CONSTANT)
+        moves = h != 0.0 and abs(h) < MAX_HEIGHT
+        _drop(ir, dataclasses.replace(d, low=h, high=h, constant=constant) if moves else None)
+        note(conv, m, ir, CONSTANT if moves else NOTHING if h == 0.0 else NO_HEIGHT)
     elif conv.texmaps.textures is not None:
         lost = sorted({x.name for x in _texmaps.images(root) if x.found is None})
         if lost:
@@ -145,8 +152,9 @@ def _drop(ir, displacement):
 def join(scene, desc, slots, displacing):
     """Join each displacing material of slots (assign()'s Slots) with the objects that use it: its Displacement gets
     heights in meters, a space and its Users; a relative one without an object to measure is dropped. Returns (material
-    issues [(object index, line)], node issues of desc, likewise), changing nothing before all of it is known. scene, desc:
-    the reader's Scene and the SceneDescription made from it; displacing: what the converter was given."""
+    issues [(object index, line)], node issues of desc, likewise), changing nothing before all of it is known. scene,
+    desc: the reader's Scene and the SceneDescription made from it; displacing: what the converter was given. The IRs in
+    MaterialIR.layers are not joined: a layer's displacement does not count."""
     nodes = {n.index: n for n in desc.nodes}
     users, irs = collections.defaultdict(dict), {}
     for plan in list(slots.values()) + list(slots.curves.values()):
@@ -179,7 +187,8 @@ def drop(slots):
 
 
 class _Measure:
-    """The sizes of the objects of a scene, each mesh at each scale once: a material may have thousands of instances."""
+    """The sizes of the objects of a scene, each mesh at each scale (to DIGITS: turning an instance changes the last
+    bits of its axes' lengths) once: a material may have thousands of instances."""
 
     def __init__(self, scene, desc):
         self.transforms, self.desc = controllers.Transforms(scene), desc
@@ -191,21 +200,25 @@ class _Measure:
             world, offset = self.transforms.object_world(node.index), self.transforms.offset(node.index)
         except MaxFileError:
             return 0.0
-        size = tuple(math.hypot(*row[:3]) for row in world[:3])  # all that box_diagonal takes from the matrix
+        size = _rounded(math.hypot(*row[:3]) for row in world[:3])  # all that box_diagonal takes from the matrix
         key = node.mesh, size, tuple(map(tuple, offset))
         if key not in self._diagonals:
-            self._diagonals[key] = displace.box_diagonal(self.desc.meshes[node.mesh].positions, self.desc.meters, offset,
-                                                         _scaling(size)) * self.desc.meters
+            self._diagonals[key] = displace.box_diagonal(self.desc.meshes[node.mesh].positions, self.desc.meters,
+                                                         offset, _scaling(size)) * self.desc.meters
         return self._diagonals[key]
 
     def edge(self, node):
         """The mean edge in meters of node's mesh in the world, under the smoothers kept as its modifiers."""
         size = displace.scales(node.world)
-        world = _scaling(size) if _straight(node.world) else tuple(tuple(row[:3]) for row in node.world[:3])
+        world = _scaling(_rounded(size)) if _straight(node.world) else tuple(_rounded(r[:3]) for r in node.world[:3])
         key = node.mesh, world
         if key not in self._edges:
             self._edges[key] = displace.mean_edge(self.desc.meshes[node.mesh], world, 1.0)
         return displace.above(node.converted, 0, self._edges[key], "levels")[1]
+
+
+def _rounded(values):
+    return tuple(float(DIGITS % x) for x in values)
 
 
 def _scaling(size):
@@ -230,14 +243,17 @@ def _agree(values):
 
 def _joined(d, nodes, measure, meters, displacing):
     """(the Displacement d on nodes, or None, its lines)."""
-    height, moved = max(abs(d.low), abs(d.high)), []
+    height, moved, huge = max(abs(d.low), abs(d.high)), [], False
     for n in nodes:
         size = displace.scales(n.world)
         k = measure.diagonal(n) * displace.RELATIVE if d.relative else 1.0
-        if k > 0.0 and height * k < MAX_HEIGHT and min(size) > 0.0 and math.isfinite(max(size)):
-            moved.append((n, size, k))
+        if k > 0.0 and all(math.isfinite(x) and x > 0.0 for x in size):
+            if height * k < MAX_HEIGHT:
+                moved.append((n, size, k))
+            else:
+                huge = True
     if not moved:
-        return None if d.relative else d, []
+        return None if d.relative else d, [NO_HEIGHT] if huge else []
     factors, lines, space = [k for _n, _size, k in moved], [], WORLD
     if not d.relative:
         k = 1.0
@@ -251,7 +267,8 @@ def _joined(d, nodes, measure, meters, displacing):
         else:
             k = statistics.median(factors)
             if not _agree(factors):
-                lines.append(RANGE % ((len(moved),) + tuple(height * x / meters for x in (min(factors), max(factors), k))))
+                ends = min(factors), max(factors), k
+                lines.append(RANGE % ((len(moved),) + tuple(height * x / meters for x in ends)))
     users = Users(len(moved), height * max(factors), max(measure.edge(n) for n, _size, _k in moved),
                   (min(min(size) for _n, size, _k in moved), max(max(size) for _n, size, _k in moved)))
     return dataclasses.replace(d, low=d.low * k, high=d.high * k, relative=False, space=space, users=users), lines
@@ -274,8 +291,8 @@ def _precedence(desc, irs, users, found, displacing, measure):
                 text = MAPLESS
             elif f.role == displace.MATERIAL:
                 k = measure.diagonal(node) * displace.RELATIVE
-                text = next(filter(None, (_other_numbers(f, d, k, desc.meters, displacing) for d in of_node[node.index])),
-                            None)
+                lines = (_other_numbers(f, d, k, desc.meters, displacing) for d in of_node[node.index])
+                text = next(filter(None, lines), None)
             else:  # another renderer's, or not readable: named already
                 text = None
             if text is not None:
@@ -284,15 +301,18 @@ def _precedence(desc, irs, users, found, displacing, measure):
 
 
 def _other_numbers(f, d, k, meters, displacing):
-    """NUMBERS where a modifier that takes the material's map (Facts f) moves this object by other heights than the slot
-    does (Displacement d before the join), None where it moves it by the same; k: the object's diagonal in meters x
-    RELATIVE. V-Ray gives the modifier the map times the slot's multiplier, Corona the map alone."""
+    """The line where a modifier that takes the material's map (Facts f) moves this object by other heights than the
+    slot does (Displacement d before the join), None where it moves it by the same; k: the object's diagonal in meters
+    x RELATIVE. V-Ray gives the modifier the map times the slot's multiplier, Corona the map alone; V-Ray's was measured
+    for the 3D type at its whole range only."""
+    if displacing.renderer == classids.VRAY_RENDERER and f.limits != (0.0, 1.0):
+        return UNMEASURED % (FLAT if f.limits is None else LIMITED)
     own = [h * (k if d.relative else 1.0) / meters for h in (d.low, d.high)]
     if displacing.renderer == classids.VRAY_RENDERER:
         slot_value = displacing.amount * (1.0 if d.relative else meters)
         got = [f.base + f.span * h / slot_value for h in (d.low, d.high)]
     else:
-        got = [f.base, f.base + f.span]
+        got = [f.base + f.span * m for m in ((0.0, 1.0) if d.constant is None else (d.constant,) * 2)]
     if f.relative:
         got = [h * k / meters for h in got]
     top = max(map(abs, own + got))

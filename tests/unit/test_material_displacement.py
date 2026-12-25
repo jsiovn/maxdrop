@@ -68,7 +68,8 @@ def _converted(name, files=True, **changed):
             node = s.node(i)
             ir = conv.convert(node.material)
             if node.name in SUBS:
-                ir = next(x for x in (conv.material_for(node.material, k) for k in range(2)) if x.name == SUBS[node.name])
+                subs = (conv.material_for(node.material, k) for k in range(2))
+                ir = next(x for x in subs if x.name == SUBS[node.name])
             irs[node.name] = ir
         del s, graph, tex.graph, conv.graph
     return irs, conv
@@ -197,16 +198,26 @@ class Measured(unittest.TestCase):
         self.assertGreater(seen, 100)
 
 
+DAMAGED = "a damaged entry"
+
+
 class Settings(unittest.TestCase):
     def _read(self, name, changed={}):
-        """displacing() of fixture name, {parameter id: value} changed in the renderer's blocks."""
+        """displacing() of fixture name, {parameter id: value, or DAMAGED} changed in the renderer's blocks, which hold
+        every one of the four."""
         real = environment._renderer_block
 
         def block(*args):
             b = real(*args)
             if args[2:] not in (environment.SWITCHES, environment.DISPLACEMENT):
                 return b  # the environment's overrides
-            return types.SimpleNamespace(get=lambda pid: changed[pid] if pid in changed else b.get(pid))
+            params = dict(b._params)
+            self.assertLessEqual({153} if args[2:] == environment.SWITCHES else {192, 233, 234}, set(params))
+            for pid in set(changed) & set(params):
+                damaged = changed[pid] is DAMAGED
+                params[pid] = params[pid]._replace(values=None if damaged else (changed[pid],),
+                                                   error=DAMAGED if damaged else params[pid].error)
+            return pblock.ParamBlock2(b.block_id, b.version, b.owner, params)
         with cfb.CompoundFile(_path(name)) as cf, mock.patch.object(environment, "_renderer_block", block):
             s = reader_scene.Scene.from_file(cf)
             found = environment.displacing(s)
@@ -228,6 +239,9 @@ class Settings(unittest.TestCase):
         """As in a new scene, a note where a value is damaged; the first material it matters to names it."""
         found = self._read("displacement_vray", {233: float("nan")})
         self.assertEqual((found.amount, len(found.notes)), (1.0, 1))
+        for pid in (153, 192, 233, 234):
+            self.assertEqual(self._read("displacement_vray", {pid: DAMAGED}), mat.Displacing(
+                VRAY, notes=(environment.DISPLACING_UNREAD % DAMAGED,)))
         with mock.patch.object(environment, "_renderer_block", return_value=None), \
                 cfb.CompoundFile(_path("displacement_vray")) as cf:
             s = reader_scene.Scene.from_file(cf)
@@ -280,8 +294,8 @@ class Slots(unittest.TestCase):
                     d = conv.convert(0).displacement
                     if name in READ_BY.get(renderer, ()):
                         relative = renderer == VRAY
-                        self.assertEqual(d, mat.Displacement(mat.MapRef(9), 0.0, 3.0 if relative else 3.0 * MM, relative,
-                                                             relative, name.startswith("Corona")))
+                        self.assertEqual(d, mat.Displacement(mat.MapRef(9), 0.0, 3.0 if relative else 3.0 * MM,
+                                                             relative, relative, name.startswith("Corona")))
                         self.assertFalse(conv.stats.undisplaced)
                         self.assertEqual(len(conv.stats.issues), name.startswith("Corona"))  # the water level
                     else:
@@ -311,7 +325,8 @@ class Slots(unittest.TestCase):
         for sid, slots in mat.STD_SLOTS.items():
             if sid == classids.BLINN_SHADER:
                 continue
-            conv = _conv(mat.Displacing(VRAY), _standard(0, sid, {}, maps={slots.displacement: (Ref(9), 1, 3.0)}), _map(9))
+            m = _standard(0, sid, {}, maps={slots.displacement: (Ref(9), 1, 3.0)})
+            conv = _conv(mat.Displacing(VRAY), m, _map(9))
             self.assertIsNone(conv.convert(0).displacement)
             self.assertEqual([r for _i, r in conv.stats.issues], [
                 rule.ISSUE % ("Standard", "S", rule.SHADER % classids.name_of(classids.SC_SHADER, sid))])
@@ -348,7 +363,7 @@ class Slots(unittest.TestCase):
         self.assertEqual(self._settled(CORONA, C(0.0), 1, 4, classids.CORONA_COLOR), (None, False, [rule.BLACK]))
         self.assertEqual(self._settled(CORONA, C(0.0), 2, 2, classids.CORONA_COLOR), (None, False, [rule.BLACK]))
         self.assertEqual(self._settled(VRAY, C(2.0), 0, 3), ((3.0, 3.0), False, [rule.CONSTANT]))
-        self.assertEqual(self._settled(VRAY, C(0.0), 0, 3), (None, False, [rule.CONSTANT]))
+        self.assertEqual(self._settled(VRAY, C(0.0), 0, 3), (None, False, [rule.NOTHING]))
 
     def test_equal_levels(self):
         """The map does not matter: a uniform move, also where it converts to nothing."""

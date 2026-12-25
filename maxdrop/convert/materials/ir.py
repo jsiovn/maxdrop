@@ -64,19 +64,20 @@ class Users:
 
 @dataclasses.dataclass(frozen=True)
 class Displacement:
-    """How far a material's displacement map moves a surface along its normal: by low where the map's value is 0, by high
-    where it is 1, in proportion between and, unless clamp cuts the value to 0..1, beyond. map: its MapRef (amount 1:
-    the slot's amount is in the heights). In meters; relative (V-Ray's Relative to bbox): per meter of the diagonal of
-    the object's box / 10, so times that of each object. low == high is a uniform move: no graph of the map is kept.
-    water: the slot's water level is on, which is not cut away. displacement.join(), which knows the objects, makes a
-    relative one absolute and fills users; space: whether the heights are lengths in the world or, OBJECT, in the
-    objects' own units, which their scale multiplies."""
+    """How far a material's displacement map moves a surface along its normal: by low where the map's value is 0, by
+    high where it is 1, in proportion between and, unless clamp cuts the value to 0..1, beyond. map: its MapRef (amount
+    1: the heights hold the slot's). low and high in meters, or with relative (V-Ray's) in meters per meter of the
+    diagonal of the object's box / 10, so times that of each object. low == high is a uniform move: no graph of the map
+    is kept. constant: the map's value when it is one color, None for a map. water: the slot's water level is on, which
+    is not cut away. displacement.join(), which knows the objects, makes a relative one absolute and fills users; space:
+    whether the heights are lengths in the world or, OBJECT, in the objects' own units, which their scale multiplies."""
     map: MapRef
     low: float
     high: float
     clamp: bool = False
     relative: bool = False
     water: bool = False
+    constant: object = None
     space: str = WORLD
     users: object = None  # Users, None before the join and without an object that has a mesh
 
@@ -154,7 +155,8 @@ class Layer:
     amount) (Corona 12 renders), a VRayBlendMtl's and a Blend's (DATA) the weight of layered._weight (V-Ray 5.2
     renders). mode: MIX mixes it over what is below by the weight;
     ADD adds it, scaled by the weight, over what is below (VRayBlendMtl's additive mode); BACK shows it on back faces
-    instead of what is below, its weight unused (a VRay2SidedMtl's back material). fallback: the weight drawn when the
+    instead of what is below, its weight unused (a VRay2SidedMtl's back material). The displacement of its ir does not
+    count and is as its own rule left it, not joined with the objects. fallback: the weight drawn when the
     graph comes to nothing at build (its map's file not found), as a slot shows its swatch then; None: the amount."""
     ir: MaterialIR
     amount: float = 1.0

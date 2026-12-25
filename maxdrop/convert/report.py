@@ -118,9 +118,9 @@ class Report:
 
     @property
     def material_problems(self):
-        """The problems of the materials (part of left_out): materials without a rule, displacement maps not used, maps without a usable map
-        below, Principled inputs this Blender lacks (per material) and the material issues of the converters and
-        the builder. The swatch rule's note is not one: it is about the whole scene, an other issue."""
+        """The problems of the materials (part of left_out): materials without a rule, displacement maps not used, maps
+        without a usable map below, Principled inputs this Blender lacks (per material) and the material issues of the
+        converters and the builder. The swatch rule's note is not one: it is about the whole scene, an other issue."""
         return (sum(self.grey_materials.values()) + sum(self.maps_unsupported.values())
                 + sum(self.sockets_skipped.values()) + sum(sum(c.values()) for c in self.undisplaced.values())
                 + len(self.material_issues))

@@ -270,6 +270,10 @@ def displacing(scene):
     if env is None or env.renderer != classids.VRAY_RENDERER:
         return materials.Displacing(env.renderer if env is not None else None)
     found, notes = {}, []
+
+    def heard(pid, _controller, _read, issues):
+        notes.extend(DISPLACING_ANIMATED % (pid, x) for x in issues)
+
     for (slot, block_id), ids in ((SWITCHES, {"on": DISPLACES}), (DISPLACEMENT, {
             "override": DISPLACE_OVERRIDE, "amount": DISPLACE_AMOUNT, "relative": DISPLACE_RELATIVE})):
         try:
@@ -278,8 +282,13 @@ def displacing(scene):
             notes.append(DISPLACING_UNREAD % exc)
             continue
         for key, pid in ids.items() if block is not None else ():
-            v = params.frame_zero(scene, block, pid, block.get(pid), lambda pid, _controller, _read, issues: notes.extend(
-                DISPLACING_ANIMATED % (pid, x) for x in issues))
+            stored = block.param(pid)
+            if stored is None:
+                continue
+            if stored.error:
+                notes.append(DISPLACING_UNREAD % stored.error)
+                continue
+            v = params.frame_zero(scene, block, pid, block.get(pid), heard)
             if params.finite(v):
                 found[key] = float(v) if key == "amount" else bool(v)
             elif v is not None:
