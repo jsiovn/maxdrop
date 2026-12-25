@@ -331,8 +331,10 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(out.stdout.split(), ["ExternalBackend", "ExternalBackend"])
 
     def test_no_bpy(self):
-        with open(os.path.join(INTAKE, "external.py"), encoding="utf-8") as f:
-            source = f.read()
+        source = ""
+        for name in ("external.py", "processes.py"):
+            with open(os.path.join(INTAKE, name), encoding="utf-8") as f:
+                source += f.read()
         for word in ("import bpy", "from bpy", "mathutils", "shell=True", "os.system", "extractall"):
             self.assertNotIn(word, source)
 
