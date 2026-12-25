@@ -10,8 +10,9 @@ import tempfile
 from typing import Dict, List, Tuple
 
 from .policy import (
-    _Budget, _BY_HAND, _RACE_RETRIES, _size_text, _skip_key, ASSET_EXTENSIONS, DEFAULT_LIMITS, Entry, extension, kind,
-    name_key, PackError, password_message, refused_reason, RESERVATION, SCENE_EXTENSION, STAGING_PREFIX,
+    _Budget, _BY_HAND, _OverLimit, _RACE_RETRIES, _size_text, _skip_key, ASSET_EXTENSIONS, DEFAULT_LIMITS, Entry,
+    extension, is_proxy, kind, name_key, PackError, password_message, proxy_fault, refused_reason, RESERVATION,
+    SCENE_EXTENSION, STAGING_PREFIX,
 )
 from .zips import _BACKENDS
 from .folders import (
@@ -68,20 +69,21 @@ class PackListing:
     problems: List[str]
     encrypted: List[str]
     guessed: List[str]
+    proxies: int = 0                # .vrmesh and .cgeo names, valid and distinct, counted apart from assets
 
 
 def list_pack(path, limits=DEFAULT_LIMITS):
     """The scenes of a pack and what unpacking would skip. Reads the archive's directory only."""
     k, backend = backend_for(path)
     entries = _read_entries(backend, path, limits)
-    scenes, assets, skipped = [], set(), 0
+    scenes, assets, proxies, skipped = [], set(), set(), 0
     for e in entries:
         if e.is_dir:
             continue
         if _is_scene(e):
             scenes.append(e.name)
         elif e.regular and refused_reason(e.base) is None and extension(e.base) in ASSET_EXTENSIONS:
-            assets.add(name_key(e.base))
+            (proxies if is_proxy(e.base) else assets).add(name_key(e.base))
         else:
             skipped += 1
     encrypted = [e.name for e in entries if e.encrypted and not e.is_dir]
@@ -97,7 +99,8 @@ def list_pack(path, limits=DEFAULT_LIMITS):
     if guessed:
         problems.append("%d name%s stored without a known encoding, read as a guess"
                         % (len(guessed), "" if len(guessed) == 1 else "s"))
-    return PackListing(k, _listed_by(backend, entries), scenes, len(assets), skipped, problems, encrypted, guessed)
+    return PackListing(k, _listed_by(backend, entries), scenes, len(assets), skipped, problems, encrypted, guessed,
+                       len(proxies))
 
 
 @dataclasses.dataclass
@@ -130,7 +133,19 @@ def _rank(scene_dirs, dirs):
     return (2, len(s) + len(d) - 2 * common)
 
 
-def _select(entries, scene, wanted, result):
+def _unwritable_proxy(e, limits):
+    """Why a proxy's entry cannot be written, as far as the listing tells, or None. An image like it ends the unpack;
+    a scene goes without its proxies."""
+    if not is_proxy(e.base):
+        return None
+    if e.encrypted:
+        return "password-protected"
+    if (e.size or 0) > limits.file_bytes:
+        return "larger than %s, the most MaxDrop unpacks for one file" % _size_text(limits.file_bytes)
+    return e.unsupported or None
+
+
+def _select(entries, scene, wanted, limits, result):
     """The asset entries to write with the scene, one per name, nearest to the scene first in archive order."""
     best = {}
     for index, e in enumerate(entries):
@@ -145,6 +160,8 @@ def _select(entries, scene, wanted, result):
             result.skipped[_skip_key(e.base)] = result.skipped.get(_skip_key(e.base), 0) + 1
         elif wanted is not None and name_key(e.base) not in wanted:
             result.unwanted += 1
+        elif (fault := _unwritable_proxy(e, limits)) is not None:
+            result.refused.append((e.name, fault))
         else:
             key = name_key(e.base)
             candidate = (_rank(scene.dirs, e.dirs), index, e)
@@ -193,15 +210,31 @@ def _check_space(entries, folder, limits, written=0):
                             "hand." % (e.name, _size_text(limits.file_bytes)))
         declared += size
     if declared + written > limits.total_bytes:
-        raise PackError("The pack unpacks to more than %s, the most MaxDrop writes from one pack. Extract it by "
-                        "hand." % _size_text(limits.total_bytes))
+        raise _OverLimit("The pack unpacks to more than %s, the most MaxDrop writes from one pack. Extract it by "
+                         "hand." % _size_text(limits.total_bytes),
+                         "the limit of %s for one pack" % _size_text(limits.total_bytes))
     try:
         free = shutil.disk_usage(folder).free
     except OSError:
         return
     if declared + limits.free_margin > free:
-        raise PackError("Not enough free space in %s: the scene needs about %s, %s are free."
-                        % (folder, _size_text(declared + limits.free_margin), _size_text(free)))
+        raise _OverLimit("Not enough free space in %s: the scene needs about %s, %s are free."
+                         % (folder, _size_text(declared + limits.free_margin), _size_text(free)),
+                         "the free disk space")
+
+
+def _drop_false_proxies(staging, plan, result):
+    """plan without the proxy files that are none (proxy_fault), which are removed from the staging folder."""
+    kept = []
+    for e, target in plan:
+        file = os.path.join(staging, target)
+        fault = proxy_fault(file) if is_proxy(target) and os.path.lexists(file) else None
+        if fault is None:
+            kept.append((e, target))
+        else:
+            os.remove(file)
+            result.refused.append((e.name, fault))
+    return kept
 
 
 def _check_staging(staging, targets, path):
@@ -230,9 +263,10 @@ def _refuse_unreadable(entries, path):
 
 def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=None, references=None, watch=None):
     """Unpack the scene (its archive path, as list_pack gives it; may be None when the pack holds one) with its
-    maps. wanted: optional set of name_key() base names; when given, only those assets are written. references:
-    instead of wanted, a callable asked about a .max path that returns the base names of the files that scene
-    uses, or None for every asset. It is asked about the scene once written into the staging folder (the maps
+    maps and proxy files. A proxy file that cannot be written, is not one, or does not fit within the limits is left
+    out and named in the result's refused; a map like it ends the unpack. wanted: optional set of name_key() base
+    names; when given, only those assets are written. references: instead of wanted, a callable asked about a .max
+    path that returns the base names of the files that scene uses, or None for every asset. It is asked about the scene once written into the staging folder (the maps
     follow), or about the .max of an earlier unpack that may be used again; it must leave no file open.
 
     The destination is <dest_parent>/<archive stem>/, or <dest_parent>/<archive stem>/<scene stem>/ when the pack
@@ -289,17 +323,30 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
     _refuse_unreadable([chosen], path)
 
     def asset_plan(want, scene_written=None):
-        """(entry, target) of the maps to write; scene_written: the bytes of the scene when it is on disk
-        already, None when it is written with the maps."""
-        assets = _select(entries, chosen, want, result)
+        """(entry, target) of the maps and proxy files to write; scene_written: the bytes of the scene when it is on
+        disk already, None when it is written with them."""
+        assets = _select(entries, chosen, want, limits, result)
         _refuse_unreadable(assets, path)
-        if len(assets) + 1 > limits.files:
-            raise PackError("The scene needs %d files, more than the %d MaxDrop writes from one pack. Extract it "
-                            "by hand." % (len(assets) + 1, limits.files))
-        if scene_written is None:
-            _check_space([chosen] + assets, space_at, limits)
-        else:
-            _check_space(assets, space_at, limits, scene_written)
+
+        def check(files):
+            if len(files) + 1 > limits.files:
+                raise _OverLimit("The scene needs %d files, more than the %d MaxDrop writes from one pack. Extract it "
+                                 "by hand." % (len(files) + 1, limits.files),
+                                 "the limit of %d files for one pack" % limits.files)
+            if scene_written is None:
+                _check_space([chosen] + files, space_at, limits)
+            else:
+                _check_space(files, space_at, limits, scene_written)
+        try:
+            check(assets)
+        except _OverLimit as over:
+            proxies = [e for e in assets if is_proxy(e.base)]
+            if not proxies:
+                raise
+            assets = [e for e in assets if not is_proxy(e.base)]
+            check(assets)
+            result.refused += [(e.name, "every proxy file left out: with them the scene is over " + over.limit)
+                               for e in proxies]
         return [(e, e.base) for e in assets]
 
     if references is None:
@@ -356,6 +403,7 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
                 if maps:
                     extract(maps)
                 plan = scene_plan + maps
+            plan = _drop_false_proxies(staging, plan, result)
             _check_staging(staging, [t for _e, t in plan], path)
             reserved = _reserve(path, folders, ident, [t for _e, t in plan[1:]])
             # The maps, then the scene, then the marker: a folder seen half-filled has no .max to import yet,

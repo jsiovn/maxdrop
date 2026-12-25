@@ -13,8 +13,8 @@ import time
 from .policy import (
     _AT_FDCWD, _CANDIDATES, _COPY_DEPTH, _COPY_VISIT_MAX, _MARKER_READ_MAX, _NOREPLACE, _NOREPLACE_UNSUPPORTED,
     _RENAME_EXCL, _RENAME_NOREPLACE, _RESERVATION_STALE_SECONDS, _STALE_SECONDS, _TAKEN_ASIDE, ASSET_EXTENSIONS,
-    extension, MARKER, MARKER_FORMAT, name_key, PackError, RECLAIM_PREFIX, refused_reason, RESERVATION, SCENE_EXTENSION,
-    STAGING_PREFIX,
+    extension, is_proxy, MARKER, MARKER_FORMAT, name_key, PackError, PROXY_EXTENSIONS, RECLAIM_PREFIX, refused_reason,
+    RESERVATION, SCENE_EXTENSION, STAGING_PREFIX,
 )
 from .zips import _WIN_LINK_TAGS, _WIN_REPARSE_POINT
 
@@ -34,14 +34,21 @@ def _wanted_at(wanted, max_path):
     if not callable(wanted):
         return wanted
     names = wanted(max_path)
-    # A scene also names proxies, xrefs and the like, which are never written: they would only swell the marker.
+    # A scene also names xrefs and the like, which are never written: they would only swell the marker.
     return None if names is None else {name_key(n) for n in names if extension(n) in ASSET_EXTENSIONS}
+
+
+def _strings(value):
+    """The strings of a list a marker holds; none for anything else."""
+    return {v for v in value if isinstance(v, str)} if isinstance(value, list) else set()
 
 
 def _marker_matches(marker, ident, scene_name, wanted=None, max_path=None):
     """wanted: the name_key() set asked for now, None for every asset, or a references callable (asked about
-    max_path, the folder's .max, only when the folder was unpacked with a filter). A folder unpacked with a filter
-    serves only a request it covers."""
+    max_path, the folder's .max, only when the marker alone does not decide). A folder unpacked with a filter serves
+    only a request it covers. One unpacked without a filter holds every file of the kinds its version wrote: the
+    marker's "proxies" names the proxy kinds; without them (MaxDrop 1.3.0) it serves only a scene that names no
+    proxy file, or whose names cannot be read."""
     stored_scene = marker.get("scene") if marker is not None else None
     if isinstance(stored_scene, str):
         stored_scene = stored_scene.replace("\\", "/")  # an earlier version kept the \ of UnRAR's listing
@@ -50,16 +57,19 @@ def _marker_matches(marker, ident, scene_name, wanted=None, max_path=None):
         return False
     stored = marker.get("wanted")
     if stored is None:
-        return True
+        if PROXY_EXTENSIONS <= _strings(marker.get("proxies")):
+            return True
+        wanted = _wanted_at(wanted, max_path)
+        return wanted is None or not any(is_proxy(n) for n in wanted)
     if not isinstance(stored, list):
         return False
     wanted = _wanted_at(wanted, max_path)
-    return wanted is not None and wanted <= set(stored)
+    return wanted is not None and wanted <= _strings(stored)
 
 
 def _write_marker(folder, ident, scene_name, files, wanted=None):
     data = dict(ident, format=MARKER_FORMAT, scene=scene_name, files=files,
-                wanted=None if wanted is None else sorted(wanted))
+                wanted=None if wanted is None else sorted(wanted), proxies=sorted(PROXY_EXTENSIONS))
     with open(os.path.join(folder, MARKER), "x", encoding="utf-8") as f:
         json.dump(data, f, indent=1, sort_keys=True)
 

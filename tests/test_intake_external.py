@@ -671,6 +671,24 @@ class StandInTests(TempCase):
         self.assertEqual(folder_files(result.folder), {"scene.max": b"X", "wood.jpg": b"X"})
         self.assertEqual(result.backend, "7-Zip 26.06 and UnRAR 7.23")
 
+    def test_proxy_files(self):
+        """As from a .zip: one that is none is removed, one listed as encrypted is not asked for. No .rar or .7z of
+        tests/fixtures/packs holds a proxy file."""
+        proxies = ["pack\\tree.vrmesh", "pack\\bad.cgeo", "pack\\locked.vrmesh"]
+
+        def listed(tool, path):
+            return self._list(tool, path) + [archive.Entry(name=n, size=9, key=(tool, n), encrypted="locked" in n)
+                                             for n in proxies]
+        external.list_entries = listed
+        self.scripts[UNRAR] = self.WRITE_LISTED.replace("b'X'", "b'vrmesh\\0X'")
+        self.use(self.first)
+        result = archive.unpack(self.pack, references=lambda p: ["wood.jpg", "tree.vrmesh", "bad.cgeo",
+                                                                 "locked.vrmesh"])
+        self.assertEqual(sorted(folder_files(result.folder)), ["scene.max", "tree.vrmesh", "wood.jpg"])
+        self.assertEqual(result.refused, [("pack/locked.vrmesh", "password-protected"),
+                                          ("pack/bad.cgeo", "not a .cgeo file")])
+        self.assertEqual(self.left(), ["scene", "scene.rar"])
+
     def test_other_files_than_asked(self):
         self.scripts[UNRAR] = self.WRITE + "open(os.path.join(out, 'evil.jpg'), 'wb').write(b'x')\n"
         with self.assertRaisesRegex(PackError, "other files than asked for"):
