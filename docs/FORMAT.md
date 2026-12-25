@@ -4449,21 +4449,21 @@ the numbers of faces, vertices, mapping channels (the empty ones too), normals a
 in the file's units and in millimeters, `Original material name` and `Original object name`, `Animation snapshot count`,
 the time per snapshot, the start time, `Scale` and `Compressed: True`.
 
-- The date is the line `Date created: 2026-12-25 08:47:58`. `tools/fixtures/blank_cgeo.py` makes it
-  `Date created: 0000-00-00 00:00:00`, at the same length, for the offsets are absolute. Corona loads the blanked file: the
-  meshes of the six nodes, read again from the committed scene, are those of the sidecar, taken before the blanking.
-- `tests/fixtures/corona_proxy.mesh.jsonl` holds the source mesh and 3ds Max's mesh of each proxy. The decoded file equals
-  the source in vertices, faces, material IDs, hidden edges, channels 1 and 3 and the normal of every corner, and
+- The date is the line `Date created: YYYY-MM-DD hh:mm:ss`. `tools/fixtures/blank_cgeo.py` turns it into
+  `Date created: 0000-00-00 00:00:00`, at the same length, for the offsets are absolute. Corona loads the blanked file:
+  the meshes of the six nodes, read again from the committed scene, are those of the sidecar, taken before the blanking.
+- `tests/fixtures/corona_proxy.mesh.jsonl` holds the source mesh and 3ds Max's mesh of each proxy. The decoded file
+  equals the source in vertices, faces, material IDs, hidden edges, channels 1 and 3 and the normal of every corner, and
   each proxy in all of these but the normals, in the same order of vertices and faces: 8 vertices, 12 faces.
-- **The file has normals and no smoothing groups.** A normal the source set by hand (Edit Normals) is in the file (*probe*).
-  3ds Max's own mesh of the proxy has neither, and `duplicateToMesh` gives normals 3ds Max calculates again from the
-  corners that share one: the one set by hand is lost (*probe*).
+- **The file has normals and no smoothing groups.** A normal the source set by hand (Edit Normals) is in the file
+  (*probe*). 3ds Max's own mesh of the proxy has neither, and `duplicateToMesh` gives normals 3ds Max calculates again
+  from the corners that share one: the one set by hand is lost (*probe*).
 - **Units.** `Scale` is how many of the file's units make a millimeter: 0.1 for a file in centimeters, 0.04 where a unit
   was 2.5 cm (*probe*). It is this line Corona reads: with another number in it the mesh has another size (*probe*).
   forceFileUnits of 0 to 6 takes the file's numbers as inches, feet, miles, millimeters, centimeters, meters or
   kilometers in place of `Scale`; -1, as created, uses `Scale`, and so do -2, 7 and 8 (*probe*). Either way the result
-  is converted to the system unit of the scene, its scale included. The fixture's file, 24 x 30 x 50 centimeters, in
-  its scene in millimeters:
+  is converted to the system unit of the scene, its scale included. The fixture's file, 24 x 30 x 50 centimeters, in its
+  scene in millimeters:
 
   | forceFileUnits | Node | Size |
   |---|---|---|
@@ -4473,15 +4473,15 @@ the time per snapshot, the start time, `Scale` and `Compressed: True`.
 
   1, 2, 4, 5 and 6 were measured in scratch scenes (*probe*).
 - An export of several frames has a snapshot per frame. The second of a box that stays still has a mesh of another form
-  (*probe*): `u8` 0, no counts and no faces, only the vertices, normals and mapping vertices in the numbers of the first,
-  with the same tags and every value 0. They look like differences; to which snapshot is not shown. The snapshots of a
-  box that grows are whole meshes. The first is a whole mesh in every export seen.
-- A `.cgeo` is untrusted input. The head's length, the offsets and the packed lengths need a check against the size of the
-  file. The snapshot count is only in the text: it is good when the offsets fit into the file and the tag
-  `23ac80e5` follows them. The unpacked size needs a limit; the five counts and each channel's count then have to
-  give exactly that size (a face is 27 bytes and 12 more per channel in use), before anything is allocated by them.
-  Every index needs a check against its count, `Scale` has to be a finite number above 0, and a first snapshot with the
-  lead 0 or any hair is not decoded.
+  (*probe*): `u8` 0, no counts and no faces, only the vertices, normals and mapping vertices in the numbers of the
+  first, with the same tags and every value 0. They look like differences; to which snapshot is not shown. The snapshots
+  of a box that grows are whole meshes. The first is a whole mesh in every export seen.
+- A `.cgeo` is untrusted input. The head's length, the offsets and the packed lengths need a check against the size of
+  the file. The snapshot count is only in the text: it is good when the offsets fit into the file and the tag `23ac80e5`
+  follows them. The unpacked size needs a limit; the five counts and each channel's count then have to give exactly that
+  size (a face is 27 bytes and 12 more per channel in use), before anything is allocated by them. Every index needs a
+  check against its count, `Scale` has to be a finite number above 0, and a first snapshot with the lead 0 or any hair
+  is not decoded.
 
 ## Displacement
 
