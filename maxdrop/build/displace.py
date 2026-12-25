@@ -79,6 +79,8 @@ def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT
     image that is_grey. The ramp cuts m itself to 0 to 1, and with CLIP gives its value for m = 0 outside the image.
     There is none without the two (a float image keeps its values below 0 and above 1), nor on an 8-bit image for
     limits its values are always within."""
+    if limits and not (image.is_float or limits[0] > 0.0 or limits[1] < 1.0):
+        limits = None  # an 8-bit image is within them
     key = (image, tuple(scale), tuple(offset), extension, gamma, limits and tuple(limits))
     if key in cache:
         return cache[key]
@@ -91,7 +93,7 @@ def texture(image, cache, scale=(1.0, 1.0), offset=(0.0, 0.0), extension='REPEAT
     tex.use_clamp = False  # on, it cuts a float image's negative values
     # on, it divides by the alpha, which only a Non-Color float image was not multiplied by
     tex.use_alpha = not (image.colorspace_settings.is_data and image.is_float)
-    if gamma != 1.0 or limits and (image.is_float or limits[0] > 0.0 or limits[1] < 1.0):
+    if gamma != 1.0 or limits:
         tex.use_calculate_alpha = True  # the ramp reads the alpha: this makes it the largest channel
         tex.use_color_ramp = True
         ramp = tex.color_ramp

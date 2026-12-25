@@ -64,9 +64,10 @@ def _center(x, y):
 def check_displace():
     """A Displace built by the helper moves each vertex by (value - mid level) x strength within 1e-4: 8-bit grey, color
     (the mean) and half-transparent, 16-bit; a named UV layer that is not the active one; a scale and an offset, whole
-    and not, with crop, with repeats, clipped; the ramp's gamma and limits within 1e-3; without a texture a uniform
-    move. One texture per image and settings. The density modifier: 4^levels faces of a quad, 3 x 4^(levels - 1) of a
-    triangle, positions and UVs kept. The method helper sets each of a material's three displacement methods."""
+    and not, with crop, with repeats, clipped; the ramp's gamma and limits within 1e-3, clipped too; a float image as it
+    is and clamped; without a texture a uniform move. One texture per image and settings. The density modifier: 4^levels
+    faces of a quad, 3 x 4^(levels - 1) of a triangle, positions and UVs kept. A placement no texture expresses, a file
+    Blender cannot decode and an unknown method are refused; the method helper sets each of the three."""
     from maxdrop.build import displace
     empty_scene()
     before = (set(bpy.data.images), set(bpy.data.textures))
@@ -188,8 +189,9 @@ def _check_ramp(displace, folder):
         displace.displace(ob, "Displacement", 1.0, 0.0, tex, "Map")
         off = _off(ob, lambda x, y: min(max((_level(x, y) / 255.0) ** gamma, low), high))
         check("displace: the ramp, gamma %g, %g to %g" % (gamma, low, high), off <= 1e-3, "off by %.6f" % off)
-    check("displace: 0 to 1 needs no ramp on an 8-bit image",
-          not displace.texture(tinted, cache, limits=(0.0, 1.0)).use_color_ramp)
+    plain = displace.texture(tinted, cache, limits=(0.0, 1.0))
+    check("displace: 0 to 1 needs no ramp and no texture of its own on an 8-bit image",
+          not plain.use_color_ramp and plain == displace.texture(tinted, cache))
     tex = displace.texture(image, cache, (2.0, 2.0), (-0.5625, -0.5625), 'CLIP', limits=(0.25, 0.75))
     ob = _grid("Clipped ramp", _center)
     displace.displace(ob, "Displacement", 1.0, 0.0, tex, "Map")
