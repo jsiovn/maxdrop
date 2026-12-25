@@ -4361,7 +4361,8 @@ marked *probe*. MaxDrop makes a mesh of both.
   39,600 triangles makes the scene no larger than one shown as 12, and a scene whose `.vrmesh` was deleted loads with an
   empty mesh. Found or not, only the paths and the VRayProxy's lists 11 to 14 differ, the names and ids of the objects
   in the file (all *probe*).
-- `display` is what the viewport shows: 0 a bounding box, 1 and 3 the preview, 2 a point, 4 the whole mesh (*probe*).
+- `display` is what the viewport shows: 0 a bounding box (the fixtures' nodes: 8 vertices, 12 faces), 4 the whole mesh,
+  1 and 3 the preview, 2 a point (these three *probe*).
   With 4, `snapshotAsMesh` gives the file's mesh: that is how the sidecars' lines of the proxies were taken. A file that
   does not exist (`FixtureVoxMissing`, `FixtureVoxAlembic`) gives an empty mesh.
 - `flip_axis` takes `(x, y, z)` of the file to `(x, -z, y)`, then `proxy_scale` multiplies it (`FixtureProxyFlip`:
@@ -4592,8 +4593,9 @@ plane, in a file of its own for its size) show V-Ray's modifier with a map in it
 the image `fixture_heights.png` beside them, and `<name>.params.jsonl` lists each modifier's parameters as 3ds Max
 gives them (the oracle holds none). MaxDrop evaluates the stack above both as if they were not there, as 3ds Max does
 (the `.eval.jsonl` of `displacement_vray` and `displacement_corona`: a TurboSmooth and an FFD above one get the mesh
-without the displacement), and builds a Displace from each or says why not (`maxdrop/convert/displace.py`). The meanings
-of type and mapSource are from the probe's renders. `displacement_corona` and `displacement_corona_dense` show Corona's
+without the displacement), and builds a Displace from each or says why not (`maxdrop/convert/displace.py`). What type
+and mapSource do is measured below (maxdrop-r9a.7, maxdrop-r9a.9). `displacement_corona` and
+`displacement_corona_dense` show Corona's
 modifier in its cases and the slots of CoronaPhysicalMtl, CoronaLegacyMtl and Physical Material with Corona 12 current, the
 same image and the same sidecars.
 
@@ -6664,4 +6666,14 @@ Not shown by any fixture yet, so not stated above:
   the head says.
 - Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type
   with useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); how Corona
-  weights the sides at a vertex they share, other than at a box's corner; its uneven node scale for a move along X or Y.
+  weights the sides at a vertex they share, other than at a box's corner; its uneven node scale for a move along X or Y;
+  what V-Ray's edgeLength and the modifier's other parameters without a rule change; two displacement modifiers on one
+  object, and one that is off in the viewport only; the material's map under a VRayDisplacementMod whose range is not
+  0 to 1; how either renderer reads a height map with the scene's gamma off; the slot of a Standard material with a
+  shader other than Blinn, and every pairing of material and renderer that no fixture holds; a map other than a
+  VRayColor (V-Ray) or a CoronaColor (Corona) that comes to one color, in a slot.
+- Of proxies, besides the item above: what a Corona proxy's `subMeshesVisibility` holds and what the VRayProxy's lists
+  of objects shown leave out; to which snapshot a `.cgeo`'s partial one refers, and the encoding of the names in its
+  head.
+- Of a CoronaLight, besides the item above: whether one of cylinder shape blocks the light of others, and whether the
+  node's object offset moves the light.
