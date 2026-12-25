@@ -41,6 +41,7 @@ if _PKG not in sys.modules:
 cg = importlib.import_module(_PKG + ".reader.cgeo")
 geometry = importlib.import_module(_PKG + ".reader.geometry")
 errors = importlib.import_module(_PKG + ".reader.errors")
+vrmesh = importlib.import_module(_PKG + ".reader.vrmesh")
 
 POSITION = 1e-4  # the sidecar has 6 significant digits
 POINT_CLOUD = "its point cloud, what the viewport shows, is not read"
@@ -318,7 +319,7 @@ class Damaged(unittest.TestCase):
             self._refused(one(quad(counts=(4, 1, 2, 0, 0))), "no faces")
             self._refused(one(quad(lead=0)), "does not hold a whole mesh")
         self.assertEqual(set(made), {21})
-        self._refused(one(quad(channels={1: 1 << 31})), "%d map vertices, more than" % (1 << 31))
+        self._refused(one(quad(channels={1: 1 << 31})), "%d map vertices and normals, more than" % ((1 << 31) + 1))
         self._refused(one(quad(channels={1: 1 << 25})), "shorter than its counts say")
 
     def test_counts_that_do_not_fit_their_arrays(self):
@@ -341,7 +342,12 @@ class Damaged(unittest.TestCase):
         data = one(quad(maps={k: (UVW, FACES[:1] * 2) for k in range(4)}))
         past(data, "24 map face corners, more than the 21 read here", 7)
         load(data, max_loops=8)
-        past(one(quad(maps={1: (UVW * 7, FACES)})), "21 map vertices, more than the 18 read here", 6)
+        past(one(quad(maps={1: (UVW * 7, FACES)})), "22 map vertices and normals, more than the 18 read here", 6)
+        apart = one(mesh(VERTS * 2, FACES * 2, [(0, 0, 1)] * 12, FACES * 2, maps={1: (UVW * 8 + UVW[:1], FACES * 2)}))
+        past(apart, "37 map vertices and normals, more than the 36 read here", 12)  # 25 and 12
+        found = load(apart, max_loops=13)
+        self.assertEqual(vrmesh.weight(found.data), 12)
+        self.assertEqual(vrmesh.weight(found.data, len(found.normals)), 13)
 
     def test_the_readers_limits(self):
         for name, limit, reason in (("MAX_VERTICES", 3, "4 vertices, more than the 3"),

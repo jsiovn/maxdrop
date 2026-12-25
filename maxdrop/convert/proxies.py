@@ -36,7 +36,7 @@ from ..reader.errors import MaxFileError
 from . import params, textures
 
 # face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: the heaviest they
-# allow, one mesh with three mapping channels and no shared vertex, peaks at 1.86 GB in Blender 5.2 (docs/FORMAT.md
+# allow, one mesh with three mapping channels and no shared vertex, peaks at 1.91 GB in Blender 5.2 (docs/FORMAT.md
 # "Proxies")
 MAX_PROXY_CORNERS = 10 << 20
 
@@ -100,7 +100,7 @@ class Lookup:
             return None, None, proxy.lines + [self.past_cap(stand)]
         if isinstance(found, MaxFileError):
             return None, None, proxy.lines + ["proxy: %r not read: %s" % (proxy.name, found)]
-        weight = vrmesh.weight(found.data)
+        weight = vrmesh.weight(found.data, 0 if proxy.reader is vrmesh else len(found.normals))
         if weight > self._left:
             return None, None, proxy.lines + [self.past_cap(stand)]
         self._left -= weight  # here, not when it is made: the data itself is held until then

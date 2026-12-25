@@ -249,11 +249,12 @@ def _voxel(channels):
     return _Voxel(kept, kept[VERTICES].count, faces, maps)
 
 
-def weight(data):
+def weight(data, normals=0):
     """What MeshData data takes of a caller's max_loops: its face corners; its vertices where they are more, or its map
-    vertices or map corners past MAPS channels' worth. read() gives no mesh of more than max_loops."""
+    vertices or map corners past MAPS channels' worth, the normals held beside it (cgeo.py) counted as map vertices.
+    read() gives no mesh of more than max_loops."""
     return max(len(data.loop_vertices), len(data.positions),
-               -(-sum(len(m.uvw) for m in data.maps.values()) // MAPS),
+               -(-(sum(len(m.uvw) for m in data.maps.values()) + normals) // MAPS),
                -(-sum(len(m.indices) for m in data.maps.values()) // MAPS))
 
 

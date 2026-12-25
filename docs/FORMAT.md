@@ -4378,9 +4378,13 @@ playback, `display`, the list of the objects shown and the import switches (6, 7
 Alembic file is not read. The proxies of one file, flip and scale are one mesh. The distinct proxy meshes of a scene, of
 both classes together, may have 10 x 2^20 face corners (3.5 million triangles). One mesh of 3,495,000 triangles with
 three mapping channels, no two faces sharing a vertex, peaked at 1.85 GB in Blender 5.2 as a `.vrmesh` and at 1.86 GB as
-a `.cgeo` (1.47 GB where faces share vertices and no two corners a normal; maxdrop-r9a.15), against 0.24 GB with proxies
-of 12 triangles (maxdrop-r9a.13). Eight channels would pass 2 GB, so a mesh counts a third of its map corners (the
-vertex color's too), or of its map vertices, or its vertices, where that is more than its corners.
+a `.cgeo` (1.47 GB where faces share vertices and no two corners a normal; maxdrop-r9a.15), 1.71 and 1.91 GB when
+measured again (maxdrop-r9a.24: other files, the `.cgeo` named by proxies in two more units), against 0.24 GB with
+proxies of 12 triangles (maxdrop-r9a.13). Eight channels would pass 2 GB, so a mesh counts a third of its map corners
+(the vertex color's too), or of its map vertices, or its vertices, where that is more than its corners. A `.cgeo`'s
+normals count with the map vertices: three channels, no shared vertex and a normal per corner peaked at 2.06 GB while
+they did not. With them the heaviest such mesh has 2.62 million triangles (1.62 GB), and one of 3,495,000 triangles
+with two channels fits (1.68 GB; maxdrop-r9a.24).
 
 What MaxDrop follows of a Corona proxy: the file, looked up the same way and read whatever its name ends in, but `.abc`,
 and forceFileUnits. The mesh is scaled from the file's unit to the scene's as [Units](#the-cgeo-file) says. The proxies

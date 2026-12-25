@@ -85,7 +85,7 @@ class Proxy(collections.namedtuple("Proxy", "data normals corners unit frames no
 def read(path, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
     """The Proxy of snapshot frame (0: the first) of the .cgeo at path; CgeoError with the reason when it is not read,
     TooLarge when only max_loops is too low: it bounds the face corners, the vertices and the normals and, three times
-    over, the map vertices and the map corners of all channels together (as vrmesh.weight() counts a mesh)."""
+    over, the map vertices of all channels and the normals together, and the map corners (as vrmesh.weight() counts)."""
     try:
         with open(path, "rb") as f:
             return read_stream(f, os.fstat(f.fileno()).st_size, max_loops, frame, check)
@@ -292,7 +292,7 @@ def _mesh(stream, packed, max_loops):
         count, = _COUNT.unpack(stream.take(_COUNT.size))
         if count:
             total += count
-            _within(max_loops, (total, MAPS * max_loops, geometry.MAX_VERTICES, "map vertices"),
+            _within(max_loops, (total + nn, MAPS * max_loops, geometry.MAX_VERTICES, "map vertices and normals"),
                     (3 * nf * (len(uvw) + 1), MAPS * max_loops, geometry.MAX_LOOPS, "map face corners"))
             uvw[channel] = stream.points(count)
     stream.tag(MAPS_END)

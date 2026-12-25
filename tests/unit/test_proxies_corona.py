@@ -233,6 +233,21 @@ class BothClasses(unittest.TestCase):
             self.assertEqual(len(past), 3 - built)
             self.assertTrue(all("proxies have more than 17 face corners with it" in r for r in past), past)
 
+    def test_the_cap_counts_the_normals(self):
+        """A mesh of 6 corners, 4 vertices, 13 map vertices and 6 normals weighs 7: a third of the last two together."""
+        normals = [(0.0, 0.0, 1.0)] * 6
+        uvw = [(0.0, 0.0, 0.0)] * 13
+        self.write("proxies.cgeo", cgeo([block(MESH, mesh(*SQUARE, normals, [(0, 1, 2), (3, 4, 5)],
+                                                          maps={1: (uvw, [(0, 1, 2)] * 2)}))]))
+        for cap, kind in ((7, conv.MESH), (6, conv.EMPTY)):
+            with mock.patch.object(proxies, "MAX_PROXY_CORNERS", cap):
+                desc = _described(self.scene)
+            self.assertEqual({n.kind for n in nodes_of(desc, "CProxy").values()}, {kind}, cap)
+        found = proxies.cgeo.read_stream  # the reader stops at the same weight as the cap does
+        with mock.patch.object(proxies, "MAX_PROXY_CORNERS", 6), \
+                mock.patch.object(proxies.cgeo, "read_stream", lambda f, size, *_a, **_k: found(f, size)):
+            self.assertEqual({n.kind for n in nodes_of(_described(self.scene), "CProxy").values()}, {conv.EMPTY})
+
     def test_the_class_names_the_reader_not_the_file(self):
         """Both classes name one file: each is read by its own reader."""
         real = assets.AssetTable.entry
