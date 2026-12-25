@@ -9,7 +9,7 @@
 -- below or under it, as 3ds Max looks for a scene's files there and would store the absolute path it found.
 -- The meshes are 12-face Editable Mesh boxes standing on z = 0, 10 x 10 x 10 unless noted, with the Box's own mapping
 -- channel 1 (U along X on top, so the bands follow X). Their top is an element of its own, two faces that share no
--- vertex with the sides: Corona moves a vertex along the mean normal of all faces that share it.
+-- vertex with the sides: Corona moves a vertex along a mean of the normals of the sides that share it.
 -- Under a CoronaDisplacementMod with levels -1 to 3, mapSource 1 (its own map) and a Bitmap of its own unless noted,
 -- over a CoronaLegacyMtl without a map:
 -- FixtureDCControl: a white CoronaColor, levels 0 to 5. FixtureDCWelded: the same on a box whose top shares its corners.

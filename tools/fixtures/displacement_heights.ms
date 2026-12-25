@@ -139,8 +139,11 @@ struct MaxDropHeightsStruct
 		local x = (((p.x - image[2].x) / image[3] + 0.5) * pixels) as integer
 		local y = ((0.5 - (p.y - image[2].y) / image[3]) * pixels) as integer
 		local total = 0.0
-		for k = -1 to 1 do for c in (getPixels image[1] [x - 1, y + k] 3 linear:true) do total += c.r
-		if corona and (total <= 0.0 or total >= 9 * 255.0) do throw "MaxDrop heights: a height outside the depth element's range"
+		for k = -1 to 1 do for c in (getPixels image[1] [x - 1, y + k] 3 linear:true) do
+		(
+			if corona and (c.r <= 0.0 or c.r >= 255.0) do throw "MaxDrop heights: a height outside the depth element's range"
+			total += c.r
+		)
 		image[4] + total / 9.0 / 255.0 * (image[5] - image[4])
 	),
 
