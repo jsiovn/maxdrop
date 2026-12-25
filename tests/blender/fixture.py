@@ -274,7 +274,7 @@ def run_fixture(path, modules):
     check("%s: each modifier applied or not" % name, split == [len(o["modifiers"]) for o in nodes], str(split))
     modified = sum(len(set(n.modifiers)) for n in desc.nodes)
     applied = sum(len(set(n.applied)) for n in desc.nodes)
-    issues = len(desc.issues)  # the issues a fixture is made to raise (tests/unit/test_convert_scene.py)
+    issues = len(desc.issues)  # the issues a fixture is made to raise (tests/unit/convert_scene_tables_support.py)
     check("%s: the report counts each applied modifier" % name, sum(rep.modifiers_applied.values()) == applied,
           str(dict(rep.modifiers_applied)))
     converted = sum(len({m.class_name for m in n.converted}) for n in desc.nodes)

@@ -90,7 +90,7 @@ CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3
 # modifiers the current fixture's report must name as not applied (modifier_pivot: 2), issues it must list
 FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
-# fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
+# fixture is made to raise (ISSUES in tests/unit/convert_scene_tables_support.py)
 NOT_EVALUATED = {"FixtureUVWShrink",
                  "FixtureFFDNoBox"}  # stack_ffd_b: its UVW Map has no gizmo (the stored channel stays)
 SMOOTH = ("0x000f8613", "0x00000000")

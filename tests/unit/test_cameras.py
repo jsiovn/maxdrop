@@ -727,7 +727,7 @@ class Fixtures(unittest.TestCase):
 
     def test_exposure_fixture(self):
         """tools/fixtures/exposure.ms: the render view locked on FixtureExpPhysical, the oracle's render camera (its
-        issue lines are in ISSUES of tests/unit/test_convert_scene.py); each camera's exposure (docs/FORMAT.md, "In
+        issue lines are in ISSUES of tests/unit/convert_scene_tables_support.py); each camera's exposure (docs/FORMAT.md, "In
         Blender": V-Ray renders of the fixture give them within 0.7 %) and f-number, the values its script sets."""
         desc, oracle = self.cases["exposure"]
         handle = {n["name"]: n["handle"] for n in oracle["nodes"]}
