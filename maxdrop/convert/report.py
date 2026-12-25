@@ -77,9 +77,8 @@ class Report:
         self.curves_built = self.lights_built = self.cameras_built = 0
         self.scene_camera = self.render_size = None  # the scene camera's name; "W x H" or NO_RENDER_SIZE
         self.scene_camera_note = None  # why the scene camera is the first one, when that is no issue
-        self.exposure = None  # the scene's view exposure (stops): the scene camera's, else Corona's
-        self.exposure_source = ""  # whose it is: an exposure control's, or when Corona's tone mapping has one; and
-        # that it is not applied
+        self.exposure = None  # the scene's view exposure (stops): the scene camera's, else Corona's (view_exposure)
+        self.exposure_source = ""  # whose it is, an exposure control's or Corona's, and that it is not applied
         self.exposure_others = []  # [(camera name, its exposure or None)] of the cameras whose exposure differs
         self.hidden = self.unrenderable = self.frozen = self.groups = self.dropped_uv_layers = 0
         self.unknown_controller_nodes = 0  # their issues, listed by class in unknown_controllers instead

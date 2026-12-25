@@ -163,7 +163,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "displacement_vray.max": 11, "displacement_corona.max": 12,
                   "modifier_switches.max": 2,  # its CoronaDisplacementMods that count, the scene not Corona's
                   "proxies.max": 2,  # its two displacement modifiers, of renderers the scene does not have
-                  "exposure_vray.max": 2,  # its Omni without decay, V-Ray's exposure control
+                  "exposure_vray.max": 1,  # its Omni without decay
                   "exposure_control.max": 1,  # FixtureCtlManual's white balance
                   "proxy_voxels.max": 2,  # its animated file, its .abc
                   "corona_proxy.max": 1}  # the point cloud of its file

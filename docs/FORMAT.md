@@ -3637,8 +3637,8 @@ Scattering's), a linked Vector input, 4.3, 4.4, 5.0 and 5.1, GPU rendering.
 ## Exposure control
 
 What a file stores for the scene's exposure control (Rendering > Environment > Exposure Control), and what V-Ray 5.2
-renders with one (maxdrop-zuw.4.7; 3ds Max 2020). MaxDrop imports the Physical Camera control at physical scale 1500;
-the end of this section says how, its last table which rules are possible. None of the corpus scenes A, B and C has one.
+renders with one (maxdrop-zuw.4.7; 3ds Max 2020). MaxDrop imports the Physical Camera control at physical scale 1500
+and V-Ray's; the end of this section says how, its last table which rules are possible. None of the corpus scenes A, B and C has one.
 
 **Where it is.** Reference 11 of the RenderEnvironment object ([Environment](#environment)), superclass `0x1180`; a new
 scene has none and the reference is not there (two saves of a scene without one, one with it). Its two switches are
@@ -3805,7 +3805,7 @@ lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
 | none, or not active (but Logarithmic) | today's import is right | chunk `0x4000` | none |
 | any, the Scanline Renderer current | no-go: a tone curve (Physical Camera; the others not measured) | the current renderer | none |
 
-**In MaxDrop** (`maxdrop/convert/exposure.py`, maxdrop-r9a.21). With V-Ray current, the control active and the view 3ds
+**In MaxDrop** (`maxdrop/convert/exposure.py`, maxdrop-r9a.21 and maxdrop-r9a.22). With V-Ray current, the control active and the view 3ds
 Max renders through an imported camera, the Physical Camera control at physical scale custom 1500 gives every camera
 log2(526.49) − EV stops, EV by the table above, clamped to Blender's −32 .. 32 (a line); a VRayPhysicalCamera with its
 exposure on keeps its own. The scene camera's becomes the scene's view exposure, the others are named in the report. In
@@ -3814,6 +3814,14 @@ that counts, when it is not the default illuminant, 6500 K or a neutral color, a
 camera and the control the bullets above say. One line and no exposure: another physical scale, another renderer, a view
 that is not stored or looks through no imported camera, a setting that is animated, damaged or not stored, and any other
 control that is active (Logarithmic also when it is not). A setting that only some cameras need costs only those theirs.
+
+V-Ray's control, under the same conditions, gives a Free, Target and Physical camera log2 of the factor above: mode 107
+1.9924 + log2(ISO · t / N²), mode 106 −3.4128 − EV, mode 105 the exposure MaxDrop gives the picked VRayPhysicalCamera,
+its lens term included (none when it is off; no camera picked: −5.0076, the default of mode 107). A VRayPhysicalCamera
+keeps its own or none. exposure_vray, in mode 105: −0.6515 stops, 106: −1.9128, 107: −0.5635. Its white balance, in mode
+105 the picked camera's, is a line when a channel's factor is off 1 by more than 1 % (a new control's is; with no camera
+picked the control's own is named, not measured). One line and no exposure, also: any other mode, and in mode 105 a
+cinematic or video camera, one whose exposure cannot be computed, a camera that is not imported or no VRayPhysicalCamera.
 
 Not measured: any of them under Corona; a view through no camera; the environment, a sun and a sky under Logarithmic and
 Pseudo Color (under Automatic the background only); a VRayLight in another unit at another physical scale; the

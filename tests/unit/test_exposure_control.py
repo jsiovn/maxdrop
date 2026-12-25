@@ -2,13 +2,15 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Tests of maxdrop/convert/exposure.py, the exposure of the scene's exposure control: the fixture exposure_control as
-saved and with its blocks changed, against the V-Ray 5.2 renders of docs/FORMAT.md ("Exposure control, measured"); what
-gives no exposure and its line; the scene's exposure and the report. No Blender.
+"""Tests of maxdrop/convert/exposure.py, the exposure of the scene's exposure control: the fixtures exposure_control and
+exposure_vray as saved and with their blocks changed, against the V-Ray 5.2 renders of docs/FORMAT.md ("Exposure
+control, measured") and of exposure_vray.measured.jsonl; what gives no exposure and its line; the scene's exposure and
+the report. No Blender.
 
     python -I -m unittest discover tests
 """
 import importlib
+import json
 import math
 import os
 import sys
@@ -64,9 +66,9 @@ class Fixture(unittest.TestCase):
         cls.env = E.read(cls.scene)[0]
         cls.control = cls.scene.refs(cls.env.index)[X.SLOT]
 
-    def described(self, control=None, camera=None, views=None, **env):
-        """The SceneDescription with the parameters of the control's block and of every Physical camera's changed, and
-        the fields env of the Environment."""
+    def described(self, control=None, camera=None, views=None, family=C.PHYSICAL, **env):
+        """The SceneDescription with the parameters of the control's block and of every camera's of that family changed,
+        and the fields env of the Environment."""
         real_block, real_camera = E._renderer_block, C._block
 
         def block_of(scene, i, slot, block_id):
@@ -75,7 +77,7 @@ class Fixture(unittest.TestCase):
 
         def camera_block(scene, i, kind):
             block = real_camera(scene, i, kind)
-            return _changed(block, camera) if camera and C.camera_class(scene, i) == C.PHYSICAL else block
+            return _changed(block, camera) if camera and C.camera_class(scene, i) == family else block
 
         with mock.patch.object(E, "_renderer_block", block_of), mock.patch.object(C, "_block", camera_block), \
                 mock.patch.object(E, "read", lambda _scene: (self.env._replace(**env), [])):
@@ -232,7 +234,8 @@ class PhysicalCameraControl(Fixture):
         manual = {22: 0, 12: 0, 13: 0.01, 23: 100.0, 6: 8.0}
         for changes, why in (
                 ({22: 1, 24: pblock.Animated(3)}, X.NO_NUMBER % "exposure value"),
-                ({22: pblock.Animated(3)}, X.NO_NUMBER % "exposure gain type"), ({22: 5}, X.NO_NUMBER % "exposure gain type"),
+                ({22: pblock.Animated(3)}, X.NO_NUMBER % "exposure gain type"),
+                ({22: 5}, X.NO_NUMBER % "exposure gain type"),
                 ({**manual, 6: pblock.Animated(3)}, X.NO_NUMBER % "f-number"),
                 ({**manual, 13: math.nan}, X.NO_NUMBER % "exposure time"),
                 ({**manual, 12: 9}, X.NO_NUMBER % "exposure time"), ({**manual, 23: MISSING}, X.NO_NUMBER % "ISO"),
@@ -293,6 +296,158 @@ class PhysicalCameraControl(Fixture):
                 ({}, {29: 1, 30: pblock.Animated(3)}, [(n, "camera: " + X.VIGNETTING) for n in (MANUAL, TARGET)])):
             with self.subTest(control=control, camera=camera):
                 self.assertEqual(self.lines(self.described(control, {**day, **camera})), want)
+
+
+class VRayControl(Fixture):
+    """The active view looks through FixtureVEFree; the control is in mode 105, FixtureVEPicked in 51."""
+    FILE = "exposure_vray"
+    FREE, PHYSICAL, PICK, OFF = "FixtureVEFree", "FixtureVEPhysical", "FixtureVEPicked", "FixtureVEOff"
+    BALANCE = X.WHITE_BALANCE % "color 1, 0.8, 0.6"  # the control's own
+
+    def factors(self, desc, factor):
+        """The scene camera's and the Physical camera's exposure is factor within 0.1 %, FixtureVEOff has none."""
+        found = self.exposures(desc)
+        for name in (self.FREE, self.PHYSICAL):
+            self.assertAlmostEqual(2.0 ** found[name] / factor, 1.0, delta=1e-3, msg=name)
+        self.assertIsNone(found[self.OFF])
+        self.assertEqual(desc.view_exposure, found[self.FREE])
+        self.assertEqual([cd.exposure_source for cd in desc.cameras.values()],
+                         ["VRay Exposure Control" if name in (self.FREE, self.PHYSICAL) else "" for name in found])
+        return found
+
+    def alone(self, desc, *lines):
+        """The picked camera's exposure is its own, the control's lines these."""
+        self.assertAlmostEqual(self.exposures(desc)[self.PICK], math.log2(0.63662), places=4)
+        self.assertEqual(self.lines(desc), [self.of_control(x) for x in lines])
+
+    def refused(self, desc, why, vray=True):
+        """No exposure from the control, one line of its own; vray: the VRayPhysicalCameras are as saved."""
+        found = self.exposures(desc)
+        self.assertEqual((found[self.FREE], found[self.PHYSICAL], desc.view_exposure), (None,) * 3)
+        if vray:
+            self.assertAlmostEqual(found[self.PICK], math.log2(0.63662), places=4)
+            self.assertIsNone(found[self.OFF])
+        self.assertEqual({cd.exposure_source for cd in desc.cameras.values()}, {""})
+        self.assertIn(self.of_control(X.NO_EXPOSURE, why), self.lines(desc))
+        self.assertEqual(len([x for x in self.lines(desc) if x[0] == conv.EXPOSURE_CONTROL]), 1)
+
+    def test_the_renders_of_v_ray(self):
+        """Each mode's factor in the sidecar, the mean of its channels; the picked camera's white balance is neutral."""
+        with open(os.path.join(support.ROOT, "tests", "fixtures", self.FILE + ".measured.jsonl"), encoding="ascii") as f:
+            factors = {r["mode"]: r["factor"] for r in map(json.loads, f)}
+        self.assertEqual(sorted(factors), [105, 106, 107])
+        for mode, factor in factors.items():
+            with self.subTest(mode):
+                desc = self.described({50: mode})
+                self.factors(desc, factor)
+                self.alone(desc, *([] if mode == 105 else [self.BALANCE]))
+
+    def test_the_report(self):
+        text = report.gather(self.described()).text()
+        self.assertIn("; scene camera: FixtureVEFree; exposure: -0.651496 (VRay Exposure Control); other cameras' "
+                      "exposures, not applied: FixtureVEOff none\n", text)
+
+    def test_other_values(self):
+        """The rows of docs/FORMAT.md: a new control (0.031085), and mode 106 at the exposure values tried."""
+        new = {50: 107, 1: 200.0, 2: 8.0, 3: 100.0, 54: (0.775568, 0.922032, 1.0)}
+        desc = self.described(new)
+        self.factors(desc, 0.031085)
+        self.alone(desc, X.WHITE_BALANCE % "color 0.775568, 0.922032, 1")
+        for ev in (-6.0, 0.0, 3.0, 12.0):
+            self.factors(self.described({50: 106, 52: ev}), 0.093897 * 2.0 ** -ev)
+
+    def test_a_physical_camera_s_own_value_does_not_count(self):
+        for changes in ({24: 12.0}, {22: 0, 23: 100.0}, {24: pblock.Animated(3)}, {25: 1, 27: 4000.0}, {29: 1}):
+            desc = self.described(camera=changes)
+            self.factors(desc, 0.63662)
+            self.alone(desc)
+
+    def test_a_v_ray_camera_in_the_view(self):
+        """Its own exposure when that is on, none when it is off."""
+        nodes = {self.scene.node(i).name: i for i in self.scene.walk()}
+        for name, want in ((self.PICK, math.log2(0.63662)), (self.OFF, None)):
+            desc = self.described(views=C.SavedViews([(C.CAMERA_VIEW, nodes[name])], 0))
+            self.assertEqual(desc.camera, nodes[name])
+            if want is None:
+                self.assertIsNone(desc.view_exposure)
+            else:
+                self.assertAlmostEqual(desc.view_exposure, want, places=4)
+
+    def test_no_camera_picked(self):
+        """The default pixel of mode 107, whatever the control's own settings."""
+        desc = self.described({51: pblock.Reference(None)})
+        self.factors(desc, 0.031085)
+        self.alone(desc, self.BALANCE)
+
+    def test_the_picked_camera_s_settings(self):
+        """Its exposure mode and lens count, its white balance is a line, its vignetting none of the control's."""
+        lens = (1.0 - 40.0 / 200.0) ** 2
+        desc = self.described(camera={10: 2, 56: 9.0}, family=C.VRAY)
+        self.assertAlmostEqual(2.0 ** desc.view_exposure, 1250.0 / math.pi * 2.0 ** -9.0 * lens, places=5)
+        desc = self.described(camera={10: 0}, family=C.VRAY)
+        self.assertEqual((set(self.exposures(desc).values()), desc.view_exposure, self.lines(desc)), ({None}, None, []))
+        tinted = self.described(camera={10: 1, 19: (0.8, 0.6, 0.4), 11: 1}, family=C.VRAY)
+        self.assertEqual([x for x in self.lines(tinted) if x[0] == conv.EXPOSURE_CONTROL],
+                         [self.of_control(X.WHITE_BALANCE, "color 0.8, 0.6, 0.4")])
+
+    def test_a_picked_camera_that_gives_none(self):
+        nodes = {self.scene.node(i).name: i for i in self.scene.walk()}
+        for name in (self.FREE, self.PHYSICAL, "FixtureVEBox"):
+            self.refused(self.described({51: pblock.Reference(nodes[name])}), X.PICK_OTHER)
+        self.refused(self.described({51: pblock.Reference(999999)}), X.PICK_OTHER)
+        for value in (MISSING, DAMAGED, pblock.Animated(3)):
+            self.refused(self.described({51: value}), X.PICK_UNREAD)
+        for kind in (C.CINEMATIC, C.VIDEO):
+            self.refused(self.described(camera={10: 2, 13: kind}, family=C.VRAY), X.PICK_MOVING, vray=False)
+        for changes in ({10: 1, 2: 0.0}, {10: 7}, {10: 1, 13: 9}):
+            self.refused(self.described(camera=changes, family=C.VRAY), X.PICK_NONE, vray=False)
+
+    def test_a_picked_camera_lost_in_a_damaged_block(self):
+        real = E._renderer_block
+
+        def lost(*args):
+            block = real(*args)
+            if args[1] == self.control:
+                block = _changed(block, {51: pblock.Reference(None)})
+                block.issues = ("parameter 51: object index 9999 outside the 99 objects",)
+            return block
+
+        with mock.patch.object(E, "_renderer_block", lost):
+            self.refused(conv.describe(self.scene, 0.001, views=self.views), X.PICK_UNREAD)
+
+    def test_another_mode(self):
+        for mode in (0, 104, 108, 109, 110):
+            self.refused(self.described({50: mode}), X.MODE % mode)
+
+    def test_a_parameter_that_cannot_be_used(self):
+        for value in (pblock.Animated(3), math.nan, MISSING, DAMAGED):
+            for pid, what, mode in ((50, "mode", None), (52, "exposure value", 106), (1, "shutter speed", 107),
+                                    (2, "f-number", 107), (3, "ISO", 107)):
+                with self.subTest(value=value, pid=pid):
+                    self.refused(self.described({**({50: mode} if mode else {}), pid: value}), X.NO_NUMBER % what)
+            desc = self.described({50: 106, 54: value})
+            self.assertIsNotNone(desc.view_exposure)
+            self.assertEqual(self.lines(desc), [self.of_control(X.WHITE_BALANCE, "not known")])
+        self.refused(self.described({50: 107, 3: 0.0}), X.NO_SETTINGS % (0, 60, 5.6))
+
+    def test_out_of_blender_s_range(self):
+        desc = self.described({50: 106, 52: 50.0, 54: (1.0, 1.0, 1.0)})
+        self.assertEqual(desc.view_exposure, -32.0)
+        clamped = "camera: " + C.EXPOSURE_CLAMPED % (math.log2(0.093897) - 50.0, -32.0)
+        self.assertEqual(self.lines(desc), [(name, clamped) for name in (self.FREE, self.PHYSICAL)])
+
+    def test_another_renderer_or_view(self):
+        with mock.patch("%s.convert.tonemap.read" % support._PKG, return_value=(None, [])):
+            self.refused(self.described(renderer=classids.CORONA_RENDERER, renderer_name="Corona"),
+                         X.RENDERER % "Corona")
+            self.refused(self.described(renderer=classids.SCANLINE_RENDERER, renderer_name="Scanline Renderer"),
+                         X.RENDERER % "Scanline Renderer")
+        self.refused(self.described(views=C.SavedViews([(7, None)], 0)), X.VIEW)
+
+    def test_a_control_that_is_not_active(self):
+        with self.inactive():
+            desc = self.described()
+        self.assertEqual((desc.view_exposure, self.lines(desc)), (None, []))
 
 
 if __name__ == "__main__":

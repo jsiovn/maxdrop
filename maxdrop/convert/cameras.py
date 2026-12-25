@@ -162,8 +162,8 @@ class CameraDescription:
     """One camera: kind PERSP or ORTHO; lens and sensor (mm; sensor_fit HORIZONTAL), fov the horizontal field of view
     (radians); shift_x, shift_y in image widths; clip_start, clip_end in meters (None: Blender's own); ortho_scale the
     orthographic width in meters; users the object indices of the nodes that share it, in walk order. exposure: stops
-    for the scene's view exposure (None: the camera has none), exposure_source the name of the exposure control that gives
-    it ("": the camera's own); dof_distance: the focus distance in meters (None: depth
+    for the scene's view exposure (None: the camera has none), exposure_source the name of the exposure control
+    that gives it ("": the camera's own); dof_distance: the focus distance in meters (None: depth
     of field off) and fstop its f-number (None: Blender's)."""
     __slots__ = ("key", "name", "kind", "lens", "sensor", "fov", "shift_x", "shift_y", "clip_start", "clip_end",
                  "ortho_scale", "users", "exposure", "exposure_source", "dof_distance", "fstop")

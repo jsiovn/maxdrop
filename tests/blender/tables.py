@@ -314,7 +314,8 @@ CAMERA_DOF = {"CamPhysShift": (2.92232784, 8.0), "CamVRayShift": (2.51793566, 8.
 # corona_environment's Photographic Exposure, log2(5.6917 x 400 / 125 / 5.6^2))
 SCENE_EXPOSURE = {"exposure": ("FixtureExpPhysical", -2.3308), "corona_lights": (None, 1.5),
                   "corona_environment": (None, -0.7839),
-                  "exposure_control": ("FixtureCtlManual", 0.8964)}  # under the Physical Camera Exposure Control
+                  "exposure_control": ("FixtureCtlManual", 0.8964),  # under the Physical Camera Exposure Control
+                  "exposure_vray": ("FixtureVEFree", -0.6515)}  # under V-Ray's, as its picked camera
 FOV_TOLERANCE = 0.05  # degrees
 KEPT_SIZE = (1234, 567, 50)  # the scene's render size before each import (empty_scene)
 KEPT_EXPOSURE = -0.25  # the scene's view exposure before each import (empty_scene), kept by a scene camera without one
