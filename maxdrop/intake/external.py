@@ -74,8 +74,8 @@ _BSDTAR_ESCAPE = re.compile(r"([\[\]*?])")
 # 7-Zip asks for a password on an encrypted archive unless one is given.
 _DUMMY_PASSWORD = "maxdrop-no-password"
 
-# The exit codes of a program whose archive data is damaged. UnRAR has others for a failed write; 7-Zip and bsdtar end
-# with the same (ExternalBackend._damaged tells them apart).
+# The exit codes of a program whose archive data is damaged. 7-Zip and bsdtar end with the same for a failed write
+# (ExternalBackend._damaged tells them apart).
 _DATA_CODES = {UNRAR: (2, 3), SEVENZIP: (2,), BSDTAR: (1,)}
 _BSDTAR_WRITE = re.compile("Write failed|Can't create")
 
@@ -532,9 +532,19 @@ def extract_args(tool, archive, list_file, out):
 
 
 def verify_args(tool, archive, list_file):
-    """7-Zip's command that reads the files of list_file and writes nothing."""
+    """UnRAR's or 7-Zip's command that reads the files of list_file and writes nothing."""
+    if tool.flavor == UNRAR:
+        return [tool.path, "t", "-c-", "-cfg-", "-p-", "-y", "-idq", "-scfl", "-scfr", "--", archive, "@" + list_file]
     return [tool.path, "t", "-bd", "-bso0", "-bsp0", "-sccUTF-8", "-scsUTF-8", "-spd", "-r-", "-p" + _DUMMY_PASSWORD,
             "-i@" + list_file, "--", archive]
+
+
+def _named(flavor, output):
+    """The archive paths a test run names, one a line: "<path>  - checksum error" (UnRAR), "ERROR: CRC Failed : <path>"
+    (7-Zip)."""
+    if flavor == UNRAR:
+        return {line.rpartition(" - ")[0].rstrip() for line in _lines(output)}
+    return {line.partition(" : ")[2] for line in _lines(output)}
 
 
 def list_file_bytes(tool, names):
@@ -721,7 +731,7 @@ class ExternalBackend:
                 "the archive by hand and import the .max from that folder." % (kind, base, what))
 
     def _failure(self, archive, failures):
-        if any(_mentions_password(f.output) for f in failures):
+        if any(_mentions_password(f.output, f.names) for f in failures):
             return _archive.password_message(archive)
         detail = "; ".join("%s: %s%s" % (f.tool_label, f.detail, (" (%s)" % _short(f.output)) if f.output else "")
                            for f in failures)
@@ -772,19 +782,22 @@ class ExternalBackend:
                     self._extract_with(tool, path, wanted, names, work, staging, budget)
                 return tool.label
             except ToolFailed as e:
+                e.names = [path, *names]
                 failures.append(e)
         raise _error(self._failure(path, failures))
 
     def extract_proxies(self, path, wanted, staging, budget, labels):
         """As extract(), for proxy files: (the labels of the programs that wrote them, the pairs of wanted whose data is
-        damaged, not written). labels: the programs that wrote the scene and its maps, asked first.
+        damaged, not written). labels: the programs that wrote the scene and its maps, the last one asked first.
 
-        All are asked for at once; a set a program stops at is halved, down to the damaged file. The next program is not
-        asked about data one found damaged: bsdtar writes some of it and says nothing."""
+        All are asked for at once. Of a set a program stops at, the files its test names are left out and the others
+        asked for again; where it names none, the halves are, down to the damaged file. The next program is not asked
+        about data one found damaged: bsdtar writes some of it and says nothing."""
         first = wanted[0][0].key[0]
         tools = [first] + [t for t in self._usable(path) if t != first]
-        tools.sort(key=lambda t: t.label not in labels)
-        asked, wrote, damaged = {}, [], []
+        latest = labels[::-1]
+        tools.sort(key=lambda t: latest.index(t.label) if t.label in latest else len(latest))
+        asked, wrote, damaged = {}, [], set()
         parts = [wanted]
         while parts:
             part = parts.pop()
@@ -802,42 +815,50 @@ class ExternalBackend:
                     wrote.append(tool.label)
                     break
                 except ToolFailed as e:
+                    # A solid archive names files that were not asked for in this run too.
+                    e.names = [path, *asked.get(tool, {}).values()]
                     failures.append(e)
-                    if e.code not in _DATA_CODES[tool.flavor] or _mentions_password(e.output, [path] + names):
+                    if e.code not in _DATA_CODES[tool.flavor] or _mentions_password(e.output, e.names):
                         continue
-                    if len(part) > 1:
-                        half = len(part) // 2
-                        parts += [part[half:], part[:half]]
-                        break
-                    if self._damaged(tool, path, part[0], names, e.output, staging, budget):
-                        damaged += part
-                        break
+                    bad = self._damaged(tool, path, part, names, e.output, staging, budget)
+                    if bad is None:
+                        continue
+                    damaged.update(bad)
+                    rest = [pair for pair in part if pair[1] not in bad]
+                    half = 0 if bad else len(rest) // 2
+                    parts += [p for p in (rest[half:], rest[:half]) if p]
+                    break
             else:
                 raise _error(self._failure(path, failures))
-        return wrote, damaged
+        return wrote, [pair for pair in wanted if pair[1] in damaged]
 
-    def _damaged(self, tool, path, pair, names, output, staging, budget):
-        """Whether the data of the one file a program stopped at is the cause, not the disk it writes to."""
-        entry, target = pair
-        if tool.flavor == UNRAR:
-            return True
+    def _damaged(self, tool, path, part, names, output, staging, budget):
+        """The targets of part whose data made the program stop, none when it does not say which; None when the data is
+        not the cause, but the disk it writes to."""
+        targets = [target for _e, target in part]
         with _work_folder(staging) as work:
-            if tool.flavor == SEVENZIP:
+            if tool.flavor != BSDTAR:
                 list_file = self._write_names(tool, names, work)
                 try:
-                    code, _out, _err = self._run(tool, verify_args(tool, path, list_file), budget, budget.check_time)
+                    code, out, err = self._run(tool, verify_args(tool, path, list_file), budget, budget.check_time)
                 except ToolFailed:
-                    return False
-                return code in _DATA_CODES[SEVENZIP]
+                    return None
+                if code not in _DATA_CODES[tool.flavor]:
+                    return None
+                said = _named(tool.flavor, _joined(out, err))
+                return targets if len(part) == 1 else [t for t, n in zip(targets, names) if n in said]
             # bsdtar has no such command (to stdout it pads some entries of a solid .rar without end): it names a failed
             # write, and the disk takes a file of that name and size. An OSError here ends the unpack.
             if _BSDTAR_WRITE.search(output):
-                return False
-            with open(os.path.join(_long(work), target), "xb") as f:
-                for at in range(0, entry.size or 0, _archive._CHUNK):
-                    f.write(bytes(min(_archive._CHUNK, entry.size - at)))
+                return None
+            if len(part) > 1:
+                return []
+            size = part[0][0].size or 0
+            with open(os.path.join(_long(work), targets[0]), "xb") as f:
+                for at in range(0, size, _archive._CHUNK):
+                    f.write(bytes(min(_archive._CHUNK, size - at)))
                     budget.check_time()
-            return True
+            return targets
 
     def _write_names(self, tool, names, work):
         list_file = os.path.join(work, "names.lst")
@@ -883,8 +904,9 @@ class ExternalBackend:
 
 
 def _mentions_password(output, names=()):
-    """names: paths the program may repeat, not words of its own."""
-    low = output.casefold()
+    """names: paths the program may repeat, which are not words of its own."""
+    low = output.casefold().replace("\\", "/")
     for name in names:
-        low = low.replace(os.path.basename(name.replace("\\", "/")).casefold(), "")
+        name = name.casefold().replace("\\", "/")
+        low = low.replace(name, "").replace(name.rpartition("/")[2], "")
     return any(w in low for w in ("password", "encrypted", "encryption"))

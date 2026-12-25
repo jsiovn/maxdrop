@@ -78,7 +78,7 @@ the same extension enabled from two repositories clashes.
 | `maxdrop/prefs.py` | The add-on preferences: version, Check for Updates, where scene packs are unpacked, texture search folders. |
 | `maxdrop/update.py` | Check for Updates. The only code that goes online. |
 | `maxdrop/compat.py` | What differs between Blender 4.2 and 5.2. |
-| `maxdrop/intake/` | Scene packs: `archive/` lists a `.zip`, `.rar` or `.7z` and unpacks the chosen `.max` with its maps into a flat folder; `external.py` runs the unpacker found on the computer for `.rar` and `.7z`. Plain Python, no `bpy`. |
+| `maxdrop/intake/` | Scene packs: `archive/` lists a `.zip`, `.rar` or `.7z` and unpacks the chosen `.max` with its maps into a flat folder; `external.py` finds the unpacker on the computer for `.rar` and `.7z` and checks what it wrote, `processes.py` runs it. Plain Python, no `bpy`. |
 | `site/index.html`, `tools/make_site.py` | The landing page and the script that fills it from `dist/index.json`. |
 | `tools/baseline.py`, `tools/baseline_import.py` | Measure one import: time, peak memory, counts ([docs/BASELINE.md](docs/BASELINE.md)). |
 | `tools/census.py` | Class census of one `.max`, no Blender: the objects per class, the nodes per base-object class and the modifier classes (`--json` for a machine-readable form). It names classes only, never a node, material, layer or the file, so its output from a scene that is not ours can be kept in notes ([docs/FORMAT.md](docs/FORMAT.md)). |

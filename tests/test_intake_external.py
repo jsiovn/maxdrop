@@ -570,6 +570,14 @@ class StandInTests(StandIn):
         self.assertEqual(str(caught.exception), archive.password_message(self.pack))
         self.assertEqual(self.left(), ["scene.rar"])
 
+    def test_a_password_only_in_a_name(self):
+        """The program repeats the path of a damaged map: that is no password."""
+        plan = ["Password www.example.com\\scene.max", "Password www.example.com\\wood.jpg"]
+        external.list_entries = lambda tool, path: [archive.Entry(name=n, size=3, key=(tool, n)) for n in plan]
+        self.scripts[UNRAR] = "import sys\nprint(%r + ' - checksum error')\nsys.exit(3)\n" % plan[1]
+        with self.assertRaisesRegex(PackError, "could not be unpacked .*exit code 3"):
+            self.use(self.first)()
+
     def test_an_entry_listed_as_encrypted_gives_the_password_message(self):
         listed = self._list
 

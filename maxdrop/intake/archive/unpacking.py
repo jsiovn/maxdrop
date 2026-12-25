@@ -427,7 +427,7 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
                 plan = extract(plan)
             else:
                 # The scene alone first: only its own asset table says which maps it needs. A solid .rar or .7z
-                # is then decompressed twice, within the one time limit.
+                # is then decompressed again for its maps and once more for its proxy files, within the one time limit.
                 extract(scene_plan)
                 _check_staging(staging, [chosen.base], path)
                 wanted = _wanted_at(references, os.path.join(staging, chosen.base))

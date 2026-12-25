@@ -33,8 +33,8 @@ PROXIES = ["p%d.vrmesh" % i for i in range(8)]
 PROGRAM = """
 import os, sys, time
 out, names = sys.argv[1:3]
-asked = [n.replace('\\\\', '/').rsplit('/', 1)[-1]
-         for n in open(names, encoding='utf-8').read().replace('\\0', '\\n').split('\\n') if n]
+paths = [n for n in open(names, encoding='utf-8').read().replace('\\0', '\\n').split('\\n') if n]
+asked = [n.replace('\\\\', '/').rsplit('/', 1)[-1] for n in paths]
 with open(LOG, 'a') as f:
     f.write(' '.join([NAME if out else NAME + ' tests'] + asked) + '\\n')
 bad = [n for n in asked if n in BAD]
@@ -43,11 +43,14 @@ if out:
         with open(os.path.join(out, n), 'wb') as f:
             f.write(b'broken' if n in bad else PROXY)
 if bad:
-    sys.stderr.write(SAYS % bad[0])
+    for path, n in zip(paths, asked):
+        if n in bad:
+            sys.stderr.write(SAYS % path + '\\n')
     time.sleep(SLEEPS)
     sys.exit(CODE)
 """
 CODES = {UNRAR: 3, SEVENZIP: 2, BSDTAR: 1}
+SAYS = {UNRAR: "%s      - checksum error", SEVENZIP: "ERROR: CRC Failed : %s", BSDTAR: "%s: Checksum error: CRC32"}
 NAMES = {UNRAR: "UnRAR", SEVENZIP: "7-Zip", BSDTAR: "bsdtar"}
 
 
@@ -63,15 +66,20 @@ class ProxyRuns(StandIn):
         patch.start()
         self.addCleanup(patch.stop)
         self.names = list(PROXIES)
+        self.folder = "pack"        # of the proxy files in the archive
 
     def _list(self, tool, path):
-        return super()._list(tool, path) + [archive.Entry(name="pack\\" + n, size=len(PROXY), key=(tool, "pack\\" + n))
-                                            for n in self.names]
+        stored = [self.folder + "\\" + n for n in self.names]
+        return super()._list(tool, path) + [archive.Entry(name=n, size=len(PROXY), key=(tool, n)) for n in stored]
 
-    def program(self, flavor, *bad, code=None, says="%s - checksum error", sleeps=0, extra=()):
+    def program(self, flavor, *bad, code=None, says=None, sleeps=0, extra=()):
         return "LOG, NAME, BAD, CODE, SAYS, SLEEPS, EXTRA, PROXY = %r\n%s" % (
-            (self.log, NAMES[flavor], bad, CODES[flavor] if code is None else code, says, sleeps, list(extra), PROXY),
-            PROGRAM)
+            (self.log, NAMES[flavor], bad, CODES[flavor] if code is None else code, says or SAYS[flavor], sleeps,
+             list(extra), PROXY), PROGRAM)
+
+    def proxy_runs(self):
+        """How many proxy files each run for them asked for, a test run as a negative number."""
+        return [r.count(".vrmesh") * (-1 if "tests" in r else 1) for r in self.runs() if ".vrmesh" in r]
 
     def unpack(self, *tools, **options):
         self.use(*tools)
@@ -85,7 +93,7 @@ class ProxyRuns(StandIn):
         self.assertEqual(sorted(folder_files(result.folder)),
                          sorted(["scene.max", "wood.jpg"] + [n for n in self.names if n not in bad]))
         self.assertEqual(set(folder_files(result.folder).values()), {PROXY})
-        self.assertEqual(result.refused, [("pack/" + n, archive.DAMAGED) for n in bad])
+        self.assertEqual(result.refused, [(self.folder + "/" + n, archive.DAMAGED) for n in bad])
         self.assertEqual(result.written, 2 + len(self.names) - len(bad))
         self.assertEqual(self.left(), ["scene", "scene.rar"])
 
@@ -113,22 +121,34 @@ class DamagedTests(ProxyRuns):
         self.assert_left_out(self.unpack(self.first))
         self.assertEqual(self.runs(), ["UnRAR scene.max", "UnRAR wood.jpg"])
 
-    def test_only_the_damaged_one(self):
-        """The rest is written in halves: 7 runs for one of 8, not 9."""
-        self.scripts[UNRAR] = self.program(UNRAR, "p5.vrmesh")
-        result = self.unpack(self.first)
-        self.assert_left_out(result, "p5.vrmesh")
-        self.assertEqual(result.backend, "UnRAR 7.23")
-        self.assertEqual([r.count(".vrmesh") for r in self.runs()[2:]], [8, 4, 4, 2, 1, 1, 2])
+    def test_the_damaged_ones_are_named_by_a_test_run(self):
+        """However many there are, a failed run, a test run and a run for the others: each run of a solid archive is a
+        decompression of all of it."""
+        for flavor, tool in ((UNRAR, self.first), (SEVENZIP, self.second)):
+            for bad in (("p5.vrmesh",), ("p0.vrmesh", "p3.vrmesh", "p7.vrmesh"), tuple(PROXIES)):
+                with self.subTest(tool.label, damaged=len(bad)):
+                    self.scripts[flavor] = self.program(flavor, *bad)
+                    result = self.unpack(tool)
+                    self.assert_left_out(result, *bad)
+                    self.assertEqual(result.backend, tool.label)
+                    self.assertEqual(self.proxy_runs(), [8, -8] + [8 - len(bad)] * (len(bad) < 8))
+                    external._remove_tree(result.folder)
+                    os.remove(self.log)
 
-    def test_several_and_all(self):
-        for bad in (("p0.vrmesh", "p3.vrmesh", "p7.vrmesh"), tuple(PROXIES)):
-            with self.subTest(len(bad)):
-                self.scripts[UNRAR] = self.program(UNRAR, *bad)
-                result = self.unpack(self.first)
-                self.assert_left_out(result, *bad)
-                self.assertEqual(result.backend, "UnRAR 7.23")
-                external._remove_tree(result.folder)
+    def test_halves_where_no_file_is_named(self):
+        """bsdtar has no test run; what another program says may not be understood."""
+        for flavor, tool in ((UNRAR, self.first), (SEVENZIP, self.second), (BSDTAR, self.third)):
+            for bad in (("p5.vrmesh",), ("p0.vrmesh", "p3.vrmesh", "p7.vrmesh"), tuple(PROXIES)):
+                with self.subTest(tool.label, damaged=len(bad)):
+                    self.scripts[flavor] = self.program(flavor, *bad, says="broken%.0s")
+                    result = self.unpack(tool)
+                    self.assert_left_out(result, *bad)
+                    external._remove_tree(result.folder)
+
+    def test_a_named_file_that_was_not_asked_for(self):
+        """A solid archive names what it had to pass: the files asked for are not taken for it."""
+        self.scripts[SEVENZIP] = self.program(SEVENZIP, "p5.vrmesh", says="ERROR: CRC Failed : pack\\x.jpg%.0s")
+        self.assert_left_out(self.unpack(self.second), "p5.vrmesh")
 
     def test_a_damaged_map_or_scene_ends_the_unpack(self):
         for bad in ("wood.jpg", "scene.max"):
@@ -150,10 +170,17 @@ class DamagedTests(ProxyRuns):
         self.assert_left_out(result, "p1.vrmesh")
         self.assertEqual(result.backend, "7-Zip 26.06")
 
+    def test_the_program_of_the_maps_before_the_one_of_the_scene(self):
+        self.scripts[UNRAR] = self.program(UNRAR, "wood.jpg", *PROXIES)
+        self.scripts[SEVENZIP] = self.program(SEVENZIP)
+        result = self.unpack(self.first, self.second)
+        self.assert_left_out(result)
+        self.assertEqual(result.backend, "UnRAR 7.23 and 7-Zip 26.06")
+
 
 class DiskTests(ProxyRuns):
-    """A write that fails is no damage: UnRAR has an exit code for it, 7-Zip tests the file, bsdtar says so or the disk
-    does not take a file of that size."""
+    """A write that fails is no damage: UnRAR has an exit code for it, UnRAR and 7-Zip test the file, bsdtar says so or
+    the disk does not take a file of that size."""
 
     def test_unrar(self):
         for code in (5, 8, 9, 12):
@@ -163,7 +190,6 @@ class DiskTests(ProxyRuns):
     def test_7_zip(self):
         self.scripts[SEVENZIP] = self.program(SEVENZIP, "p1.vrmesh")
         self.assert_left_out(self.unpack(self.second), "p1.vrmesh")
-        self.assertEqual([r for r in self.runs() if "tests" in r], ["7-Zip tests p1.vrmesh"])
         external._remove_tree(os.path.join(self.tmp, "scene"))
         for test in (self.program(SEVENZIP), self.program(SEVENZIP, "p1.vrmesh", code=8)):
             self.tests[SEVENZIP] = test
@@ -209,10 +235,19 @@ class UnchangedTests(ProxyRuns):
             self.scripts[flavor] = self.program(flavor, "p1.vrmesh", says="%s: Wrong password?")
             self.assertEqual(self.assert_ends("password", tool), archive.password_message(self.pack))
 
-    def test_a_password_only_in_the_file_name(self):
-        self.names = ["Password room.vrmesh", "b.vrmesh"]
-        self.scripts[UNRAR] = self.program(UNRAR, self.names[0])
-        self.assert_left_out(self.unpack(self.first), self.names[0])
+    def test_a_password_only_in_a_name(self):
+        """Of a file or of its folder, as download sites give them; a failed write there is no password either."""
+        for self.folder, name in (("pack", "Password room.vrmesh"), ("pack\\Password www.example.com", "bad.vrmesh")):
+            self.names = [name, "b.vrmesh"]
+            for flavor, tool in ((UNRAR, self.first), (SEVENZIP, self.second), (BSDTAR, self.third)):
+                with self.subTest(self.folder, tool=tool.label):
+                    self.scripts[flavor] = self.program(flavor, name)
+                    result = self.unpack(tool)
+                    self.assertEqual([why for _n, why in result.refused], [archive.DAMAGED])
+                    self.assertIn("b.vrmesh", folder_files(result.folder))
+                    external._remove_tree(result.folder)
+                    self.scripts[flavor] = self.program(flavor, name, code=9)
+                    self.assertIn("exit code 9", self.assert_ends("could not be unpacked", tool))
 
     def test_the_time_limit(self):
         limits = archive.Limits(seconds=4, free_margin=0)
@@ -224,7 +259,7 @@ class UnchangedTests(ProxyRuns):
         self.scripts[SEVENZIP] = self.program(SEVENZIP, "p1.vrmesh")
         self.tests[SEVENZIP] = self.program(SEVENZIP, "p1.vrmesh", sleeps=60)
         self.assert_ends("longer than 4 seconds", self.second, limits=limits)
-        self.assertIn("7-Zip tests p1.vrmesh", self.runs())
+        self.assertEqual(self.proxy_runs()[-1], -8)
 
     def test_a_cancel(self):
         self.scripts[UNRAR] = self.program(UNRAR, "p1.vrmesh", sleeps=60)

@@ -38,6 +38,7 @@ class ToolFailed(Exception):
         self.detail = detail
         self.output = output
         self.code = code
+        self.names = ()     # paths the program was asked for, which its output may repeat
 
 
 def _environment():

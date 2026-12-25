@@ -41,7 +41,8 @@ unless you prefer otherwise.
   encrypted or stored in a way MaxDrop does not read, or that is too large is left out with a line in the report, as
   are all of them when the scene fits the limits only without; the scene is imported without them. So is one whose data
   is damaged, or that unpacks to more than a `.zip` declares: no more than the declared size is written, and nothing of
-  it is kept. A damaged scene, image or `.ies` ends the unpack, and so does a limit met or a failed write at any file.
+  it is kept (in a `.rar` unpacked by bsdtar some damage goes unnoticed; the file is then checked by its reader alone).
+  A damaged scene, image or `.ies` ends the unpack, and so does a limit met or a failed write at any file.
 - **What is never unpacked or run.** Everything else in a pack: scripts, programs, documents, other files. Links
   and other special files are refused. Nothing from a pack is executed or loaded as code. Limits on the number of
   files, the bytes really written, the time and the free disk space stop an archive that unpacks to far more than
