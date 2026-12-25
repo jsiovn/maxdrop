@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The material IR: MapRef, Input, Medium, MaterialIR, Layer and the stats."""
+"""The material IR: MapRef, Input, Medium, Displacement, MaterialIR, Layer, the renderer's Displacing and the stats."""
 import collections
 import dataclasses
 
@@ -48,6 +48,38 @@ class Medium:
     single: bool = False
 
 
+@dataclasses.dataclass(frozen=True)
+class Displacement:
+    """How far a material's displacement map moves a surface along its normal: by low where the map's value is 0, by high
+    where it is 1, in proportion between and, unless clamp cuts the value to 0..1, beyond. map: its MapRef (amount 1:
+    the slot's amount is in the heights). In meters; relative (V-Ray's Relative to bbox): per meter of the diagonal of
+    the object's box / 10, so times that of each object. low == high is a uniform move: no graph of the map is kept.
+    water: the slot's water level is on, which is not cut away."""
+    map: MapRef
+    low: float
+    high: float
+    clamp: bool = False
+    relative: bool = False
+    water: bool = False
+
+    @property
+    def uniform(self):
+        return self.low == self.high
+
+
+@dataclasses.dataclass(frozen=True)
+class Displacing:
+    """How the scene's renderer displaces by materials (convert.environment.displacing): renderer its ClassID (None: not
+    known, no material displaces); V-Ray's settings, as a new scene has them: on the global switch, override Override
+    Max's settings, amount, relative Relative to bbox; notes: what was met reading them."""
+    renderer: object = None
+    on: bool = True
+    override: bool = True
+    amount: float = 1.0
+    relative: bool = True
+    notes: tuple = ()
+
+
 @dataclasses.dataclass
 class MaterialIR:
     """One material, renderer-neutral, linear color. index: the Max material object it was converted from; source:
@@ -70,6 +102,7 @@ class MaterialIR:
     alpha: Input = Input(1.0)
     normal: object = None  # MapRef of a normal map
     bump: object = None  # MapRef of a height map
+    displacement: object = None  # Displacement; its map's graph is textures["displacement"]
     diffuse_level: object = None  # DiffuseLevel of a Standard material with a Diffuse Level map
     subsurface_weight: float = 0.0
     subsurface_color: tuple = (1.0, 1.0, 1.0)
@@ -115,8 +148,10 @@ class Layer:
 
 class ConvertStats:
     """What the report needs: peeled {class name: wrapper objects peeled}, unknown {class name: materials made
-    grey}, issues [(object index, reason)]."""
-    __slots__ = ("peeled", "unknown", "issues")
+    grey}, undisplaced {reason: {class name: materials whose displacement map does not count for it}}, issues [(object
+    index, reason)]."""
+    __slots__ = ("peeled", "unknown", "undisplaced", "issues")
 
     def __init__(self):
         self.peeled, self.unknown, self.issues = collections.Counter(), collections.Counter(), []
+        self.undisplaced = collections.defaultdict(collections.Counter)

@@ -223,17 +223,17 @@ class Standard(unittest.TestCase, Close):
                 self.assertEqual(conv.stats.issues, [])
 
     # Each shader's map channels (zero-based, measured in 3ds Max 2020, docs/FORMAT.md): diffuse, specular color,
-    # specular level, glossiness, self-illumination, opacity, bump, reflection, metalness, diffuse level; None: no
-    # such channel.
+    # specular level, glossiness, self-illumination, opacity, bump, reflection, metalness, diffuse level,
+    # displacement; None: no such channel.
     CHANNELS = {
-        classids.BLINN_SHADER: (1, 2, 3, 4, 5, 6, 8, 9, None, None),
-        classids.PHONG_SHADER: (1, 2, 3, 4, 5, 6, 8, 9, None, None),
-        classids.METAL_SHADER: (1, 2, 3, 4, 5, 6, 8, 9, None, None),
-        classids.ANISOTROPIC_SHADER: (1, 2, 4, 5, 8, 9, 11, 12, None, 3),
-        classids.MULTI_LAYER_SHADER: (1, 4, 5, 6, 14, 15, 17, 18, None, 2),  # the first specular layer
-        classids.OREN_NAYAR_BLINN_SHADER: (1, 2, 4, 3, 5, 6, 10, 11, None, 8),
-        classids.TRANSLUCENT_SHADER: (1, 2, 4, 3, 5, 6, 10, 11, None, 8),
-        classids.STRAUSS_SHADER: (0, None, None, 1, None, 3, 5, 6, 2, None),
+        classids.BLINN_SHADER: (1, 2, 3, 4, 5, 6, 8, 9, None, None, 11),
+        classids.PHONG_SHADER: (1, 2, 3, 4, 5, 6, 8, 9, None, None, 11),
+        classids.METAL_SHADER: (1, 2, 3, 4, 5, 6, 8, 9, None, None, 11),
+        classids.ANISOTROPIC_SHADER: (1, 2, 4, 5, 8, 9, 11, 12, None, 3, 14),
+        classids.MULTI_LAYER_SHADER: (1, 4, 5, 6, 14, 15, 17, 18, None, 2, 20),  # the first specular layer
+        classids.OREN_NAYAR_BLINN_SHADER: (1, 2, 4, 3, 5, 6, 10, 11, None, 8, 13),
+        classids.TRANSLUCENT_SHADER: (1, 2, 4, 3, 5, 6, 10, 11, None, 8, 13),
+        classids.STRAUSS_SHADER: (0, None, None, 1, None, 3, 5, 6, 2, None, 8),
     }
 
     def test_slot_table(self):
@@ -251,9 +251,9 @@ class Standard(unittest.TestCase, Close):
                 for field, k in enumerate(channels):
                     if k is not None:
                         maps[k] = (Ref(field + 1), 1, 0.5 + field / 100.0)
-                objs = [_map(i) for i in range(1, 11)] + [_map(50 + k) for k in range(21)]
+                objs = [_map(i) for i in range(1, 12)] + [_map(50 + k) for k in range(21)]
                 conv, ir = _convert(_standard(0, sid, {}, maps=maps), *objs)
-                diffuse, spec, level, gloss, emit, opacity, bump, refl, metal, diffuse_level = channels
+                diffuse, spec, level, gloss, emit, opacity, bump, refl, metal, diffuse_level, _height = channels
                 self.assertEqual(ir.base_color.map, mat.MapRef(1, 0.50, False))
                 self.assertEqual(ir.roughness.map, mat.MapRef(4, 0.53, True))  # a glossiness map: inverted
                 self.assertEqual(ir.specular.map, None if level is None else mat.MapRef(3, 0.52, False))
@@ -270,6 +270,7 @@ class Standard(unittest.TestCase, Close):
                 self.assertEqual(ir.metallic.map, None if metal is None else mat.MapRef(9, 0.58, False))
                 self.assertEqual(None if ir.diffuse_level is None else ir.diffuse_level.map,
                                  None if diffuse_level is None else mat.MapRef(10, 0.59, False))
+                self.assertEqual([dict(c) for c in conv.stats.undisplaced.values()], [{"Standard": 1}])  # no renderer
                 self.assertEqual(conv.stats.issues, [])
 
     def test_specular_color_map_without_a_level_map(self):
@@ -683,7 +684,7 @@ class PhysicalMaps(unittest.TestCase, Close):
                 self.assertEqual({key: names[pid] for key, pid in mat.PHYSICAL.items()},
                                  {key: key for key in mat.PHYSICAL})
                 maps = [key for key in mat.PHYSICAL if key.endswith("_map")]
-                self.assertEqual(len(maps), 9)
+                self.assertEqual(len(maps), 10)
                 for key in maps:
                     self.assertEqual(names[mat.PHYSICAL[key] + mat.PHYSICAL_SWITCH], key + "_on")
 

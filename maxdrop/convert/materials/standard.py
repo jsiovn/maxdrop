@@ -11,6 +11,7 @@ from ...reader import materials as reader_materials
 from ...reader.classdir import ClassId
 from .. import colors, params
 from ..params import finite as _finite, flag as _flag, num as _num
+from . import displacement
 from .ids import LUMENS_PER_WATT
 from .ir import DiffuseLevel, Input
 from .values import _clamp01, _ior, _mix, _roughness, mean
@@ -56,29 +57,32 @@ PHYSICAL = {
     "emit_color": 51, "emit_luminance": 52, "coating": 60, "coat_color": 61, "coat_roughness": 62,
     "coat_roughness_inv": 63, "coat_ior": 66, "base_color_map": 101, "reflectivity_map": 102, "roughness_map": 104,
     "metalness_map": 105, "transparency_map": 109, "emission_map": 116, "emit_color_map": 117, "bump_map": 130,
-    "cutout_map": 133, "bump_map_amt": 230,  # the bump amount: a factor
+    "displacement_map": 132, "cutout_map": 133,
+    "bump_map_amt": 230, "displacement_map_amt": 232,  # the amounts: factors
 }
 PHYSICAL_SWITCH = 50
 
 # Standard map slots: the channel in the Texmaps object (reader.materials.standard_maps) and the index into block 3's
 # tables (mapEnables 0, maps 1, mapAmounts 2), both following the shader's own map channels (docs/FORMAT.md;
 # fixture standard_maps); None: the shader has no such channel. A shader without a rule is read with Blinn's.
-# diffuse_level: the Diffuse Level map, on the shaders with a Diffuse Level (SHADERS).
+# diffuse_level: the Diffuse Level map, on the shaders with a Diffuse Level (SHADERS). displacement counts only on the
+# shaders of STD_DISPLACES.
 StdSlots = collections.namedtuple(
-    "StdSlots", "diffuse specular level glossiness self_illum opacity bump reflection metalness diffuse_level",
-    defaults=(None,))
-_BLINN_SLOTS = StdSlots(1, 2, 3, 4, 5, 6, 8, 9, None)
-_ONB_SLOTS = StdSlots(1, 2, 4, 3, 5, 6, 10, 11, None, 8)  # Oren-Nayar-Blinn, Translucent Shader
+    "StdSlots", "diffuse specular level glossiness self_illum opacity bump reflection metalness "
+                "diffuse_level displacement", defaults=(None, None))
+_BLINN_SLOTS = StdSlots(1, 2, 3, 4, 5, 6, 8, 9, None, None, 11)
+_ONB_SLOTS = StdSlots(1, 2, 4, 3, 5, 6, 10, 11, None, 8, 13)  # Oren-Nayar-Blinn, Translucent Shader
 STD_SLOTS = {
     classids.PHONG_SHADER: _BLINN_SLOTS,
     classids.BLINN_SHADER: _BLINN_SLOTS,
     classids.METAL_SHADER: _BLINN_SLOTS,
-    classids.ANISOTROPIC_SHADER: StdSlots(1, 2, 4, 5, 8, 9, 11, 12, None, 3),
+    classids.ANISOTROPIC_SHADER: StdSlots(1, 2, 4, 5, 8, 9, 11, 12, None, 3, 14),
     classids.OREN_NAYAR_BLINN_SHADER: _ONB_SLOTS,
-    classids.MULTI_LAYER_SHADER: StdSlots(1, 4, 5, 6, 14, 15, 17, 18, None, 2),  # the first specular layer
+    classids.MULTI_LAYER_SHADER: StdSlots(1, 4, 5, 6, 14, 15, 17, 18, None, 2, 20),  # the first specular layer
     classids.TRANSLUCENT_SHADER: _ONB_SLOTS,
-    classids.STRAUSS_SHADER: StdSlots(0, None, None, 1, None, 3, 5, 6, 2),
+    classids.STRAUSS_SHADER: StdSlots(0, None, None, 1, None, 3, 5, 6, 2, None, 8),
 }
+STD_DISPLACES = (classids.BLINN_SHADER,)  # whose displacement channel a fixture shows filled (displacement_vray)
 STD_SPECULAR_DEFAULT = (0.9, 0.9, 0.9)
 
 
@@ -106,9 +110,9 @@ def _std_channels(conv, m):
     return None if scene is None else reader_materials.standard_maps(scene, m)
 
 
-def _std_map(conv, m, slot, ir, invert=False, channels=None):
+def _std_map(conv, m, slot, ir, invert=False, channels=None, signed=False):
     """Standard's map slot (a channel of the shader's own layout): None when the shader has no such slot (None),
-    empty or switched off; its amount is a fraction. From channels (_std_channels) when given, else block 3's tables
+    empty or switched off; its amount is a fraction, below 0 taken as 0 unless signed. From channels (_std_channels) when given, else block 3's tables
     (mapEnables 0, maps 1, mapAmounts 2, one table element per slot)."""
     if slot is None:
         return None
@@ -116,13 +120,13 @@ def _std_map(conv, m, slot, ir, invert=False, channels=None):
         index, on, amount = channels.channel(slot)
         if index is None or not on:
             return None
-        amount = max(0.0, float(amount)) if _finite(amount) else 1.0
+        amount = (float(amount) if signed else max(0.0, float(amount))) if _finite(amount) else 1.0
         return conv.to_map(m, pblock.Reference(index), "map channel %d" % slot, amount, invert, ir)
     on = m.param(0, 3, tab=slot)
     if _finite(on) and not on:
         return None
     amount = m.param(2, 3, tab=slot)
-    amount = max(0.0, float(amount)) if _finite(amount) else 1.0
+    amount = (float(amount) if signed else max(0.0, float(amount))) if _finite(amount) else 1.0
     return conv.to_map(m, m.param(1, 3, tab=slot), "map slot %d" % slot, amount, invert, ir)
 
 
@@ -188,6 +192,12 @@ def standard_mtl(conv, m, ir):
         ir.emission_color = Input(diffuse, emit_map)
         ir.emission_strength = 1.0 if emit_map is not None else amount
     conv.bump_slot(ir, _std_map(conv, m, slots.bump, ir, channels=ch))
+    ref = _std_map(conv, m, slots.displacement, ir, channels=ch, signed=True)
+    if ref is not None and conv.displacing.renderer == classids.VRAY_RENDERER and sid not in STD_DISPLACES:
+        name = classids.name_of(classids.SC_SHADER, sid) if sid is not None else None
+        displacement.note(conv, m, ir, displacement.SHADER % (name or "ClassID%s" % (sid,)))
+    elif ref is not None:
+        displacement.slot(conv, m, ir, dataclasses.replace(ref, amount=1.0), vray=(0.0, ref.amount))
 
 
 def physical_mtl(conv, m, ir):
@@ -236,3 +246,5 @@ def physical_mtl(conv, m, ir):
     ir.coat_ior = _ior(num("coat_ior", 1.52))
     conv.bump_slot(ir, slot("bump", amount="bump_map_amt"))
     ir.alpha = Input(1.0, slot("cutout"))
+    amount = (0.0, num("displacement_map_amt", 1.0))
+    displacement.slot(conv, m, ir, slot("displacement"), vray=amount, corona=amount)

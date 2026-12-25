@@ -16,7 +16,7 @@
     slots.curves                        # {curve key: MeshSlots}: the slots of each curve with a material, indices
                                         # per spline
     conv.peel(index)                    # (object index of the renderable material or None, reason)
-    conv.stats.peeled, conv.stats.unknown, conv.stats.issues
+    conv.stats.peeled, conv.stats.unknown, conv.stats.undisplaced, conv.stats.issues
 
 Each input of a MaterialIR is an Input: a value (a linear RGB tuple or a float) and, when a map drives it, a
 MapRef to the map object (the value is what the slot shows without it). With a TexmapConverter, ir.textures holds
@@ -159,6 +159,10 @@ Rules (the decisions of an earlier 3ds Max -> FBX exporter, without its FBX work
   it black). A Multi/Sub-Object inside a wrapper or inside another Multi/Sub-Object (which looks up the face's own
   ID and wraps it by its own list) resolves the same way, at most MAX_PEEL deep. convert() of one (a caller
   without face IDs) gives the material of its first entry that is on and set.
+- A displacement slot (displacement.py) of the classes whose renderer reads it by a measured rule becomes
+  ir.displacement, two heights and whether the map is clamped, when the converter was told the scene's renderer
+  (MaterialConverter(..., displacing=convert.environment.displacing(scene))); its map is a data input. A layered
+  material has its base's.
 - Any other class -> a grey material that keeps its name (specular 1, the IOR's own Fresnel), counted by class name.
 
 The slots of a mesh (assign): its distinct face IDs, each keyed by the materials its users (the nodes sharing the
@@ -212,7 +216,9 @@ from .ids import (
     VRAY_2SIDED_FORCE_ONE_SIDED, VRAY_MTL_DOUBLE_SIDED, BLEND_AMOUNT, BLEND_LOWER, BLEND_UPPER, BLEND_CURVE, BLEND_MAP1,
     BLEND_MAP2, BLEND_MASK, BLEND_MASK_ON, BLEND_ON,
 )
-from .ir import MapRef, DiffuseLevel, Input, Medium, MaterialIR, Layer, ConvertStats, MIX, ADD, BACK
+from .ir import (
+    MapRef, DiffuseLevel, Input, Medium, Displacement, Displacing, MaterialIR, Layer, ConvertStats, MIX, ADD, BACK,
+)
 from .values import (
     mean, class_name, _clamp01, _mix, _ior, ior_from_reflectance, _roughness, corona_legacy_roughness, _scene_meters,
     f0_from_complex_ior, class_label, MAX_CLASS_NAME,
@@ -221,7 +227,7 @@ from .converter import MaterialConverter
 from .vray import vray_mtl, vray_light_mtl, vray_fast_sss2, _car_paint, vray_car_paint_mtl, vray_car_paint_mtl2
 from .standard import (
     ShaderIds, _BLINN_IDS, SHADERS, ShaderDefaults, _BLINN_DEFAULTS, _GREY, SHADER_DEFAULTS, PHYSICAL, PHYSICAL_SWITCH,
-    StdSlots, _BLINN_SLOTS, _ONB_SLOTS, STD_SLOTS, STD_SPECULAR_DEFAULT, _PartParams, _std_channels, _std_map,
+    StdSlots, _BLINN_SLOTS, _ONB_SLOTS, STD_SLOTS, STD_DISPLACES, STD_SPECULAR_DEFAULT, _PartParams, _std_channels, _std_map,
     standard_mtl, physical_mtl,
 )
 from .corona import (

@@ -9,6 +9,7 @@ import dataclasses
 from ...reader import classids
 from .. import texmaps as _texmaps
 from ..params import finite as _finite, flag as _flag, num as _num
+from . import displacement
 from .ids import (
     BLEND_AMOUNT, BLEND_CURVE, BLEND_LOWER, BLEND_MAP1, BLEND_MAP2, BLEND_MASK, BLEND_MASK_ON, BLEND_UPPER,
     CORONA_AMOUNTS, CORONA_BASE, CORONA_MASK_AMOUNTS, CORONA_MASKS, CORONA_MASKS_ON, MAX_LAYER_BSDFS, MAX_LAYERS,
@@ -51,6 +52,8 @@ def _layered(conv, m, ir, base_index, layers, weigh, noun="layer", item="layer %
             break
         if layer.medium is not None:
             conv.issue(m.index, "%s: %s's medium not converted" % (out.name, item % index), out)
+        if layer.displacement is not None:
+            conv.issue(m.index, displacement.LAYER % (out.name, item % index), out)
         out.layers.append(weigh(k, layer, out))
     return out
 
@@ -219,6 +222,8 @@ def vray_2sided_mtl(conv, m, ir):
         back = None
     if back is not None and back.medium is not None:
         conv.issue(m.index, "%s: back material's medium not converted" % name, out)
+    if back is not None and back.displacement is not None:
+        conv.issue(m.index, displacement.LAYER % (name, "back material"), out)
     dark = {}  # sub-material -> whether force1SidedSubMtls off loses the light it shades through
     if through and not _flag(m, VRAY_2SIDED_FORCE_ONE_SIDED, 0, True):
         for sub in dict.fromkeys((front_index, front_index if back is None else back_index)):

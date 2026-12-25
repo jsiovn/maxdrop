@@ -331,7 +331,8 @@ def only_known_gaps(body):
     FIXTURE_PLACEHOLDERS). Other placeholders, geometry errors and other issues are no known gap."""
     lines = body.split("\n")
     approximated, left_out = _block_heads(lines, "Approximated:"), _block_heads(lines, "Not converted:")
-    known = ("  Map classes without a map below ", "  Material classes without a rule ", "  Textures not found: ",
+    known = ("  Map classes without a map below ", "  Material classes without a rule ",
+             "  Material displacement not converted ", "  Textures not found: ",
              "  Material issues: ")
     if FIXTURE["unfound"]:
         known += ("  Proxy files not found: ",)

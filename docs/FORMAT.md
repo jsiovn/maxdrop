@@ -4743,6 +4743,20 @@ More on the cases, all *session* but the welded box:
 | CoronaLegacyMtl | 154 map, 174 on, 207 / 208 minimum / maximum, 316 / 206 water level (on, value) |
 | Standard | map channel 11 of the Phong, Blinn and Metal shaders ([Materials and maps](#materials-and-maps)) |
 
+**The rule** (`maxdrop/convert/materials/displacement.py`, maxdrop-r9a.19; `tests/unit/test_material_displacement.py` holds
+it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureDCMtl*` that has some):
+
+- Two heights, at the map's value 0 and 1: V-Ray 0 and 233 x the multiplier, the map clamped to 0 to 1; Corona the two
+  levels, or 0 and the amount of a Physical Material, not clamped. In meters; while 234 is on per meter of the diagonal of
+  the object's box / 10. The map is converted as a data input, without the slot's amount.
+- `environment.displacing()` reads V-Ray's settings (153, 192, 233, 234); one that is not stored counts as created.
+- A map that is one color, or equal levels, is a uniform move; a black CoronaColor under Corona none. Under Corona an
+  unevenly scaled node moves by the scale along the move over the mean of the three times the heights (FixtureDCMtlUneven).
+- Read are the pairings measured on a fixture: VRayMtl, VRayLightMtl, Physical Material and Standard (Blinn, channel 11)
+  under V-Ray; CoronaPhysicalMtl, CoronaLegacyMtl and Physical Material under Corona. Any other is counted in the report. The
+  displacement channels of Standard's other shaders are in [Materials and maps](#materials-and-maps); no fixture fills
+  one.
+
 ### Blender's displacement, measured
 
 What MaxDrop has to build the displacements above with (maxdrop-r9a.11; Blender 4.2.23, 4.5.16 and 5.2.0, headless,

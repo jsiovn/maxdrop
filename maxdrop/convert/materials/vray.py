@@ -6,6 +6,7 @@
 import dataclasses
 
 from ..params import flag as _flag, num as _num
+from . import displacement
 from .ids import METAL_REFLECTION
 from .ir import Input
 from .values import _clamp01, _ior, _mix, _roughness, ior_from_reflectance, mean
@@ -71,21 +72,25 @@ def vray_mtl(conv, m, ir):
     ir.coat_color = conv.rgb(m, 97, 1, (1.0, 1.0, 1.0))
     ir.coat_roughness = _roughness(_num(m, 98, 1, 1.0), use_roughness)  # coat_glossiness
     ir.coat_ior = _ior(_num(m, 99, 1, 1.6))
+    displacement.slot(conv, m, ir, conv.map_ref(m, 106, 156, None, 4, ir=ir),  # texmap_displacement
+                      vray=(0.0, _num(m, 206, 4, 100.0) / 100.0))
 
 
 def vray_light_mtl(conv, m, ir):
-    """VRayLightMtl, block 0: 0 color, 1 multiplier, 2 / 3 texmap (on), 5 / 6 opacity_texmap (on)."""
+    """VRayLightMtl, block 0: 0 color, 1 multiplier, 2 / 3 texmap (on), 5 / 6 opacity_texmap (on), 9 / 11 / 10
+    displacement_texmap (on, multiplier: a factor)."""
     ir.base_color, ir.roughness, ir.specular = Input((0.0, 0.0, 0.0)), Input(1.0), Input(0.0)
     ir.emission_color = Input(conv.rgb(m, 0, 0, (1.0, 1.0, 1.0)), conv.map_ref(m, 2, 3, None, 0, ir=ir))
     ir.emission_strength = max(0.0, _num(m, 1, 0, 1.0))
     ir.alpha = Input(1.0, conv.map_ref(m, 5, 6, None, 0, ir=ir))
+    displacement.slot(conv, m, ir, conv.map_ref(m, 9, 11, None, 0, ir=ir), vray=(0.0, _num(m, 10, 0, 1.0)))
 
 
 def vray_fast_sss2(conv, m, ir):
     """VRayFastSSS2, block 0: 26 diffuse_color, 27 / 28 / 29 its map (on, multiplier in %), 36 diffuse_amount,
     2 sub_surface_color, 0 scatter_radius (cm, a plain float: not in system units), 22 scale, 31 IOR,
     40 specular_color, 44 specular_amount, 51 specular_glossiness, 3 / 4 / 5 texmap_bump (on, multiplier: default
-    30), 85 / 86 / 87 texmap_opacity (on, multiplier)."""
+    30), 85 / 86 / 87 texmap_opacity (on, multiplier), 69 / 70 texmap_displacement (on; counted, not measured)."""
     ir.base_color = Input(conv.rgb(m, 26, 0, (0.5, 0.5, 0.5)), conv.map_ref(m, 27, 28, 29, 0, ir=ir))
     ir.roughness = Input(_roughness(_num(m, 51, 0, 0.6), False))
     amount = max(0.0, _num(m, 44, 0, 1.0))
@@ -96,6 +101,7 @@ def vray_fast_sss2(conv, m, ir):
     ir.subsurface_radius = max(0.0, _num(m, 0, 0, 1.0) * _num(m, 22, 0, 1.0)) * 0.01
     conv.bump_slot(ir, conv.map_ref(m, 3, 4, 5, 0, ir=ir, default=30.0))
     ir.alpha = Input(1.0, conv.map_ref(m, 85, 86, 87, 0, ir=ir))
+    displacement.slot(conv, m, ir, conv.map_ref(m, 69, 70, None, 0, ir=ir))
 
 
 def _car_paint(conv, m, ir, base_gloss, bump_pid):
@@ -115,15 +121,17 @@ def _car_paint(conv, m, ir, base_gloss, bump_pid):
 
 def vray_car_paint_mtl(conv, m, ir):
     """31 coat_strength: the coat's reflectance at normal incidence (default 0.05), not a weight; 55 / 56 / 57
-    bump."""
+    bump; 62 / 63 displacement (counted, not measured)."""
     _car_paint(conv, m, ir, 0.6, 55)
     f0 = _clamp01(_num(m, 31, 0, 0.05))
     ir.coat_weight = 1.0 if f0 > 0 else 0.0
     ir.coat_ior = _ior(ior_from_reflectance(f0))
+    displacement.slot(conv, m, ir, conv.map_ref(m, 62, 63, None, 0, ir=ir))
 
 
 def vray_car_paint_mtl2(conv, m, ir):
-    """31 coat_amount (weight), 81 coat_ior; 54 / 55 / 56 bump."""
+    """31 coat_amount (weight), 81 coat_ior; 54 / 55 / 56 bump; 61 / 62 displacement (counted, not measured)."""
     _car_paint(conv, m, ir, 0.4, 54)
     ir.coat_weight = _clamp01(_num(m, 31, 0, 1.0))
     ir.coat_ior = _ior(_num(m, 81, 0, 1.5))
+    displacement.slot(conv, m, ir, conv.map_ref(m, 61, 62, None, 0, ir=ir))

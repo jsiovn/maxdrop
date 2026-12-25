@@ -357,8 +357,8 @@ def tree_size(node):
     return size(node)
 
 
-def first_image(node):
-    """The first Image of a graph, depth first, None without one."""
+def images(node):
+    """The Images of a graph, depth first, each once."""
     seen, stack = set(), [node]
     while stack:
         n = stack.pop()
@@ -366,6 +366,10 @@ def first_image(node):
             continue
         seen.add(id(n))
         if isinstance(n, Image):
-            return n
+            yield n
         stack.extend(reversed(_children(n)))
-    return None
+
+
+def first_image(node):
+    """The first Image of a graph, depth first, None without one."""
+    return next(images(node), None)

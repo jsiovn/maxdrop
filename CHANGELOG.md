@@ -26,6 +26,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   image of its own arrives as a Displace modifier that moves the surface by the lengths V-Ray 5.2 and Corona 12 do,
   over a subdivision that gives a coarse mesh something to move, bounded per object and per scene. The report has a
   line for each one that is not built and for what is left out of one that is.
+- Displacement: the displacement slots of materials are read (their images are in the report's counts of textures found
+  and not found), not built yet. The report names what is left out of one, and counts by class the materials whose
+  slot was not measured with the scene's renderer or is switched off for the whole scene.
 
 ### Fixed
 

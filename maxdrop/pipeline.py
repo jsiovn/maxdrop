@@ -56,6 +56,7 @@ def _material_slots(sc, desc, table, index, meters=None, renderer=None):
     as the geometry is scaled (lengths such as an SSS radius; None: the file's own unit); the counters hold no
     reference to sc or table. renderer: the scene's renderer ClassID (_renderer_id). Touches no Blender data."""
     from .convert import colors as convert_colors
+    from .convert import environment as convert_environment
     from .convert import materials as convert_materials
     from .convert import texmaps as convert_texmaps
     from .reader import materials as reader_materials
@@ -63,7 +64,8 @@ def _material_slots(sc, desc, table, index, meters=None, renderer=None):
     swatches = convert_colors.of_scene(sc)
     tex = convert_texmaps.TexmapConverter(graph, table, textures=index, swatches=swatches, renderer=renderer,
                                           meters=meters)
-    conv = convert_materials.MaterialConverter(graph, texmaps=tex, swatches=swatches, meters=meters)
+    conv = convert_materials.MaterialConverter(graph, texmaps=tex, swatches=swatches, meters=meters,
+                                               displacing=convert_environment.displacing(sc))
     slots = convert_materials.assign(desc, convert_materials.node_materials(sc, desc), conv)
     return slots, (conv.stats, tex.stats, index.report, swatches)
 

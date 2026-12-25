@@ -58,7 +58,7 @@ import collections
 from ..reader import classids, controllers, pblock
 from ..reader import materials as reader_materials
 from ..reader.chunks import ChunkError
-from . import lights, params
+from . import lights, materials, params
 
 RENDERER_SLOT, MAP_SLOT, AMBIENT_SLOT, BACKGROUND_SLOT, TINT_SLOT, LEVEL_SLOT = 0, 5, 6, 7, 8, 9
 USE_MAP = 0x0120
@@ -68,6 +68,9 @@ NAME = "Environment"  # the World's name when the environment is its main source
 CAMERA, DIFFUSE, GLOSSY, TRANSMISSION = RAYS = ("camera", "diffuse", "glossy", "transmission")
 CORONA_RADIANCE = 1.0  # W/m2/sr of a white environment in Corona 12, as its lights: its pixel at Light Strength 1
 _IMAGES = ((classids.SC_TEXMAP, classids.BITMAP_TEX), (classids.SC_TEXMAP, classids.VRAY_BITMAP))
+# The V-Ray renderer's (reference, id) of the block of its global switches and of its displacement, and their ids
+SWITCHES, DISPLACEMENT = (16, 14), (18, 16)
+DISPLACES, DISPLACE_OVERRIDE, DISPLACE_AMOUNT, DISPLACE_RELATIVE = 153, 192, 233, 234
 OVERRIDES_SLOT, OVERRIDES_BLOCK = 9, 7  # the V-Ray renderer's reference, the id of the block there
 # override -> (its five ids: on, color, multiplier, map, map on; its name; a new renderer's color)
 _OVERRIDES = {"gi": (range(60, 65), "V-Ray's GI override", (0.8, 0.9, 1.0)),
@@ -101,6 +104,8 @@ AMBIENT = ("the ambient color is not black: not imported (V-Ray does not use it,
            "every surface)")
 TINT = "the global light tint is not white: not imported, the lights keep their own colors"
 LEVEL = "the global light level is %g, not 1: not imported, the lights keep their own strength"
+DISPLACING_UNREAD = "V-Ray's displacement settings cannot be read (%s): taken as in a new scene"
+DISPLACING_ANIMATED = "V-Ray's displacement setting %d is animated: %s"
 OVERRIDES_UNREAD = "V-Ray's environment overrides cannot be read (%s): not imported"
 OVERRIDE_UNREAD = "%s cannot be read (%s): not imported"
 OVERRIDE_NEGATIVE = "the multiplier of %s is %g, negative: 0 is used"
@@ -256,6 +261,30 @@ def read(scene):
         return (_corona(scene, refs[RENDERER_SLOT], env, issues) if renderer == classids.CORONA_RENDERER else env), \
             issues
     return None, issues
+
+
+def displacing(scene):
+    """The materials.Displacing of a reader.scene.Scene: its current renderer and, of V-Ray's, the settings a material's
+    displacement depends on; one that is not stored or cannot be read as in a new scene, a note where it is damaged."""
+    env, _issues = read(scene)
+    if env is None or env.renderer != classids.VRAY_RENDERER:
+        return materials.Displacing(env.renderer if env is not None else None)
+    found, notes = {}, []
+    for (slot, block_id), ids in ((SWITCHES, {"on": DISPLACES}), (DISPLACEMENT, {
+            "override": DISPLACE_OVERRIDE, "amount": DISPLACE_AMOUNT, "relative": DISPLACE_RELATIVE})):
+        try:
+            block = _renderer_block(scene, env.renderer_index, slot, block_id)
+        except ChunkError as exc:
+            notes.append(DISPLACING_UNREAD % exc)
+            continue
+        for key, pid in ids.items() if block is not None else ():
+            v = params.frame_zero(scene, block, pid, block.get(pid), lambda pid, _controller, _read, issues: notes.extend(
+                DISPLACING_ANIMATED % (pid, x) for x in issues))
+            if params.finite(v):
+                found[key] = float(v) if key == "amount" else bool(v)
+            elif v is not None:
+                notes.append(DISPLACING_UNREAD % ("parameter %d is not a number" % pid))
+    return materials.Displacing(env.renderer, notes=tuple(notes), **found)
 
 
 def _class_of(scene, i):
