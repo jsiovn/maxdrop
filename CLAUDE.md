@@ -124,15 +124,16 @@ powershell -ExecutionPolicy Bypass -File build.ps1    # dist\ (git-ignored): zip
 - **Naming:** operators `maxdrop.*` (the importer is `import_scene.maxdrop`), classes `MAXDROP_OT_*`, handler
   `IO_FH_maxdrop`, console prefix `MaxDrop:`. These ids are public: never rename them.
 - **Untrusted input:** a `.max` file comes from anywhere, and so does a proxy file (`.vrmesh`, `.cgeo`).
-  Bounded reads, depth and cycle guards, a size cap on compressed streams; texture lookup never follows a UNC path. No network except the update button, no
-  telemetry.
+  Bounded reads, depth and cycle guards, a size cap on compressed streams; texture lookup never follows a
+  UNC path. No network except the update button, no telemetry.
 - **Archives (scene packs) are untrusted too:** the format comes from the magic bytes, never the extension. A
   name stored in an archive never decides a path: only base names are used, they pass the name policy
   (`refused_reason`) and the output is flat. Only the chosen `.max`, image files, `.ies` and proxy files (`.vrmesh`
   and `.cgeo`, whose first bytes must be their kind's: `proxy_fault`) are written; nothing from a pack is executed or
-  imported as code. A proxy file that cannot be written or does not fit the limits is left out with a line in the
-  report, where a map ends the unpack. Never `extract()` / `extractall()`: stream each entry and count the bytes
-  really written against the limits (`Limits`). Unpack into a staging folder beside the destination,
+  imported as code. A proxy file the listing shows to be unreadable or too large, one that is not its kind, and all
+  of them when the scene fits the limits only without, are left out with a line in the report, where a map ends the
+  unpack; a damaged entry or a size that lies ends it for both. Never `extract()` / `extractall()`: stream each entry
+  and count the bytes really written against the limits (`Limits`). Unpack into a staging folder beside the destination,
   rename at the end, remove staging on any failure, and remove only folders this code created. A folder without
   the `.maxdrop-pack.json` marker is never written into. The one exception, and only to remove it: a real folder
   (not a link) a crash left mid-move (an hour-old `.maxdrop-reserved.json` naming the same pack, nothing but the

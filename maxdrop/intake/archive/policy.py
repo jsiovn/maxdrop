@@ -111,9 +111,10 @@ class Cancelled(PackError):
 class _OverLimit(PackError):
     """The files asked for are more than one pack may write or the disk holds: fewer of them may fit."""
 
-    def __init__(self, message, limit):
+    def __init__(self, message, limit, needs=0):
         super().__init__(message)
         self.limit = limit  # what they are over, for a line of the report
+        self.needs = needs  # the free bytes the whole unpack asks for when the disk is short of them, else 0
 
 
 def password_message(path):

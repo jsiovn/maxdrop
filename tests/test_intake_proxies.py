@@ -119,6 +119,15 @@ class FirstBytes(Proxies):
                 self.assertEqual(os.listdir(self.out), ["pack"])
                 shutil.rmtree(r.folder)
 
+    def test_a_farther_copy_of_one_that_is_none(self):
+        path = self.pack([("s/room.max", b"MAX"), ("s/a.vrmesh", b"not one"), ("s/b.jpg", b"B"), ("far/b.jpg", b"F"),
+                          ("far/A.vrmesh", VRMESH)])
+        r = self.unpack(path, "a.vrmesh", "b.jpg")
+        self.assert_holds(r, "b.jpg")
+        self.assertEqual(r.collided, ["far/b.jpg"])
+        self.assertEqual(r.refused, [("s/a.vrmesh", "not a .vrmesh file"),
+                                     ("far/A.vrmesh", "not tried: the copy nearer the scene is not a .vrmesh file")])
+
     def fault(self, data, name):
         path = os.path.join(self.tmp, name)
         write(path, data)
@@ -214,6 +223,39 @@ class LeftOut(Proxies):
                 self.assert_holds(r, "a.jpg")
                 self.assertEqual({reason for _n, reason in r.refused}, {ALL_OUT + "the free disk space"})
 
+    def test_proxies_left_out_for_space_come_once_there_is_room(self):
+        path = self.pack_of()
+        names = ("a.jpg", "a.vrmesh")
+        limits = archive.Limits(free_margin=0)
+        room = 200 + len(VRMESH)
+        for references in (naming(*names), lambda _p: None):
+            out = tempfile.mkdtemp(dir=self.tmp)
+
+            def unpack(free, out=out, references=references):
+                usage = types.SimpleNamespace(free=free)
+                with mock.patch.object(archive.shutil, "disk_usage", lambda _folder: usage):
+                    seen = archive.preview(path, "room.max", False, out, references=references)
+                    r = archive.unpack(path, dest_parent=out, references=references, limits=limits)
+                self.assertEqual(seen, (r.mode, r.max_path))
+                return r
+            short = unpack(250)
+            self.assert_holds(short, "a.jpg")
+            for free in (0, 250):  # still no room: no further folder, and the line again
+                again = unpack(free)
+                self.assertEqual((again.mode, again.folder), ("reused", short.folder))
+                self.assertEqual(again.refused, short.refused)
+            whole = unpack(room + 100)
+            self.assertEqual((whole.mode, whole.folder), ("unpacked", os.path.join(out, "pack (2)")))
+            self.assert_holds(whole, *names)
+            for free in (250, 1 << 40):  # the whole one serves from now on, room or not
+                last = unpack(free)
+                self.assertEqual((last.mode, last.folder, last.refused), ("reused", whole.folder, []))
+
+    def test_a_marker_whose_no_space_is_damaged(self):
+        for value in (None, 3, [], {}, {"needs": "9"}, {"needs": -1, "files": ["a.vrmesh"]}):
+            self.assertEqual(archive._left_for_space({"no_space": value}), (0, []), value)
+        self.assertEqual(archive._left_for_space({"no_space": {"needs": 9, "files": ["b", 3, "a"]}}), (9, ["a", "b"]))
+
     def test_a_pack_over_a_limit_without_them_too(self):
         path = self.pack_of()
         before = files_under(self.tmp)
@@ -225,6 +267,15 @@ class LeftOut(Proxies):
                     with self.assertRaisesRegex(PackError, message):
                         archive.unpack(path, dest_parent=self.out, references=references, limits=limits)
                     self.assert_clean(before)
+
+    def test_a_damaged_proxy_ends_the_unpack(self):
+        path = self.pack_of()
+        data = read(path)
+        write(path, data.replace(VRMESH, VRMESH[:-1] + b"X"))
+        before = files_under(self.tmp)
+        with self.assertRaisesRegex(PackError, "Could not unpack a.vrmesh .*CRC"):
+            self.unpack(path, "a.vrmesh")
+        self.assert_clean(before)
 
     def test_a_size_that_lies_ends_the_unpack(self):
         path = self.pack_of(("b.vrmesh", VRMESH * 40))

@@ -60,14 +60,14 @@ from .zips import (
     _zip_regular, _zip_unsupported, _zip_entry_count, ZipBackend, _BACKENDS,
 )
 from .folders import (
-    _read_marker, _wanted_at, _strings, _marker_matches, _write_marker, _write_reservation, _stale_reservation,
-    _clear_stale_reservation, _noreplace, _load_noreplace, _noreplace_failed, _rename_new, _make, _create, _is_link,
-    _find_copy, _candidates, _probe, _safe_stem, _offer, _destination, _no_free_folder, _reserve, _only_marker,
-    _refilled, _remove_stale_staging, _clear_reclaimed,
+    _read_marker, _wanted_at, _strings, _marker_matches, _left_for_space, _has_space, _write_marker,
+    _write_reservation, _stale_reservation, _clear_stale_reservation, _noreplace, _load_noreplace, _noreplace_failed,
+    _rename_new, _make, _create, _is_link, _find_copy, _candidates, _probe, _safe_stem, _offer, _destination,
+    _no_free_folder, _reserve, _only_marker, _refilled, _remove_stale_staging, _clear_reclaimed,
 )
 from .unpacking import (
     backend_for, _read_entries, _listed_by, _is_scene, PackListing, list_pack, UnpackResult, _rank, _unwritable_proxy,
-    _select, _ident, preview, _check_space, _drop_false_proxies, _check_staging, _refuse_unreadable, unpack,
+    _select, _ident, preview, _check_space, _all_out, _drop_false_proxies, _check_staging, _refuse_unreadable, unpack,
 )
 
 # .rar and .7z go through a program already on the computer (external.py), which registers itself here.

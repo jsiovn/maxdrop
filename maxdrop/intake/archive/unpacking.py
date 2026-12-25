@@ -16,8 +16,8 @@ from .policy import (
 )
 from .zips import _BACKENDS
 from .folders import (
-    _clear_reclaimed, _create, _destination, _no_free_folder, _only_marker, _read_marker, _remove_stale_staging,
-    _reserve, _wanted_at, _write_marker,
+    _clear_reclaimed, _create, _destination, _left_for_space, _no_free_folder, _only_marker, _read_marker,
+    _remove_stale_staging, _reserve, _wanted_at, _write_marker,
 )
 
 
@@ -220,11 +220,16 @@ def _check_space(entries, folder, limits, written=0):
     if declared + limits.free_margin > free:
         raise _OverLimit("Not enough free space in %s: the scene needs about %s, %s are free."
                          % (folder, _size_text(declared + limits.free_margin), _size_text(free)),
-                         "the free disk space")
+                         "the free disk space", declared + written + limits.free_margin)
+
+
+def _all_out(names, limit):
+    return [(n, "every proxy file left out: with them the scene is over " + limit) for n in names]
 
 
 def _drop_false_proxies(staging, plan, result):
-    """plan without the proxy files that are none (proxy_fault), which are removed from the staging folder."""
+    """plan without the proxy files that are none (proxy_fault), which are removed from the staging folder. A copy
+    farther from the scene is not tried in its place: it is named as refused too, no longer as a duplicate."""
     kept = []
     for e, target in plan:
         file = os.path.join(staging, target)
@@ -234,6 +239,9 @@ def _drop_false_proxies(staging, plan, result):
         else:
             os.remove(file)
             result.refused.append((e.name, fault))
+            others = [n for n in result.collided if name_key(Entry(n).base) == name_key(target)]
+            result.collided = [n for n in result.collided if n not in others]
+            result.refused += [(n, "not tried: the copy nearer the scene is " + fault) for n in others]
     return kept
 
 
@@ -264,10 +272,11 @@ def _refuse_unreadable(entries, path):
 def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=None, references=None, watch=None):
     """Unpack the scene (its archive path, as list_pack gives it; may be None when the pack holds one) with its
     maps and proxy files. A proxy file that cannot be written, is not one, or does not fit within the limits is left
-    out and named in the result's refused; a map like it ends the unpack. wanted: optional set of name_key() base
-    names; when given, only those assets are written. references: instead of wanted, a callable asked about a .max
-    path that returns the base names of the files that scene uses, or None for every asset. It is asked about the scene once written into the staging folder (the maps
-    follow), or about the .max of an earlier unpack that may be used again; it must leave no file open.
+    out and named in the result's refused; a map like it ends the unpack, and so does a damaged entry of either.
+    wanted: optional set of name_key() base names; when given, only those assets are written. references: instead of
+    wanted, a callable asked about a .max path that returns the base names of the files that scene uses, or None for
+    every asset. It is asked about the scene once written into the staging folder (the maps follow), or about the
+    .max of an earlier unpack that may be used again; it must leave no file open.
 
     The destination is <dest_parent>/<archive stem>/, or <dest_parent>/<archive stem>/<scene stem>/ when the pack
     holds several scenes; dest_parent defaults to the archive's folder.
@@ -309,8 +318,10 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
         result.mode, result.max_path = found
         result.folder = os.path.dirname(result.max_path)
         if result.mode == "reused":
-            files = (_read_marker(result.folder) or {}).get("files")
+            marker = _read_marker(result.folder) or {}
+            files = marker.get("files")
             result.reused = files if isinstance(files, int) else 0
+            result.refused = _all_out(_left_for_space(marker)[1], "the free disk space")
         return result
 
     found = _destination(path, dest_parent, chosen, len(scenes) > 1, ident, asked)
@@ -320,11 +331,13 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
     _free, folder, container, folders = found
     space_at = os.path.dirname(container or folder)
     scene_plan = [(chosen, chosen.base)]
+    no_space = None
     _refuse_unreadable([chosen], path)
 
     def asset_plan(want, scene_written=None):
         """(entry, target) of the maps and proxy files to write; scene_written: the bytes of the scene when it is on
         disk already, None when it is written with them."""
+        nonlocal no_space
         assets = _select(entries, chosen, want, limits, result)
         _refuse_unreadable(assets, path)
 
@@ -345,8 +358,9 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
                 raise
             assets = [e for e in assets if not is_proxy(e.base)]
             check(assets)
-            result.refused += [(e.name, "every proxy file left out: with them the scene is over " + over.limit)
-                               for e in proxies]
+            result.refused += _all_out([e.name for e in proxies], over.limit)
+            if over.needs:
+                no_space = (over.needs, [e.name for e in proxies])
         return [(e, e.base) for e in assets]
 
     if references is None:
@@ -410,7 +424,7 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
             # and only a complete one carries the marker that lets it be reused.
             for target in [t for _e, t in plan[1:]] + [chosen.base]:
                 os.rename(os.path.join(staging, target), os.path.join(reserved, target))
-            _write_marker(reserved, ident, chosen.name, len(plan), wanted)
+            _write_marker(reserved, ident, chosen.name, len(plan), wanted, no_space)
             try:
                 os.remove(os.path.join(reserved, RESERVATION))
             except OSError:
