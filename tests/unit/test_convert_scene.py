@@ -147,6 +147,7 @@ UV_LAYERS = {
     "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
+    "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -407,7 +408,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "environment_owner": ["light: not built: the current renderer is V-Ray, which renders nothing for a "
                                 "Skylight"],
           "displacement_vray": ["modifiers: TurboSmooth above VRayDisplacementMod is not converted"] * 2,
-          "displacement_corona": ["modifiers: TurboSmooth above CoronaDisplacementMod is not converted"]}
+          "displacement_corona": ["modifiers: TurboSmooth above CoronaDisplacementMod is not converted"],
+          "exposure_vray": [NO_DECAY]}  # its Omni
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),

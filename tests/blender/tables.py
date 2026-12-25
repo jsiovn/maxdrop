@@ -114,6 +114,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "corona_proxy": ["UVMap", "UVChannel_3"],  # its one mesh, a box; its Corona proxies are placeholders
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
+    "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -404,7 +405,8 @@ STOCK_LIGHTS = {
     "FixtureCrnHidden": _corona('AREA', 6.0, 0.0004), "FixtureCrnTwoSided": _corona('AREA', 4.0, 0.0004),
     "FixtureCrnOff": _corona('AREA', 3.0, 0.0004), "FixtureCrnTargeted": _corona('AREA', 2.0, 0.0004),
     "FixtureCrnTurned": _corona('AREA', 11.0, 0.0008), "FixtureCrnDayLight": _corona('AREA', 5.0, 0.4 * 0.3),
-    "FixtureCrnSun": ('SUN', 0.0, 0.0, 0.5 * 39.577 * math.pi), "FixtureCrnDaySun": ('SUN', 0.0, 0.0, 0.8 * CRN_DAY[0])}
+    "FixtureCrnSun": ('SUN', 0.0, 0.0, 0.5 * 39.577 * math.pi), "FixtureCrnDaySun": ('SUN', 0.0, 0.0, 0.8 * CRN_DAY[0]),
+    "FixtureVEOmni": ('POINT', 0.0, 0.0, 1500.0 * _CD)}  # exposure_vray
 # swatches (0..255, decoded from sRGB: the fixtures are saved with the gamma off), the Kelvin colors 3ds Max computed
 # with the rules source's ocbaby_exsKelvinRGB; white when not listed
 STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "StdSpot": (120, 160, 255),

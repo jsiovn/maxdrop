@@ -56,6 +56,7 @@ WORLDS = {
                       ["the map of Corona's reflections override is a Checker: not imported yet (environment -> World "
                        "is later work)"]),
     "corona_environment": (("sky",) * 4, []),
+    "exposure_vray": (("color",) * 4, []),
 }
 
 
