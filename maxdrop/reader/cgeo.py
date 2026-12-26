@@ -37,7 +37,6 @@ import zlib
 
 from . import geometry
 from .errors import MaxFileError
-from .vrmesh import _Asked, MAPS, MAX_RATIO
 
 VERSION = 8
 MAX_HEAD = 1 << 16  # the text head: some 20 short lines, two of them with a name of the scene
@@ -98,8 +97,8 @@ def read_stream(f, size, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
     try:
         count, unit, at = _head(f, size)
         start = _snapshot(f, size, at, count, frame)
-        where, packed, notes = _blocks(f, size, start, _Asked(check))
-        data, normals, corners, hair = _mesh(_Stream(f, where, packed, _Asked(check)), packed, max_loops)
+        where, packed, notes = _blocks(f, size, start, geometry.Asked(check))
+        data, normals, corners, hair = _mesh(_Stream(f, where, packed, geometry.Asked(check)), packed, max_loops)
     except MemoryError:
         raise CgeoError("does not fit in memory") from None
     if hair:
@@ -283,7 +282,7 @@ def _mesh(stream, packed, max_loops):
             (nn, max_loops, geometry.MAX_VERTICES, "normals"),
             (3 * nf, max_loops, geometry.MAX_LOOPS, "face corners"))
     least = _COUNTS.size + _POINT * (nv + nn) + _COUNT.size * channels + _FACE * nf + 4 * _TAG
-    if least > packed * MAX_RATIO:
+    if least > packed * geometry.MAX_RATIO:
         raise CgeoError("a mesh of at least %d bytes cannot come from %d packed ones" % (least, packed))
     positions, normals = stream.points(nv, VERTICES_END), stream.points(nn, NORMALS_END)
     uvw, total = {}, 0
@@ -292,8 +291,9 @@ def _mesh(stream, packed, max_loops):
         count, = _COUNT.unpack(stream.take(_COUNT.size))
         if count:
             total += count
-            _within(max_loops, (total + nn, MAPS * max_loops, geometry.MAX_VERTICES, "map vertices and normals"),
-                    (3 * nf * (len(uvw) + 1), MAPS * max_loops, geometry.MAX_LOOPS, "map face corners"))
+            _within(max_loops,
+                    (total + nn, geometry.MAPS * max_loops, geometry.MAX_VERTICES, "map vertices and normals"),
+                    (3 * nf * (len(uvw) + 1), geometry.MAPS * max_loops, geometry.MAX_LOOPS, "map face corners"))
             uvw[channel] = stream.points(count)
     stream.tag(MAPS_END)
     record = numpy.dtype([("vertices", "<u4", 3), ("normals", "<u4", 3)]

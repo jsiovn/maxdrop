@@ -71,6 +71,9 @@ DEAD = 0x2  # vertex, edge and face flag of Editable Poly records that are no lo
 # Records of a Python loop between two calls of a read's check (about 50 ms of Editable Poly faces). The first block
 # goes unchecked: the caller asked just before the mesh.
 CHECK_EVERY = 1 << 16
+# Shared by the readers of proxy files (vrmesh, cgeo); max_loops is what their caller allows
+MAPS = 3  # mapping channels max_loops allows for each face corner; of a mesh with more, fewer corners fit
+MAX_RATIO = 1032  # deflate packs at most 258 bytes into 2 bits: a larger declared size cannot be true
 
 # The sub-object levels (SubObject.level); the stored values each class uses for them
 OBJECT, VERTEX, FACE = "object", "vertex", "face"
@@ -101,6 +104,20 @@ _I32 = struct.Struct("<i")
 
 class GeometryError(ChunkError):
     pass
+
+
+class Asked:
+    """Calls check (None: nothing) once every CHECK_EVERY elements it is told of."""
+
+    def __init__(self, check):
+        self.check, self.left = check, CHECK_EVERY
+
+    def __call__(self, n):
+        self.left -= n
+        if self.left <= 0:
+            self.left = CHECK_EVERY
+            if self.check is not None:
+                self.check()
 
 
 class MapChannel(collections.namedtuple("MapChannel", "channel uvw indices")):

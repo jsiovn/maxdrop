@@ -42,8 +42,6 @@ MAX_FRAMES = 1 << 16  # 36 minutes at 30 frames a second; each costs a seek
 MAX_VOXELS = 1 << 16  # of one frame: at V-Ray's 20,000 faces a voxel far past geometry.MAX_LOOPS
 MAX_CHANNELS = 256  # of one voxel: two for each of 3ds Max's 100 mapping channels, and nine others
 MAX_FRAME_CHANNELS = 1 << 17  # of a frame's voxels together: each costs an object before the totals are known
-MAPS = 3  # mapping channels max_loops allows for each face corner; of a mesh with more, fewer corners fit
-MAX_RATIO = 1032  # deflate packs at most 258 bytes into 2 bits: a larger declared size cannot be true
 
 GEOMETRY, PREVIEW = 1, 2  # a voxel's flags
 COMPRESSED = 0x10  # a channel's flag
@@ -99,28 +97,14 @@ def read(path, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
 def read_stream(f, size, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
     """read() of an open, seekable binary file of size bytes."""
     try:
-        frames, records, tables = _tables(f, size, frame, _Asked(check))
-        voxels, notes = _voxels(f, records, tables, max_loops, _Asked(check))
-        data, wrong, summed = _mesh(f, voxels, _Asked(check))
+        frames, records, tables = _tables(f, size, frame, geometry.Asked(check))
+        voxels, notes = _voxels(f, records, tables, max_loops, geometry.Asked(check))
+        data, wrong, summed = _mesh(f, voxels, geometry.Asked(check))
     except MemoryError:
         raise VrmeshError("does not fit in memory") from None
     if wrong:
         notes.append("%d of its %d checksums do not match their data" % (wrong, summed))
     return Proxy(data, frames, notes)
-
-
-class _Asked:
-    """Calls check (None: nothing) once every geometry.CHECK_EVERY elements it is told of."""
-
-    def __init__(self, check):
-        self.check, self.left = check, geometry.CHECK_EVERY
-
-    def __call__(self, n):
-        self.left -= n
-        if self.left <= 0:
-            self.left = geometry.CHECK_EVERY
-            if self.check is not None:
-                self.check()
 
 
 def _bytes(f, at, n, what):
@@ -212,7 +196,7 @@ def _channels(f, at, end):
                 raise VrmeshError("a voxel leaves its part of the file")
             packed, = _COUNT.unpack(_bytes(f, at, _COUNT.size, "voxels"))
             at += _COUNT.size
-            if length > packed * MAX_RATIO:
+            if length > packed * geometry.MAX_RATIO:
                 raise VrmeshError("channel %d: %d bytes cannot come from %d packed ones" % (cid, length, packed))
             length = packed
         if length > end - at:
@@ -254,8 +238,8 @@ def weight(data, normals=0):
     vertices or map corners past MAPS channels' worth, the normals held beside it (cgeo.py) counted as map vertices.
     read() gives no mesh of more than max_loops."""
     return max(len(data.loop_vertices), len(data.positions),
-               -(-(sum(len(m.uvw) for m in data.maps.values()) + normals) // MAPS),
-               -(-sum(len(m.indices) for m in data.maps.values()) // MAPS))
+               -(-(sum(len(m.uvw) for m in data.maps.values()) + normals) // geometry.MAPS),
+               -(-sum(len(m.indices) for m in data.maps.values()) // geometry.MAPS))
 
 
 def _map_channels(voxels):
@@ -272,8 +256,8 @@ def _totals(voxels, max_loops):
     limits = ((sum(v.vertices for v in voxels), max_loops, geometry.MAX_VERTICES, "vertices"),
               (corners, max_loops, geometry.MAX_LOOPS, "face corners"),
               (sum(v.channels[MAP_VERTICES + k].count for v in voxels for k in v.maps) + len(maps),
-               MAPS * max_loops, geometry.MAX_VERTICES, "map vertices"),
-              (corners * len(maps), MAPS * max_loops, geometry.MAX_LOOPS, "map face corners"))
+               geometry.MAPS * max_loops, geometry.MAX_VERTICES, "map vertices"),
+              (corners * len(maps), geometry.MAPS * max_loops, geometry.MAX_LOOPS, "map face corners"))
     for error, which in ((VrmeshError, 2), (TooLarge, 1)):
         for row in limits:
             if row[0] > row[which]:
