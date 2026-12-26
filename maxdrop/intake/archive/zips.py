@@ -210,6 +210,7 @@ class ZipBackend:
                 try:
                     self._write_entry(zf, infos[entry.key], entry, target, path, staging, budget)
                 except _DamagedEntry:
+                    # Stays counted: the budget is of the bytes written, and the plan had room for its declared size.
                     os.remove(os.path.join(staging, target))
                     damaged.append((entry, target))
         return [self.name], damaged

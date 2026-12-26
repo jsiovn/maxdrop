@@ -81,7 +81,7 @@ def check_damaged_in_pack(max_path):
         text = bpy.data.texts.get("MaxDrop Report")
         body = text.as_string() if text is not None else ""
         types = {n: getattr(bpy.data.objects.get(n), "type", None) for n in ("FixtureProxy", "FixtureProxyFlip")}
-        reason = "damaged, its data cannot be unpacked"
+        reason = "probably damaged, its data cannot be unpacked"
         check("damaged proxy in a pack: the scene imported, its proxies empties, no file of it",
               result == {'FINISHED'} and set(types.values()) == {'EMPTY'}
               and any(ob.type == 'MESH' for ob in bpy.data.objects)

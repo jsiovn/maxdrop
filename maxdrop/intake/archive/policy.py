@@ -117,8 +117,9 @@ class _OverLimit(PackError):
         self.needs = needs  # the free bytes the whole unpack asks for when the disk is short of them, else 0
 
 
-# Why a proxy file whose data in the archive is damaged is left out.
-DAMAGED = "damaged, its data cannot be unpacked"
+# Why a proxy file whose data in the archive is damaged is left out. Probably: bsdtar, for one, ends with the same exit
+# code for data it does not support.
+DAMAGED = "probably damaged, its data cannot be unpacked"
 
 
 class _DamagedEntry(PackError):
