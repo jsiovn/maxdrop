@@ -5,7 +5,7 @@
 """A material's texture graphs, leveled to the node budget: texture_graphs()."""
 import dataclasses
 
-from .ids import BUMP, COLOR, MASK, MAX_NODES, NORMAL
+from .ids import BUMP, COLOR, DATA, MASK, MAX_NODES, NORMAL
 from .ir import Constant, Mix, Multiply, TextureGraphIR, Tint, tree_size
 from .dispatch import SLOT_KINDS
 
@@ -65,4 +65,8 @@ def texture_graphs(ir, tex):
             g = tex.convert(ref, kind)
             if g is not None:
                 out[name] = g
+    if ir.displacement is not None:  # a height, as a data input reads the map: never a Bump's
+        g = tex.convert(ir.displacement.map, DATA)
+        if g is not None:
+            out["displacement"] = g
     return out

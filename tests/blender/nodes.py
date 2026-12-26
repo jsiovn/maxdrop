@@ -15,19 +15,40 @@ from .tables import (
 )
 
 
-def _irs(path):
-    """convert.scene.read of path and the slot plan of its materials, converted with the texture-map rules."""
-    from maxdrop.convert import materials as convert_materials
+def described(path):
+    """convert.scene.read of path with the files beside it (its proxies' .vrmesh) and its displacement modifiers, as the
+    operator finds them."""
+    from maxdrop.convert import displace, textures
     from maxdrop.convert import scene as convert_scene
+    from maxdrop import pipeline
+    from maxdrop.reader import assets, cfb, scene as reader_scene
+    files = textures.TextureIndex(path)
+    desc = convert_scene.read(path, files=files)
+    if any(n.displacements for n in desc.nodes):
+        with cfb.CompoundFile(path) as cf:
+            sc = reader_scene.Scene.from_file(cf)
+            displace.wire(sc, desc, assets.AssetTable.from_file(cf), files.share(), pipeline._renderer_id(cf))
+            del sc
+    return desc
+
+
+def _irs(path):
+    """described(path) and the slot plan of its materials, converted with the texture-map rules, their displacements
+    joined with the objects. No file is looked up: an image that is not there stays in the plan, where an import leaves
+    it out; join()'s lines are dropped."""
+    from maxdrop.convert import environment, materials as convert_materials
     from maxdrop.convert import texmaps as convert_texmaps
+    from maxdrop.convert.materials import displacement
     from maxdrop.reader import assets, cfb, materials as reader_materials, scene as reader_scene
-    desc = convert_scene.read(path)
+    desc = described(path)
     with cfb.CompoundFile(path) as cf:
         sc = reader_scene.Scene.from_file(cf)
         graph = reader_materials.MaterialGraph(sc)
         tex = convert_texmaps.TexmapConverter(graph, assets.AssetTable.from_file(cf))
-        conv = convert_materials.MaterialConverter(graph, texmaps=tex)
+        displacing = environment.displacing(sc)
+        conv = convert_materials.MaterialConverter(graph, texmaps=tex, displacing=displacing)
         slots = convert_materials.assign(desc, convert_materials.node_materials(sc, desc), conv)
+        displacement.join(sc, desc, slots, displacing)
     return desc, slots
 
 

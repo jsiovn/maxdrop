@@ -365,7 +365,7 @@ def _mutate_max(seed, buf, rng, kind):
             region = rng.choice(list(seed.regions))
             n = _region_offset(rng, seed.regions[region])
         else:
-            n = rng.randrange(len(buf))
+            n = rng.randrange(len(buf)) if buf else 0  # an earlier cut may have left nothing
         del buf[n:]
         return "cut %d" % n
     if kind in ("chunk_size", "container"):
@@ -469,6 +469,8 @@ class _Reader:
         self.convert = _mod("convert.scene")
         self.cameras = _mod("convert.cameras")
         self.colors = _mod("convert.colors")
+        self.displacement = _mod("convert.materials.displacement")
+        self.environment = _mod("convert.environment")
         self.materials = _mod("convert.materials")
         self.texmaps = _mod("convert.texmaps")
         self.textures = _mod("convert.textures")
@@ -499,8 +501,11 @@ class _Reader:
                     index = self.textures.TextureIndex(os.path.join(folder, "scene.max"), (), scene_subfolders=True)
                     swatches = self.colors.of_scene(sc)
                     tex = self.texmaps.TexmapConverter(graph, table, textures=index, swatches=swatches)
-                    conv = self.materials.MaterialConverter(graph, texmaps=tex, swatches=swatches)
-                    self.materials.assign(desc, self.materials.node_materials(sc, desc), conv)
+                    displacing = self.environment.displacing(sc)
+                    conv = self.materials.MaterialConverter(graph, texmaps=tex, swatches=swatches, meters=meters,
+                                                            displacing=displacing)
+                    slots = self.materials.assign(desc, self.materials.node_materials(sc, desc), conv)
+                    self.displacement.join(sc, desc, slots, displacing)
                 except Exception as e:
                     outcome = ("materials", e)
                 if desc.lights:

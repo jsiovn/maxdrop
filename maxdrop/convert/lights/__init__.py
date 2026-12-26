@@ -17,8 +17,10 @@
     dd, issues = describe_dome(node, name, values, swatches, world)     # DomeDescription
     dt, issues = dome_texture(graph_ir, material_graph, source, swatches)   # DomeTexture of the converted map of a
                                         # WorldSource (a dome's, the environment's), or None
-    is_mesh_light(values)               # a VRayLight mesh light: an emissive mesh, not a light (describe_emitter)
+    is_emitter(values)                  # an emissive mesh, not a light: is_mesh_light (a VRayLight mesh light) or
+                                        # is_corona_cylinder (a cylinder CoronaLight without a usable IES file)
     ed, issues = describe_emitter(key, name, values, swatches, area)   # EmitterDescription (area: the mesh's, m^2)
+    ed, issues = corona_cylinder(key, name, values, meters, swatches)
     gone, added = spread(ed, area)      # its radiance over another area (build: the mesh under its modifiers)
     watts(units, multiplier, area(kind, size0, size1, double_sided, meters))
 
@@ -154,22 +156,23 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   whose ballast factor is not.
 - Skylight (ParamBlock2 0): a source of the World, not a light: convert.skylight.
 - CoronaLight (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py): sphere -> POINT with its radius,
-  rectangle and disk -> AREA with its whole width and height, or its radius, cylinder -> POINT with its radius where the
-  cylinder starts (an issue). For intensity I and the emitting area A of a side (a disk's and a cylinder's side are a
-  polygon's of its segments) the flux is pi I A W in the default unit, I / 683 in lm, pi I / 683 in cd, I A / 683 in lx:
-  at Light Strength 1 a surface is as bright as in Corona. Emitting on both sides doubles it in every unit, so the side
-  Blender lights keeps it whole (an issue). The flux follows the scaled node's emitting area in every unit
-  (corona.area_factor, measured). Its color, or Corona's own of its temperature (texmaps.corona_kelvin). Visible
-  directly, in reflections and in refractions: the light's visibility to camera, glossy and transmission rays. An IES
-  file found and read: a POINT light with its Profile (turned as a VRayIES's of no rotation, measured), the flux its
-  unit's (the file gives the shape only, measured), shed as the light's shape sheds it (Profile.face: a rectangle and a
-  disk from both faces by 4 |cos t|, measured; a cylinder by 4 / pi sin t), whatever its directionality and its other
-  side; else the light as without one, an issue (3ds Max keeps IES on without a file: no issue). A rectangle's or
-  disk's directionality: Blender's spread and a factor on the power (corona_spread, measured), an issue; on another
-  shape not imported, an issue. A texture map: LightDescription.texture, the converted map
-  build/ draws on a rectangle or disk (an issue); its color when it gives one color (on any shape); else the light's own
-  color, an issue that names the map. An issue each: an exclude or include list, visible in caustics off, occlude other
-  lights off.
+  rectangle and disk -> AREA with its whole width and height, or its radius, cylinder -> an emissive mesh (an
+  EmitterDescription, corona_cylinder; an issue): its side from the light along +Z, bright outside, no ends, of the
+  radiance pi times the area below gives; with an IES file read a POINT with its radius. For intensity I and the
+  emitting area A of a side (a disk's and a cylinder's side are a polygon's of its segments) the flux is pi I A W in
+  the default unit, I / 683 in lm, pi I / 683 in cd, I A / 683 in lx: at Light Strength 1 a surface is as bright as in
+  Corona. Emitting on both sides doubles it in every unit, so the side Blender lights keeps it whole (an issue). The
+  flux follows the scaled node's emitting area in every unit (corona.area_factor, measured; a cylinder's mesh grows
+  with the node). Its color, or Corona's own of its temperature (texmaps.corona_kelvin). Visible directly, in
+  reflections and in refractions: the light's visibility to camera, glossy and transmission rays. An IES file found
+  and read: a POINT light with its Profile (turned as a VRayIES's of no rotation, measured), the flux its unit's (the
+  file gives the shape only, measured), shed as the light's shape sheds it (Profile.face: a rectangle and a disk from
+  both faces by 4 |cos t|, measured; a cylinder by 4 / pi sin t), whatever its directionality and its other side; else
+  the light as without one, an issue (3ds Max keeps IES on without a file: no issue). A rectangle's or disk's
+  directionality: Blender's spread and a factor on the power (corona_spread, measured), an issue; on another shape not
+  imported, an issue. A texture map: LightDescription.texture, the converted map build/ draws on a rectangle or disk
+  (an issue); its color when it gives one color (on any shape); else the light's own color, a cylinder's too, an issue
+  that names the map. An issue each: an exclude or include list, visible in caustics off, occlude other lights off.
 - CoronaSun (ParamBlock2 0; docs/FORMAT.md, "Corona lights, measured"; corona.py) -> SUN, angle SUN_ANGLE x its size
   multiplier. Color mode direct and Kelvin: its color or temperature at DIRECT_IRRADIANCE per unit of intensity, at
   every height. Realistic: what Corona renders at its height, less under a CoronaSky of more turbidity
@@ -228,17 +231,20 @@ from .ids import (
     CRN_KELVIN, CRN_TEXMAP, _CORONA_PARAMS, _CORONA_FILE, _CORONA_MAP, _CORONA_LIST, CRN_NO_SHAPE,
     CRN_UNKNOWN, CRN_NO_MAP, CRN_BOTH_SIDES, CRN_IES, CRN_DIRECTIONALITY, CRN_LIST, CRN_CAUSTICS, CRN_OCCLUDE,
     CRN_REALISTIC, _CORONA_SUN_PARAMS, _CORONA_SUN_LIST, _CORONA_SKY_TURBIDITY, CRN_SUN_SET, CRN_SUN_DIRECT_SET,
-    CRN_SUN_TURBIDITY, CRN_CYLINDER_SHAPE, CRN_IES_MISSING, CRN_IES_BALLAST, CRN_IES_SHAPE, FACE_FLAT,
-    FACE_SIDE, CRN_SPREAD, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_KEPT, CRN_MAP_ISSUE, CRN_MAP_LOST, CRN_MAP_NOTHING,
-    CRN_MAP_POINT, CRN_MAP_PEELED, CRN_MAP_PATTERN,
+    CRN_SUN_TURBIDITY, CRN_CYLINDER_MESH, CRN_CYLINDER_FLAT, CRN_OCCLUDE_CYLINDER, CRN_IES_MISSING, CRN_IES_BALLAST,
+    CRN_IES_SHAPE, FACE_FLAT, FACE_SIDE, CRN_SPREAD, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_KEPT, CRN_MAP_ISSUE,
+    CRN_MAP_LOST, CRN_MAP_NOTHING,
+    CRN_MAP_POINT, CRN_MAP_PEELED, CRN_MAP_PATTERN, CRN_MAP_ONE, CRN_MAP_CYLINDER,
     SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST, SUN_OZONE, SUN_LOW,
 )
-from .description import LightDescription, _nonnegative
+from .description import EmitterDescription, LightDescription, _nonnegative
 from .corona import (
-    corona_light, corona_spread, corona_sun, DIRECT_IRRADIANCE, realistic_irradiance, side_flux, SPREADS,
+    corona_cylinder, corona_light, corona_radiance, corona_spread, corona_sun, cylinder_corners, DIRECT_IRRADIANCE,
+    MAX_CORNERS, realistic_irradiance, ROUND_CORNERS, side_flux, SPREADS,
 )
 from .families import (
-    light_class, area, area_scale, watts, light_color, is_dome, is_mesh_light, is_skylight,
+    light_class, area, area_scale, watts, light_color, is_dome, is_corona_cylinder, is_emitter, is_mesh_light,
+    is_skylight,
     not_built, describe, _rays, _cone, WEB_CONE, WEB_BLEND, point_watts, _describe_standard,
     _describe_photometric, _describe_sun, _describe_ies, _ies_radius, _DESCRIBE, Profile, _profile, _shine, _turn,
     _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread, is_sun, is_corona_sun, follows_height,
@@ -247,7 +253,7 @@ from .sun import air_mass, sun_height, by_height, sun_irradiance, vray_sun, stre
 from .reading import (
     CoronaSky, corona_sky, _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard,
 )
-from .emitters import EmitterDescription, emitter_radiance, _emitter_strength, spread, describe_emitter
+from .emitters import emitter_radiance, _emitter_strength, spread, describe_emitter
 from .dome import (
     WorldSource, DomeDescription, DomeTexture, _rotation, describe_dome, VB_H_ROTATION, VB_V_ROTATION, VB_SPHERICAL,
     VB_H_FLIP, VB_V_FLIP, VB_GROUND, VB_AXIAL, _VB_PROJECTIONS, ENV_SPHERICAL, _ENV_PROJECTIONS, projection,

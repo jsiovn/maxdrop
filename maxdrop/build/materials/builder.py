@@ -25,6 +25,7 @@ class MaterialBuilder:
         self._seen = set()
         self.classes = collections.Counter()
         self.sockets_skipped = collections.Counter()
+        self.displacements = collections.Counter()  # convert.report's MOVED, BUMPED or SKIPPED -> materials
 
     def issue(self, label, reason):
         if (label, reason) not in self._seen:

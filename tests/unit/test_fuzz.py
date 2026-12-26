@@ -55,6 +55,14 @@ class CasesTest(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertGreater(seen.get(kind, 0), 0)
 
+    def test_a_file_cut_to_nothing_is_cut_again(self):
+        """A multi case may draw two cuts, the first one at byte 0."""
+        seed = fuzz.seeds("max", {"box_poly_standard.max"})[0]
+        for k in range(40):  # both ways of drawing the place of a cut
+            buf = bytearray()
+            fuzz._mutate_max(seed, buf, fuzz._rng(seed.name, k), "cut")
+            self.assertEqual(buf, b"")
+
     def test_a_reader_defect_escapes(self):
         """The operator reports a TypeError, KeyError or AttributeError of the reading as not imported
         (packs._DEFECTS); the harness's reader path does not mirror that net: such an error raised inside the reader

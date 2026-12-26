@@ -32,6 +32,7 @@ SC_TEXOUTPUT = 0x0C40
 SC_TEXMAP_CONTAINER = 0x1080
 SC_LAYER = 0x10F0
 SC_RENDER_ENVIRONMENT = 0x1010  # RenderEnvironment's superclass in every class directory
+SC_EXPOSURE_CONTROL = 0x1180
 SC_RENDERER = 0x0F00
 SC_SHADER = 0x10B0
 SC_SAMPLER = 0x1110
@@ -51,6 +52,8 @@ RENDER_ENVIRONMENT = ClassId(0xEE448B23, 0)
 VRAY_RENDERER = ClassId(0x73BAB286, 0x77F8FD0C)  # V-Ray 5's renderer (environment, environment_owner)
 CORONA_RENDERER = ClassId(0x62A85DCC, 0x523C3604)  # Corona 12 (corona_lights, corona_environment)
 SCANLINE_RENDERER = ClassId(0x00000001, 0)  # a new scene's (environment_color and every fixture not named here)
+PHYSICAL_CAMERA_EXPOSURE = ClassId(0x27964A9B, 0x2EA5376A)  # exposure_control
+VRAY_EXPOSURE = ClassId(0x565A20B6, 0x10480513)  # exposure_vray
 # the operators of Corona 12's tone mapping (convert/tonemap.py), superclass SC_REF_TARGET
 CORONA_SIMPLE_EXPOSURE = ClassId(0xD074A0D6, 0x21915CE9)  # corona_lights
 CORONA_PHOTOGRAPHIC_EXPOSURE = ClassId(0x337EB141, 0x84C88698)  # corona_environment, as Reinhard and Filmic
@@ -71,6 +74,8 @@ EDITABLE_MESH = ClassId(0xE44F10B3, 0)
 EDITABLE_POLY = ClassId(0x1BF8338D, 0x192F6098)
 DUMMY = ClassId(0x00876234, 0)
 TARGET_OBJECT = ClassId(0x00001020, 0)  # the node a Look At controller aims at (a target camera's, light's)
+VRAY_PROXY = ClassId(0x6CF53873, 0x1FF85498)  # its mesh is in a .vrmesh (convert/proxies.py)
+CORONA_PROXY = ClassId(0x2B0264BC, 0x05EC07F5)  # its mesh is in a .cgeo (convert/proxies.py)
 
 # Lights (convert/lights/).
 VRAY_LIGHT = ClassId(0x3C5575A1, 0x5FD602DF)
@@ -148,6 +153,8 @@ ATTRIBUTE_HOLDER = ClassId(0x6335C722, 0x86DAB700)
 SKIN = ClassId(0x0095C723, 0x00015666)
 MORPHER = ClassId(0x17BB6854, 0xA5CBA2A3)
 NOISE_MODIFIER = ClassId(0xF997B124, 0)  # NOISE is the Noise map
+VRAY_DISPLACEMENT_MOD = ClassId(0x765F3FE6, 0x15716C20)
+CORONA_DISPLACEMENT_MOD = ClassId(0xAB654816, 0x55168506)
 
 # Materials, maps and their parts.
 STANDARD_MTL = ClassId(0x00000002, 0)
@@ -250,6 +257,8 @@ CLASSES = {
     (SC_RENDERER, VRAY_RENDERER): "V-Ray 5, update 2.1",
     (SC_RENDERER, CORONA_RENDERER): "Corona",
     (SC_RENDERER, SCANLINE_RENDERER): "Scanline Renderer",
+    (SC_EXPOSURE_CONTROL, PHYSICAL_CAMERA_EXPOSURE): "Physical Camera Exposure Control",
+    (SC_EXPOSURE_CONTROL, VRAY_EXPOSURE): "VRay Exposure Control",
     (SC_REF_TARGET, CORONA_SIMPLE_EXPOSURE): "SimpleExposureOperatorPlugin",
     (SC_REF_TARGET, CORONA_PHOTOGRAPHIC_EXPOSURE): "PhotographicExposureOperatorPlugin",
     (SC_REF_TARGET, CORONA_WHITE_BALANCE): "WhiteBalanceOperatorPlugin",
@@ -267,6 +276,8 @@ CLASSES = {
     (SC_GEOMOBJECT, EDITABLE_POLY): "Editable Poly",
     (SC_HELPER, DUMMY): "Dummy",
     (SC_GEOMOBJECT, TARGET_OBJECT): "Target",
+    (SC_GEOMOBJECT, VRAY_PROXY): "VRayProxy",
+    (SC_GEOMOBJECT, CORONA_PROXY): "CProxy",
     (SC_GEOMOBJECT, BOX): "Box",
     (SC_GEOMOBJECT, SPHERE): "Sphere",
     (SC_GEOMOBJECT, CYLINDER): "Cylinder",
@@ -332,6 +343,8 @@ CLASSES = {
     (SC_OSMODIFIER, SKIN): "Skin",
     (SC_OSMODIFIER, MORPHER): "Morpher",
     (SC_OSMODIFIER, NOISE_MODIFIER): "Noise",
+    (SC_OSMODIFIER, VRAY_DISPLACEMENT_MOD): "VRayDisplacementMod",
+    (SC_OSMODIFIER, CORONA_DISPLACEMENT_MOD): "CoronaDisplacementMod",
     (SC_MATERIAL, STANDARD_MTL): "Standard",
     (SC_TEXMAP_CONTAINER, STD_TEXMAPS): "Texmaps",
     (SC_MATERIAL, MULTI_SUB_MTL): "Multi/Sub-Object",

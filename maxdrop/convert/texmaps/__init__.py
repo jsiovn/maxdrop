@@ -258,7 +258,7 @@ from .ir import (
     Composite, Facing, Checker, Gradient, ColorRamp, Coordinates, Noise, Cellular, Remap, Smoothstep, Adjust, Tint,
     Bump, NormalMap,
     TextureGraphIR, TexmapStats, _Walk, _children,
-    _has_decode, tree_size, first_image,
+    _has_decode, tree_size, images, first_image, channels,
 )
 from .values import (
     _num, _flag, _vec, kelvin_rgb, corona_kelvin, _overlay, blend_value, _ref, rgb_kind, base_kind, _linear, colorspace,

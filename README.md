@@ -44,25 +44,35 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   CoronaVolumeMtl as a volume.
 - **Textures** that are plain image files, next to the `.max` file, in a `maps` or `textures` folder beside it, or
   in folders you add in the preferences.
-- **Lights**: V-Ray plane, disc and sphere lights, standard and photometric lights, VRaySun, VRayIES, CoronaLight and
-  CoronaSun as Blender area, point, spot and sun lights, V-Ray mesh lights as glowing meshes and the V-Ray dome light
-  as the World, as bright as V-Ray or Corona renders them (the import option **Light Strength** scales them all: its
-  default fits V-Ray, 1 fits Corona). A VRaySun or CoronaSun has, by default, the strength and color of its height
-  above the horizon. In Cycles a VRayIES, photometric web light or CoronaLight whose IES file is found shines with the
-  file's distribution, and the directional of a V-Ray plane or disc light, or the directionality of a rectangle or
-  disk CoronaLight, narrows its beam.
+- **Lights**: V-Ray plane, disc and sphere lights, standard and photometric lights, VRaySun, VRayIES, CoronaLight
+  and CoronaSun as Blender area, point, spot and sun lights, V-Ray mesh lights and a cylinder CoronaLight as
+  glowing meshes (both give light in Cycles only) and the V-Ray dome light as the World, as bright as V-Ray or
+  Corona renders them (the import option **Light Strength** scales them all: its default fits V-Ray, 1 fits
+  Corona). A VRaySun or CoronaSun has, by default, the strength and color of its height above the horizon. In
+  Cycles a VRayIES, photometric web light or CoronaLight whose IES file is found shines with the file's
+  distribution, and the directional of a V-Ray plane or disc light, or the directionality of a rectangle or disk
+  CoronaLight, narrows its beam.
 - **Environment** as the World: the background color, a Bitmap or VRayBitmap in spherical mapping, a VRaySky or
   CoronaSky (as Blender's Sky Texture; V-Ray's and Corona's default sky as the nearest model), V-Ray's environment
   overrides and Corona's own environment and overrides, and a Skylight when the Scanline Renderer is current.
 - **Cameras** (Free, Target, Physical, VRayPhysicalCamera) with 3ds Max's framing, Physical and VRayPhysicalCamera
   with their depth of field; the camera the file renders becomes the scene camera (a VRayPhysicalCamera's exposure,
-  or else Corona's, the scene's view exposure) and the file's render size Blender's.
+  the one of V-Ray's exposure control or of the Physical Camera control at its default physical scale when V-Ray is the
+  renderer, or else Corona's, the scene's view exposure) and the file's render size Blender's.
+- **Proxies**: a V-Ray proxy's `.vrmesh` and a Corona proxy's `.cgeo` as the mesh 3ds Max shows of them, when the file
+  is found (an animated one at its first frame). A `.vrmesh` must have the layout V-Ray 5.2 writes: files of older V-Ray
+  versions, common in downloaded scenes, are not read, and their proxies stay empties.
+- **Displacement**, with V-Ray or Corona as the renderer: a material's displacement map as its Displacement output,
+  which moves the surface where the mesh is fine enough and is bump only elsewhere (MaxDrop adds no mesh detail for it),
+  and VRayDisplacementMod and CoronaDisplacementMod with one image of their own as a Displace modifier over a
+  subdivision.
 
 Not yet, in the order they are planned: the other modifiers (Bend, Taper, Twist, the Edit Poly operations that
-build new topology, Physique…: the object arrives as it was before them), the scene's exposure control (a Physical
-camera's exposure) and CoronaCam, proxies and displacement, Teapot, other shapes (Star, Text, Helix, Donut…), other
-procedural maps (Gradient Ramp, VRayDirt…: simplified to the image below them), animation, bones. EEVEE draws an IES
-light without its distribution. See [docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).
+build new topology, Physique…: the object arrives as it was before them), CoronaCam, what is left of proxies and
+displacement (Alembic files, a proxy's playback, vector displacement, a displacement modifier whose map is not one
+image), Teapot, other shapes (Star, Text, Helix, Donut…), other procedural maps (Gradient Ramp, VRayDirt…:
+simplified to the image below them), animation, bones. EEVEE draws an IES light without its distribution. See
+[docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).
 
 ## Install
 
@@ -92,7 +102,7 @@ above.
    `.rar` or `.7z` (a `.zip` cannot be dropped, see the FAQ).
 2. Check the options:
    - **Scene**: only for a pack that holds several `.max` files. Pick the one to import; the popup also says how
-     many texture files come with it and where it will be unpacked.
+     many texture and proxy files come with it and where it will be unpacked.
    - The **File** panel of a dropped `.max` says which 3ds Max saved it, its renderer, how many objects it holds
      and its unit.
    - **Units**: **Auto** takes the unit the scene was saved with; pick Millimeters, Centimeters, Meters, Inches or
@@ -103,7 +113,7 @@ above.
    - **Image Search** also looks for the textures in the subfolders of the scene's folder.
    - **Object Filter** picks whether materials and UV maps come along; **Forward** and **Up** turn the scene.
    - **Modifiers**: **Keep as Blender Modifiers** turns TurboSmooth, MeshSmooth, Shell and Symmetry into Subdivision
-     Surface, Solidify and Mirror; **Ignore** leaves them out.
+     Surface, Solidify and Mirror, and a displacement modifier into Displace; **Ignore** leaves them out.
    - **Light Strength** scales every light and the World (default 1.43: Cycles then renders them as bright as V-Ray;
      use 1 for a Corona scene).
    - **Keep Targets** aims target cameras and lights at their targets with a Track To constraint, so they follow
@@ -119,18 +129,19 @@ above.
 
 A `.max` file names its texture files but does not contain them. MaxDrop looks for each file name in the scene's
 folder, then in `maps` or `textures` folders beside it, then in the **Texture Search Folders** of the add-on
-preferences, and last at the path stored in the scene, only when that is on a local drive (never a network path).
-A texture that is not found is skipped and the material keeps its color. See
+preferences, and last at the path stored in the scene, only when that is on a local drive (never a network path). A
+texture that is not found is skipped and the material keeps its color; the `.vrmesh` or `.cgeo` file of a proxy is
+looked for in the same places, and a proxy without it arrives as an empty. See
 [docs/SUPPORT.md](docs/SUPPORT.md#textures).
 
 ### Scene packs
 
-From a `.zip`, `.rar` or `.7z`, MaxDrop writes the chosen `.max` and the pack's image and `.ies` files it uses,
-side by side, into a folder named after the archive next to it, then imports the scene from there. Nothing else in
-the pack is written, and nothing in it is run. Importing the same pack again uses that folder again; a folder you
-extracted yourself next to the archive, named after it, is used as it is. To unpack somewhere else, set **Unpack
-Scene Packs Into** in *Preferences › Add-ons › MaxDrop*; that folder is also used when the archive's own folder
-cannot be written.
+From a `.zip`, `.rar` or `.7z`, MaxDrop writes the chosen `.max` and the pack's image, `.ies` and proxy files
+(`.vrmesh`, `.cgeo`) it uses, side by side, into a folder named after the archive next to it, then imports the
+scene from there. Nothing else in the pack is written, and nothing in it is run. Importing the same pack again uses
+that folder again; a folder you extracted yourself next to the archive, named after it, is used as it is. To unpack
+somewhere else, set **Unpack Scene Packs Into** in *Preferences › Add-ons › MaxDrop*; that folder is also used when
+the archive's own folder cannot be written.
 
 A `.zip` is read by MaxDrop itself. A `.rar` or `.7z` is unpacked by a program already on your computer: UnRAR
 (installed with WinRAR), 7-Zip, or a recent bsdtar (the `tar` of an up-to-date Windows 11, and of macOS).
@@ -172,10 +183,10 @@ The table in [docs/SUPPORT.md](docs/SUPPORT.md#files) has the details. Tell us i
 
 ## Privacy
 
-The importer reads the file you give it and the textures beside it, on your computer; from a scene pack it writes
-the scene and its maps into a folder next to the archive (or the folder you chose). The add-on goes online for
-one thing only, when you press **Check for Updates**: it reads the version list on `jsiovn.github.io`. No
-telemetry, no account.
+The importer reads the file you give it and the textures, IES and proxy files it names, on your computer; from a
+scene pack it writes the scene with its maps, IES and proxy files into a folder next to the archive (or the folder
+you chose). The add-on goes online for one thing only, when you press **Check for Updates**: it reads the version
+list on `jsiovn.github.io`. No telemetry, no account.
 
 ## Credits
 

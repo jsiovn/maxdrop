@@ -19,6 +19,7 @@ from .nodes import (
 from .checks_materials import check_principled, check_refraction_twin, check_twin
 from .checks_maps import check_falloff_curve, check_vray_maps_nodes
 from .checks_operator import check_cancel, check_failed_build_cleanup, check_pack_cancel, check_run_guards
+from .checks_proxies import check_damaged_in_pack
 from .checks_wiring import check_builder_wiring, check_reflection_falloff, check_wrapper_nodes, check_wrapper_wiring
 
 
@@ -88,6 +89,7 @@ def check_found_textures():
                 check_cancel(dst, os.path.join(fixtures, "cameras.max"))
                 check_run_guards(dst)
                 check_pack_cancel(os.path.join(fixtures, "cameras.max"))
+                check_damaged_in_pack(os.path.join(fixtures, "proxies.max"))
             if name == "texmap_rules":
                 m = bpy.data.materials["FixtureTexPlace"]
                 cropped = next(n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeTexImage"

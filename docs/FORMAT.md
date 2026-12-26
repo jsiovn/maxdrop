@@ -165,7 +165,9 @@ Max computes a context's box when the modifier first needs it: modifier_pivot, b
 anything evaluated its stacks, holds empty boxes for its Bend and its TurboSmooth, while the oracle, dumped after
 evaluating the scene, reports one. A box is read only where stored.
 
-A modifier keeps its name and its three switches in `0x39BF`:
+A modifier keeps its name and its three switches in `0x39BF`, a child of its own chunk; three classes keep it one
+container down: Edit Poly in `0x0080` and CoronaDisplacementMod in `0x0FA0` (`modifier_switches`: each named, and with each switch off),
+VRayDisplacementMod in `0x0101` (FixtureDVOff, FixtureDVOffRender):
 
 | Chunk in `0x39BF` | Meaning | Shown by |
 |---|---|---|
@@ -2298,7 +2300,7 @@ control exposes the image (its 1500 row, about 8.23 times the unexposed pixel) a
 except the VRayLight's pixel, which stays at its 1500 value (Omni / Free Light 1.504 at both); Logarithmic tone-maps
 (not linear) and its active switch does not stop it. Pseudo Color shows false colors when active (not a row) and
 nothing when inactive. 3ds Max gamma 2.2 changes nothing here (Omni 180 grey 0.7049, white
-0.9986). MaxDrop reads no exposure control: its rules are those of a scene without one. By setting and camera:
+0.9986). MaxDrop's light rules are those of a scene without one; the control is the cameras' exposure. By setting and camera:
 [Exposure control, measured](#exposure-control-measured).
 
 **VRayIES power, measured** (the same scene, an isotropic LM-63 file of 100 cd, whose flux is 1256.6 lm, with rated
@@ -2720,7 +2722,7 @@ factor** below. A white balance preset stores its color in 19 (FixtureExpTint's 
 other from the default 4: 1 white, 2 0.75 0.886365 1, 3 0.816122 0.889125 1, 4 the color above, 5 1 0.890094 0.755618, 6
 1 0.825353 0.628004, 7 white; 0 (after 4), 8 and 9 (after 7) left the color as it was, whether they set or keep one is
 not measured (maxdiff of 4 -> 0 changes 37 only). What each preset stands for is not read. **Physical**, block 0: 6 f-number (float, 8); its exposure (22 exposure gain
-type, 23 ISO, 24 exposure value) counts only under the scene's exposure control, not read: [Exposure
+type, 23 ISO, 24 exposure value) counts only under the scene's exposure control: [Exposure
 control](#exposure-control). The camera type sets the exposure time of mode 1 (**Exposure factor**). The exposure
 fixture (its cameras all still ones)
 (`tools/fixtures/exposure.ms`, system unit millimeters; values read back through `maxdrop/reader`; the column heads
@@ -2851,7 +2853,7 @@ term is left out (not measured); f-number, shutter speed or ISO at or below 0, o
 exposure, a line. The scene camera's exposure becomes the scene's view exposure (build/cameras.py). Vignetting on with
 an amount, and a white balance (19) whose channel factors (1 / wb_c over the mean of the three) are off 1 by more than
 1 % with the exposure imported (the default preset 4's color is within 0.05 %; a channel at or below 0 too), are lines in the report; a
-Physical camera's exposure has none (the exposure control it depends on is not read). Distortion, tilt and a
+Physical camera's exposure counts only under the scene's exposure control ([Exposure control](#exposure-control)). Distortion, tilt and a
 multi-pass effect are lines in the report. The render size and pixel aspect go to the Blender scene, with the scene
 camera, only for a file that has a camera (build/cameras.py).
 
@@ -3635,8 +3637,8 @@ Scattering's), a linked Vector input, 4.3, 4.4, 5.0 and 5.1, GPU rendering.
 ## Exposure control
 
 What a file stores for the scene's exposure control (Rendering > Environment > Exposure Control), and what V-Ray 5.2
-renders with one (maxdrop-zuw.4.7; 3ds Max 2020). MaxDrop does not read it: this section is a probe, its last table
-says which rules are possible. None of the corpus scenes A, B and C has one.
+renders with one (maxdrop-zuw.4.7; 3ds Max 2020). MaxDrop imports the Physical Camera control at physical scale 1500
+and V-Ray's; the end of this section says how, its last table which rules are possible. None of the corpus scenes A, B and C has one.
 
 **Where it is.** Reference 11 of the RenderEnvironment object ([Environment](#environment)), superclass `0x1180`; a new
 scene has none and the reference is not there (two saves of a scene without one, one with it). Its two switches are
@@ -3692,6 +3694,13 @@ render), with gain type 0 the ISO counts and the exposure value is computed.
 Physical Camera control (global 9.5, compensation 0.5, process background off: `0x4001` is there) and two Physical
 cameras, FixtureCtlManual (manual, ISO 400, f/4, 0.01 s, 4000 K: 24 holds 8.64386) and FixtureCtlTarget (untouched).
 The parity test compares the control and both cameras with 3ds Max's answers.
+
+**The fixture** exposure_vray (`tools/fixtures/exposure_vray.ms`, V-Ray 5.2 the current renderer, maxdrop-r9a.10): an
+active V-Ray control saved in mode 105 with the VRayPhysicalCamera FixtureVEPicked in 51 (exposure 1, f/4, 1/100 s, ISO
+400), its own settings beside it (1/60 s, f/5.6, ISO 320, exposure value −1.5, preset 0, white balance 1 0.8 0.6, 4000
+K); the active view through the Free camera FixtureVEFree, a Physical camera, a VRayPhysicalCamera with its exposure
+off, and a background of 128 grey. Every setting reads back through `maxdrop/reader`, 51 as that camera's node.
+`exposure_vray.measured.jsonl` holds what V-Ray renders of it: the end of **V-Ray's control** below.
 
 ### Exposure control, measured
 
@@ -3758,6 +3767,20 @@ plane and a VRayLight sphere in watts, within 0.01 %, 2 % more over a dome (0.03
 node's exposure mode counts (0: no exposure, 1, 2) and its white balance (0.692, 0.923, 1.385 for 200 150 100; the
 control's own was white), its vignetting does not (the center mean).
 
+The exposure_vray fixture (maxdrop-r9a.10) confirms the three modes on a committed file: rendered through its Free
+camera with linear color mapping, the mode changed in the session, 8 x 8 pixels of the background over the same without
+the control (0.50196). The mean of the channels is the rule's within 0.001 %, each channel too:
+
+| Mode | Factor (mean) | Rule | Red, green, blue |
+|---|---|---|---|
+| 105 | 0.63662 | 12.5 / π · 400 / 100 / 4² · (1 − 40 / 200)², the lens term of the picked camera (millimeters) | 0.636876, 0.636649, 0.636334 |
+| 106 | 0.26558 | 0.093897 · 2^1.5 | 0.203423, 0.254279, 0.339038 |
+| 107 | 0.676679 | 12.5 / π · 320 / 60 / 5.6² | 0.518307, 0.647884, 0.863846 |
+
+Mode 105 takes the white balance of the picked camera (its default 0.999149 0.999506 1) and leaves the control's own
+(1 0.8 0.6) out; whose it takes with no camera picked is not measured. The modes 106 and 107 take the control's 54, not
+the temperature beside it (55, 4000 K).
+
 **Linear and Automatic** leave pixels from 0 to 1 as they are at brightness and contrast 50 and cut them at 1 (an Omni
 of 10 renders 1); an exposure value (4) of 2 does nothing. Brightness adds 2 · (6 − 0.5) (60: 0.0999 becomes 0.2999),
 contrast stretches around 0.5 (60: 0.0999 becomes −0.0999, 0.4993 stays), chromatic adaptation colors. At a physical
@@ -3774,7 +3797,7 @@ lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
 |---|---|---|---|
 | Physical Camera, physical scale custom 1500 | go, exact | reference 11, chunk `0x4000`, parameters 6 to 8; of the scene camera its class and 6, 12, 13, 15, 22 to 24, the frame rate; a VRayPhysicalCamera's exposure mode. Lines in the report: a white balance that is not neutral, vignetting | 1 |
 | Physical Camera, another physical scale | approximate: exact for VRayLights in watts and a VRaySky, the rest off by P / 1500 | also 4 and 5; a line in the report | in the same |
-| V-Ray's | go, exact but for the white balance (a line) | chunk `0x4000`, 50 to 54, 1 to 3, in mode 105 the camera node's exposure and white balance | 1 |
+| V-Ray's | go, exact but for the white balance (a line) | chunk `0x4000`, 50 to 54, 1 to 3, in mode 105 the camera node's exposure and white balance in place of the control's | 1 |
 | Linear, Automatic at brightness and contrast 50 without chromatic adaptation, scale 1500 | nothing to import but the cut at 1 (a line) | 0, 1, 5, 6 | with V-Ray's |
 | the same at another scale P | approximate: a factor 1500 / P on V-Ray's lights in watts, photometric lights, VRaySun and VRaySky, no exposure; without it a line | 0 | with V-Ray's |
 | Linear, Automatic at another brightness or contrast, or with chromatic adaptation | no-go: an offset, a stretch, a tint, not stops; a line | 1, 5, 6 | with V-Ray's |
@@ -3782,10 +3805,29 @@ lights as bright as V-Ray's unexposed pixel, as for a VRayPhysicalCamera):
 | none, or not active (but Logarithmic) | today's import is right | chunk `0x4000` | none |
 | any, the Scanline Renderer current | no-go: a tone curve (Physical Camera; the others not measured) | the current renderer | none |
 
+**In MaxDrop** (`maxdrop/convert/exposure.py`, maxdrop-r9a.21 and maxdrop-r9a.22). With V-Ray current, the control active and the view 3ds
+Max renders through an imported camera, the Physical Camera control at physical scale custom 1500 gives every camera
+log2(526.49) − EV stops, EV by the table above, clamped to Blender's −32 .. 32 (a line); a VRayPhysicalCamera with its
+exposure on keeps its own. The scene camera's becomes the scene's view exposure, the others are named in the report. In
+exposure_control FixtureCtlManual gets 0.8964 stops, FixtureCtlTarget 3.5402. Beside it a line each: the white balance
+that counts, when it is not the default illuminant, 6500 K or a neutral color, and vignetting, of whichever of the
+camera and the control the bullets above say. One line and no exposure: another physical scale, another renderer, a view
+that is not stored or looks through no imported camera, a setting that is animated, damaged or not stored, and any other
+control that is active (Logarithmic also when it is not). A setting that only some cameras need costs only those theirs.
+
+V-Ray's control, under the same conditions, gives a Free, Target and Physical camera log2 of the factor above: mode 107
+1.9924 + log2(ISO · t / N²), mode 106 −3.4128 − EV, mode 105 the exposure MaxDrop gives the picked VRayPhysicalCamera,
+its lens term included (none when it is off; no camera picked: −5.0076, the default of mode 107). A VRayPhysicalCamera
+keeps its own or none. exposure_vray, in mode 105: −0.6515 stops, 106: −1.9128, 107: −0.5635. Its white balance, in mode
+105 the picked camera's, is a line when a channel's factor is off 1 by more than 1 % (a new control's is; with no camera
+picked the control's own is named, not measured). One line and no exposure, also: any other mode, and in mode 105 a
+cinematic or video camera, one whose exposure cannot be computed, a camera that is not imported or no VRayPhysicalCamera.
+
 Not measured: any of them under Corona; a view through no camera; the environment, a sun and a sky under Logarithmic and
-Pseudo Color (under Automatic the background only); a VRayLight in another unit at another physical scale; the control's
-white balance in V-Ray's mode 105, and a cinematic or video camera there; an animated setting; illuminants other than 0
-and 3; the Physical camera's shutter offset and bokeh; the exposure of V-Ray's frame buffer or color mapping on top.
+Pseudo Color (under Automatic the background only); a VRayLight in another unit at another physical scale; the
+white balance of V-Ray's mode 105 with no camera picked, and a cinematic or video camera there; an animated setting;
+illuminants other than 0 and 3; the Physical camera's shutter offset and bokeh; the exposure of V-Ray's frame buffer or
+color mapping on top.
 
 ## Corona lights
 
@@ -4188,29 +4230,38 @@ had not switched the gamma on before switching it off rendered every Bitmap deco
 Bitmap (0.502 with the gamma off) is the control to render first.
 
 **A CoronaLight in MaxDrop** (`maxdrop/convert/lights/corona.py`, maxdrop-zuw.4.15). A sphere is a point light of its
-radius, a rectangle and a disk an area light of their whole size where the node stands. Blender's power per side,
-times Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in lx, with A in m², a
-disk's that of its polygon of `segments` corners. So Corona's brightness is met at Light Strength 1. Emitting on both
-sides, the side Blender's area light has keeps its whole power (Corona doubles the flux in every unit; a VRayLight in
-lm and W halves the side's). A scaled node multiplies the flux by its emitting area in every unit (`area_factor`,
-maxdrop-zuw.4.29: X times Y for a rectangle and a disk, an ellipsoid's and an elliptic cylinder's area over the round
-one's), and a round light's radius by the root of that; Blender widens an area light with the object itself. Cycles 5.2
-gives 2.905 W for the rectangle at 2, 1, 1 in lm (Corona 2.899) and 1.137 W for the sphere (1.139), which stays round:
-the floor below it gets 0.0631 (0.0739). The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959),
-linear whatever the scene's gamma, as the temperature of the other lights. 122, 128 and 119 are the object's visibility
-to camera, glossy and transmission rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also
-without a file: only with a file in 125 does it mean anything. The exclude list and "visible in caustics" off are not
-imported: a line in the report each.
+radius, a rectangle and a disk an area light of their whole size where the node stands (a cylinder a mesh: below).
+Blender's power per side, times Light Strength: π I A in the default unit, I / 683 in lm, π I / 683 in cd, I A / 683 in
+lx, with A in m², a disk's that of its polygon of `segments` corners. So Corona's brightness is met at Light
+Strength 1. Emitting on both sides, the side Blender's area light has keeps its whole power (Corona doubles the flux in
+every unit; a VRayLight in lm and W halves the side's). A scaled node multiplies the flux by its emitting area in every unit
+(`area_factor`, maxdrop-zuw.4.29: X times Y for a rectangle and a disk, an ellipsoid's and an elliptic cylinder's area
+over the round one's, the cylinder's only with an IES file: else its mesh grows), and a round light's radius by the
+root of that; Blender widens an area light with the object itself. Cycles 5.2 gives 2.905 W for the rectangle at 2, 1,
+1 in lm (Corona 2.899) and 1.137 W for the sphere (1.139), which stays round: the floor below it gets 0.0631 (0.0739).
+The temperature's color is `texmaps.corona_kelvin` (3200 K: 1, 0.5144, 0.1959), linear whatever the scene's gamma, as
+the temperature of the other lights. 122, 128 and 119 are the object's visibility to camera, glossy and transmission
+rays (Cycles). 124 (IES on) is 1 on nearly every CoronaLight a script makes, also without a file: only with a file in
+125 does it mean anything. The exclude list and "visible in caustics" off are not imported: a line in the report each.
 "Occlude other lights" off is one too, though it is what Blender does anyway: its lights never block another's light.
 
 **The rest of a CoronaLight in MaxDrop** (maxdrop-zuw.4.16; the numbers are Cycles 5.2 at Light Strength 1 in the setups
 above; 4.2.23 and 4.5.16 render the same but for the IES files, 0.995 and 1.009 of Corona there). A line in the report
 each.
 
-- **Cylinder**: a point light of its radius where the node stands, the cylinder's lower end, with the flux of the units
-  above from the side area 2 r n sin(π / n) h of its polygon of n = `segments` corners. Blender has no cylinder light: a
-  sphere sheds the flux evenly, so the floor under the lying cylinder gets 9.910 (Corona 11.851, 0.84 of it in every
-  unit), and as much under the standing one, where Corona's dark end leaves 0.032310.
+- **Cylinder** (`corona_cylinder`, maxdrop-em3.172): Blender has no cylinder light, so it is a glowing mesh, as a V-Ray
+  mesh light is: the side of its polygon of n = `segments` corners (64 below 3, at most 1024) from where the node
+  stands along +Z, a corner on +X, bright outside, black inside, no ends. Its radiance is I in the default unit,
+  I / (683 π A) in lm, I / (683 A) in cd and I / (683 π) in lx, A = 2 r n sin(π / n) h the side's area without the node's
+  scale: the scale widens the mesh and so the flux. The imported light, radius 50 and height 400, intensity 1000,
+  lying: 11.852, 0.044238, 0.13898, 0.0054970 in the four units (Corona 11.851, 0.044223, 0.13896, 0.0055242); standing
+  0.032549 (0.032310). The flux of one of radius 25 and height 200 at a scale of 2, 1, 1: 1.510 times the unscaled
+  one's (1.502); 1, 2, 1: 1.574 (1.588); 1, 1, 2: 2.000 (1.999); 2, 2, 2: 3.997 (3.999). Blender 4.2.23 and 4.5.16 give
+  the same within 0.1 %. 1.3.0 made it a point light of its radius, 9.910 under the lying and the standing one. A
+  radius or height of 0 in lm or cd is no light and a line (Corona's: not measured). "On" and 122, 128 and 119 are the
+  object's, which casts no shadow, as no Blender light blocks another's (whether Corona's cylinder blocks one: not
+  measured). EEVEE shows it glowing and lights nothing with it (rendered on 4.2.23 and 5.2, its raytracing off and on).
+  With an IES file read it is a point light: next.
 - **IES**: a file found (as a VRayIES's) and read makes it a point light with an IES Texture, its flux the one of its
   unit whatever the file's. The isotropic file gives 0.03708 at 1000 lm and 0.11649 at 1000 cd (1.005 of Corona), a cone
   of 30 degrees puts 1.500 W on the floor (1.019). The file is turned as a VRayIES's of no rotation, as measured. A
@@ -4251,8 +4302,9 @@ each.
   face, a disk's over its square, as Corona lays it. `Light.color` multiplies the nodes, so it is
   white; EEVEE ignores the nodes and draws that white. A 3D map in object space takes Texture Coordinate > Object: the
   light's own space on 4.5 and 5.2, the world's on 4.2 (rendered); one in world space and a Falloff read the light's
-  face as a surface. Blender's point light has one UV all over: a sphere, a cylinder and a light with an IES file keep
-  their color, where Corona's wear the map. A map made of colors alone gives its color to a light of any shape.
+  face as a surface. Blender's point light has one UV all over: a sphere and a light with an IES file keep
+  their color, where Corona's wear the map; so does a cylinder, whose light with a map was not rendered. A map made of
+  colors alone gives its color to a light of any shape.
 
 **A CoronaSun in MaxDrop** (the same module, maxdrop-zuw.4.17). A sun of angle 0.53 degrees times the size multiplier
 (the VRaySun's; Corona's disc was not measured), its strength E above, in W/m², times the intensity, met at Light
@@ -4290,13 +4342,15 @@ Filmic's curves.
 ## Proxies
 
 Two geometry classes whose mesh is in a file beside the scene. `proxies` shows both nodes and one `.vrmesh`
-(`proxies.vrmesh`); what only scratch files of the probe showed is marked *probe*. MaxDrop makes a placeholder of both
-nodes today.
+(`proxies.vrmesh`); `proxy_voxels` shows ten VRayProxy nodes and three more files: `proxy_voxels.vrmesh` (three meshes
+in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
+voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`. What only scratch files showed is
+marked *probe*. MaxDrop makes a mesh of both.
 
 | Class | Block 0 |
 |---|---|
 | VRayProxy `(0x6CF53873, 0x1FF85498)` | 0 fileName, 52 fileNamePreview (type 9, a file), 1 display (3 as created: *probe*), 2 proxy_scale, 20 flip_axis, 3 anim_type, 4 anim_offset, 5 anim_speed, 6 import_useExplicitNormals, 7 import_weldVertices, 38 / 39 first_map_channel (forced), 53 / 54 / 55 Alembic layers (count, on, file), 10 to 14, 23 to 27 and 33 to 37 lists of objects shown |
-| CProxy (Corona proxy) `(0x2B0264BC, 0x05EC07F5)` | 0 filename (type 9), 1 cacheInRam, 3 pointcloudDensity, 4 viewportIconSize, 5 animationEnabled, 6 animationMode, 7 animationOffset, 8 animationSpeedMultiplier, 9 filenameeditbox (type 9, the same asset as 0), 10 subMeshesVisibility, 11 forceFileUnits (-1), 12 cosmosAssetId, 13 previzType |
+| CProxy (Corona proxy) `(0x2B0264BC, 0x05EC07F5)` | 0 filename (type 9), 1 cacheInRam, 3 pointcloudDensity, 4 viewportIconSize, 5 animationEnabled, 6 animationMode, 7 animationOffset, 8 animationSpeedMultiplier, 9 filenameeditbox (type 9, the same asset as 0), 10 subMeshesVisibility, 11 forceFileUnits (-1 as created; a unit, [below](#the-cgeo-file)), 12 cosmosAssetId, 13 previzType |
 
 - Both have superclass `0x10` and one reference, the block at slot 0.
 - The file parameter holds an asset id. Its record in `FileAssetMetaData3` ([Asset metadata](#asset-metadata)) has the
@@ -4307,14 +4361,44 @@ nodes today.
   39,600 triangles makes the scene no larger than one shown as 12, and a scene whose `.vrmesh` was deleted loads with an
   empty mesh. Found or not, only the paths and the VRayProxy's lists 11 to 14 differ, the names and ids of the objects
   in the file (all *probe*).
-- `display` is what the viewport shows: 0 a bounding box, 1 and 3 the preview, 2 a point, 4 the whole mesh (*probe*).
-  With 4, `snapshotAsMesh` gives the file's mesh: that is how the sidecar's `FixtureProxy` lines were taken.
+- `display` is what the viewport shows: 0 a bounding box (the fixtures' nodes: 8 vertices, 12 faces), 4 the whole mesh,
+  1 and 3 the preview, 2 a point (these three *probe*).
+  With 4, `snapshotAsMesh` gives the file's mesh: that is how the sidecars' lines of the proxies were taken. A file that
+  does not exist (`FixtureVoxMissing`, `FixtureVoxAlembic`) gives an empty mesh.
 - `flip_axis` takes `(x, y, z)` of the file to `(x, -z, y)`, then `proxy_scale` multiplies it (`FixtureProxyFlip`:
-  2.5). The node's own transform applies after both.
+  2.5, `FixtureVoxProxyFlip`: 0.5). The node's own transform applies after both.
+- An animated file as created (`anim_type` 0, `anim_offset` 0, `anim_speed` 1): scene frames 0 and 1 show the file's
+  first and second frame (`FixtureVoxFrames`). `FixtureVoxFramesAnim` (1, 1.0, 0.5) shows the file at `anim_offset` +
+  `anim_speed` x the scene frame: its second frame at frame 0; at frame 1, half a frame past the file's last, the
+  vertices of that frame + 0.5 x channel 7.
+
+What MaxDrop follows of a VRayProxy (`maxdrop/convert/proxies.py`): the file, looked up by the rules of the textures,
+`flip_axis` and `proxy_scale` (an animated one at frame 0). An animated file gives its first frame with a line; its
+playback, `display`, the list of the objects shown and the import switches (6, 7, 38, 39) are not followed, and an
+Alembic file is not read. The proxies of one file, flip and scale are one mesh. The distinct proxy meshes of a scene, of
+both classes together, may have 10 x 2^20 face corners (3.5 million triangles). One mesh of 3,495,000 triangles with
+three mapping channels, no two faces sharing a vertex, peaked at 1.85 GB in Blender 5.2 as a `.vrmesh` and at 1.86 GB as
+a `.cgeo` (1.47 GB where faces share vertices and no two corners a normal; maxdrop-r9a.15), 1.71 and 1.91 GB when
+measured again (maxdrop-r9a.24: other files, the `.cgeo` named by proxies in two more units), against 0.24 GB with
+proxies of 12 triangles (maxdrop-r9a.13). Eight channels would pass 2 GB, so a mesh counts a third of its map corners
+(the vertex color's too), or of its map vertices, or its vertices, where that is more than its corners. A `.cgeo`'s
+normals count with the map vertices: three channels, no shared vertex and a normal per corner peaked at 2.06 GB while
+they did not. With them the heaviest such mesh has 2.62 million triangles (1.62 GB), and one of 3,495,000 triangles
+with two channels fits (1.68 GB; maxdrop-r9a.24).
+
+What MaxDrop follows of a Corona proxy: the file, looked up the same way and read whatever its name ends in, but `.abc`,
+and forceFileUnits. The mesh is scaled from the file's unit to the scene's as [Units](#the-cgeo-file) says. The proxies
+of one file and unit are one mesh. Every face gets one smoothing group and the file's normals make the sharp edges: an
+edge is sharp where two of its faces have normals at one of its ends that differ by more than 1e-4 in x, y or z (the
+fixture has one direction as 1.0 and as 0.99999994). `corona_proxy` has 9 such edges, those of the source's normals; the
+normals themselves are not taken over, so a normal set by hand bends no shading. A modifier that is evaluated above the
+proxy keeps the sharp edges; below a TurboSmooth or MeshSmooth they are left out, for 3ds Max's own mesh of the proxy
+has no normals either. A file of several snapshots gives its first, with a line; a point cloud, hair and blocks of an
+unknown kind are a line per file. Parameters 1 to 8, 10, 12 and 13 are not followed.
 
 ### The .vrmesh file
 
-Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the fixture's file and of seven
+Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the four fixture files and of seven
 probe exports has its place in this layout; the values whose meaning is not known are under [Open](#open).
 
 | Offset | Type | Meaning |
@@ -4323,9 +4407,10 @@ probe exports has its place in this layout; the values whose meaning is not know
 | 7 | `u32` | version, `0x1000` |
 | 11 | `u64` | offset of the voxel tables, at the end of the file |
 
-The voxel tables, one per frame (one for a static export; 101 for frames 0 to 100, *probe*): a `u32` count, then as many
+The voxel tables, one per frame (one for a static export, two in `proxy_frames.vrmesh`): a `u32` count, then as many
 records of 36 bytes: `u64` offset of the voxel, 6 `f32` its bounding box (minimum, maximum), `u32` flags (1 geometry, 2
-the preview). A `u32` 0 ends the file.
+the preview). A `u32` 0 ends the file. Every frame has voxels of its own, with all their channels, and a preview of its
+own. The box of a voxel of an animated file also holds the vertices one frame on (vertex + channel 7).
 
 A voxel is a `u32` count of channels, their 16-byte heads, their data in the same order, then one `u32` sum each:
 
@@ -4343,7 +4428,7 @@ of channel: `0x1` on 0, 4, 7 and 1000 + k, `0x2` on 1, 5 and 2000 + k, `0x4` on 
 every channel listed below but 0, 1 and 6 of the preview voxel.
 
 The sum is modulo 2^32: the unpacked data as `u32` words, plus size, count, both ids and flags. Channel 12 of the
-fixture has 74 bytes, the last two of them 0: how a rest of 1 to 3 bytes counts is not shown. A channel of no elements
+fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts is not shown. A channel of no elements
 (*probe*) has another word there.
 
 | Channel | Element | Meaning |
@@ -4353,49 +4438,211 @@ fixture has 74 bytes, the last two of them 0: how a rest of 1 to 3 bytes counts 
 | 3 | 20 bytes | first 3 `f32`: the node's wire color |
 | 4, 5 | 3 `f32`, 3 `i32` | normals, and the faces' indices into them |
 | 6 | `u32`, `u16`, `u16`, `i32` | per face: smoothing groups, visible edges (bits 1, 2, 4 for its edges 1 to 3), material ID from 0, the same ID again |
-| 7 | 3 `f32` | velocity of each vertex, in an animated export (*probe*) |
+| 7 | 3 `f32` | in an animated export, the velocity of each vertex: its move in a frame, in units of length |
 | 1000 + k, 2000 + k | 3 `f32`, 3 `i32` | mapping channel k: its vertices, and the faces' indices into them (0: vertex color) |
-| 8, 12 | strings and counts | of the preview voxel: channel and material names; per object its name, counts and voxels |
+| 8, 12 | strings and counts | of the preview voxel: names of channels and materials; the objects (below) |
 
-- The file's vertices are in another order than the source's; its faces are in the source's order.
-  `tests/fixtures/proxies.mesh.jsonl` holds the source mesh: the decoded file equals it face by face (positions,
-  channels 1 and 3, smoothing groups, visible edges, material IDs), 8 vertices and 12 faces.
+- The file's vertices are in another order than the source's; its faces are in the source's order, but in a mesh cut
+  into voxels. `tests/fixtures/proxies.mesh.jsonl` holds the source mesh: the decoded file equals it face by face
+  (positions, channels 1 and 3, smoothing groups, visible edges, material IDs), 8 vertices and 12 faces.
 - A material ID is one less than 3ds Max's, as elsewhere in the `.max` format.
-- The preview voxel holds the faces unwelded, three vertices each. A reader takes the voxels with flag 1 only.
-- A large mesh is cut into several geometry voxels, whose vertices on the cut are in both (*probe*: 39,600 faces as
-  19,998 and 19,602; 19,802 vertices as 10,100 and 9,902). The exporter's `oneVoxelPerMesh` turns that off (*probe*).
+- The preview voxel holds faces unwelded, three vertices each, and not always all of them: 66 of the 68 in
+  `proxy_voxels.vrmesh`, 14 of the 48 in `proxy_cut.vrmesh`; their smoothing groups are 0. A reader takes the voxels
+  with flag 1 only.
+- `tests/fixtures/proxy_voxels.mesh.jsonl` holds 3ds Max's own mesh of each node of `proxy_voxels`; the three decoded
+  files equal it face by face, in its order of vertices and faces (maxdrop-r9a.4):
+
+  | File | Geometry voxels per frame | Vertices | Faces |
+  |---|---|---|---|
+  | `proxy_voxels.vrmesh` | 3 | 8 + 26 + 6 | 12 + 48 + 8 |
+  | `proxy_frames.vrmesh` | 1, two frames | 8 | 12 |
+  | `proxy_cut.vrmesh` | 2 | 20 + 20 | 24 + 24 |
+
+- A mesh of more faces than the exporter's `facesPerVoxel` is cut into several geometry voxels, whose vertices on the cut
+  are in both. `proxy_cut.vrmesh` is a plane of 48 faces and 35 vertices exported at 30: cut at its middle, the faces of
+  a voxel in an order of their own. Without that argument the limit is 20,000: 20,000 faces stay in one voxel, 20,200 do
+  not (*probe*). `oneVoxelPerMesh` turns the cut off (*probe*).
+- 3ds Max's mesh of a file is its geometry voxels joined, the last of the table first, each with its vertices and faces
+  in the order of the file. Nothing is welded: the vertices on a cut stay double (40 for the plane's 35), with the
+  node's `import_weldVertices` at its default, 1.
 - Exported one file per object, the vertices are in the object's own space; exported as a single file, in world space,
-  each object in voxels of its own (*probe*).
+  each object in voxels of its own (`proxy_voxels.vrmesh`: one each).
+- A voxel has the mapping channels its mesh has: the pyramid of `proxy_voxels.vrmesh` has none, the sphere only
+  channel 1. In 3ds Max's mesh such a voxel's faces have `(0, 0, 0)` at every corner in a channel that another voxel has.
+- Channel 7 is a forward difference: the move over the next 8 ticks, scaled to a frame, at 25, 30 and 60 frames per
+  second (*probe*). In `proxy_frames.vrmesh` a width that grows by 2 a frame and a height that grows by 10 give 1 and 10.
+- Channel 8: a `u32` count and as many names of mapping channels (`vray_max_channel_0`...), `u32` 0, `u32` 1, a `u32`
+  count and as many names of materials (`mtl1`..., one per material ID in use); a name is a `u32` length and its bytes.
+  The channel names run from 0 to the highest in use, also where no voxel has the channel (0 in `proxy_cut.vrmesh`).
+  Channel 12: `u32` vertices, faces, vertices and faces of the preview, voxels (the preview's too), objects; then per
+  object `u32` 0, its name, `u32` vertices, faces, 0, faces of the preview (0 in a single file), its first voxel
+  and the one after its last.
 - **No unit is stored.** A length is taken in the unit of the scene that reads it: a box of 10 inches is a box of 10 cm
   in a scene in centimeters (*probe*).
 - A `.vrmesh` is untrusted input: size x count and the packed length are the file's own numbers. The offsets, the
   counts against what is left of the file, the unpacked size and the indices of 1, 5 and 2000 + k all need a check, the
   numbers of tables, voxels and channels a limit, and several records may name one voxel.
 
-The Corona proxy's file (`.cgeo`, version 8) was read to its last byte in three probe exports. It holds a creation date,
-so no fixture has one, and nothing of its layout is stated here.
+What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 +
+k and 2000 + k; not the preview, the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and
+channels 3, 8 and 12. Another version than 0x1000 is refused, and so is a file that does not start with `vrmesh` and a
+NUL, or one past 65,536 frames, 65,536 voxels in a frame, 256 channels in a voxel, 131,072 in a frame, 2^26 vertices or
+2^27 face corners in the frame, the last two also counted over its mapping channels together. A caller's lower limit
+holds for the vertices and for the face corners, and three times over for the map vertices and the map corners of all
+channels together. All of that, each offset and each count is checked on the heads, before a channel is unpacked; a
+declared size over 1,032 times the packed one (more than deflate can give) is refused too, and unpacking stops one byte
+past the declared size. Two records that name one voxel, or voxels that overlap, are refused. A sum that does not hold
+is a line in the report, the mesh is read.
+
+### The .cgeo file
+
+Version 8, as Corona 12 writes it from 3ds Max. Little-endian. Every byte of `corona_proxy.cgeo` (1,336) has its place
+in this layout (maxdrop-r9a.5), and so has every byte of the probe exports.
+
+| Part | Type | Meaning |
+|---|---|---|
+| lead | 1 byte, `u32` | `C`, the length of the text head |
+| text head | text | lines that end in LF, below |
+| flag | `u32` | 0; 1 in an export of a mesh that moves, but not in one of a mesh that stays still for two frames (*probe*) |
+| offsets | tag `a1ccd0fa`, `u64` each, tag `23ac80e5` | per snapshot, the offset in the file of its first block |
+| snapshot | tag `00efcda3`, blocks, tag `11bad3fe` | one after the other, to the end of the file |
+
+A tag is written here as its four bytes stand in the file. A block is a tag, a `u64` packed length and a zlib stream:
+
+| Block | Unpacked |
+|---|---|
+| `b5a8892f` | bounding box: 6 `f32`, minimum and maximum |
+| `a81ef735` | the mesh, below |
+| `ebeb8713` | the points of the viewport display: a `u64` count, then 16 bytes each, 3 `f32` and a `u32` 0. The block is not there when the export was told to make no points (*probe*) |
+
+The mesh:
+
+| Part | Type | Meaning |
+|---|---|---|
+| lead | `u8` | 1: a whole mesh |
+| counts | 5 `u32` | vertices, normals, mapping channels, faces, hair |
+| vertices | 3 `f32` each, tag `cc42c342` | in the source object's own space: its pivot offset, position, turn and scale are not in the file (*probe*) |
+| normals | 3 `f32` each, tag `b0060bb0` | not one per vertex: 18 for the fixture's 8. Two corners at a vertex can have equal normals under two indices (vertex 3, on faces of the smoothing-group values 0 and 1): compare the values, not the indices |
+| mapping channels | per channel a `u32` count and 3 `f32` each; one tag `ca04acca` after the last | from channel 0 (vertex color) on; a channel the mesh does not have has a count of 0 |
+| faces | below, tag `66e56f5d` | |
+
+A face is 3 `u32` vertices, 3 `u32` normals, 3 `u32` for each channel whose count is not 0, a `u16` material ID and a
+`u8` of visible edges (bits 1, 2, 4 for its edges 1 to 3). The indices are from 0, and the material ID is one less than
+3ds Max's.
+
+The text head is an empty line, three lines that name the format, then `Key: value` lines: `Version`, `Date created`,
+the numbers of faces, vertices, mapping channels (the empty ones too), normals and hair, the size of the bounding box
+in the file's units and in millimeters, `Original material name` and `Original object name`, `Animation snapshot count`,
+the time per snapshot, the start time, `Scale` and `Compressed: True`. The line `This file contains an animated Mesh
+object.` is in a static file too.
+
+- The date is the line `Date created: YYYY-MM-DD hh:mm:ss`. `tools/fixtures/blank_cgeo.py` turns it into
+  `Date created: 0000-00-00 00:00:00`, at the same length, for the offsets are absolute. Corona loads the blanked file:
+  the meshes of the six nodes, read again from the committed scene, are those of the sidecar, taken before the blanking.
+- `tests/fixtures/corona_proxy.mesh.jsonl` holds the source mesh and 3ds Max's mesh of each proxy. The decoded file
+  equals the source in vertices, faces, material IDs, hidden edges, channels 1 and 3 and the normal of every corner, and
+  each proxy in all of these but the normals, in the same order of vertices and faces: 8 vertices, 12 faces.
+- **The file has normals and no smoothing groups.** A normal the source set by hand (Edit Normals) is in the file
+  (*probe*). 3ds Max's own mesh of the proxy has neither, and `duplicateToMesh` gives normals 3ds Max calculates again
+  from the corners that share one: the one set by hand is lost (*probe*).
+- **Units.** `Scale` is how many of the file's units make a millimeter: 0.1 for a file in centimeters, 0.04 where a unit
+  was 2.5 cm (*probe*). It is this line Corona reads: with another number in it the mesh has another size (*probe*).
+  forceFileUnits of 0 to 6 takes the file's numbers as inches, feet, miles, millimeters, centimeters, meters or
+  kilometers in place of `Scale`; -1, as created, uses `Scale`, and so do -2, 7 and 8 (*probe*). Either way the result
+  is converted to the system unit of the scene, its scale included (*probe*: a unit of 2.5 cm). The fixture's
+  file, 24 x 30 x 50 centimeters, in its scene in millimeters:
+
+  | forceFileUnits | Node | Size |
+  |---|---|---|
+  | -1 | FixtureGeoProxy | 240 x 300 x 500 |
+  | 0 (inches) | FixtureGeoInches | 609.6 x 762 x 1270 |
+  | 3 (millimeters) | FixtureGeoMillimeters | 24 x 30 x 50 |
+
+  1, 2, 4, 5 and 6 were measured in scratch scenes (*probe*).
+- An export of several frames has a snapshot per frame. The second of a box that stays still has a mesh of another form
+  (*probe*): `u8` 0, neither the five counts nor a channel's, no faces, only the vertices, normals and mapping
+  vertices in the numbers of the first, a tag after each of the three and every value 0. They look like differences; to
+  which snapshot is not shown. The snapshots of a box that grows are whole meshes. The first is a whole mesh in every
+  export seen.
+- A `.cgeo` is untrusted input:
+  - The head: its length needs a check against the size of the file; of the keys a reader takes (`Version`,
+    `Animation snapshot count`, `Scale`) a second line has to be refused, for the names of the material and the object
+    stand among them as the scene has them. The encoding of the names is not shown: read the head as bytes.
+  - The snapshots: their count is only in the text. It needs a limit, the offsets have to fit into the file with the tag
+    `23ac80e5` after them, and several offsets may name one block. A reader of the first needs only that one.
+  - A block: its packed length against what is left of the file, its unpacked size against a limit.
+  - The mesh: the five counts give the least size it can have (a face is 27 bytes, a channel at least 4), to be checked
+    before anything is allocated by them. The number of channels needs a limit of its own: millions of empty ones
+    pack into some 10 kB. Each channel's count stands before its data and is checked against what is left, the faces
+    (12 bytes more per channel in use) then have to end exactly at the last tag.
+  - The values: every index against its count; every `f32` may be NaN or infinite; `Scale` has to be above 0 and the
+    scaled coordinates finite, for 1 / `Scale` can overflow.
+  - A first snapshot with the lead 0, or one with hair, is not decoded.
+
+What MaxDrop reads of it (`maxdrop/reader/cgeo.py`): of the head `Version`, `Animation snapshot count` and `Scale`, each
+of which has to stand there once; the mesh block of one snapshot, whole, with its normals. The bounding box is skipped;
+the points, hair and blocks with another tag are skipped with a line in the report. Another version than 8 is refused,
+and so is a file past 65,536 bytes of head, 65,536 snapshots, 256 blocks in the snapshot, 256 mapping channels, 2^26
+vertices, as many normals or 2^27 face corners, the first and the last also counted over its mapping channels together,
+the normals with the map vertices. A caller's lower limit holds for the vertices, the normals and the face corners, and
+three times over for the map vertices of all channels and the normals together, and for the map corners. The offsets of
+all snapshots and the lengths of the blocks of the one read are checked before anything is unpacked, the five counts
+before an array is, a channel's count before the channel; counts that need over 1,032 times the packed bytes (more than
+deflate can give) are refused. Unpacking stops one byte past what the counts allow; behind a mesh with hair up to 2^28
+bytes are unpacked and dropped.
 
 ## Displacement
 
 Two modifiers and a slot in most materials (the table below is not all of them). `proxies` shows the modifiers'
-parameters (`FixtureDispVRay`, `FixtureDispCorona`); MaxDrop reports both modifiers as not applied. The meanings of
-type and mapSource are from the probe's renders.
+parameters (`FixtureDispVRay`, `FixtureDispCorona`); `displacement_vray` and `displacement_vray_dense` (one dense
+plane, in a file of its own for its size) show V-Ray's modifier with a map in its cases and the material slots, with
+the image `fixture_heights.png` beside them, and `<name>.params.jsonl` lists each modifier's parameters as 3ds Max
+gives them (the oracle holds none). MaxDrop evaluates the stack above both as if they were not there, as 3ds Max does
+(the `.eval.jsonl` of `displacement_vray` and `displacement_corona`: a TurboSmooth and an FFD above one get the mesh
+without the displacement), and builds a Displace from each or says why not (`maxdrop/convert/displace.py`). What type
+and mapSource do is measured below (maxdrop-r9a.7, maxdrop-r9a.9). `displacement_corona` and
+`displacement_corona_dense` show Corona's modifier in its cases and the slots of CoronaPhysicalMtl, CoronaLegacyMtl and
+Physical Material with Corona 12 current, the same image and the same sidecars.
 
 | Class | Parameters |
 |---|---|
 | VRayDisplacementMod `(0x765F3FE6, 0x15716C20)` | 0 amount, 2 texmap, 5 shift, 7 texmapChannel, 8 / 9 water level (on, value), 11 type (0 2D, 1 3D, 2 subdivision), 13 useObjectMtl, 17 keepContinuity, 20 edgeLength, 23 relativeToBBox, 25 vectorDisplacement, 27 / 28 texmap_min / texmap_max |
-| CoronaDisplacementMod `(0xAB654816, 0x55168506)` | 100 texmap, 101 / 102 water level (on, value), 103 levelMin, 104 levelMax, 105 mapSource (1 the modifier's map, 0 the material's), 106 overrideSize, 107 sizeType, 108 screenSize, 109 worldSize |
+| CoronaDisplacementMod `(0xAB654816, 0x55168506)` | 100 texmap, 101 / 102 water level (on, value), 103 levelMin, 104 levelMax, 105 mapSource (1 the modifier's map, 0 the material's), 106 overrideSize, 107 sizeType (0 the screen size, 1 the world size), 108 screenSize, 109 worldSize |
 
-Both have superclass `0x810` and their ParamBlock2 (block 0) at reference 0. Corona's map is held by the block. V-Ray's
-is held by the modifier at reference 1, as its `0x0013` table says (the fixture's slot is empty, a filled one is
-*probe*): `owner_slots.py` has no entry for it, so in a file without `0x0013` it is not found.
+VRayDisplacementMod's other parameters, by the names 3ds Max gives (`displacement_vray.params.jsonl`; their effect was not
+measured): 1 resolution, 3 precision, 4 tightBounds, 6 useAverage, 10 filterMap, 12 maxSubdivs, 14 acceleration, 15
+cacheSize, 16 precalcLevel, 18 edgeThresh, 19 minSubdivs, 21 tightBounds3d, 22 viewDependent, 24 filterBlur, 26
+splitMethod, 29 smoothUVsAtBorders, 30 smoothUVs, 31 staticGeometry, 32 catmullClark, 33 cacheNormals, 35
+preserveGeometryBorders, 36 write_vrmesh (a file name).
+
+Both have superclass `0x810` and their ParamBlock2 (block 0) at reference 0. Corona's map is held by the block
+(`displacement_corona`: 16 modifiers with a map). V-Ray's
+is held by the modifier at reference 1, as its `0x0013` table says (`displacement_vray`: 24 modifiers with a map);
+`owner_slots.py` has the slot too, for a file without `0x0013`.
+
+V-Ray 5.2's renderer keeps its displacement settings in two of its blocks. The names are its MAXScript properties, the
+values those of a new scene; the nine fixtures saved with V-Ray current hold the same, and their oracles list them
+(maxdrop-r9a.3). Each property was changed by script and the parameter that followed it noted.
+
+| Block | Parameter | Name | As created |
+|---|---|---|---|
+| 14 (reference 16) | 153 | options_displacement: the global switch (Global switches, *Displacement*) | on |
+| 16 (reference 18) | 192 | displacement_overrideMax: *Override Max's settings* | on |
+| | 193 | displacement_edgeLength | 4.0 |
+| | 194 | displacement_viewDependent | on |
+| | 195 | displacement_maxSubdivs | 256 |
+| | 196 | displacement_tightBounds | on |
+| | 233 | displacement_amount | 1.0 |
+| | 234 | displacement_relative: *Relative to bbox* | on |
+| | 399 | displacement_stdMode | on |
 
 ### Displacement, measured
 
 Side views of a self-lit box under an orthographic camera, rendered in V-Ray 5.2 and Corona 12, 0.25 mm per pixel; the
 values are good to about 0.03 mm. d is the move along the normal in scene units, m the map's value.
 
-- **VRayDisplacementMod**: d = amount x clamp(m, texmap_min, texmap_max) + shift. The node's scale does not change it.
+- **VRayDisplacementMod**: d = amount x clamp(m, texmap_min, texmap_max) + shift; the 2D type (0) uses m as it is, without
+  the range (maxdrop-r9a.7, below). The node's scale does not change it.
   With relativeToBBox, amount and shift are both multiplied by the diagonal of the object's scaled bounding box / 10.
   With a water level, the surface is cut away where d is lower than it.
 - A VRayDisplacementMod without a map turns the material's own slot off. With useObjectMtl it takes the material's
@@ -4405,13 +4652,122 @@ values are good to about 0.03 mm. d is the move along the normal in scene units,
   Measured on VRayMtl, VRayLightMtl, Physical and Standard, with *Override Max's settings* on; off, the result is
   another one, not decoded.
 - **CoronaDisplacementMod**: d = levelMin + (levelMax - levelMin) x m. m is not clamped (2.0 between 2 and 8 gave 14).
-  One case did not follow it: a constant black CoronaColor as map gave 0, where a black Checker gave levelMin.
-  A uniform node scale does not change it. The water level is a value of the map, not a length: grey 0.5 stays at 0.49
-  and is cut away at 0.51.
+  A CoronaColor of exactly black as the map moves nothing, not even by levelMin (maxdrop-r9a.9, below).
+  A uniform node scale does not change it, an uneven one does (below). The water level is a value of the map, not a
+  length: grey 0.5 stays at 0.49 and is cut away at 0.51.
 - With mapSource 0 it takes the material's map with its own levels; with 1 and no map it turns the material's
-  slot off. *Off in renders* stops it.
+  slot off. *Off in renders* stops it, and the material's slot counts again.
 - **A material's slot in Corona** (CoronaPhysicalMtl, CoronaLegacyMtl): the same rule with the material's own two
   levels. For 3ds Max's Physical Material in Corona, an amount of 1 is one unit.
+
+`displacement_vray` and `displacement_vray_dense`, measured in V-Ray 5.2 (maxdrop-r9a.7): each node alone from straight
+above, an orthographic camera and a VRayZDepth element, a height per pixel at the middle of each grey band, as the
+difference to the same view with nothing displaced. `tools/fixtures/displacement_heights.ms` writes
+`<name>.heights.jsonl`: per node `bands` (five moves, dark to light, in scene units), `move` (one value for the whole
+top) or `not_measured` with the reason (FixtureDVWater, FixtureDVVector, FixtureDVChecker, and the tops subdivision or
+a TurboSmooth rounds: FixtureDVType2, FixtureDVRelTurbo, FixtureDVTurbo); two runs give the same bytes. The control (a white
+map at amount 5) moves 5; a side view, 1600 pixels wide, agreed within 0.03 on nine nodes where a band is not hidden
+behind another. Rows marked *session* were changed in the session, the fixture does not hold them.
+
+| Case | Moves at grey 0, 64, 128, 192, 255 | Rule |
+|---|---|---|
+| amount 4, 3D (Type1), and subdivision on the dense plane (Plane) | 0, 0.191, 0.878, 2.143, 4 | amount x m, m the **decoded** value, (byte / 255) ^ 2.2 with the gamma on 2.2 |
+| shift 1.5 (Shift, Type0Shift) | 1.5, 1.691, 2.378, 3.643, 5.5 | + shift |
+| range 0.25 to 0.75, 3D (Range) | 1, 1, 1, 2.143, 3 | m clamped to the range, not mapped onto it |
+| amount 4, 2D (Type0) | 0, 0.191, 0.878, 2.143, 4 | **follows the rule**, but without the clamp |
+| range 0.25 to 0.75, 2D (Type0Range) | 0, 0.191, 0.878, 2.143, 4 | the 2D type ignores the range |
+| 2D, texmapChannel 2, the Bitmap on channel 1, tiled 2 x 2 (Type0Channel) | the bands along Y, twice | the modifier's channel, not the map's; the map's own tiling |
+| relativeToBBox, amount 2, boxes of 10 and 20 (Rel10, Rel20, SharedA, SharedB) | 3.464 and 6.928 at 255 | amount x m x diagonal / 10; one modifier on two nodes: each by its own box |
+| the same, turned 30 degrees; the node scaled by 2 (RelTurned, RelScaled) | 3.464; 6.928 | the object's own box, not the world's; scaled |
+| the same, an FFD above that raises the top by 3 (*session*) | 0, 0.184, 0.843, 2.058, 3.842 | the box after the whole stack (diagonal 19.21) |
+| below an FFD whose top points are raised by 3 (FFD) | as Type1, from the raised top | the mesh the whole stack gives is displaced |
+| useObjectMtl, amount 4, the material's slot at 50 (ObjectMtl) | 0, 0.096, 0.439, 1.071, 2 | amount x multiplier / 100 x m; slot at 100: 4, slot off: 0 (*session*) |
+| no map over a displacing material (NoMap); switched off (Off) | 0 | the material's slot is silent; nothing |
+| off in renders (OffRender) | as Type1 | V-Ray does not look at it |
+| node scaled 1, 1.5, 2 (Uneven) | as Type1 | the node's scale does not count, in the world |
+| amount 0, shift 2 (Zero) | 2 | |
+| slot at 50, boxes of 10 and 20; instances at scales 1 and 2 (MtlShared, MtlInst) | 0.866 and 1.732 at 255 | multiplier / 100 x m x diagonal / 10, the scaled box of each node |
+| slot at 50, node scaled 1, 1.5, 2 (MtlUneven) | 0, 0.064, 0.296, 0.721, 1.346 | the same with the box 10 x 15 x 20 |
+| slot at 50, a plane of 40 x 40 (MtlPlane) | 0, 0.135, 0.621, 1.515, 2.828 | the same |
+| slot at 100, a VRayColor of 0.5 (MtlConst) | 0.866 everywhere | a constant map moves the whole top; the color is not decoded |
+| slot at 50, switched off (MtlOff) | 0 | nothing |
+| Standard, Physical, VRayLightMtl at half; a sub-material at 50 (MtlStandard, MtlPhysical, MtlLight, MtlMulti) | as MtlSharedA | the same; a Multi/Sub-Object's sub-material by the whole object's box |
+
+Subdivision rounds a box of 12 faces, displaced or not, as a TurboSmooth does: no five heights there, but the middle of
+the top moves as the rule says (Type2 0.878, Turbo 0.877, RelTurbo 0.76). `displacement_vray.eval.jsonl` holds the
+meshes 3ds Max evaluates for the three nodes with a modifier above the displacement: nothing in them is displaced.
+
+More on the cases, all *session*:
+
+- texmapChannel 2 changes nothing for the 3D type: there the map's own channel counts. relativeToBBox works for the 2D
+  type (6.928 on the box of 10 at amount 4). A white map at twice its color moves 5 at amount 5 with texmap_max 1 and
+  10 with texmap_max 3 in 3D, and 10 with either in 2D.
+- useObjectMtl with the 2D type: 0.06, 0.419, 0.391, 0.212, 0.103, not decoded.
+- Without keepContinuity a box whose sides have a corner per side comes apart: each side moves along its own normal. With
+  it the corners stay together and move along the averaged normal: the white map at amount 5 raises the box of 12
+  faces by 2.887 (5 / the square root of 3). The 2D type ignores it.
+- The global switch off stops both the modifiers and the slots. *Override Max's settings*, 233 and 234 change no
+  modifier with a map of its own. For the slots 233 at 2.0 doubles the move; 234 off gives 233 x multiplier / 100 x m in
+  scene units (0.5 at 255 for a slot at 50).
+- *Override Max's settings* off, the slots: not decoded. 233 and 234 do nothing then. On the box of 10 a constant m x
+  multiplier / 100 of 0.125, 0.25, 0.5, 1 and 2 moved the top by about 0.35, 0.71, 1.47, 3.21 and 8.1, not the same
+  across it; with the Bitmap at 50 every band moved by about 0.71, and by twice that on the box of 20.
+- A CoronaDisplacementMod (a white map, levels 0 to 5) moves nothing under V-Ray and leaves the material's slot as it
+  is.
+
+`displacement_corona` and `displacement_corona_dense`, measured in Corona 12 (maxdrop-r9a.9) by the same script and in the
+same form, with a CGeometry_ZDepth element. Its control render, in every session: a white diffuse plane under a white
+background and a CoronaLightMtl of 1 read 1.0; then the control node, a white map at 0 to 5, moved 4.999. The
+values are good to 0.003. Two runs give the same bytes. Not measured as five heights: FixtureDCWater, FixtureDCMtlWater,
+FixtureDCChecker. m is the decoded value again, (byte / 255) ^ 2.2.
+
+| Case | Moves at grey 0, 64, 128, 192, 255 | Rule |
+|---|---|---|
+| its own map, levels -1 to 3: a Bitmap, a CoronaBitmap, the dense plane, one modifier on boxes of 10 and 20 (Bitmap, CrnBitmap, Plane, SharedA, SharedB) | -1, -0.809, -0.122, 1.141, 2.999 | levelMin + (levelMax - levelMin) x m, in scene units, whatever the object's size |
+| a world size of 0.5, a screen size of 4 (World, Screen) | the same | the size only says how finely the mesh is cut; too coarse (a world size of 5, *session*) it misses parts of the image |
+| below a TurboSmooth, below an FFD that raises the top by 3 (Turbo, FFD) | the same, from the top as they leave it | the mesh the whole stack gives is displaced |
+| mapSource 0, levels -1 to 3, over a material at -0.5 to 2 (ObjectMtl) | the same | the material's map with the modifier's levels |
+| mapSource 0 over a material without a map (ObjectMtlNone); no map over a displacing material (NoMap) | 0 | nothing; the material's slot is silent |
+| off in renders (OffRender) | 0 | nothing; over a displacing material its slot, as with the modifier off (*session*) |
+| both levels 2 (Equal) | 2.001 | the map does not matter |
+| a CoronaColor of 0.5, levels 1 to 4, in the modifier and in a slot (ConstGrey, MtlConst) | 2.499 | the color is not decoded |
+| a CoronaColor of 0, levels 1 to 4, in the modifier and in a slot (ConstBlack, MtlBlack) | 0 | **not** levelMin: as if nothing were displaced |
+| the node scaled 1, 1.5, 2 (Uneven) | -1.334, -1.079, -0.162, 1.522, 3.998 | d x the scale along the move / the mean of the three scales: 2 / 1.5 |
+| a white map, levels 0 to 5, a box whose top shares its corners with the sides (Welded) | 2.887 | 5 / the square root of 3, see below |
+| slot at -0.5 to 2: CoronaPhysicalMtl, CoronaLegacyMtl, a sub-material, one material on boxes of 10 and 20, a plane (MtlPhysical, MtlLegacy, MtlMulti, MtlSharedA, MtlSharedB, MtlPlane) | -0.5, -0.381, 0.049, 0.839, 2.001 | the same rule with the material's levels; the size does not count |
+| the same slot, the node scaled 1, 1.5, 2 (MtlUneven) | -0.667, -0.508, 0.065, 1.119, 2.667 | as the modifier: x 2 / 1.5 |
+| slot switched off (MtlOff) | 0 | nothing |
+| Physical Material at 2 (MtlStdPhysical) | 0, 0.095, 0.438, 1.071, 2.001 | amount x m, in scene units |
+
+More on the cases, all *session* but the welded box:
+
+- Corona moves a vertex along a mean of the normals of the sides that share it, smoothing groups or not. At a box's
+  corner the three sides count alike, however they are cut into triangles (a mean over the triangles would not give one
+  height), and the whole top rises by 2.887, its middle too: the corners' moves are interpolated and not brought back to
+  length d. A box with a group per side and one with none move alike; a side view gives the same 2.887. How sides of
+  unequal corners are weighted is open: the top of an equilateral prism (side 10, height 10 and 4, a white map at 5)
+  read 2.88 to 2.94 at five points, where each side once gives 3.54 and by the corner's angle 2.77. A box whose top is
+  an element of its own, as the fixture's other boxes, comes apart, and its top moves by the whole d. V-Ray does the
+  first only with keepContinuity.
+- The scale, read along Z only: d x the Z scale / the arithmetic mean of the three. At 1, 1, 2 the move is x 1.5; at 2,
+  1, 1 and at 1, 2, 1 x 0.75; at 0.5, 1, 1 x 1.2; at 1, 1, 4 x 2; at 2, 2, 2 x 1; the same for a slot (1, 1, 2 and 2, 2,
+  2). A node mirrored in X by its matrix (a plane, a box, the box also at -1, 1.5, 2) moves as the one that is not.
+  (MAXScript's `.scale = [-1,1,1]` negates all three axes, which turns the node over.) Derived, not measured: that is a
+  move by d / the mean scale in object space, before the node's scale.
+- Black: of the maps tried only a CoronaColor of exactly 0 that is the map itself moves nothing, at every pair of levels
+  tried (1 to 4, -1 to 4, 2 to 2), also as the material's map with mapSource 0. At 0.0001 it moves by levelMin, as do a
+  black VRayColor, Checker or Mix, an Output of a black CoronaColor and a CoronaMix of two. A CoronaColor of 1 at
+  multiplier 2 gives 7 between 1 and 4 (no clamp), a pure red or blue one 2 (m is the mean of red, green and blue).
+- mapSource 0 does not look at the slot's switch: with the slot off the modifier displaces by the material's map all the
+  same. It works over CoronaPhysicalMtl, a Multi/Sub-Object material and a Physical Material too. The material's water
+  level is not taken. A map of its own is ignored with mapSource 0; with mapSource 1 it counts and the material's slot
+  is silent.
+- A water level of 0.5, the modifier's or the slot's, leaves the bands of 192 and 255 where they are without it and cuts
+  the three darker ones away.
+- A VRayDisplacementMod (types 0, 1 and 2, its own map, amount 4, shift 1) moves nothing under Corona and leaves the
+  material's slot as it is.
+- A Standard material's slot at 50 moves by 0.499 at 255 under Corona: amount / 100 x m, in scene units. A VRayMtl's
+  slot (50) moves nothing.
 
 | Material | Displacement slot |
 |---|---|
@@ -4421,6 +4777,250 @@ values are good to about 0.03 mm. d is the move along the normal in scene units,
 | CoronaPhysicalMtl | 325 map, 326 on, 321 / 322 minimum / maximum, 323 / 324 water level (on, value) |
 | CoronaLegacyMtl | 154 map, 174 on, 207 / 208 minimum / maximum, 316 / 206 water level (on, value) |
 | Standard | map channel 11 of the Phong, Blinn and Metal shaders ([Materials and maps](#materials-and-maps)) |
+
+**The rule** (`maxdrop/convert/materials/displacement.py`, maxdrop-r9a.19; `tests/unit/test_material_displacement.py` holds
+it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureDCMtl*` that has some):
+
+- Two heights, at the map's value 0 and 1: V-Ray 0 and 233 x the multiplier, the map clamped to 0 to 1; Corona the two
+  levels, or 0 and the amount of a Physical Material, not clamped. In meters; while 234 is on per meter of the diagonal of
+  the object's box / 10. The map is converted as a data input, without the slot's amount.
+- `environment.displacing()` reads V-Ray's settings (153, 192, 233, 234); one that is not stored counts as created, a
+  damaged one too, with a line.
+- A VRayColor under V-Ray, a CoronaColor under Corona and equal levels are a uniform move; a black CoronaColor is none.
+  Any other map that comes to one color was not measured: a line. Under Corona an
+  unevenly scaled node moves by the scale along the move over the mean of the three times the heights (FixtureDCMtlUneven).
+- Read are the pairings measured on a fixture: VRayMtl, VRayLightMtl, Physical Material and Standard (Blinn, channel 11)
+  under V-Ray; CoronaPhysicalMtl, CoronaLegacyMtl and Physical Material under Corona. Any other is counted in the report. The
+  displacement channels of Standard's other shaders are in [Materials and maps](#materials-and-maps); no fixture fills
+  one.
+
+**One material on several objects** (`join()` in the same module, maxdrop-r9a.26;
+`tests/unit/test_material_displacement_join.py`, against the same heights):
+
+- V-Ray's relative move of an object is the slot's height x the diagonal of its box / 10 (own axes, under the node's
+  scale). A Blender material has one output, so the first that fits: in object space with move / scale, when every object
+  is scaled evenly and those agree within 1 % (instances at any scale are exact); in world space, when the moves agree
+  within 1 %; else in world space with the median, and a line with the count and the range. Absolute heights and
+  Corona's levels: world space.
+- The box is that of the described mesh, which lies below the modifiers kept as Blender modifiers; the measured one is of
+  the whole stack.
+- With the heights go the number of objects, the longest move of any, the mean edge of the coarsest mesh (halved by each
+  viewport level of a smoother kept as a modifier) and the smallest and largest scale of any axis, for the choice of the
+  method.
+- An object with a displacement modifier whose material displaces too gets a line: a modifier with a map of its own
+  (built: both act; not built: the material's stays), one that takes the material's map with other heights, one without a
+  map. V-Ray gives such a modifier the map times the slot's multiplier, Corona the map alone. V-Ray's was measured for
+  the 3D type at a texmap range of 0 to 1; for the 2D type and another range the line says that it was not.
+
+**Built** (`maxdrop/build/materials/displacement.py`, maxdrop-r9a.20): a Displacement node, Height the map's graph as a
+float (the mean of its channels; V-Ray's clamped to 0 to 1), Scale the height at 1 minus the height at 0, Midlevel -(the
+height at 0) / Scale; a uniform move a constant Height at Midlevel 0. The method follows the rule below ("For a rule").
+Against the measured heights, in Cycles on Blender 5.2, the outline from the side, in mm at grey 0, 64, 128, 192 and 255:
+
+| Object | Measured in V-Ray or Corona | Blender | Method as imported |
+|---|---|---|---|
+| FixtureDVMtlPlane | 0, 0.135, 0.621, 1.515, 2.828 | 0, 0.145, 0.611, 1.490, 2.829 | bump only: 2.828 is more than the edge, 0.625; set to BOTH by hand for the render |
+| FixtureDCMtlPlane | -0.5, -0.381, 0.049, 0.839, 2.001 | -0.5, -0.372, 0.040, 0.818, 2.000 | the same |
+| FixtureDVMtlConst | 0.866 | 0.866 | BOTH |
+| FixtureDCMtlConst | 2.499 | 2.500 | BOTH |
+
+The Blender values are off from the measured ones on the middle bands because Blender decodes the image by the sRGB
+curve, the renderers by the gamma 2.2 (at most 0.9 % of the relief). A mesh without the UV map the height map reads
+gets bump only: the map would be read at one point and move the whole surface.
+
+### Blender's displacement, measured
+
+What MaxDrop has to build the displacements above with (maxdrop-r9a.11; Blender 4.2.23, 4.5.16 and 5.2.0, headless,
+factory startup, scratch scripts not committed). `maxdrop/build/displace.py` holds the helpers,
+`tests/blender/checks_displace.py` checks them on the three versions. **For a rule** at the end sums it up.
+
+**A Displace modifier's value**: a vertex moves along its normal by (value - Mid level) x Strength; the table is the
+value, a flat image loaded from its file, in the image's color space sRGB / Non-Color / Linear Rec.709:
+
+| Image | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| 8-bit grey 128 | 0.502 / 0.502 / 0.502 | the same | the same |
+| 8-bit color 255, 64, 0 | 0.417 / 0.417 / 0.417 | the same | the same |
+| 8-bit color 200, 100, 50, alpha 128 | 0.4575 / 0.4575 / 0.4575 | the same | the same |
+| 16-bit grey 32896 | 0.2159 / 0.502 / 0.502 | the same | the same |
+| 16-bit color 65535, 16448, 0 | 0.3504 / 0.417 / 0.417 | the same | the same |
+| 16-bit color 51400, 25700, 12850, alpha 32896 | 0.2456 / 0.9115 / 0.4575 | the same | the same |
+| float EXR 0.5 | 0.214 / 0.5 / 0.5 | the same | the same |
+| float EXR 3, 2, 1 | 6.261 / 2 / 2 | the same | the same |
+| float EXR -0.5 | -0.0387 / -0.5 / -0.5 | the same | the same |
+
+- The value is the mean of red, green and blue. An 8-bit file gives its stored bytes whatever the color space; a 16-bit
+  or float one is converted from its color space, and a 16-bit PNG loads as sRGB: Non-Color gives the stored value.
+- Alpha: the color as stored with the texture's *Use Alpha* on, times the alpha with it off. A 16-bit Non-Color image is
+  the other way round (0.9115 is 0.4575 / 0.502): the helper switches it off there. Where the alpha is 0 the value is 0.
+  An EXR with alpha (0.4, 0.2, 0 at alpha 0.5, stored times its alpha): 0.4 with it on, the stored 0.2 with it off, in
+  Non-Color and Linear Rec.709 alike, on the three versions; the helper gives the stored value for Non-Color.
+- `ImageTexture.use_clamp` on cuts negative values, not those above 1. At the middle of a texel the value is the texel's
+  own (within 1e-6), between two it is interpolated, but not over the image's border with the extension Extend.
+
+**A color ramp on the texture**, the largest error over 0 to 1 (256 byte values and 4096 of 16 bits), stops at
+(i / (n - 1)) ^ (2 / gamma):
+
+| Curve | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| gamma 2.2, 8 stops | 0.58 % | 0.58 % | 0.58 % |
+| gamma 2.2, 16 stops | 0.13 % | 0.13 % | 0.13 % |
+| gamma 2.2, 32 stops (the most a ramp takes) | 0.029 % | 0.029 % | 0.029 % |
+| gamma 2.2, then 0.25 to 0.75, 32 stops | 0.004 % | 0.004 % | 0.004 % |
+| gamma 1.8, 32 stops | 0.023 % | 0.023 % | 0.023 % |
+| 0.25 to 0.75 alone, 2 stops | 0.0001 % | 0.0001 % | 0.0001 % |
+
+- The ramp reads the alpha, 1 on an opaque image; with *Calculate Alpha* on the largest of red, green and blue, times
+  the alpha on an 8-bit image, cut to 0 to 1. Its output may be above 1, not below 0.
+- So it **holds** for an opaque grey image, and does not for a color one: pure red reads 1, not 1/3. `is_grey` tells
+  them apart by the pixels (0.4 s for 4096 x 4096, most of it the load).
+- The sRGB curve and gamma 2.2 differ by at most 0.85 % of the range, at 0.75.
+
+**The modifier**, the same on the three versions:
+
+| Case | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| Strength -2 to 5000, Mid level -0.5 to 2 | (value - Mid level) x Strength | the same | the same |
+| no texture | Strength x (1 - Mid level) | the same | the same |
+| the object's scale 2; 1, 1.5, 2; 1, 1, -1; Space Local or Global | the move in the object's own units: the scale multiplies it, along the normal in object space | the same | the same |
+| a box of 12 triangles, a uniform move of 1 | each corner by 1 along the mean normal: the top rises by 0.577 | the same | the same |
+| the same box over a simple subdivision | the top's inside rises by 1, its edges by 0.707, its corners by 0.577 | the same | the same |
+| a UV layer by name, not the active one | that layer | the same | the same |
+| a UV layer the mesh lacks, or no name | the active layer; without any layer the object's coordinates | the same | the same |
+| a vertex on a UV seam | the UV of one of its faces | the same | the same |
+| `use_mirror_x` / `_y` with repeats | **ignored** | **ignored** | every second repeat mirrored |
+
+- **Placement.** An axis is read at crop_min + u x (crop_max - crop_min), and those two may lie anywhere from -10 to
+  10: with the extension Repeat they are a tiling of any size to about 19, negative too, with any offset; with Clip (0
+  outside the image) both ends have to be within -10 to 10. `repeat_x` / `repeat_y` (whole, to 512, counted with Repeat
+  only) go before the crop: a larger whole tiling, with an offset. Read within 0.004 texels of the place asked.
+- **What a texture cannot express:** a rotation (only the two axes swapped), a mirror (4.2 and 4.5), one axis repeating
+  and the other not, a crop of the image repeated once, a tiling above 19 that is not whole. With Clip and a ramp the
+  outside is the ramp's first value, not 0.
+
+**A simple Subdivision Surface**: seconds for the evaluated mesh and the growth of the process's peak memory, one
+process per cell, 6 cores; the objects are grids of quads:
+
+| Result, objects | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| 65,536 faces, 1 object | 0.02 s, 6 MB | 0.01 s, 6 MB | 0.01 s, 7 MB |
+| 65,536 faces, 64 objects | 0.02 s, 11 MB | 0.03 s, 11 MB | 0.02 s, 12 MB |
+| 262,144 faces, 1 object | 0.06 s, 25 MB | 0.05 s, 26 MB | 0.04 s, 26 MB |
+| 262,144 faces, 64 objects | 0.06 s, 31 MB | 0.07 s, 31 MB | 0.06 s, 32 MB |
+| 1,048,576 faces, 1 object | 0.25 s, 103 MB | 0.17 s, 104 MB | 0.17 s, 102 MB |
+| 1,048,576 faces, 64 objects | 0.22 s, 109 MB | 0.24 s, 109 MB | 0.21 s, 107 MB |
+| the same with a Displace, 1 object | 0.32 s, 160 MB | 0.28 s, 160 MB | 0.24 s, 158 MB |
+| the same with a Displace, 64 objects | 0.30 s, 156 MB | 0.27 s, 157 MB | 0.23 s, 154 MB |
+| 4,194,304 faces (1 << 24 corners) with a Displace, 64 objects | 1.15 s, 599 MB | 0.97 s, 600 MB | 0.85 s, 592 MB |
+| 1,048,576 faces with a Displace, 1 object, a Cycles render of 64 x 64 at 1 sample | 1.10 s, 447 MB | 0.97 s, 448 MB | 0.85 s, 411 MB |
+| 4,194,304 faces with a Displace, 64 objects, the same render | 3.15 s, 1733 MB | 2.73 s, 1720 MB | 2.41 s, 1661 MB |
+
+- A level makes one quad per face corner: L levels give (face corners) x 4 ^ L corners, so 4 ^ L faces of a quad and 3
+  x 4 ^ (L - 1) of a triangle. It moves no vertex and no UV, whatever `uv_smooth` and `use_limit_surface` say, and a
+  flat face stays flat.
+- The epic's bounds hold as they are, in face corners: 262,144 in the viewport and 4,194,304 at render for one object,
+  4,000,000 and 1 << 24 for a scene.
+
+**The Displacement node** in Cycles, a dense grid from above, Height 1, Midlevel 0, Scale 0.1:
+
+| Case | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| nine settings, Height -1 to 3, Midlevel -1 to 2 | (Height - Midlevel) x Scale, nothing cut | the same | the same |
+| Space Object, the object's scale 1; 2; 1, 1.5, 2 | 0.1; 0.2; 0.2 | the same | the same |
+| Space World, the same three | 0.1; 0.1; 0.1 | the same | the same |
+| a face at 45 degrees, scale 1, 1, 2, Object | the object's normal x 0.1, then scaled | the same | the same |
+| the same, World | 0.1 along the world's normal | the same | the same |
+| an 8-bit grey 128 image node, sRGB / Non-Color | 0.2159 / 0.502 | the same | the same |
+| the node's own default Scale | 1.0 | 0.01 | 0.01 |
+
+- Unlike a Displace modifier's texture, the Image Texture node decodes an 8-bit file by its color space.
+- EEVEE moves the grid by the same amounts (0.0999 and 0.2000 read), in both spaces, whatever `max_vertex_displacement`
+  says (0 and 0.5).
+
+**The three methods on a coarse mesh**, in Cycles: a box of 2 m with 12 and with 300 triangles, each side with a UV
+square of its own, and a sphere of 16 x 8, flat and smooth, the box with its edges marked sharp too; a constant and
+images; moves of 0.1, 0.25, 0.5, 1 and 2 times the mean edge. BUMP moves nothing; DISPLACEMENT and BOTH give the same
+shape:
+
+| Mesh | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| the vertices of sides are shared, flat or smooth | closed at every move; an edge's vertices go along the mean normal (the 12-face box rises by 0.577 of the move) | the same | the same |
+| the edges marked sharp | **open** at them by any move: each side along its own normal (12 faces: up by the whole move) | the same | closed; an edge's vertices go along **one** side's normal, not the same one on every box: one of 12 faces grows sideways and its top stays, another's top rises and its sides stay |
+| boxes as MaxDrop builds them from `displacement_vray` and `displacement_corona` (sharp edges between the smoothing groups), a constant | open at the sharp edges, each side up by the whole move | the same | shared vertices: closed, the top up by the whole move, the sides not out; separate sides: open |
+| a box with every edge sharp and one square a side (`primitives`, FixtureBoxDown) | closed, along the mean normal, as flat | the same | the same |
+| the sides are elements of their own | open by any move | the same | the same |
+| a UV seam between shared vertices | closed; the vertex takes the height of one side | the same | the same |
+| an inner corner of three sides, faces of 0.4 m, a noise image | no face turned over up to 1.5 edges, some at 2 and 3 | the same | the same |
+| an image of 2 x 2 waves on a side, against a box of 64 x 64 squares a side | off by 14 % of the move in the mean with 5 x 5 squares a side, 1.5 % with 16 x 16, at 0.1 to 2 edges alike | the same | the same |
+
+- **A tear is as wide as the move**, small moves included, so no factor on the move removes it, and the wrong place of
+  an edge on 5.2 is off by no more than the move. V-Ray does as 4.2 and 4.5: FixtureDVControl and FixtureDVMtlConst, 8
+  shared corners and a smoothing group per side, rise by the whole move (5 and 0.866, above), the modifier without
+  keepContinuity and the slot alike. Corona keeps such a box closed, along the mean normal: for it 4.x's gap and 5.2's
+  one-sided edge are both errors.
+- What gets worse with the move over the edge is a face turning over: none up to 1.5 mean edges here.
+- **The shading**, a relief of 0.05 on a 2 m plane under a sun, its contrast against the same relief as real geometry:
+
+| Method, mesh, the object's scale | 4.2.23 | 4.5.16 | 5.2.0 |
+|---|---|---|---|
+| Cycles BUMP, 4 x 4 or 128 x 128 squares, scale 0.5, 1 or 2 | 1.00 | 1.00 | 1.00 |
+| Cycles DISPLACEMENT, 128 x 128, any of them | 1.00 | 1.00 | 1.00 |
+| Cycles DISPLACEMENT, 4 x 4, any of them | 0.30 | 0.30 | 0.30 |
+| Cycles BOTH, either mesh, scale 1 | 1.00 | 1.00 | 1.00 |
+| Cycles BOTH, either mesh, scale 2 / 0.5, Space Object or World | **1.96 / 0.50** | **1.96 / 0.50** | **1.96 / 0.50** |
+| Cycles BOTH, scale 1, 1.5, 2 / 2, 1.5, 1 (the plane faces Z) | 1.96 / 1.00 | 1.96 / 1.00 | 1.96 / 1.00 |
+| EEVEE, all three methods, all of these | 1.01 | 1.01 to 1.02 | 1.01 to 1.02 |
+
+- With BOTH, Cycles multiplies the relief's shading by the object's scale along the normal; the shape is right.
+- **EEVEE** on the three versions: BUMP moves nothing, DISPLACEMENT and BOTH move the vertices alike and shade as BUMP.
+  The mesh opens at every edge between flat faces of different directions and at every sharp edge, on 5.2 as well (a
+  flat sphere comes apart into its faces); a smooth one stays closed.
+
+**For a rule** (what maxdrop-r9a.17, maxdrop-r9a.18, maxdrop-r9a.20 and maxdrop-r9a.26 build on):
+
+- **Decoding and a range through the ramp: holds** (0.03 % at 32 stops) for an opaque image whose three channels are
+  alike; any other image keeps its stored values, with a line. A 16-bit or float file is loaded as Non-Color. A ramp
+  cuts what it reads to 0 to 1: a float file's values beyond that are kept only without one (no gamma, no range).
+- **A tiling a texture expresses:** repeating on both axes, any offset, a tiling from -19 to 19 or a whole one from 1
+  to 512; not repeating on either axis (0 outside), with both ends of the read range within -10 to 10. No rotation, no
+  mirror, no axis on its own.
+- **Uneven node scale:** a Displace moves in object space, so the scale along the normal counts. Corona's own rule is d
+  over the mean scale in object space (above), which a Strength of d / mean gives exactly; V-Ray's d is a world length,
+  which no Strength gives on more than one direction.
+- **Density:** 262,144 face corners in the viewport and 4,194,304 at render for one object, 4,000,000 and 1 << 24 for a
+  scene: confirmed. Over a dense box a Displace raises a side's inside by the whole move and rounds the edges in.
+- **The method:** "BOTH where the largest move is at most the mean edge of the coarsest user, or the map is a constant"
+  is confirmed, factor 1, on the three versions. It is tightened by one condition, for a map that is not a constant:
+  every user's scale in the world, its parents' included (a parent at 2: 1.96, an object at 0.5 below it: 1.00), is 1
+  within 10 % (the shading is off by as much as the scale); else BUMP, which is right at any scale. A constant has no
+  relief to shade. What counts is the scale along the normal; maxdrop-r9a.26 has to hand over the users' scales beside
+  the largest move and the coarsest edge.
+- **What BOTH costs at a sharp edge** is an accepted limit, not a reason for BUMP: in Cycles a gap on 4.2 and 4.5 and
+  an edge that follows one side alone on 5.2, in EEVEE a gap on all three, between flat faces too. Each is at most as
+  wide as the move, at any factor. V-Ray opens such an edge itself; Corona shows none of it. Only BUMP avoids it, and a
+  constant map then does nothing. The rule needs no branch by version.
+
+**The rule** (`maxdrop/convert/displace.py`, maxdrop-r9a.17; `tests/unit/test_displace_rules.py` holds it to the measured
+heights within 0.05 mm on every node of the four fixtures that has some, but FixtureDVUneven, below):
+
+- Strength is the amount (V-Ray) or levelMax - levelMin (Corona), Mid Level -shift / amount or -levelMin / Strength, in
+  meters over the mean of the node's three world scales; with relativeToBBox times the diagonal / 10 of the box in the
+  object's own axes, under the node's scale. Without an amount, or with equal levels, every point moves alike: no
+  texture, Mid Level 0.
+- The map must be one Bitmap, CoronaBitmap or VRayBitmap, read as it is, in a placement a texture expresses (above). It
+  is decoded by a power of 2.2, or by the gamma its map says. V-Ray's range is clamped but for the 2D type, which reads
+  the modifier's own channel.
+- Not built, with a reason: vector displacement, the material's map, no map, a map that is not one image, another
+  renderer's modifier, two modifiers that count on one object (not measured). Built with a note: a water level, an uneven
+  scale in V-Ray (FixtureDVUneven, scaled 1, 1.5, 2: its top rises by 5.333 where V-Ray gives 4, 2 / 1.5 times it).
+- Subdivision: the most levels within 262,144 face corners in the viewport and 4,194,304 at render, fewer once the mean
+  edge is at most Corona's world size (overrideSize on, sizeType 1; V-Ray's edgeLength was not measured and counts for
+  nothing); then the largest of a scene lowered until all are within 4,000,000 and 1 << 24.
+- Built (maxdrop-r9a.18, `maxdrop/build/modifiers.py`): after the object's other modifiers the simple subdivision, then
+  the Displace. A uniform move of V-Ray's gets the subdivision too (FixtureDVZero's top rises by 2 where the corners
+  alone would raise it by 1.155), one of Corona's does not: Corona moves the corners as a Displace does (Welded).
+  `tests/blender/checks_displaced.py`: every vertex of every node by the rule within 0.0005 of the Strength, every flat
+  top by the measured heights within 0.05 mm on every band; FixtureDVUneven by 2 / 1.5 times them, the note it carries.
 
 ## System unit
 
@@ -4447,7 +5047,8 @@ picker and Material Editor switches off).
 
 - The Scene stream has one object of class RenderEnvironment `(0xEE448B23, 0)`, superclass `0x1010`. Its `0x6010`
   chunk is a `u32` (1: gamma on, 0: off), then two `f32`: the file input gamma and the file output gamma. Every
-  fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches and gradients_gamma: `1`, `2.2`, `2.2`.
+  fixture: `0`, `2.2`, `2.2` (saved with the gamma off), but gamma_swatches, gradients_gamma,
+  displacement_vray, displacement_vray_dense, displacement_corona and displacement_corona_dense: `1`, `2.2`, `2.2`.
   The probes: off `0`; input gamma 1.0 changes the first `f32`, output gamma 1.0 the second.
 - The display gamma and the two switches are not in the file: those probes differ from the first save only in the
   thumbnail. LUT mode left the Scene chunk at `1` (`Config` `0x2160/0x0100`, which otherwise repeats the 12 bytes,
@@ -6047,10 +6648,10 @@ Not shown by any fixture yet, so not stated above:
   horizon; the settings of the sky V-Ray draws without a VRaySun; a VRaySky under Corona;
   what else no render measured: the end of that section, and for Blender's side the end of [Blender's Sky Texture,
   measured](#blenders-sky-texture-measured).
-- Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897) and the Physical
-  Camera one's (526.49) are measured, where they come from is not known; why under the global value V-Ray takes a
-  Physical camera's white balance for some of its types and the control's for others; what no render measured: the end
-  of that section.
+- Of the exposure control ([Exposure control](#exposure-control)): V-Ray's mode 106 constant (0.093897, the
+  same in exposure_vray) and the Physical Camera one's (526.49) are measured, where they come from is not known; why
+  under the global value V-Ray takes a Physical camera's white balance for some of its types and the control's for
+  others; what no render measured: the end of that section.
 - Of Corona ([Corona lights](#corona-lights)): `bg.source` 3 (renders as 0; whether Corona ever writes it); the
   operators no fixture holds (Curves, LUT, Vignette, Tint, Advanced Filmic, Tone Curve and the others of Corona's
   list); how a CoronaCam stores its own exposure and its tone-mapping override (no fixture holds a CoronaCam);
@@ -6060,12 +6661,25 @@ Not shown by any fixture yet, so not stated above:
   several CoronaSuns before it stores the name; the size of a CoronaSun's disc, and the realistic sun under a turbidity
   outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; what else no render measured: the end of
   [Corona lights, measured](#corona-lights-measured).
-- Of proxies ([Proxies](#proxies)): a `.vrmesh` version other than `0x1000`; what channel flag `0x400` means, the word
-  after a channel of no elements, how the last 1 to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3,
-  the unit of channel 7, parts of channel 12, the channels of a point cloud (10, 100, 200, 300 and 3000 upwards) and of
-  hair; an Alembic file named by a VRayProxy; the names behind `display` 5 to 7; a `.cgeo` version other than 8, its
-  hair and point data.
-- Of displacement ([Displacement](#displacement)): VRayDisplacementMod's 2D type in detail, useAverage, texmapChannel,
-  vectorDisplacement, what keepContinuity does at a hard edge; the V-Ray slots while *Override Max's settings* is off
-  (the result differed); a CoronaDisplacementMod under a node scaled unevenly (one probe fitted d x the axis' scale /
-  the mean scale); a constant black CoronaColor as map gave 0 where a black Checker gave levelMin.
+- Of proxies ([Proxies](#proxies)): the older `.vrmesh` layout, which starts with `vray` in place of `vrmesh`: 64 of the
+  66 files of two downloaded scenes, all of which V-Ray 5.2 opens; MaxDrop refuses it (maxdrop-r9a.24). A `.vrmesh`
+  version other than `0x1000`; what channel flag `0x400` means, the word after a channel of no elements, how the last 1
+  to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3 (0, but an `i32` 1 on the sphere of
+  `proxy_voxels.vrmesh`), the 0 and the 1 between the names of channel 8 and the two 0 of an object in channel 12, what
+  the values of `anim_type` do and whether V-Ray moves a frame on by channel 7 or by the step from the frame before (the
+  fixture's box grows evenly: both give the same), the channels of a point cloud (10, 100, 200, 300 and 3000 upwards)
+  and of hair; an Alembic file named by a VRayProxy; the names behind `display` 5 to 7; a `.cgeo` version other than 8,
+  one with hair, a snapshot stored without its faces (`u8` 0), what the flag after the head says.
+- Of displacement ([Displacement](#displacement)): VRayDisplacementMod's useAverage, vectorDisplacement, its 2D type
+  with useObjectMtl; the V-Ray slots while *Override Max's settings* is off (measured, no rule found); how Corona
+  weights the sides at a vertex they share, other than at a box's corner; its uneven node scale for a move along X or Y;
+  what V-Ray's edgeLength and the modifier's other parameters without a rule change; two displacement modifiers on one
+  object, and one that is off in the viewport only; the material's map under a VRayDisplacementMod whose range is not
+  0 to 1; how either renderer reads a height map with the scene's gamma off; the slot of a Standard material with a
+  shader other than Blinn, and every pairing of material and renderer that no fixture holds; a map other than a
+  VRayColor (V-Ray) or a CoronaColor (Corona) that comes to one color, in a slot.
+- Of proxies, besides the item above: what a Corona proxy's `subMeshesVisibility` holds and what the VRayProxy's lists
+  of objects shown leave out; to which snapshot a `.cgeo`'s partial one refers, and the encoding of the names in its
+  head.
+- Of a CoronaLight, besides the item above: whether one of cylinder shape blocks the light of others, and whether the
+  node's object offset moves the light.

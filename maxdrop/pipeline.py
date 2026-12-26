@@ -26,7 +26,7 @@ from .packs import (
 
 # What a build makes besides objects and collections, in the order a failed build removes them. Addresses, not
 # names: a new datablock could reuse the address of one freed meanwhile, but the build frees none.
-_MADE = ("meshes", "curves", "lights", "cameras", "materials", "worlds", "images")
+_MADE = ("meshes", "curves", "lights", "cameras", "materials", "worlds", "textures", "images")
 # The render settings build.cameras.set_render() changes, put back when a run is cancelled (with the scene camera and
 # scene.view_settings.exposure).
 _RENDER = ("resolution_x", "resolution_y", "resolution_percentage", "pixel_aspect_x", "pixel_aspect_y")
@@ -47,14 +47,15 @@ _ACTIVE = []
 _WORKERS = []
 
 
-def _material_slots(sc, desc, table, index, meters=None, renderer=None):
+def _material_slots(sc, desc, table, index, meters=None, renderer=None, displacing=None):
     """(the material slots of desc's meshes and curves (convert.materials.Slots), (the material converter's, the
     texture-map converter's and the texture lookup's counters, the scene's swatch rule) for the import report): every
     material converted, its texture files looked up. sc: the reader Scene, which the converters read; table: the
     file's reader.assets.AssetTable (the one the scene description got); index: the texture lookup
     (convert.textures.TextureIndex, a share of the import's: its counts are the materials'); meters: per file unit,
     as the geometry is scaled (lengths such as an SSS radius; None: the file's own unit); the counters hold no
-    reference to sc or table. renderer: the scene's renderer ClassID (_renderer_id). Touches no Blender data."""
+    reference to sc or table. renderer: the scene's renderer ClassID (_renderer_id); displacing: how it displaces by
+    materials (convert.environment.displacing; None: not at all). Touches no Blender data."""
     from .convert import colors as convert_colors
     from .convert import materials as convert_materials
     from .convert import texmaps as convert_texmaps
@@ -63,7 +64,8 @@ def _material_slots(sc, desc, table, index, meters=None, renderer=None):
     swatches = convert_colors.of_scene(sc)
     tex = convert_texmaps.TexmapConverter(graph, table, textures=index, swatches=swatches, renderer=renderer,
                                           meters=meters)
-    conv = convert_materials.MaterialConverter(graph, texmaps=tex, swatches=swatches, meters=meters)
+    conv = convert_materials.MaterialConverter(graph, texmaps=tex, swatches=swatches, meters=meters,
+                                               displacing=displacing)
     slots = convert_materials.assign(desc, convert_materials.node_materials(sc, desc), conv)
     return slots, (conv.stats, tex.stats, index.report, swatches)
 
@@ -104,6 +106,48 @@ def _world_textures(sc, desc, table, files, renderer, name):
         desc.issues.extend(source.notes)
         if source.texture is None and not source.dome:
             _drop_map(desc, source)
+
+
+def _displacements(sc, desc, table, files, renderer, name, uvs):
+    """Describe the displacement modifiers of desc as Displace modifiers (convert.displace.wire), their images looked
+    up by a share of files (the materials' counts stay theirs); uvs: the import has the UV maps."""
+    from .convert import displace as convert_displace
+    try:
+        convert_displace.wire(sc, desc, table, files.share(), renderer, uvs)
+    except Exception as e:  # a bug of the rule costs the displacement, never the scene
+        print("MaxDrop: displacement modifiers of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
+        desc.issues.append((None, "displacement: no displacement modifier is converted (%s: %s)"
+                            % (type(e).__name__, e)))
+
+
+def _displacing(sc, desc, name):
+    """How the scene's renderer displaces by materials (convert.environment.displacing); None, a line in desc, when a
+    bug of it raises: no material displaces then."""
+    from .convert import environment
+    try:
+        return environment.displacing(sc)
+    except Exception as e:
+        _no_displacement(desc, name, e)
+        return None
+
+
+def _no_displacement(desc, name, e):
+    print("MaxDrop: material displacements of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
+    desc.issues.append((None, "displacement: no material's displacement is converted (%s: %s)" % (type(e).__name__, e)))
+
+
+def _join_displacements(sc, desc, read, displacing, name, uvs):
+    """Fit the displacements of read's material slots to the objects that use them (convert.materials.displacement
+    .join), its lines into the report's counters and desc; uvs: the import has the UV maps."""
+    from .convert.materials import displacement
+    try:
+        on_materials, on_nodes = displacement.join(sc, desc, read.slots, displacing, uvs)
+    except Exception as e:  # a bug of the join costs the materials their displacement, never the scene
+        displacement.drop(read.slots)
+        _no_displacement(desc, name, e)
+        return
+    read.counts[0].issues.extend(on_materials)
+    desc.issues.extend(on_nodes)
 
 
 def _drop_map(desc, source):
@@ -210,8 +254,8 @@ def _restore_world(scene, world, state=None):
 
 def _remove(cols, before):
     """Remove what a failed build left: the objects of the file's collection tree, the collections, the meshes,
-    curves, lights, cameras, materials and images made since before ({kind: the as_pointer() of each datablock before
-    the build}) that nothing uses, and every Text made since (an IES light's: a new Text has a fake user)."""
+    curves, lights, cameras, materials, textures and images made since before ({kind: the as_pointer() of each datablock
+    before the build}) that nothing uses, and every Text made since (an IES light's: a new Text has a fake user)."""
     for ob in list(cols.root.all_objects):
         bpy.data.objects.remove(ob)
     for col in list(cols.layers.values()) + [cols.root]:
@@ -342,17 +386,20 @@ def _read_file(max_path, opts, dirs, cancel):
                                       files=files.share())
         read.slots, read.counts, read.failed = None, None, []
         _world_textures(sc, desc, table, files, renderer, name)
+        _displacements(sc, desc, table, files, renderer, name, 'UV' in opts.object_filter)
         if 'MATERIAL' in opts.object_filter:
             # asked here, not inside: the except below would take a Cancelled for a material rule's bug
             if cancel is not None and cancel():
                 raise convert_scene.Cancelled()
             try:
-                read.slots, read.counts = _material_slots(sc, desc, table, files.share(), meters,
-                                                            renderer)
+                displacing = _displacing(sc, desc, name)
+                read.slots, read.counts = _material_slots(sc, desc, table, files.share(), meters, renderer, displacing)
             except Exception as e:  # a material rule's bug costs the materials, never the scene
                 print("MaxDrop: materials of %s not converted:\n%s" % (name, traceback.format_exc()), end="")
                 read.failed.append(("materials", "not converted (%s: %s): the scene is imported without materials"
                                     % (type(e).__name__, e)))
+            if read.slots is not None:
+                _join_displacements(sc, desc, read, displacing, name, 'UV' in opts.object_filter)
             if cancel is not None and cancel():
                 raise convert_scene.Cancelled()
         # colors of lights and the World follow the swatch rule too; converted materials bring its note to the report
@@ -386,7 +433,8 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
     and the text "MaxDrop Report"). pack: archive.unpack()'s result when the scene came from a scene pack, pack_name
     the archive's file name. Returns ([(report level, line)], the convert.report.Report), the report's summary last;
     raises one of _UNREADABLE when the file cannot be read. A build that fails or is closed early is removed again
-    (objects, collections, meshes, curves, lights, cameras, materials, images, texts) before the exception goes on.
+    (objects, collections, meshes, curves, lights, cameras, materials, textures, images, texts) before the exception
+    goes on.
     threaded: the reading in a worker thread (_in_thread), yielding _WAIT meanwhile, stopped when closed;
     progress(text, fraction of the scene) is told what it does; made: a list the scene's build.collections.Collections
     is appended to once built; world: the run's world state (_world_state; None: a run of this file alone): the file
@@ -428,7 +476,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
                 break
             progress("building %s: %d / %d" % (name, done, total), _READ_SHARE + (1.0 - _READ_SHARE) * done / total)
             yield
-        settings_skipped = build_modifiers.add(desc, built)
+        settings_skipped = build_modifiers.add(desc, built, builder)
         spread = build_emitters.spread(desc, built, scene.collection, view_layer, opts.light_strength)
         try:  # closed here, not left to the collector: its copies are in scene.collection, out of _remove's reach
             for done, total in spread:
@@ -488,7 +536,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
         convert_report.add_materials(rep, made_materials, builder.classes, conv_stats=conv_stats,
                                      tex_stats=tex_stats, lookup=lookup, sockets=builder.sockets_skipped,
                                      blender=bpy.app.version_string, swatches=swatches,
-                                     build_issues=failed + builder.issues())
+                                     build_issues=failed + builder.issues(), displacements=builder.displacements)
     # the walk every lookup shared (the materials' lookup has the same stops): also without materials
     rep.texture_search_stopped = convert_report.search_stopped(read.walk)
     del desc

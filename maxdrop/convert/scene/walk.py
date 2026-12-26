@@ -4,23 +4,26 @@
 
 """describe() and read(): the scene walked node by node into a SceneDescription."""
 import collections
+import functools
 import math
 
 from ...reader import assets as reader_assets
 from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
 from ...reader import scene as reader_scene
-from .. import cameras, colors, coronasky, environment, ies, lights, modifiers as rules, primitives, skylight, \
-    stackeval, tonemap, vraysky
+from .. import cameras, colors, coronasky, displace, environment, exposure, ies, lights, modifiers as rules, \
+    primitives, proxies, skylight, stackeval, tonemap, vraysky
 from .descriptions import (
-    _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, LIGHT, look_at_description,
-    MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
+    _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, EXPOSURE_CONTROL, LIGHT,
+    look_at_description, MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
 )
 from .curves import sheared
+from .meshes import normal_edges
 from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
 from .stack import (
-    _above, _class_name, _converted, _described, _evaluated, _extruded, _Extrusions, _layer, _layer_descriptions,
-    _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped, _split,
+    _above, _class_name, _converted, _described, _displacements, _evaluated, _extruded, _Extrusions, _layer,
+    _layer_descriptions, _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped,
+    _split,
 )
 from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors, _seam, _shading, _unit
 from .smoothed import _below
@@ -33,18 +36,21 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     scene's reader.assets.AssetTable, names the files of web and IES lights (None: not named); views, the file's
     convert.cameras.SavedViews, picks the scene camera (None: the first camera); cancel, a callable asked before each
     node of both walks and inside the read and description of a large mesh, ends it with Cancelled once it returns
-    true; files, a convert.textures.TextureIndex, finds the IES files of VRayIES lights (None: not looked up)."""
+    true; files, a convert.textures.TextureIndex, finds the IES files of VRayIES lights and, with assets, the mesh files
+    of VRayProxy and CProxy objects (None: not looked up, a proxy is a placeholder without an issue)."""
     if not (math.isfinite(meters) and meters > 0):
         raise ValueError("meters per unit must be a positive number, not %r" % (meters,))
     check = _raising(cancel)
     t = controllers.Transforms(scene)
     stacks = reader_modifiers.Modifiers(scene)
     desc = SceneDescription(meters, unit)
+    stored = unit.meters if unit is not None else meters  # what the file's own numbers are in
+    proxy_files = proxies.Lookup(scene, files, assets, stored) if files is not None and assets is not None else None
     order = scene.walk()
     found = {}  # node -> (reader Node, Stack or None), or the ChunkError its record or object stack raised
     shape_of = {}  # base object index -> reader Shape, or the text of the reader's refusal (_shape)
     unbuilt = set()  # curve keys refused for their range (CurveError), named on their first node
-    remaining = collections.Counter()  # base object -> nodes still to build: its MeshData goes with the last
+    remaining = collections.Counter()  # base object (_stand) -> nodes still to build: its MeshData goes with the last
     for i in order:
         if check is not None:
             check()
@@ -53,7 +59,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
             stack = scene.object_stack(node.object) if node.object is not None else None
             found[i] = (node, stack)
             if stack is not None and stack.base is not None:
-                remaining[stack.base] += 1
+                remaining[_stand(proxy_files, stack.base)] += 1
         except ChunkError as exc:
             found[i] = exc
     data_of = {}  # base object index -> its convert.stackeval Carrier, or None when there is no mesh (_base_mesh)
@@ -67,8 +73,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     layers = {}  # layer object index -> reader Layer, or None when its record cannot be read
     unlit = {}  # light base object index -> why it is not built
     light_params = {}  # light base object index -> its values (convert.lights.read_params)
-    emitter_meshes = {}  # mesh light base -> its mesh (_emitter_mesh) or why it has none, until its last node
-    emitter_refused = {}  # (mesh light base, node offset) -> why its emitter mesh does not fit single precision
+    emitter_meshes = {}  # V-Ray mesh light base -> its mesh (_emitter_mesh) or why it has none, until its last node
+    emitter_refused = {}  # (emitter's light base, node offset) -> why its emitter mesh is not made (MeshError)
     ies_files = ies.Lookup(files) if files is not None else None
     swatches = None  # the scene's swatch rule, read for the first light
     skylights = []  # (node, its name, its values) of each Skylight
@@ -78,13 +84,13 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     corona_sky = lights.corona_sky(scene, env)
     unseen = {}  # camera base object index -> why it is not built
     camera_params = {}  # camera base object index -> its values (convert.cameras.read_params)
-    mm = unit.meters * 1000.0 if unit is not None else meters * 1000.0  # the thin lens is in the file's own unit
+    mm = stored * 1000.0  # the thin lens is in the file's own unit
     for i in order:
         if check is not None:
             check()
         local, world = t.local(i), t.world(i)
         kind, key, class_name, modifiers, name, node, layer, base = EMPTY, None, "", (), "", None, None, None
-        curve, applied, converted, light, camera, emitter = None, (), (), None, None, None
+        curve, applied, converted, light, camera, emitter, stack = None, (), (), None, None, None, None
         if isinstance(found[i], ChunkError):  # a damaged node record or object stack: an empty, children placed
             desc.issues.append((i, "node: %s" % found[i]))
         else:
@@ -146,7 +152,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     suns.append((i, base, light_params[base]))
                 if base in light_params and lights.is_corona_sun(light_params[base]):
                     corona_suns.append((i, dict(light_params[base], hidden=_out_of_sight(scene, node))))
-                if light is None and base in light_params and lights.is_mesh_light(light_params[base]):
+                if light is None and base in light_params and lights.is_emitter(light_params[base]):
                     refused = (base, _offset(t, i))
                     if refused in emitter_refused:  # not described again for each node
                         desc.issues.append((i, "light: not built: %s" % emitter_refused[refused]))
@@ -155,7 +161,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                             key, emitter, converted = _emitter(scene, t, desc, emitter_meshes, light_params[base],
                                                                base, i, name, meters, swatches, built, check, stacks,
                                                                told, convert_modifiers, extrusions)
-                        except MeshError as exc:  # its mesh with the node's offset: nothing of it is written yet
+                        except MeshError as exc:  # single precision, or the corners are spent: nothing of it is written
                             emitter_refused[refused] = str(exc)
                             desc.issues.append((i, "light: not built: %s" % exc))
                         else:
@@ -174,8 +180,9 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 kind = CAMERA if camera is not None else EMPTY
             elif base is not None:
                 class_name = _class_name(scene, base)
+                base = _stand(proxy_files, base)
                 if base not in data_of:
-                    data_of[base] = _base_mesh(scene, desc, base, i, built, check)
+                    data_of[base] = _base_mesh(scene, desc, base, i, built, check, proxy_files)
                 carrier = data_of[base]
                 if carrier is not None:
                     _stage, _ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, False) \
@@ -185,15 +192,23 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                                        ranges)
                     rest = _rest(run, ran, rest)
                     _above(scene, rest, desc.issues, i)
-                    if ran is not None:  # else its positions do not fit single precision: a placeholder
-                        converted, conv_issues = _converted(scene, rest, meters, offset, told, convert_modifiers)
-                        shell, (seam, above) = _rim(converted), _seam(converted)
-                        mirrors = _mirrors(converted, seam if shell is None else shell)
-                        key = _described(desc, ran, i, name, offset, meters, _shading(converted), check,
-                                         shell is not None, mirrors, above, _below(converted))
+                    room = functools.partial(proxy_files.room, base) \
+                        if proxy_files is not None and proxy_files.is_proxy(base) else None
+                    if ran is not None and ran.carrier is not None:  # None: its positions do not fit single precision
+                        conv, conv_issues = _converted(scene, rest, meters, offset, told, convert_modifiers)
+                        shell, (seam, above) = _rim(conv), _seam(conv)
+                        mirrors = _mirrors(conv, seam if shell is None else shell)
+                        key = _described(desc, ran, i, name, offset, meters, _shading(conv), check,
+                                         shell is not None, mirrors, above, _below(conv), room)
+                    if ran is not None and key is None:  # past the cap of the proxies' meshes: a placeholder
+                        desc.issues.append((i, proxy_files.past_cap(base)))
+                        runs.refuse(base, ran)
+                    if key is not None:
+                        if room is not None:
+                            runs.built.add(ran.key)
                         desc.issues.extend((i, x) for x in conv_issues)
                         moved = above[:desc.meshes[key].lowered]
-                        converted = _lowered(converted, seam, moved)
+                        converted = _lowered(conv, seam, moved)
                         converted, more = rules.budget(converted, len(desc.meshes[key].loop_vertices))
                         desc.issues.extend((i, x) for x in more)
                         _name_seam(desc, rims, above, key, i)
@@ -206,11 +221,24 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 if not remaining[base]:
                     del data_of[base]
                     runs.drop(base)
+                    if proxy_files is not None:
+                        proxy_files.drop(base)
         if kind == EMPTY and not (base is not None and (scene.is_a(base, classids.SC_HELPER, classids.DUMMY) or
                                                         scene.is_a(base, classids.SC_GEOMOBJECT,
                                                                    classids.TARGET_OBJECT) or base in unlit
                                                         or base in light_params or base in unseen)):
             desc.placeholders[class_name] += 1
+        displacements = ()
+        if convert_modifiers and stack is not None:
+            where = displace.ON_CURVE if kind == CURVE else displace.ON_LIGHT if light is not None \
+                or emitter is not None else None if kind == MESH else displace.NO_MESH
+            facts = _displacements(scene, stacks, node.object, stack, env.renderer if env is not None else None)
+            desc.issues.extend((i, displace.NOT_APPLIED % (f.class_name, where or f.reason)) for f in facts
+                               if where or f.reason)  # the others: displace.wire, which has their maps
+            if where is None:
+                displacements = tuple(f._replace(diagonal=displace.box_diagonal(
+                    desc.meshes[key].positions, meters, _offset(t, i), t.object_world(i))) if f.relative else f
+                                      for f in facts)
         flags = {}
         if node is not None:
             render = reader_scene.render_flags(node, None if layer is None else layers[layer])
@@ -225,7 +253,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                                           determinant3(world) < 0, modifiers, layer, sheared=sheared(local),
                                           curve=curve, applied=applied, converted=converted,
                                           look_at=look_at_description(t.look_at(i)), light=light, camera=camera,
-                                          emitter=emitter, **flags))
+                                          emitter=emitter, displacements=displacements, **flags))
     desc.render, issues = cameras.render_settings(scene)
     desc.issues.extend((None, "render: %s" % x) for x in issues)
     names = {node.index: node.name or "object %d" % node.index for node in desc.nodes}
@@ -235,6 +263,10 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         desc.issues.append((desc.camera, "camera: %s" % reason))
     seen = cameras.rendered_view(desc.render, views)
     unbuilt = seen is not None and seen[1] == cameras.CAMERA_VIEW and (seen[2] is None or seen[2] != desc.camera)
+    of_cameras, issues = exposure.expose(scene, env, desc.cameras.values(), camera_params,
+                                         seen is not None and seen[1] == cameras.CAMERA_VIEW and not unbuilt)
+    desc.issues.extend((i, "camera: %s" % x) for i, x in of_cameras)
+    desc.issues.extend((EXPOSURE_CONTROL, x) for x in issues)
     through = next((n.camera for n in desc.nodes if n.index == desc.camera), None)  # its key: (base object, ...)
     desc.exposure, issues = tonemap.read(scene, env, camera_params[through[0]] if through is not None else None,
                                          unbuilt, desc.camera_exposure is not None)
@@ -254,13 +286,32 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         _class_name(scene, issue.controller) if issue.controller is not None else ""
         for issue in t.issues if issue.reason == controllers.UNKNOWN_CLASS)
     desc.layers = _layer_descriptions(scene, layers)
+    if proxy_files is not None:
+        desc.proxies_missing = proxy_files.missing
     return desc
 
 
-def _base_mesh(scene, desc, base, node, built, check):
+def _stand(proxy_files, base):
+    """The base object whose mesh base object base has, in every table of describe() and in the mesh key: base, or the
+    first proxy of its file, flip and scale (convert.proxies)."""
+    return base if proxy_files is None else proxy_files.stand(base)
+
+
+def _base_mesh(scene, desc, base, node, built, check, proxy_files=None):
     """The convert.stackeval Carrier of base object base's mesh (an Editable Mesh, an Editable Poly or a primitive:
-    its kind from the class, its order from it: stackeval.order_of), None when the reader refuses it (an issue on
-    node) or reads no mesh of its class."""
+    its kind from the class, its order from it: stackeval.order_of; the file of a proxy that proxy_files, a
+    convert.proxies.Lookup, finds: no kind), None when the reader refuses it (an issue on node) or reads no mesh of
+    its class."""
+    if proxy_files is not None and proxy_files.is_proxy(base):
+        data, normals, lines = proxy_files.mesh(base, check)
+        desc.issues.extend((node, x) for x in lines)
+        if data is None:
+            return None
+        carrier = stackeval.of_base(data, None)
+        if normals is None:
+            return carrier
+        return carrier._replace(sharp=normal_edges(data.loop_vertices, data.loop_starts, data.loop_totals, *normals,
+                                                   check))
     try:
         data = geometry.read_mesh(scene, base, check)
     except geometry.GeometryError as exc:

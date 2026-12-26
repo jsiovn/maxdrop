@@ -215,12 +215,18 @@ def _layer_collections(lc):
         yield from _layer_collections(child)
 
 
+def _swatch(rgb):
+    """The linear color of a swatch of 0..255."""
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255.0 for v in rgb))
+
+
 def check_emitter(label, ob, ed, o, meters, spread=False):
-    """A mesh light's node: a mesh object at the light's place whose box is the script's (EMITTER_BOXES), its mesh's
-    only material an Emission of the radiance by hand (EMITTER_RADIANCE) times the operator's default Light Strength
-    and the light's color; one side: a Mix Shader by Geometry Backfacing between it and a black Emission, in the order
-    flip says; double-sided: the Emission alone; its flags (EMITTER_FLAGS: double-sided, flip, camera, shadow,
-    diffuse, glossy). spread: its node has converted modifiers, so the radiance is the evaluated mesh's
+    """A mesh light's or cylinder CoronaLight's node: a mesh object at the light's place whose box is the script's
+    (EMITTER_BOXES), its mesh's only material an Emission of the radiance by hand (EMITTER_RADIANCE) times the
+    operator's default Light Strength and the light's color (a CoronaLight's by hand, STOCK_COLORS); one side: a Mix
+    Shader by Geometry Backfacing between it and a black Emission, in the order flip says; double-sided: the
+    Emission alone; its flags (EMITTER_FLAGS: double-sided, flip, camera, shadow, diffuse, glossy), seen by
+    transmission rays. spread: its node has converted modifiers, so the radiance is the evaluated mesh's
     (build.emitters.spread), not the description's (convert.scene.read's, of the mesh below them)."""
     from maxdrop import options
     check(label + ": an emitter mesh object", ob.type == 'MESH', ob.type)
@@ -250,6 +256,9 @@ def check_emitter(label, ob, ed, o, meters, spread=False):
           "%s vs %g" % (got, want))
     check(label + ": Emission color = the light's", len(lit) == 1 and
           close(tuple(lit[0].inputs["Color"].default_value)[:3], ed.color, 1e-6), str(ed.color))
+    if name in STOCK_COLORS:
+        color = _swatch(STOCK_COLORS[name])
+        check(label + ": the color is the swatch's", close(ed.color, color, 1e-5), "%s vs %s" % (ed.color, color))
     surface = out.inputs["Surface"].links[0].from_node if out is not None and out.inputs["Surface"].links else None
     flags = EMITTER_FLAGS.get(name)
     double, flip = flags[:2] if flags else (None, None)
@@ -267,6 +276,7 @@ def check_emitter(label, ob, ed, o, meters, spread=False):
               sides[1 - lit_side].inputs["Strength"].default_value == 0.0, str(sides))
     got = (ed.double_sided, ed.flip, ob.visible_camera, ob.visible_shadow, ob.visible_diffuse, ob.visible_glossy)
     check(label + ": double-sided, flip, camera, shadow, diffuse and glossy visibility", got == flags, str(got))
+    check(label + ": transmission visibility", ob.visible_transmission and ed.transmission_rays)
 
 
 def check_light(label, ob, ld, o):
@@ -339,7 +349,7 @@ def check_stock_light(label, ob, ld, o):
     check(label + ": power = the rules' watts x Light Strength", abs(light.energy - want) <= max(want, 1.0) * 1e-5,
           "%g vs %g" % (light.energy, want))
     rgb = STOCK_COLORS.get(o["name"], (180, 180, 180) if o["name"] in STOCK_GREY else (255, 255, 255))
-    color = tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255.0 for v in rgb))
+    color = _swatch(rgb)
     sun = STOCK_SUNS.get(o["name"], (1.0, 1.0, 1.0))
     color = tuple(c * s / sun[0] for c, s in zip(color, sun))
     check(label + ": color", close(tuple(light.color), color, 1e-5), str(tuple(light.color)))

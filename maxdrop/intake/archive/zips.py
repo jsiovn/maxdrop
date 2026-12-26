@@ -3,13 +3,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """The zip backend: entry names, flags, links, the entry count and ZipBackend."""
+import contextlib
 import os
 import stat
 import struct
 import zipfile
 import zlib
 
-from .policy import _BY_HAND, _CHUNK, Entry, KIND_ZIP, PackError, password_message, ZIP_NAME_GUESSES
+from .policy import (
+    _BY_HAND, _CHUNK, _DamagedEntry, Entry, KIND_ZIP, PackError, password_message, ZIP_NAME_GUESSES,
+)
 
 
 _ZIP_FLAG_ENCRYPTED = 0x1
@@ -136,6 +139,21 @@ def _zip_entry_count(path, cap):
         return max(declared, count)
 
 
+def _entry_data(zf, info, name):
+    """The data of an entry in chunks, never more than its declared size; _DamagedEntry when it cannot be unpacked. An
+    error of the archive's own file or of what is done with a chunk is not one."""
+    try:
+        with zf.open(info) as src:
+            while chunk := src.read(_CHUNK):
+                yield chunk
+    except (RuntimeError, MemoryError):  # a password or a method zipfile lacks; no memory
+        raise
+    except Exception as e:  # a CRC, a broken zlib, bz2 or lzma stream, an early end, a local header that is none
+        if isinstance(e, OSError) and e.errno is not None:  # bz2 raises one without for a broken stream
+            raise
+        raise _DamagedEntry("Could not unpack %s (%s). Extract the archive by hand." % (name, e)) from None
+
+
 class ZipBackend:
     name = "zipfile"
 
@@ -180,25 +198,39 @@ class ZipBackend:
         with self._open(path) as zf:
             infos = zf.infolist()
             for entry, target in wanted:
-                budget.start_file(target)
-                try:
-                    with zf.open(infos[entry.key]) as src, open(os.path.join(staging, target), "xb") as out:
-                        while True:
-                            chunk = src.read(_CHUNK)
-                            if not chunk:
-                                break
-                            budget.add(len(chunk))
-                            out.write(chunk)
-                except PackError:
-                    raise
-                except NotImplementedError as e:  # a RuntimeError too: first
-                    raise PackError(_BY_HAND % ("%s needs %s" % (entry.name, e))) from None
-                except RuntimeError:  # zipfile: an encrypted entry and no password
-                    raise PackError(password_message(path)) from None
-                except Exception as e:  # damaged data (CRC, zlib, bz2, lzma) or a failed write
-                    raise PackError("Could not unpack %s (%s). Extract the archive by hand." % (entry.name, e)) \
-                        from None
+                self._write_entry(zf, infos[entry.key], entry, target, path, staging, budget)
         return self.name
+
+    def extract_proxies(self, path, wanted, staging, budget, _labels):
+        """As extract(), for proxy files: ([labels], the pairs of wanted whose data is damaged, not written)."""
+        damaged = []
+        with self._open(path) as zf:
+            infos = zf.infolist()
+            for entry, target in wanted:
+                try:
+                    self._write_entry(zf, infos[entry.key], entry, target, path, staging, budget)
+                except _DamagedEntry:
+                    # Stays counted: the budget is of the bytes written, and the plan had room for its declared size.
+                    os.remove(os.path.join(staging, target))
+                    damaged.append((entry, target))
+        return [self.name], damaged
+
+    def _write_entry(self, zf, info, entry, target, path, staging, budget):
+        budget.start_file(target)
+        try:
+            with open(os.path.join(staging, target), "xb") as out, \
+                    contextlib.closing(_entry_data(zf, info, entry.name)) as data:
+                for chunk in data:
+                    budget.add(len(chunk))
+                    out.write(chunk)
+        except PackError:
+            raise
+        except NotImplementedError as e:  # a RuntimeError too: first
+            raise PackError(_BY_HAND % ("%s needs %s" % (entry.name, e))) from None
+        except RuntimeError:  # zipfile: an encrypted entry and no password
+            raise PackError(password_message(path)) from None
+        except Exception as e:  # a failed write, or a failed read of the archive
+            raise PackError("Could not unpack %s (%s). Extract the archive by hand." % (entry.name, e)) from None
 
 
 _BACKENDS = {KIND_ZIP: ZipBackend()}

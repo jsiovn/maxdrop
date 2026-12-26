@@ -10,6 +10,7 @@ from ...reader import classids
 from ...reader.classdir import ClassId
 from .. import colors
 from ..params import finite as _finite, flag as _flag, num as _num
+from . import displacement
 from .ids import (
     CORONA_EDGE_DEFAULT, CORONA_MAX_F0, CORONA_MAX_IOR, CORONA_METAL_IOR, CORONA_SPECULAR_F0, GREY_SRGB, MAX_ANISOTROPY,
     MAX_MEDIUM_DENSITY, METAL_REFLECTION,
@@ -47,6 +48,12 @@ def _subsurface(conv, m, ir, weight_pid, radius_pid, color_pid):
     ir.subsurface_color = conv.rgb(m, color_pid, 0, (1.0, 0.35, 0.2))
 
 
+def _displacement(conv, m, ir, map_pid, on_pid, low_pid, high_pid, water_pid):
+    """The displacement slot: its map and switch, its two levels (0 and 1 as created), its water level's switch."""
+    displacement.slot(conv, m, ir, conv.map_ref(m, map_pid, on_pid, None, 0, ir=ir),
+                      corona=(_num(m, low_pid, 0, 0.0), _num(m, high_pid, 0, 1.0)), water=_flag(m, water_pid, 0, False))
+
+
 def corona_physical_mtl(conv, m, ir):
     """CoronaPhysicalMtl, block 0 (map, its switch and amount at id, id + 1, id + 2): 101 baseColor, 102 baseLevel,
     103 base map, 111 metalnessMode, 121 opacityColor, 122 opacityLevel, 123 opacity map, 131 baseRoughness,
@@ -55,7 +62,8 @@ def corona_physical_mtl(conv, m, ir):
     381 thinAbsorptionColor, 391 clearcoatAbsorptionColor, 411 / 412 metalness map (on), 421 roughnessMode (1:
     every roughness is a glossiness, the sheen's too); 241 sheenAmount, 245 sheenColor, 251 sheenRoughness; 291
     sssAmount, 301 sssRadius (world units), 311 sssScatterColor; 451 useComplexIor, 452-454 n and 455-457 k per
-    channel (a metal's base color is then the F0 they give). Translucency (371, 375), the edge color (161) and maps
+    channel (a metal's base color is then the F0 they give); 325 / 326 displacement map (on), 321 / 322 its minimum and
+    maximum, 323 its water level's switch. Translucency (371, 375), the edge color (161) and maps
     in the sheen and SSS slots are named issues. With refraction and without thin mode, a medium (corona_medium):
     261 volumetricAbsorptionColor, 271 volumetricScatteringColor, 281 attenuationDistance, 282
     scatterDirectionality; its maps (262 / 263, 272 / 273) and 283 scatterSingleBounce are named.
@@ -121,6 +129,7 @@ def corona_physical_mtl(conv, m, ir):
             conv.issue(m.index, "CoronaPhysicalMtl %r: metal edge color not converted" % (m.name,), ir)
     if thin and (_num(m, 371, 0, 0.0) > 0 or conv.map_ref(m, 372, 373, None, 0, ir=ir) is not None):
         conv.issue(m.index, "CoronaPhysicalMtl %r: translucency not converted" % (m.name,), ir)
+    _displacement(conv, m, ir, 325, 326, 321, 322, 323)
     if t > 0 and not thin:
         _corona_volume(conv, m, ir, 281, 261, 271, 282, ((262, 263, "absorption"), (272, 273, "scattering")), 283)
 
@@ -149,7 +158,8 @@ def corona_legacy_mtl(conv, m, ir):
     documentation has it: the MapRef's scale, no map at level 0; 128 is the emission strength); maps 141 diffuse,
     142 reflect, 143 reflectGlossiness, 144 refract, 146 opacity, 147 bump, 158 selfIllum, each switched on by id +
     20, with amounts (fractions) 290, 291, 292, 293, 295, 296, 303; 180 reflectGlossiness, 182 fresnelIor, 183 ior,
-    210 thin; 410 levelSss, 411 sssRadius (world units), 412 sssScatterColor. 402 pbrMode off curves the glossiness
+    210 thin; 410 levelSss, 411 sssRadius (world units), 412 sssScatterColor; 154 / 174 displacement map (on), 207 / 208
+    its minimum and maximum, 316 its water level's switch. 402 pbrMode off curves the glossiness
     otherwise (Corona 12 renders, maxdrop-em3.115): its roughness is corona_legacy_roughness; a glossiness
     map then stays 1 - the map, a named issue. Translucency (106, 126, map 148) and the SSS amount map (414) are named
     issues. With refraction and without thin, in media mode 1 (427; the default, also when not stored), a medium
@@ -197,6 +207,7 @@ def corona_legacy_mtl(conv, m, ir):
         conv.issue(m.index, "CoronaLegacyMtl %r: glossiness map of PBR mode off read as in PBR mode" % (m.name,), ir)
     if _num(m, 126, 0, 0.0) > 0 or slot(148, 168, None) is not None:
         conv.issue(m.index, "CoronaLegacyMtl %r: translucency not converted" % (m.name,), ir)
+    _displacement(conv, m, ir, 154, 174, 207, 208, 316)
     if t > 0 and not ir.thin_walled:
         mode = _num(m, 427, 0, 1.0)
         if mode == 1:

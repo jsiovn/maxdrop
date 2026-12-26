@@ -15,20 +15,24 @@ from .ids import (
     VRAY_2SIDED_TRANSLUCENCY, VRAY_BLEND_BASE, VRAY_BLEND_COATS, VRAY_BLEND_COATS_ON,
     WRAPPER_STOPS, WRAPPERS,
 )
-from .ir import ConvertStats, Input, MapRef, MaterialIR
+from .displacement import settle
+from .ir import ConvertStats, Displacing, Input, MapRef, MaterialIR
 from .values import _scene_meters, class_name, mean
 from .rules import RULES
 
 
 class MaterialConverter:
-    """Converts the materials of one MaterialGraph, each object once."""
+    """Converts the materials of one MaterialGraph, each object once. displacing: how the scene's renderer displaces by
+    them (Displacing; None: no renderer known, none does)."""
 
-    def __init__(self, graph, texmaps=None, swatches=None, meters=None):
+    def __init__(self, graph, texmaps=None, swatches=None, meters=None, displacing=None):
         self.graph, self.texmaps = params.at_frame_zero(graph, self._issue_once), texmaps
         if swatches is None:
             swatches = texmaps.swatches if texmaps is not None else colors.of_graph(graph)
         self.swatches = swatches
         self.meters = meters if meters is not None else _scene_meters(graph)
+        self.displacing = displacing if displacing is not None else Displacing()
+        self._notes = self.displacing.notes
         self.stats = ConvertStats()
         self._done, self._peels, self._counted = {}, {}, set()
         self._multis, self._for, self._reported = {}, {}, set()
@@ -75,6 +79,11 @@ class MaterialConverter:
         if (index, reason) not in self._reported:
             self._reported.add((index, reason))
             self.issue(index, reason)
+
+    def unheard_notes(self):
+        """The notes of the renderer's displacement settings, once: for the first material they matter to."""
+        notes, self._notes = self._notes, ()
+        return notes
 
     def to_map(self, m, ref, what, amount, invert=False, ir=None):
         """The MapRef of a reference found in material m's slot `what`: None for no reference or one that is not a
@@ -485,4 +494,5 @@ class MaterialConverter:
             ir.textures = _texmaps.texture_graphs(ir, self.texmaps)
             for g in ir.textures.values():
                 ir.issues.extend(g.issues)
+        settle(self, m, ir)
         return ir

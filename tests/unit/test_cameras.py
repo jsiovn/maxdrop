@@ -497,6 +497,9 @@ class _Block:
     def get(self, pid, default=None):
         return self.stored.get(pid, default)
 
+    def __contains__(self, pid):
+        return pid in self.stored
+
 
 class Params(unittest.TestCase):
     def test_animated_or_no_number_takes_the_default(self):
@@ -655,7 +658,8 @@ class Fixtures(unittest.TestCase):
                     cls.cases[name[:-4]] = (conv.read(os.path.join(FIXTURES, name)), oracle)
 
     def test_every_camera_has_the_oracles_fov(self):
-        self.assertEqual(sorted(self.cases), ["cameras", "controllers", "exposure", "exposure_control", "lookat"])
+        self.assertEqual(sorted(self.cases), ["cameras", "controllers", "exposure", "exposure_control", "exposure_vray",
+                                              "lookat"])
         for name, (desc, oracle) in self.cases.items():
             for node, o in zip(desc.nodes, oracle["nodes"]):
                 if o["camera"] is None:
@@ -726,7 +730,7 @@ class Fixtures(unittest.TestCase):
 
     def test_exposure_fixture(self):
         """tools/fixtures/exposure.ms: the render view locked on FixtureExpPhysical, the oracle's render camera (its
-        issue lines are in ISSUES of tests/unit/test_convert_scene.py); each camera's exposure (docs/FORMAT.md, "In
+        issue lines are in ISSUES of tests/unit/convert_scene_tables_support.py); each camera's exposure (docs/FORMAT.md, "In
         Blender": V-Ray renders of the fixture give them within 0.7 %) and f-number, the values its script sets."""
         desc, oracle = self.cases["exposure"]
         handle = {n["name"]: n["handle"] for n in oracle["nodes"]}

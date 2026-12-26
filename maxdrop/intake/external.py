@@ -6,27 +6,28 @@
 
 Nothing is bundled. A program is only taken from a fixed absolute path (never the current folder, a bare name, a
 script or a file inside the pack's folder) and only at or above the version that fixed the vendor's known path
-traversal and link problems (FLOORS). It runs with an argument list (no shell), stdin closed, no console window,
-the program's own folder as working directory, a reduced environment, a timeout and a capped output.
+traversal and link problems (FLOORS). processes.py runs it: an argument list, no shell, a timeout, a capped output.
 
 The listing only builds the plan of archive/. Extraction asks for the exact archive paths of that plan, into a
-private work folder inside the staging folder; a non-zero exit, a timeout or a limit discards that folder. Then
+private work folder inside the staging folder; a non-zero exit, a timeout or a limit discards that folder. The proxy
+files are asked for apart, after the scene and its maps: a program has one exit code for all of them. Then
 every file is checked (a regular file with one link, inside the work folder, no link or reparse point, a name the
 policy accepts, exactly the planned names) and moved flat into staging. archive/ registers these backends
-through install(); this file never imports archive/, so it loads on its own.
+through install(); this file never imports archive/, so either may be loaded first.
 """
 
+import contextlib
 import dataclasses
 import os
 import re
 import shutil
 import stat
-import subprocess
 import sys
 import tempfile
-import threading
 import time
 import unicodedata
+
+from .processes import _joined, _system32, _WINDOWS, run, ToolFailed
 
 _archive = None  # the archive package, given by install()
 
@@ -73,18 +74,20 @@ _BSDTAR_ESCAPE = re.compile(r"([\[\]*?])")
 # 7-Zip asks for a password on an encrypted archive unless one is given.
 _DUMMY_PASSWORD = "maxdrop-no-password"
 
+# The exit codes of a program whose archive data is damaged. 7-Zip and bsdtar end with the same for a failed write
+# (ExternalBackend._damaged tells them apart).
+_DATA_CODES = {UNRAR: (2, 3), SEVENZIP: (2,), BSDTAR: (1,)}
+_BSDTAR_WRITE = re.compile("Write failed|Can't create")
+
 PROBE_SECONDS = 15.0
 LIST_SECONDS = 120.0
 LIST_OUTPUT_CAP = 64 << 20
 MESSAGE_OUTPUT_CAP = 64 << 10
-_WATCH_EVERY = 0.5
-_POLL = 0.05
 _MESSAGE_CHARS = 300
 # A copy of archive._BY_HAND_TAIL: archive/ is still loading when it imports this module.
 _BY_YOURSELF = "Extract the archive by hand and import the .max from that folder."
 WORK_PREFIX = ".maxdrop-work-"
 
-_WINDOWS = os.name == "nt"
 _FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 
 
@@ -193,19 +196,6 @@ def real_executable(path, pack_dir=None):
     return True
 
 
-def _system32():
-    if _WINDOWS:
-        try:
-            import ctypes
-            buf = ctypes.create_unicode_buffer(520)
-            n = ctypes.windll.kernel32.GetSystemDirectoryW(buf, len(buf))
-            if 0 < n < len(buf):
-                return buf.value
-        except (OSError, AttributeError):
-            pass
-    return os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
-
-
 def _registry_folders(flavor):
     """Install folders the WinRAR and 7-Zip installers record in HKEY_LOCAL_MACHINE."""
     try:
@@ -295,77 +285,6 @@ def find_tools(order, pack_dir=None):
     return usable, old
 
 
-class ToolFailed(Exception):
-    """A program ended without doing its job; the next program may do better."""
-
-    def __init__(self, tool_label, detail, output=""):
-        super().__init__("%s: %s" % (tool_label, detail))
-        self.tool_label = tool_label
-        self.detail = detail
-        self.output = output
-
-
-def _environment():
-    if _WINDOWS:
-        env = {k: os.environ[k] for k in ("SystemRoot", "SystemDrive", "WINDIR", "TEMP", "TMP") if k in os.environ}
-        env["PATH"] = _system32()
-        return env
-    return {"PATH": "/usr/bin:/bin", "LC_ALL": "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"}
-
-
-def _windows_job(proc):
-    """A job object that ends the process and every child it starts when closed or terminated."""
-    try:
-        import ctypes
-        from ctypes import wintypes
-
-        class Basic(ctypes.Structure):
-            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
-                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
-                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
-                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
-                        ("SchedulingClass", wintypes.DWORD)]
-
-        class Extended(ctypes.Structure):
-            _fields_ = [("Basic", Basic), ("Io", ctypes.c_ulonglong * 6), ("ProcessMemoryLimit", ctypes.c_size_t),
-                        ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                        ("PeakJobMemoryUsed", ctypes.c_size_t)]
-
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.CreateJobObjectW.restype = wintypes.HANDLE
-        k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
-        k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
-        k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-        k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
-        k32.CloseHandle.argtypes = [wintypes.HANDLE]
-        job = k32.CreateJobObjectW(None, None)
-        if not job:
-            return None
-        info = Extended()
-        info.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-        if (k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
-                and k32.AssignProcessToJobObject(job, int(proc._handle))):
-            return (k32, job)
-        k32.CloseHandle(job)
-    except (OSError, AttributeError, ValueError):
-        pass
-    return None
-
-
-def _kill(proc, job):
-    if job is not None:
-        job[0].TerminateJobObject(job[1], 1)
-    elif not _WINDOWS:
-        try:
-            os.killpg(proc.pid, 9)
-        except OSError:
-            pass
-    try:
-        proc.kill()
-    except OSError:
-        pass
-
-
 def _output_encoding(flavor):
     if flavor == BSDTAR and _WINDOWS:
         try:
@@ -374,88 +293,6 @@ def _output_encoding(flavor):
         except (OSError, AttributeError):
             return "mbcs"
     return "utf-8"
-
-
-def run(args, timeout, cap, watch=None, overflow_fatal=False, encoding="utf-8", label=None):
-    """Run a program; (exit code, stdout, stderr), each at most cap bytes, decoded with surrogateescape. stderr is
-    kept apart so that a warning never reads as a listed name. watch() is called while it runs and may raise to
-    stop it. On a timeout, or more output than cap when overflow_fatal, the program and its children are ended
-    and ToolFailed is raised."""
-    label = label or os.path.basename(args[0])
-    kwargs = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                  cwd=os.path.dirname(args[0]), env=_environment(), close_fds=True)
-    if _WINDOWS:
-        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
-    else:
-        kwargs["start_new_session"] = True
-    try:
-        proc = subprocess.Popen(args, **kwargs)
-    except (OSError, ValueError) as e:
-        raise ToolFailed(label, "could not be started (%s)" % e) from None
-    # A child started before the assignment would escape the job; these programs start none.
-    job = _windows_job(proc) if _WINDOWS else None
-    bufs = (bytearray(), bytearray())
-    overflow = threading.Event()
-
-    def reader(stream, buf):
-        while True:
-            chunk = stream.read1(65536) if hasattr(stream, "read1") else stream.read(65536)
-            if not chunk:
-                return
-            room = cap - len(buf)
-            if room > 0:
-                buf.extend(chunk[:room])
-            if len(chunk) > room:
-                overflow.set()
-
-    threads = [threading.Thread(target=reader, args=(s, b), daemon=True) for s, b in zip((proc.stdout, proc.stderr), bufs)]
-    for t in threads:
-        t.start()
-    deadline = time.monotonic() + max(timeout, 0.0)
-    next_watch = 0.0
-    reason = None
-    try:
-        while proc.poll() is None:
-            now = time.monotonic()
-            if now > deadline:
-                reason = "did not finish within %d seconds" % timeout
-                break
-            if overflow_fatal and overflow.is_set():
-                reason = "wrote more output than %d bytes" % cap
-                break
-            if watch is not None and now >= next_watch:
-                watch()
-                next_watch = now + _WATCH_EVERY
-            try:
-                proc.wait(_POLL)
-            except subprocess.TimeoutExpired:
-                pass
-        if reason is not None:
-            _kill(proc, job)
-    except BaseException:
-        _kill(proc, job)
-        raise
-    finally:
-        try:
-            proc.wait(10)
-        except subprocess.TimeoutExpired:
-            pass
-        for t, stream in zip(threads, (proc.stdout, proc.stderr)):
-            t.join(5)
-            if not t.is_alive():
-                stream.close()
-        if job is not None:
-            job[0].CloseHandle(job[1])
-    out, err = (bytes(b).decode(encoding, "surrogateescape").lstrip("\ufeff") for b in bufs)
-    if reason is None and overflow_fatal and overflow.is_set():
-        reason = "wrote more output than %d bytes" % cap
-    if reason is not None:
-        raise ToolFailed(label, reason, _joined(out, err))
-    return proc.returncode, out, err
-
-
-def _joined(out, err):
-    return "\n".join(t for t in (err, out) if t.strip())
 
 
 def list_args(tool, archive):
@@ -694,6 +531,22 @@ def extract_args(tool, archive, list_file, out):
             "-C", out, "--null", "-T", list_file]
 
 
+def verify_args(tool, archive, list_file):
+    """UnRAR's or 7-Zip's command that reads the files of list_file and writes nothing."""
+    if tool.flavor == UNRAR:
+        return [tool.path, "t", "-c-", "-cfg-", "-p-", "-y", "-idq", "-scfl", "-scfr", "--", archive, "@" + list_file]
+    return [tool.path, "t", "-bd", "-bso0", "-bsp0", "-sccUTF-8", "-scsUTF-8", "-spd", "-r-", "-p" + _DUMMY_PASSWORD,
+            "-i@" + list_file, "--", archive]
+
+
+def _named(flavor, output):
+    """The archive paths a test run names, one a line: "<path>  - checksum error" (UnRAR), "ERROR: CRC Failed : <path>"
+    (7-Zip)."""
+    if flavor == UNRAR:
+        return {line.rpartition(" - ")[0].rstrip() for line in _lines(output)}
+    return {line.partition(" : ")[2] for line in _lines(output)}
+
+
 def list_file_bytes(tool, names):
     if tool.flavor == BSDTAR:
         encoding = _output_encoding(BSDTAR)
@@ -827,6 +680,16 @@ def _normal(name):
     return unicodedata.normalize("NFC", name.replace("\\", "/"))
 
 
+@contextlib.contextmanager
+def _work_folder(staging):
+    """A folder for one run of a program, removed with all it holds."""
+    work = tempfile.mkdtemp(prefix=WORK_PREFIX, dir=staging)
+    try:
+        yield work
+    finally:
+        _remove_tree(_long(work))
+
+
 class ExternalBackend:
     """The archive/ backend of one archive kind ("rar" or "7z"), through the first usable program."""
 
@@ -868,7 +731,7 @@ class ExternalBackend:
                 "the archive by hand and import the .max from that folder." % (kind, base, what))
 
     def _failure(self, archive, failures):
-        if any(_mentions_password(f.output) for f in failures):
+        if any(_mentions_password(f.output, f.names) for f in failures):
             return _archive.password_message(archive)
         detail = "; ".join("%s: %s%s" % (f.tool_label, f.detail, (" (%s)" % _short(f.output)) if f.output else "")
                            for f in failures)
@@ -914,35 +777,115 @@ class ExternalBackend:
             if names is None:
                 failures.append(ToolFailed(tool.label, "cannot ask for every file of the scene by its name"))
                 continue
-            work = tempfile.mkdtemp(prefix=WORK_PREFIX, dir=staging)
             try:
-                self._extract_with(tool, path, wanted, names, work, staging, budget)
+                with _work_folder(staging) as work:
+                    self._extract_with(tool, path, wanted, names, work, staging, budget)
                 return tool.label
             except ToolFailed as e:
+                e.names = [path, *names]
                 failures.append(e)
-            finally:
-                _remove_tree(_long(work))
         raise _error(self._failure(path, failures))
 
-    def _extract_with(self, tool, path, wanted, names, work, staging, budget):
+    def extract_proxies(self, path, wanted, staging, budget, labels):
+        """As extract(), for proxy files: (the labels of the programs that wrote them, the pairs of wanted whose data is
+        damaged, not written). labels: the programs that wrote the scene and its maps, the last one asked first.
+
+        All are asked for at once. Of a set a program stops at, the files its test names are left out and the others
+        asked for again; where it names none, the halves are, down to the damaged file. The next program is not asked
+        about data one found damaged: bsdtar writes some of it and says nothing."""
+        first = wanted[0][0].key[0]
+        tools = [first] + [t for t in self._usable(path) if t != first]
+        latest = labels[::-1]
+        tools.sort(key=lambda t: latest.index(t.label) if t.label in latest else len(latest))
+        asked, wrote, damaged = {}, [], set()
+        parts = [wanted]
+        while parts:
+            part = parts.pop()
+            failures = []
+            for tool in tools:
+                try:
+                    if tool not in asked:
+                        names = self._names_for(tool, path, wanted)
+                        if names is None:
+                            raise ToolFailed(tool.label, "cannot ask for every proxy file of the scene by its name")
+                        asked[tool] = {target: n for (_e, target), n in zip(wanted, names)}
+                    names = [asked[tool][target] for _e, target in part]
+                    with _work_folder(staging) as work:
+                        self._extract_with(tool, path, part, names, work, staging, budget)
+                    wrote.append(tool.label)
+                    break
+                except ToolFailed as e:
+                    # A solid archive names files that were not asked for in this run too.
+                    e.names = [path, *asked.get(tool, {}).values()]
+                    failures.append(e)
+                    if e.code not in _DATA_CODES[tool.flavor] or _mentions_password(e.output, e.names):
+                        continue
+                    bad = self._damaged(tool, path, part, names, e.output, staging, budget)
+                    if bad is None:
+                        continue
+                    damaged.update(bad)
+                    rest = [pair for pair in part if pair[1] not in bad]
+                    half = 0 if bad else len(rest) // 2
+                    parts += [p for p in (rest[half:], rest[:half]) if p]
+                    break
+            else:
+                raise _error(self._failure(path, failures))
+        return wrote, [pair for pair in wanted if pair[1] in damaged]
+
+    def _damaged(self, tool, path, part, names, output, staging, budget):
+        """The targets of part whose data made the program stop, none when it does not say which; None when the data is
+        not the cause, but the disk it writes to."""
+        targets = [target for _e, target in part]
+        with _work_folder(staging) as work:
+            if tool.flavor != BSDTAR:
+                list_file = self._write_names(tool, names, work)
+                try:
+                    code, out, err = self._run(tool, verify_args(tool, path, list_file), budget, budget.check_time)
+                except ToolFailed:
+                    return None
+                if code not in _DATA_CODES[tool.flavor]:
+                    return None
+                said = _named(tool.flavor, _joined(out, err))
+                return targets if len(part) == 1 else [t for t, n in zip(targets, names) if n in said]
+            # bsdtar has no such command (to stdout it pads some entries of a solid .rar without end): it names a failed
+            # write, and the disk takes a file of that name and size. An OSError here ends the unpack.
+            if _BSDTAR_WRITE.search(output):
+                return None
+            if len(part) > 1:
+                return []
+            size = part[0][0].size or 0
+            with open(os.path.join(_long(work), targets[0]), "xb") as f:
+                for at in range(0, size, _archive._CHUNK):
+                    f.write(bytes(min(_archive._CHUNK, size - at)))
+                    budget.check_time()
+            return targets
+
+    def _write_names(self, tool, names, work):
         list_file = os.path.join(work, "names.lst")
-        out = os.path.join(work, "out")
-        os.mkdir(out)
         with open(list_file, "xb") as f:
             f.write(list_file_bytes(tool, names))
+        return list_file
+
+    def _run(self, tool, args, budget, watch):
         remaining = budget.deadline - time.monotonic()
         if remaining <= 0:
             budget.check_time()
         try:
-            code, out_text, err_text = run(extract_args(tool, path, list_file, out), remaining, MESSAGE_OUTPUT_CAP,
-                                           watch=_watcher(_long(out), budget), encoding=_output_encoding(tool.flavor),
-                                           label=tool.label)
+            return run(args, remaining, MESSAGE_OUTPUT_CAP, watch=watch, encoding=_output_encoding(tool.flavor),
+                       label=tool.label)
         except ToolFailed:
             budget.check_time()     # a timeout of the pack's own budget ends everything
             raise
+
+    def _extract_with(self, tool, path, wanted, names, work, staging, budget):
+        list_file = self._write_names(tool, names, work)
+        out = os.path.join(work, "out")
+        os.mkdir(out)
+        code, out_text, err_text = self._run(tool, extract_args(tool, path, list_file, out), budget,
+                                             _watcher(_long(out), budget))
         text = _joined(out_text, err_text)
         if code != 0:
-            raise ToolFailed(tool.label, "exit code %d" % code, text)
+            raise ToolFailed(tool.label, "exit code %d" % code, text, code)
         found = collect(_long(out), tool.flavor != BSDTAR, tool.label, budget.limits.files + len(wanted) + 64)
         targets = {_archive.name_key(t): t for _e, t in wanted}
         extra = sorted(set(found) - set(targets))
@@ -960,6 +903,10 @@ class ExternalBackend:
             os.rename(src, os.path.join(_long(staging), target))
 
 
-def _mentions_password(output):
-    low = output.casefold()
+def _mentions_password(output, names=()):
+    """names: paths the program may repeat, which are not words of its own."""
+    low = output.casefold().replace("\\", "/")
+    for name in names:
+        name = name.casefold().replace("\\", "/")
+        low = low.replace(name, "").replace(name.rpartition("/")[2], "")
     return any(w in low for w in ("password", "encrypted", "encryption"))

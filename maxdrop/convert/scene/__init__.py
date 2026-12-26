@@ -67,11 +67,19 @@ A standard primitive (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tu
 builds from its parameters (convert.primitives) and from there on is a mesh like any other, Slice and hemispheres
 included; one convert.primitives refuses (a PrimitiveError) is a placeholder (an issue).
 
+A VRayProxy becomes the mesh of its .vrmesh, a Corona proxy that of its .cgeo (convert.proxies), flipped and scaled as
+it says, found by describe(..., files) with the names of assets; without them it is a placeholder. The proxies of one
+file, flip and scale share one mesh, as instances do: the first one's base object stands for the others' in the mesh
+key. A .cgeo has normals instead of smoothing groups: they make its sharp edges (normal_edges), which its Carrier takes
+through the modifiers evaluated on it (sharp) but not below a converted smoother. A file that is not found, an Alembic
+file, one the reader refuses and a mesh past convert.proxies.MAX_PROXY_CORNERS are a placeholder with an issue
+("proxy: ..."); desc.proxies_missing names the files not found.
+
 A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a primitive built
-here or a shape read here, when it has no object, or when the reader refuses its geometry or its record; placeholders
-counts them by the class name of the file's class directory ("" when there is none). A Dummy helper (a group head is
-one) and a Target (the node a target camera or light aims at) are EMPTYs too, but that is their conversion, not a
-placeholder. A group head keeps its members as children: that is how 3ds Max stores a group.
+here, a proxy or a shape read here, when it has no object, or when the reader refuses its geometry or its record;
+placeholders counts them by the class name of the file's class directory ("" when there is none). A Dummy helper (a
+group head is one) and a Target (the node a target camera or light aims at) are EMPTYs too, but that is their
+conversion, not a placeholder. A group head keeps its members as children: that is how 3ds Max stores a group.
 
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its
@@ -86,7 +94,8 @@ object space with the light node's offset baked, keyed (EMITTER, light base, mes
 its users; its area (mesh_area, object space) sets the radiance in lm and W. The mesh object's modifiers that render
 above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
 node.converted, with the light node's offset; build.emitters spreads the radiance over the mesh under them); the
-rest are an issue. A mesh light without such a
+rest are an issue. A CoronaLight of cylinder shape without an IES file read is such a MESH too: the side of its cylinder
+(_cylinder), keyed (EMITTER, light base, light base, None) whatever its nodes' scales. A mesh light without such a
 mesh, or a light whose parameters cannot be read, is an EMPTY with the reason as an
 issue, on every node, not counted as a placeholder. A VRayLight dome is an EMPTY too (its children
 stay placed), not a placeholder: the first dome node that is on (in walk order) gives desc.dome
@@ -98,7 +107,7 @@ the environment's map, VRaySky (convert.vraysky), CoronaSky (convert.coronasky) 
 describe(..., assets) takes the scene's reader.assets.AssetTable for the names of the web and IES files (read()
 reads it); describe(..., files), a convert.textures.TextureIndex, finds the IES file of a VRayIES or a photometric
 web light, read once per file (convert.ies.Lookup): the light's profile, and a VRayIES's power when it depends on it;
-without it the power is taken as the flux (an issue) and no light has a profile.
+without it the power is taken as the flux (an issue) and no light has a profile. It finds the proxies' files too.
 
 A camera (Free, Target, Physical, VRayPhysicalCamera) becomes a CAMERA (convert.cameras): the lens, sensor, shift,
 clipping and orthographic width that frame what 3ds Max renders. It is keyed by its base object index and, when its
@@ -110,8 +119,9 @@ size (None, or a size of None, when not stored: the report says so; an issue whe
 camera of the view 3ds Max renders (convert.cameras render_camera, with describe(..., views) the file's saved views;
 read() reads them), else the first camera: desc.camera_note says why when that view looks through no camera (the
 report's render line), an issue when the saved views cannot be read. Scene-level issues have the index None (the
-report labels them "scene") or a label of their own (ENVIRONMENT, TONE_MAPPING), a string the report uses as it is.
-With Corona current the exposure of its tone mapping (convert.tonemap) is desc.exposure; the scene camera's own comes
+report labels them "scene") or a label of their own (ENVIRONMENT, TONE_MAPPING, EXPOSURE_CONTROL), a string the report
+uses as it is. With V-Ray current the scene's exposure control (convert.exposure) gives the cameras their exposure.
+With Corona current the exposure of its tone mapping (convert.tonemap) is desc.exposure; the scene camera's comes
 before it (desc.view_exposure).
 
 Look At: the matrices of a node aimed by a Look At controller or a LookAt Constraint are the ones 3ds Max computes
@@ -120,15 +130,18 @@ LookAtDescription: the Track To constraint that keeps it aimed in Blender (built
 or why none can (a roll, the Y axis: Track To has no roll and no downward up axis).
 Modifiers are evaluated as a run from the bottom of the stack (stack.py): on a shape the Edit Splines at its bottom
 (stackeval.SHAPES) and an Extrude right above them, then the UVW Maps and the modifiers of a class convert.stackeval
-has an entry for (stackeval.REGISTRY: Smooth, Edit Mesh, Edit Poly, the FFDs, XForm, Noise, Attribute Holder; Skin
-and Morpher passed), in stack order; the first modifier that is neither ends the run, and what is above it is
-converted to Blender modifiers (below) or listed in node.modifiers, not applied. Per node: the run first (cached per
-run key and let go with the base's last node), then the Blender modifiers on what is above where it stopped, then
-the mesh description. The base mesh rides in a convert.stackeval Carrier (its kind and order from the base object's
-class); an evaluator gets it and returns a new one, or refuses: one issue "modifiers: <Class> not applied: <reason>"
-per run key, the mesh as it was below that modifier, the modifier and those above it then follow the rules of what
-is above the run. A class passed (its entry's passes: Skin, Morpher) leaves the mesh as it is and the run goes on;
-it stays in node.modifiers, not applied, with one issue "modifiers: <Class> is not applied: <reason>" on every node.
+has an entry for (stackeval.REGISTRY: Smooth, Edit Mesh, Edit Poly, the FFDs, XForm, Noise, Attribute Holder; Skin,
+Morpher and the displacement modifiers passed), in stack order; the first modifier that is neither ends the run, and
+what is above it is converted to Blender modifiers (below) or listed in node.modifiers, not applied. Per node: the
+run first (cached per run key and let go with the base's last node), then the Blender modifiers on what is above
+where it stopped, then the mesh description. The base mesh rides in a convert.stackeval Carrier (its kind and order
+from the base object's class); an evaluator gets it and returns a new one, or refuses: one issue
+"modifiers: <Class> not applied: <reason>" per run key, the mesh as it was below that modifier, the modifier and those
+above it then follow the rules of what is above the run. A class passed (its entry's passes: Skin, Morpher) leaves the
+mesh as it is and the run goes on; it stays in node.modifiers, not applied, with one issue
+"modifiers: <Class> is not applied: <reason>" on every node.
+A displacement modifier is passed too, in the run and above it: convert.displace makes a Displace of it, in
+node.converted, or names why not.
 Each evaluated or passed modifier adds its key part (stackeval.key_part: its index, its context's matrix and box,
 (derived object, slot) for per-node data, or the part its entry gives) to the mesh key, so instances share a mesh;
 the run key is the mesh key up to the last evaluated modifier. The positions are checked against single precision on
@@ -198,18 +211,20 @@ from .. import cameras, colors, extrude, ies, lights, modifiers as rules, primit
 from .descriptions import (
     MESH, CURVE, EMPTY, LIGHT, CAMERA, EMITTER, ADAPTIVE, UV_FIRST, UV_NAME, MAX_EDGE_MASKS, MAX_BUILT_CORNERS,
     MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE, SEAM_STAYS,
-    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, ChunkError, CurveError,
-    MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK, NO_TRACK_ROLL, NO_TRACK_AXIS,
-    look_at_description, MeshDescription, SplineDescription, CurveDescription, LayerDescription, SceneDescription,
-    blender_matrix, determinant3,
+    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, EXPOSURE_CONTROL,
+    ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK,
+    NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description, MeshDescription, SplineDescription, CurveDescription,
+    LayerDescription, SceneDescription, blender_matrix, determinant3,
 )
 from .meshes import (
     sharp_edges, open_edges, _open_loops, _merged_edges, rim_corners, _disjoint, mesh_area, valid_faces,
-    _reversed_loops, _positions, mesh_description,
+    _reversed_loops, _positions, mesh_description, normal_edges,
 )
 from .curves import _straight, segment_ids, curve_description, rectangular_section, _fits, _flat, sheared
 from .nodes import _dome, _light, _camera, _primitive, _shape, _curve
-from .emitters import _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_shape, _source_object, _mesh_of
+from .emitters import (
+    _cylinder, _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_shape, _source_object, _mesh_of,
+)
 from .stack import (
     _evaluated, _offset, _converted, _split, _mapping, _mapped_mesh, _name_zeroed, _extruded, _SHAPE_KIND, _SPENT_KIND,
     _EXTRUDE_KIND, _DROPPED, _Extrusions, _layer, _layer_descriptions, _out_of_sight, _class_name, _rest, _above, _Ran,

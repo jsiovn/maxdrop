@@ -357,15 +357,35 @@ def tree_size(node):
     return size(node)
 
 
-def first_image(node):
-    """The first Image of a graph, depth first, None without one."""
+def _nodes(node):
+    """The nodes of a graph, depth first, each once."""
     seen, stack = set(), [node]
     while stack:
         n = stack.pop()
         if id(n) in seen:
             continue
         seen.add(id(n))
-        if isinstance(n, Image):
-            return n
+        yield n
         stack.extend(reversed(_children(n)))
-    return None
+
+
+def images(node):
+    """The Images of a graph, depth first, each once."""
+    return (n for n in _nodes(node) if isinstance(n, Image))
+
+
+def channels(node):
+    """The map channels whose UV map a graph is drawn on (channel 0, the vertex color, is drawn on 1): none for a map
+    laid in object or world space."""
+    found = set()
+    for n in _nodes(node):
+        if hasattr(n, "mapping"):
+            found.add(n.mapping.channel or 1)
+        elif hasattr(n, "coords") and n.coords.source == EXPLICIT:
+            found.add(n.coords.channel or 1)
+    return found
+
+
+def first_image(node):
+    """The first Image of a graph, depth first, None without one."""
+    return next(images(node), None)

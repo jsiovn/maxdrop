@@ -5,6 +5,7 @@
 """Checks of cameras, render settings, extrusions, converted modifiers, curves, sections, modifier pivots and
 Look At."""
 import collections
+import contextlib
 import json
 import math
 
@@ -332,11 +333,17 @@ def check_converted(label, ob, node, o, meters, desc):
     else:
         check(label + ": no crease", crease is None or not any(d.value for d in crease.data))
     mods = list(ob.modifiers)
-    check(label + ": Blender modifiers in the converted order", [(m.type, m.name) for m in mods] ==
-          list(zip([c.kind for c in node.converted], _unique_names([c.name for c in node.converted]))),
+    from maxdrop.build.modifiers import DENSITY
+    dense = bool(node.converted) and node.converted[-1].displace is not None and \
+        node.converted[-1].displace.density is not None  # a displacement modifier's own subdivision, right below it
+    want = list(zip([c.kind for c in node.converted], _unique_names([c.name for c in node.converted])))
+    if dense:
+        want.insert(-1, ("SUBSURF", node.converted[-1].name + DENSITY))
+    check(label + ": Blender modifiers in the converted order", [(m.type, m.name) for m in mods] == want,
           str([(m.type, m.name) for m in mods]))
     if not node.converted:
         return
+    mods = [m for m in mods if not (dense and m.type == 'SUBSURF' and m.subdivision_type == 'SIMPLE')]
     for mod, c in zip(mods, node.converted):
         bad = [a for a, v in c.settings if not _setting_ok(getattr(mod, a), v)]
         check(label + ": %s settings" % mod.name, not bad and mod.show_viewport == c.show_viewport, str(bad))
@@ -351,6 +358,26 @@ def check_converted(label, ob, node, o, meters, desc):
                           1e-6), mirror and str(mirror.matrix_basis))
     if node.modifiers:
         return
+    with undisplaced(ob):  # 3ds Max's own mesh has no displacement either; checks_displaced has what it moves
+        _check_evaluated(label, ob, node, o, meters)
+
+
+@contextlib.contextmanager
+def undisplaced(ob, kinds=('DISPLACE', 'SIMPLE')):
+    """ob without its displacement modifiers' Displace and simple subdivision in the viewport (kinds: which)."""
+    off = [m for m in ob.modifiers if m.show_viewport and (
+        m.type if m.type != 'SUBSURF' else m.subdivision_type) in kinds]
+    for m in off:
+        m.show_viewport = False
+    try:
+        yield
+    finally:
+        for m in off:
+            m.show_viewport = True
+
+
+def _check_evaluated(label, ob, node, o, meters):
+    """The evaluated mesh of ob: 3ds Max's vertex and triangle counts, world box, shading and facing."""
     dg = bpy.context.evaluated_depsgraph_get()
     ev = ob.evaluated_get(dg)
     mesh = ev.to_mesh()

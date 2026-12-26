@@ -4,11 +4,14 @@
 
 """The reader against 3ds Max's oracle (tests/fixtures/<name>.oracle.json, docs/ORACLE.md) outside the material graph,
 on every committed fixture: every parameter of every light's and camera's blocks, the environment, the exposure
-control, the renderer's environment and exposure parameters and Corona's tone-mapping operators. No Blender.
+control, the renderer's environment, exposure and displacement parameters and Corona's tone-mapping operators; and the
+factors V-Ray renders under its exposure control (exposure_vray.measured.jsonl) against their rule. No Blender.
 
     python -I -m unittest discover tests
 """
 import glob
+import json
+import math
 import os
 import sys
 import types
@@ -52,8 +55,8 @@ COUNTS = {
     "controllers": {"Targetcamera": (9, 0, 0)},
     "corona_lights": {"CoronaLight": (510, 0, 0), "CoronaSun": (23, 0, 5), "renderer": (39, 0, 0),
                       "operators": (24, 0, 0)},
-    "environment": {"renderer": (28, 0, 0)},
-    "environment_owner": {"Skylight": (12, 0, 0), "renderer": (28, 0, 0)},
+    "environment": {"renderer": (37, 0, 0)},
+    "environment_owner": {"Skylight": (12, 0, 0), "renderer": (37, 0, 0)},
     "environment_sky": {"VRaySun": (30, 0, 0), "Skylight": (36, 0, 0)},
     "exposure": {"VRayPhysicalCamera": (305, 0, 0), "Physical": (56, 0, 0)},
     "lights_photometric": {"Free_Light": (192, 12, 16), "Free_Area": (48, 3, 4), "Free_Disc": (48, 3, 4),
@@ -68,14 +71,23 @@ COUNTS = {
     "vray_dome": {"VRayLight": (384, 18, 0)},
     "vray_lights": {"VRayLight": (832, 39, 0)},
     "vray_mesh_light": {"VRayLight": (256, 12, 0)},
-    "environment_vray_color": {"renderer": (28, 0, 0)},
-    "environment_vray_map": {"renderer": (28, 0, 0)},
-    "environment_dome": {"VRayLight": (64, 3, 0), "renderer": (28, 0, 0)},
-    "daylight_vray": {"VRaySun": (30, 0, 0), "renderer": (28, 0, 0)},
+    "environment_vray_color": {"renderer": (37, 0, 0)},
+    "environment_vray_map": {"renderer": (37, 0, 0)},
+    "environment_dome": {"VRayLight": (64, 3, 0), "renderer": (37, 0, 0)},
+    "daylight_vray": {"VRaySun": (30, 0, 0), "renderer": (37, 0, 0)},
     "corona_environment": {"CoronaLight": (30, 0, 0), "CoronaSun": (23, 0, 5), "renderer": (39, 0, 0),
                            "operators": (32, 0, 0)},
     # skipped: active, processBG, use_physical_camera_controls and the two white balance previews (transient)
-    "exposure_control": {"Physical": (112, 0, 0), "exposure_control": (18, 5, 0), "renderer": (28, 0, 0)},
+    "exposure_control": {"Physical": (112, 0, 0), "exposure_control": (18, 5, 0), "renderer": (37, 0, 0)},
+    "displacement_vray": {"renderer": (37, 0, 0)},
+    "displacement_vray_dense": {"renderer": (37, 0, 0)},
+    "proxy_voxels": {"renderer": (37, 0, 0)},
+    "corona_proxy": {"renderer": (39, 0, 0), "operators": (24, 0, 0)},
+    "displacement_corona": {"renderer": (39, 0, 0), "operators": (24, 0, 0)},
+    "displacement_corona_dense": {"renderer": (39, 0, 0), "operators": (24, 0, 0)},
+    # skipped: the camera picked in the control (VRayExposureControl below), its active and processBG (transient)
+    "exposure_vray": {"Freecamera": (9, 0, 0), "Physical": (56, 0, 0), "VRayPhysicalCamera": (122, 0, 0),
+                      "Omnilight": (24, 0, 0), "exposure_control": (10, 3, 0), "renderer": (37, 0, 0)},
 }
 
 
@@ -159,6 +171,51 @@ class SceneParity(unittest.TestCase):
                 self.assertEqual(found.get(name), COUNTS.get(name))
         self.assertEqual(self.used, set(KNOWN), "a KNOWN entry no fixture shows")
         self.assertTrue(all(c[0] > 0 for counts in found.values() for c in counts.values()), found)
+
+
+class VRayExposureControl(unittest.TestCase):
+    """exposure_vray: the camera picked in V-Ray's exposure control, which the oracle does not name, and the factors
+    V-Ray 5.2 rendered (exposure_vray.measured.jsonl, tools/fixtures/exposure_vray.ms) against the rule of
+    docs/FORMAT.md, "Exposure control, measured"."""
+    TOLERANCE = 1e-4  # relative: the picked camera's white balance moves a channel by 4e-4
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.path.join(ROOT, "tests", "fixtures", "exposure_vray.max")
+        with cfb.CompoundFile(path) as cf:
+            s = scene.Scene.from_file(cf)
+            control = own_blocks(s, s.refs(environment(s))[EXPOSURE_CONTROL_SLOT])[0][0]
+            cls.picked = s.node(control.param(51).values[0].index).name
+        oracle = _oracle(path)
+
+        def params(blocks):
+            return {p["id"]: p["value"] for p in blocks[0]["params"]}
+
+        cls.control = params(oracle["environment"]["exposure_control"]["blocks"])
+        cls.camera = params(next(n for n in oracle["nodes"] if n["name"] == cls.picked)["camera"]["blocks"])
+        with open(path[:-len(".max")] + ".measured.jsonl", encoding="ascii") as f:
+            cls.records = [json.loads(line) for line in f]
+
+    def test_the_picked_camera(self):
+        self.assertEqual((self.control[50], self.picked), (105, "FixtureVEPicked"))
+
+    def test_the_measured_factors(self):
+        control, camera = self.control, self.camera
+
+        def physical(iso, speed, f_number):
+            return 12.5 / math.pi * iso / speed / f_number ** 2
+
+        lens = (1.0 - camera[1] / camera[5]) ** 2  # focal length, target distance: millimeters, as the scene's unit
+        want = {105: (physical(camera[16], camera[12], camera[2]) * lens, camera[19]),  # the camera's white balance
+                106: (0.093897 * 2.0 ** -control[52], control[54]),
+                107: (physical(control[3], control[1], control[2]), control[54])}
+        self.assertEqual([(r["mode"], r["camera"]) for r in self.records], [(m, "FixtureVEFree") for m in want])
+        for record in self.records:
+            factor, balance = want[record["mode"]]
+            mean = sum(1.0 / b for b in balance) / 3.0
+            for got, expected in zip([record["factor"], *record["channels"]],
+                                     [factor, *(factor / b / mean for b in balance)]):
+                self.assertAlmostEqual(got / expected, 1.0, delta=self.TOLERANCE, msg=str(record))
 
 
 if __name__ == "__main__":

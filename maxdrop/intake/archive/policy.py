@@ -7,6 +7,8 @@ import dataclasses
 import errno
 import os
 import re
+import stat
+import struct
 import time
 import unicodedata
 from typing import Optional
@@ -52,7 +54,9 @@ _NOREPLACE = []  # [the rename, or None], loaded on first use
 
 IMAGE_EXTENSIONS = frozenset((
     "jpg", "jpeg", "png", "tif", "tiff", "tga", "bmp", "gif", "exr", "hdr", "psd", "dds", "webp", "jp2", "tx"))
-ASSET_EXTENSIONS = IMAGE_EXTENSIONS | {"ies"}
+# The mesh files a VRayProxy and a Corona proxy show.
+PROXY_EXTENSIONS = frozenset(("vrmesh", "cgeo"))
+ASSET_EXTENSIONS = IMAGE_EXTENSIONS | {"ies"} | PROXY_EXTENSIONS
 SCENE_EXTENSION = "max"
 
 MAX_NAME_LENGTH = 200
@@ -102,6 +106,24 @@ class Cancelled(PackError):
 
     def __init__(self, message="Unpacking was cancelled."):
         super().__init__(message)
+
+
+class _OverLimit(PackError):
+    """The files asked for are more than one pack may write or the disk holds: fewer of them may fit."""
+
+    def __init__(self, message, limit, needs=0):
+        super().__init__(message)
+        self.limit = limit  # what they are over, for a line of the report
+        self.needs = needs  # the free bytes the whole unpack asks for when the disk is short of them, else 0
+
+
+# Why a proxy file whose data in the archive is damaged is left out. Probably: bsdtar, for one, ends with the same exit
+# code for data it does not support.
+DAMAGED = "probably damaged, its data cannot be unpacked"
+
+
+class _DamagedEntry(PackError):
+    """The data of one entry cannot be unpacked: an unpack ends with it, except for a proxy file."""
 
 
 def password_message(path):
@@ -208,6 +230,37 @@ def kind(path):
         if head.startswith(magic):
             return k
     return None
+
+
+# A .cgeo starts with "C", the length of its text head and the head: lines, most of them "Key: value".
+_CGEO_LEAD = struct.Struct("<cI")
+_CGEO_HEAD_MAX = 1 << 16
+_CGEO_LINE = re.compile(rb"^Version:", re.MULTILINE)
+_VRMESH_MAGIC = b"vrmesh\0"
+
+
+def is_proxy(base):
+    return extension(base) in PROXY_EXTENSIONS
+
+
+def proxy_fault(path):
+    """Why the file at path is not the proxy file its name says, None when it starts as one does. Never stricter than
+    the reader of its kind (reader/vrmesh.py, reader/cgeo.py), which judges the rest. Anything but a regular file with
+    one link is not opened, and no fault: _check_staging refuses it."""
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+        return None
+    with open(path, "rb") as f:
+        if extension(os.path.basename(path)) == "vrmesh":
+            return None if f.read(len(_VRMESH_MAGIC)) == _VRMESH_MAGIC else \
+                "not a .vrmesh file of the layout V-Ray 5.2 writes"
+        lead = f.read(_CGEO_LEAD.size)
+        if len(lead) == _CGEO_LEAD.size:
+            first, length = _CGEO_LEAD.unpack(lead)
+            if first == b"C" and length <= min(_CGEO_HEAD_MAX, st.st_size - len(lead)) and _CGEO_LINE.search(
+                    f.read(length)):
+                return None
+    return "not a .cgeo file"
 
 
 def refused_reason(base):

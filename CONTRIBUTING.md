@@ -78,15 +78,15 @@ the same extension enabled from two repositories clashes.
 | `maxdrop/prefs.py` | The add-on preferences: version, Check for Updates, where scene packs are unpacked, texture search folders. |
 | `maxdrop/update.py` | Check for Updates. The only code that goes online. |
 | `maxdrop/compat.py` | What differs between Blender 4.2 and 5.2. |
-| `maxdrop/intake/` | Scene packs: `archive/` lists a `.zip`, `.rar` or `.7z` and unpacks the chosen `.max` with its maps into a flat folder; `external.py` runs the unpacker found on the computer for `.rar` and `.7z`. Plain Python, no `bpy`. |
+| `maxdrop/intake/` | Scene packs: `archive/` lists a `.zip`, `.rar` or `.7z` and unpacks the chosen `.max` with its maps into a flat folder; `external.py` finds the unpacker on the computer for `.rar` and `.7z` and checks what it wrote, `processes.py` runs it. Plain Python, no `bpy`. |
 | `site/index.html`, `tools/make_site.py` | The landing page and the script that fills it from `dist/index.json`. |
 | `tools/baseline.py`, `tools/baseline_import.py` | Measure one import: time, peak memory, counts ([docs/BASELINE.md](docs/BASELINE.md)). |
 | `tools/census.py` | Class census of one `.max`, no Blender: the objects per class, the nodes per base-object class and the modifier classes (`--json` for a machine-readable form). It names classes only, never a node, material, layer or the file, so its output from a scene that is not ours can be kept in notes ([docs/FORMAT.md](docs/FORMAT.md)). |
 | `tools/maxdiff.py` | Where two `.max` files differ, no Blender: stream by stream, and chunk path by chunk path in a chunked stream. Given three (A, A2, B: two saves of one scene, then the same scene with one setting changed), it prints only what differs between A and B but not between A and A2, so time stamps and other per-save noise drop out. Each difference shows payload bytes, which can hold names and paths: never paste its output from a scene that is not ours ([docs/FORMAT.md](docs/FORMAT.md)). |
 | `LICENSE`, `maxdrop/LICENSE` | The GPL v3 text, and the same file again so that it is in every zip. `tools/check_zip.py` checks a built zip for it. |
-| `tools/fixtures/*.ms`, `tools/sanitize_fixture.py`, `tools/check_fixture.py`, `tools/cfb.py` | The test files: the MAXScript that authors each one, the tool that blanks the user and computer name 3ds Max writes into a file, the check that refuses names and paths, and the compound-file reader both use. |
+| `tools/fixtures/*.ms`, `tools/fixtures/blank_cgeo.py`, `tools/sanitize_fixture.py`, `tools/check_fixture.py`, `tools/cfb.py` | The test files: the MAXScript that authors each one, the tool that blanks the creation date in a Corona proxy's file, the one that blanks the user and computer name 3ds Max writes into a file, the check that refuses names and paths, and the compound-file reader the last two use. |
 | `tools/oracle/dump_scene.ms`, `tools/oracle/dump_settings.ms` | Write what 3ds Max itself says about a scene as JSON (run the first, it loads the second): the `tests/fixtures/*.oracle.json` files the reader is checked against ([docs/ORACLE.md](docs/ORACLE.md)). |
-| `tests/` | `test_site.py`, `test_license.py`, `test_intake*.py`, `test_fixtures.py`, `test_oracle.py` and `unit/` (the reader and the no-bpy guard) in plain Python, `smoke_register.py`, `smoke_import.py` and `blender/` (inside Blender: `run.py` runs the fixture tests, whose checks are the `checks_*.py` beside it and whose expectations are in `tables.py`); `fixtures/` holds the test `.max` files with their 3ds Max oracle (`.oracle.json`) and `fixtures/packs/` the test scene packs. A test file too long to keep has siblings named after it (`test_texmaps*.py`), with what they share in a `*_support.py` beside them. |
+| `tests/` | `test_site.py`, `test_license.py`, `test_intake*.py`, `test_fixtures.py`, `test_blank_cgeo.py`, `test_oracle.py` and `unit/` (the reader and the no-bpy guard) in plain Python, `smoke_register.py`, `smoke_import.py` and `blender/` (inside Blender: `run.py` runs the fixture tests, whose checks are the `checks_*.py` beside it and whose expectations are in `tables.py`); `fixtures/` holds the test `.max` files with their 3ds Max oracle (`.oracle.json`) and `fixtures/packs/` the test scene packs. A test file too long to keep has siblings named after it (`test_texmaps*.py`), with what they share in a `*_support.py` beside them. |
 
 ## Test files
 
@@ -101,13 +101,20 @@ python -I tools/sanitize_fixture.py C:\maxdrop_fixtures\<name>.max   # blanks th
 python -I tools/check_fixture.py C:\maxdrop_fixtures\<name>.max      # must print "clean"
 ```
 
-The fixtures are saved with 3ds Max's gamma off (Preferences > Gamma and LUT), but gamma_swatches and
-gradients_gamma, whose scripts turn it on; `tests/unit/test_gamma.py` fails for a fixture saved under the other
-setting. Copy it into `tests/fixtures/` only then, regenerate its oracle (`MaxDropOracle.dumpFolder`, see
+The fixtures are saved with 3ds Max's gamma off (Preferences > Gamma and LUT), but gamma_swatches,
+gradients_gamma, displacement_vray, displacement_vray_dense, displacement_corona and displacement_corona_dense, whose
+scripts turn it on; `tests/unit/test_gamma.py`
+fails for a fixture saved under the other setting. Copy it into `tests/fixtures/` only then, regenerate its oracle (`MaxDropOracle.dumpFolder`, see
 [docs/ORACLE.md](docs/ORACLE.md)) and commit both files together. `tests/test_fixtures.py` runs the same check
 over every committed fixture. Keep each file under 1 MB and give every object and material a neutral name. The
 tools know how 3ds Max 2020 stores the two names; a file from another version that they cannot read is refused
-(`identity slots not found`) and needs the tools taught first.
+(`identity slots not found`) and needs the tools taught first. A file that is not a `.max` (a `.vrmesh`, a
+`.cgeo`) goes through `tools/check_fixture.py` alone, which also looks inside its compressed blocks and refuses a
+`.cgeo` that states its creation date. Blank the date first, on the copy in `tests/fixtures/`:
+
+```powershell
+python -I tools/fixtures/blank_cgeo.py tests/fixtures/<name>.cgeo    # the date's digits become 0, in place
+```
 
 A committed `.max` is the file its script saved then. A later change to the script that leaves the scene as it was
 (a guard, a comment) is committed without saving the file again, once a run of the changed script gives the same

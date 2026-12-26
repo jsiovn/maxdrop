@@ -32,6 +32,7 @@ reader_scene = importlib.import_module(_PKG + ".reader.scene")
 chunks = importlib.import_module(_PKG + ".reader.chunks")
 convert_scene = importlib.import_module(_PKG + ".convert.scene")
 convert_report = importlib.import_module(_PKG + ".convert.report")
+textures = importlib.import_module(_PKG + ".convert.textures")
 environment = importlib.import_module(_PKG + ".convert.environment")
 lights = importlib.import_module(_PKG + ".convert.lights")
 try:
@@ -130,6 +131,17 @@ class IssueKind(unittest.TestCase):
         self.assertEqual(first_open.issue_kind("map 12: graph cut"), "map N: graph cut")
         self.assertEqual(first_open.issue_kind("texture not loaded: wood.jpg (no image data)"),
                          "texture not loaded: <file> (no image data)")
+
+    def test_a_proxy_line_hides_its_file_name(self):
+        """convert/proxies.py quotes a name as Python does; one unquoted goes by its extension."""
+        for name in ("oak tree.vrmesh", "John's oak.vrmesh", "Sofa_01.cgeo", "oak's.ABC", "C:\\lib\\oak.vrmesh"):
+            for line, kind in (("proxy: %r not found", "proxy: <name> not found"),
+                               ("proxy: %r not read: an Alembic file", "proxy: <name> not read"),
+                               ("proxy: %r is animated (12 frames): its first frame is built",
+                                "proxy: <name> is animated (N frames)")):
+                self.assertEqual(first_open.issue_kind(line % name), kind)
+        for name in ("oak.vrmesh", "Sofa_01.cgeo", "oak.abc"):
+            self.assertEqual(first_open.issue_kind("proxy: %s not found" % name), "proxy: <file> not found")
 
     def test_a_texture_not_loaded_hides_any_file_name(self):
         self.assertEqual(first_open.issue_kind("texture not loaded: wall_diffuse.webp (no image data)"),
@@ -380,10 +392,11 @@ class FileCensus(unittest.TestCase):
                 self.assertFalse(first_open.accounting(rep, census, {"LIGHT": built - 1}, 0)[0]["lights"])
 
     def test_vray_domes_and_mesh_lights_balance(self):
-        """Each fixture's V-Ray lights add up, and no longer do with one of any kind dropped: a light object, a mesh
-        light, the dome that gave the World, or a light the report names."""
+        """Each fixture's lights add up, and no longer do with one of any kind dropped: a light object, a mesh
+        light (or a cylinder CoronaLight), the dome that gave the World, or a light the report names."""
         for name, built, emitters, domes in (("vray_dome.max", 3, 1, 2), ("vray_mesh_light.max", 0, 3, 0),
-                                             ("vray_lights.max", 11, 0, 1), ("environment_dome.max", 0, 0, 1)):
+                                             ("vray_lights.max", 11, 0, 1), ("environment_dome.max", 0, 0, 1),
+                                             ("corona_lights.max", 17, 1, 0)):
             census, desc = self.census(name)
             world = convert_report.world_line(desc.world, "World") if desc.world is not None else ""
             self.assertEqual((sum(n.kind == convert_scene.LIGHT for n in desc.nodes),
@@ -397,13 +410,26 @@ class FileCensus(unittest.TestCase):
             drops = [dict(issues=[y for y in desc.issues if y is not x]) for x in named]
             drops += [dict(built=built - 1)] if built else []
             drops += [dict(emitters=emitters - 1)] if emitters else []
-            drops += [dict(world="")] if world else []
+            drops += [dict(world="")] if domes else []
             with self.subTest(name):
                 self.assertEqual(lights_of(), (True, domes))
                 self.assertTrue(drops)
             for drop in drops:
                 with self.subTest(name, dropped=sorted(drop)):
                     self.assertFalse(lights_of(**drop)[0])
+
+    def test_proxies(self):
+        """The whole accounting of the fixtures with proxies, those with a mesh and the placeholders."""
+        for name in ("proxies.max", "proxy_voxels.max"):
+            census, _desc = self.census(name)
+            path = os.path.join(FIXTURES, name)
+            desc = convert_scene.read(path, files=textures.TextureIndex(path))
+            rep = convert_report.gather(desc)
+            checks, _counters = first_open.accounting(rep, census, {}, 0)
+            self.assertEqual([k for k, held in checks.items() if not held], [], name)
+            built = sum(1 for n in desc.nodes if n.class_name == "VRayProxy" and n.kind == convert_scene.MESH)
+            self.assertEqual(built + rep.placeholders["VRayProxy"],
+                             sum(1 for n in desc.nodes if n.class_name == "VRayProxy"), name)
 
     def test_cameras(self):
         census, desc = self.census("cameras.max")

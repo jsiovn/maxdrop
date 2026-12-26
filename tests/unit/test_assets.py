@@ -24,12 +24,23 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
                 "corona_light": 3, "vray_texmaps": 12, "texmap_wrappers": 17,
                 "falloff_curve": 2,
                 "corona_mix_blends": 1,
-                "layered": 3}  # no other fixture's material names a file
+                "layered": 3,
+                "displacement_vray": 1, "displacement_vray_dense": 1,  # one image, one record for all their Bitmaps
+                "displacement_corona": 1, "displacement_corona_dense": 1}  # the same, a CoronaBitmap among them
+# no other fixture's material names a file
+# maps a modifier holds, which the oracle does not list: {fixture: how many are Bitmaps or CoronaBitmaps}
+MODIFIER_BITMAPS = {"displacement_vray": 22, "displacement_vray_dense": 1, "displacement_corona": 11,
+                    "displacement_corona_dense": 1}
 # files no material names: lights_photometric's web and IES file (one asset for both)
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
                 "corona_lights": [("Photometric", "fixture_crn.ies")],  # corona_lights: a CoronaLight's IES file
                 # a Corona proxy's file, and one record for the two VRayProxy nodes that name the same file
-                "proxies": [("ExternalLink", "proxies.cgeo"), ("ExternalLink", "proxies.vrmesh")]}
+                "proxies": [("ExternalLink", "proxies.cgeo"), ("ExternalLink", "proxies.vrmesh")],
+                # proxy_voxels: one record per file its ten VRayProxy nodes name, found or not
+                "proxy_voxels": [("ExternalLink", "fixture_missing.abc"), ("ExternalLink", "fixture_missing.vrmesh"),
+                                 ("ExternalLink", "proxy_cut.vrmesh"), ("ExternalLink", "proxy_frames.vrmesh"),
+                                 ("ExternalLink", "proxy_voxels.vrmesh")],
+                "corona_proxy": [("ExternalLink", "corona_proxy.cgeo")]}  # one record for its six proxies
 # images no material names: vray_dome's dome texture
 DOME_ASSETS = {"vray_dome": [("Bitmap", "fixture_dome.png")],
                # environment: its environment map and V-Ray's GI environment map
@@ -55,11 +66,23 @@ classids = importlib.import_module(_PKG + ".reader.classids")
 scene = importlib.import_module(_PKG + ".reader.scene")
 pblock = importlib.import_module(_PKG + ".reader.pblock")
 materials = importlib.import_module(_PKG + ".reader.materials")
+modifiers = importlib.import_module(_PKG + ".reader.modifiers")
 assets = importlib.import_module(_PKG + ".reader.assets")
 AssetTable, AssetEntry = assets.AssetTable, assets.AssetEntry
 FILE_PARAMS = {"fileName": (classids.BITMAP_TEX, assets.BITMAP_FILE),
                "filename": (classids.CORONA_BITMAP, assets.CORONA_BITMAP_FILE),
                "HDRIMapName": (classids.VRAY_BITMAP, assets.VRAY_BITMAP_FILE)}  # oracle name -> class, param id
+
+
+def _modifier_maps(s):
+    """The maps the scene's modifiers hold, each once."""
+    reader, out = modifiers.Modifiers(s), []
+    for i in s.walk():
+        for m in reader.stack(s.node(i)).modifiers:
+            for _slot, block in sorted(m.blocks.items()):
+                out.extend(v.index for p in block if p.base_type == pblock.TEXMAP for v in p.values
+                           if v.index is not None and v.index not in out)
+    return out
 
 
 def wstr(text):
@@ -249,7 +272,16 @@ class FixtureTest(unittest.TestCase):
                     else:
                         self.assertEqual(assets.files_of(t, m), [], "%s %s" % (name, m.name))
                 self.assertEqual(found, expected)
-                checked += len(found)
+                # the maps of modifiers, which the oracle does not list: each names an asset record of the file
+                held = [assets.bitmap_file(t, g.get(i)) for i in _modifier_maps(s)
+                        if tuple(g.get(i).class_id) in (tuple(classids.BITMAP_TEX), tuple(classids.CORONA_BITMAP))]
+                self.assertNotIn(None, held)
+                self.assertEqual(len(held), MODIFIER_BITMAPS.get(name, 0))
+                if name in MODIFIER_BITMAPS:  # one record for every Bitmap of the image
+                    self.assertEqual({e.name for e in held} | set(found.values()), {"fixture_heights.png"})
+                    checked += len(t)
+                else:
+                    checked += len(found)
                 del cf
         self.assertEqual(checked, sum(ASSET_COUNTS.values()) + sum(len(v) for v in DOME_ASSETS.values()))
 

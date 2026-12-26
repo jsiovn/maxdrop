@@ -256,7 +256,8 @@ class TestMaterials(unittest.TestCase):
         report.add_materials(
             self.rep, 6, collections.Counter({"VRayMtl": 3, "Standard": 2}),
             conv_stats=stats(peeled=collections.Counter({"VRay2SidedMtl": 1, "Shell Material": 1}),
-                             unknown=collections.Counter({"FooMtl": 2}), issues=[(7, "wrapper: no sub-material")]),
+                             unknown=collections.Counter({"FooMtl": 2}), undisplaced={"why": {"VRayMtl": 2, "Standard": 1}},
+                             issues=[(7, "wrapper: no sub-material")]),
             tex_stats=stats(peeled=collections.Counter({"Falloff": 3}), unsupported=collections.Counter({"BarMap": 1}),
                             issues=[(9, "Mix 'm': its mix curve not converted")], approximated=collections.Counter()),
             lookup=lookup(found=("wood.jpg",), missing=("b.png", "A.png")),
@@ -266,7 +267,7 @@ class TestMaterials(unittest.TestCase):
         rep = self.rep
         self.assertEqual(rep.approximated, 1 + 1 + 3)
         self.assertEqual(rep.textures_missing, ["A.png", "b.png"])
-        self.assertEqual(rep.left_out, 2 + 1 + 2 + 2 + 2)  # grey, unsupported, sockets, issues, missing
+        self.assertEqual(rep.left_out, 2 + 3 + 1 + 2 + 2 + 2)  # grey, undisplaced, unsupported, sockets, issues, missing
 
     def test_text(self):
         self.assertEqual(self.rep.text().split("\n")[7:], [
@@ -276,9 +277,10 @@ class TestMaterials(unittest.TestCase):
             "Approximated:",
             "  Wrappers peeled to their sub-material, by class: Shell Material 1, VRay2SidedMtl 1",
             "  Maps peeled to the map below them, by class: Falloff 3",
-            "Material problems: 7 (listed under Not converted)",
+            "Material problems: 10 (listed under Not converted)",
             "Not converted:",
             "  Material classes without a rule (grey material), by class: FooMtl 2",
+            "  Material displacement not converted (why), by class: VRayMtl 2, Standard 1",
             "  Map classes without a map below (not used), by class: BarMap 1",
             "  Principled inputs not on Blender 4.2.23 (not set), materials: Thin Wall 2",
             "  Textures not found: 2",
@@ -292,13 +294,14 @@ class TestMaterials(unittest.TestCase):
     def test_summary_warns(self):
         self.assertEqual(self.rep.summary(), (
             "WARNING", "Imported box.max: 1 object, 1 mesh, 6 materials; 2 textures missing, 5 approximated, "
-                       "7 material problems. See the text MaxDrop Report."))
-        self.assertEqual(self.rep.material_problems, 2 + 1 + 2 + 2)  # grey, unsupported, sockets, issues
+                       "10 material problems. See the text MaxDrop Report."))
+        self.assertEqual(self.rep.material_problems, 2 + 3 + 1 + 2 + 2)  # grey, undisplaced, unsupported, sockets, issues
 
     def test_material_problems_named_apart(self):
         rep = report.gather(synthetic(), source="room.max", objects_built=6, meshes_built=2, dropped_uv_layers=1)
         report.add_materials(rep, 1, conv_stats=stats(peeled=collections.Counter(),
-                                                      unknown=collections.Counter({"FooMtl": 1}), issues=[]))
+                                                      unknown=collections.Counter({"FooMtl": 1}), undisplaced={},
+                                                      issues=[]))
         self.assertEqual(rep.material_problems, 1)
         self.assertEqual(rep.summary(), (
             "WARNING", "Imported room.max: 6 objects, 2 meshes, 1 material; 2 placeholders, 3 modifiers not applied, "
@@ -319,10 +322,19 @@ class TestMaterials(unittest.TestCase):
         self.assertEqual(rep.summary(), ("WARNING", "Imported box.max: 1 object, 1 mesh, 1 material; "
                                                     "1 material problem. See the text MaxDrop Report."))
 
+    def test_displacements_are_counted(self):
+        rep = report.gather(box(), source="box.max")
+        report.add_materials(rep, 6, displacements={report.MOVED: 2, report.BUMPED: 3, report.SKIPPED: 1})
+        lines = rep.text().split("\n")
+        self.assertEqual(lines[lines.index("Materials built: 6") + 1],
+                         "Material displacement: 2 move the surface, 3 show it as bump only, 1 skipped")
+        self.assertEqual(rep.material_problems, 0)  # each that does not move has a line of its own
+        self.assertNotIn("Material displacement: ", self.rep.text())
+
     def test_only_approximated_warns(self):
         rep = report.gather(box(), source="box.max")
         report.add_materials(rep, 1, {"VRayMtl": 1}, conv_stats=stats(
-            peeled=collections.Counter({"Shell Material": 1}), unknown=collections.Counter(), issues=[]))
+            peeled=collections.Counter({"Shell Material": 1}), unknown=collections.Counter(), undisplaced={}, issues=[]))
         self.assertEqual(rep.summary(), ("WARNING", "Imported box.max: 1 object, 1 mesh, 1 material; "
                                                     "1 approximated. See the text MaxDrop Report."))
         lines = rep.text().split("\n")

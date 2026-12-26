@@ -1,0 +1,1 @@
+{"name":"FixtureDCPlane","class":"CoronaDisplacementMod","map_class":"Bitmaptexture","params":[[100,"texmap",15,"FixtureDCPlaneMap"],[102,"waterLevel",0,0.5],[103,"levelMin",7,-1],[104,"levelMax",7,3],[101,"useWaterLevel",4,0],[105,"mapSource",1,1],[106,"overrideSize",4,0],[107,"sizeType",1,0],[108,"screenSize",0,2],[109,"worldSize",7,1]]}

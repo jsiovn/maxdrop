@@ -86,7 +86,8 @@ class Read(unittest.TestCase):
 
     def test_the_values_the_oracle_has(self):
         with open(os.path.join(FIXTURES, "environment.oracle.json"), encoding="ascii") as f:
-            params = {p["id"]: p["value"] for p in json.load(f)["renderer"]["blocks"][0]["params"]}
+            params = {p["id"]: p["value"] for b in json.load(f)["renderer"]["blocks"] if b["block_id"] == 7
+                      for p in b["params"]}
         found, issues = self.read()
         self.assertEqual(issues, [E.MATTE])
         for first, override, name in zip((GI, REFLECTION, REFRACTION), found, (GI_NAME, REFLECTION_NAME,

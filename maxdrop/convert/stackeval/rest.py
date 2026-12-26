@@ -8,6 +8,7 @@ stack_rest and stack_rest_b, the probes maxdrop-8gz.5.8 and maxdrop-8gz.6.13): t
     c, notes = attribute_holder(scene, modifier, carrier)   # the carrier as it is: applied, nothing to say
     reason = skin(scene, modifier)                           # the report's words after "Skin is not applied: "
     reason = morpher(scene, modifier)                        # the same for a Morpher
+    displacement(scene, modifier)                            # None: the scene walk names it
 
 An Attribute Holder changes nothing in any state: it is applied. A Skin and a Morpher are passed (the run goes on
 above them with the mesh they receive) but stay not applied: the mesh is the bind shape, or the base shape, which is
@@ -54,6 +55,13 @@ MORPHER_NAMED = 3  # channels named in a line; the others counted
 def attribute_holder(_scene, _modifier, carrier):
     """(carrier, no notes): an Attribute Holder changes nothing (stack_rest, also with a custom attribute)."""
     return carrier, ()
+
+
+def displacement(_scene, _modifier):
+    """None, a VRayDisplacementMod's and a CoronaDisplacementMod's: 3ds Max's stack goes on above them over the mesh as
+    it is without the displacement (displacement_vray.eval.jsonl, displacement_corona.eval.jsonl), which the renderer
+    adds. The scene walk names them, also those that are no part of a run (convert.displace)."""
+    return None
 
 
 def _matrix(chunk):

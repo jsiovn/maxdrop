@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""What the tests of a CoronaLight share (test_lights_corona.py, test_lights_corona_more.py): its values."""
+"""What the tests of a CoronaLight share (test_lights_corona.py, test_lights_corona_cylinder.py,
+test_lights_corona_more.py): its values."""
 from . import lights_support as support
 
 L, colors = support.L, support.colors
@@ -19,3 +20,8 @@ def light(**changes):
 
 def describe(scale=1.0, meters=support.MM, swatches=colors.GAMMA_ON, **changes):
     return L.describe(1, "x", light(**changes), meters, swatches, scale)
+
+
+def cylinder(meters=support.MM, swatches=colors.GAMMA_ON, **changes):
+    """(EmitterDescription, issues) of a CoronaLight of cylinder shape."""
+    return L.corona_cylinder(1, "x", light(shape=L.CRN_CYLINDER, **changes), meters, swatches)

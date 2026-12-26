@@ -13,8 +13,8 @@ import time
 from .policy import (
     _AT_FDCWD, _CANDIDATES, _COPY_DEPTH, _COPY_VISIT_MAX, _MARKER_READ_MAX, _NOREPLACE, _NOREPLACE_UNSUPPORTED,
     _RENAME_EXCL, _RENAME_NOREPLACE, _RESERVATION_STALE_SECONDS, _STALE_SECONDS, _TAKEN_ASIDE, ASSET_EXTENSIONS,
-    extension, MARKER, MARKER_FORMAT, name_key, PackError, RECLAIM_PREFIX, refused_reason, RESERVATION, SCENE_EXTENSION,
-    STAGING_PREFIX,
+    extension, is_proxy, MARKER, MARKER_FORMAT, name_key, PackError, PROXY_EXTENSIONS, RECLAIM_PREFIX, refused_reason,
+    RESERVATION, SCENE_EXTENSION, STAGING_PREFIX,
 )
 from .zips import _WIN_LINK_TAGS, _WIN_REPARSE_POINT
 
@@ -34,14 +34,21 @@ def _wanted_at(wanted, max_path):
     if not callable(wanted):
         return wanted
     names = wanted(max_path)
-    # A scene also names proxies, xrefs and the like, which are never written: they would only swell the marker.
+    # A scene also names xrefs and the like, which are never written: they would only swell the marker.
     return None if names is None else {name_key(n) for n in names if extension(n) in ASSET_EXTENSIONS}
+
+
+def _strings(value):
+    """The strings of a list a marker holds; none for anything else."""
+    return {v for v in value if isinstance(v, str)} if isinstance(value, list) else set()
 
 
 def _marker_matches(marker, ident, scene_name, wanted=None, max_path=None):
     """wanted: the name_key() set asked for now, None for every asset, or a references callable (asked about
-    max_path, the folder's .max, only when the folder was unpacked with a filter). A folder unpacked with a filter
-    serves only a request it covers."""
+    max_path, the folder's .max, only when the marker alone does not decide). A folder unpacked with a filter serves
+    only a request it covers. One unpacked without a filter holds every file of the kinds its version wrote: the
+    marker's "proxies" names the proxy kinds; without them (MaxDrop 1.3.0) it serves only a scene that names no
+    proxy file, or whose names cannot be read."""
     stored_scene = marker.get("scene") if marker is not None else None
     if isinstance(stored_scene, str):
         stored_scene = stored_scene.replace("\\", "/")  # an earlier version kept the \ of UnRAR's listing
@@ -50,16 +57,37 @@ def _marker_matches(marker, ident, scene_name, wanted=None, max_path=None):
         return False
     stored = marker.get("wanted")
     if stored is None:
-        return True
+        if PROXY_EXTENSIONS <= _strings(marker.get("proxies")):
+            return True
+        wanted = _wanted_at(wanted, max_path)
+        return wanted is None or not any(is_proxy(n) for n in wanted)
     if not isinstance(stored, list):
         return False
     wanted = _wanted_at(wanted, max_path)
-    return wanted is not None and wanted <= set(stored)
+    return wanted is not None and wanted <= _strings(stored)
 
 
-def _write_marker(folder, ident, scene_name, files, wanted=None):
+def _left_for_space(marker):
+    """(the free bytes a whole unpack needs, the names of the proxy files left out) of a folder unpacked while the disk
+    was short of them, as its marker's "no_space" says; (0, []) for any other."""
+    value = marker.get("no_space") if marker is not None else None
+    needs = value.get("needs") if isinstance(value, dict) else None
+    return (needs, sorted(_strings(value.get("files")))) if isinstance(needs, int) and needs > 0 else (0, [])
+
+
+def _has_space(folder, needs):
+    try:
+        return shutil.disk_usage(folder).free >= needs
+    except OSError:
+        return False
+
+
+def _write_marker(folder, ident, scene_name, files, wanted=None, no_space=None):
+    """no_space: (needs, names) as _left_for_space gives them, None when nothing was left out for it."""
     data = dict(ident, format=MARKER_FORMAT, scene=scene_name, files=files,
-                wanted=None if wanted is None else sorted(wanted))
+                wanted=None if wanted is None else sorted(wanted), proxies=sorted(PROXY_EXTENSIONS))
+    if no_space is not None:
+        data["no_space"] = {"needs": no_space[0], "files": no_space[1]}
     with open(os.path.join(folder, MARKER), "x", encoding="utf-8") as f:
         json.dump(data, f, indent=1, sort_keys=True)
 
@@ -72,9 +100,9 @@ def _write_reservation(folder, ident, maps):
 def _stale_reservation(folder, ident):
     """The files of a destination an unpack of this pack (ident) reserved and never finished, or None. Stale only
     when the folder is a real one holding regular files only: its reservation file, untouched for
-    _RESERVATION_STALE_SECONDS, and some of the maps that file lists; no marker and no .max (a folder whose scene
-    was moved is complete but for its marker, and may be in use already). The file may come from an archive
-    extracted by hand: it must name this pack, and listed names count only as maps the policy allows. Judged from
+    _RESERVATION_STALE_SECONDS, and some of the maps and proxy files that file lists; no marker and no .max (a folder
+    whose scene was moved is complete but for its marker, and may be in use already). The file may come from an archive
+    extracted by hand: it must name this pack, and listed names count only when the policy allows them. Judged from
     the scan, never from the stored names."""
     if _is_link(folder) or not os.path.lexists(os.path.join(folder, RESERVATION)):
         return None
@@ -320,7 +348,8 @@ def _candidates(parent, name):
 
 def _probe(folder, scene, ident, wanted):
     """What a candidate folder offers for the scene: "free", "stale" (a reservation a crash left, which unpack()
-    clears), ("reused" | "in_place", .max path), or None (taken: never written into)."""
+    clears), ("reused" | "in_place", .max path), ("short", .max path, bytes: _left_for_space), or None (taken: never
+    written into)."""
     if not os.path.lexists(folder):
         return "free"
     if _is_link(folder) or not os.path.isdir(folder):
@@ -331,7 +360,8 @@ def _probe(folder, scene, ident, wanted):
     if marker is not None:
         max_path = os.path.join(folder, scene.base)
         if os.path.isfile(max_path) and _marker_matches(marker, ident, scene.name, wanted, max_path):
-            return ("reused", max_path)
+            needs, _names = _left_for_space(marker)
+            return ("short", max_path, needs) if needs else ("reused", max_path)
         return None
     found = _find_copy(folder, scene.base)
     return ("in_place", found) if found else None
@@ -345,18 +375,24 @@ def _safe_stem(name, fallback):
 def _offer(folders, scene, ident, wanted):
     """The first candidate to reuse, use in place or write into, as _destination returns it; None when every one
     is taken. A stale reservation is written into only when no later existing candidate serves: a retry after the
-    crash may have completed one."""
-    stale = None
+    crash may have completed one. So is a folder without the proxy files the disk had no room for reused only when no
+    later one serves, and only while there is still no room."""
+    stale = free = short = None
     for i, folder in enumerate(folders):
         found = _probe(folder, scene, ident, wanted)
         if found == "stale":
             stale = i if stale is None else stale
         elif found == "free":
-            i = i if stale is None else stale
-            return ("free", folders[i], None, folders[i:])
+            free = i
+            break
+        elif found and found[0] == "short":
+            short = found if short is None else short
         elif found:
             return found
-    return None if stale is None else ("free", folders[stale], None, folders[stale:])
+    at = free if stale is None else stale
+    if short is not None and (at is None or not _has_space(os.path.dirname(folders[0]), short[2])):
+        return ("reused", short[1])
+    return None if at is None else ("free", folders[at], None, folders[at:])
 
 
 def _destination(path, dest_parent, scene, several, ident, wanted):
@@ -414,9 +450,9 @@ def _only_marker(folder):
 
 
 def _refilled(folder):
-    """A folder a clear took aside holds more than a stale one can (_stale_reservation: its reservation file and
-    maps, regular files only): a marker, a .max, anything else. Another unpack had filled it anew, or it holds a
-    file this code never wrote. True when it cannot be read: kept."""
+    """A folder a clear took aside holds more than a stale one can (_stale_reservation: its reservation file,
+    maps and proxy files, regular files only): a marker, a .max, anything else. Another unpack had filled it anew, or
+    it holds a file this code never wrote. True when it cannot be read: kept."""
     reservation = name_key(RESERVATION)
     try:
         with os.scandir(folder) as it:

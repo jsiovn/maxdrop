@@ -40,7 +40,7 @@ import os
 
 from .. import pathnames
 from ..reader import controllers
-from . import environment, lights, textures
+from . import environment, lights, proxies, textures
 
 MAX_LISTED = 50
 APPLIED, CONVERTED, IGNORED = "applied", "converted", "ignored"
@@ -52,6 +52,7 @@ NOT_APPLIED = " (not applied: the file has no camera)"
 NO_STOPS = " (not applied: it adds no stops, and the file has no camera)"
 EARLIER_EXPOSURE = " (not applied: %s, imported before it, gave the scene camera or the exposure)"
 OWN_EXPOSURE = " (its own, in place of %s)"  # the scene camera's, over that of Corona's tone mapping
+MOVED, BUMPED, SKIPPED = "moved", "bumped", "skipped"  # what became of a material's displacement: Report.displacements
 UNKNOWN_CONTROLLER = "transform: " + controllers.UNKNOWN_CLASS  # convert.scene's wording of that issue
 
 
@@ -64,9 +65,10 @@ class Report:
                  "hidden_layers", "hidden", "unrenderable", "frozen", "groups", "placeholders", "unknown_controllers", "modifiers",
                  "modifiers_applied", "modifiers_converted",
                  "dropped_uv_layers", "unknown_controller_nodes", "geometry_errors", "issues", "pack", "pack_name",
-                 "materials_built", "materials", "wrappers", "grey_materials", "maps_peeled", "maps_unsupported",
+                 "materials_built", "materials", "wrappers", "grey_materials", "undisplaced", "displacements", "maps_peeled", "maps_unsupported",
                  "maps_approximated",
                  "sockets_skipped", "blender", "textures_found", "textures_missing", "texture_search_stopped",
+                 "proxies_missing",
                  "material_issues", "swatches", "world", "exposure", "exposure_source", "exposure_others")
 
     def __init__(self, source=""):
@@ -75,8 +77,8 @@ class Report:
         self.curves_built = self.lights_built = self.cameras_built = 0
         self.scene_camera = self.render_size = None  # the scene camera's name; "W x H" or NO_RENDER_SIZE
         self.scene_camera_note = None  # why the scene camera is the first one, when that is no issue
-        self.exposure = None  # the scene's view exposure (stops): the scene camera's, else Corona's
-        self.exposure_source = ""  # whose it is when Corona's tone mapping has one, and that it is not applied
+        self.exposure = None  # the scene's view exposure (stops): the scene camera's, else Corona's (view_exposure)
+        self.exposure_source = ""  # whose it is, an exposure control's or Corona's, and that it is not applied
         self.exposure_others = []  # [(camera name, its exposure or None)] of the cameras whose exposure differs
         self.hidden = self.unrenderable = self.frozen = self.groups = self.dropped_uv_layers = 0
         self.unknown_controller_nodes = 0  # their issues, listed by class in unknown_controllers instead
@@ -91,12 +93,16 @@ class Report:
         self.materials = collections.Counter()  # class name -> materials converted by its rule
         self.wrappers = collections.Counter()  # class name -> wrapper objects peeled
         self.grey_materials = collections.Counter()  # class name -> materials without a rule, made grey
+        # reason -> {class name: materials whose displacement map does not count for it}
+        self.undisplaced = collections.defaultdict(collections.Counter)
+        self.displacements = collections.Counter()  # MOVED, BUMPED or SKIPPED -> materials; the last two have a line each
         self.maps_peeled = collections.Counter()  # class name -> map objects peeled to the map below
         self.maps_unsupported = collections.Counter()  # class name -> map objects without a usable map below
         self.maps_approximated = collections.Counter()  # class name -> map objects drawn with Blender's own pattern
         self.sockets_skipped = collections.Counter()  # Principled input name -> materials that needed it
         self.textures_found = []  # [(lookup rule name, files found)] in lookup order
         self.textures_missing, self.texture_search_stopped, self.material_issues = [], [], []
+        self.proxies_missing = []  # a file name per issue that says so (its placeholder is what is left out)
         self.swatches = ""  # how color swatches were made linear (the scene's gamma)
         self.world = ""  # what the scene's World is now, and the World it replaced (world_line)
 
@@ -114,24 +120,25 @@ class Report:
 
     @property
     def material_problems(self):
-        """The problems of the materials (part of left_out): materials without a rule, maps without a usable map
-        below, Principled inputs this Blender lacks (per material) and the material issues of the converters and
-        the builder. The swatch rule's note is not one: it is about the whole scene, an other issue."""
+        """The problems of the materials (part of left_out): materials without a rule, displacement maps not used, maps
+        without a usable map below, Principled inputs this Blender lacks (per material) and the material issues of the
+        converters and the builder. The swatch rule's note is not one: it is about the whole scene, an other issue."""
         return (sum(self.grey_materials.values()) + sum(self.maps_unsupported.values())
-                + sum(self.sockets_skipped.values()) + len(self.material_issues))
+                + sum(self.sockets_skipped.values()) + sum(sum(c.values()) for c in self.undisplaced.values())
+                + len(self.material_issues))
 
     @property
     def left_out(self):
-        """How many things were not converted: placeholders, nodes with modifiers not applied, texture files not
-        found, and the issues (_problems)."""
+        """How many things were not converted: placeholders (a proxy whose file was not found is one, its issue adds
+        nothing), nodes with modifiers not applied, texture files not found, and the issues (_problems)."""
         return (sum(self.placeholders.values()) + sum(self.modifiers.values()) + len(self.textures_missing)
                 + self._problems())
 
     def _problems(self):
-        """UV channels without room, unknown controllers, geometry errors, other issues and the material
-        problems."""
-        return (len(self.geometry_errors) + len(self.issues) + self.dropped_uv_layers + self.unknown_controller_nodes
-                + self.material_problems)
+        """UV channels without room, unknown controllers, geometry errors, other issues but those of proxy files not
+        found, and the material problems."""
+        return (len(self.geometry_errors) + len(self.issues) - len(self.proxies_missing) + self.dropped_uv_layers
+                + self.unknown_controller_nodes + self.material_problems)
 
     def summary(self):
         """(level, one line) for the operator's report."""
@@ -196,6 +203,9 @@ class Report:
         if self.materials_built is not None:
             lines.append("Materials built: %d" % self.materials_built
                          + (" (converted by class: %s)" % _counts(self.materials) if self.materials else ""))
+        if self.displacements:
+            lines.append("Material displacement: %d move the surface, %d show it as bump only, %d skipped" % tuple(
+                self.displacements[k] for k in (MOVED, BUMPED, SKIPPED)))
         if self.swatches:
             lines.append(self.swatches)
         if self.textures_found:
@@ -229,15 +239,19 @@ class Report:
             lines.append("  UV channels past Blender's limit: %d" % self.dropped_uv_layers)
         if self.grey_materials:
             lines.append("  Material classes without a rule (grey material), by class: " + _counts(self.grey_materials))
+        for reason, classes in sorted(self.undisplaced.items()):
+            lines.append("  Material displacement not converted (%s), by class: %s" % (reason, _counts(classes)))
         if self.maps_unsupported:
             lines.append("  Map classes without a map below (not used), by class: " + _counts(self.maps_unsupported))
         if self.sockets_skipped:
             lines.append("  Principled inputs not on Blender %s (not set), materials: %s" % (
                 self.blender or "this version", _counts(self.sockets_skipped)))
-        if self.textures_missing:
-            where = _in_pack(self.pack)
-            lines.append("  Textures not found: %d" % len(self.textures_missing))
-            lines += _listed([name + where(name) for name in self.textures_missing])
+        for title, files in (("Textures", self.textures_missing),
+                             ("Proxy files", proxies.names(self.proxies_missing))):
+            if files:
+                where = _in_pack(self.pack)
+                lines.append("  %s not found: %d" % (title, len(files)))
+                lines += _listed([name + where(name) for name in files])
         for title, items in (("Geometry errors", self.geometry_errors), ("Material issues", self.material_issues),
                              ("Other issues", self.issues)):
             if items:
@@ -376,6 +390,8 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
         rep.add_modifiers(CONVERTED, [m.class_name for m in getattr(node, "converted", ())])
     rep.placeholders.update(desc.placeholders)
     rep.unknown_controllers.update(desc.unknown_controllers)
+    rep.proxies_missing = list(getattr(desc, "proxies_missing", ()))
+    rep.textures_missing = list(getattr(desc, "textures_missing", ()))
     labels = {node.index: node.name or "object %d" % node.index for node in desc.nodes}
     corona = getattr(desc, "exposure", None)
     if camera is not None:
@@ -384,6 +400,8 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
         cds = list(getattr(desc, "cameras", {}).values())
         own = next((cd for cd in cds if camera in cd.users), None)
         rep.exposure = own.exposure if own is not None else None
+        if own is not None and own.exposure_source:
+            rep.exposure_source = " (%s)" % own.exposure_source
         if corona is not None:
             rep.exposure_source = " (%s)" % corona.source if rep.exposure is None else OWN_EXPOSURE % corona.source
             cds = [cd for cd in cds if cd.exposure is not None]  # one without an exposure of its own gets Corona's too
@@ -427,13 +445,14 @@ def search_stopped(lookup):
 
 
 def add_materials(rep, materials_built, classes=(), conv_stats=None, tex_stats=None, lookup=None, sockets=(),
-                  blender="", swatches=None, build_issues=()):
+                  blender="", swatches=None, build_issues=(), displacements=()):
     """Add what the material import did to rep: materials_built (Blender materials made), classes {class name:
     materials converted by a rule} and sockets {Principled input name: materials that needed it} from
-    build.materials; conv_stats (peeled, unknown, issues), tex_stats (peeled, unsupported, approximated, issues) and
+    build.materials; conv_stats (peeled, unknown, undisplaced, issues), tex_stats (peeled, unsupported, approximated, issues) and
     lookup (a TextureReport: found, missing, truncated) from the converters; blender: the version the sockets are
     missing from; swatches: the converters' convert.colors.Swatches (its line; its note, set when the scene's gamma
-    was not found, an issue); build_issues: build.materials' [(Blender material label, reason)], material issues too.
+    was not found, an issue); build_issues: build.materials' [(Blender material label, reason)], material issues too;
+    displacements: build.materials' {MOVED, BUMPED or SKIPPED: materials}.
     """
     rep.materials_built, rep.blender = materials_built, blender
     if swatches is not None:
@@ -442,9 +461,12 @@ def add_materials(rep, materials_built, classes=(), conv_stats=None, tex_stats=N
             rep.issues.append(("color swatches", swatches.note))
     rep.materials.update(classes)
     rep.sockets_skipped.update(sockets)
+    rep.displacements.update(displacements)
     if conv_stats is not None:
         rep.wrappers.update(conv_stats.peeled)
         rep.grey_materials.update(conv_stats.unknown)
+        for reason, by_class in conv_stats.undisplaced.items():
+            rep.undisplaced[reason].update(by_class)
         rep.material_issues.extend(("object %d" % index, reason) for index, reason in conv_stats.issues)
     if tex_stats is not None:
         rep.maps_peeled.update(tex_stats.peeled)
@@ -453,7 +475,8 @@ def add_materials(rep, materials_built, classes=(), conv_stats=None, tex_stats=N
         rep.material_issues.extend(("object %d" % index, reason) for index, reason in tex_stats.issues)
     if lookup is not None:
         rep.textures_found = [(textures.RULE_NAMES[r], lookup.found.get(r, 0)) for r in textures.RULES]
-        rep.textures_missing = list(lookup.missing)
+        rep.textures_missing = sorted({x.lower(): x for x in rep.textures_missing + lookup.missing}.values(),
+                                      key=str.lower)  # a displacement modifier's (gather) may be a material's too
         rep.texture_search_stopped = search_stopped(lookup)
     rep.material_issues.extend(build_issues)
     return rep

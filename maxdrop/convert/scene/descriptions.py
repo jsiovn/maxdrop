@@ -9,7 +9,9 @@ from ...reader import chunks
 
 
 MESH, CURVE, EMPTY, LIGHT, CAMERA = "MESH", "CURVE", "EMPTY", "LIGHT", "CAMERA"
-EMITTER = "emitter"  # an emitter mesh's key: (EMITTER, light base, mesh base object index, the light node's offset)
+# an emitter mesh's key: (EMITTER, light base, mesh base object index, the light node's offset); a cylinder
+# CoronaLight's: (EMITTER, light base, light base, None)
+EMITTER = "emitter"
 ADAPTIVE = 12  # Blender's default curve resolution, for a shape 3ds Max interpolates adaptively
 UV_FIRST = "UVMap"
 UV_NAME = "UVChannel_%d"
@@ -43,6 +45,7 @@ OFFSET = "its object is offset from its pivot: the camera looks from the pivot, 
 NO_RECEIVE = "shadows: Receive Shadows is off: Blender has no such switch per object, it receives shadows"
 ENVIRONMENT = "environment"  # the label of an issue of the scene's environment (no node holds it)
 TONE_MAPPING = "tone mapping"  # the same for Corona's tone mapping
+EXPOSURE_CONTROL = "exposure control"  # the same for the scene's exposure control
 
 ChunkError = chunks.ChunkError
 
@@ -81,16 +84,19 @@ class NodeDescription:
     receive_shadows those it renders with (its layer's when By Layer); sheared whether matrix has shear (see
     sheared()); converted the modifiers that become Blender modifiers (convert.modifiers ModifierDescriptions,
     bottom first); look_at the LookAtDescription of a Look At controller aimed at a node, else None; emitter the
-    key into SceneDescription.emitters of a mesh light's MESH node (its mesh an emitter mesh), else None."""
+    key into SceneDescription.emitters of a mesh light's or cylinder CoronaLight's MESH node (its mesh an emitter
+    mesh), else None;
+    displacements the convert.displace Facts of the displacement modifiers that count on a MESH node, whether they
+    become a Displace modifier (in converted then) or not: whose map each displaces by, with which numbers."""
     __slots__ = ("index", "name", "parent", "matrix", "world", "kind", "mesh", "class_name", "mirrored",
                  "modifiers", "layer", "hidden", "frozen", "renderable", "group_head", "group_member", "sheared",
                  "curve", "applied", "converted", "look_at", "light", "camera", "cast_shadows", "receive_shadows",
-                 "emitter")
+                 "emitter", "displacements")
 
     def __init__(self, index, name, parent, matrix, world, kind, mesh, class_name, mirrored, modifiers, layer=None,
                  hidden=False, frozen=False, renderable=True, group_head=False, group_member=False, sheared=False,
                  curve=None, applied=(), converted=(), look_at=None, light=None, camera=None, cast_shadows=True,
-                 receive_shadows=True, emitter=None):
+                 receive_shadows=True, emitter=None, displacements=()):
         self.index, self.name, self.parent, self.matrix, self.world = index, name, parent, matrix, world
         self.kind, self.mesh, self.class_name, self.mirrored, self.modifiers = kind, mesh, class_name, mirrored, \
             modifiers
@@ -99,6 +105,7 @@ class NodeDescription:
         self.curve, self.applied, self.converted, self.look_at = curve, applied, converted, look_at
         self.light, self.camera = light, camera
         self.cast_shadows, self.receive_shadows, self.emitter = cast_shadows, receive_shadows, emitter
+        self.displacements = displacements
 
     def __repr__(self):
         return "NodeDescription(%d, %r, %s, parent=%r)" % (self.index, self.name, self.kind, self.parent)
@@ -210,15 +217,16 @@ class SceneDescription:
     convert.lights.LightDescription} and cameras {key: convert.cameras.CameraDescription} in order of first use,
     dome the convert.lights.DomeDescription of the first dome light that is on (None without one), world the
     convert.environment.WorldDescription (None: nothing in the file gives a World), emitters {light
-    base object index: convert.lights.EmitterDescription} of the mesh lights built as emissive meshes,
+    base object index: convert.lights.EmitterDescription} of the lights built as emissive meshes,
     camera the scene camera's node index, camera_note why it is the first camera when that is no issue (None: the
     view 3ds Max renders, or an issue says why), render the convert.cameras.RenderSettings (None when not stored),
     exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per
     file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
-    unknown_controllers and issues."""
+    unknown_controllers and issues, proxies_missing the file name of each issue that says a proxy's file was not found
+    (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
                  "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
-                 "exposure")
+                 "exposure", "proxies_missing", "textures_missing")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
@@ -227,16 +235,18 @@ class SceneDescription:
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
         self.issues = []
+        self.proxies_missing, self.textures_missing = [], []
 
     @property
     def camera_exposure(self):
-        """The scene camera's own exposure in stops, None without one."""
+        """The scene camera's exposure in stops, its own or the exposure control's, None without one."""
         return next((cd.exposure for cd in self.cameras.values() if self.camera in cd.users), None)
 
     @property
     def view_exposure(self):
-        """The stops the scene's view exposure takes, None to leave it: the scene camera's own, else Corona's. A file
-        without a camera whose Corona adds none (a model saved with Corona's defaults) leaves it."""
+        """The stops the scene's view exposure takes, None to leave it: the scene camera's (a VRayPhysicalCamera's own,
+        else what the exposure control gives it: convert.exposure), else Corona's. A file without a camera whose Corona
+        adds none (a model saved with Corona's defaults) leaves it."""
         own = self.camera_exposure
         if own is not None or self.exposure is None:
             return own

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks of a CoronaLight's IES file and texture map as nodes of its light."""
+"""Checks of a CoronaLight's IES file and texture map as nodes of its light, and of a cylinder's glowing mesh."""
 import contextlib
 import io
 import math
@@ -141,6 +141,69 @@ def check_corona_map_undo(max_path):
         reading._texture = original
         empty_scene()
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def check_corona_cylinder(max_path):
+    """max_path (corona_lights) with its cylinder's values changed: off, not visible directly, in reflections and in
+    refractions, in lm, its color mode texmap with a product of two colors as the map. The object is hidden in the
+    viewport and in renders, no camera, glossy or transmission ray sees it and it casts no shadow; its Emission is that
+    product, without a node more than with a color, of the radiance of its lumens. One color that takes nodes is linked
+    into the Emission's Color. A map that fails leaves its color. undo() leaves no mesh or material."""
+    from maxdrop import options
+    from maxdrop.convert import lights as L
+    from maxdrop.convert import texmaps as tx
+    original = L.read_params
+    empty_scene()
+    try:
+        for root, want, word in ((tx.Multiply(tx.Constant((0.5, 0.5, 0.0)), tx.Constant((0.5, 1.0, 1.0))),
+                                  (0.25, 0.5, 0.0), ""),
+                                 (tx.ColorRamp(tx.Constant((0.5, 0.5, 0.5)), ((0.0, (0.0,) * 3), (1.0, (1.0,) * 3))),
+                                  None, ""),
+                                 (tx.ColorRamp(tx.Constant((0.5, 0.5, 0.5)), None), (1.0, 0.0, 1.0), "Traceback")):
+            graph = tx.TextureGraphIR(root, tx.COLOR)
+
+            def read(*args, graph=graph):
+                values, issues = original(*args)
+                if values.get("shape") == L.CRN_CYLINDER:
+                    values.update(on=0, visible=0, reflections=0, refractions=0, units=L.CRN_LM, intensity=100.0,
+                                  color=(1.0, 0.0, 1.0), color_mode=L.CRN_TEXMAP, map=1,
+                                  texture=lambda meters: ("Map", graph, []))
+                return values, issues
+            before = _state()
+            L.read_params = read
+            run = _cancel_run([max_path])
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                for _ in run.steps():
+                    pass
+            L.read_params = original
+            ob = bpy.data.objects.get("FixtureCrnCyl")
+            check("corona cylinder: a mesh", ob is not None and ob.type == 'MESH', str(ob))
+            if ob is None or ob.type != 'MESH':
+                return
+            check("corona cylinder: off, seen by no camera, glossy or transmission ray, no shadow",
+                  ob.hide_viewport and ob.hide_render and not ob.visible_camera and not ob.visible_glossy and
+                  not ob.visible_transmission and not ob.visible_shadow and ob.visible_diffuse)
+            nodes = ob.data.materials[0].node_tree.nodes
+            lit = next(n for n in nodes if n.bl_idname == "ShaderNodeEmission" and n.inputs["Strength"].default_value)
+            color = tuple(lit.inputs["Color"].default_value)[:3]
+            links = lit.inputs["Color"].links
+            if want is None:
+                check("corona cylinder: one color that takes nodes is linked", len(links) == 1 and
+                      links[0].from_node.bl_idname == "ShaderNodeValToRGB" and "Traceback" not in out.getvalue(),
+                      str([n.bl_idname for n in nodes]))
+            else:
+                check("corona cylinder: its map's one color, or its own when that fails", max(
+                    abs(a - b) for a, b in zip(color, want)) < 1e-6 and len(nodes) == 5 and not links and
+                    word in out.getvalue(), "%s %s" % (color, len(nodes)))
+            area = 32.0 * math.sin(math.pi / 16.0) * 0.004 * 0.04
+            radiance = 100.0 / 683.0 / math.pi / area * options.LIGHT_STRENGTH
+            check("corona cylinder: the radiance of its lumens", abs(
+                lit.inputs["Strength"].default_value - radiance) < radiance * 1e-5, str(radiance))
+            run.undo()
+            check("corona cylinder: undo() leaves nothing", _state() == before, "%s | %s" % (_state(), before))
+    finally:
+        L.read_params = original
+        empty_scene()
 
 
 def check_light_texture():

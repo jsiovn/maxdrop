@@ -12,6 +12,7 @@ from .sockets import (
     _as, _default, _in, _mean, _out, COAT_WEIGHT_LABEL, COLOR, FLOAT, MAX_LAYER_DEPTH, MISSING, THIN_LABEL,
     VOLUME_BOUNCES, VOLUME_VIEWPORT_ALPHA, X_STEP, Y_STEP,
 )
+from .displacement import _Displacement
 from .surface import _Surface
 from .textures import _Textures
 from .map_nodes import _MapNodes
@@ -23,7 +24,7 @@ def _volume_only(ir):
             and not ir.layers)
 
 
-class _Tree(_Surface, _Textures, _MapNodes):
+class _Tree(_Surface, _Textures, _MapNodes, _Displacement):
     """The node tree of one material while it is built."""
 
     def __init__(self, builder, material, ir):
@@ -129,7 +130,7 @@ class _Tree(_Surface, _Textures, _MapNodes):
         """Fill the material from its IR: its Principled BSDF, then each layer (MaterialIR.layers, bottom first,
         their own layers within) as a Principled BSDF of its own over what is below, by a Mix Shader whose factor is
         the layer's weight (its amount, times its mask graph), or for an added layer (Layer.mode ADD) by an Add Shader
-        over the layer scaled by its weight."""
+        over the layer scaled by its weight. The displacement is its own: a layer's does not count."""
         ir = self.ir
         alphas = []
         top = self.layered(self.bsdf, ir, alphas, 0)
@@ -154,6 +155,8 @@ class _Tree(_Surface, _Textures, _MapNodes):
         m.roughness = min(1.0, max(0.0, _mean(ir.roughness.value)))
         if linked and max(ir.medium.scattering) > 0.0 and not ir.medium.single:
             self.builder.issue(self.label, VOLUME_BOUNCES)
+        if ir.displacement is not None:
+            self.displacement(ir.displacement, out)
 
     def volume(self, medium, out):
         """A convert.materials.Medium on out's Volume socket (see Medium above); nothing for an empty one. Whether

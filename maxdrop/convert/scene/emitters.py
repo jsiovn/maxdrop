@@ -2,10 +2,12 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Emitters: a mesh light's source mesh or shape, made as the light's own mesh."""
+"""Emitters: a mesh light's source mesh or shape, made as the light's own mesh; a cylinder CoronaLight's side."""
+import math
+
 from ...reader import geometry, shapes
-from .. import extrude, lights, modifiers as rules, primitives, uvwmap
-from .descriptions import ChunkError, EMITTER, MeshError
+from .. import displace, extrude, lights, modifiers as rules, primitives, uvwmap
+from .descriptions import _SPENT, ChunkError, EMITTER, MAX_BUILT_CORNERS, MeshError
 from .meshes import _positions, mesh_area, mesh_description, valid_faces
 from .nodes import _primitive
 from .stack import _class_name, _converted, _Extrusions, _offset, _SPENT_KIND
@@ -25,7 +27,9 @@ def _emitter(scene, t, desc, meshes, values, base, node, name, meters, swatches,
     does: the shape and so the area depend on it; a smoother's SMOOTH shading and a Shell's rim change the shading
     only, which an emitter does not show). The description's issues, and the line naming the modifiers neither
     evaluated nor converted (but those _converted names), are named on the first node. extrusions: as
-    _emitter_mesh's."""
+    _emitter_mesh's. A cylinder CoronaLight: _cylinder."""
+    if lights.is_corona_cylinder(values):
+        return _cylinder(desc, values, base, node, name, meters, swatches, built)
     if base not in meshes:
         meshes[base] = _emitter_mesh(scene, desc, values, node, meters, built, check, stacks, extrusions)
     found = meshes[base]
@@ -67,6 +71,34 @@ def _emitter(scene, t, desc, meshes, values, base, node, name, meters, swatches,
     return key, base, converted
 
 
+def _cylinder(desc, values, base, node, name, meters, swatches, built):
+    """What _emitter returns for a cylinder CoronaLight (lights.is_corona_cylinder): the side of its cylinder from the
+    light along +Z, smooth, each face's normal away from the axis, one mesh and one EmitterDescription for all its
+    nodes, without modifiers. The node's object offset is left out, as for every CoronaLight. MeshError when it does not
+    fit single precision or the scene's MAX_BUILT_CORNERS are spent (built: [face corners made so far])."""
+    import numpy
+    key = (EMITTER, base, base, None)
+    md = desc.meshes.get(key)
+    if md is None:
+        if built[0] >= MAX_BUILT_CORNERS:
+            raise MeshError(_SPENT % MAX_BUILT_CORNERS)
+        n, radius, height = lights.cylinder_corners(values["segments"]), abs(values["width"]), abs(values["height"])
+        angles = numpy.arange(n) * (2.0 * math.pi / n)
+        ring = numpy.column_stack((radius * numpy.cos(angles), radius * numpy.sin(angles), numpy.zeros(n)))
+        low = numpy.arange(n)
+        high = numpy.roll(low, -1)
+        side = geometry.MeshData(numpy.concatenate((ring, ring + (0.0, 0.0, height))),
+                                 numpy.column_stack((low, high, high + n, low + n)).ravel(), 4 * low,
+                                 numpy.ones(n, dtype=numpy.uint32), numpy.zeros(n, dtype=numpy.uint16), {})
+        md = desc.meshes[key] = mesh_description(key, name, side, None, meters)
+        built[0] += 4 * n
+        desc.emitters[base], issues = lights.corona_cylinder(base, name, values, meters, swatches)
+        desc.issues.extend((node, "light: %s" % x) for x in issues)
+    md.users.append(node)
+    desc.emitters[base].users.append(node)
+    return key, base, ()
+
+
 def _emitter_mesh(scene, desc, values, node, meters, built, check=None, stacks=None, extrusions=None):
     """(mesh base object index, reader MeshData, its object-space area in m^2 (the faces Blender holds), the reader
     Modifiers above it that render (bottom first, its UVW Maps left out: _emitter_rest), the class names of the
@@ -97,9 +129,11 @@ def _emitter_mesh(scene, desc, values, node, meters, built, check=None, stacks=N
     return reasons[0] if reasons else lights.NO_MESH
 
 
-def _active(stacks, obj):
-    """The reader Modifiers of object obj that render, bottom first (ChunkError when its stack cannot be read)."""
-    return [m for m in stacks.object_stack(obj).modifiers if m.renders]
+def _active(stacks, obj, displaced=False):
+    """The reader Modifiers of object obj that render, bottom first (ChunkError when its stack cannot be read);
+    displaced: with the displacement modifiers that count though they are off in renders (V-Ray's)."""
+    return [m for m in stacks.object_stack(obj).modifiers
+            if m.renders or displaced and displace.is_displacement(m) and displace.counts(m)]
 
 
 def _emitter_rest(scene, desc, stacks, obj, stack, ext, node):
@@ -108,7 +142,7 @@ def _emitter_rest(scene, desc, stacks, obj, stack, ext, node):
     reader cannot read them (an issue on node), () and the class names of reader Stack stack's modifiers."""
     if stacks is not None:
         try:
-            active = _active(stacks, obj)
+            active = _active(stacks, obj, displaced=True)
         except ChunkError as exc:
             desc.issues.append((node, "modifiers: the modifier stack cannot be read: %s" % exc))
         else:

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Emissive meshes from convert.lights EmitterDescriptions (VRayLight mesh lights).
+"""Emissive meshes from convert.lights EmitterDescriptions (VRayLight mesh lights, cylinder CoronaLights).
 
     material = make_material(ed, strength)  # an Emission material: ed.radiance x strength, one side or both
     set_object(ob, ed)                      # the flags of one object of it: off, camera, shadow, ray visibility
@@ -15,8 +15,12 @@ single-sided mesh light along its faces' normals and shows the other side black 
 Geometry Backfacing between the Emission and a black Emission (Flip normals: the other way round). A double-sided one
 emits on both sides. Per object: off hides it in the viewport and in renders; invisible makes it unseen by the
 camera and no shadow caster (V-Ray: a visible mesh light shadows other lights, an invisible one does not; the
-node's own Cast Shadows flag is not used, as for any light); diffuse and glossy rays see it as the description says
-(Object.visible_*, the same on 4.2 and 5.2).
+node's own Cast Shadows flag is not used, as for any light); diffuse, glossy and transmission rays see it as the
+description says (Object.visible_*, the same on 4.2 and 5.2).
+
+A CoronaLight's description may have a texture that is one color (ed.texture): build.lights.paint works it out, or
+links its nodes into the Emission's Color. Its mesh has no modifiers, so spread leaves it alone. EEVEE shows an
+emissive mesh glowing and lights nothing with it (rendered on 4.2 and 5.2, its raytracing off and on).
 
 V-Ray spreads a mesh light's flux (lm, W) over its evaluated mesh, and the description's area is the mesh's below
 the modifiers convert.scene turns into Blender modifiers (node.converted). spread measures the mesh under them: a
@@ -32,6 +36,7 @@ import bpy
 from .. import compat
 from ..convert import lights
 from ..convert import modifiers as rules
+from . import lights as build_lights
 
 X_STEP = 220.0
 EMISSION = "Emission"  # the node that emits (make_material); the black back is BLACK
@@ -50,6 +55,9 @@ def make_material(ed, strength=1.0):
     emission.name = EMISSION
     emission.inputs["Color"].default_value = tuple(ed.color) + (1.0,)
     emission.inputs["Strength"].default_value = ed.radiance * strength
+    if ed.texture is not None:
+        color = build_lights.paint(material, tree, emission, ed.texture) or ed.color
+        emission.inputs["Color"].default_value = tuple(color) + (1.0,)
     if ed.double_sided:
         links.new(emission.outputs["Emission"], out.inputs["Surface"])
         return material
@@ -79,6 +87,7 @@ def set_object(ob, ed):
     ob.visible_shadow = ed.occluder
     ob.visible_diffuse = ed.diffuse_rays
     ob.visible_glossy = ed.glossy_rays
+    ob.visible_transmission = ed.transmission_rays
 
 
 def _area(mesh):

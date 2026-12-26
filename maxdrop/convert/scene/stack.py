@@ -7,7 +7,7 @@ layers."""
 import collections
 
 from ...reader import controllers, shapes
-from .. import extrude, modifiers as rules, stackeval, uvwmap
+from .. import displace, extrude, modifiers as rules, stackeval, uvwmap
 from .descriptions import _SPENT, ChunkError, LayerDescription, MAX_BUILT_CORNERS, MeshError
 from .meshes import _merged_edges, _positions, mesh_description
 from .nodes import _shape
@@ -114,12 +114,15 @@ def _offset(t, i):
 def _converted(scene, rest, meters, offset, told, convert):
     """(ModifierDescriptions, issues): the bottom run of rest (the modifiers that render above those evaluated,
     bottom first) that convert.modifiers turns into Blender modifiers. The first other modifier, or one the rules
-    refuse, ends the run; each convertible modifier above it is an issue. A UVW Map left unapplied is not in rest
-    (it changes no geometry). The rules' own issues are named once per modifier (told). convert False: nothing."""
+    refuse, ends the run; each convertible modifier above it is an issue. A displacement modifier is stepped over: 3ds
+    Max's stack goes on without the displacement (_displacements names it). A UVW Map left unapplied is not in rest (it
+    changes no geometry). The rules' own issues are named once per modifier (told). convert False: nothing."""
     out, issues, stop = [], [], None
     if not convert:
         return (), []
     for m in rest:
+        if displace.is_displacement(m):
+            continue
         cls = _class_name(scene, m.index) or "another modifier"
         if stop is not None:
             if rules.is_convertible(m):
@@ -140,6 +143,19 @@ def _converted(scene, rest, meters, offset, told, convert):
         if first:
             issues.extend("modifiers: %s: %s" % (cls, x) for x in more)
     return tuple(out), issues
+
+
+def _displacements(scene, stacks, obj, stack, renderer):
+    """The convert.displace Facts of the displacement modifiers of object obj that count (reader Stack stack; renderer:
+    the ClassID of the scene's), from its full stack: the evaluated run has only what is on in renders, a switch V-Ray
+    does not look at."""
+    if not any(entry is not None and (entry.superclass, entry.class_id) in displace.CLASSES
+               for entry in map(scene.entry, stack.modifiers)):
+        return ()  # the common case, without reading the stack once more
+    try:
+        return displace.of_stack(scene, stacks.object_stack(obj).modifiers, renderer)
+    except ChunkError:  # _evaluated named it
+        return ()
 
 
 def _split(scene, stack_modifiers, done, converted=()):
@@ -176,21 +192,30 @@ def _mapping(scene, mapped, m, issues, node):
 
 class _Ran(collections.namedtuple("_Ran", "key carrier done stop repeat fits")):
     """A run evaluated on one base: key, the mesh key up to its last evaluated modifier; carrier, the
-    convert.stackeval Carrier it gives; done, the modifiers applied (bottom first); stop, the index in the run of
-    the modifier that refused (None: none did); repeat, the issues every node of the run gets; fits, whether its
-    positions fit single precision (checked again only when an evaluator moved them)."""
+    convert.stackeval Carrier it gives (None: refused, _Runs.refuse); done, the modifiers applied (bottom first);
+    stop, the index in the run of the modifier that refused (None: none did); repeat, the issues every node of the run
+    gets; fits, whether its positions fit single precision (checked again only when an evaluator moved them)."""
     __slots__ = ()
 
 
 class _Runs:
     """The runs evaluated in one scene, per base object index {run key: _Ran}, and the shape stages {stage key:
     _Shaped} (_shaped), let go with the base's last node (drop); noted: the modifiers whose evaluator's notes were
-    named (once per modifier)."""
+    named (once per modifier); built: the keys of the _Rans a mesh was made of, where some are refused (refuse)."""
 
     def __init__(self):
         self.made = {}
         self.shaped = {}
         self.noted = set()
+        self.built = set()
+
+    def refuse(self, base, ran):
+        """No mesh was made of ran (_described's room): its arrays go (carrier None) unless a mesh has its key, which
+        another node may share. What it says of its modifiers stays, and it is not evaluated again."""
+        if ran.key not in self.built:
+            made = self.made[base]
+            for full in [full for full, r in made.items() if r is ran]:
+                made[full] = ran._replace(carrier=None)
 
     def drop(self, base):
         self.made.pop(base, None)
@@ -213,7 +238,8 @@ def _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, met
     evaluated keeps the stored channel; an issue), another class through its evaluator; a refusal ends the run (one
     issue "modifiers: <Class> not applied: <reason>", named once per run key) and the rest of the run goes above it
     (_rest). A class passed (its entry's passes: Skin, Morpher) leaves the mesh as it is and stays out of the
-    modifiers applied: one issue "modifiers: <Class> is not applied: <reason>" on every node of the run. The mesh
+    modifiers applied: one issue "modifiers: <Class> is not applied: <reason>" on every node of the run (none here
+    for a displacement modifier, passed too: _displacements). The mesh
     key is extended per modifier evaluated or passed, by (modifier index, context matrix) per UVW Map or its
     convert.stackeval key part. None when the positions do not fit single precision (MeshError: an issue), found
     before any UVW Map is read (the maps leave the positions as they are) and again after the run when an evaluator
@@ -287,8 +313,10 @@ def _ran(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ran
             continue
         found = stackeval.entry(m)
         if found.passes is not None:  # the mesh goes on as it is; the modifier stays not applied, a line per node
-            repeat.append("modifiers: %s is not applied: %s" % (cls, found.passes(scene, m)))
-            desc.issues.append((node, repeat[-1]))
+            reason = found.passes(scene, m)
+            if reason is not None:  # None: a displacement modifier (_displacements)
+                repeat.append(displace.NOT_APPLIED % (cls, reason))
+                desc.issues.append((node, repeat[-1]))
             carrier = carrier._replace(selection=stackeval.passed(scene, m, cls, before.selection, before, carrier))
             key = key + (stackeval.key_part(m),)
             continue
@@ -317,7 +345,7 @@ def _ran(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ran
 
 
 def _described(desc, ran, node, name, offset, meters, shading=None, check=None, rim=False, mirrors=(), above=(),
-               below=None):
+               below=None, room=None):
     """The key in desc.meshes of _Ran ran's mesh on node, made on first use: ran.key extended, below a converted
     smoother (below, the converted modifiers between: smoothed._below), by what the join of its triangles adds
     (_polygons_part; _smoothed's issues on the first node), then by ("shading", shading) when a converted smoother
@@ -327,7 +355,8 @@ def _described(desc, ran, node, name, offset, meters, shading=None, check=None, 
     (_rim_edges): marked sharp, the weld would make them a hard seam. With Mirrors above right above the Shell
     (_seam; mirrors then those below it), ("seam", the settings and matrices of mirrors, those of above) before the
     shading entry; md.lowered and md.seam_issue say which of them go below the Shell (lowered()), and the rim is that
-    of mirrors and those. check goes to mesh_description."""
+    of mirrors and those. check goes to mesh_description. room, a callable, is asked with the mesh's data before a mesh
+    is made: None when it returns false."""
     key, carrier = ran.key, ran.carrier
     part = _polygons_part(carrier.hidden, below)
     if part is not None:
@@ -342,10 +371,14 @@ def _described(desc, ran, node, name, offset, meters, shading=None, check=None, 
     md = desc.meshes.get(key)
     if md is None:
         data = carrier.data
+        if room is not None and not room(data):
+            return None
+        sharp = carrier.sharp
         if part is not None:
             data, issues = _smoothed(data, carrier.hidden, below, offset, meters, check)
             desc.issues.extend((node, x) for x in issues)
-        md = desc.meshes[key] = mesh_description(key, name, data, offset, meters, check)
+            sharp = None  # the join numbers the vertices anew; 3ds Max's mesh of the proxy has no normals to go by
+        md = desc.meshes[key] = mesh_description(key, name, data, offset, meters, check, sharp)
         md.applied = ran.done
         if shading == rules.SMOOTH:
             md.sharp_faces[:] = False

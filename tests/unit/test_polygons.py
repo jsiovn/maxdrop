@@ -463,7 +463,7 @@ class Smoothed(unittest.TestCase):
     def test_a_smoothed_and_a_plain_node_of_one_base_have_their_own_meshes(self):
         """Also where the smoother leaves the shading alone (shading None): the key tells them apart."""
         data, hidden = _mesh([[0, 1, 2], [0, 2, 3]], Join.SQUARE, [(0, 2)])
-        carrier = types.SimpleNamespace(data=data, hidden=hidden)
+        carrier = types.SimpleNamespace(data=data, hidden=hidden, sharp=None)
         ran = types.SimpleNamespace(key=(7, None), carrier=carrier, done=())
         desc = types.SimpleNamespace(meshes={}, issues=[])
         keys = [conv._described(desc, ran, i, "n", None, 1.0, below=below) for i, below in enumerate((None, (), None, ()))]

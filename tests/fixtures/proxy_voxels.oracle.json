@@ -1,0 +1,1026 @@
+{
+  "environment": {
+    "ambient": [0, 0, 0],
+    "background": [0, 0, 0],
+    "exposure_control": null,
+    "level": 1,
+    "map": null,
+    "tint": [1, 1, 1],
+    "use_map": false
+  },
+  "file": "proxy_voxels.max",
+  "file_version": [22000, 22000],
+  "layers": [
+    {"cast_shadows": true, "frozen": false, "hidden": false, "name": "0", "parent": null, "receive_shadows": true, "renderable": true}
+  ],
+  "material_graph": [
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "shaderType", "transient": false, "type": 1, "value": 1},
+          {"id": 1, "name": "wire", "transient": false, "type": 4, "value": 0},
+          {"id": 2, "name": "twoSided", "transient": false, "type": 4, "value": 0},
+          {"id": 3, "name": "faceMap", "transient": false, "type": 4, "value": 0},
+          {"id": 4, "name": "faceted", "transient": false, "type": 4, "value": 0},
+          {"id": 5, "name": "shaderByName", "transient": false, "type": 8, "value": "Blinn"}
+        ],
+        "ref": 3
+      },
+      {
+        "block_id": 1,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "opacityType", "transient": false, "type": 1, "value": 0},
+          {"id": 1, "name": "opacity", "transient": false, "type": 6, "value": 1},
+          {"id": 2, "name": "filterColor", "transient": false, "type": 2, "value": [0.5, 0.5, 0.5]},
+          {"id": 3, "name": "filterMap", "transient": false, "type": 15, "value": null},
+          {"id": 4, "name": "opacityFallOffType", "transient": false, "type": 1, "value": 0},
+          {"id": 5, "name": "opacityFallOff", "transient": false, "type": 6, "value": 0},
+          {"id": 6, "name": "ior", "transient": false, "type": 0, "value": 1.5},
+          {"id": 7, "name": "wireSize", "transient": false, "type": 0, "value": 1},
+          {"id": 8, "name": "wireUnits", "transient": false, "type": 1, "value": 0},
+          {"id": 9, "name": "applyReflectionDimming", "transient": false, "type": 4, "value": 0},
+          {"id": 10, "name": "dimLevel", "transient": false, "type": 0, "value": 0},
+          {"id": 11, "name": "reflectionLevel", "transient": false, "type": 0, "value": 3}
+        ],
+        "ref": 4
+      },
+      {
+        "block_id": 2,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "sampler", "transient": false, "type": 1, "value": 3},
+          {"id": 1, "name": "samplerQuality", "transient": false, "type": 0, "value": 0.5},
+          {"id": 2, "name": "samplerEnable", "transient": false, "type": 4, "value": 0},
+          {"id": 4, "name": "samplerAdaptThreshold", "transient": false, "type": 0, "value": 0.1},
+          {"id": 3, "name": "samplerAdaptOn", "transient": false, "type": 4, "value": 1},
+          {"id": 6, "name": "subSampleTextureOn", "transient": false, "type": 4, "value": 1},
+          {"id": 5, "name": "samplerAdvancedOptions", "transient": false, "type": 4, "value": 1},
+          {"id": 7, "name": "samplerByName", "transient": false, "type": 8, "value": "Max 2.5 Star"},
+          {"id": 8, "name": "UserParam0", "transient": false, "type": 0, "value": 0},
+          {"id": 9, "name": "UserParam1", "transient": false, "type": 0, "value": 0},
+          {"id": 10, "name": "samplerUseGlobal", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 5
+      },
+      {
+        "block_id": 3,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "mapEnables", "transient": false, "type": 2052, "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+          {"id": 1, "name": "maps", "transient": false, "type": 2063, "value": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]},
+          {"id": 2, "name": "mapAmounts", "transient": false, "type": 2054, "value": [1, 1, 1, 1, 1, 1, 1, 1, 0.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]},
+          {"id": 3, "name": "adTextureLock", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 6
+      },
+      {
+        "block_id": 4,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "bounce", "transient": false, "type": 0, "value": 1},
+          {"id": 1, "name": "staticFriction", "transient": false, "type": 0, "value": 0},
+          {"id": 2, "name": "slidingFriction", "transient": false, "type": 0, "value": 0}
+        ],
+        "ref": 7
+      }
+    ],
+      "class_id": ["0x00000002", "0x00000000"],
+      "class_name": "Standardmaterial",
+      "index": 0,
+      "name": "FixtureVoxMtl",
+      "parts": [
+      {
+        "blocks": [
+        {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "ambient", "transient": false, "type": 2, "value": [0.588, 0.588, 0.588]},
+          {"id": 1, "name": "diffuse", "transient": false, "type": 2, "value": [0.588, 0.588, 0.588]},
+          {"id": 2, "name": "specular", "transient": false, "type": 2, "value": [0.9, 0.9, 0.9]},
+          {"id": 3, "name": "adTextureLock", "transient": false, "type": 4, "value": 1},
+          {"id": 4, "name": "adLock", "transient": false, "type": 4, "value": 1},
+          {"id": 5, "name": "dsLock", "transient": false, "type": 4, "value": 0},
+          {"id": 6, "name": "useSelfIllumColor", "transient": false, "type": 4, "value": 0},
+          {"id": 7, "name": "selfIllumAmount", "transient": false, "type": 6, "value": 0},
+          {"id": 8, "name": "selfIllumColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 9, "name": "specularLevel", "transient": false, "type": 6, "value": 0},
+          {"id": 10, "name": "glossiness", "transient": false, "type": 6, "value": 0.1},
+          {"id": 11, "name": "soften", "transient": false, "type": 0, "value": 0.1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000038", "0x00000000"],
+        "ref": 2
+      },
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 0.5},
+          {"index": 1, "type": 4, "value": 0},
+          {"index": 2, "type": 4, "value": 1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x25773211", "0x00000000"],
+        "ref": 8
+      }
+    ],
+      "subs": [],
+      "superclass": 3072
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "materialList", "transient": false, "type": 2062, "value": [2, 3, 4]},
+          {"id": 1, "name": "mapEnabled", "transient": false, "type": 2052, "value": [1, 1, 1]},
+          {"id": 2, "name": "names", "transient": false, "type": 2056, "value": ["", "", ""]},
+          {"id": 3, "name": "materialIDList", "transient": false, "type": 2049, "value": [0, 1, 2]}
+        ],
+        "ref": 0
+      }
+    ],
+      "class_id": ["0x00000200", "0x00000000"],
+      "class_name": "Multimaterial",
+      "index": 1,
+      "name": "FixtureVoxMulti",
+      "parts": [],
+      "subs": [
+      {"kind": "material", "slot": 0, "target": 2},
+      {"kind": "material", "slot": 1, "target": 3},
+      {"kind": "material", "slot": 2, "target": 4}
+    ],
+      "superclass": 3072
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "shaderType", "transient": false, "type": 1, "value": 1},
+          {"id": 1, "name": "wire", "transient": false, "type": 4, "value": 0},
+          {"id": 2, "name": "twoSided", "transient": false, "type": 4, "value": 0},
+          {"id": 3, "name": "faceMap", "transient": false, "type": 4, "value": 0},
+          {"id": 4, "name": "faceted", "transient": false, "type": 4, "value": 0},
+          {"id": 5, "name": "shaderByName", "transient": false, "type": 8, "value": "Blinn"}
+        ],
+        "ref": 3
+      },
+      {
+        "block_id": 1,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "opacityType", "transient": false, "type": 1, "value": 0},
+          {"id": 1, "name": "opacity", "transient": false, "type": 6, "value": 1},
+          {"id": 2, "name": "filterColor", "transient": false, "type": 2, "value": [0.5, 0.5, 0.5]},
+          {"id": 3, "name": "filterMap", "transient": false, "type": 15, "value": null},
+          {"id": 4, "name": "opacityFallOffType", "transient": false, "type": 1, "value": 0},
+          {"id": 5, "name": "opacityFallOff", "transient": false, "type": 6, "value": 0},
+          {"id": 6, "name": "ior", "transient": false, "type": 0, "value": 1.5},
+          {"id": 7, "name": "wireSize", "transient": false, "type": 0, "value": 1},
+          {"id": 8, "name": "wireUnits", "transient": false, "type": 1, "value": 0},
+          {"id": 9, "name": "applyReflectionDimming", "transient": false, "type": 4, "value": 0},
+          {"id": 10, "name": "dimLevel", "transient": false, "type": 0, "value": 0},
+          {"id": 11, "name": "reflectionLevel", "transient": false, "type": 0, "value": 3}
+        ],
+        "ref": 4
+      },
+      {
+        "block_id": 2,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "sampler", "transient": false, "type": 1, "value": 3},
+          {"id": 1, "name": "samplerQuality", "transient": false, "type": 0, "value": 0.5},
+          {"id": 2, "name": "samplerEnable", "transient": false, "type": 4, "value": 0},
+          {"id": 4, "name": "samplerAdaptThreshold", "transient": false, "type": 0, "value": 0.1},
+          {"id": 3, "name": "samplerAdaptOn", "transient": false, "type": 4, "value": 1},
+          {"id": 6, "name": "subSampleTextureOn", "transient": false, "type": 4, "value": 1},
+          {"id": 5, "name": "samplerAdvancedOptions", "transient": false, "type": 4, "value": 1},
+          {"id": 7, "name": "samplerByName", "transient": false, "type": 8, "value": "Max 2.5 Star"},
+          {"id": 8, "name": "UserParam0", "transient": false, "type": 0, "value": 0},
+          {"id": 9, "name": "UserParam1", "transient": false, "type": 0, "value": 0},
+          {"id": 10, "name": "samplerUseGlobal", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 5
+      },
+      {
+        "block_id": 3,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "mapEnables", "transient": false, "type": 2052, "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+          {"id": 1, "name": "maps", "transient": false, "type": 2063, "value": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]},
+          {"id": 2, "name": "mapAmounts", "transient": false, "type": 2054, "value": [1, 1, 1, 1, 1, 1, 1, 1, 0.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]},
+          {"id": 3, "name": "adTextureLock", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 6
+      },
+      {
+        "block_id": 4,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "bounce", "transient": false, "type": 0, "value": 1},
+          {"id": 1, "name": "staticFriction", "transient": false, "type": 0, "value": 0},
+          {"id": 2, "name": "slidingFriction", "transient": false, "type": 0, "value": 0}
+        ],
+        "ref": 7
+      }
+    ],
+      "class_id": ["0x00000002", "0x00000000"],
+      "class_name": "Standardmaterial",
+      "index": 2,
+      "name": "FixtureVoxSub1",
+      "parts": [
+      {
+        "blocks": [
+        {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "ambient", "transient": false, "type": 2, "value": [0.588, 0.588, 0.588]},
+          {"id": 1, "name": "diffuse", "transient": false, "type": 2, "value": [0.588, 0.588, 0.588]},
+          {"id": 2, "name": "specular", "transient": false, "type": 2, "value": [0.9, 0.9, 0.9]},
+          {"id": 3, "name": "adTextureLock", "transient": false, "type": 4, "value": 1},
+          {"id": 4, "name": "adLock", "transient": false, "type": 4, "value": 1},
+          {"id": 5, "name": "dsLock", "transient": false, "type": 4, "value": 0},
+          {"id": 6, "name": "useSelfIllumColor", "transient": false, "type": 4, "value": 0},
+          {"id": 7, "name": "selfIllumAmount", "transient": false, "type": 6, "value": 0},
+          {"id": 8, "name": "selfIllumColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 9, "name": "specularLevel", "transient": false, "type": 6, "value": 0},
+          {"id": 10, "name": "glossiness", "transient": false, "type": 6, "value": 0.1},
+          {"id": 11, "name": "soften", "transient": false, "type": 0, "value": 0.1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000038", "0x00000000"],
+        "ref": 2
+      },
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 0.5},
+          {"index": 1, "type": 4, "value": 0},
+          {"index": 2, "type": 4, "value": 1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x25773211", "0x00000000"],
+        "ref": 8
+      }
+    ],
+      "subs": [],
+      "superclass": 3072
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "shaderType", "transient": false, "type": 1, "value": 1},
+          {"id": 1, "name": "wire", "transient": false, "type": 4, "value": 0},
+          {"id": 2, "name": "twoSided", "transient": false, "type": 4, "value": 0},
+          {"id": 3, "name": "faceMap", "transient": false, "type": 4, "value": 0},
+          {"id": 4, "name": "faceted", "transient": false, "type": 4, "value": 0},
+          {"id": 5, "name": "shaderByName", "transient": false, "type": 8, "value": "Blinn"}
+        ],
+        "ref": 3
+      },
+      {
+        "block_id": 1,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "opacityType", "transient": false, "type": 1, "value": 0},
+          {"id": 1, "name": "opacity", "transient": false, "type": 6, "value": 1},
+          {"id": 2, "name": "filterColor", "transient": false, "type": 2, "value": [0.5, 0.5, 0.5]},
+          {"id": 3, "name": "filterMap", "transient": false, "type": 15, "value": null},
+          {"id": 4, "name": "opacityFallOffType", "transient": false, "type": 1, "value": 0},
+          {"id": 5, "name": "opacityFallOff", "transient": false, "type": 6, "value": 0},
+          {"id": 6, "name": "ior", "transient": false, "type": 0, "value": 1.5},
+          {"id": 7, "name": "wireSize", "transient": false, "type": 0, "value": 1},
+          {"id": 8, "name": "wireUnits", "transient": false, "type": 1, "value": 0},
+          {"id": 9, "name": "applyReflectionDimming", "transient": false, "type": 4, "value": 0},
+          {"id": 10, "name": "dimLevel", "transient": false, "type": 0, "value": 0},
+          {"id": 11, "name": "reflectionLevel", "transient": false, "type": 0, "value": 3}
+        ],
+        "ref": 4
+      },
+      {
+        "block_id": 2,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "sampler", "transient": false, "type": 1, "value": 3},
+          {"id": 1, "name": "samplerQuality", "transient": false, "type": 0, "value": 0.5},
+          {"id": 2, "name": "samplerEnable", "transient": false, "type": 4, "value": 0},
+          {"id": 4, "name": "samplerAdaptThreshold", "transient": false, "type": 0, "value": 0.1},
+          {"id": 3, "name": "samplerAdaptOn", "transient": false, "type": 4, "value": 1},
+          {"id": 6, "name": "subSampleTextureOn", "transient": false, "type": 4, "value": 1},
+          {"id": 5, "name": "samplerAdvancedOptions", "transient": false, "type": 4, "value": 1},
+          {"id": 7, "name": "samplerByName", "transient": false, "type": 8, "value": "Max 2.5 Star"},
+          {"id": 8, "name": "UserParam0", "transient": false, "type": 0, "value": 0},
+          {"id": 9, "name": "UserParam1", "transient": false, "type": 0, "value": 0},
+          {"id": 10, "name": "samplerUseGlobal", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 5
+      },
+      {
+        "block_id": 3,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "mapEnables", "transient": false, "type": 2052, "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+          {"id": 1, "name": "maps", "transient": false, "type": 2063, "value": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]},
+          {"id": 2, "name": "mapAmounts", "transient": false, "type": 2054, "value": [1, 1, 1, 1, 1, 1, 1, 1, 0.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]},
+          {"id": 3, "name": "adTextureLock", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 6
+      },
+      {
+        "block_id": 4,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "bounce", "transient": false, "type": 0, "value": 1},
+          {"id": 1, "name": "staticFriction", "transient": false, "type": 0, "value": 0},
+          {"id": 2, "name": "slidingFriction", "transient": false, "type": 0, "value": 0}
+        ],
+        "ref": 7
+      }
+    ],
+      "class_id": ["0x00000002", "0x00000000"],
+      "class_name": "Standardmaterial",
+      "index": 3,
+      "name": "FixtureVoxSub2",
+      "parts": [
+      {
+        "blocks": [
+        {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "ambient", "transient": false, "type": 2, "value": [0.588, 0.588, 0.588]},
+          {"id": 1, "name": "diffuse", "transient": false, "type": 2, "value": [0.588, 0.588, 0.588]},
+          {"id": 2, "name": "specular", "transient": false, "type": 2, "value": [0.9, 0.9, 0.9]},
+          {"id": 3, "name": "adTextureLock", "transient": false, "type": 4, "value": 1},
+          {"id": 4, "name": "adLock", "transient": false, "type": 4, "value": 1},
+          {"id": 5, "name": "dsLock", "transient": false, "type": 4, "value": 0},
+          {"id": 6, "name": "useSelfIllumColor", "transient": false, "type": 4, "value": 0},
+          {"id": 7, "name": "selfIllumAmount", "transient": false, "type": 6, "value": 0},
+          {"id": 8, "name": "selfIllumColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 9, "name": "specularLevel", "transient": false, "type": 6, "value": 0},
+          {"id": 10, "name": "glossiness", "transient": false, "type": 6, "value": 0.1},
+          {"id": 11, "name": "soften", "transient": false, "type": 0, "value": 0.1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000038", "0x00000000"],
+        "ref": 2
+      },
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 0.5},
+          {"index": 1, "type": 4, "value": 0},
+          {"index": 2, "type": 4, "value": 1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x25773211", "0x00000000"],
+        "ref": 8
+      }
+    ],
+      "subs": [],
+      "superclass": 3072
+    },
+    {
+      "blocks": [
+      {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "shaderType", "transient": false, "type": 1, "value": 1},
+          {"id": 1, "name": "wire", "transient": false, "type": 4, "value": 0},
+          {"id": 2, "name": "twoSided", "transient": false, "type": 4, "value": 0},
+          {"id": 3, "name": "faceMap", "transient": false, "type": 4, "value": 0},
+          {"id": 4, "name": "faceted", "transient": false, "type": 4, "value": 0},
+          {"id": 5, "name": "shaderByName", "transient": false, "type": 8, "value": "Blinn"}
+        ],
+        "ref": 3
+      },
+      {
+        "block_id": 1,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "opacityType", "transient": false, "type": 1, "value": 0},
+          {"id": 1, "name": "opacity", "transient": false, "type": 6, "value": 1},
+          {"id": 2, "name": "filterColor", "transient": false, "type": 2, "value": [0.5, 0.5, 0.5]},
+          {"id": 3, "name": "filterMap", "transient": false, "type": 15, "value": null},
+          {"id": 4, "name": "opacityFallOffType", "transient": false, "type": 1, "value": 0},
+          {"id": 5, "name": "opacityFallOff", "transient": false, "type": 6, "value": 0},
+          {"id": 6, "name": "ior", "transient": false, "type": 0, "value": 1.5},
+          {"id": 7, "name": "wireSize", "transient": false, "type": 0, "value": 1},
+          {"id": 8, "name": "wireUnits", "transient": false, "type": 1, "value": 0},
+          {"id": 9, "name": "applyReflectionDimming", "transient": false, "type": 4, "value": 0},
+          {"id": 10, "name": "dimLevel", "transient": false, "type": 0, "value": 0},
+          {"id": 11, "name": "reflectionLevel", "transient": false, "type": 0, "value": 3}
+        ],
+        "ref": 4
+      },
+      {
+        "block_id": 2,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "sampler", "transient": false, "type": 1, "value": 3},
+          {"id": 1, "name": "samplerQuality", "transient": false, "type": 0, "value": 0.5},
+          {"id": 2, "name": "samplerEnable", "transient": false, "type": 4, "value": 0},
+          {"id": 4, "name": "samplerAdaptThreshold", "transient": false, "type": 0, "value": 0.1},
+          {"id": 3, "name": "samplerAdaptOn", "transient": false, "type": 4, "value": 1},
+          {"id": 6, "name": "subSampleTextureOn", "transient": false, "type": 4, "value": 1},
+          {"id": 5, "name": "samplerAdvancedOptions", "transient": false, "type": 4, "value": 1},
+          {"id": 7, "name": "samplerByName", "transient": false, "type": 8, "value": "Max 2.5 Star"},
+          {"id": 8, "name": "UserParam0", "transient": false, "type": 0, "value": 0},
+          {"id": 9, "name": "UserParam1", "transient": false, "type": 0, "value": 0},
+          {"id": 10, "name": "samplerUseGlobal", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 5
+      },
+      {
+        "block_id": 3,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "mapEnables", "transient": false, "type": 2052, "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+          {"id": 1, "name": "maps", "transient": false, "type": 2063, "value": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]},
+          {"id": 2, "name": "mapAmounts", "transient": false, "type": 2054, "value": [1, 1, 1, 1, 1, 1, 1, 1, 0.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]},
+          {"id": 3, "name": "adTextureLock", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 6
+      },
+      {
+        "block_id": 4,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "bounce", "transient": false, "type": 0, "value": 1},
+          {"id": 1, "name": "staticFriction", "transient": false, "type": 0, "value": 0},
+          {"id": 2, "name": "slidingFriction", "transient": false, "type": 0, "value": 0}
+        ],
+        "ref": 7
+      }
+    ],
+      "class_id": ["0x00000002", "0x00000000"],
+      "class_name": "Standardmaterial",
+      "index": 4,
+      "name": "FixtureVoxSub3",
+      "parts": [
+      {
+        "blocks": [
+        {
+        "block_id": 0,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 0, "name": "ambient", "transient": false, "type": 2, "value": [0.588, 0.588, 0.588]},
+          {"id": 1, "name": "diffuse", "transient": false, "type": 2, "value": [0.588, 0.588, 0.588]},
+          {"id": 2, "name": "specular", "transient": false, "type": 2, "value": [0.9, 0.9, 0.9]},
+          {"id": 3, "name": "adTextureLock", "transient": false, "type": 4, "value": 1},
+          {"id": 4, "name": "adLock", "transient": false, "type": 4, "value": 1},
+          {"id": 5, "name": "dsLock", "transient": false, "type": 4, "value": 0},
+          {"id": 6, "name": "useSelfIllumColor", "transient": false, "type": 4, "value": 0},
+          {"id": 7, "name": "selfIllumAmount", "transient": false, "type": 6, "value": 0},
+          {"id": 8, "name": "selfIllumColor", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 9, "name": "specularLevel", "transient": false, "type": 6, "value": 0},
+          {"id": 10, "name": "glossiness", "transient": false, "type": 6, "value": 0.1},
+          {"id": 11, "name": "soften", "transient": false, "type": 0, "value": 0.1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x00000038", "0x00000000"],
+        "ref": 2
+      },
+      {
+        "blocks": [
+        {
+        "block_id": null,
+        "controllers": [],
+        "kind": "pb1",
+        "params": [
+          {"index": 0, "type": 0, "value": 0.5},
+          {"index": 1, "type": 4, "value": 0},
+          {"index": 2, "type": 4, "value": 1}
+        ],
+        "ref": 0
+      }
+      ],
+        "class_id": ["0x25773211", "0x00000000"],
+        "ref": 8
+      }
+    ],
+      "subs": [],
+      "superclass": 3072
+    }
+  ],
+  "materials": [
+    {"class_id": ["0x00000002", "0x00000000"], "class_name": "Standardmaterial", "index": 0, "name": "FixtureVoxMtl", "sub_count": 0},
+    {"class_id": ["0x00000200", "0x00000000"], "class_name": "Multimaterial", "index": 1, "name": "FixtureVoxMulti", "sub_count": 3}
+  ],
+  "max_version": [22000, 2020],
+  "node_count": 11,
+  "nodes": [
+    {
+      "base_class_id": ["0xe44f10b3", "0x00000000"],
+      "base_class_name": "Editable_mesh",
+      "base_faces": 12,
+      "base_superclass": 16,
+      "base_verts": 8,
+      "bbox_max": [-50, -45, 40],
+      "bbox_min": [-70, -75, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 1,
+      "hidden": false,
+      "index": 0,
+      "instances": [1],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxSource",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, -60, -60, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, -60, -60, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [26, 15, 40],
+      "bbox_min": [-70, -20, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 6,
+      "hidden": false,
+      "index": 1,
+      "instances": [6],
+      "layer": "0",
+      "light": null,
+      "material": 1,
+      "modifiers": [],
+      "name": "FixtureVoxProxy",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 60, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 60, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [186, 15, 40],
+      "bbox_min": [90, -20, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 7,
+      "hidden": false,
+      "index": 2,
+      "instances": [7, 9],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxProxyA",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 160, 60, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 160, 60, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [346, 15, 40],
+      "bbox_min": [250, -20, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 8,
+      "hidden": false,
+      "index": 3,
+      "instances": [8],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxProxyB",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 320, 60, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 320, 60, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [506, 15, 40],
+      "bbox_min": [410, -20, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 9,
+      "hidden": false,
+      "index": 4,
+      "instances": [7, 9],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxProxyAInst",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 480, 60, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 480, 60, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [653, 60, -22.5],
+      "bbox_min": [605, 40, -40],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 10,
+      "hidden": false,
+      "index": 5,
+      "instances": [10],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxProxyFlip",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 640, 60, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 640, 60, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [6, 210, 40],
+      "bbox_min": [-6, 190, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 11,
+      "hidden": false,
+      "index": 6,
+      "instances": [11],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxFrames",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 200, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 200, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [167, 210, 50],
+      "bbox_min": [153, 190, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 12,
+      "hidden": false,
+      "index": 7,
+      "instances": [12],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxFramesAnim",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 160, 200, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 160, 200, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [350, 220, 0],
+      "bbox_min": [290, 180, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 13,
+      "hidden": false,
+      "index": 8,
+      "instances": [13],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxCut",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 320, 200, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 320, 200, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [1e+20, 1e+20, 1e+20],
+      "bbox_min": [-1e+20, -1e+20, -1e+20],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 14,
+      "hidden": false,
+      "index": 9,
+      "instances": [14],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxMissing",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 480, 200, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 480, 200, 0]
+    },
+    {
+      "base_class_id": ["0x6cf53873", "0x1ff85498"],
+      "base_class_name": "VRayProxy",
+      "base_faces": null,
+      "base_superclass": 16,
+      "base_verts": null,
+      "bbox_max": [1e+20, 1e+20, 1e+20],
+      "bbox_min": [-1e+20, -1e+20, -1e+20],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 12,
+      "eval_maps": null,
+      "eval_mesh": null,
+      "eval_verts": 8,
+      "frozen": false,
+      "handle": 15,
+      "hidden": false,
+      "index": 10,
+      "instances": [15],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [],
+      "name": "FixtureVoxAlembic",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 640, 200, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 640, 200, 0]
+    }
+  ],
+  "oracle_version": 15,
+  "render": {"camera": null, "height": 480, "pixel_aspect": 1, "width": 640},
+  "renderer": {
+    "blocks": [
+      {
+        "block_id": 7,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 60, "name": "environment_gi_on", "transient": false, "type": 4, "value": 0},
+          {"id": 61, "name": "environment_gi_color", "transient": false, "type": 2, "value": [0.8, 0.9, 1]},
+          {"id": 62, "name": "environment_gi_color_multiplier", "transient": false, "type": 0, "value": 1},
+          {"id": 63, "name": "environment_gi_map", "transient": false, "type": 15, "value": null},
+          {"id": 64, "name": "environment_gi_map_on", "transient": false, "type": 4, "value": 1},
+          {"id": 143, "name": "environment_rr_on", "transient": false, "type": 4, "value": 0},
+          {"id": 144, "name": "environment_rr_color", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 145, "name": "environment_rr_color_multiplier", "transient": false, "type": 0, "value": 1},
+          {"id": 146, "name": "environment_rr_map", "transient": false, "type": 15, "value": null},
+          {"id": 147, "name": "environment_rr_map_on", "transient": false, "type": 4, "value": 1},
+          {"id": 249, "name": "environment_refract_on", "transient": false, "type": 4, "value": 0},
+          {"id": 250, "name": "environment_refract_color", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 251, "name": "environment_refract_color_multiplier", "transient": false, "type": 0, "value": 1},
+          {"id": 252, "name": "environment_refract_map", "transient": false, "type": 15, "value": null},
+          {"id": 253, "name": "environment_refract_map_on", "transient": false, "type": 4, "value": 1},
+          {"id": 340, "name": "environment_secondaryMatte_on", "transient": false, "type": 4, "value": 0},
+          {"id": 341, "name": "environment_secondaryMatte_color", "transient": false, "type": 2, "value": [0, 0, 0]},
+          {"id": 342, "name": "environment_secondaryMatte_color_multiplier", "transient": false, "type": 0, "value": 1},
+          {"id": 343, "name": "environment_secondaryMatte_map", "transient": false, "type": 15, "value": null},
+          {"id": 344, "name": "environment_secondaryMatte_map_on", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 9
+      },
+      {
+        "block_id": 14,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 153, "name": "options_displacement", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 16
+      },
+      {
+        "block_id": 16,
+        "controllers": [],
+        "kind": "pb2",
+        "params": [
+          {"id": 192, "name": "displacement_overrideMax", "transient": false, "type": 4, "value": 1},
+          {"id": 193, "name": "displacement_edgeLength", "transient": false, "type": 0, "value": 4},
+          {"id": 194, "name": "displacement_viewDependent", "transient": false, "type": 4, "value": 1},
+          {"id": 195, "name": "displacement_maxSubdivs", "transient": false, "type": 1, "value": 256},
+          {"id": 196, "name": "displacement_tightBounds", "transient": false, "type": 4, "value": 1},
+          {"id": 233, "name": "displacement_amount", "transient": false, "type": 0, "value": 1},
+          {"id": 234, "name": "displacement_relative", "transient": false, "type": 4, "value": 1},
+          {"id": 399, "name": "displacement_stdMode", "transient": false, "type": 4, "value": 1}
+        ],
+        "ref": 18
+      }
+    ],
+    "class_id": ["0x73bab286", "0x77f8fd0c"],
+    "class_name": "V_Ray_5__update_2_1",
+    "operators": []
+  },
+  "time": 0,
+  "units": {"display_metric": "meters", "display_type": "Generic", "display_us": "ft_Frac_In", "system_scale": 1, "system_type": "millimeters"}
+}

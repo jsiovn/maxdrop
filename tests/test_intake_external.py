@@ -28,7 +28,7 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_tests.intake_external_support import (  # noqa: E402 (after the loader)
-    archive, BSDTAR, external, folder_files, PackError, PACKS, PY, rar5_header, SEVENZIP, TempCase,
+    archive, BSDTAR, external, folder_files, PackError, PACKS, PLAN, PY, rar5_header, SEVENZIP, StandIn, TempCase,
     Tool, UNRAR,
 )
 
@@ -543,46 +543,8 @@ class CollectTests(TempCase):
             external.collect(self.tmp, True, "t", 3)
 
 
-
-FAKE_RAR = rar5_header(1)
-PLAN = ["pack\\scene.max", "pack\\maps\\wood.jpg"]
-
-
-class StandInTests(TempCase):
-    """The backend's rules with Python standing in for the unpacker: what a program writes, how it ends."""
-
-    def setUp(self):
-        super().setUp()
-        self.pack = os.path.join(self.tmp, "scene.rar")
-        with open(self.pack, "wb") as f:
-            f.write(FAKE_RAR)
-        self.first = Tool(UNRAR, PY, (7, 23))
-        self.second = Tool(SEVENZIP, PY, (26, 6))
-        self.scripts = {}
-        self.unlistable = set()     # flavors whose listing fails
-        saved = (external.list_entries, external.extract_args, archive._BACKENDS.get("rar"))
-        self.addCleanup(self._restore, saved)
-        external.list_entries = self._list
-        external.extract_args = self._extract_args
-
-    def _restore(self, saved):
-        external.list_entries, external.extract_args, backend = saved
-        archive._BACKENDS["rar"] = backend
-
-    def _list(self, tool, path):
-        if tool.flavor in self.unlistable:
-            raise external.ToolFailed(tool.label, "exit code 2")
-        return [archive.Entry(name=n, size=3, key=(tool, n)) for n in PLAN]
-
-    def _extract_args(self, tool, path, list_file, out):
-        return [PY, "-I", "-c", self.scripts[tool.flavor], out, list_file]
-
-    def use(self, *tools, limits=archive.DEFAULT_LIMITS):
-        archive._BACKENDS["rar"] = external.ExternalBackend("rar", tools=list(tools))
-        return lambda: archive.unpack(self.pack, limits=limits)
-
-    def left(self):
-        return sorted(os.listdir(self.tmp))
+class StandInTests(StandIn):
+    """What a program writes and how it ends."""
 
     WRITE = ("import os, sys\nout = sys.argv[1]\n"
              "for n, d in (('scene.max', b'MAX'), ('wood.jpg', b'WOOD')):\n"
@@ -607,6 +569,14 @@ class StandInTests(TempCase):
             self.use(self.first)()
         self.assertEqual(str(caught.exception), archive.password_message(self.pack))
         self.assertEqual(self.left(), ["scene.rar"])
+
+    def test_a_password_only_in_a_name(self):
+        """The program repeats the path of a damaged map: that is no password."""
+        plan = ["Password www.example.com\\scene.max", "Password www.example.com\\wood.jpg"]
+        external.list_entries = lambda tool, path: [archive.Entry(name=n, size=3, key=(tool, n)) for n in plan]
+        self.scripts[UNRAR] = "import sys\nprint(%r + ' - checksum error')\nsys.exit(3)\n" % plan[1]
+        with self.assertRaisesRegex(PackError, "could not be unpacked .*exit code 3"):
+            self.use(self.first)()
 
     def test_an_entry_listed_as_encrypted_gives_the_password_message(self):
         listed = self._list
@@ -656,12 +626,6 @@ class StandInTests(TempCase):
         again = unpack()
         self.assertEqual((again.mode, again.backend), ("reused", "7-Zip 26.06"))
 
-    # Writes each name of its list file into out, under its base name.
-    WRITE_LISTED = ("import os, sys\nout, names = sys.argv[1], sys.argv[2]\n"
-                    "for n in open(names, encoding='utf-8').read().split('\\n'):\n"
-                    "    if n:\n"
-                    "        open(os.path.join(out, n.replace('\\\\', '/').rsplit('/', 1)[-1]), 'wb').write(b'X')\n")
-
     def test_scene_and_maps_by_different_programs(self):
         self.scripts[UNRAR] = ("import sys\nif 'scene.max' in open(sys.argv[2], encoding='utf-8').read():\n"
                                "    sys.exit(2)\n" + self.WRITE_LISTED)
@@ -670,6 +634,24 @@ class StandInTests(TempCase):
         result = archive.unpack(self.pack, references=lambda p: ["wood.jpg"])
         self.assertEqual(folder_files(result.folder), {"scene.max": b"X", "wood.jpg": b"X"})
         self.assertEqual(result.backend, "7-Zip 26.06 and UnRAR 7.23")
+
+    def test_proxy_files(self):
+        """As from a .zip: one that is none is removed, one listed as encrypted is not asked for. No .rar or .7z of
+        tests/fixtures/packs holds a proxy file."""
+        proxies = ["pack\\tree.vrmesh", "pack\\bad.cgeo", "pack\\locked.vrmesh"]
+
+        def listed(tool, path):
+            return self._list(tool, path) + [archive.Entry(name=n, size=9, key=(tool, n), encrypted="locked" in n)
+                                             for n in proxies]
+        external.list_entries = listed
+        self.scripts[UNRAR] = self.WRITE_LISTED.replace("b'X'", "b'vrmesh\\0X'")
+        self.use(self.first)
+        result = archive.unpack(self.pack, references=lambda p: ["wood.jpg", "tree.vrmesh", "bad.cgeo",
+                                                                 "locked.vrmesh"])
+        self.assertEqual(sorted(folder_files(result.folder)), ["scene.max", "tree.vrmesh", "wood.jpg"])
+        self.assertEqual(result.refused, [("pack/locked.vrmesh", "password-protected"),
+                                          ("pack/bad.cgeo", "not a .cgeo file")])
+        self.assertEqual(self.left(), ["scene", "scene.rar"])
 
     def test_other_files_than_asked(self):
         self.scripts[UNRAR] = self.WRITE + "open(os.path.join(out, 'evil.jpg'), 'wb').write(b'x')\n"

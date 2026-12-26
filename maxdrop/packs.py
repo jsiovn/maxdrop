@@ -4,6 +4,7 @@
 
 # Modified for MaxDrop, 2026-11-25 (jsiovn). Moved here unchanged from ops.py, whose notes above its code record
 # the earlier changes.
+# Modified for MaxDrop, 2026-12-25 (jsiovn). A pack's proxy files (.vrmesh, .cgeo) are unpacked with the maps.
 
 """Scene packs in the popup: listings, the chosen scene, the target folder and the pre-flight lines."""
 import os
@@ -155,9 +156,9 @@ def _target(path, context):
 
 
 def _referenced_maps(max_path):
-    """The file names a .max's asset list holds, for archive.unpack(references=...); None (every image and .ies
+    """The file names a .max's asset list holds, for archive.unpack(references=...); None (every image, .ies and proxy
     file of the pack is unpacked) when the file has no asset list, a damaged one, or cannot be read. Every texture
-    the import looks up comes from that list (convert.texmaps)."""
+    and proxy file the import looks up comes from that list (convert.texmaps, convert.proxies)."""
     from .reader import assets, cfb
     why = None
     try:
@@ -171,7 +172,7 @@ def _referenced_maps(max_path):
         elif table.issues:
             why = "asset list damaged (%s)" % table.issues[0]
     if why is not None:
-        print("MaxDrop: %s: %s, every map of the pack is unpacked" % (os.path.basename(max_path), why))
+        print("MaxDrop: %s: %s, every map and proxy file of the pack is unpacked" % (os.path.basename(max_path), why))
         return None
     return {e.name for e in table if e.name}
 

@@ -81,12 +81,15 @@ of 3ds Max's (the oracle's EvalCameraState), depth of field and exposure as the 
 the oracle's; cameras' shifts and sensors from its script (CAMERA_SHIFTS, CAMERA_SENSORS), depth of field on only at
 CAMERA_DOF's focus distance and f-stop. A fixture with a camera: the scene's render size is the oracle's, and
 scene.camera the oracle's render camera (cameras: CamTarget, the locked render view; exposure: FixtureExpPhysical) or
-else the first camera (lookat: FixtureCam), the view exposure the scene camera's (SCENE_EXPOSURE: exposure), else kept;
-cameras holds eleven camera objects with a Camera each. Without a camera the scene's render size and camera stay as they
-were.
+else the first camera (lookat: FixtureCam), the view exposure the scene camera's (SCENE_EXPOSURE), else
+kept; cameras holds eleven camera objects with a Camera each. Without a camera the scene's render size and camera stay
+as they were.
 Each fixture's import report is published (build.report) and must say nothing was left out; the one the
 operator published for vray_wrappers lists its peeled wrapper by class (its VRayBlendMtl's coats are layers, its
 VRay2SidedMtl lets light through).
+proxy_voxels: the VRayProxy objects of one file share its mesh, flip and scale make another one; each face on the
+material of its ID in 3ds Max's mesh, the instance with its own material. proxies in a .zip with its .vrmesh damaged:
+imported, the proxies empties, the report says why.
 layers_nested: the objects below a hidden parent layer (one and two levels down) are out of the view layer, the one below a frozen parent layer cannot
 be selected, as the oracle's inherited layer flags say; only the flagged layers' own collections carry a flag.
 A hand-made
@@ -136,8 +139,9 @@ Hand-made VRayLights with a directional: area lights of the description's spread
 corona_lights beside a self-authored fixture_crn.ies: FixtureCrnIes a point light with its IES Texture, of the flux of
 its unit; the same light as a flat face and a cylinder's side shed it. FixtureCrnTex's Checker as nodes into its
 light's Color, an image
-there gone after undo(). Hand-made lights with a texture: an image shared
-with the materials; one without image data and a graph that fails leave the light its color.
+there gone after undo(). Its cylinder, an emitter as vray_mesh_light's: switched off, unseen by camera, glossy and
+transmission rays, in lumens, a map of one color its Emission's, undo() leaving nothing. Hand-made lights with a
+texture: an image shared with the materials; one without image data and a graph that fails leave the light its color.
 The environment's background color as the World: environment_vray_color (every ray), environment_color (Scanline: no
 diffuse rays), environment_dome (the dome's diffuse and glossy rays, the background for camera and transmission), a
 black one leaving the scene's World alone. The environment's map: environment_vray_map (its Environment Texture, turn
@@ -151,6 +155,16 @@ compat.sky_texture makes each sky model of this version with the values it was m
 stands in for a model taken out. A VRaySky as the World: daylight_vray (every ray, its sun over the imported sun light,
 also with another Forward), lights_standard (the Skylight keeps the diffuse rays), environment_sky read as in use (its
 manual sun node, Hosek / Wilkie), one that gets no World.
+displace (checks_displace.py): build.displace on meshes and PNGs the check makes: a Displace moves each vertex by (value -
+mid level) x strength, through a named UV layer, a scale and an offset, a ramp's gamma and limits; the density
+modifier's faces, positions and UVs; a material's displacement method.
+displaced (checks_displaced.py): each node of the displacement fixtures that gets a Displace, its modifiers' order and
+levels, every vertex moved by the rule along its normal, the flat tops by the heights V-Ray and Corona gave; a build
+that fails after the textures, an image not found or not loaded, an import without UV maps or without materials.
+displacement output (checks_displacement_output.py): the materials of every fixture whose Material Output has a
+Displacement are those of a table by hand (DISPLACED_MATERIALS: method, space, Scale, Midlevel, Height), moving by the
+heights V-Ray and Corona gave; the report's counts; an image that does not load, the limits of the method and the
+failures on descriptions made there.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and

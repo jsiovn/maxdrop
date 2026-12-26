@@ -265,16 +265,18 @@ footer p { margin: 0; }
             <li><strong>Layer</strong> thành collection, kèm các cờ ẩn, đóng băng (frozen) và không render.</li>
             <li><strong>Vật liệu</strong>, dưới dạng Principled BSDF với các map thành node (lặp, dịch, xoay, cắt, Mix, Color Correction, Falloff, Composite, Checker, Gradient, normal map và bump map; Noise và Cellular bằng họa tiết của chính Blender, gần đúng): VRayMtl cùng các vật liệu và wrapper V-Ray khác, VRayBlendMtl và Blend thành các lớp của chúng, VRay2SidedMtl cùng độ trong mờ (translucency) và vật liệu mặt sau của nó, Standard, Physical, Multi/Sub-Object, CoronaPhysicalMtl, CoronaMtl, CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl và CoronaHairMtl (đơn giản hóa), CoronaVolumeMtl dưới dạng volume.</li>
             <li><strong>Texture</strong> là tệp ảnh thường, nằm cạnh tệp <code>.max</code>, trong thư mục <code>maps</code> hay <code>textures</code> bên cạnh, hoặc trong các thư mục bạn thêm ở phần preferences.</li>
-            <li><strong>Đèn và camera</strong>: đèn V-Ray dạng plane, disc và sphere (plane hay disc có directional thành chùm sáng hẹp hơn trong Cycles), đèn mesh của V-Ray thành lưới phát sáng, đèn dome của V-Ray thành World, đèn standard và photometric, VRaySun và VRayIES, CoronaLight và CoronaSun, sáng đúng như V-Ray hay Corona render (của Corona khi Light Strength là 1), cùng phân bố của tệp IES trong Cycles khi tìm thấy tệp; camera Free, Target, Physical và VRayPhysicalCamera với khung hình của 3ds Max, Physical và VRayPhysicalCamera kèm độ sâu trường ảnh (depth of field) của chúng, và camera mà tệp dùng để render trở thành camera của cảnh (kèm exposure của VRayPhysicalCamera, nếu không có thì của Corona).</li>
+            <li><strong>Đèn và camera</strong>: đèn V-Ray dạng plane, disc và sphere (plane hay disc có directional thành chùm sáng hẹp hơn trong Cycles), đèn mesh của V-Ray thành lưới phát sáng (chỉ chiếu sáng trong Cycles), đèn dome của V-Ray thành World, đèn standard và photometric, VRaySun và VRayIES, CoronaLight và CoronaSun (CoronaLight dạng cylinder thành lưới phát sáng như vậy), sáng đúng như V-Ray hay Corona render (của Corona khi Light Strength là 1), cùng phân bố của tệp IES trong Cycles khi tìm thấy tệp; camera Free, Target, Physical và VRayPhysicalCamera với khung hình của 3ds Max, Physical và VRayPhysicalCamera kèm độ sâu trường ảnh (depth of field) của chúng, và camera mà tệp dùng để render trở thành camera của cảnh (kèm exposure của VRayPhysicalCamera, hoặc exposure mà exposure control của V-Ray hay exposure control Physical Camera ở tỉ lệ mặc định đưa ra khi V-Ray là trình render, nếu không có thì của Corona).</li>
             <li><strong>Môi trường (environment)</strong> thành World: màu nền, một Bitmap hay VRayBitmap ở kiểu chiếu cầu (spherical), VRaySky hay CoronaSky thành Sky Texture của Blender, các thiết lập môi trường riêng của V-Ray và của Corona, và Skylight khi Scanline Renderer là trình render hiện hành.</li>
+            <li><strong>Proxy</strong>: tệp <code>.vrmesh</code> của proxy V-Ray và tệp <code>.cgeo</code> của proxy Corona thành lưới mà 3ds Max hiển thị từ chúng, khi tìm thấy tệp (tệp có hoạt ảnh thì lấy khung hình đầu tiên). Tệp <code>.vrmesh</code> theo cấu trúc V-Ray cũ, thường gặp trong các cảnh tải về, không đọc được: proxy của chúng vẫn là empty.</li>
+            <li><strong>Displacement</strong>, khi V-Ray hay Corona là trình render: map displacement của vật liệu thành ngõ ra Displacement của nó, dịch chuyển bề mặt ở nơi lưới đủ mịn và chỉ là bump ở nơi khác (MaxDrop không thêm chi tiết lưới cho nó); VRayDisplacementMod và CoronaDisplacementMod có một ảnh riêng thành modifier Displace, trên một lớp chia nhỏ lưới.</li>
           </ul>
         </div>
         <div class="card">
           <h3>Chưa nhập được</h3>
           <ul class="marks no">
             <li><strong>Các modifier khác</strong> (Bend, Taper, Twist, extrude và bevel của Edit Poly, Physique…): đối tượng được nhập ở trạng thái trước các modifier đó.</li>
-            <li><strong>Một số thiết lập của đèn và camera</strong>: exposure control của cảnh (exposure của camera Physical), CoronaCam, các map LightMix của Corona (EEVEE vẽ đèn IES mà không có phân bố của nó).</li>
-            <li><strong>Proxy và displacement</strong>: lưới <code>.vrmesh</code> của proxy V-Ray (proxy Corona nếu đọc được tệp của nó), map và modifier displacement.</li>
+            <li><strong>Một số thiết lập của đèn và camera</strong>: các exposure control khác (Linear, Automatic, Logarithmic), CoronaCam, các map LightMix của Corona (EEVEE vẽ đèn IES mà không có phân bố của nó).</li>
+            <li><strong>Phần còn lại của proxy và displacement</strong>: tệp Alembic và việc phát hoạt ảnh của proxy; vector displacement, water level và các modifier displacement có map không phải là một ảnh.</li>
             <li><strong>Teapot</strong>: được nhập thành empty cho đến một phiên bản sau.</li>
             <li><strong>Star, Text, Helix, Donut</strong> và curve NURBS.</li>
             <li><strong>Các map thủ tục khác</strong> (Gradient Ramp, VRayDirt…): đơn giản hóa thành ảnh bên dưới, hoặc kênh giữ màu đơn sắc.</li>
@@ -329,7 +331,7 @@ footer p { margin: 0; }
             <li>Bấm <strong>Import</strong>. Cảnh lớn cần một lúc: thanh trạng thái hiển thị tiến trình, và Esc hủy quá trình nhập, xóa những gì nó đã tạo.</li>
             <li>Văn bản <strong>MaxDrop Report</strong> trong Text Editor liệt kê những gì đã vào và chưa vào. Nó cũng cho biết vật liệu ra sao: được chuyển đổi, được đơn giản hóa, và các texture không tìm thấy.</li>
           </ol>
-          <p>Gói cảnh cũng dùng được: chọn tệp <code>.zip</code>, <code>.rar</code> hay <code>.7z</code> trong <em>File › Import</em>, hoặc thả tệp <code>.rar</code> hay <code>.7z</code>. MaxDrop giải nén cảnh cùng các map nó dùng vào một thư mục mang tên tệp nén, nằm cạnh tệp đó, rồi nhập từ đó. Không gì khác trong gói được ghi ra hay chạy.</p>
+          <p>Gói cảnh cũng dùng được: chọn tệp <code>.zip</code>, <code>.rar</code> hay <code>.7z</code> trong <em>File › Import</em>, hoặc thả tệp <code>.rar</code> hay <code>.7z</code>. MaxDrop giải nén cảnh cùng các map và tệp proxy nó dùng vào một thư mục mang tên tệp nén, nằm cạnh tệp đó, rồi nhập từ đó. Không gì khác trong gói được ghi ra hay chạy.</p>
           <figure>
             <img src="assets/options.webp" width="408" height="538" loading="lazy"
                  alt="Các tùy chọn của MaxDrop: tệp với phiên bản 3ds Max, trình render, số đối tượng và đơn vị, rồi các thiết lập Include và Transform">
@@ -342,7 +344,7 @@ footer p { margin: 0; }
             <li><strong>Scene</strong> chọn tệp <code>.max</code> cần nhập khi gói chứa nhiều tệp.</li>
             <li><strong>Image Search</strong> tìm texture cả trong các thư mục con của thư mục cảnh.</li>
             <li><strong>Object Filter</strong> chọn có nhập vật liệu và UV map hay không.</li>
-            <li><strong>Modifiers</strong> giữ TurboSmooth, MeshSmooth, Shell và Symmetry thành modifier của Blender, hoặc bỏ qua chúng.</li>
+            <li><strong>Modifiers</strong> giữ TurboSmooth, MeshSmooth, Shell, Symmetry và các modifier displacement thành modifier của Blender, hoặc bỏ qua chúng.</li>
             <li><strong>Light Strength</strong> nhân độ sáng của mọi đèn và của World; giá trị mặc định làm Cycles sáng như V-Ray, giá trị 1 làm sáng như Corona. <strong>Keep Targets</strong> hướng camera và đèn có target vào target của chúng bằng ràng buộc Track To.</li>
             <li><strong>Units</strong> ghi đè đơn vị của tệp (milimét, centimét, mét, inch, feet); <strong>Scale</strong> là hệ số nhân thêm; <strong>Forward</strong> và <strong>Up</strong> xoay cảnh.</li>
             <li><strong>Text Encoding</strong> chọn bảng mã cho tên trong tệp của 3ds Max 2012 trở về trước; tệp của 3ds Max 2013 trở đi bỏ qua tùy chọn này.</li>
@@ -394,7 +396,7 @@ footer p { margin: 0; }
       </details>
       <details>
         <summary>Vật liệu không có texture</summary>
-        <p>Đặt các tệp texture vào thư mục của tệp <code>.max</code>, vào thư mục <code>maps</code> hay <code>textures</code> bên cạnh, hoặc thêm thư mục của chúng vào <strong>Texture Search Folders</strong> trong preferences của MaxDrop. <strong>Image Search</strong> tìm cả trong các thư mục con của thư mục cảnh. Mix, Color Correction, Falloff, Composite, Checker, Gradient và normal map được nhập thành node, Noise và Cellular thành họa tiết của chính Blender (gần đúng); các map thủ tục khác (Gradient Ramp, VRayDirt…) được đơn giản hóa thành ảnh bên dưới, và kênh không có ảnh bên dưới giữ màu đơn sắc.</p>
+        <p>Đặt các tệp texture (và tệp <code>.vrmesh</code> hay <code>.cgeo</code> của proxy) vào thư mục của tệp <code>.max</code>, vào thư mục <code>maps</code> hay <code>textures</code> bên cạnh, hoặc thêm thư mục của chúng vào <strong>Texture Search Folders</strong> trong preferences của MaxDrop. <strong>Image Search</strong> tìm cả trong các thư mục con của thư mục cảnh. Mix, Color Correction, Falloff, Composite, Checker, Gradient và normal map được nhập thành node, Noise và Cellular thành họa tiết của chính Blender (gần đúng); các map thủ tục khác (Gradient Ramp, VRayDirt…) được đơn giản hóa thành ảnh bên dưới, và kênh không có ảnh bên dưới giữ màu đơn sắc.</p>
       </details>
       <details>
         <summary>Thả tệp <code>.zip</code> lại mở trình cài tiện ích của Blender</summary>
@@ -430,7 +432,7 @@ footer p { margin: 0; }
         </div>
         <div>
           <h3>Quyền riêng tư</h3>
-          <p>Trình nhập đọc tệp bạn đưa cho nó và các texture bên cạnh, trên máy của bạn; với gói cảnh, nó ghi cảnh và các map vào một thư mục cạnh tệp nén. Tiện ích chỉ kết nối mạng cho một việc, khi bạn bấm Check for Updates: nó đọc danh sách phiên bản của trang này. Không thu thập dữ liệu sử dụng (telemetry), không cần tài khoản.</p>
+          <p>Trình nhập đọc tệp bạn đưa cho nó cùng các texture, tệp IES và tệp proxy mà cảnh nêu tên, trên máy của bạn; với gói cảnh, nó ghi cảnh cùng các map, tệp IES và tệp proxy vào một thư mục cạnh tệp nén. Tiện ích chỉ kết nối mạng cho một việc, khi bạn bấm Check for Updates: nó đọc danh sách phiên bản của trang này. Không thu thập dữ liệu sử dụng (telemetry), không cần tài khoản.</p>
         </div>
         <div>
           <h3>Mã nguồn mở</h3>

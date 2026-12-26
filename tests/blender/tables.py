@@ -103,9 +103,20 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
-    # the source of the .vrmesh with mapping channels 1 to 3, two boxes under displacement modifiers
-    "proxies": {"FixtureProxySource": ["UVMap", "UVChannel_2", "UVChannel_3"], "FixtureDispVRay": ["UVMap"],
-                "FixtureDispCorona": ["UVMap"]},
+    # the .vrmesh, its source and its two proxies with mapping channels 1 to 3, two boxes under displacement modifiers
+    "proxies": {"FixtureDispVRay": ["UVMap"], "FixtureDispCorona": ["UVMap"],
+                None: ["UVMap", "UVChannel_2", "UVChannel_3"]},
+    # boxes and planes under VRayDisplacementMods or with a map in the material's displacement slot, V-Ray current
+    "displacement_vray": {"FixtureDVMtlPlane": ["UVMap"], None: ["UVMap", "UVChannel_2"]},
+    "displacement_vray_dense": ["UVMap"],
+    "modifier_switches": ["UVMap"],  # boxes; its Edit Polys applied but where a switch is off
+    # a box and the proxies of its .vrmesh; the animated box's and the plane's .vrmesh have channel 1 alone
+    "proxy_voxels": {"FixtureVoxFrames": ["UVMap"], "FixtureVoxFramesAnim": ["UVMap"], "FixtureVoxCut": ["UVMap"],
+                     None: ["UVMap", "UVChannel_2", "UVChannel_3"]},
+    "corona_proxy": ["UVMap", "UVChannel_3"],  # a box and its Corona proxies
+    # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
+    "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
+    "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -135,7 +146,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                                "FixtureUVWPoleDiagonal": 20,
                                "FixtureUVWPoleCone": 10,  # its base rim
                                "FixtureUVWPoleTile": 20, "FixtureUVWPoleCenter": 20, None: 0},
-               # primitives (tests/unit/test_convert_scene.py, SHARP_EDGES_PRIMITIVES); the TurboSmooth smooths
+               # primitives (tests/unit/convert_scene_tables_support.py, SHARP_EDGES_PRIMITIVES); the TurboSmooth smooths
                "primitives": {"FixtureBox": 36, "FixtureBoxCopy": 36, "FixtureBoxDown": 12, "FixtureBoxNoMap": 12,
                               "FixtureBoxSmooth": 0, "FixturePyramid": 18, "FixtureGeoOcta": 48,
                               "FixtureCylinder": 20, "FixtureCone": 18, "FixtureTube": 32, "FixtureTorus": 96,
@@ -207,7 +218,19 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
                "daylight_vray": {"FixtureDayFloor": 0, None: 12},
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
-               "proxies": {"FixtureProxySource": 9, None: 12}}  # a box of groups 0 (one face), 1 and 6
+               # a box of groups 0 (one face), 1 and 6, and its proxies; the displaced boxes
+               "proxies": {"FixtureDispVRay": 12, "FixtureDispCorona": 12, None: 9},
+               # boxes with a group per side and a plane; below a TurboSmooth (Smooth Result): none
+               "displacement_vray": {"FixtureDVMtlPlane": 0, "FixtureDVTurbo": 0, "FixtureDVRelTurbo": 0, None: 12},
+               "displacement_vray_dense": 0,  # a plane
+               # a box of groups 0 (one face), 1 and 6; its proxies hold a pyramid of no group too; an animated box with
+               # a group per side; a plane
+               "proxy_voxels": {"FixtureVoxSource": 9, "FixtureVoxFrames": 12, "FixtureVoxFramesAnim": 12,
+                                "FixtureVoxCut": 0, None: 9 + 12},
+               "corona_proxy": 9,  # the same groups; its proxies: what their file's normals make sharp
+               # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
+               "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCTurbo": 0, None: 8},
+               "displacement_corona_dense": 0}  # a plane
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -218,6 +241,11 @@ FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
 PARTLY_FLAT.update({"FixtureEPClearSmooth": 2})  # stack_epoly: its two polygons whose group was cleared
 PARTLY_FLAT.update({"FixtureProxySource": 1})  # proxies: its face of group 0
+PARTLY_FLAT.update({"FixtureVoxSource": 1})  # proxy_voxels: its face of group 0
+PARTLY_FLAT.update({"FixtureProxy": 1, "FixtureProxyFlip": 1})  # the same face of their file
+# that face and the pyramid's eight
+PARTLY_FLAT.update({"FixtureVoxProxy" + k: 1 + 8 for k in ("", "A", "B", "AInst", "Flip")})
+PARTLY_FLAT.update({"FixtureGeoSource": 1})  # corona_proxy: its face of group 0
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,
@@ -235,7 +263,12 @@ PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
 PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
     "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
     "FixtureCrnDay")})
+PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displacement_vray, displacement_vray_dense
+PLANE_NORMALS.update({"FixtureVoxCut": 1.0})  # proxy_voxels: a plane
+PLANE_NORMALS.update({"FixtureDCMtlPlane": 1.0, "FixtureDCPlane": 1.0})  # displacement_corona, displacement_corona_dense
 INSIDE_OUT = {"FixtureBoxInside"}
+# fixtures with a smoother over an Editable Mesh, whose triangles it joins
+JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
 # vray_lights (tools/fixtures/vray_lights.ms): watts of the rules source's ocbaby_exsVrayLightWatts, run in 3ds Max
 # on each light; the factor MaxDrop changes them by (the disc in lm/m2/sr, measured against V-Ray; the double-sided
 # plane's one side); the shape and size in meters the script made; the linear colors (the fixture is saved with the
@@ -280,7 +313,9 @@ CAMERA_DOF = {"CamPhysShift": (2.92232784, 8.0), "CamVRayShift": (2.51793566, 8.
 # (None: Corona's, the file has no camera; "Corona lights, measured": corona_lights' Simple Exposure,
 # corona_environment's Photographic Exposure, log2(5.6917 x 400 / 125 / 5.6^2))
 SCENE_EXPOSURE = {"exposure": ("FixtureExpPhysical", -2.3308), "corona_lights": (None, 1.5),
-                  "corona_environment": (None, -0.7839)}
+                  "corona_environment": (None, -0.7839),
+                  "exposure_control": ("FixtureCtlManual", 0.8964),  # under the Physical Camera Exposure Control
+                  "exposure_vray": ("FixtureVEFree", -0.6515)}  # under V-Ray's, as its picked camera
 FOV_TOLERANCE = 0.05  # degrees
 KEPT_SIZE = (1234, 567, 50)  # the scene's render size before each import (empty_scene)
 KEPT_EXPOSURE = -0.25  # the scene's view exposure before each import (empty_scene), kept by a scene camera without one
@@ -298,18 +333,22 @@ EMITTER_RADIANCE = {"FixtureEmitter": 2.0 * 1500.0 / (683.0 * math.pi),
                     "FixtureEmitterW": 5.0 / (2.0 * math.pi * 0.0008),
                     "FixtureEmitterOwn": 100.0 / 683.0 / (math.pi * 0.00076),  # the 30 x 10 plane under a 2 mm
                     # Shell: both surfaces and the rim, 2 x 300 + 80 x 2 mm^2
-                    "FixtureMeshLight": 10.0 / (math.pi * 0.0016)}
+                    "FixtureMeshLight": 10.0 / (math.pi * 0.0016),
+                    "FixtureCrnCyl": 5.0}  # corona_lights: a cylinder CoronaLight in the default unit, its intensity
 EMITTER_BOXES = {"FixtureEmitter": ((-20.0, -10.0, 50.0), (20.0, 10.0, 50.0)),
                  "FixtureEmitterW": ((60.0, -10.0, 50.0), (140.0, 10.0, 50.0)),
                  "FixtureEmitterOwn": ((-80.0 - 15.0 * math.cos(math.radians(30.0)) - 2.5,
                                         -7.5 - 5.0 * math.cos(math.radians(30.0)), 40.0),
                                        (-80.0 + 15.0 * math.cos(math.radians(30.0)) + 2.5,
                                         7.5 + 5.0 * math.cos(math.radians(30.0)), 40.0)),
-                 "FixtureMeshLight": ((-10.0, -70.0, 50.0), (10.0, -50.0, 60.0))}
+                 "FixtureMeshLight": ((-10.0, -70.0, 50.0), (10.0, -50.0, 60.0)),
+                 # radius 4, height 40 from the light up, a corner of its 16 on +X
+                 "FixtureCrnCyl": ((596.0, -4.0, 1000.0), (604.0, 4.0, 1040.0))}
 EMITTER_FLAGS = {"FixtureEmitter": (False, False, True, True, True, True),
                  "FixtureEmitterW": (True, True, False, False, True, True),
                  "FixtureEmitterOwn": (False, False, True, True, True, False),
-                 "FixtureMeshLight": (False, False, True, True, True, True)}
+                 "FixtureMeshLight": (False, False, True, True, True, True),
+                 "FixtureCrnCyl": (False, False, True, False, True, True)}
 
 # lights_standard, lights_photometric (tools/fixtures/*.ms) and lookat's target spot: Blender's light type, spot
 # size in degrees and blend, and the watts of the rules (docs/FORMAT.md, "Standard and photometric lights") from
@@ -377,15 +416,14 @@ STOCK_LIGHTS = {
     "FixtureCrnUnit1": ('AREA', 0.0, 0.0, 100.0 / 683.0), "FixtureCrnUnit2": ('AREA', 0.0, 0.0, 800.0 * _LAMBERT),
     "FixtureCrnUnit3": ('AREA', 0.0, 0.0, 50.0 * 0.0004 / 683.0), "FixtureCrnKelvin": _corona('AREA', 12.0, 0.0004),
     "FixtureCrnTex": _corona('AREA', 8.0, 0.0004),
-    # directionality 0.7: the flux of the measured rows 0.5 and 0.75, linear between them; the side of the cylinder's
-    # polygon of 16 corners, radius 4 and height 40 mm
+    # directionality 0.7: the flux of the measured rows 0.5 and 0.75, linear between them
     "FixtureCrnDir": _corona('AREA', 9.0, 0.0004 * (2.905 + 2.927) / 2.0 / 1.45),
-    "FixtureCrnCyl": _corona('POINT', 5.0, 32.0 * math.sin(math.pi / 16.0) * 0.004 * 0.04),
     "FixtureCrnIes": _corona('POINT', 7.0, 4.0 * math.pi * 0.005 ** 2),
     "FixtureCrnHidden": _corona('AREA', 6.0, 0.0004), "FixtureCrnTwoSided": _corona('AREA', 4.0, 0.0004),
     "FixtureCrnOff": _corona('AREA', 3.0, 0.0004), "FixtureCrnTargeted": _corona('AREA', 2.0, 0.0004),
     "FixtureCrnTurned": _corona('AREA', 11.0, 0.0008), "FixtureCrnDayLight": _corona('AREA', 5.0, 0.4 * 0.3),
-    "FixtureCrnSun": ('SUN', 0.0, 0.0, 0.5 * 39.577 * math.pi), "FixtureCrnDaySun": ('SUN', 0.0, 0.0, 0.8 * CRN_DAY[0])}
+    "FixtureCrnSun": ('SUN', 0.0, 0.0, 0.5 * 39.577 * math.pi), "FixtureCrnDaySun": ('SUN', 0.0, 0.0, 0.8 * CRN_DAY[0]),
+    "FixtureVEOmni": ('POINT', 0.0, 0.0, 1500.0 * _CD)}  # exposure_vray
 # swatches (0..255, decoded from sRGB: the fixtures are saved with the gamma off), the Kelvin colors 3ds Max computed
 # with the rules source's ocbaby_exsKelvinRGB; white when not listed
 STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "StdSpot": (120, 160, 255),
@@ -395,7 +433,7 @@ STOCK_COLORS = {"StdOmni": (255, 200, 150), "StdOmniInst": (255, 200, 150), "Std
                 "FixtureSkySun": (255, 240, 210),
                 "FixtureCrnSphere": (255, 220, 200), "FixtureCrnInst": (255, 220, 200),
                 "FixtureCrnRect": (200, 220, 255), "FixtureCrnDisk": (220, 255, 200),
-                "FixtureCrnCyl": (255, 255, 200),
+                "FixtureCrnCyl": (255, 255, 200),  # an emitter
                 "FixtureCrnDayLight": (255, 220, 180), "FixtureCrnSun": (255, 200, 150),
                 "FixtureCrnKelvin": (255, 189.906866, 122.381077)}  # 1, 0.5144, 0.1959 linear: Corona's 3200 K
 STOCK_GREY = ("StdOmniSquare", "StdOmniInverse", "StdOmniNegative", "StdOmniNoDiffuse", "StdOmniAmbient",
@@ -423,6 +461,7 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
           "FixtureTubeSlice", "FixtureTorusSlice", "FixtureEPScale"}
 HOLLOW.update({"FixtureCap" + k for k in ("Tube", "TubeSlice", "TubeSliceTwo", "TubeSliceDown", "Torus",
                                           "TorusSlice")})  # stack_smoothed_caps' tubes and tori
+HOLLOW.update({"FixtureVoxProxy" + k for k in ("", "A", "B", "AInst", "Flip")})  # a box, a sphere and a pyramid
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
@@ -493,6 +532,18 @@ EDIT_SPLINE_REFUSED = set()
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle's base counts count them, the mesh
 # and 3ds Max's evaluated one not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
+# (vertices, faces) of each proxy whose file is beside the scene (proxies, proxy_voxels, corona_proxy), from the sidecars'
+# meshes: the oracle has no base mesh of a proxy
+PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
+                "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
+PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
+PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
+# of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the file's first
+PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
+# the proxies that show one file with one flip and scale: objects of their own in 3ds Max, one mesh here
+ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", "FixtureVoxProxyAInst"},
+                    {"FixtureVoxFrames", "FixtureVoxFramesAnim"},
+                    {"FixtureGeoProxy", "FixtureGeoAnim", "FixtureGeoPair", "FixtureGeoPairInst"}]
 # the nodes under an approximated Noise (convert/stackeval/noise.py), from tools/fixtures/stack_noise.ms: the Noise's
 # reach per axis in file units, its strength (|N| < 1), with fractal times the sum of the octave weights 2^(-i H).
 # MaxDrop's pattern is not 3ds Max's: such a node's counts and layout are compared exactly, each side of its world
@@ -514,3 +565,35 @@ TRANSLUCENCY_LABEL = "Translucency"  # the Translucent BSDF's Mix Shader by the 
 TRANSLUCENCY_ALPHA_LABEL = "Translucency alpha"  # its Mix Shader from a Transparent BSDF by the alpha (maxdrop-o53.1.7)
 THIN_LABEL = "Thin surface"  # a Value of 0 on the Material Output's Thickness: EEVEE's thin surface (maxdrop-o53.1.10)
 DEG = math.pi / 180.0
+MM = 0.001  # meters per scene unit of the displacement fixtures
+# materials that displace: {fixture: {material: (its node in <fixture>.heights.jsonl, None where the material's own move was
+# not measured alone; method; space; Scale in scene units; Midlevel; the constant Height in scene units, None for the
+# image)}}, by hand: V-Ray's slot of 0.5 x the diagonal of the box / 10 (10 x 10 x 10: the square root of 3), Corona's
+# levels -0.5 to 2. BUMP: the planes of 64 x 64 squares, 0.625 a side, move by more than that; the others are on objects
+# scaled by 2 (an instance) or 1, 1.5, 2
+_BOX = 0.5 * 3.0 ** 0.5
+_VRAY = ("BOTH", "OBJECT", _BOX, 0.0, None)
+_CORONA = ("BOTH", "WORLD", 2.5, 0.2, None)
+DISPLACED_MATERIALS = {
+    "displacement_vray": {
+        "FixtureDVObjectMtlMtl": (None,) + _VRAY, "FixtureDVNoMapMtl": (None,) + _VRAY,
+        "FixtureDVMtlShared": (None, "BOTH", "WORLD", 1.5 * _BOX, 0.0, None),  # boxes of 10 and 20: the median
+        "FixtureDVMtlInst": ("FixtureDVMtlInstA", "BUMP", "OBJECT", _BOX, 0.0, None),
+        "FixtureDVMtlUnevenMtl": ("FixtureDVMtlUneven", "BUMP", "WORLD", 725.0 ** 0.5 / 20.0, 0.0, None),
+        "FixtureDVMtlPlaneMtl": ("FixtureDVMtlPlane", "BUMP", "OBJECT", 8.0 ** 0.5, 0.0, None),
+        "FixtureDVMtlConstMtl": ("FixtureDVMtlConst", "BOTH", "OBJECT", 1.0 / MM, 0.0, _BOX),
+        "FixtureDVMtlStandardMtl": ("FixtureDVMtlStandard",) + _VRAY,
+        "FixtureDVMtlPhysicalMtl": ("FixtureDVMtlPhysical",) + _VRAY,
+        "FixtureDVMtlLightMtl": ("FixtureDVMtlLight",) + _VRAY,
+        "FixtureDVMultiDisplacing": ("FixtureDVMtlMulti",) + _VRAY},
+    "displacement_corona": {
+        "FixtureDCObjectMtlMtl": (None,) + _CORONA, "FixtureDCNoMapMtl": (None,) + _CORONA,
+        "FixtureDCMtlPhysicalMtl": ("FixtureDCMtlPhysical",) + _CORONA,
+        "FixtureDCMtlLegacyMtl": ("FixtureDCMtlLegacy",) + _CORONA,
+        "FixtureDCMtlConstMtl": ("FixtureDCMtlConst", "BOTH", "WORLD", 1.0 / MM, 0.0, 2.5),
+        "FixtureDCMtlWaterMtl": (None,) + _CORONA,
+        "FixtureDCMtlStdPhysicalMtl": ("FixtureDCMtlStdPhysical", "BOTH", "WORLD", 2.0, 0.0, None),
+        "FixtureDCMultiDisplacing": ("FixtureDCMtlMulti",) + _CORONA,
+        "FixtureDCMtlShared": ("FixtureDCMtlSharedA",) + _CORONA,
+        "FixtureDCMtlUnevenMtl": (None, "BUMP", "WORLD", 2.5, 0.2, None),  # Corona's move there depends on the direction
+        "FixtureDCMtlPlaneMtl": ("FixtureDCMtlPlane", "BUMP", "WORLD", 2.5, 0.2, None)}}

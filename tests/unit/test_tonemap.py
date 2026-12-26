@@ -295,6 +295,14 @@ class PhysicalTime(unittest.TestCase):
             else:
                 self.assertAlmostEqual(got, want, places=12, msg=str(held))
 
+    def test_a_damaged_value_is_not_the_default(self):
+        """Neither the f-number nor a part of the shutter."""
+        scene = types.SimpleNamespace(ticks_per_frame=reader_scene.TICKS_PER_SECOND / 24.0)
+        for pid in (6, 12, 15):
+            block = pblock.ParamBlock2(0, 1, 0, {pid: pblock.Param(pid, 0, 0, None, None, "cut")}, [])
+            self.assertIsNone(C._known(block, C._PHYSICAL["f_number"]) if pid == 6 else C._physical_time(block, scene),
+                              pid)
+
     def test_the_fixture(self):
         """exposure_control's two Physical cameras: 0.01 s, and as made half a frame."""
         scene = _open("exposure_control")

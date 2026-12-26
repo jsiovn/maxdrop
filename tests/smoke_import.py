@@ -13,10 +13,10 @@ Each file is imported into an emptied scene with the default options and must br
 and one material (a fixture of lights only, LIGHTS_ONLY, in tests/fixtures, named or not: a light); the counts are
 printed so that runs on different Blender versions can be compared.
 
-Every .max is then packed into a .zip in a scratch folder (the scene with the image and .ies files of its folder
+Every .max is then packed into a .zip in a scratch folder (the scene with the image, .ies and proxy files of its folder
 tree, plus one image no scene names) and imported from it: same checks, no fewer images, unpacked beside the zip;
 when the scene's asset list is read, that image stays in the zip and the report counts it (`Files the scene does
-not use, left out: N`, N computed: 1 while the fixtures carry no images). A zip holding it twice under two
+not use, left out: N`, N computed: that image and the files of other fixtures). A zip holding it twice under two
 names must be refused in EXEC mode with both names in the message, then import once the scene is named; its Scene
 Pack panel names the exact folder of the scene the Scene field names, and the reused one after the import. The same
 files are also chosen through directory + files, as the file browser and a drop pass them: a .max with a
@@ -43,6 +43,7 @@ the scene camera in the report's render line, not as an issue. Two scenes in one
 a file that was not imported is named after them.
 Prints `IMPORT PASSED` (exit 0) or `IMPORT FAILED` (exit 1).
 """
+import contextlib
 import glob
 import json
 import os
@@ -80,6 +81,9 @@ EVALUATED.add(NOISE)  # Noise: applied, approximated (convert/stackeval/noise.py
 EVALUATED.update({("0x8ab36cc5", "0x82d7fe74"), ("0x98f37a63", "0x3ffe9bca")})
 # Skin, Morpher: passed (the run goes on above them), not applied (convert/stackeval/rest.py)
 PASSED = {("0x0095c723", "0x00015666"), ("0x17bb6854", "0xa5cba2a3")}
+# VRayDisplacementMod, CoronaDisplacementMod: passed too, also among the converted ones (convert/displace.py)
+DISPLACEMENT = {("0x765f3fe6", "0x15716c20"), ("0xab654816", "0x55168506")}
+PASSED.update(DISPLACEMENT)
 # evaluated classes refused above an extrusion (not measured): Smooth; an Edit Poly with an operation (not measured;
 # one without passes: no fixture has it). An Edit Mesh there is applied on the side faces of one closed spline's
 # extrusion (stack_bases), its moves refused: REFUSED names them
@@ -88,9 +92,9 @@ REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x79aa6e1d", "0x71a075b7
 CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3b9b1a16", "0x6d84e8d0"),
                ("0x2d7e702b", "0x0be41a6e")}
 # modifiers the current fixture's report must name as not applied (modifier_pivot: 2), issues it must list
-FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "lights_only": False}
+FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "unfound": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
-# fixture is made to raise (ISSUES in tests/unit/test_convert_scene.py)
+# fixture is made to raise (ISSUES in tests/unit/convert_scene_tables_support.py)
 NOT_EVALUATED = {"FixtureUVWShrink",
                  "FixtureFFDNoBox"}  # stack_ffd_b: its UVW Map has no gizmo (the stored channel stays)
 SMOOTH = ("0x000f8613", "0x00000000")
@@ -153,13 +157,36 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # its CoronaSky's ground color, horizon blur and altitude, Corona's Reinhard
                   "corona_environment.max": 4,
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
-                  "daylight_vray.max": 1}  # its VRaySky's sky model
+                  "daylight_vray.max": 1,  # its VRaySky's sky model
+                  # the displacement modifiers not built, what is left out of the others, their lowered subdivision,
+                  # two of them each on an object whose material displaces
+                  "displacement_vray.max": 11, "displacement_corona.max": 12,
+                  "modifier_switches.max": 2,  # its CoronaDisplacementMods that count, the scene not Corona's
+                  "proxies.max": 2,  # its two displacement modifiers, of renderers the scene does not have
+                  "exposure_vray.max": 1,  # its Omni without decay
+                  "exposure_control.max": 1,  # FixtureCtlManual's white balance
+                  "proxy_voxels.max": 2,  # its animated file, its .abc
+                  "corona_proxy.max": 1}  # the point cloud of its file
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
+# displacement modifiers built (tests/unit/test_displace_wire.py), and those of them that read an image: without it each
+# is not applied, with a line instead of its notes, and nothing is left to lower the subdivision of; the materials do not
+# displace either, so the two lines of the objects that have both go
+DISPLACED = {"displacement_vray.max": (21, 20), "displacement_vray_dense.max": (1, 1),
+             "displacement_corona.max": (11, 10), "displacement_corona_dense.max": (1, 1)}
+MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4 - 2, "displacement_vray_dense.max": 1,
+                       "displacement_corona.max": 10 - 2 - 2, "displacement_corona_dense.max": 1})
 # placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
-                        "proxies.max": 3}  # two VRayProxy, a Corona proxy
+                        "proxies.max": 1,  # a Corona proxy of a file that does not exist
+                        "proxy_voxels.max": 2}  # two VRayProxy, one of a file that does not exist, one of an .abc
+# "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone
+UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
+# (placeholders, issues, "not found" lines) of a fixture imported from a pack without its proxy files (two_scenes):
+# every proxy is a placeholder, with such a line per file, flip and scale (a CProxy's forced unit); proxy_voxels' .abc
+# has its own, proxies its displacement modifiers' two
+PROXYLESS = {"proxies.max": (3, 2, 3), "proxy_voxels.max": (10, 1, 5), "corona_proxy.max": (6, 0, 3)}
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
@@ -174,7 +201,8 @@ def oracle_modifiers(path):
     through the EVALUATED classes (convert/stackeval/; a UVW Map in NOT_EVALUATED is left unapplied and the run goes
     on, and so does a class of PASSED, not applied; a modifier in REFUSED or of REFUSED_ON_EXTRUSION above an
     Extrude ends it); the run of TurboSmooth, MeshSmooth, Shell and Symmetry right above the run is converted to
-    Blender modifiers (convert/modifiers.py): those are not counted."""
+    Blender modifiers (convert/modifiers.py), a DISPLACEMENT between them stepped over: those are not counted. A
+    DISPLACEMENT is, whether it is built (DISPLACED) or not."""
     try:
         with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
             nodes = json.load(f)["nodes"]
@@ -206,8 +234,9 @@ def oracle_modifiers(path):
             else:
                 applied.append(mods[k])
             k += 1
-        while k < len(mods) and tuple(mods[k]["class_id"]) in CONVERTIBLE:
-            applied.append(mods[k])
+        while k < len(mods) and tuple(mods[k]["class_id"]) in CONVERTIBLE | DISPLACEMENT:
+            if tuple(mods[k]["class_id"]) in CONVERTIBLE:
+                applied.append(mods[k])
             k += 1
         return {tuple(m["class_id"]) for m in n["modifiers"] if not any(m is a for a in applied)}
 
@@ -297,7 +326,7 @@ def _block_heads(lines, title):
 def only_known_gaps(body):
     """True when the report's only gaps are on the material side, which the fixtures have on purpose: wrappers and
     maps approximated, map classes without a map below (Gradient Ramp and Dent: Checker, Gradient, Noise and Cellular are
-    drawn), material classes without a rule
+    drawn), proxy files not found where they are expected (UNFOUND, PROXYLESS), material classes without a rule
     (none in the fixtures), texture files not found (the fixtures carry no images), material issues and,
     on Blender 4, the Principled inputs it lacks (vray_basic is thin-walled: Thin Wall exists from Blender 5);
     modifiers only in a fixture whose oracle lists
@@ -305,17 +334,32 @@ def only_known_gaps(body):
     FIXTURE_PLACEHOLDERS). Other placeholders, geometry errors and other issues are no known gap."""
     lines = body.split("\n")
     approximated, left_out = _block_heads(lines, "Approximated:"), _block_heads(lines, "Not converted:")
-    known = ("  Map classes without a map below ", "  Material classes without a rule ", "  Textures not found: ",
+    known = ("  Map classes without a map below ", "  Material classes without a rule ",
+             "  Material displacement not converted ", "  Textures not found: ",
              "  Material issues: ")
+    if FIXTURE["unfound"]:
+        known += ("  Proxy files not found: ",)
     if bpy.app.version < (5, 0, 0):
         known += ("  Principled inputs not on Blender ",)
     if FIXTURE["modifiers"]:
         known += ("  Modifiers not applied ",)
-    if FIXTURE["issues"]:
-        known += ("  Other issues: %d" % FIXTURE["issues"],)
+    if FIXTURE["issues"] or FIXTURE["unfound"]:
+        known += ("  Other issues: %d" % (FIXTURE["issues"] + FIXTURE["unfound"]),)
     if FIXTURE["placeholders"]:
         known += ("  Placeholders (empties) by class: ",)
     return bool(approximated or left_out) and all(head.startswith(known) for head in left_out)
+
+
+@contextlib.contextmanager
+def without_proxy_files(name):
+    """The counts of fixture name in FIXTURE are those without its proxy files (PROXYLESS) meanwhile."""
+    before = dict(FIXTURE)
+    if not argv and name in PROXYLESS:
+        FIXTURE["placeholders"], FIXTURE["issues"], FIXTURE["unfound"] = PROXYLESS[name]
+    try:
+        yield
+    finally:
+        FIXTURE.update(before)
 
 
 def import_one(path, label=None, max_name=None, pack_name=None, **options):
@@ -355,7 +399,7 @@ def committed_fixture(path):
 
 
 def maps_of(max_path, extensions):
-    """(path in the zip, file) of the image and .ies files of the scene's folder tree."""
+    """(path in the zip, file) of the image, .ies and proxy files of the scene's folder tree."""
     root = os.path.dirname(os.path.abspath(max_path))
     for folder, _dirs, names in os.walk(root):
         for n in sorted(names):
@@ -399,10 +443,14 @@ def as_pack(max_path, scratch, images_of_max, archive, ops):
         f.write(b"\x89PNG\r\n\x1a\n not used")
     entries.append((stem + "/unused/" + UNUSED, unused))
     zip_path = make_zip(os.path.join(folder, stem + ".zip"), entries)
-    images = import_one(zip_path, "%s in a .zip (%d map files)" % (name, len(entries) - 2), max_name=name,
+    images = import_one(zip_path, "%s in a .zip (%d map and proxy files)" % (name, len(entries) - 2), max_name=name,
                         pack_name=os.path.basename(zip_path))
     check("%s in a .zip: no fewer images than from the .max" % name, images >= images_of_max,
           "%d from the .zip, %d from the .max" % (images, images_of_max))
+    proxies = len({archive.name_key(arc.rsplit("/", 1)[-1]) for arc, _full in entries if archive.is_proxy(arc)})
+    labels = [s for s in pack_panel(ops, zip_path, "") if "proxy file" in s]
+    check("%s in a .zip: the Scene Pack panel counts its proxy files apart" % name,
+          labels == ([packs._plural(proxies, "proxy file")] if proxies else []), str(labels))
     pack = os.path.join(folder, stem)
     check("%s in a .zip: unpacked beside the zip with its marker" % name,
           os.path.isfile(os.path.join(pack, name)) and os.path.isfile(os.path.join(pack, archive.MARKER)), pack)
@@ -461,13 +509,12 @@ def two_scenes(max_path, scratch, ops):
     check("Scene Pack panel: names it again when the Scene field changes", labels[-2:] == ["Unpacks into", second],
           str(labels))
     check("Scene Pack panel: the preview wrote nothing", not os.path.exists(os.path.join(folder, "two")))
-    extra = 0 if argv else MAPLESS_ISSUES.get(name, 0)  # the pack holds the two .max files, no map
-    FIXTURE["issues"] += extra
-    try:
+    with without_proxy_files(name):
+        if not argv:  # the pack holds the two .max files, no map
+            FIXTURE["issues"] += MAPLESS_ISSUES.get(name, 0)
+            FIXTURE["modifiers"] += DISPLACED.get(name, (0, 0))[1]
         import_one(zip_path, "two scenes in a .zip, %s named" % SECOND, max_name=SECOND, pack_name="two.zip",
                    pack_scene=SECOND)
-    finally:
-        FIXTURE["issues"] -= extra
     check("two scenes in a .zip: the named scene is unpacked into its own folder",
           os.path.isfile(os.path.join(folder, "two", "second", SECOND)))
     check("two scenes in a .zip: the unpack drops the popup's previews", packs._norm(zip_path) not in packs._TARGETS)
@@ -742,9 +789,11 @@ def run():
             if not os.path.isfile(path):
                 continue
             # set for every file, an archive too: nothing of the file before may carry over
-            FIXTURE["modifiers"] = 0 if argv else oracle_modifiers(path)
+            FIXTURE["modifiers"] = 0 if argv else oracle_modifiers(path) - DISPLACED.get(
+                os.path.basename(path), (0, 0))[0]
             FIXTURE["issues"] = 0 if argv else FIXTURE_ISSUES.get(os.path.basename(path), 0)
             FIXTURE["placeholders"] = 0 if argv else FIXTURE_PLACEHOLDERS.get(os.path.basename(path), 0)
+            FIXTURE["unfound"] = 0 if argv else UNFOUND.get(os.path.basename(path), 0)
             FIXTURE["lights_only"] = committed_fixture(path) and os.path.basename(path) in LIGHTS_ONLY
             if path.lower().endswith(ARCHIVES):
                 import_one(path, pack_name=os.path.basename(path))
@@ -754,7 +803,7 @@ def run():
             as_pack(path, work, images, archive, ops)
             two_scenes(path, work, ops)
             selections(path, work)
-        FIXTURE["modifiers"] = FIXTURE["issues"] = FIXTURE["placeholders"] = 0
+        FIXTURE["modifiers"] = FIXTURE["issues"] = FIXTURE["placeholders"] = FIXTURE["unfound"] = 0
         FIXTURE["lights_only"] = False
         if not argv:
             units_and_preflight(ops)

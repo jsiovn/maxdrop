@@ -8,6 +8,65 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- V-Ray proxies: a VRayProxy imports as the mesh of its `.vrmesh`, with its mapping channels, smoothing groups,
+  material IDs, Flip axis and Scale, where it was an empty. The file is found as a texture is; proxies of one file
+  share one mesh. An animated file gives its first frame, a line in the report says so. A file that is not found
+  (listed in the report), an Alembic file, a damaged one and more than 10.5 million face corners of proxies in a scene
+  leave the placeholder with a line. So does a `.vrmesh` of an older V-Ray layout than the one V-Ray 5.2 writes, common
+  in downloaded scenes.
+- Corona proxies: a Corona proxy imports as the mesh of its `.cgeo`, with its mapping channels and material IDs, at the
+  size its file units give and with sharp edges where the file's normals break, where it was an empty. Its file is found,
+  shared, counted and reported as a `.vrmesh` is; its point cloud and hair are a line in the report.
+- Scene packs: the `.vrmesh` and `.cgeo` files the scene names are unpacked with its maps, so its proxies import as
+  meshes from a `.zip`, `.rar` or `.7z` too; the Scene Pack panel counts them. One that is encrypted, damaged, too
+  large or of a layout MaxDrop does not read, or that is not what its name says, is left out with a line in the report.
+  A pack unpacked by 1.3.0 or older whose scene names a proxy file is unpacked once more, into a new folder.
+- Displacement: a VRayDisplacementMod (V-Ray the renderer) or a CoronaDisplacementMod (Corona the renderer) with an
+  image of its own arrives as a Displace modifier that moves the surface by the lengths V-Ray 5.2 and Corona 12 do,
+  over a subdivision that gives a coarse mesh something to move, bounded per object and per scene. The report has a
+  line for each one that is not built and for what is left out of one that is.
+- Displacement: the displacement slot of a material arrives as its Displacement output, by the lengths V-Ray 5.2
+  and Corona 12 move the surface. It is bump only, with a line, when the longest move is longer than the mean edge
+  of the coarsest mesh that has the material, an object's scale is off 1 by more than 10 %, a mesh lacks the map's
+  UV map or no object that has it is a mesh; else, and always where the whole surface moves by one length, it moves
+  the mesh. No mesh is subdivided for a material, only for a displacement modifier. The report counts the materials
+  that move, show bump only and are skipped, names what is left out of one, and counts by class the materials whose
+  slot was not measured with the scene's renderer or is switched off for the whole scene. V-Ray's heights relative
+  to the bounding box become one height per material, exact for instances at any scale; where its objects differ,
+  the median and a line. An object that has a displacement modifier beside such a material gets a line.
+- Exposure control: with V-Ray the renderer, an active Physical Camera Exposure Control at its default physical scale or
+  V-Ray's own exposure control gives the cameras their exposure, as bright as V-Ray 5.2 renders it (measured). Under the
+  first: a Physical camera's own exposure value or the control's global one. Under V-Ray's, every camera but a
+  VRayPhysicalCamera: that of the control's ISO, shutter speed and f-number, its exposure value, or the
+  VRayPhysicalCamera picked in it; such a scene arrived about five stops too bright at the control's defaults. The scene
+  camera's becomes the scene's view exposure, the others are named in the report's render line. White balance and
+  vignetting are a line each, and so are another physical scale, another renderer, a view through no camera, a mode or
+  a picked camera that was not measured and any other exposure control, where there was none.
+
+### Changed
+
+- Lights: a CoronaLight of cylinder shape is a glowing mesh, the cylinder's side without its ends, scaled with its node,
+  and lights the scene in Cycles as Corona 12 does (measured, within 2 %). It was a point light, which left the floor
+  under a lying one 0.8 times as bright and the floor under a standing one up to 300 times. EEVEE shows the mesh glowing
+  but takes no light from it, where it had the point light's; the line in the report says so. One with an IES file
+  that is read stays a point light.
+
+### Fixed
+
+- Modifiers: the modifiers above a VRayDisplacementMod or a CoronaDisplacementMod are evaluated or kept as Blender
+  modifiers, as 3ds Max applies them; they were left out.
+- Modifiers: an Edit Poly that is switched off, or off in renders, is left out, as 3ds Max leaves it out: it was
+  applied. The same switches of VRayDisplacementMod and CoronaDisplacementMod are read, and a name given to one of
+  the three.
+- Corona's Photographic Exposure under a Physical camera whose f-number or shutter is damaged in the file is a line in
+  the report: the default value was taken instead.
+- Scene packs: a `.rar` or `.7z` that fails to unpack is no longer called password-protected because the name of the
+  archive or of a file in it holds such a word.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

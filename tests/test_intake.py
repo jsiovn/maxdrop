@@ -88,7 +88,8 @@ class FlatAndFolders(Base):
         marker = json.loads(read(os.path.join(folder, archive.MARKER)))
         st = os.stat(path)
         self.assertEqual(marker, {"archive": "pack.zip", "size": st.st_size, "mtime_ns": st.st_mtime_ns,
-                                  "scene": "room.max", "files": 4, "format": 1, "wanted": None})
+                                  "scene": "room.max", "files": 4, "format": 1, "wanted": None,
+                                  "proxies": ["cgeo", "vrmesh"]})
 
     def test_default_destination_is_the_archive_folder(self):
         path = self.pack([("room.max", b"MAX")])
@@ -245,7 +246,8 @@ class References(Base):
         references, _ = self.asker(names)
         first = archive.unpack(path, dest_parent=self.out, references=references)
         marker = json.loads(read(os.path.join(first.folder, archive.MARKER)))
-        self.assertEqual(len(marker["wanted"]), 3001)
+        self.assertEqual(len(marker["wanted"]), 3002)
+        self.assertIn("proxy.vrmesh", marker["wanted"])
         self.assertNotIn("xref.max", marker["wanted"])
         self.assertGreater(os.path.getsize(os.path.join(first.folder, archive.MARKER)), 64 * 1024)
         again = archive.unpack(path, dest_parent=self.out, references=references)

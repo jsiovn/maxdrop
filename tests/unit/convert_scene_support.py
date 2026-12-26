@@ -31,6 +31,7 @@ if _PKG not in sys.modules:
     _pkg.__path__ = [os.path.join(ROOT, "maxdrop")]
     sys.modules[_PKG] = _pkg
 conv = importlib.import_module(_PKG + ".convert.scene")
+textures = importlib.import_module(_PKG + ".convert.textures")
 geometry = importlib.import_module(_PKG + ".reader.geometry")
 cfb = importlib.import_module(_PKG + ".reader.cfb")
 reader_scene = importlib.import_module(_PKG + ".reader.scene")
@@ -50,6 +51,11 @@ def _shading(node):
 def _oracle(path):
     with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
         return json.load(f)
+
+
+def _described(path):
+    """The scene description of a fixture with the files beside it (its proxies' .vrmesh), as an import finds them."""
+    return conv.read(path, files=textures.TextureIndex(path))
 
 
 def _name(path):

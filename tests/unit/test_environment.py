@@ -56,6 +56,7 @@ WORLDS = {
                       ["the map of Corona's reflections override is a Checker: not imported yet (environment -> World "
                        "is later work)"]),
     "corona_environment": (("sky",) * 4, []),
+    "exposure_vray": (("color",) * 4, []),
 }
 
 
@@ -225,7 +226,7 @@ class Damaged(unittest.TestCase):
     def test_without_references_the_defaults(self):
         env, issues = E.read(_Stub())
         self.assertEqual((env, issues),
-                         (E.Environment(None, "", None, "", "", True, E.BLACK, E.BLACK, E.WHITE, 1.0), []))
+                         (E.Environment(None, "", None, "", "", True, E.BLACK, E.BLACK, E.WHITE, 1.0, index=0), []))
 
     def test_damaged_references_cost_the_environment_and_a_line(self):
         self.assertEqual(E.read(_Stub(damaged=True)), (None, [E.UNREAD % "damaged references"]))

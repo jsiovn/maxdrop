@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+from unittest import mock
 
 import bpy
 
@@ -38,6 +39,28 @@ def check_conversion_failure(max_path):
           and "materials: not converted (RuntimeError: maxdrop test: conversion fails): the scene is imported "
               "without materials" in body and "Material issues: 1" in body,
           "%s %d objects %d materials | %s" % (result, len(bpy.data.objects), len(bpy.data.materials), body[-500:]))
+    empty_scene()
+
+
+def check_displacement_join_failure(max_path):
+    """The join of the materials' displacements with their objects raises: the scene and its materials are imported, the
+    report says why; without materials there is no join."""
+    from maxdrop.convert.materials import displacement
+    calls = []
+
+    def failing(*args):
+        calls.append(args)
+        raise RuntimeError("maxdrop test: join fails")
+    bodies = []
+    with mock.patch.object(displacement, "join", failing):
+        for kept in ({}, {"object_filter": {'UV'}}):
+            empty_scene()
+            result = bpy.ops.import_scene.maxdrop(filepath=max_path, **kept)
+            bodies.append((result, len(bpy.data.materials), bpy.data.texts["MaxDrop Report"].as_string()))
+    why = "no material's displacement is converted (RuntimeError: maxdrop test: join fails)"
+    check("displacement join failure: the materials are imported, the report says why; no join without materials",
+          len(calls) == 1 and bodies[0][0] == bodies[1][0] == {'FINISHED'} and bodies[0][1] > 0 == bodies[1][1]
+          and why in bodies[0][2] and why not in bodies[1][2], "%d calls, %s" % (len(calls), [b[:2] for b in bodies]))
     empty_scene()
 
 

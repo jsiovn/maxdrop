@@ -89,7 +89,8 @@ def make_light(ld, strength=1.0, texts=None):
         light.cutoff_distance = PROFILE_REACH
     light.color = ld.color
     if ld.texture is not None:
-        light.color = _paint(light, ld.texture) or ld.color
+        tree, emission, _output = compat.light_nodes(light)
+        light.color = paint(light, tree, emission, ld.texture) or ld.color
     light.diffuse_factor = ld.diffuse
     light.specular_factor = ld.specular
     light.use_shadow = ld.shadow
@@ -97,10 +98,11 @@ def make_light(ld, strength=1.0, texts=None):
 
 
 class _LightTree(_Tree):
-    """The nodes of a texture graph in a light's tree: a material's tree without a material."""
+    """The nodes of a texture graph in the tree of a light or of an emitter's Emission material: a material's tree
+    without a MaterialIR."""
 
-    def __init__(self, builder, light, tree):  # not _Tree's: it would clear the tree and add a Principled BSDF
-        self.builder, self.label = builder, "light %s" % light.name
+    def __init__(self, builder, owner, tree):  # not _Tree's: it would clear the tree and add a Principled BSDF
+        self.builder, self.label = builder, "light %s" % owner.name
         self.nodes, self.links = tree.nodes, tree.links
         self.memo, self.uvs, self.texture_nodes = {}, {}, {}
         self.clip_masks, self.clipped = {}, {}
@@ -117,18 +119,18 @@ class _LightTree(_Tree):
         return tex
 
 
-def _paint(light, graph):
-    """Draw graph, a convert.texmaps TextureGraphIR, into the Color of light's Emission. What Light.color then is:
-    white, the color the graph works out to without nodes, or None when an image does not load or drawing fails (one map
-    never costs the scene); without nodes the light's tree, and the file's images, are as they were."""
-    tree, emission, _output = compat.light_nodes(light)
+def paint(owner, tree, emission, graph):
+    """Draw graph, a convert.texmaps TextureGraphIR, into the Color of emission, the Emission in the node tree of owner
+    (a Light, or an emitter's Material: build.emitters). The color of the light beside it: white, the color the graph
+    works out to without nodes, or None when an image does not load or drawing fails (one map never costs the scene);
+    without nodes the tree, and the file's images, are as they were."""
     nodes = {n.as_pointer() for n in tree.nodes}
     images = {i.as_pointer() for i in bpy.data.images}
     builder = MaterialBuilder()  # its images are in the file: the materials' builder reuses them
     try:
-        drawn = _LightTree(builder, light, tree).graph(graph.root, COLOR, 0)
+        drawn = _LightTree(builder, owner, tree).graph(graph.root, COLOR, 0)
     except Exception:
-        print("MaxDrop: texture of light %s not built:\n%s" % (light.name, traceback.format_exc()), end="")
+        print("MaxDrop: texture of light %s not built:\n%s" % (owner.name, traceback.format_exc()), end="")
         drawn = None
     for label, reason in builder.issues():
         print("MaxDrop: %s: %s" % (label, reason))

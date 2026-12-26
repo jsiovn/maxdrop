@@ -16,7 +16,9 @@ from .checks_objects import check_camera_settings, check_ignore_option
 from .checks_lights import (
     check_dome_undo, check_ies_cleanup, check_ies_light, check_light_nodes, check_light_spread, check_spread_cancel,
 )
-from .checks_corona import check_corona_ies, check_corona_map, check_corona_map_undo, check_light_texture
+from .checks_corona import (
+    check_corona_cylinder, check_corona_ies, check_corona_map, check_corona_map_undo, check_light_texture,
+)
 from .checks_maps import check_builder_volume, check_curve_step
 from .checks_operator import check_mesh_steps, check_read_cancel, check_worker_errors
 from .checks_builder import (
@@ -37,14 +39,17 @@ from .checks_placement import (
     check_builder_mirror, check_builder_noise, check_import_noise_meters,
 )
 from .checks_failures import (
-    check_asset_table_once, check_conversion_failure, check_ies_header, check_ies_search_stopped,
-    check_light_note_on_failure, check_reader_defect, check_renderer_reaches_converters,
+    check_asset_table_once, check_conversion_failure, check_displacement_join_failure, check_ies_header,
+    check_ies_search_stopped, check_light_note_on_failure, check_reader_defect, check_renderer_reaches_converters,
 )
 from .checks_corona_exposure import check_corona_exposure
 from .checks_corona_world import (
     check_world_corona, check_world_corona_lightmix, check_world_corona_map, check_world_corona_sky,
     check_world_corona_sky_low,
 )
+from .checks_displace import check_displace
+from .checks_displaced import check_displacement_failures, check_displacement_textures
+from .checks_displacement_output import check_builder_displacement, check_displacement_report
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
 from .checks_two_sided import check_builder_two_sided
@@ -162,6 +167,8 @@ def main():
                                      os.path.join(ROOT, "tests", "fixtures", "primitives.max"))),
                                  ("conversion failure", lambda: check_conversion_failure(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_maps.max"))),
+                                 ("displacement join failure", lambda: check_displacement_join_failure(
+                                     os.path.join(ROOT, "tests", "fixtures", "displacement_vray.max"))),
                                  ("light note on failure", lambda: check_light_note_on_failure(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_lights.max"))),
                                  ("dome undo", lambda: check_dome_undo(
@@ -188,9 +195,16 @@ def main():
                                      os.path.join(ROOT, "tests", "fixtures", "corona_lights.max"))),
                                  ("corona map undo", lambda: check_corona_map_undo(
                                      os.path.join(ROOT, "tests", "fixtures", "corona_lights.max"))),
+                                 ("corona cylinder", lambda: check_corona_cylinder(
+                                     os.path.join(ROOT, "tests", "fixtures", "corona_lights.max"))),
                                  ("light texture", check_light_texture),
                                  ("spread cancel", lambda: check_spread_cancel(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_mesh_light.max"))),
+                                 ("displace", check_displace),
+                                 ("displacement failures", check_displacement_failures),
+                                 ("displacement textures", check_displacement_textures),
+                                 ("displacement report", check_displacement_report),
+                                 ("builder displacement", check_builder_displacement),
                                  ("benchmark", lambda: _bench().run(check))):
             try:
                 run_check()

@@ -539,6 +539,17 @@ class Reservation(Base):
         self.assertEqual(self.listing(r.folder), sorted([archive.MARKER, "room.max", "stone.png", "wood.jpg"]))
         self.assertEqual(self.listing(self.out), ["pack"])
 
+    def test_a_proxy_file_is_one_of_the_files_a_crash_leaves(self):
+        path = self.pack([("room.max", b"MAX"), ("tree.vrmesh", b"vrmesh\0"), ("wood.jpg", b"W")])
+        folder = self.crash(path, moves=1)
+        self.assertEqual(self.listing(folder), sorted([archive.RESERVATION, "tree.vrmesh"]))
+        self.assertFalse(archive._refilled(folder))  # taken aside, it is removed as stale staging, not kept
+        self.age(os.path.join(folder, archive.RESERVATION))
+        r = archive.unpack(path, dest_parent=self.out)
+        self.assertEqual((r.mode, r.folder), ("unpacked", folder))
+        self.assertEqual(self.listing(folder), sorted([archive.MARKER, "room.max", "tree.vrmesh", "wood.jpg"]))
+        self.assertEqual(self.listing(self.out), ["pack"])
+
     def test_a_complete_unpack_keeps_no_reservation(self):
         path = self.pack(self.FILES)
         r = archive.unpack(path, dest_parent=self.out)

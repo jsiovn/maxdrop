@@ -12,16 +12,21 @@ from mathutils import Vector
 
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
-    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, LIVE_COUNTS, MATRIX_TOLERANCE,
-    NOISE_REACH, PARTLY_FLAT, PLANE_NORMALS, PRIMITIVE_CLASSES, SHARP_EDGES, SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
+    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED, LIVE_COUNTS,
+    MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES,
+    PROXY_COUNTS, SHARP_EDGES,
+    SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
 )
-from .nodes import _irs
+from .nodes import _irs, described
 from .checks_objects import (
     check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_render,
     check_shapes_more, edited_shape,
 )
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
+from .checks_proxies import check_corona_proxies, check_proxies
+from .checks_displaced import check_displaced, FIXTURES as DISPLACED
+from .checks_displacement_output import check_displacement_outputs
 from .checks_layers import check_layers_more, check_layers_nested, check_layers_render
 
 
@@ -31,7 +36,7 @@ def run_fixture(path, modules):
     with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
         oracle = json.load(f)
     empty_scene()
-    desc = convert_scene.read(path)
+    desc = described(path)
     _same, plan = _irs(path)
     result = bpy.ops.import_scene.maxdrop(filepath=path)
     check("%s: the operator finishes" % name, result == {'FINISHED'}, str(result))
@@ -98,7 +103,7 @@ def run_fixture(path, modules):
             check_curve(label, ob, edited_shape(path, o), meters)
             continue
         primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES  # built from its parameters
-        if o["base_verts"] is None and not primitive:
+        if o["base_verts"] is None and not primitive and o["name"] not in PROXY_COUNTS:
             want = CLASS_NAMES.get(o["base_class_name"], o["base_class_name"])
             check(label + ": placeholder empty", ob.type == 'EMPTY' and ob.get("maxdrop_class") == want,
                   "%s %r" % (ob.type, ob.get("maxdrop_class")))
@@ -112,7 +117,8 @@ def run_fixture(path, modules):
         world = [mw @ v.co for v in mesh.vertices]
         lo = [min(p[k] for p in world) / meters for k in range(3)]
         hi = [max(p[k] for p in world) / meters for k in range(3)]
-        if not o["modifiers"]:  # the oracle's box is after the modifiers, the base mesh is built
+        if not o["modifiers"] and o["name"] not in PLAYED_PROXIES:
+            # the oracle's box is after the modifiers, the base mesh is built
             check(label + ": world bounding box", close(lo, o["bbox_min"], BBOX_TOLERANCE)
                   and close(hi, o["bbox_max"], BBOX_TOLERANCE),
                   "%s..%s vs %s..%s" % (["%.6g" % v for v in lo], ["%.6g" % v for v in hi], o["bbox_min"],
@@ -132,7 +138,7 @@ def run_fixture(path, modules):
                 triangles = sum(len(p.vertices) - 2 for p in mesh.polygons)
                 check(label + ": vertex and triangle counts = 3ds Max's", (len(mesh.vertices), triangles) ==
                       (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
-        elif name == "stack_smoothed" and any(c.kind == "SUBSURF" for c in node.converted):
+        elif name in JOINED and any(c.kind == "SUBSURF" for c in node.converted):
             pass  # its triangles joined (tests/unit/test_polygons.py); the evaluated counts are check_converted's
         elif not node.modifiers and ("Edit Mesh" in node.applied
                                      or ("Edit Poly" in node.applied and not node.converted)):
@@ -142,13 +148,14 @@ def run_fixture(path, modules):
                   (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
         else:
             check(label + ": vertex and face counts", (len(mesh.vertices), len(mesh.polygons)) ==
-                  LIVE_COUNTS.get(o["name"], (o["base_verts"], o["base_faces"])),
+                  LIVE_COUNTS.get(o["name"], PROXY_COUNTS.get(o["name"], (o["base_verts"], o["base_faces"]))),
                   "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))
         uv = [layer.name for layer in mesh.uv_layers]
         if listed:
             want = UV_LAYERS[name]
-            check(label + ": UV layers", uv == (want.get(o["name"], ["UVMap"]) if isinstance(want, dict) else want),
-                  str(uv))
+            if isinstance(want, dict):
+                want = want.get(o["name"], want.get(None, ["UVMap"]))
+            check(label + ": UV layers", uv == want, str(uv))
         md = desc.meshes[node.mesh]
         for (uv_name, uv_data), layer in zip(md.uv_layers, mesh.uv_layers):
             got = [c for d in layer.data for c in d.uv]
@@ -171,11 +178,15 @@ def run_fixture(path, modules):
               str(indices))
         sharing = sorted(handle_of[other.as_pointer()] for other in obs if other.data == mesh)
         # the object offset is baked into the mesh: only the instances with the same offset share it
-        same_offset = [h for h in o["instances"] if offset_of[h] == offset_of[o["handle"]]
+        one_file = next((group for group in ONE_FILE_PROXIES if o["name"] in group), ())
+        alike = sorted(other["handle"] for other in nodes
+                       if other["handle"] in o["instances"] or other["name"] in one_file)
+        same_offset = [h for h in alike if offset_of[h] == offset_of[o["handle"]]
                        and shading_of[h] == shading_of[o["handle"]]]  # a converted smoother's shading: own mesh
-        check(label + ": objects sharing the mesh = oracle instances with its offset", sharing == same_offset,
+        check(label + ": objects sharing the mesh = oracle instances (or proxies of one file) with its offset",
+              sharing == same_offset,
               str(sharing))
-        box = (lo, hi) if o["modifiers"] else (o["bbox_min"], o["bbox_max"])
+        box = (lo, hi) if o["modifiers"] or o["name"] in PLAYED_PROXIES else (o["bbox_min"], o["bbox_max"])
         center = (Vector(box[0]) + Vector(box[1])) * (meters / 2.0)
         normal_matrix = mw.to_3x3().inverted().transposed()
         faces = [p for p in mesh.polygons if p.area > 1e-12]  # a cone's tip cap: its points all in one place
@@ -260,6 +271,7 @@ def run_fixture(path, modules):
                   and ob.name not in BARE_MESHES)
     check("%s: a material on every mesh" % name, bare == [], str(bare))
     check_fixture_materials(name, plan, desc, obs)
+    check_displacement_outputs(name)
     rep = convert_report.gather(desc, source=os.path.basename(path), objects_built=len(obs),
                                 meshes_built=len(meshes))
     level, line = build_report.publish(rep)
@@ -273,7 +285,9 @@ def run_fixture(path, modules):
     check("%s: each modifier applied or not" % name, split == [len(o["modifiers"]) for o in nodes], str(split))
     modified = sum(len(set(n.modifiers)) for n in desc.nodes)
     applied = sum(len(set(n.applied)) for n in desc.nodes)
-    issues = len(desc.issues)  # the issues a fixture is made to raise (tests/unit/test_convert_scene.py)
+    # a proxy file not found counts as its placeholder alone, whatever its line
+    # the issues a fixture is made to raise (tests/unit/convert_scene_tables_support.py)
+    issues = len(desc.issues) - len(desc.proxies_missing)
     check("%s: the report counts each applied modifier" % name, sum(rep.modifiers_applied.values()) == applied,
           str(dict(rep.modifiers_applied)))
     converted = sum(len({m.class_name for m in n.converted}) for n in desc.nodes)
@@ -303,6 +317,8 @@ def run_fixture(path, modules):
     print("COUNTS %s: objects=%d meshes=%d placeholders=%d issues=%d" % (
         name, len(bpy.data.objects), len(bpy.data.meshes), sum(desc.placeholders.values()), len(desc.issues)))
     check_render(name, oracle, obs, desc)
+    if name in DISPLACED:
+        check_displaced(name, desc, obs, meters)
     if name == "lookat":  # imports the file again: last
         check_lookat(path, desc, obs, nodes, meters)
     if name == "vray_lights":
@@ -321,6 +337,10 @@ def run_fixture(path, modules):
         check_light_strength(path)
     if name == "vray_dome":
         check_dome(desc)
+    if name == "proxy_voxels":
+        check_proxies(path)
+    if name == "corona_proxy":
+        check_corona_proxies(path)
     if name == "vray_mesh_light":
         lit = sorted(ob.name for ob in obs if ob.type == 'MESH' and ob.name.startswith("FixtureEmitter")
                      and ob.name != "FixtureEmitterSource")

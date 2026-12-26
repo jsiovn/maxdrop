@@ -227,6 +227,10 @@ class VRayMore(unittest.TestCase, Close):
 
     def test_no_issues(self):
         self.assertEqual((self.conv.stats.issues, dict(self.conv.stats.unknown)), ([], {}))
+        # its displacement map: this converter was told no renderer
+        self.assertEqual({r: dict(c) for r, c in self.conv.stats.undisplaced.items()},
+                         {mat.displacement.OTHER_RENDERER: {"VRayLightMtl": 1}})
+        self.assertIsNone(self.irs["FixtureLightMtl"].displacement)
         for name, ir in self.irs.items():
             self.assertEqual(ir.issues, [], name)
 
