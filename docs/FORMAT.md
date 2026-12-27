@@ -6652,7 +6652,7 @@ script write the same bytes. A 3D map (Dent) is sampled on renderMap's plane, no
 |---|---|---|
 | Checker `(0x200, 0)` (a map: Multi/Sub-Object has the same ClassID among the materials) | 0 coords (a Placement, UVGen `(0x100, 0)`), 1 block 0, 2 map1, 3 map2 | 0 soften, 1 color1, 2 color2, 3 map1, 4 map2 (owner slots 2 and 3, the fixture's `0x0013`), 5 map1Enabled, 6 map2Enabled, 7 coords |
 | Gradient `(0x270, 0)` | 0 coords, 1 block 0, 2-4 map1-3, 5 output | 0-2 color1-3, 3-5 map1-3, 6-8 their switches, 9 color2Pos (a fraction), 10 gradientType (0 linear, 1 radial), 11 noiseAmount, 12 noiseType, 13 noiseSize, 14 noisePhase, 15 noiseLevels, 16-18 the noise thresholds low, high, smoothing, 19 coords, 20 output (`0x0013`: {3: 2, 4: 3, 5: 4, 20: 5}) |
-| Gradient Ramp `(0x1DEC5B86, 0x43383A51)` | 0 coords, 1 an old ParamBlock (not a ParamBlock2), 2 output, 3 its flags (`This_Data`, below) | the old ParamBlock, 11 parameters without names in the oracle: 0 Gradient_Type (an int), 1 noise amount, 2 size, 3 phase, 4 Noise_Type (an int), 5 levels, 6-8 thresholds low, high, smoothing, 9 an int (4 as created, not read), 10 not read |
+| Gradient Ramp `(0x1DEC5B86, 0x43383A51)` | 0 coords, 1 an old ParamBlock (not a ParamBlock2), 2 output, 3 its flags (`This_Data`, below) | the old ParamBlock, 11 parameters without names in the oracle: 0 Gradient_Type (an int), 1 noise amount, 2 size, 3 phase, 4 Noise_Type (an int), 5 levels, 6-8 thresholds low, high, smoothing, 9 an int (4 as created, not read), 10 Source_Map_On, not read |
 | Dent `(0x218, 0)` (a 3D map: XYZGen coords) | 0 coords, 1 block 0 | 0 / 1 map1 / map2, 2 / 3 color1 / color2, 4 / 5 their switches, 6 size, 7 strength, 8 iterations, 9 coords |
 
 Dent is the map class procedurals leaves without a rule on purpose: a legacy 3D map outside M6, for the check that
@@ -6876,6 +6876,10 @@ Scanline renderer's 32 x 32 image of a sphere the script makes after the load, s
 self-illuminated by the map, `[x, y, r, g, b]` per pixel, x and y in radii from the sphere's center, up to 0.95.
 Everything below holds on the stored values (0 to 1), and an error is the largest over every sample named.
 
+A Gradient Ramp's flags, their order (of creation, not of position) and the codes of the interpolations (a flag's are
+one lower than the ramp's: Ease In is 0 on a flag, 1 on the ramp) are in [The procedural
+maps](#the-procedural-maps-checker-gradient-gradient-ramp-and-dent).
+
 **Gradient Ramp: the interpolations.** Between two neighboring flags of colors A and B, t = 0 at the first and 1 at
 the second, the color is A + (B - A) w(t), w by the first flag's interpolation (the last flag's has no segment):
 
@@ -6896,22 +6900,24 @@ In Out is the uniform Catmull-Rom spline through 0, 0.4, 0.6 and 1 at t = 0, 1/3
 | Type | Position | Fixture | Error |
 |---|---|---|---|
 | 1 Box | 2 max(\|u - 0.5\|, \|v - 0.5\|) | FixtureRampBox | 0.0040 / 255 |
+| 8 Radial | min(2 sqrt((u - 0.5)^2 + (v - 0.5)^2), 1) | procedurals' FixtureRampRadial | 0.0039 / 255 |
 | 9 Spiral | fract(atan2(v - 0.5, u - 0.5) / 2 pi - 0.25): 0 straight up, rising counter-clockwise | FixtureRampSpiral | 0.0039 / 255 |
-| 6 Normal | \|N . V\|, the cosine of the angle between the normal and the view: 1 facing, 0 at the rim | FixtureRampNormal, its `sphere` | 0.106 / 255 over 256 pixels |
+| 6 Normal | N . V, the cosine of the angle between the normal and the view: 1 facing, 0.40 the lowest measured | FixtureRampNormal, its `sphere` | 0.106 / 255 over 256 pixels |
 
 renderMap has no surface: what `samples` and `lines` give for Normal is not the map. The sphere was seen without
-perspective: whether V is the ray's or the camera's direction is not measured.
+perspective and from its front only: whether V is the ray's or the camera's direction, and what a face seen from
+behind gives, are not measured.
 
-**Gradient Ramp: a noise and a map in a flag.** FixtureRampNoise (amount 0.25, size 1, regular) moves the position by
-a noise of its own: up to 0.131 of the ramp, 0.035 on the mean cell, 219 of 256 cells over 2 / 255 from the ramp
-without it. No formula. A flag's map takes the place of the flag's color, point by point, and the interpolation
-goes on from there (FixtureRampMap, a Checker in the middle flag: 0.0041 / 255). The reader does not reach that map: it
-hangs below the flag's `JSubtex`. The old ParamBlock's parameter 10 is `Source_Map_On` (a one-change save, not
-committed).
+**Gradient Ramp: a noise and a map in a flag.** FixtureRampNoise (amount 0.25, size 1, regular) moves the position by a
+noise of its own: up to 0.130 of the ramp, 0.035 on the mean cell (four of the 256 cells are clipped at an end), 219
+cells over 2 / 255 from the ramp without it. No formula. A flag's map takes the place of the flag's color, point by
+point, and the interpolation goes on from there (FixtureRampMap, a Checker in the middle flag: 0.0041 / 255). The reader
+does not reach that map: it hangs below the flag's `JSubtex`. The old ParamBlock's parameter 10 is `Source_Map_On` (a
+one-change save, not committed).
 
 **Tiles** `(0x64035FB9, 0x69664CDC)` (DLL `bricks.dlt`): references 0 coords (a UVGen), 1 an old ParamBlock, 2 the
-mortar's map, 3 the tiles' map. Its parameters have no names in the oracle. The fixture's own values tell 0 to 3, 5 to
-7, 10, 12 and 21; the others are from one-change saves that are not committed:
+mortar's map (a one-change save, not committed), 3 the tiles' map. Its parameters have no names in the oracle. The
+fixture's own values tell 0 to 3, 5 to 7, 10, 12 and 21; the others are from one-change saves that are not committed:
 
 | Index | Parameter | Index | Parameter |
 |---|---|---|---|
@@ -6931,8 +6937,7 @@ The picture follows the stored numbers, not the preset: eight presets given the 
 not committed). Per axis, with N the count and h = gap / 100 in UV: the period is P = 1 / (N + h), and a tile
 fills [k P + h, (k + 1) P - h], so the mortar is 2 h wide and centered on each k P. Courses run along u and are
 counted from v = 0; every odd one is moved along +u by (0.5 - Line_Shift) P. A shift of 0.5 is thus a stack, 0 a
-running bond. N = 0 leaves one tile across, its mortar at u < h of the even courses only. Within an error of
-0.0001 / 255 on all 256 + 768 samples of each:
+running bond. Within an error of 0.0001 / 255 on all 256 + 768 samples of each:
 
 | Fixture | Type | Line_Shift | Count u x v | Gaps u, v |
 |---|---|---|---|---|
@@ -6942,27 +6947,34 @@ running bond. N = 0 leaves one tile across, its mortar at u < h of the even cour
 | FixtureTilesPlanks | 0 | 0 | 0 x 5 | 0.5, 0.5 |
 | FixtureTilesMap | 5 | 0.5 | 4 x 4 | 2, 2; a Checker as the tiles' map, sampled at the point itself |
 
+The same formula holds for a count or a gap of 0 (renderMaps of 512 x 512, black and white, not committed: every pixel
+of 11 maps, line shifts 0, 0.2 and 0.5): N = 0 on either axis or both has P = 1 / h, one tile longer than the UV tile,
+its mortar at the start of the courses the line shift does not move; h = 0 has no mortar on that axis, both 0 none at
+all. Only N = 0 with a gap of 0 on the same axis has no P: the map is all mortar.
+
 The pattern starts again in every tile of the placed UV (renderMap of a tiling, not committed): 1 / P is not a whole
 number, so there is a cut course and a cut tile at the seam. FixtureTilesVariance (fade variance 0.4): each tile has one
 gray, the tile's color times a factor of its own from the seed, 0.833 to 1.177 over the 16; a tile the seam cuts has it
 on both sides; the mortar keeps its color. No formula for the factors.
 
-*Blender's Brick Texture draws the four layouts.* Rendered in Blender 5.2 (Cycles, a plane, one ray per sample point; a
-scratch script, not committed), none of the 1,024 samples of each is off by more than 2 / 255. With hu and hv, Pu and
-Pv as above:
+*Blender's Brick Texture draws these layouts.* Rendered in Blender 5.2 (Cycles, a plane, one ray per sample point; a
+scratch script, not committed), none of the 1,024 samples of each of the four plain fixtures is off by more than
+2 / 255, and none of the 262,144 pixels of ten of the renderMaps above is on the wrong side. With hu and hv, Pu and Pv
+as above:
 
 | Input | Value |
 |---|---|
-| Vector | (s u, s r v + s r Pv, 0): r = hu / hv makes the mortar as wide on both axes (1 for equal gaps); one row up, as Blender moves its even rows; s = 1, less where an input passes its limit |
+| Vector | (su u, sv (v + Pv), 0), one row up, as Blender moves its even rows; the scales make the mortar as wide on both axes: su = 1, sv = hu / hv (1 for equal gaps). With hv = 0: sv = 100 / Pv, a mortar too thin to see; with hu = 0: su = 100 / Pu, sv = 1 |
+| Color1 and Color2, Mortar | both the tile's color, the mortar's |
 | Scale, Mortar Smooth, Bias, squash | 1, 0, 0, 1 |
-| Brick Width, Row Height | s Pu, s r Pv (limits 0.01 to 100) |
-| Mortar Size | s hu (Blender's too is half the joint) |
+| Brick Width, Row Height | su Pu, sv Pv, each at most 100, the most the measured ones had (the v moved up by the height used) |
+| Mortar Size | su hu, or sv hv with hu = 0 (Blender's too is half the joint) |
 | Offset, frequency | (Line_Shift - 0.5) mod 1, 2 |
 
 The values of the fixtures: Stack width and height 0.24876, mortar 0.02, offset 0; Running 0.24969, 0.005, 0.5; Third
-0.33223 and 0.04139 with r = 0.25, 0.01, 0.7; Planks with s = 0.5 100 and 0.0999, 0.0025, 0.5. The node does not start
-again at a UV tile (its Vector needs the fraction of the placed UV), has one mortar for both axes (a gap of 0 on
-one axis only is not measured) and its random tint between Color1 and Color2 is not 3ds Max's variance.
+0.33223 and 0.04139 with sv = 0.25, 0.01, 0.7; Planks 100 (200 cut) and 0.1998, 0.005, 0.5. The node does not start
+again at a UV tile (its Vector needs the fraction of the placed UV), and its random tint between Color1 and Color2 is
+not 3ds Max's variance.
 
 **Speckle, Smoke, Splat and Stucco**, all in DLL `procmap.dlt`, references 0 coords (an XYZGen, as Noise's), 1 block 0,
 2 map1, 3 map2:
@@ -6980,14 +6992,14 @@ classes, so the reader names no target there; reference 0 is it. The statistics 
 | Map | mean | std | feature length | feature length / size | samples at color 1 / color 2 |
 |---|---|---|---|---|---|
 | FixtureSpeckle (size 30) | 0.945 | 0.0853 | 0.826 | 0.028 | 0 / 55 % |
-| FixtureSmoke (size 2.5) | 0.142 | 0.0866 | 0.548 | 0.22 | 0 / 0 (at most 0.478) |
-| FixtureSplat (size 5) | 0.0281 | 0.148 | 0.201 | 0.040 | 94 % / 1.6 % |
+| FixtureSmoke (size 2.5) | 0.142 | 0.0866 | 0.548 | 0.22 | 2 samples / 0 (at most 0.478) |
+| FixtureSplat (size 5) | 0.0281 | 0.148 | 0.201 | 0.040 | 94 % / 1.5 % |
 | FixtureStucco (size 2.5) | 0.0560 | 0.150 | 0.634 | 0.25 | 78 % / 0 (at most 0.910) |
 
-A Speckle evaluates at p / size, p placed by its XYZGen as a Noise's, and blends color 1 to color 2 by one gray:
-FixtureSpeckleTiled (size 20, tiling 2, other colors) at cell (i, j) is FixtureSpeckle's cell (3 i + 1, 3 j + 1) in its
-own colors within 0.0063 / 255 (441 cells). None has a formula here: a noise with a threshold fitted to the statistics,
-as Noise's and Cellular's were, would be an approximation.
+A Speckle evaluates at p / size, p scaled by its XYZGen's tiling (offset and angle not measured), and blends color 1 to
+color 2 by one gray: FixtureSpeckleTiled (size 20, tiling 2, other colors) at cell (i, j) is FixtureSpeckle's cell (3 i
++ 1, 3 j + 1) in its own colors within 0.0063 / 255 (441 cells). None has a formula here: a noise with a threshold
+fitted to the statistics, as Noise's and Cellular's were, would be an approximation.
 
 Seen only in files not committed (139 local scenes hold a class; maps counted as objects of the file):
 
@@ -7270,7 +7282,7 @@ Not shown by any fixture yet, so not stated above:
   Event's `0xC56F`, Particle View's `0x19C8`, `0x19D2`, `0x19DC` and `0x19F0`; the classes other plug-ins or other
   versions of 3ds Max than 2020 register (the local scenes, root ids `0x2011` to `0x2025`, show none outside the
   family).
-- Of [Tiles and the ramp's curves](#gradient-ramps-curves-tiles-speckle-smoke-splat-and-stucco): the noise of a
-  Gradient Ramp, the factors of a Tiles' variance and the four 3D maps as formulas; Tiles' Random_Shift, Holes and
-  Edge_Roughness, a gap of 0 on one axis or on both; the direction V of the ramp's Normal type in a perspective view;
-  the ramp's parameter 9 (4 in every file) and what a Source Map does.
+- Of [Tiles and the ramp's curves](#gradient-ramps-curves-tiles-speckle-smoke-splat-and-stucco): the noise of a Gradient
+  Ramp, the factors of a Tiles' variance and the four 3D maps as formulas; Tiles' Random_Shift, Holes and
+  Edge_Roughness; the direction V of the ramp's Normal type in a perspective view and its back faces; the ramp's
+  parameter 9 (4 in every file) and what a Source Map does.
