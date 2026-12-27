@@ -2244,6 +2244,70 @@ on, 3 off, 2 without the parameter.
 switch off its default. 56 local Points (18 scenes; seen only in files not committed) all have the block: 40 with the
 cross alone or with the box, 16 with the center marker alone; 16 of the 56 are hidden.
 
+## Particle Flow
+
+Placeholders in MaxDrop, one empty per node; it does not evaluate a flow. particle_flow has the standard flow: a source
+with its Render operator and one event of six operators, 13 nodes in all. `particle_flow.params.jsonl` holds what 3ds Max
+answers about it.
+
+**Every part of a flow is a scene node** with an object of its own, at the top level and with flags `0x0960` = `0x800`:
+nothing but ParamBlock2s is owned by them. In the fixture all but the source sit at the origin.
+
+| Object | ClassID | Superclass | Plug-in file |
+|---|---|---|---|
+| PF Source | `(0x50320C9A, 0)` | `0x10` | `particleshell.dlo` |
+| PFEngine | `(0x74F93B01, 0x1EB34300)` | `0x50` | `particleengine.dlo` |
+| ParticleGroup | `(0x74F93B02, 0x1EB34300)` | `0x10` | `particleengine.dlo` |
+| Event | `(0x74F93B03, 0x1EB34300)` | `0x50` | `particleengine.dlo` |
+| Particle View | `(0x74F93B07, 0x1EB34300)` | `0x50` | `particleview.dlo` |
+| DisplayParticles, RenderParticles | `(0x74F93B02, 0x1EB34200)`, `(0x74F93B03, 0x1EB34200)` | `0x50` | `particleactions.dlo` |
+| Birth, Position Icon, Speed | `(0x74F93B06, 0x1EB34200)`, `(0x74F93B07, 0x1EB34200)`, `(0x74F93B08, 0x1EB34200)` | `0x50` | `particleactions.dlo` |
+| Rotation, ShapeStandard | `(0x74F93B09, 0x1EB34200)`, `(0x74F93B0B, 0x1EB34200)` | `0x50` | `particleactions.dlo` |
+
+**What marks them** is the second part of the ClassID: `0x1EB34200` for an operator or a test, `0x1EB34300` for the
+engine's own objects. The first part alone does not tell a class (`0x74F93B02`, `0x74F93B03` and `0x74F93B07` occur under
+both). PF Source is outside the family. Asked by its own class list, with these plug-ins loaded, 3ds Max 2020 with V-Ray,
+Corona and Arnold registers 95 node classes (superclass `0x50` or `0x10`) in the family, 90 under `0x1EB34200` and 5 under
+`0x1EB34300`, and none that is not Particle Flow's. No fixture but particle_flow holds the family or one of these plug-in
+files. The plug-in file is the weaker mark: Arnold's operator (Arnold Shape, `(0x84F93B17, 0x1EB34200)`) comes from
+`arnoldinstanceshape.dlu`, and the files `particle*.dlo` also hold three node classes that are no part of a flow: the
+helpers Particle Paint `(0x7D011C8F, 0x1F7F1891)` and mP World `(0x5EA08F70, 0x42DF8B7A)` (MassFX's world; the operator of
+that name is in the family) and Particle Paint Cursor `(0x65C82335, 0x4FF26420)`. Objects that are not nodes (superclass
+`0x200`) use `0x1EB34300` too, so the superclass counts.
+
+**Who refers to whom**, by node (the lists in the order of the sidecar's):
+
+- PF Source: ParamBlock2s in slots 0 to 7. Block 3 parameter 0 lists its own operators (the Render operator), block 4
+  parameter 0 the events it starts.
+- Event: ParamBlock2s in slots 0 to 2. Block 0 parameter 1 lists its operators in order.
+- An operator: one ParamBlock2 in slot 0. The fixture's name no node.
+- PFEngine, one per source: slot 0 the source, then the particle groups (`0x03E8` = their number), then per group the
+  source or event it belongs to.
+- ParticleGroup, one for the source's own list and one per event: slot 0 the source, slot 1 the source or event, then the
+  operators of that list and, for an event, the source's. 3ds Max names the node itself, `<source>-><source or event>`,
+  and does so again when it loads the file.
+- Particle View, the node of the editor, made when it first opens: one ParamBlock2 in slot 0, parameter 9 the source,
+  parameter 10 the source, the event and all operators.
+
+**The particles' mesh** belongs to the event's ParticleGroup, not to the source, and the file does not store it. 3ds Max
+gives (`snapshotAsMesh`, 24 particles born from frame 0 to 30, half of them shown in a viewport, a pyramid each):
+
+| Frame | Particles | PF Source | The source's group | The event's group |
+|---|---|---|---|---|
+| 0 | 1 | 0 | 0 | 4 vertices, 4 faces |
+| 15 | 6 | 0 | 0 | 24, 24 |
+| 30 | 12 | 0 | 0 | 48, 48 |
+
+So an import of this file loses 4 vertices at frame 0 (the oracle's count); the summary properties do not count them.
+
+Seen only in files not committed: 1,897 nodes in 19 of 331 local scenes, 24 classes, each in the family or a PF Source
+and each from a `particle*.dlo`. Only 3 of the 19 hold a source with its engine and groups (4 groups); the other 16 hold
+events, operators or Particle Views without a source, so without particles: one has 198 Particle Views. None is hidden,
+grouped, a parent or a child, and nothing but Particle Flow's own objects refers to one; 3 have a material (a source, two
+groups), one a modifier (a Particle View), and in two scenes a Force and a Spin are each instanced on two nodes. Of the
+operators only 7 Force name nodes of the scene that are not Particle Flow's (block parameters 3 and 6). Flags `0x0960`:
+`0x800` on 826, `0x800800` on 696, `0x801000` on 304, `0x1000` on 71.
+
 ## VRayLight
 
 VRayLight `(0x3C5575A1, 0x5FD602DF)`, superclass `0x30` (light), V-Ray 5.2 in 3ds Max 2020 (`convert/lights/`;
@@ -7062,3 +7126,8 @@ Not shown by any fixture yet, so not stated above:
   `0x012C` and `0x0140`; an animated operand; everything of a Loft (no file of 3ds Max's own to compare with).
 - Of [VRayPlane and Point](#vrayplane-and-point): a VRayPlane's UVs; how long a Point of a given `size` is drawn (its
   bounding box in 3ds Max is a point's, 0.02 wide).
+- Of [Particle Flow](#particle-flow): how a test names the event it sends particles to (no fixture holds a test; the 13
+  local ones, Collision and Speed Test, name no node in their block); PFEngine's `0x03E9`, ParticleGroup's `0x03E8` and
+  `0x03E9`, Event's `0xC56F`, Particle View's `0x19C8`, `0x19D2`, `0x19DC` and `0x19F0`; the classes other plug-ins or
+  other versions of 3ds Max than 2020 register (the local scenes, root ids `0x2011` to `0x2025`, show none outside the
+  family).
