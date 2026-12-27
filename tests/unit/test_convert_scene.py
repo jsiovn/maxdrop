@@ -106,10 +106,7 @@ class FixtureTables(unittest.TestCase):
     def test_blender_run_uv_layers_lists_every_fixture(self):
         self._same_names(_run_py_table("UV_LAYERS"), "UV_LAYERS of tests/blender/tables.py")
 
-    def test_unread_shapes_are_the_fixture_s(self):
-        """Every table of shape classes MaxDrop does not read yet lists those parametric_objects holds, no other."""
-        nodes = _oracle(os.path.join(ROOT, "tests", "fixtures", "parametric_objects.max"))["nodes"]
-        self.assertEqual({tuple(o["base_class_id"]) for o in nodes if o["shape"] is not None}, UNREAD_SHAPES)
+    def test_unread_shapes_is_one_table(self):
         self.assertEqual(_run_py_table("UNREAD_SHAPES"), UNREAD_SHAPES)
         self.assertEqual(_table(os.path.join(ROOT, "tests", "smoke_import.py"), "UNREAD_SHAPES"), UNREAD_SHAPES)
 
@@ -195,6 +192,12 @@ class Fixtures(unittest.TestCase):
                 for got, want in ((p.min(axis=0), o["bbox_min"]), (p.max(axis=0), o["bbox_max"])):
                     self.assertTrue((numpy.abs(got - numpy.asarray(want)) <= tolerance).all(),
                                     "%s %s: %s vs %s" % (name, node.name, got.tolist(), want))
+
+    def test_unread_shapes_are_those_no_shape_is_made_of(self):
+        """A class MaxDrop reads leaves UNREAD_SHAPES: its checks would not run."""
+        unread = {tuple(o["base_class_id"]) for _name, desc, oracle in self.cases
+                  for node, o in zip(desc.nodes, oracle["nodes"]) if o["shape"] is not None and node.kind == conv.EMPTY}
+        self.assertEqual(unread, UNREAD_SHAPES)
 
     def test_counts_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
