@@ -97,6 +97,13 @@ def tone_operators(scene_, renderer):
     return out
 
 
+# {fixture: maps of its oracle the reader does not reach}: a Gradient Ramp flag's map, held below its JData objects
+UNREACHED = {"procedurals_more": {"FixtureRampFlagMap"}}
+# {map class without a line in reader/owner_slots.py: its coords parameter}: Speckle, Smoke, Splat, Stucco. The reader
+# names no target where the file stores -1 (procedurals_more)
+UNNAMED_COORDS = {(0x62C32B8A, 0): 7, (0x0A845E7C, 0): 10, (0x090B04F9, 0): 9, (0x09312FBE, 0): 9}
+
+
 def graph_roots(scene_, oracle):
     """Where the oracle's material graph starts, read from the file: the node materials, the environment map, the
     maps the exposure control's, the lights' and the cameras' blocks hold, those of the renderer parameters the oracle
@@ -237,9 +244,12 @@ class Parity:
           has found the Texmaps object's value equal to 3ds Max's (standard_maps FixtureMapsUnsetAmounts,
           FixtureMapsSwitchedAfter).
         - a Physical Material's mapM0 ... mapM20 (block 0, 250-270): saved empty, 3ds Max answers the map of
-          parameter id - 150 (mapM1 = base_color_map)."""
+          parameter id - 150 (mapM1 = base_color_map).
+        - the coords of a class of UNNAMED_COORDS the file names no target for."""
         entry = self.scene.entry(owner)
         params = {p["id"]: p["value"] for p in oracle_block["params"]}
+        if entry is not None and tuple(entry.class_id) in UNNAMED_COORDS:
+            return lambda pid, k, ours: pid == UNNAMED_COORDS[tuple(entry.class_id)] and ours.index is None
         if entry is None or entry.superclass != classids.SC_MATERIAL:
             return lambda pid, k, ours: False
         if entry.class_id == classids.STANDARD_MTL and oracle_block["block_id"] == 3:

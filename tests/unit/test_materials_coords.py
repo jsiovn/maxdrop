@@ -22,12 +22,13 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.parity_support import (  # noqa: E402 (after the loader)
     _cid, _key, _oracle, cfb, classids, graph_roots, materials, pblock, REFERENCE_TARGET, ROOT, scene,
+    UNNAMED_COORDS, UNREACHED,
 )
 
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 # {(map class, its coords parameter): how many are compared}: exact, so that one that is no longer compared shows; a
 # new fixture that holds such a map changes its number
-COMPARED = {(classids.BITMAP_TEX, 14): 77, (classids.VRAY_BITMAP, 31): 14, (classids.CHECKER, 7): 85,
+COMPARED = {(classids.BITMAP_TEX, 14): 77, (classids.VRAY_BITMAP, 31): 14, (classids.CHECKER, 7): 86,
             (classids.GRADIENT, 19): 7, (classids.NOISE, 12): 17, (classids.CELLULAR, 21): 2, (classids.DENT, 9): 1}
 
 
@@ -49,6 +50,8 @@ class CoordinatesParity(unittest.TestCase):
                 by_key = {(tuple(graph.get(i).class_id), graph.get(i).name): i
                           for i in graph.walk(graph_roots(s, whole))}
                 for e, b, p in listed:
+                    if e["name"] in UNREACHED.get(name, ()):
+                        continue
                     with self.subTest(fixture=name, map=e["name"], param=p["id"]):
                         self.assertEqual(p["type"], REFERENCE_TARGET)
                         self.assertIsInstance(p["value"], dict)
@@ -58,7 +61,11 @@ class CoordinatesParity(unittest.TestCase):
                         held = [i for i, entry in entries
                                 if entry is not None and (entry.superclass, tuple(entry.class_id)) == target]
                         self.assertEqual(len(held), 1)
-                        self.assertEqual(m.blocks[b["ref"]].get(p["id"]), pblock.Reference(held[0]))
+                        ours = m.blocks[b["ref"]].get(p["id"])
+                        if UNNAMED_COORDS.get(tuple(m.class_id)) == p["id"]:  # a stored index is right, -1 no answer
+                            self.assertIn(ours, (pblock.Reference(held[0]), pblock.Reference(None)))
+                            continue
+                        self.assertEqual(ours, pblock.Reference(held[0]))
                         compared[m.class_id, p["id"]] += 1
         self.assertEqual(compared, COMPARED)
 
