@@ -6728,8 +6728,8 @@ Not shown by any fixture yet, so not stated above:
   BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes, which stay placeholders:
   [Text, Helix, Star and Donut](#text-helix-star-and-donut), whose rules are known, and Section, NURBS curves...
 - Of Text: the older layout's line ends, widths and placement (no file made here has it, so nothing of 3ds Max's to
-  compare with); the upper bits of `0x1035`'s last byte (0, -8 and -88 seen as a signed byte), `0x2000`, `0x2010` and
-  `0x2020`; vertical fonts (names beginning with @). Of Helix, Star and Donut: their `0x7FC2`.
+  compare with); the upper bits of `0x1035`'s last byte (as a signed byte -8 in the fixture, 0 and -88 too in files
+  not committed), `0x2000`, `0x2010` and `0x2020`; vertical fonts (names beginning with @). Of Helix, Star and Donut: their `0x7FC2`.
 - Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): their meshes beyond the vertex positions; whether the
   0.005 of the fillet's limit follows the system unit.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
