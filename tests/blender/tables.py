@@ -125,6 +125,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "vray_utility_maps": ["UVMap"],  # V-Ray current
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
     "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
+    "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -225,6 +226,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_vray_map": {"FixtureEnvPicFloor": 0, None: 12},
                "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
                "environment_wrapped": {"FixtureEnvWrapFloor": 0, None: 12},
+               # boxes of 2 x 2 x 2 segments; the deletes open a corner, and a top polygon beside two box edges
+               "stack_epoly_b": {"FixtureEPBBetween": 19, "FixtureEPBRecords": 21, None: 24},
                "daylight_vray": {"FixtureDayFloor": 0, None: 12},
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
                # a box of groups 0 (one face), 1 and 6, and its proxies; the displaced boxes
@@ -493,6 +496,7 @@ FACING_IN.update({"FixtureFFDBoxFalloff": 4})
 FACING_IN.update({"FixtureFFDBoxAll": 9, "FixtureFFDCylAll": 7})
 # stack_smoothed: three triangles on one edge through the middle of their box, the two joined ones facing up
 FACING_IN.update({"FixtureSmThree": 2})
+FACING_IN.update({"FixtureEPBRecords": 1})  # stack_epoly_b: its flipped polygon
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],

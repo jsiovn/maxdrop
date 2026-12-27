@@ -553,7 +553,7 @@ committed operation, in the order they were committed:
 |---|---|
 | `0x0230` | `u32` operation id (the table below) |
 | `0x0234` | `0x0600`: `0x0400` the selection it was applied to (a `0x2700` sized to the mesh as it stood; empty, 0 bytes, for a transform), one `0x0410` per parameter (`u32` parameter id, a 4-byte value), an optional `0x0440` (op 53 in stack_epoly, op 38 in a probe: `0x0500` one byte 1, `0x0510` one byte 0; not decoded), `0x0450` (`u32` 4) |
-| `0x0238` | optional: the operation's per-node data |
+| `0x0238` | optional: the operation's per-node data; empty (0 bytes) after a transform that moved nothing (stack_epoly_b, below) |
 
 Hiding is no operation: FixtureEPHide (two polygons hidden) and FixtureEPHideVert (a vertex) store no record, only
 the bits of `0x0228` and `0x0224`; 3ds Max hides the triangles of a hidden polygon. The selection actions (grow,
@@ -637,6 +637,27 @@ flags, the layout of a context's `0x2510` (identity on every node of stack_edits
 reader reads it as a context's matrix (Parameter blocks). In two local scenes (21 Edit Poly contexts) the
 operations are 53 (always with `0x0238`), 64, 34, 28, 38, 41 and 74; the corpus adds 11, 13, 16, 20, 22, 35, 43,
 44, 49, 50, 66 and 70.
+
+stack_epoly_b (`tools/fixtures/stack_epoly_b.ms`, run in 3dsmaxbatch): transforms begun and finished without a move,
+through the calls the SDK gives the move tool (`TransformStart`, `TransformFinish`) and `Commit`. The sidecar has
+stack_epoly's keys. What the file holds:
+
+- Such a transform is a record 53 like any other (parameters 14 and 71, the empty `0x0400`), its `0x0238` a leaf of 0
+  bytes: no count, no offsets, no name. It changes nothing: alone (FixtureEPBNothing) the evaluated mesh is the
+  incoming one, and before a move (FixtureEPBThenMove, on an Editable Mesh FixtureEPBTriMesh) or between two deletes
+  and a move (FixtureEPBBetween) the mesh is that of the other records. 3ds Max gives the same meshes once the file is
+  loaded again.
+- Not committed before the next operation, it leaves its empty `0x0238` in that operation's own record: 11, 70, 69 and
+  30 of FixtureEPBRecords, which act as they do without one.
+- Probes (not in the fixtures): a move by `[0, 0, 0]`, a rotation by 0, a move with nothing selected and one taken back
+  by its opposite store their offsets in full, zeros too; `SetOperation #Transform` and `Commit` alone give a record 53
+  without `0x0238`.
+- Seen only in files not committed (22 local scenes saved by 3ds Max 2013 to 2020, 508 records, an instance's counted
+  per object): every `0x0238` that is a leaf is empty and a transform's. One of the scenes also has 28 records 53
+  without `0x0238`.
+
+MaxDrop leaves a transform with an empty `0x0238` out of the operations it replays, and refuses one without `0x0238`
+(no fixture holds it) and node data that is a leaf with bytes in it (none seen).
 
 #### Under another context matrix
 

@@ -31,6 +31,8 @@ EMESH = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.max")
 EMESH_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.eval.jsonl")
 EPOLY = os.path.join(ROOT, "tests", "fixtures", "stack_epoly.max")
 EPOLY_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_epoly.eval.jsonl")
+EPOLY_B = os.path.join(ROOT, "tests", "fixtures", "stack_epoly_b.max")
+EPOLY_B_SIDECAR = os.path.join(ROOT, "tests", "fixtures", "stack_epoly_b.eval.jsonl")
 
 _PKG = "maxdrop_convert_test"  # the same package as test_convert_scene: the add-on's __init__ never runs
 if _PKG not in sys.modules:

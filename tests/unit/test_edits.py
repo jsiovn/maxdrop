@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of maxdrop/reader/edits.py, the edits of Edit Mesh, Edit Poly, Edit Spline and the FFDs: no Blender. Every
-node of stack_edits, the records of stack_emesh and the FFD nodes of stack_deform and stack_ffd against the values
+node of stack_edits, the records of stack_emesh and stack_epoly_b and the FFD nodes of stack_deform and stack_ffd against the values
 docs/FORMAT.md names, and synthetic chunks: cut short, a count past the chunk, an oversized record, a BitArray
 longer than its chunk, a NaN, a leaf where a container belongs give EditError; a record not read here is kept.
 
@@ -23,6 +23,7 @@ STACK_EDITS = os.path.join(ROOT, "tests", "fixtures", "stack_edits.max")
 STACK_DEFORM = os.path.join(ROOT, "tests", "fixtures", "stack_deform.max")
 STACK_SELECT = os.path.join(ROOT, "tests", "fixtures", "stack_select.max")
 STACK_EMESH = os.path.join(ROOT, "tests", "fixtures", "stack_emesh.max")
+STACK_EPOLY_B = os.path.join(ROOT, "tests", "fixtures", "stack_epoly_b.max")
 STACK_FFD = os.path.join(ROOT, "tests", "fixtures", "stack_ffd.max")
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -60,6 +61,24 @@ def _read(path):
                 elif (m.superclass, m.class_id) == (MOD, classids.FFD_2X2X2):
                     out.setdefault(n.name, []).append(("FFD 2x2x2", edits.read_ffd(s.chunk(m.index))))
     return out
+
+
+@unittest.skipUnless(os.path.exists(STACK_EPOLY_B), "no stack_epoly_b")
+class TestStackEPolyB(unittest.TestCase):
+
+    def test_transforms_that_moved_nothing(self):
+        """3ds Max 2020's own records: a Transform with an empty 0x0238 left out, the other operations read."""
+        with cfb.CompoundFile(STACK_EPOLY_B) as cf:
+            s = scene.Scene.from_file(cf)
+            stored = {n.name: [c for c in modifiers.Modifiers(s).stack(n).modifiers[0].context.data.children
+                               if c.id == 0x0238] for n in s.nodes()}
+            empty = {name: sum(not c.container and c.payload_size == 0 for c in found)
+                     for name, found in stored.items()}
+        self.assertEqual(empty, {"FixtureEPBNothing": 1, "FixtureEPBThenMove": 1, "FixtureEPBBetween": 3,
+                                 "FixtureEPBRecords": 4, "FixtureEPBTriMesh": 1})
+        read = {name: [op.op for op in found[0][1].operations] for name, found in _read(STACK_EPOLY_B).items()}
+        self.assertEqual(read, {"FixtureEPBNothing": [], "FixtureEPBThenMove": [53], "FixtureEPBBetween": [11, 11, 53],
+                                "FixtureEPBRecords": [11, 70, 69, 30], "FixtureEPBTriMesh": [53]})
 
 
 @unittest.skipUnless(os.path.exists(STACK_EMESH), "no stack_emesh")
@@ -429,6 +448,30 @@ class TestSynthetic(unittest.TestCase):
             edits.Parameter(7, b"\x00\x00").i32
         self.assertEqual(edits.Parameter(7, struct.pack("<i", -3)).i32, -3)
 
+    def test_poly_transform_that_moved_nothing(self):
+        """An empty 0x0238: a Transform that has one is left out, another operation keeps its record."""
+        empty = leaf(0x0238, b"")
+        moved = node(0x0238, leaf(0x12C3, u32(1)), leaf(0x12C4, struct.pack("<3f", 1.0, 2.0, 3.0)))
+        self.assertEqual(edits.read_edit_poly(poly(operation(53, data=empty))), edits.EditPoly(()))
+        got = edits.read_edit_poly(poly(operation(53, data=empty), operation(53, data=moved),
+                                        operation(11, (26, u32(1)), data=empty), operation(53, data=empty),
+                                        operation(53))).operations
+        self.assertEqual([op.op for op in got], [53, 11, 53])
+        self.assertEqual([op.data for op in got],
+                         [edits.NodeData(((1.0, 2.0, 3.0),), None), edits.NodeData(None, None), None])
+        # node data that holds something else is not a transform that moved nothing
+        (op,) = edits.read_edit_poly(poly(operation(53, data=node(0x0238, leaf(0x0999, b"z"))))).operations
+        self.assertEqual(op.data, edits.NodeData(None, None))
+        # the place an error names is the one in the file, the transforms left out counted
+        with self.assertRaisesRegex(EditError, "^operation 1 has two node data records$"):
+            edits.read_edit_poly(poly(operation(53, data=empty), operation(53, data=empty) + moved))
+
+    def test_poly_node_data_as_a_leaf(self):
+        for op, what in ((53, "Transform"), (999, "id 999")):
+            with self.assertRaisesRegex(EditError, "^operation 1 \\(%s\\): node data of 4 bytes that is not a "
+                                                   "container$" % what):
+                edits.read_edit_poly(poly(operation(41), operation(op, data=leaf(0x0238, bytes(4)))))
+
     def test_poly_damage(self):
         offsets = struct.pack("<3f", 1.0, 2.0, 3.0)
         cases = {
@@ -437,7 +480,7 @@ class TestSynthetic(unittest.TestCase):
             "nan offset": operation(53, data=node(0x0238, leaf(0x12C3, u32(1)),
                                                   leaf(0x12C4, struct.pack("<3f", 0.0, 0.0, NAN)))),
             "offsets without a count": operation(53, data=node(0x0238, leaf(0x12C4, offsets))),
-            "node data as a leaf": operation(53, data=leaf(0x0238, bytes(4))),
+            "node data as a leaf": operation(11, data=leaf(0x0238, bytes(4))),
             "parameter cut short": leaf(0x0230, u32(53)) + node(0x0234, node(0x0600, leaf(0x0400),
                                                                               leaf(0x0410, b"\x0e\x00"))),
             "parameters as a leaf": leaf(0x0230, u32(53)) + leaf(0x0234, bytes(8)),

@@ -34,7 +34,8 @@ from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     PRIMITIVE_CLASSES, PLACEHOLDERS, ISSUES, JOINED, LIGHT_CLASSES, UNBUILT_LIGHTS, EMITTERS, SHARP_EDGES_SMOOTHED,
     SHARP_EDGES_SEGMENTED_BOX, SHARP_EDGES_DEFORM, SHARP_EDGES_TWO_SEGMENT_BOX, SHARP_EDGES_EDITS,
     SHARP_EDGES_CONTEXTS, SHARP_EDGES_EMESH, CURVES_UNDER_EXTRUDE, BUILT_BELOW, SHARP_EDGES_BASES, SHARP_EDGES_FFD_B,
-    SHARP_EDGES_FFD_C, SHARP_EDGES_FFD, SHARP_EDGES_XFORM, SHARP_EDGES_SELECT, SHARP_EDGES_EPOLY, SHARP_EDGES_REST,
+    SHARP_EDGES_FFD_C, SHARP_EDGES_FFD, SHARP_EDGES_XFORM, SHARP_EDGES_SELECT, SHARP_EDGES_EPOLY, SHARP_EDGES_EPOLY_B,
+    SHARP_EDGES_REST,
     SHARP_EDGES_SMOOTHED_GRIDS, SHARP_EDGES_FLOORS, SHARP_EDGES_PROXIES, SHARP_EDGES_DETACHED_TOP,
     UNREAD_SHAPES, _shape,
 )
@@ -320,7 +321,8 @@ class Fixtures(unittest.TestCase):
                     "stack_smoothed_caps": 0,
                     "stack_soft": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_rest_b": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "displacement_corona": SHARP_EDGES_DETACHED_TOP}.get(name, SHARP_EDGES_POLY_BOX)
+                    "displacement_corona": SHARP_EDGES_DETACHED_TOP,
+                    "stack_epoly_b": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
                 if name == "primitives":  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
@@ -350,6 +352,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_XFORM.get(md.name, want_here)
                 if name == "stack_epoly":
                     want_here = SHARP_EDGES_EPOLY.get(md.name, want_here)
+                if name == "stack_epoly_b":
+                    want_here = SHARP_EDGES_EPOLY_B.get(md.name, want_here)
                 if name == "stack_smoothed":
                     want_here = SHARP_EDGES_SMOOTHED_GRIDS.get(md.name, want_here)
                 if name == "stack_rest":

@@ -136,6 +136,7 @@ UV_LAYERS = {
     "vray_utility_maps": ["UVMap"],  # V-Ray current
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
     "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
+    "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -426,7 +427,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "parts",
                             "proxy: 'proxy_old.vrmesh' not read: not a .vrmesh file of the layout V-Ray 5.2 writes"],
           "environment_wrapped": ["light: %s is a Color Correction: not imported yet (environment -> World is later "
-                                  "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")]}
+                                  "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")],
+          "stack_epoly_b": []}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -498,6 +500,8 @@ SHARP_EDGES_SELECT = {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoo
 # edges more, the three deletes leave an open corner (six open edges, three box edges gone)
 SHARP_EDGES_EPOLY = {"FixtureEPClearSmooth": 27, "FixtureEPDelete": 21, "FixtureEPDeleteMove": 21,
                      "FixtureEPDeleteKeep": 21}
+# stack_epoly_b: a corner opened by a delete (as stack_epoly's); FixtureEPBBetween's second delete opens two box edges
+SHARP_EDGES_EPOLY_B = {"FixtureEPBBetween": 19, "FixtureEPBRecords": 21}
 # stack_rest: FixtureRestSkin's TurboSmooth (Smooth Result) is converted above the Skin passed and smooths every edge
 SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 # stack_smoothed: grids of one group, smoothed; separate by smoothing groups the edges between the joined groups (the

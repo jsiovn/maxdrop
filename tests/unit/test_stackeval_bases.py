@@ -126,7 +126,7 @@ CUT_NODES = {"stack_bases": 3, "stack_contexts": 4, "stack_deform": 12, "stack_e
              "stack_ffd": 10, "stack_ffd_b": 5, "stack_ffd_c": 4,
              "stack_noise": 8, "stack_rest": 7, "stack_rest_b": 8, "stack_select": 10, "stack_smoothed": 1,
              "stack_soft": 4,
-             "stack_xform": 12}
+             "stack_xform": 12, "stack_epoly_b": 4}
 _KEYS = ("probed", "below", "eval", "mesh")
 
 
