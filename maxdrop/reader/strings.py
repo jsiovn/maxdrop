@@ -10,8 +10,8 @@
     strings.text(raw)                       # a string chunk's payload as text
 
 3ds Max 2013 made its strings Unicode: since then a name chunk (node 0x0962, class 0x2042, material 0x4001, ...)
-holds UTF-16LE without a terminator. Older versions wrote the same chunks as 8-bit text in the code page of the
-machine that saved the file, ended by a NUL. What decides is the version that wrote the file (`3ds Max Version` of
+holds UTF-16LE without a terminator. By their SDK older versions wrote the same chunks as 8-bit text in the code
+page of the machine that saved the file, ended by a NUL; no file seen so far has such names (see the end). What decides is the version that wrote the file (`3ds Max Version` of
 the summary, 15 = 3ds Max 2013): from 15 on, UTF-16. The saved-as version does not: 3ds Max 2015 saving in the 2012
 format still writes UTF-16 (corpus scene A), and so does the root container id (0x2014 = the 2012 format, written
 by both). Below 15, or without a version, the DLL file names and class names of the directories vote: a name of

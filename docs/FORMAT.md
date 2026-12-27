@@ -7268,7 +7268,7 @@ uvwScale and UVGen as the fixture's do (105 of 150 beside 0.006667, 25.4 beside 
   types above); its `fileName` (16) is transient and not stored. The id's record holds the file name 3ds Max
   reports as `fileName` (oracle) for every Bitmap of vray_maps and standard_physical.
 - A file without such a stream keeps the paths in the parameters. No fixture shows it (no program at hand writes one;
-  `tests/unit/test_assets_in_block.py` builds the bytes); seen in 71 local files, 68 of 3ds Max 2009 (`11.00`, root
+  `tests/unit/test_assets_in_block.py` builds the bytes); seen in 71 local files, 68 of 3ds Max 2009 (`11,0` in 64, `11.0` in 4, root
   container `0x2011`) and three that state no version (`0x200E` twice, `0x2004`), with 296 Bitmaps in 70 of them, all
   of one form:
   - a Bitmap's parameter 13 is set, and the `0x0003` after it holds `0x1201`, `0x1230` and `0x1240` where newer files
@@ -7325,7 +7325,7 @@ Not shown by any fixture yet, so not stated above:
   (167 of 168 records, the same file name as the stored path, which is a bare file name there; empty for the one
   stored as an absolute path).
 - Parameter blocks seen only elsewhere (`pblock.py` relies on them):
-  - entries in `0x000E` instead of `0x100E`, same layout, in corpus scene A (saved as 3ds Max 2012); scenes A and
+  - entries in `0x000E` instead of `0x100E`, same layout but for their 8-bit strings, in corpus scene A (saved as 3ds Max 2012); scenes A and
     B walk without an issue: 726 and 560 materials and maps, 33,543 and 41,274 stored parameters;
   - not known: the fourth `u32` of an entry, the third `u16` of a `0x0013` record,
     `0x0005` of the old ParamBlock and its `0x0004` on other blocks than a primitive's, and the value layout of the types no file has shown (the reader
@@ -7336,8 +7336,8 @@ Not shown by any fixture yet, so not stated above:
   chunk header (size 0, then a `u64`) in large ones.
 - Files of 3ds Max 2010 to 2012: none has been read (of 3ds Max 2009 and older 71 have:
   [Asset metadata](#asset-metadata), [Strings of older files](#strings-of-older-files)). Names in 8-bit text: no file
-  has shown them. Taken from the 3ds Max SDK of those versions and
-  checked only on synthetic chunks: the 8-bit names and their NUL, the code page the summary records (the machine's ANSI code page is assumed), the layer name in the
+  has shown them. Taken from the 3ds Max SDK of those versions and checked only on synthetic chunks: the 8-bit names
+  and their NUL, the code page the summary records (the machine's ANSI code page is assumed), the layer name in the
   same code page. Their FileAssetMetaData strings are still read as UTF-16, and an older `ClassDirectory` stream
   as `ClassDirectory3`.
 - Of shapes ([Shapes](#shapes)): a rectangular section on a

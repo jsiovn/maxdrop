@@ -31,7 +31,6 @@ convert_materials = importlib.import_module(_PKG + ".convert.materials")
 texmaps = importlib.import_module(_PKG + ".convert.texmaps")
 textures = importlib.import_module(_PKG + ".convert.textures")
 
-GUID = bytes(range(16))
 C_BLOCK, C_MAP = range(2)
 CYRILLIC = "Дерево"  # "wood" in Russian: code page 1251
 
@@ -58,11 +57,13 @@ def file_name(pid, text, codec="ascii"):
     return entry(pid, pblock.FILENAME, struct.pack("<i", len(raw)) + raw)
 
 
-def bitmap(path, *more):
-    """A Bitmap's parameters 13 (its data with the path in 0x1230) and 16 (the path again, none here)."""
+def bitmap(path, *more, again=None):
+    """A Bitmap's parameters 13 (its data with the path in 0x1230) and 16 (again: the path in 8-bit text, as most have
+    it; None: none stored, as beside an absolute path)."""
     data = node(0x0003, leaf(0x1201, bytes(56) + struct.pack("<fI", 1.0, 4) + bytes(6)), leaf(0x1230, wide(path)),
                 leaf(0x1240, wide("JPEG File")), *more)
-    return (entry(13, pblock.BITMAP, b"\x01"), data, entry(16, pblock.FILENAME, struct.pack("<i", -1)))
+    return (entry(13, pblock.BITMAP, b"\x01"), data,
+            entry(16, pblock.FILENAME, struct.pack("<i", -1)) if again is None else file_name(16, again))
 
 
 class FakeFile:
@@ -151,9 +152,20 @@ class PathInTheBlock(unittest.TestCase):
 
     def test_a_file_with_an_asset_stream_takes_no_path(self):
         for stream in ("FileAssetMetaData2", "FileAssetMetaData3"):
-            g, issues = convert(old_file(classids.BITMAP_TEX, *bitmap("wood.jpg"), **{stream: b""}))
-            self.assertIsNone(g)
-            self.assertTrue(any("no file" in x for x in issues), issues)
+            for class_id, data in ((classids.BITMAP_TEX, bitmap("wood.jpg", again="wood.jpg")),
+                                   (classids.VRAY_BITMAP, (file_name(assets.VRAY_BITMAP_FILE, "sky.hdr"),))):
+                g, issues = convert(old_file(class_id, *data, **{stream: b""}))
+                self.assertIsNone(g)
+                self.assertTrue(any("no file" in x for x in issues), issues)
+
+    def test_the_first_path_of_the_bitmap_data_counts(self):
+        """Parameter 16 repeats it in 8-bit text, 0x1250 (some files) in a second set of the same chunks."""
+        second = node(0x1250, leaf(0x1201, bytes(70)), leaf(0x1230, wide("second.jpg")), leaf(0x1240, wide("JPEG File")))
+        cf = old_file(classids.BITMAP_TEX, *bitmap("wood.jpg", second, again="again.jpg"))
+        self.assertEqual(convert(cf)[0].root.name, "wood.jpg")
+        m = materials.MaterialGraph(scene.Scene.from_file(cf)).get(1)
+        self.assertEqual([(pid, e.name) for _block, pid, e in assets.files_of(assets.AssetTable.from_file(cf), m)],
+                         [(assets.BITMAP_FILE, "wood.jpg"), (16, "again.jpg")])
 
     def test_table_and_entry(self):
         cf = old_file(classids.BITMAP_TEX, *bitmap(r"C:\maps\wood.jpg"))

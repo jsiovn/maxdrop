@@ -276,6 +276,13 @@ class Paths(unittest.TestCase):
         self.assertEqual((pb.get(1), pb.get(2)), (None, 7))
         self.assertIn("file name of 1000 bytes, 2 left", pb.param(1).error)
 
+    def test_damaged_file_name_and_the_slots_after_it(self):
+        """A scalar takes no slot; a table may have (a controller tag), so the slots after it stay empty."""
+        bad = (0x40, i32(1000) + b"ab")
+        for entry, target in ((scalar(1, FILENAME, 0, *bad), 5), (table(1, FILENAME, 0, bad), None)):
+            pb = parse(block(entry, scalar(2, MTL, 0, 0x40)), block_refs={0: 5})
+            self.assertEqual((pb.value(1), pb.get(2)), (None, Reference(target)))
+
     def test_older_entries_hold_8_bit_text(self):
         """0x000E: 8-bit strings, whatever the file's names are (here UTF-16)."""
         pb = parse(block(old_entry(scalar(1, FILENAME, 0, 0x40, narrow("wo\u00f6d.jpg"))),
