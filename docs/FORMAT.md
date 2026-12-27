@@ -7023,7 +7023,7 @@ no adaptive ones, the maps' own subdivs (32) with the early termination off and 
 give the same bytes. A camera without perspective looks straight down on boxes made after the load. The control comes
 first: FixtureDirt on a flat floor is its unoccluded color, 0.784314, 0.392157, 0.196078.
 
-**VRayDirt** `(0x2F567899, 0x090D5EA4)`, block 0, its Output part in reference 1. The parameters a picture depends on:
+**VRayDirt** `(0x2F567899, 0x090D5EA4)`, block 0, its Output part in reference 1. The parameters measured here:
 
 | Id | Parameter | Id | Parameter |
 |---|---|---|---|
@@ -7042,17 +7042,17 @@ weighted share of the directions that are blocked within the radius. On a floor 
 share is (acos(q) - q sqrt(1 - q^2)) / pi with q = x / radius: 1/2 at the wall, 0 from the radius on.
 
 Sixteen strips parallel to the wall, 0.02 radii wide, at 0.05, 0.15 ... 1.55 radii; the largest error over the 48 values
-of a line, the formula integrated numerically:
+of a line, the formula integrated numerically and averaged over the strip's width:
 
 | Fixture | What differs | Error |
 |---|---|---|
 | FixtureDirt, FixtureDirtWide | radius 100, 400: the same values at the same share of the radius | 0.052 / 255 |
 | FixtureDirtUniform | distribution 0 | 0.072 / 255 |
-| FixtureDirtFalloff | falloff 1.5 | 0.016 / 255 |
+| FixtureDirtFalloff | falloff 1.5 | 0.009 / 255 |
 | FixtureDirtUniformFalloff | distribution 0, falloff 0.5 | 0.017 / 255 |
 | FixtureDirtGrazing | distribution -5 | 0.035 / 255 |
 | FixtureDirtInner | mode 4: a wall is not seen; on the top of a box, toward its outer edge, the wall's curve | 0.051 / 255 |
-| FixtureDirtInvert | invert normal, set and saved: as FixtureDirt at the wall, nothing at an outer edge | 0.052 / 255 |
+| FixtureDirtInvert | invert normal, set before the save, which drops it: as FixtureDirt at the wall, nothing at an outer edge | 0.052 / 255 |
 | FixtureDirtSame | same object only: a wall of another object is not seen, one of the same mesh is | 0.052 / 255 |
 | FixtureDirtMaps | a map takes its color's place by its amount (50: half the color, half the map); a map of 0.5 on the radius at 50 makes it 0.75 of itself | 0.063 / 255 |
 
@@ -7067,8 +7067,8 @@ stores 11 as 1 with mode 0 loads with it off): the mode alone tells the inner oc
 object only, its two results a mix of the two colors. Cycles describes it as cosine weighted with a hard end at the
 distance, which is distribution 1 with falloff 0; it has nothing for the other two. Not rendered here.
 
-**VRayCompTex** `(0x20D9613E, 0x2AF82B3C)`, block 0, no other reference: 0 sourceA, 1 sourceB, 2 operator, 3 multiplier. An
-older file has no parameter 3 (1 then, its default). With the colors A and B and their alphas a and b:
+**VRayCompTex** `(0x20D9613E, 0x2AF82B3C)`, block 0, no other reference: 0 sourceA, 1 sourceB, 2 operator, 3 multiplier (in
+most local files not stored; not committed: a new map has 1). With the colors A and B and their alphas a and b:
 
 | Operator | Color | Alpha |
 |---|---|---|
@@ -7087,12 +7087,14 @@ Nothing is clamped in the map itself. The multiplier m moves from A to that resu
 VRayLightMtl of color C gives color x alpha + C (1 - alpha), unclamped, so a sum of two opaque maps comes out twice as
 bright (alpha 2) and their difference black (alpha 0); a VRayMtl's diffuse color D gives color + D (1 - alpha), the
 color, the alpha and the sum each held to 0 to 1. These two lines and the table hold on every number of the ten
-fixtures within 0.0007 / 255. With opaque maps operators 0, 3, 5, 6, 9 and 10 leave nothing of D, and 9 and 10 are B
-alone. An empty source counts as black with alpha 0 (not committed: operators 0, 9 and 10 give the other source, 3 and
-5 nothing). Operators 7 and 8 gave white for one pair of colors, 11 and 12 nothing; no local scene holds one.
+fixtures within 0.0007 / 255. With opaque maps operators 0, 3 to 6, 9 and 10 leave nothing of D, and 9 and 10 are B
+alone; 1 and 2 have alpha 0 then, so all of D is added to them. Not committed: an empty source counts as black with
+alpha 0 (operators 0, 9 and 10 give the other source, 3 and 5 nothing); operators 7 and 8 gave white for one pair of
+colors, 11 and 12 nothing. No local scene holds one of these four.
 
 *In Blender*: the Mix node's Add, Subtract, Difference, Multiply, Divide, Darken and Lighten with a factor of 1 for 0 to
-6, a mix by B's alpha for 9, that plus math nodes for 10, and one more mix from A by the multiplier.
+6, a mix by B's alpha for 9, that plus math nodes for 10, and one more mix from A by the multiplier. The alpha is not in
+them: D under 1 and 2, and the brightness in a light material, need nodes of their own or a line in the report.
 
 **VRayEdgesTex** `(0x275B64B5, 0x10D60363)`: reference 0 its coords (a UVGen), reference 1 its block, of block id **10**:
 
@@ -7102,13 +7104,13 @@ alone. An empty source counts as black with alpha 0 (not committed: operators 0,
 | 1 | coords | 8 | roundedCorners_sameObjectOnly |
 | 2 | HiddenEdges | 9 | roundedCorners_mode |
 | 3 | pixelWidth | 10 | roundedCorners_radius (transient: a script reads the thickness there, the file stores 0) |
-| 4 | widthType: 0 world units, 1 pixels (the default) | 11, 12, 13 | the thickness' map, its switch, its amount in percent |
+| 4 | widthType: 0 world units, 1 pixels | 11, 12, 13 | the thickness' map, its switch, its amount in percent |
 | 5 | edgesColor | | |
 | 6 | showSubtriangles | | |
 
 As the other maps' coords, parameter 1 is stored as -1 where the map was left as created; `reader/owner_slots.py` has no
-line for the class, reference 0 is it. In a color slot it draws the visible edges in edgesColor, sharp, over nothing (black
-with alpha 0):
+line for the class, reference 0 is it. In a color slot it draws the visible edges in edgesColor, sharp, and black
+between them (not committed: with alpha 0, a VRayLightMtl's own color shows there):
 
 | Fixture | Width type | Line on an edge inside a flat face | On an outer edge |
 |---|---|---|---|
@@ -7118,11 +7120,11 @@ with alpha 0):
 
 In a bump slot it rounds the edges of the shading instead: the normal turns from the thickness on, measured from the
 edge, to halfway between the two faces at the edge. On a box (90 degrees) with thickness 20 the turn is close to linear, 45
-degrees x (1 - distance / thickness) within 1.3 degrees, 41.4 degrees at 1.17 units from the edge, 0 beyond 20
+degrees x (1 - distance / thickness) within 1.4 degrees, 41.4 degrees at 1.17 units from the edge, 0 beyond 20
 (FixtureEdgesRound). The width type and the pixel width do nothing there: FixtureEdgesRoundPixels, type 1 with pixel
 width 3, gives the same numbers, and so does the bump amount (30 and 100; not committed: 1 too, and 0 switches it off).
 Not committed: the rounding goes through a VRayCompTex (operators 0 and 3), a Composite's first layer, a Mix' first map
-and a VRayNormalMap's bump map unchanged. HiddenEdges draws the triangles' diagonals too.
+and a VRayNormalMap's bump map unchanged; HiddenEdges on draws the triangles' diagonals too; a new map has width type 1.
 
 *In Blender*: the Bevel node, its Radius the thickness, on the Normal of the shader (Cycles only; EEVEE has none); for
 lines the Wireframe node, whose Size is a line's whole width, in world units or pixels, but which draws every triangle.
@@ -7416,5 +7418,5 @@ Not shown by any fixture yet, so not stated above:
 - Of [V-Ray's utility maps](#vraydirt-vraycomptex-and-vrayedgestex-measured): what V-Ray 5.2 does with a VRayDirt whose
   file has no mode (24) but invert_normal 1; its modes 1 to 3 on a surface that reflects, environment_occlusion,
   thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's
-  operators 7 and 8, and its alpha in other slots than the diffuse one; VRayEdgesTex' roundedCorners_mode 1 and 2, its
-  rounding of angles other than 90 degrees and of an inner corner, and across two objects.
+  operators 7, 8, 11 and 12, and its alpha in other slots than the diffuse one; VRayEdgesTex' roundedCorners_mode 1
+  and 2, its rounding of angles other than 90 degrees and of an inner corner, and across two objects.

@@ -264,6 +264,7 @@
 		fixtureBox (edgesMap "FixtureEdgesRoundPixels" 1 20.0 3.0) ((maps.count + 1) * 20) bump:100.0
 
 		makeDir folder all:true
+		deleteFile (folder + "vray_utility_maps.measured.jsonl")  -- an older run's, if this one stops
 		local layout = viewport.getLayout()
 		viewport.setLayout #layout_2h  -- a flat view: the file's thumbnail is smaller
 		saveMaxFile (folder + "vray_utility_maps.max") quiet:true
