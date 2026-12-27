@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Tests of maxdrop/reader/edits.py, the edits of Edit Mesh, Edit Poly, Edit Spline and the FFDs: no Blender. Every
-node of stack_edits, the records of stack_emesh and stack_epoly_b and the FFD nodes of stack_deform and stack_ffd against the values
-docs/FORMAT.md names, and synthetic chunks: cut short, a count past the chunk, an oversized record, a BitArray
+node of stack_edits, the records of stack_emesh and stack_epoly_b and the FFD nodes of stack_deform and stack_ffd
+against the values docs/FORMAT.md names, and synthetic chunks: cut short, a count past the chunk, an oversized record, a BitArray
 longer than its chunk, a NaN, a leaf where a container belongs give EditError; a record not read here is kept.
 
     python -I -m unittest discover tests

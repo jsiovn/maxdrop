@@ -26,8 +26,9 @@ then one f32 per vertex (VertexValues 0x0360), or a u32 (Constant 0x0300, 0x0320
 is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id,
 0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238 (0x12C3 u32
 count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name; empty after a transform that moved nothing, which
-is left out of the operations); the selections before them: 0x0200 vertices, 0x0210 edges, 0x0220 faces, each a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit
-Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS); its soft selection switch (0 off, 1 on:
+is left out of the operations); the selections before them: 0x0200 vertices, 0x0210 edges, 0x0220 faces, each
+a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit Mesh 0x2800 (u16:
+EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS); its soft selection switch (0 off, 1 on:
 geometry.SOFT_SWITCH): Edit Mesh u32 0x2820 in the same chunk, Edit Poly parameter 5 of its ParamBlock2 of block id
 0. Edit Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output
 spline, i32 output vertex, 3 x f32 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A
