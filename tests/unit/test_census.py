@@ -23,8 +23,9 @@ BOX = os.path.join(ROOT, "tests", "fixtures", "box_poly_standard.max")
 # saved_as_2018 and saved_as_2019 are 3ds Max 2020 files saved as 2017, 2018 and 2019.
 ROOT_IDS = {19000: "0x2022", 20000: "0x2023", 21000: "0x2023", 22000: "0x2025"}
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
-# derived objects no node holds: vray_mesh_light's light keeps its own mesh under a Shell (Replace mesh with light)
-OWN_DERIVED = {"vray_mesh_light.max": 1}
+# derived objects no node holds: vray_mesh_light's light keeps its own mesh under a Shell (Replace mesh with light);
+# compounds_helpers' operands: one under a Smooth, and the three of the newer Boolean, each in a stack without a modifier
+OWN_DERIVED = {"vray_mesh_light.max": 1, "compounds_helpers.max": 4}
 
 
 def _load_tool():

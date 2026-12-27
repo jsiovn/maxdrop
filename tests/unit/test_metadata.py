@@ -27,7 +27,8 @@ SUMMARY_MAPS = {"lights_standard.max": 1,
                 "corona_lights.max": 1,  # its CoronaSky; the Checkers of a light and the renderer are not counted
                 "environment_vray_map.max": 1,  # its Bitmap
                 "daylight_vray.max": 1,  # its VRaySky
-                "corona_environment.max": 1}  # its CoronaSky
+                "corona_environment.max": 1,  # its CoronaSky
+                "compounds_helpers.max": 1}  # an operand's material, now below a ProBoolean's Multi/Sub-Object
 # vertices the summary counts and the oracle does not: a Corona proxy whose file is missing (8 vertices, no face, and
 # no mesh for snapshotAsMesh)
 SUMMARY_VERTICES = {"proxies.max": 8}

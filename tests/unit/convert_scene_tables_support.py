@@ -130,6 +130,7 @@ UV_LAYERS = {
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
     "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
     "parametric_objects": ["UVMap"],  # a box; its other objects are not read
+    "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -222,7 +223,9 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
                 "proxy_layouts": {"VRayProxy": 2},  # the older .vrmesh layout, and 3ds Max's hidden map channels
                 # parametric_objects: the primitives and the shapes (UNREAD_SHAPES) MaxDrop does not build yet
-                "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4, "Text": 4, "Helix": 3, "Star": 3, "Donut": 2}}
+                "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4, "Text": 4, "Helix": 3, "Star": 3, "Donut": 2},
+                # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
+                "compounds_helpers": {"Boolean": 6, "ProBoolean": 2, "VRayPlane": 2, "Point": 6}}
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}

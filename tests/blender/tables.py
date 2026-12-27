@@ -119,6 +119,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
     "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
     "parametric_objects": ["UVMap"],  # a box; its other objects are not read
+    "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -238,7 +239,8 @@ SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
                "BoneGeometry": "Bone",  # stack_rest: its bones
-               "text": "Text"}  # parametric_objects
+               "text": "Text",  # parametric_objects
+               "Boolean2": "Boolean", "Boolean3": "Boolean"}  # compounds_helpers: the older and the newer Boolean
 FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group, every face flat
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)

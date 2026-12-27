@@ -84,7 +84,7 @@ FLOORS = {"vray_lights": 0, "vray_dome": 60, "lights_standard": 10, "lights_phot
           "displacement_corona": 2410, "displacement_corona_dense": 120,
           "exposure_vray": 190,
           "proxy_layouts": 170,
-          "parametric_objects": 170}
+          "parametric_objects": 170, "compounds_helpers": 350}
 
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
