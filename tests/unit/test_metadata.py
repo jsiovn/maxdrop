@@ -30,8 +30,8 @@ SUMMARY_MAPS = {"lights_standard.max": 1,
                 "corona_environment.max": 1,  # its CoronaSky
                 "compounds_helpers.max": 1}  # an operand's material, now below a ProBoolean's Multi/Sub-Object
 # vertices the summary counts and the oracle does not: a Corona proxy whose file is missing (8 vertices, no face, and
-# no mesh for snapshotAsMesh)
-SUMMARY_VERTICES = {"proxies.max": 8}
+# no mesh for snapshotAsMesh); fewer: the mesh of a Particle Flow's particles
+SUMMARY_VERTICES = {"proxies.max": 8, "particle_flow.max": -4}
 # the renderer a fixture was saved with, when it is not the Scanline Renderer
 RENDERERS = {"environment.max": "V-Ray 5, update 2.1",
              "environment_owner.max": "V-Ray 5, update 2.1",

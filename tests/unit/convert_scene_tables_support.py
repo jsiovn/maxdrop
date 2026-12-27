@@ -131,6 +131,7 @@ UV_LAYERS = {
     "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
     "parametric_objects": ["UVMap"],  # a box; its other objects are not read
     "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
+    "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -225,7 +226,10 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 # parametric_objects: the primitives and the shapes (UNREAD_SHAPES) MaxDrop does not build yet
                 "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4, "Text": 4, "Helix": 3, "Star": 3, "Donut": 2},
                 # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
-                "compounds_helpers": {"Boolean": 6, "ProBoolean": 2, "VRayPlane": 2, "Point": 6}}
+                "compounds_helpers": {"Boolean": 6, "ProBoolean": 2, "VRayPlane": 2, "Point": 6},
+                "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
+                                  "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
+                                  "ShapeStandard": 1, "DisplayParticles": 1}}  # every node of its Particle Flow
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}

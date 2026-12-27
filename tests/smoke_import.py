@@ -187,7 +187,8 @@ FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max"
                         "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
                         "proxy_layouts.max": 2,  # two VRayProxy of files that are not read
                         "parametric_objects.max": 20,  # its primitives and shapes (UNREAD_SHAPES)
-                        "compounds_helpers.max": 16}  # its compound objects, V-Ray planes and Points
+                        "compounds_helpers.max": 16,  # its compound objects, V-Ray planes and Points
+                        "particle_flow.max": 13}  # the nodes of its Particle Flow
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone
 UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
 # (placeholders, issues, "not found" lines) of a fixture imported from a pack without its proxy files (two_scenes):
