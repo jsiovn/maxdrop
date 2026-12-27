@@ -3535,9 +3535,42 @@ The checks: fixture_dome.png lights the floor 0.5006, 0.5000, 0.4997 with brute 
 engines (brute force and light cache), 0.4965, 0.4966, 0.4980 with the irradiance map, and 0.4999, 0.5000, 0.4999 with
 four times the pixels and the subdivisions; the background (51, 102, 153) 0.2, 0.4, 0.6 with that sampling and with the
 light cache. Not measured: a Bitmap's V offset, mirror and real-world scale in the environment; the secondary matte
-override where it does something; a rough reflection; a map in the environment other than an image and a
-[VRaySky](#daylight-measured) (one in the GI override, x 3, lights the floor as in the slot: the multiplier is ignored
-there too).
+override where it does something; a rough reflection; a map in the environment other than an image, one behind a [Color
+Correction](#a-map-behind-a-color-correction-in-the-environment-measured) and a [VRaySky](#daylight-measured) (one in
+the GI override, x 3, lights the floor as in the slot: the multiplier is ignored there too).
+
+### A map behind a Color Correction in the environment, measured
+
+environment_wrapped: [environment_vray_map](#environment-measured)'s scene with a Color Correction over the Bitmap of
+fixture_dome.png (spherical environment mapping, U offset 0.15) in the slot, hue shift 40, saturation -40, brightness
+10, and another one in V-Ray's GI override, hue shift -60, saturation -80, brightness -10. V-Ray 5.2, gamma off, the
+cameras of the section above; the background is taken 20 degrees above the horizon, the floor is white
+(`tools/fixtures/environment_wrapped.ms`, its sidecar). The control, both Bitmaps under Color Corrections at their
+defaults, gives the numbers of the Bitmaps alone to the last digit.
+
+| | without, or at defaults | with the fixture's |
+|---|---|---|
+| background toward +X | (0, 0, 1) | (0.7, 0.3, 0.9) |
+| background toward -X | (1, 0, 0) | (0.9, 0.7, 0.3) |
+| background toward -Y | (0, 1, 0) | (0.3, 0.9, 0.7) |
+| floor, the GI override on | 0.5000, 0.5001, 0.4999 | 0.5458, 0.5458, 0.5458 |
+| floor, the GI override off | 0.5000, 0.5001, 0.4999 | 0.7456, 0.7463, 0.7459 |
+
+V-Ray corrects the image in each direction by the rule of a Color Correction in a material (the HSL hue and saturation,
+then the brightness added), for the camera and for the light, and an override's own correction serves its rays. The
+floor is the mean of the corrected image over the sky: the image's texels interpolated, then corrected, give 0.7451,
+0.7458, 0.7454 and 0.5453 in Python, within 0.0006. The correction of the mean color, 0.5 grey, would give 0.6 and 0.4:
+a World has to correct the Environment Texture's color, not the light's.
+
+*MaxDrop today* leaves such a map out with a line and takes the background color.
+
+Seen only in files not committed, at the root of the environment map in use (the slot unless said): a Color Correction
+in 24 scenes, over a Bitmap in screen mapping in 21 of them, over a VRayBitmap in spherical mapping in 2, over a
+VRaySky in 1; a Bitmap in screen mapping without one in 3; CoronaColorCorrect in 2, over a CoronaSky and over a Color
+Correction of a VRaySky; one each of VRayColor, Gradient Ramp, a Mix of a VRaySky and a Bitmap, a VRayCompTex of a
+VRayBitmap and a VRayColor. In V-Ray's overrides, counted one by one: RGB Tint in 3, two over a VRaySky and one over a
+VRayBitmap, a Mix in 3 (two of a VRaySky and a Bitmap, one of two VRayBitmaps), an Output over a VRayBitmap and a Color
+Correction over a Mix in 1 each. So the screen mapping, not the Color Correction, keeps most of them out.
 
 ### The World MaxDrop makes
 
@@ -6267,7 +6300,7 @@ CoronaLegacyMtl, CoronaBitmap and CoronaNormal.
 | CoronaRaySwitchMtl `(0x6816116A, 0xABE651DE)` | 1600 giMtl, 1601 reflectMtl, 1602 refractMtl, 1603 directMtl, 1610-1613 their switches; Corona 12 renders nothing to the camera (alpha 0) for a directMtl empty or switched off, whatever giMtl holds (maxdrop-6n0.6.4) |
 | CoronaSelectMtl `(0xC74E9F94, 0xC319F213)` | 311 mtlCount, 312 materials (table), 313 selected (zero-based: its default is 0) |
 | CoronaLightMtl `(0x53B7717A, 0x500D5093)` | 110 intensity, 111 texmap, 112 texmapOn, 113 color, 150 opacityTexmap, 151 opacityTexmapOn, 168 twosidedEmission |
-| CoronaBitmap `(0xABBA5784, 0x65484244)` | 101 filename (asset), 103 uvwChannel, 105 uvwScale, 106 uvwOffset (point3), 107 filteringBlur, 108 / 109 tilingU / V (0 none, 1 repeat, 2 mirror), 114 realWorldScale, 117 monoChannelOutput, 118 rgbChannelOutput (1 alpha as gray), 119 clippingOn, 120 clippingMode (0 crop, 1 place), 121-124 clipping u, v, width, height, 125 gamma (-1 automatic), 129 wAngle (radians), 130 uAngle (the U offset times 2 pi, kept in step by Corona); its Output part at slot 1 |
+| CoronaBitmap `(0xABBA5784, 0x65484244)` | 101 filename (asset), 103 uvwChannel, 105 uvwScale, 106 uvwOffset (point3), 107 filteringBlur, 108 / 109 tilingU / V (0 none, 1 repeat, 2 mirror), 114 realWorldScale ([on](#real-world-scale-measured), 105 is a size), 117 monoChannelOutput, 118 rgbChannelOutput (1 alpha as gray), 119 clippingOn, 120 clippingMode (0 crop, 1 place), 121-124 clipping u, v, width, height, 125 gamma (-1 automatic), 129 wAngle (radians), 130 uAngle (the U offset times 2 pi, kept in step by Corona); its Output part at slot 1 |
 | CoronaColor `(0x68426DCA, 0x372362D4)` | 50 method (0 color, 1 HDR color, 2 temperature, 3 hex), 51 temperature (K), 52 color, 56 alpha, 57 multiplier, 58 colorHdr, 59 hexColor |
 | CoronaMix `(0x6847286F, 0x3FFFAAB4)` | 200 mixOperation (0 add, 1 subtract, 2 multiply, 3 divide, 4 minimum, 5 maximum, 6 mix, 7 gamma, 8 difference, 9 screen, 10 overlay, 11 color dodge, 12 color burn, 13 linear burn, 14 linear light, 15 soft light, 16 hard light, 17 vivid light, 18 pin light, 19 hard mix, 20 exclusion: Corona's Mix Operation list), 201 mixAmount, 202 / 203 multiplierTop / Bottom, 204 / 205 offsetTop / Bottom, 206 / 207 texmapTop / Bottom, 208 / 209 colorTop / Bottom, 210 texmapMix, 211 / 212 / 213 switches of the mix, top and bottom maps, 214 mixInSRgb |
 
@@ -6678,7 +6711,8 @@ FixtureProcedurals):
   Mapping nodes when an angle is set, the turn about (0.5, 0.5) + offset, then the tiling). No committed Bitmap has
   unequal tiling with an angle and a render to check it against (vray_maps' bitmaps have both, no render): the order is
   the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, keeps R S (one node; its
-  order with unequal tiling and an angle not measured).
+  order with unequal tiling and an angle not measured). Measured since on both, S R for the CoronaBitmap too
+  (maxdrop-0nh.8, [Real-world scale](#real-world-scale-measured)).
 - Soften: on the stored colors, FixtureCheckerSoft is color 1 + (color 2 - color 1) p, p = 0.5 + 0.5 Sx Sy, S(a) =
   (T(a + s) - T(a - s)) / (2 s), T(a) = |2 fract((a - 1) / 2) - 1| (Blender's PINGPONG at scale 1), a = 2x or 2y, s
   the soften: a box filter soften of a tile wide across each edge, the two axes multiplied (at a corner the cell
@@ -7142,6 +7176,54 @@ Seen only in files not committed (116 local scenes hold a class; maps counted as
 - VRayEdgesTex, 86 maps in 25 scenes: width type 1 in 70, 0 in 16; thickness 0.002 to 2, 50 in one scene; radius (10)
   stored as 0 in 49, as the thickness in the others that store it; a map on the thickness in none.
 
+### Real-world scale, measured
+
+realworld_maps (3ds Max 2020, V-Ray 5.2 current, millimeters, gamma off): twelve maps on the tops of four boxes of 200 x
+100, a Box with Real-World Map Size on and off, and an Editable Poly under a planar UVW Map with it on and off. Its
+sidecar (`tools/fixtures/realworld_maps.ms`) has the colors V-Ray draws at 200 points per map and box. The rule below,
+on the UVs MaxDrop makes and the values the file stores, gives every one of them (42 lines of 200). The control, a
+Checker without the switch and with tiling 2.5 x 2, changes color at x = 20, 60, 100, 140 and 180 and at y = 25, 50 and
+75, as its tiling says.
+
+- **What the file holds.** The UVGen of a Checker, Bitmap or VRayBitmap (`0x9002` bit 27 set) stores the inverse of the
+  size in U and V tiling (80 x 50: 0.0125 and 0.02) and the offset as a length (10, 7), both in system units: 3ds Max
+  shows the size as 1 / tiling, and switching the flag changes neither number. A CoronaBitmap (114 on) stores the size
+  itself in uvwScale (105: 80, 50) and the offset as a length in uvwOffset (106).
+- **The rule.** With (tu, tv) the stored tiling, a CoronaBitmap's the inverse of its uvwScale: (x, y) = S(tu, tv) R(W)
+  ((u, v) - offset). The offset is taken off first, the W angle turns about the UV origin and the tiling comes last;
+  the 0.5 of a map without the switch is gone: that one is (0.5, 0.5) + S R ((u, v) - (0.5, 0.5) - offset), as
+  FixtureRWPlainBitmap, the same stored numbers with the switch off, shows. Tile off draws the image once, from the
+  offset to the offset plus the size; with mirror the image at half its width, then its mirror image, share that size
+  (FixtureRWBitmapMirror: 10 to 50 and 50 to 90).
+- **The object's switch** changes the UVs alone, never how a map reads them: lengths in system units from the face's
+  corner on a primitive. Under a planar UVW Map of 200 x 100 they stay divided by its size and only lose their 0.5. A
+  map of 80 x 50 on UVs of 0 to 1 therefore shows one point of a tile over the whole face, and FixtureRWBitmapTiles,
+  the switch on with tiling 2.5 x 2, tiles such UVs from their origin.
+- **A CoronaBitmap's order** is measured with it: turned first, then tiled (S R), with the switch on
+  (FixtureRWCoronaTurned) and off (FixtureRWCoronaPlain, 2.5 x 2 with W 30: 0 of 200 points wrong per box; tiled
+  first, what MaxDrop draws, 71). So is a Bitmap's with unequal tiling and an angle (FixtureRWBitmapTurned), and the
+  offset's place before the turn.
+
+| Map | Stored | Color changes along y = 12.75 on FixtureRWBoxOn, to half a unit |
+|---|---|---|
+| FixtureRWChecker | 0.0125, 0.02; offset 10, 7 | 10, 50, 90, 130, 170 |
+| FixtureRWBitmap; FixtureRWCorona | the same; 80, 50 | 10, 30, 50, 70, ... 190 |
+| FixtureRWBitmapOnce | the same, U tile off | 10, 30, 50, 70, then nothing from 90 |
+
+Not committed: the same picture in a scene in inches (a size of 80 inches on a box of 200 inches), and under Corona 12
+for the Bitmap, the VRayBitmap and the CoronaBitmaps, turned or not (the points off the rule, at most 9 of 200, all
+within 1.5 units of a cell border).
+
+*MaxDrop today* tiles a map with the switch on about the tile center, with a line in the report: a UVGen's has the right
+size, moved by (1 - tiling) / 2 of a tile, and is right at tiling 1 x 1 without an offset or an angle; a CoronaBitmap's
+size is taken for a tiling.
+
+Seen only in files not committed (43 local scenes; maps counted as objects of the file): 708 maps with the switch on,
+626 Bitmaps, 53 VRayBitmaps of the older name VRayHDRI, 11 CoronaBitmaps, 7 VRayBitmaps, 5 Tiles, 3 CoronaMixes, 2
+Checkers and a Gradient. 560 store tiling 1 x 1, 121 less, 27 more; 4 have an offset, 16 an angle, 2 a tile off or
+mirrored. Nearly all are on meshes whose UVs run from 0 to 1 or so, not on real-world UVs. The 11 CoronaBitmaps have a
+UVGen too, with the inverse of their uvwScale (105 of 150 beside 0.006667, 25.4 beside 0.03937).
+
 ## Asset metadata
 
 - The files a scene names are listed in the stream `FileAssetMetaData3` (every fixture; empty, 0 bytes, when the
@@ -7420,3 +7502,10 @@ Not shown by any fixture yet, so not stated above:
   thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's
   operators 7, 8, 11 and 12, and its alpha in other slots than the diffuse one; VRayEdgesTex' roundedCorners_mode 1
   and 2, its rounding of angles other than 90 degrees and of an inner corner, and across two objects.
+- Of [real-world scale](#real-world-scale-measured): a U or V angle with it, a UVGen's planes other than UV, and the
+  procedural maps other than Checker (Tiles and Gradient are seen with it in local files); a map with it in the
+  environment, on a dome light or in a displacement slot.
+- Of [a map behind a Color Correction in the environment](#a-map-behind-a-color-correction-in-the-environment-measured):
+  a Bitmap in screen environment mapping, what 24 local scenes have in the slot, 21 of them behind a Color Correction; a
+  Color Correction there with the gamma on, over a VRaySky, or with advanced lightness; RGB Tint, Output, Mix and
+  CoronaColorCorrect there.
