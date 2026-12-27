@@ -49,7 +49,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1    # dist\ (git-ignored): zip
   convert (scene description, material and texture-map rules, texture lookup) -> build (objects, collections,
   materials) -> the report. The pipeline is a step generator (`_Run`): scripts drain it at once; from a window the internal
   modal `maxdrop.import_progress` steps it on a timer (unpack and read in a worker thread), Esc closes it and
-  everything the run made is removed. Upstream's engine (`import_max.py`) is deleted: nothing of it is left to call.
+  everything the run made is removed. Upstream's engine (`import_max.py`) is not part of this repository.
   `ops.py` keeps the operators, the panels, the file handler and the registration; beside it, loaded with it:
   `options.py` (the enums' choices, `ImportOptions`), `packs.py` (pack listings, the target folder, the pre-flight)
   and `pipeline.py` (`_read_file`, `_scene_steps`, `_Run`, the worker threads). Not a package: `ops` is kept and
@@ -63,11 +63,11 @@ powershell -ExecutionPolicy Bypass -File build.ps1    # dist\ (git-ignored): zip
 - `maxdrop/update.py`: reads the published `index.json`, compares with the manifest version, adds the remote
   repository on first use and runs Blender's own upgrade from a timer. The only code that goes online.
 - `maxdrop/compat.py`: the differences between Blender 4.2 and 5.2.
-- Planned layout for new code: `maxdrop/reader/` (the `.max` file: CFB, chunks, class directory, scene index,
+- The import pipeline: `maxdrop/reader/` (the `.max` file: CFB, chunks, class directory, scene index,
   nodes, controllers, geometry, parameter blocks, assets, units) and `maxdrop/convert/` (scene description in
   meters, Z up, linear color; material, light and camera rules; the report) **never import `bpy` or
   `mathutils`**, so they run under plain Python; `maxdrop/build/` is the only part that creates Blender data.
-  Dispatch on ClassID, never on class-name strings. Packages that were one module (split 2026-11-25):
+  Dispatch on ClassID, never on class-name strings. Packages that were one module:
   `convert/texmaps/` (a new family of map rules is a new `maps_*.py`), `convert/scene/`, `convert/materials/`
   (layered materials in `layered.py`), `convert/primitives/`, `convert/lights/`, `convert/extrude/`,
   `reader/controllers/`; their `__init__.py` keeps every name the module held. A test that replaces a name of such
