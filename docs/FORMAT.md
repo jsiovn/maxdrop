@@ -4590,13 +4590,13 @@ layout, all of this one variant.
   faces, 92,372,064 map corners, 0 differences (vertices, faces, smoothing groups, visible edges, material IDs, map
   corners). In three files map coordinates are not a number, in V-Ray's mesh too (1,721,104 corners).
 - Three of the 18,016 sums do not hold, one each in three files; V-Ray shows the files all the same.
-- In 152 files the bounding box in the preview's record is not that of its vertices: it is that of the geometry voxels
-  in 18 files, in the others one of another place, often of another size too. A geometry voxel's is exact.
+- The bounding box in the preview's record is that of the geometry voxels in 18 files, in the other 135 one of another
+  place, often of another size too. A geometry voxel's is exactly that of its vertices.
 
 V-Ray 5.2 also reads a `vray` file with what the newer layout has: compressed channels, the flag `0x400`, the five
 channels of its preview, a `u32` 0 after the last table or none, two tables for two frames (scratch files made from the
-fixtures: *probe*). A reader needs no more than the other head: flags and tables say the
-rest, the end of the file ends the tables like a 0.
+fixtures: *probe*). A reader needs no more than the other head: flags and tables say the rest, the end of the file ends
+the tables like a 0.
 
 What writes it: nothing in V-Ray 5.2 starts such a file. `vrayMeshExport` has no argument for it (it takes an unknown
 one without a word), `ply2vrmesh` no option. `ply2vrmesh -append` onto a file that starts with `vray` keeps that head,
