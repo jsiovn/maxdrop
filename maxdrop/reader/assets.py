@@ -18,6 +18,8 @@ which is there also for an empty string. A FileAssetMetaData2 record is the 16-b
 string, the absolute path 3ds Max found the file at when it saved the scene (empty when it found none, or when the
 stored path was absolute already). A parameter of type file name or bitmap holds the asset id (pblock.Asset): a
 Bitmap's file is its parameter 13 in block 0, a CoronaBitmap's its parameter 101, a VRayBitmap's its parameter 0.
+A file without either stream (3ds Max 2009 and older, as far as seen) stores the path in the parameter
+itself (pblock.FilePath): entry() gives it as an AssetEntry without an id, and the table stays empty with stream None.
 docs/FORMAT.md has the layout.
 
 The file comes from anywhere: a stream over MAX_STREAM is not read, a string over MAX_STRING units or one that
@@ -46,7 +48,7 @@ _COUNT = struct.Struct("<I")
 
 class AssetEntry(collections.namedtuple("AssetEntry", "guid type path resolved")):
     """One file a scene names. resolved: the absolute path 3ds Max saved for it ("" when none, or in a
-    FileAssetMetaData2 stream)."""
+    FileAssetMetaData2 stream). guid None, type "": a path the parameter itself stores."""
     __slots__ = ()
 
     @property
@@ -142,7 +144,10 @@ class AssetTable:
         return self._by_guid.get(guid)
 
     def entry(self, value):
-        """The entry of a parameter value when it is an asset, else None."""
+        """The entry of a parameter value when it is an asset, or a path in a file without an asset stream, else
+        None."""
+        if isinstance(value, pblock.FilePath):
+            return AssetEntry(None, "", value.path, "") if self.stream is None else None
         return self.get(value.guid) if isinstance(value, pblock.Asset) else None
 
 
@@ -153,8 +158,8 @@ def _blocks(mtl):
 
 
 def files_of(table, mtl):
-    """[(block id, param id, AssetEntry)] for every asset value in a material's or map's blocks and parts' blocks
-    that the table lists, in reference order."""
+    """[(block id, param id, AssetEntry)] for every value in a material's or map's blocks and parts' blocks that
+    table.entry() knows, in reference order."""
     out = []
     for _slot, block in _blocks(mtl):
         for p in block:

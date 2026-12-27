@@ -223,8 +223,9 @@ def _is_file_name(name):
 
 
 def major(version):
-    """The major version of a version string ("22.00" -> 22), None when it does not start with a number."""
-    return _int((version or "").split(".", 1)[0])
+    """The major version of a version string ("22.00" -> 22; "11,0" where Windows writes a decimal comma), None when it
+    does not start with a number."""
+    return _int((version or "").replace(",", ".").split(".", 1)[0])
 
 
 def code_page(data):

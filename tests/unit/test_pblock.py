@@ -28,6 +28,7 @@ chunks = importlib.import_module(_PKG + ".reader.chunks")
 pblock = importlib.import_module(_PKG + ".reader.pblock")
 ChunkError = chunks.ChunkError
 Reference, Animated, Asset = pblock.Reference, pblock.Animated, pblock.Asset
+FilePath = pblock.FilePath
 
 FLOAT, INT, RGBA, POINT3, BOOL, ANGLE, STRING, FILENAME, MTL, TEXMAP, BITMAP, POINT4, FRGBA, POINT2, MATRIX3 = (
     0, 1, 2, 3, 4, 5, 8, 9, 14, 15, 16, 22, 23, 30, 20)
@@ -221,6 +222,67 @@ class References(unittest.TestCase):
         self.assertEqual(pb.get(13), Asset(guid))
         self.assertEqual(pb.get(16), Asset(guid[::-1]))
         self.assertEqual((pb.get(17), pb.get(18), pb.get(19)), (None, None, None))
+
+
+def old_entry(data):
+    """An entry (scalar(), table()) as a file in the 3ds Max 2012 format or older has it: 0x000E."""
+    return data.replace(b"\x0e\x10", b"\x0e\x00", 1)
+
+
+def narrow(text):
+    data = text.encode("cp1252") + b"\x00"
+    return struct.pack("<I", len(data)) + data
+
+
+class Paths(unittest.TestCase):
+    """A path stored in place of an asset id (docs/FORMAT.md, "Asset metadata")."""
+
+    def _bitmap(self, *data):
+        return parse(block(scalar(13, BITMAP, 0, 0x40, b"\x01"), container(0x0003, *data)))
+
+    def test_bitmap_path(self):
+        path = "D:\\maps\\wo\u00f6d.jpg"
+        for raw in (path.encode("utf-16-le"), (path + "\x00").encode("utf-16-le")):
+            pb = self._bitmap(leaf(0x1201, b"\x00" * 70), leaf(0x1230, raw), leaf(0x1240, b"J\x00"))
+            self.assertEqual((pb.get(13), pb.issues), (FilePath(path), ()))
+
+    def test_asset_id_wins_over_a_path(self):
+        guid = bytes(range(16))
+        pb = self._bitmap(leaf(0x1230, "a.jpg".encode("utf-16-le")), container(0x1260, leaf(0x0002, guid)))
+        self.assertEqual(pb.get(13), Asset(guid))
+
+    def test_bitmap_path_empty_or_not_a_string(self):
+        self.assertEqual((self._bitmap(leaf(0x1230)).get(13), self._bitmap(leaf(0x1230)).issues), (None, ()))
+        self.assertIsNone(self._bitmap(container(0x1230, leaf(1))).get(13))
+
+    def test_longest_path(self):
+        fits = "x" * pblock.MAX_PATH
+        self.assertEqual(self._bitmap(leaf(0x1230, fits.encode("utf-16-le"))).get(13), FilePath(fits))
+        for text in (fits + "x", fits * 3):
+            pb = self._bitmap(leaf(0x1230, text.encode("utf-16-le")))
+            self.assertIsNone(pb.get(13))
+            self.assertIn("asset chunk damaged: path of", pb.issues[0])
+
+    def test_file_name_as_text(self):
+        pb = parse(block(scalar(1, FILENAME, 0, 0x40, utf16("a\u4e2d.ies")),
+                         table(2, FILENAME, 0, (0x40, utf16("b.jpg")), (0x40, i32(-1)), (0x40, utf16("")),
+                               (0x40, utf16("c.jpg")))))
+        self.assertEqual(pb.get(1), FilePath("a\u4e2d.ies"))
+        self.assertEqual(pb.value(2), [FilePath("b.jpg"), None, None, FilePath("c.jpg")])
+        self.assertEqual(pb.issues, ())
+
+    def test_file_name_longer_than_its_entry(self):
+        pb = parse(block(scalar(1, FILENAME, 0, 0x40, i32(1000) + b"ab"), scalar(2, INT, 0, 0x40, i32(7))))
+        self.assertEqual((pb.get(1), pb.get(2)), (None, 7))
+        self.assertIn("file name of 1000 bytes, 2 left", pb.param(1).error)
+
+    def test_older_entries_hold_8_bit_text(self):
+        """0x000E: 8-bit strings, whatever the file's names are (here UTF-16)."""
+        pb = parse(block(old_entry(scalar(1, FILENAME, 0, 0x40, narrow("wo\u00f6d.jpg"))),
+                         old_entry(scalar(2, STRING, 0, 0x40, narrow("Gl\u00e4s"))),
+                         old_entry(table(3, STRING, 0, (0x40, narrow("a")), (0x40, narrow("")))), count=3))
+        self.assertEqual((pb.get(1), pb.get(2), pb.value(3)), (FilePath("wo\u00f6d.jpg"), "Gl\u00e4s", ["a", ""]))
+        self.assertEqual(pb.issues, ())
 
 
 class Damaged(unittest.TestCase):

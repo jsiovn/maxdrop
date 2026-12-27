@@ -234,6 +234,7 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual(metadata.release("10.00"), 2008)
         self.assertEqual(metadata.release("22.00"), 2020)
         self.assertEqual(metadata.release("28.00"), 2026)
+        self.assertEqual(metadata.release("11,0"), 2009)  # written where Windows has a decimal comma
         self.assertIsNone(metadata.release("9.00"))
         self.assertIsNone(metadata.release("abc"))
         self.assertIsNone(metadata.release(None))

@@ -27,7 +27,10 @@ f32 (rows 1 to 4, row 4 the translation) then u32 Matrix3 flags, read as four ro
 (the fourth column 0, 0, 0, 1, as a modifier context's matrix); string u32
 byte count (0xFFFFFFFF: none) then UTF-16LE (with a NUL); file name i32, -2 when the asset follows as the next
 sibling chunk 0x000F{0x0002: 16-byte asset id}; bitmap u8, its data following as the next sibling 0x0003 (asset
-id in 0x1260{0x0002}). Reference types (material, map, node, reference target, ParamBlock2) with P_OWNERS_REF
+id in 0x1260{0x0002}). A file older than the asset metadata stores the path itself, a FilePath: a file name's i32 is
+then the byte count of the text after it (so are a few of a renderer's in later files), a bitmap's path is 0x1230 of
+its 0x0003, decoded as a chunk's name is. The strings and file names of 0x000E entries are 8-bit with a NUL, also in
+a file whose names are UTF-16. Reference types (material, map, node, reference target, ParamBlock2) with P_OWNERS_REF
 (0x200) or P_NO_REF (0x100) store an i32 object index (-1: none). With P_OWNERS_REF the owner holds the reference
 and the index is often -1 although it is set: the owner's slot of each such parameter is in 0x0013 (u32 count,
 then u16 param id, u16 slot, u16 unknown; a table's element k is at slot + k), which wins. A file in the 3ds Max
@@ -59,6 +62,7 @@ import collections
 import struct
 
 from . import chunks, owner_slots
+from . import strings as strings_mod
 
 ChunkError = chunks.ChunkError
 
@@ -74,13 +78,16 @@ REFERENCE_TYPES = frozenset((14, 15, 17, 18, 21))  # mtl, texmap, inode, reftarg
 MATERIAL, TEXMAP = 14, 15
 
 _HEADER, _CLASS_HEADER, _OWNER_REFS = 0x0009, 0x000B, 0x0013
-_ENTRIES = (0x100E, 0x000E)
+_OLD_ENTRY = 0x000E  # its strings are 8-bit
+_ENTRIES = (0x100E, _OLD_ENTRY)
 _ASSET, _BITMAP_DATA, _ASSET_ID, _ASSET_HOLDER = 0x000F, 0x0003, 0x0002, 0x1260
+_BITMAP_PATH = 0x1230  # where 0x1260 is in a file with asset metadata
 _MATRIX3 = struct.Struct("<12fI")  # rows 1 to 4, then the Matrix3 flags (not kept)
 _ENTRY_HEAD = struct.Struct("<HIII")  # id, type, flags, unknown: 14 bytes
 _HEAD = struct.Struct("<IHIHI")  # owner class (index; superclass after 0x000B's ClassID), block id, version, count, owner
 _OLD_COUNT, _OLD_PARAM, _OLD_INDEX, _OLD_VALUE, _OLD_CONTROLLER = 0x0001, 0x0002, 0x0003, 0x0100, 0x0200
 _NEEDS_ASSET = -2
+MAX_PATH = 32767  # characters: the longest path Windows takes
 
 
 class Reference(collections.namedtuple("Reference", "index")):
@@ -95,6 +102,11 @@ class Animated(collections.namedtuple("Animated", "index")):
 
 class Asset(collections.namedtuple("Asset", "guid")):
     """A file name or bitmap stored as an asset id (16 bytes), resolved through the asset metadata stream."""
+    __slots__ = ()
+
+
+class FilePath(collections.namedtuple("FilePath", "path")):
+    """A file name or bitmap stored as the path itself, by a file without asset metadata."""
     __slots__ = ()
 
 
@@ -153,7 +165,13 @@ def _element(buf, pos, tag, base, stored_ref, strings=chunks.WIDE):
         text = strings.text(buf[pos:pos + size])
         return text[:-1] if text.endswith("\x00") else text, pos + size
     if base == FILENAME:
-        return _unpack(buf, pos, "<i")[0], pos + 4
+        size = _unpack(buf, pos, "<i")[0]
+        pos += 4
+        if size <= 0:
+            return size, pos
+        if size > len(buf) - pos:
+            raise _Damaged("file name of %d bytes, %d left" % (size, len(buf) - pos))
+        return _path(buf[pos:pos + size], strings), pos + size
     if base == BITMAP:
         return _unpack(buf, pos, "<B")[0], pos + 1
     if base == MATRIX3:
@@ -200,13 +218,27 @@ def _may_take_slots(ptype, flags, data):
     return ptype & ~TABLE in REFERENCE_TYPES and not flags & (P_OWNERS_REF | P_NO_REF)
 
 
-def _asset_id(chunk):
-    """The 16-byte asset id of a 0x000F or 0x0003 sibling, None when it has none; _Damaged when it is broken."""
+def _path(raw, strings):
+    """The FilePath of a stored path's bytes, None for an empty one; _Damaged when it is longer than MAX_PATH."""
+    if len(raw) > 2 * (MAX_PATH + 1):  # UTF-16 with its NUL
+        raise _Damaged("path of %d bytes" % len(raw))
+    text = strings.text(raw).split("\0", 1)[0]
+    if len(text) > MAX_PATH:
+        raise _Damaged("path of %d characters" % len(text))
+    return FilePath(text) if text else None
+
+
+def _asset(chunk):
+    """The Asset of a 0x000F or 0x0003 sibling, the FilePath of a 0x0003 that holds a path and no asset, None when it
+    has neither; _Damaged when it is broken."""
     if not chunk.container:
         return None
     try:
         holder = chunk if chunk.id == _ASSET else chunk.first(_ASSET_HOLDER)
         guid = holder.first(_ASSET_ID) if holder is not None and holder.container else None
+        path = chunk.first(_BITMAP_PATH) if holder is None else None
+        if path is not None and not path.container:
+            return _path(path.view(), chunk.strings)
     except ChunkError as e:
         raise _Damaged(str(e))
     return Asset(guid.tobytes()) if guid is not None and guid.payload_size == 16 else None
@@ -255,6 +287,7 @@ class ParamBlock2:
         fixed = {} if damaged else owner_slots.slots(owner_class, block_id)
         held = set(owner_refs.values()) if fixed else set()  # a stored index the owner holds is trusted
         raw = []
+        old_strings = strings_mod.eight_bit(chunk.strings)
         # the elements of the entry just read that expect their asset in the chunks right after it
         waiting, want = collections.deque(), None
 
@@ -268,7 +301,8 @@ class ParamBlock2:
                     missing()
                 buf = child.view()
                 try:
-                    pid, ptype, flags, values = _entry(buf, chunk.strings)
+                    pid, ptype, flags, values = _entry(
+                        buf, old_strings if child.id == _OLD_ENTRY else chunk.strings)
                 except _Damaged as e:
                     pid = struct.unpack_from("<H", buf)[0] if len(buf) >= 2 else -1
                     ptype, flags = struct.unpack_from("<II", buf, 2) if len(buf) >= 10 else (None, 0)
@@ -283,7 +317,7 @@ class ParamBlock2:
             elif waiting and child.id == want:
                 entry, k = waiting.popleft()
                 try:
-                    entry[3][k] = _asset_id(child)
+                    entry[3][k] = _asset(child)
                 except _Damaged as e:
                     issues.append("parameter %d: asset chunk damaged: %s" % (entry[0], e))
             else:
@@ -324,8 +358,8 @@ class ParamBlock2:
                             values[k] = Reference(owner_refs.get(fixed[pid] + k))
                         else:
                             values[k] = target(v[1], "parameter %d" % pid)
-                    elif ptype & ~TABLE in (FILENAME, BITMAP) and not isinstance(v, Asset):
-                        values[k] = None  # no asset, or its chunk is missing
+                    elif ptype & ~TABLE in (FILENAME, BITMAP) and not isinstance(v, (Asset, FilePath)):
+                        values[k] = None  # no file, or its chunk is missing
             if pid in params:
                 issues.append("parameter %d stored twice, the first kept" % pid)
                 continue
