@@ -13,7 +13,7 @@ version 22000), in its own format but saved_as_2017, saved_as_2018 and saved_as_
   `DllDirectory`, `Config`, `ClassData`, `VideoPostQueue`) indexes to the bottom with this rule
   (`tests/unit/test_chunks.py`).
 - Strings are UTF-16LE without a terminator (node names: `0x0962`, below). A file of 3ds Max 2012 or older
-  writes the same chunks as 8-bit text: see [Strings of older files](#strings-of-older-files).
+  may write the same chunks as 8-bit text: see [Strings of older files](#strings-of-older-files).
 
 ## Class directory
 
@@ -5807,6 +5807,7 @@ picker and Material Editor switches off).
 
 - `3ds Max Version` 22 is 3ds Max 2020 (the oracle's `max_version`); the release year is the major version + 1998
   from version 10 (3ds Max 2008) on. Corpus scene A: `17.00` saved as `14.00`, scene B: `22.00` saved as `20.00`.
+  Local files also have a decimal comma (`11,0`, `16,00`), read the same.
 - `\x05SummaryInformation` holds the thumbnail (property 17), the dates, the last author (8) and property 34,
   both the user name, and a revision. The reader takes nothing from it.
 - The user and computer name (Render Data, the author fields), the names and the paths are never returned by the
@@ -5854,8 +5855,8 @@ transient, `0x100` P_NO_REF, `0x200` P_OWNERS_REF), `u32` unknown, then:
 | 1 int, 4 bool, 12 time, 13 radio button, 19 index | `i32` | every fixture |
 | 2 color, 3 point3, 10 hsv | 3 x `f32` (colors 0..1) | every fixture |
 | 22 point4, 23 float color with alpha | 4 x `f32` | standard_physical (Physical Material colors) |
-| 8 string | `u32` byte count, UTF-16LE with a terminating NUL; count `0xFFFFFFFF` = none | vray_wrappers `names`; Standard's `shaderByName` is stored as none (3ds Max reports it from the shader) |
-| 9 file name | `i32`: -1 none, -2 the asset follows as the next sibling `0x000F{0x0002: 16-byte asset id}` | vray_maps (the Bitmap's `fileName` is transient; its file is the bitmap's asset) |
+| 8 string | `u32` byte count, UTF-16LE with a terminating NUL (8-bit in a `0x000E` entry); count `0xFFFFFFFF` = none | vray_wrappers `names`; Standard's `shaderByName` is stored as none (3ds Max reports it from the shader) |
+| 9 file name | `i32`: -1 none, -2 the asset follows as the next sibling `0x000F{0x0002: 16-byte asset id}`; above 0 the byte count of a path in its place ([Asset metadata](#asset-metadata)) | vray_maps (the Bitmap's `fileName` is transient; its file is the bitmap's asset) |
 | 16 bitmap | `u8` (1: set), the data follows as the next sibling `0x0003{0x1201, 0x1260{0x0002: asset id}}` | vray_maps, standard_physical (Bitmap parameter 13) |
 | 20 matrix3 | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity), as a modifier context's `0x2510`; read as four rows of four without the flags | stack_edits (Edit Poly parameter 13, the identity) |
 | 14 material, 15 map, 17 node, 18 reference target, 21 ParamBlock2 | with P_OWNERS_REF or P_NO_REF an `i32` object index (-1: none); otherwise no value | below |
@@ -7266,6 +7267,22 @@ uvwScale and UVGen as the fixture's do (105 of 150 beside 0.006667, 25.4 beside 
 - A Bitmap's file is the asset id in its parameter 13 (`bitmap`, type 16, block 0, see the ParamBlock2 value
   types above); its `fileName` (16) is transient and not stored. The id's record holds the file name 3ds Max
   reports as `fileName` (oracle) for every Bitmap of vray_maps and standard_physical.
+- A file without such a stream keeps the paths in the parameters. No fixture shows it (no program at hand writes one;
+  `tests/unit/test_assets_in_block.py` builds the bytes); seen in 71 local files, 68 of 3ds Max 2009 (`11.00`, root
+  container `0x2011`) and three that state no version (`0x200E` twice, `0x2004`), with 296 Bitmaps in 70 of them, all
+  of one form:
+  - a Bitmap's parameter 13 is set, and the `0x0003` after it holds `0x1201`, `0x1230` and `0x1240` where newer files
+    have `0x1201` and `0x1260`: `0x1230` is the path, UTF-16LE without a NUL as the file's names are (288 bare file
+    names, 8 absolute paths), `0x1240` the name of the file type. In 11 a `0x1250` with the same three follows, its path
+    the same;
+  - its parameter 16 is stored and repeats the path in 8-bit text (288 of 296, each time equal; none in the 8 with an
+    absolute path). The reader takes `0x1230`;
+  - a parameter of type file name holds the path in place of the asset: an `i32` byte count, then the text, 8-bit with a
+    NUL (VRayHDRI, today's VRayBitmap, parameter 0: 3 maps; the V-Ray renderer's own files, not read). No light with a
+    web file and no proxy is in these files; theirs would be read by the same rule.
+
+  A renderer's file parameters hold text in files with a stream too (UTF-16 in `0x100E` entries): there the reader
+  takes assets only.
 
 ## Strings of older files
 
@@ -7283,10 +7300,16 @@ uvwScale and UVGen as the fixture's do (105 of 150 beside 0.006667, 25.4 beside 
   names (`0x2042`) vote: an 8-bit name ends with its only NUL, an ASCII name in UTF-16 has a 0 second byte and an
   even size, any other name (not ASCII, one letter) abstains. Below 15 the file is 8-bit unless the names say
   UTF-16; without a version, UTF-16 unless they say 8-bit.
+- The strings inside ParamBlock2 entries follow the entry's id, not the names: 8-bit with a NUL in a `0x000E` entry
+  (997 of 997, types 8 and 9, in the 71 files without asset metadata and in files in the 2012 format, corpus scene A
+  among them), UTF-16LE with a NUL in a `0x100E` entry (5,648 of 5,648: the fixtures, the corpus and local files).
+- The 71 local files of 3ds Max 2009 and older ([Asset metadata](#asset-metadata)) have UTF-16 names, by the vote; one
+  records an 8-bit code page (1250), the others none. A file with 8-bit names has not been seen.
 - An 8-bit string is cut at its first NUL and decoded with the code page the summary records (property 1 of
   DocumentSummaryInformation, else SummaryInformation) when it is a Windows ANSI code page, else as UTF-8 when it
   is valid UTF-8, else as cp1252; the import option Text Encoding overrides it. The layer name and the ParamBlock2
-  string values follow the same rule in an 8-bit file.
+  string values follow the same rule in an 8-bit file, and so do the strings of `0x000E` entries in any file (without
+  the code page and the option when the file says it is of 3ds Max 2013 or later).
 
 ## Open
 
@@ -7311,9 +7334,10 @@ Not shown by any fixture yet, so not stated above:
   older](#primitives-of-files-in-the-3ds-max-2017-format-or-older), all of it seen only in files not committed.
 - Other root container ids: `0x2014` (the 2012 format, corpus scene A) occurs in the corpus, and the 64-bit
   chunk header (size 0, then a `u64`) in large ones.
-- Files of 3ds Max 2012 and older: no such file has been read. Taken from the 3ds Max SDK of those versions and
-  checked only on synthetic chunks: the 8-bit strings and their NUL, the ParamBlock2 string as a byte count then
-  8-bit text, the code page the summary records (the machine's ANSI code page is assumed), the layer name in the
+- Files of 3ds Max 2010 to 2012: none has been read (of 3ds Max 2009 and older 71 have:
+  [Asset metadata](#asset-metadata), [Strings of older files](#strings-of-older-files)). Names in 8-bit text: no file
+  has shown them. Taken from the 3ds Max SDK of those versions and
+  checked only on synthetic chunks: the 8-bit names and their NUL, the code page the summary records (the machine's ANSI code page is assumed), the layer name in the
   same code page. Their FileAssetMetaData strings are still read as UTF-16, and an older `ClassDirectory` stream
   as `ClassDirectory3`.
 - Of shapes ([Shapes](#shapes)): a rectangular section on a

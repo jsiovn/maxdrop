@@ -8,7 +8,7 @@ From 0.1.0 the lights (V-Ray, standard, photometric, VRaySun, VRayIES) and the c
 camera sets the scene camera and the render size: a dropped interior scene can be looked at through its own camera,
 lit by its own lights. From 1.0.0 an import started from a window shows its progress and Esc cancels it, the
 Falloff, Output and RGB Tint maps, Composite's blend modes and masks and Color Correction's rewiring are drawn as
-nodes, files of 3ds Max 2012 and older are read with their names (checked on made-up data), and limits refuse a
+nodes, files of 3ds Max 2012 and older are read with their names (8-bit ones checked on made-up data), and limits refuse a
 hostile file instead of running Blender out of memory. A scene pack (`.zip`, `.rar`, `.7z`) is unpacked and its
 `.max` imported (see [Files](#files)), and several `.max` files chosen at once are imported one after the other.
 From 1.0.1 a V-Ray dome light becomes the scene's World, Corona's layered, skin and switch materials and CoronaMix's
@@ -292,7 +292,7 @@ name, the one nearest to the scene in the archive is kept.
   | Saved by 3ds Max 2020 | Tested: every test file. |
   | Saved by 3ds Max 2020 in the 2017, 2018 or 2019 format (Save As) | Tested: a test file in each format, names with accents and Chinese characters included; in the 2017 format most standard primitives are placeholders (next row). |
   | Saved by 3ds Max 2013 to 2019, 2021 or later, in any format they offer | Expected to work: the same layout as far as seen. Imported whole: a scene saved by 3ds Max 2015 in the 2012 format and one saved by 3ds Max 2020 in the 2018 format. The Box, Pyramid, Sphere, Cylinder, Cone, Tube and Torus of a file in the 2017 format or older (every file of 3ds Max 2018 or older seen so far) are placeholders, a line each in the report. |
-  | Saved by 3ds Max 2012 or older | Not verified: no such file has been imported yet. Names are read in the code page the file records, else as UTF-8, else Western (1252); **Text Encoding** (Include) picks another code page (Central European, Cyrillic, Greek, Turkish, Japanese, Chinese, Korean). Checked only on made-up data. |
+  | Saved by 3ds Max 2012 or older | Of 3ds Max 2009 and older 71 scenes were read to the end, and the four of them tried in Blender 5.2 import with their textures: such a file names a texture in the map itself, and it is looked up as any other. Their standard primitives are placeholders (row above). None of 3ds Max 2010 to 2012 has been tried. Names and texture paths kept as 8-bit text are read in the code page the file records, else as UTF-8, else Western (1252); **Text Encoding** (Include) picks another code page (Central European, Cyrillic, Greek, Turkish, Japanese, Chinese, Korean). The names of the 71 scenes are Unicode; 8-bit names are checked only on made-up data. |
   | A file with the older `ClassDirectory` stream instead of `ClassDirectory3` | Not supported: it is read as the newer layout, which no file has confirmed; what comes out is not known. |
 
   Text Encoding changes nothing for a file of 3ds Max 2013 or later: its names are Unicode.
@@ -349,9 +349,9 @@ Planned, in this order:
 
 Not scheduled: evaluating Forest Pack, RailClone, tyFlow or Particle Flow; hair and fur; NURBS curves and
 surfaces; XRefs and plugin scatter, until a scene that uses them can be tested; the older `ClassDirectory` stream
-and files of 3ds Max 2012 or older, until such a file can be tested; encrypted archives and archives split into
+and files of 3ds Max 2010 to 2012, until such a file can be tested; encrypted archives and archives split into
 parts; an IES light's distribution in EEVEE, which ignores Blender's IES node.
 
 What an imported feature leaves out (MeshSmooth classic, a Shell's segments, a Direct light's beam…) stays a line
-in the report and in the tables above. A file of 3ds Max 2012 or older has not been imported yet: tell us in
+in the report and in the tables above. No file of 3ds Max 2010 to 2012 has been imported yet: tell us in
 an issue when one does not open, or when a scene needs something this page leaves out.

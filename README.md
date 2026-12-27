@@ -175,8 +175,8 @@ an object MaxDrop cannot convert arrives as an empty with its 3ds Max class in t
 The text **MaxDrop Report** (Text Editor) lists them, and what became of the materials.
 
 **Which 3ds Max versions?** MaxDrop's own test files are saved by 3ds Max 2020, also in the 2017, 2018 and 2019
-formats, and scenes of 3ds Max 2015 and 2020 have been imported; files of 3ds Max 2013 and later are expected to
-work. A file of 3ds Max 2012 or older has not been tried yet: **Text Encoding** picks the code page of its names.
+formats, and scenes of 3ds Max 2009, 2015 and 2020 have been imported; files of 3ds Max 2013 and later are expected to
+work. A file of 3ds Max 2010 to 2012 has not been tried yet; **Text Encoding** picks the code page of older names.
 The table in [docs/SUPPORT.md](docs/SUPPORT.md#files) has the details. Tell us in an issue when a file does not open.
 
 **Can it export `.max`?** No, and that is not planned.

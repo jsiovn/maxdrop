@@ -13,6 +13,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Modifiers: an Edit Poly in which a move was begun and let go without moving anything is read. It was not applied, with
   a line that its edit cannot be read ("node data is not a container"). Its other operations now decide: it is applied
   when MaxDrop evaluates them all, else the report names the first one it does not.
+- Textures: a scene saved by 3ds Max 2009 or older keeps its textures. Such a file has no list of its files, each map
+  names its own; every Bitmap of it was "no file". The names are looked up as those of a newer scene are.
+- Import options: the **File** line names the 3ds Max version of a file saved where Windows writes a decimal comma.
 
 ## [1.4.0] - 2026-12-26
 
