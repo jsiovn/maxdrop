@@ -20,7 +20,7 @@
 -- renders of the four boxes' tops, seen from above without perspective, with each map in turn in a white VRayLightMtl
 -- (white is also where the map draws nothing). One line per map and box, x and y in units from the top's lower left
 -- corner, a color as a letter (K black, R, G, B, C, M, Y, W white); the three maps of tiling 2.5 x 2 on the two boxes
--- with the switch off alone, their cells are finer than a pixel on the others:
+-- with the switch off alone (on FixtureRWBoxOn their cells are finer than a pixel):
 -- "u" and "v": where the color changes along y = 12.75 and along x = 17.25, to half a unit.
 -- "rows": the colors at x = 5.25, 15.25 ... 195.25, a string for each y = 94.75, 84.75 ... 4.75.
 -- The script stops when the control's cells on FixtureRWBoxOff are not where its tiling puts them.

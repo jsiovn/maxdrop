@@ -617,6 +617,6 @@ DISPLACED_MATERIALS = {
 # placeholder, also under an Extrude (tests/unit/convert_scene_tables_support.py holds the same table)
 UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"),
                  ("0x00001060", "0x00000000")}
-# fixtures whose materials name an image of tests/fixtures/ (fixture_dome.png): their maps are drawn, the others' not
+# fixtures whose Principled inputs name an image of tests/fixtures/ (fixture_dome.png): drawn, where the others' are not
 # found
 IMAGE_BESIDE = {"realworld_maps"}
