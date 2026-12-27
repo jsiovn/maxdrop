@@ -155,7 +155,7 @@ class FirstBytes(Proxies):
         self.assertIsNone(self.fault(CGEO, "a.cgeo"))
         found = [n for n in os.listdir(FIXTURES) if archive.is_proxy(n)]
         self.assertGreaterEqual(len(found), 5)
-        refused = {"proxy_old.vrmesh": "not a .vrmesh file of the layout V-Ray 5.2 writes"}  # the older layout
+        refused = {"proxy_old.vrmesh": NOT_VRMESH}  # the older layout
         for name in found:
             self.assertEqual(archive.proxy_fault(os.path.join(FIXTURES, name)), refused.get(name), name)
         package = archive.__name__.split(".")[0]

@@ -10,8 +10,9 @@ Nothing here writes the older layout as downloaded files have it (docs/FORMAT.md
 does, from a file of version 0x1000 with one frame: the head `vray`, every channel unpacked and without the flags 0x10
 and 0x400, its sum counted again, of the preview voxel the channels 0 and 1 only, no u32 0 after the voxel table. The
 data of the channels, the order of voxels and channels and the bounding boxes stay. The same input gives the same
-bytes. Any other file is refused and nothing is written. Exit 0 when the file is written, 1 when not. Standard library
-only.
+bytes. A file of another head, version or number of frames, with a size or a sum that does not hold or a damaged stream
+is refused and nothing is written; it is no check of a file otherwise (it takes voxels with a gap between them, and
+flags it does not know as they are). Exit 0 when the file is written, 1 when not. Standard library only.
 """
 import struct
 import sys

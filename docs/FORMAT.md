@@ -4399,7 +4399,7 @@ Two geometry classes whose mesh is in a file beside the scene. `proxies` shows b
 in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
 voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`; `proxy_layouts` shows two VRayProxy
 nodes whose files MaxDrop does not read, `proxy_old.vrmesh` and `proxy_hidden.vrmesh`. What only scratch files showed is
-marked *probe*. MaxDrop makes a mesh of both.
+marked *probe*. MaxDrop makes a mesh of both classes.
 
 | Class | Block 0 |
 |---|---|
@@ -4452,7 +4452,7 @@ unknown kind are a line per file. Parameters 1 to 8, 10, 12 and 13 are not follo
 
 ### The .vrmesh file
 
-Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the four fixture files and of seven
+Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the five fixture files and of seven
 probe exports has its place in this layout; the values whose meaning is not known are under [Open](#open).
 
 | Offset | Type | Meaning |
@@ -4491,7 +4491,7 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
 | 1 | 3 `i32` | faces: vertex indices from 0 |
 | 3 | 20 bytes | first 3 `f32`: the node's wire color |
 | 4, 5 | 3 `f32`, 3 `i32` | normals, and the faces' indices into them |
-| 6 | `u32`, `u16`, `u16`, `i32` | per face: smoothing groups, visible edges (bits 1, 2, 4 for its edges 1 to 3), material ID from 0, the same ID again |
+| 6 | `u32`, `u16`, `u16`, `i32` | per face: smoothing groups, visible edges (bits 1, 2, 4 for its edges 1 to 3), material ID from 0, the ID again (the one V-Ray takes, below) |
 | 7 | 3 `f32` | in an animated export, the velocity of each vertex: its move in a frame, in units of length |
 | 1000 + k, 2000 + k | 3 `f32`, 3 `i32` | mapping channel k: its vertices, and the faces' indices into them (0: vertex color) |
 | 8, 12 | strings and counts | of the preview voxel: names of channels and materials; the objects (below) |
@@ -4523,12 +4523,13 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   each object in voxels of its own (`proxy_voxels.vrmesh`: one each).
 - A voxel has the mapping channels its mesh has: the pyramid of `proxy_voxels.vrmesh` has none, the sphere only
   channel 1. In 3ds Max's mesh such a voxel's faces have `(0, 0, 0)` at every corner in a channel that another voxel has.
-- 3ds Max's two hidden map channels, -1 (vertex illumination) and -2 (vertex alpha), are stored by the same rule:
-  1000 + k and 2000 + k give 999 with 1999 and 998 with 1998. `proxy_hidden.vrmesh` is V-Ray's export of a box with both
-  (`proxy_layouts`), and V-Ray's mesh of it has them again, corner by corner. MaxDrop takes 1998 for the vertices of a
-  mapping channel 998 and refuses the file ("mapping channel 998 has only one of its two parts"). Six local files are
-  refused for it: 999 in two, 998 in two, 997 and 998 in two. With these channels left out all six equal V-Ray's mesh in
-  vertices, faces and the mapping channels from 0 up (seen only in files not committed; 997: [Open](#open)).
+- 3ds Max's two hidden map channels, -1 (vertex illumination) and -2 (vertex alpha), are stored by the same rule: 1000 +
+  k and 2000 + k give 999 with 1999 and 998 with 1998. `proxy_hidden.vrmesh` is V-Ray's export of a box with both
+  (`proxy_layouts`), and V-Ray's mesh of it has them again, corner by corner; channel 8 does not name them. MaxDrop
+  takes 1998 for the vertices of a mapping channel 998 and refuses the file ("mapping channel 998 has only one of its
+  two parts"). Six local files are refused for it: 999 in two, 998 in two, 997 and 998 in two. With these channels left
+  out all six equal V-Ray's mesh in vertices, faces and the mapping channels from 0 up (seen only in files not
+  committed; 997: [Open](#open)).
 - Of the two material IDs of channel 6, V-Ray takes the second, the `i32`: `proxies.vrmesh` with the first at 0 and the
   second at 0 to 11 shows the IDs 1 to 12 (*probe*). The fixtures' are equal. In 8 of 304 local files of version
   `0x1000`, all without channel 3, they are not, and V-Ray's IDs are the second on every face (seen only in files not
