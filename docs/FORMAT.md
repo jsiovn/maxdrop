@@ -1406,6 +1406,82 @@ The parametric shapes are made by the reader the way 3ds Max makes them, fitted 
   `veccalc(90 degrees)` long, whatever the corner's angle; not clamped (FixtureNGonCorner, FixtureNGonCornerIn,
   FixtureNGonCornerRound, FixtureNGonCornerBig: 4 sides with 30, the knots cross).
 
+### Text, Helix, Star and Donut
+
+MaxDrop does not read these four yet: a placeholder, and a modifier on one is not applied. The fixture
+parametric_objects holds 2 to 4 of each, its `parametric_objects.params.jsonl` every parameter by index, its oracle
+3ds Max's own knots. The rules below were run on those parameters outside the repository and compared with the
+oracle's knots and vectors (largest distance in file units, float32 text of the oracle: 5e-5 is its last digit).
+"Scratch" is a file of 3ds Max 2020 that is not committed, "local" one of the downloaded scenes (66 of the 67 that
+hold one of the six classes of the fixture read; seen only in files not committed). Superclass `0x40`, the rendering
+block at slot 0:
+
+| Class (ClassID) | Slot 1, old ParamBlock | Slot 2 | Knots stored | Largest distance |
+|---|---|---|---|---|
+| Text `(0x1993, 0)` | 0 size, 1 kerning, 2 leading (float) | interpolation | one outline per distinct glyph | 6e-5 |
+| Helix `(0x1994, 0)` | 0 radius 1, 1 radius 2, 2 height, 3 turns, 4 bias (float), 5 direction (int: 1 counterclockwise) | none: no steps, optimize, adaptive | no | 6e-5 |
+| Star `(0x1995, 0)` | 0 radius 1, 1 radius 2, 2 points (int), 3 distort (degrees), 4 fillet 1, 5 fillet 2 | interpolation | no | 7e-5 |
+| Donut `(0x1060, 0)` | 0 radius 1, 1 radius 2 | interpolation | no | 3e-5 |
+
+The rendering block has 28 entries in the fixture, 23 in every local file and in a scratch save as 2017 or 2018.
+
+- **Donut**: the Circle's knots with radius 1, then with radius 2, both counterclockwise and closed, also when
+  radius 2 is the larger one (FixtureDonutSwap).
+- **Helix**: one open spline of straight segments, n = the whole part of 40 x turns, at least 1 (12 turn counts from
+  0 to 100 on scratch); knot i at f = i / n: angle 360 degrees x turns x f (backwards with direction 0), radius
+  linear from radius 1 to radius 2, z = height x f^e for a bias below 0 and height x (1 - (1 - f)^e) above, e = 1 + 9
+  x |bias|. The vectors lie at a third of the way to the neighbour.
+- **Star**: a closed spline of 2 x points corners, corner i at i x 180 / points degrees: the even ones at radius 2,
+  turned by distort, the odd ones at radius 1. Without fillets one knot per corner, its vectors at the knot. A corner
+  with a fillet (fillet 1 at radius 1, fillet 2 at radius 2) is two Bezier knots at the fillet's length from it, the
+  vectors along the same lines, 0.5517862 x the fillet long, not clamped. The first knot's line: at a radius 1
+  corner towards the radius 2 corner before it as it lies without distort, at a radius 2 corner towards the radius 1
+  corner before it with distort counted; the second knot is the first one's mirror image in the corner's own radius,
+  so with distort it is off the edge. With distort and tight fillets (170 degrees, scratch) the distance is 2e-4.
+  When only one fillet is 0 its corners stay one knot (scratch).
+
+**Text** keeps, in its own chunk:
+
+| Chunk | Content |
+|---|---|
+| `0x1005` | font name: `u32` byte count, UTF-16 with its NUL. Setting a font 3ds Max does not have left the default, Arial (scratch) |
+| `0x1015` | the string, the same way; an escape `\U+XXXX` stays as typed |
+| `0x1030` | one per distinct glyph, in the order of first use: `0x1000` `u32` glyph index of the font, `0x1010` `f32` advance width, `0x1020` a BezierShape (one `0x1010` per spline, as an Editable Spline's). Units: 1000 to the size. A blank has no spline |
+| `0x1035` | `u32` count, then 5 bytes per character: `u32` glyph index, `u8` whose low three bits are 3 at a CR, 5 at an LF, 0 elsewhere. An escape is one character |
+| `0x1050`, `0x1060` | empty: italic, underline on |
+| `0x1080` | `u32` alignment: 0 left, 1 center, 2 right, 3 justify (MAXScript's value less 1) |
+| `0x2150` | Real-World Map Size, [as Extrude's](#extrude) |
+
+An empty string has no `0x1030` and no `0x1035` (scratch). The outlines need no font installed. With s = size / 1000
+the splines are, per line and character in order:
+
+- a CR ends a line, an LF does not and draws nothing: LF alone keeps one line (FixtureTextJustify), CR LF makes two
+  (FixtureTextLines). Line k's baseline is at y = -k x (size + leading); the first is at 0;
+- the glyph's knots and vectors times s; italic adds 0.3 x y to x (the stored outline is upright);
+- the pen moves by advance x s + kerning after each character, the last of a line too; the sum is the line's width.
+  Lines start at 0 (left), half (center) or all (right) of what they lack to the widest line; justify starts at 0 and
+  spreads what is lacking over the gaps between the line's characters, blanks and letters alike, the last line too;
+- with underline a closed rectangle follows each line's glyphs, an empty line's too: x over the line's width, y from
+  -0.05 to -0.1 x size below its baseline;
+- at last everything moves along X so that the middle of the knots' extent, underlines included, is at 0, whatever
+  the alignment.
+
+No pair kerning of the font is applied ("AVAToWA", scratch). Checked on the fixture's 4 Texts and 54 of scratch (12
+strings, each plain, underlined, with kerning and leading, both; other sizes and fonts): 6e-5 at most, but for a size
+of -20 set by script, which 3ds Max collapses to a point.
+
+Local files hold 806 Texts in 39 scenes: 421 left, 384 centered, 1 justified, 2 italic, 4 underlined. Three
+layouts:
+
+| Texts (scenes) | Layout |
+|---|---|
+| 486 (12) | the one above |
+| 255 (23) | older: `0x1000` font name and `0x1010` string, 8-bit text after its `u32` count, other characters as `\U+XXXX`; a glyph's `0x1000` is the character code, `0x10000000` + the code for an escape; CR and LF have a glyph too; no `0x1035`. Every character of every string has its glyph |
+| 65 (8) | the older one without any `0x1030`, on strings that are not empty: the outlines are not in the file, only a font could give them |
+
+The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. A scratch save as 2017,
+2018 or 2019 keeps this one, so no file made here shows the older one.
+
 ## Extrude
 
 The Extrude modifier (ClassID `(0xA0, 0)`, superclass `0x810`; `convert/extrude/`, `tests/unit/test_extrude.py`
@@ -1991,6 +2067,37 @@ local files but where noted, and the block's `0x0005`:
   objects of the 104 such scenes read: TurboSmooth, MeshSmooth, Shell, Symmetry, Smooth, Edit Poly, the FFDs (one
   FFD(cyl) only) and VRayDisplacementMod. No such scene holds a CoronaDisplacementMod.
 - Not looked at: Teapot (in no local scene).
+
+### ChamferBox and ChamferCyl
+
+MaxDrop does not build these two yet: a placeholder. The fixture parametric_objects holds 4 of each, with their
+parameters by id (`parametric_objects.params.jsonl`) and 3ds Max's meshes (`parametric_objects.mesh.jsonl`: vertices,
+faces, material IDs, smoothing groups, UVs). Superclass `0x10`, one ParamBlock2 in reference slot 0, no mesh stored,
+Real-World Map Size in the object's `0x2150`:
+
+| Class (ClassId) | Parameter id: parameter |
+|---|---|
+| ChamferBox `(0x1AD73F40, 0x48EA0F97)` | 0 length (Y), 1 width (X), 2 height, 3 fillet, 4 length segments, 5 width segments, 6 height segments, 7 fillet segments, 8 mapping, 9 smooth |
+| ChamferCyl `(0x7B9A546E, 0x21A446A1)` | 0 radius, 1 height, 2 fillet, 3 height segments, 4 fillet segments, 5 sides, 6 cap segments, 7 smooth, 8 slice, 9 slice from, 10 slice to (radians), 11 mapping |
+
+In the 3ds Max 2017 format slot 0 is an old ParamBlock whose index is the id above, with the same values (the fixture
+saved as 2017 by 3ds Max 2020, not committed; as 2018 and 2019 a ParamBlock2 as well). Local files (seen only in
+files not committed): 94 of 111 ChamferBoxes (21 scenes) and 140 of 147 ChamferCyls (14 scenes) have the old block.
+
+**Vertex positions** follow from the parameters; a scratch calculation gives the fixture's within 1e-5, both ways
+(every vertex of 3ds Max has one of the rule's and the reverse):
+
+- ChamferBox: the box less the fillet on every side, its flat faces divided by the segments, and around it quarter
+  circles of the fillet's radius in fillet-segments equal angles, on the edges from top to side and, at every level,
+  around the four upright edges. A fillet of 0 keeps all these vertices, on top of one another (FixtureCBoxSharp).
+- ChamferCyl: the same quarter circle between the caps and the side, turned around Z over the sides; a slice runs
+  from slice to counterclockwise to slice from over the sides, with a vertex on the axis at the caps and at every
+  height segment's level (FixtureCCylSlice).
+- A height below 0 mirrors the object in Z.
+- A fillet too large is cut (12 scratch objects): ChamferCyl's at the radius and half the height, ChamferBox's at
+  half of each dimension less 0.005 file units.
+
+Not compared yet: the order of vertices and faces, material IDs, smoothing groups and UVs; the sidecar holds them.
 
 ## VRayLight
 
@@ -6615,8 +6722,13 @@ Not shown by any fixture yet, so not stated above:
   curve that is not flat in XY (Blender's twist and 3ds Max's may differ: an issue), the section angle's sign on
   other directions than +X, a rectangular section of width or length 0 (not drawn, an issue), the angle of a round
   section (not drawn); the `f32` and the last `u32` of a knot, `0x2904`, `0x1070` of the
-  BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes (Star, Text, Helix, Donut,
-  Section, NURBS curves...), which stay placeholders.
+  BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes, which stay placeholders:
+  [Text, Helix, Star and Donut](#text-helix-star-and-donut), whose rules are known, and Section, NURBS curves...
+- Of Text: the older layout's line ends, widths and placement (no file made here has it, so nothing of 3ds Max's to
+  compare with); the upper bits of `0x1035`'s last byte (0, -8 and -88 seen as a signed byte), `0x2000`, `0x2010` and
+  `0x2020`; vertical fonts (names beginning with @). Of Helix, Star and Donut: their `0x7FC2`.
+- Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): their meshes beyond the vertex positions; whether the
+  0.005 of the fillet's limit follows the system unit.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
   classes than Edit Spline, Edit Mesh, Edit Poly and Skin; how the gizmo controller combines with the context matrix
   on the classes no fixture shows it for (shown for UVW Map, Symmetry, the FFDs and XForm); a context without
