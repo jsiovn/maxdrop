@@ -2283,11 +2283,11 @@ that name is in the family) and Particle Paint Cursor `(0x65C82335, 0x4FF26420)`
 - An operator: one ParamBlock2 in slot 0. The fixture's name no node.
 - PFEngine, one per source: slot 0 the source, then the particle groups (`0x03E8` = their number), then per group the
   source or event it belongs to.
-- ParticleGroup, one for the source's own list and one per event: slot 0 the source, slot 1 the source or event, then the
-  operators of that list and, for an event, the source's. 3ds Max names the node itself, `<source>-><source or event>`,
-  and does so again when it loads the file.
-- Particle View, the node of the editor, made when it first opens: one ParamBlock2 in slot 0, parameter 9 the source,
-  parameter 10 the source, the event and all operators.
+- ParticleGroup, one for the source's own list and one per event the source starts: slot 0 the source, slot 1 the source
+  or event, then the operators of that list and, for an event, the source's. 3ds Max names the node itself,
+  `<source>-><source or event>`, and does so again when it loads the file (a copy of the fixture saved with other names).
+- Particle View, the node of the editor, made when it first opens: one ParamBlock2 in slot 0; in the fixture parameter 9
+  names the source, parameter 10 the source, the event and all operators.
 
 **The particles' mesh** belongs to the event's ParticleGroup, not to the source, and the file does not store it. 3ds Max
 gives (`snapshotAsMesh`, 24 particles born from frame 0 to 30, half of them shown in a viewport, a pyramid each):
@@ -2301,12 +2301,13 @@ gives (`snapshotAsMesh`, 24 particles born from frame 0 to 30, half of them show
 So an import of this file loses 4 vertices at frame 0 (the oracle's count); the summary properties do not count them.
 
 Seen only in files not committed: 1,897 nodes in 19 of 331 local scenes, 24 classes, each in the family or a PF Source
-and each from a `particle*.dlo`. Only 3 of the 19 hold a source with its engine and groups (4 groups); the other 16 hold
-events, operators or Particle Views without a source, so without particles: one has 198 Particle Views. None is hidden,
-grouped, a parent or a child, and nothing but Particle Flow's own objects refers to one; 3 have a material (a source, two
-groups), one a modifier (a Particle View), and in two scenes a Force and a Spin are each instanced on two nodes. Of the
-operators only 7 Force name nodes of the scene that are not Particle Flow's (block parameters 3 and 6). Flags `0x0960`:
-`0x800` on 826, `0x800800` on 696, `0x801000` on 304, `0x1000` on 71.
+and each from a `particle*.dlo`. Only 1 of the 19 holds a source that starts an event, and so a group that can hold
+particles. In 2 more the source starts none: its one group is its own, without an operator. The other 16 hold events,
+operators or Particle Views without a source: one has 198 Particle Views, each naming two Events in parameter 9. None is
+hidden, grouped, a parent or a child, and nothing but Particle Flow's own objects refers to one; 3 have a material (a
+source, two groups), one a modifier (a Particle View), and in two scenes a Force and a Spin are each instanced on two
+nodes. Of the operators only 6 of the 21 Force objects name nodes that are not Particle Flow's (space warps, block
+parameters 3 and 6). Flags `0x0960`: `0x800` on 826, `0x800800` on 696, `0x801000` on 304, `0x1000` on 71.
 
 ## VRayLight
 
@@ -7126,8 +7127,9 @@ Not shown by any fixture yet, so not stated above:
   `0x012C` and `0x0140`; an animated operand; everything of a Loft (no file of 3ds Max's own to compare with).
 - Of [VRayPlane and Point](#vrayplane-and-point): a VRayPlane's UVs; how long a Point of a given `size` is drawn (its
   bounding box in 3ds Max is a point's, 0.02 wide).
-- Of [Particle Flow](#particle-flow): how a test names the event it sends particles to (no fixture holds a test; the 13
-  local ones, Collision and Speed Test, name no node in their block); PFEngine's `0x03E9`, ParticleGroup's `0x03E8` and
-  `0x03E9`, Event's `0xC56F`, Particle View's `0x19C8`, `0x19D2`, `0x19DC` and `0x19F0`; the classes other plug-ins or
-  other versions of 3ds Max than 2020 register (the local scenes, root ids `0x2011` to `0x2025`, show none outside the
+- Of [Particle Flow](#particle-flow): how a test names the event it sends particles to (no fixture holds a test; the 17
+  local ones, Collision, mP Collision and Speed Test, name no node in their block); PF Source's block 6 parameter 5
+  (empty in the fixture, the event in one local scene); PFEngine's `0x03E9`, ParticleGroup's `0x03E8` and `0x03E9`,
+  Event's `0xC56F`, Particle View's `0x19C8`, `0x19D2`, `0x19DC` and `0x19F0`; the classes other plug-ins or other
+  versions of 3ds Max than 2020 register (the local scenes, root ids `0x2011` to `0x2025`, show none outside the
   family).
