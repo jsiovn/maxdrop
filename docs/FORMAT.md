@@ -2119,12 +2119,13 @@ Not compared yet: the order of vertices and faces, material IDs, smoothing group
 
 ## Compound objects
 
-MaxDrop builds none of these yet: placeholders. The fixture compounds_helpers holds five of the older Boolean, two
-ProBooleans and one of the newer Boolean, with 3ds Max's result meshes (`compounds_helpers.mesh.jsonl`) and, per
-operand, its name, operation and transform as the nodes had them before they were joined
-(`compounds_helpers.params.jsonl`). A scratch script compared the rules below with the two sidecars: names and
-operations equal, transforms within 3e-5. The local counts are of the 331 scenes of a census (seen only in files not
-committed). Superclass `0x10`:
+MaxDrop builds none of these yet: placeholders. The fixture compounds_helpers holds five nodes of the older Boolean (and
+a sixth object of it as an operand, FixtureBoolNestedB), two ProBooleans and one newer Boolean, with 3ds Max's result
+meshes (`compounds_helpers.mesh.jsonl`) and, per operand, its name, operation and transform
+(`compounds_helpers.params.jsonl`): name and transform as the nodes had them before they were joined, the operation read
+back from the object, but for a ProBoolean, whose interface gives the last one only: there the numbers the script
+passed. A scratch script compared the rules below with the two sidecars: names and operations equal, transforms within
+3e-5. The local counts are of the 331 scenes of a census (seen only in files not committed). Superclass `0x10`:
 
 | Class (ClassId), its name in the file | Operands | Result mesh in the file | Local objects (scenes) |
 |---|---|---|---|
@@ -2141,8 +2142,10 @@ all of the two ProBooleans' are.
 An operand is an object, with its modifiers (a derived object, as below a node) and possibly a compound object itself
 (FixtureBoolNested: a Smooth on A, a Boolean as B), and no longer a node. **Its transform** into the compound's object
 space is a stored matrix, then the operand's transform controller at frame 0: a point goes through the matrix first. The
-matrix takes in the operand node's object offset (its pivot) and is about the identity without one; it is a container of
-`0x03E8` (12 `f32`, rows 1 to 4, row 4 the translation) and `0x03F2` (a `u32`, not read).
+matrix takes in the operand node's object offset (its pivot) and is about the identity without one. It is the identity
+too for the operand whose node became the compound (the older Boolean's and ProBoolean's A), since the compound keeps
+that node's offset; FixtureBoolNew was a node of its own, and its first operand's matrix has the offset. The matrix is a
+container of `0x03E8` (12 `f32`, rows 1 to 4, row 4 the translation) and `0x03F2` (a `u32`, not read).
 
 ### The older Boolean
 
@@ -2153,7 +2156,7 @@ B picked, slots 1 and 3 are empty (3 local objects).
   B, 3 B less A (FixtureBoolUnion, FixtureBoolIntersect, FixtureBoolSubtract, FixtureBoolReverse). 4 is the cut, whose
   type is index 1 (one less than MAXScript's `getBoolCutType`; seen in scratch files only). Local objects: 133 of 0 (2
   scenes), 2 of 1, 81 of 2 (10 scenes), 1 of 3, none of 4.
-- `0x0130` holds B's matrix. A has none (its controller alone is the identity in all five).
+- `0x0130` holds B's matrix. A has none (its controller alone is the identity in all six).
 - `0x0110` and `0x0120`: the operands' names.
 - `0x0100`: flags. `0xC` as a script makes it; in scratch saves of one change each bit `0x4` is off and `0x2000` on when
   the operands are shown in place of the result, `0x4` off and `0x1000` on when the hidden operands are shown too, and
@@ -2163,30 +2166,33 @@ B picked, slots 1 and 3 are empty (3 local objects).
 
 Reference slots: 2k the operand k, 2k + 1 its transform controller.
 
-- `0x0160` = the number of operands n. The chunk ids then run on from `0x0161`: n names, n `u32` (10000 in every file,
-  not known), n matrices.
+- `0x0160` = the number of operands n. The chunk ids then run on from `0x0161`: n names, n `u32`, n matrices. The
+  meaning of the `u32` is not known: 10000, 10001 and 30000 in FixtureProSubtract, whose operands have the material FixtureGrey,
+  FixtureRed and none, 10000 three times in FixtureProMixed, whose operands have none; 10000 for every operand of the
+  local objects but one (10000, 10001).
 - `0x0122`: n `i32`, the operation that joins operand k to what stands before it; the first is 0. 0 union, 1
   intersection, 2 subtraction (FixtureProSubtract: 0, 2, 2; FixtureProMixed: 0, 0, 1); 3 to 6 occur in scratch files
   only (MAXScript's `getBoolOp`, the same numbers). Every local object subtracts only: 160 with two operands, the others
   with three to nine.
-- `0x0150` is **the result as 3ds Max last evaluated it**, in the layout of an Editable Mesh ([Geometry](#geometry):
-  `0x0914`, `0x0912`, map channels): its vertices, faces, smoothing groups, material IDs and UVs are the sidecar's, in
-  the same order (5e-6, the sidecar's rounding). The IDs refer to the node's material, a Multi/Sub-Object 3ds Max makes
-  of the operands' materials (FixtureProSubtract: IDs 1 and 2); operands without a material leave ID 1 on every face,
-  whatever their own IDs were (FixtureProMixed).
+- `0x0150` is **the result as 3ds Max last evaluated it**. It takes the place of an Editable Mesh's `0x08FE`
+  ([Geometry](#geometry)) and holds the same chunks (`0x0914`, `0x0912`, the map channels), with no `0x08FE` inside: its
+  vertices, faces, smoothing groups, material IDs and UVs are the sidecar's, in the same order (5e-6, the sidecar's
+  rounding). The IDs refer to the node's material, a Multi/Sub-Object 3ds Max makes of the operands' materials
+  (FixtureProSubtract: IDs 1 and 2); operands without a material leave ID 1 on every face, whatever their own IDs were
+  (FixtureProMixed).
 - `0x0130` = 2 x `i32`, the interval in ticks the result is valid for: `(0, 0)` in the fixture, forever in 99 local
   objects, `(0, 0)` in 74. An object saved before it was ever evaluated has the empty interval `(-2^31, -2^31)` and a
   mesh without vertices (scratch); 5 local objects have that interval and a mesh with vertices, which may be out of
   date.
-- `0x0100`: flags; bit `0x4` is off when the operands are shown in place of the result (scratch). All local objects have
-  `0x74010C`.
+- `0x0100`: flags; bit `0x4` is off when the operands are shown in place of the result (scratch). `0x74010C` in
+  FixtureProSubtract and all local objects, `0x74008C` in FixtureProMixed.
 
 ### The newer Boolean
 
-Reference slot 0 is a ParamBlock2: id 4 the operands, 5 the operation of each (0 union, 1 intersection, 2 subtraction,
-...: the order of the interface's enumeration, of which FixtureBoolNew shows 0 and 2; the first operand's is not used),
-6 its option (0 none), 7 the operands' transform controllers. Per operand, in order, the object has a `0x00D2` container
-with the name (`0x0064`) and a `0x0136` container with the matrix (`0x0082`).
+Reference slot 0 is a ParamBlock2: id 4 the operands, 5 the operation of each (0 union, 2 subtraction in FixtureBoolNew;
+the first operand's is not used), 6 its option (0 none), 7 the operands' transform controllers. By the order of the
+interface's enumeration 1 is intersection (not shown by the fixture; one local object has it). Per operand, in order,
+the object has a `0x00D2` container with the name (`0x0064`) and a `0x0136` container with the matrix (`0x0082`).
 
 ### In Blender
 
@@ -2233,10 +2239,10 @@ The two pictures are equal in every pixel. From below it is seen as well, and in
 lies below the camera. 33 local VRayPlanes (32 scenes; seen only in files not committed), all visible: 28 with the text
 on, 3 off, 2 without the parameter.
 
-**Point** `(0x2013, 0)`, superclass `0x50`: 0 `size` (file units), 1 `centermarker`, 2 `axistripod`, 3
-`cross`, 4 `box`, 5 `constantscreensize`, 6 `drawontop`. By default the size is 20 and the cross alone is
-on; each fixture Point has one switch off its default. 56 local Points (18 scenes; seen only in files not committed) all
-have the block: 40 with the cross alone or with the box, 16 with the center marker alone; 16 of the 56 are hidden.
+**Point** `(0x2013, 0)`, superclass `0x50`: 0 `size` (file units), 1 `centermarker`, 2 `axistripod`, 3 `cross`, 4 `box`,
+5 `constantscreensize`, 6 `drawontop`. By default the size is 20 and the cross alone is on; each fixture Point has one
+switch off its default. 56 local Points (18 scenes; seen only in files not committed) all have the block: 40 with the
+cross alone or with the box, 16 with the center marker alone; 16 of the 56 are hidden.
 
 ## VRayLight
 
@@ -7051,7 +7057,7 @@ Not shown by any fixture yet, so not stated above:
 - Of a CoronaLight, besides the item above: whether one of cylinder shape blocks the light of others, and whether the
   node's object offset moves the light.
 - Of [compound objects](#compound-objects): the older Boolean's bit `0x2` of `0x0100`, `0x0140`, `0x0142` and `0x0144`,
-  an operand A moved off the identity; ProBoolean's 10000 per operand, `0x0140` to `0x0142`, the other bits of its
+  an operand A moved off the identity; ProBoolean's `u32` per operand, `0x0140` to `0x0142`, the other bits of its
   `0x0100`, its operations 3 to 6; the newer Boolean's operations other than union and subtraction, its options,
   `0x012C` and `0x0140`; an animated operand; everything of a Loft (no file of 3ds Max's own to compare with).
 - Of [VRayPlane and Point](#vrayplane-and-point): a VRayPlane's UVs; how long a Point of a given `size` is drawn (its

@@ -20,7 +20,7 @@ import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
-# 3ds Max lists the environment map among the summary's materials: lights_standard's VRaySky
+# 3ds Max lists the environment map among the summary's materials (lights_standard's VRaySky), and a material below another
 SUMMARY_MAPS = {"lights_standard.max": 1,
                 "environment.max": 1,  # its Bitmap; V-Ray's GI environment map is not counted
                 "environment_sky.max": 1,  # its VRaySky

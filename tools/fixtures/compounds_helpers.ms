@@ -16,15 +16,16 @@
 -- - Point: one switch off its default in each, and a size of its own: FixturePointBare (no cross), FixturePointCenter,
 --   FixturePointTripod, FixturePointBox, FixturePointScreen (constant size on screen), FixturePointTop (drawn on top).
 -- - Named selection sets: FixtureSetOne (FixturePointTop, FixtureBox, FixturePointBare, in this order) and FixtureSetTwo
---   (FixtureVRayPlane, FixturePointTop). A node deleted before the save keeps handles and object indexes apart.
+--   (FixtureVRayPlane, FixturePointTop). Three nodes deleted before the save keep handles and object indexes apart.
 -- FixtureBox, a box with a Standard material, is there for the import smoke test, which expects a mesh and a material from
 -- every fixture.
 -- It also writes, beside the scene:
 -- - compounds_helpers.mesh.jsonl: per compound object and VRayPlane its TriMesh, as primitives.ms writes its own.
--- - compounds_helpers.params.jsonl: per compound object its operands in order: "name", "operation" (null for the first; the
---   number its class's own interface gives, for FixtureBoolNew the interface's word) and "transform", the operand's object
---   space to the compound's, 12 floats, taken from the nodes before they are joined; per Point and VRayPlane "params"
---   ([id, name, type, value]; type: the SDK's ParamType2); per selection set "set" and its "members".
+-- - compounds_helpers.params.jsonl: per compound object its operands in order: "name", "operation" (null for the first;
+--   what the object answers after the joining, a number, for FixtureBoolNew a word; for a ProBoolean, whose interface
+--   answers for the last operand only, the number passed to it) and "transform", the operand's object space to the
+--   compound's, 12 floats, taken from the nodes before they are joined; per Point and VRayPlane "params" ([id, name, type,
+--   value]; type: the SDK's ParamType2); per selection set "set" and its "members".
 -- Authored for MaxDrop's tests (see CONTRIBUTING.md, "Test files"): it resets the scene, so run it in a 3ds Max
 -- session with V-Ray and nothing to keep, then sanitize and check the saved file before it goes into tests/fixtures/.
 (
@@ -95,7 +96,7 @@
 		b.pos = p
 		b
 	)
-	-- the operands' names, operations and transforms in the space of an object at tm, asked for before they are joined
+	-- the operands' names and transforms in the space of an object at tm, asked for before they are joined
 	fn operandsOf nodes tm = for n in nodes collect #(n.name, n.objectTransform * (inverse tm))
 	fn floats m = joined #(num m[1].x, num m[1].y, num m[1].z, num m[2].x, num m[2].y, num m[2].z, num m[3].x, num m[3].y, \
 		num m[3].z, num m[4].x, num m[4].y, num m[4].z)
@@ -120,7 +121,8 @@
 		append lines (operandsLine a operands #((boolObj.getBoolOp a) as string))
 		a
 	)
-	-- op: 0 union, 1 intersection, 2 subtraction
+	-- op: 0 union, 1 intersection, 2 subtraction; the last arguments (addMethod, matMethod): move the node, make a
+	-- Multi/Sub-Object of the operands' materials
 	fn joinPro nodes ops =
 	(
 		local a = nodes[1]
