@@ -36,6 +36,11 @@ struct MaxDropOracleStruct
 
 	fn bool v = if v == true then "true" else "false",
 
+	fn boolOrNull v = if v == undefined then "null" else bool v,
+
+	-- the property p of v, undefined where its class has none (a Helix has no interpolation settings)
+	fn own v p = if isProperty v p then getProperty v p else undefined,
+
 	fn str s =
 	(
 		local ss = stringStream ""
@@ -227,16 +232,16 @@ struct MaxDropOracleStruct
 		)
 		delete t
 		obj #( \
-			#("adaptive", bool b.adaptive), \
+			#("adaptive", boolOrNull (own b #adaptive)), \
 			#("angle", num b.render_angle), \
 			#("display_render_mesh", bool b.render_displayRenderMesh), \
 			#("length", num b.render_length), \
-			#("optimize", bool b.optimize), \
+			#("optimize", boolOrNull (own b #optimize)), \
 			#("rectangular", bool b.render_rectangular), \
 			#("renderable", bool b.render_renderable), \
 			#("sides", intOrNull b.render_sides), \
 			#("splines", block splines 8), \
-			#("steps", intOrNull b.steps), \
+			#("steps", intOrNull (own b #steps)), \
 			#("thickness", num b.render_thickness), \
 			#("width", num b.render_width) \
 		) 6
