@@ -4,11 +4,14 @@
 
 -- Objects 3ds Max builds from parameters, which MaxDrop does not read yet (docs/FORMAT.md, "Shapes" and "Primitives"),
 -- left as they are (not collapsed). Every parameter that is about its class is off its default in one of them:
--- FixtureTextLine: "AB", Arial, size 31, kerning 1.5, left, 3 interpolation steps.
--- FixtureTextLines: "Ab", "c d" and "E" (CR LF between them), Times New Roman, italic and underlined, size 20, kerning
---   -0.5, leading 3, right, adaptive.
--- FixtureTextJustify: "ab c" and "de f ghi" (LF alone), Courier New, size 10, leading -1, justified, not optimized.
--- FixtureTextExtrude: "AO", Arial, size 12, centered, 1 step, under an Extrude of 5 with mapping coordinates.
+-- FixtureTextLine: "AB" and an escape, \U+00C4 (one character), Arial, size 31, kerning 1.5, left, 3 interpolation steps,
+--   Real-World Map Size.
+-- FixtureTextLines: "Ab", "c d", an empty line and "E" (CR LF between them), Times New Roman, italic and underlined, size
+--   20, kerning -0.5, leading 3, right, adaptive.
+-- FixtureTextJustify: "ab c", an LF alone (3ds Max keeps one line), "de", then after a CR LF "f gh", Courier New, size
+--   10, leading -1, justified, not optimized.
+-- FixtureTextExtrude: "AO" and "I" (CR LF between them), Arial, italic only, size 12, centered, 1 step, under an Extrude
+--   of 5 with mapping coordinates.
 -- FixtureCBox: length 20, width 30, height 40, fillet 3; one segment a side and 3 fillet segments, smoothed.
 -- FixtureCBoxReal: 11 x 17 x 13, fillet 2; 2 x 3 x 4 segments (length, width, height), 2 fillet segments, Real-World Map
 --   Size.
@@ -45,8 +48,12 @@
 	fn p3 p = "[" + num p.x + "," + num p.y + "," + num p.z + "]"
 	fn flag b = if b then "1" else "0"
 	fn joined items = (local s = ""; for i = 1 to items.count do s += (if i > 1 then "," else "") + items[i]; s)
-	-- a string of printable ASCII, line ends escaped
-	fn quoted s = "\"" + (substituteString (substituteString s "\r" "\\r") "\n" "\\n") + "\""
+	-- a string of printable ASCII, backslashes and line ends escaped
+	fn quoted s =
+	(
+		s = substituteString s "\\" "\\\\"
+		"\"" + (substituteString (substituteString s "\r" "\\r") "\n" "\\n") + "\""
+	)
 
 	fn dumpMesh o =
 	(
@@ -121,15 +128,13 @@
 		s + "}}"
 	)
 
-	local a = text name:"FixtureTextLine" text:"AB" font:"Arial" size:31 kerning:1.5 leading:0 alignment:1 steps:3 \
-		pos:[0, 0, 0]
-	local b = text name:"FixtureTextLines" text:"Ab\r\nc d\r\nE" font:"Times New Roman" size:20 kerning:-0.5 leading:3 \
-		alignment:3 adaptive:true pos:[100, 0, 0]
-	b.italic = true
-	b.underline = true
-	local c = text name:"FixtureTextJustify" text:"ab c\nde f ghi" font:"Courier New" size:10 kerning:0 leading:-1 \
+	local a = text name:"FixtureTextLine" text:"AB\\U+00C4" font:"Arial" size:31 kerning:1.5 leading:0 alignment:1 steps:3 \
+		realWorldMapSize:true pos:[0, 0, 0]
+	local b = text name:"FixtureTextLines" text:"Ab\r\nc d\r\n\r\nE" font:"Times New Roman" size:20 kerning:-0.5 leading:3 \
+		alignment:3 italic:true underline:true adaptive:true pos:[100, 0, 0]
+	local c = text name:"FixtureTextJustify" text:"ab c\nde\r\nf gh" font:"Courier New" size:10 kerning:0 leading:-1 \
 		alignment:4 optimize:false pos:[130, 0, 0]
-	local d = text name:"FixtureTextExtrude" text:"AO" font:"Arial" size:12 kerning:0 leading:0 alignment:2 steps:1 \
+	local d = text name:"FixtureTextExtrude" text:"AO\r\nI" font:"Arial" size:12 kerning:0 leading:0 alignment:2 steps:1 italic:true \
 		pos:[230, 0, 0]
 	addModifier d (Extrude amount:5 mapcoords:true)
 	local texts = #(a, b, c, d)

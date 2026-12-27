@@ -1445,30 +1445,33 @@ The rendering block has 28 entries in the fixture, 23 in every local file and in
 | Chunk | Content |
 |---|---|
 | `0x1005` | font name: `u32` byte count, UTF-16 with its NUL. Setting a font 3ds Max does not have left the default, Arial (scratch) |
-| `0x1015` | the string, the same way; an escape `\U+XXXX` stays as typed |
+| `0x1015` | the string, the same way; an escape `\U+XXXX` stays as typed (FixtureTextLine) |
 | `0x1030` | one per distinct glyph, in the order of first use: `0x1000` `u32` glyph index of the font, `0x1010` `f32` advance width, `0x1020` a BezierShape (one `0x1010` per spline, as an Editable Spline's). Units: 1000 to the size. A blank has no spline |
-| `0x1035` | `u32` count, then 5 bytes per character: `u32` glyph index, `u8` whose low three bits are 3 at a CR, 5 at an LF, 0 elsewhere. An escape is one character |
-| `0x1050`, `0x1060` | empty: italic, underline on |
+| `0x1035` | `u32` count, then 5 bytes per character: `u32` glyph index, `u8` whose low three bits are 3 at a CR, 5 at an LF, 0 elsewhere. An escape is one character (FixtureTextLine) |
+| `0x1050`, `0x1060` | empty: italic (alone on FixtureTextExtrude), underline on (both on FixtureTextLines) |
 | `0x1080` | `u32` alignment: 0 left, 1 center, 2 right, 3 justify (MAXScript's value less 1) |
-| `0x2150` | Real-World Map Size, [as Extrude's](#extrude) |
+| `0x2150` | Real-World Map Size, [as Extrude's](#extrude): 1 on FixtureTextLine, 0 on FixtureTextExtrude, absent on the other two |
 
 An empty string has no `0x1030` and no `0x1035` (scratch). The outlines need no font installed. With s = size / 1000
 the splines are, per line and character in order:
 
-- a CR ends a line, an LF does not and draws nothing: LF alone keeps one line (FixtureTextJustify), CR LF makes two
-  (FixtureTextLines). Line k's baseline is at y = -k x (size + leading); the first is at 0;
+- a CR ends a line, an LF does not and draws nothing: LF alone keeps the line going, CR LF starts a new one
+  (FixtureTextJustify). Line k's baseline is at y = -k x (size + leading); the first is at 0;
 - the glyph's knots and vectors times s; italic adds 0.3 x y to x (the stored outline is upright);
 - the pen moves by advance x s + kerning after each character, the last of a line too; the sum is the line's width.
   Lines start at 0 (left), half (center) or all (right) of what they lack to the widest line; justify starts at 0 and
-  spreads what is lacking over the gaps between the line's characters, blanks and letters alike, the last line too;
-- with underline a closed rectangle follows each line's glyphs, an empty line's too: x over the line's width, y from
-  -0.05 to -0.1 x size below its baseline;
-- at last everything moves along X so that the middle of the knots' extent, underlines included, is at 0, whatever
-  the alignment.
+  spreads what is lacking over the gaps between the line's characters, blanks and letters alike, the last line too
+  (FixtureTextJustify; center: FixtureTextExtrude, right: FixtureTextLines);
+- with underline a closed rectangle follows each line's glyphs, an empty line's too (FixtureTextLines): x over the
+  line's width, y from 0.05 to 0.1 x size below its baseline;
+- at last everything moves along X so that the middle of the extent of all knots and vectors, underlines included, is
+  at 0, whatever the alignment. The vectors count where they reach past the knots: a slanted O (FixtureTextExtrude,
+  0.06 off by its knots alone).
 
-No pair kerning of the font is applied ("AVAToWA", scratch). Checked on the fixture's 4 Texts and 54 of scratch (12
-strings, each plain, underlined, with kerning and leading, both; other sizes and fonts): 6e-5 at most, but for a size
-of -20 set by script, which 3ds Max collapses to a point.
+No pair kerning of the font is applied ("AVAToWA", scratch). Checked on the fixture's 4 Texts and 162 of scratch (12
+strings over the four alignments, each plain, underlined, with kerning and leading, both; the same italic in three
+fonts; an italic one under every interpolation setting; other sizes and fonts): 6e-5 at most, but for a size of -20 set
+by script, which 3ds Max collapses to a point.
 
 Local files hold 806 Texts in 39 scenes: 421 left, 384 centered, 1 justified, 2 italic, 4 underlined. Three
 layouts:
