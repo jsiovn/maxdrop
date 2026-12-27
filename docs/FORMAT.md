@@ -648,13 +648,14 @@ stack_epoly's keys. What the file holds:
   and a move (FixtureEPBBetween) the mesh is that of the other records. 3ds Max gives the same meshes once the file is
   loaded again.
 - Not committed before the next operation, it leaves its empty `0x0238` in that operation's own record: 11, 70, 69 and
-  30 of FixtureEPBRecords, which act as they do without one.
+  30 of FixtureEPBRecords, which act as they do without one. A probe (not in the fixtures): a real move not committed
+  before a delete, a material ID or a flip leaves its offsets there too, and 3ds Max does not move the vertices.
 - Probes (not in the fixtures): a move by `[0, 0, 0]`, a rotation by 0, a move with nothing selected and one taken back
   by its opposite store their offsets in full, zeros too; `SetOperation #Transform` and `Commit` alone give a record 53
   without `0x0238`.
 - Seen only in files not committed (22 local scenes saved by 3ds Max 2013 to 2020, 508 records, an instance's counted
-  per object): every `0x0238` that is a leaf is empty and a transform's. One of the scenes also has 28 records 53
-  without `0x0238`.
+  per object): every `0x0238` that is a leaf is empty and a transform's, its parameters 14 and 71 both 0. One of the
+  scenes also has 28 records 53 without `0x0238`.
 
 MaxDrop leaves a transform with an empty `0x0238` out of the operations it replays, and refuses one without `0x0238`
 (no fixture holds it) and node data that is a leaf with bytes in it (none seen).

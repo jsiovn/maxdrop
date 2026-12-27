@@ -503,8 +503,7 @@ def _node_data(chunk, k, op):
             return _UNMOVED
         raise EditError("operation %d (%s): node data of %d bytes that is not a container"
                         % (k, EDIT_POLY_OPERATIONS.get(op, "id %d" % op), chunk.payload_size))
-    held = chunk
-    count, values = held.first(_OFFSET_COUNT), held.first(_OFFSETS)
+    count, values = chunk.first(_OFFSET_COUNT), chunk.first(_OFFSETS)
     if (count is None) != (values is None):
         raise EditError("operation %d: offsets without their count, or a count without offsets" % k)
     offsets = None
@@ -515,7 +514,7 @@ def _node_data(chunk, k, op):
         _take(n, "operation %d's offsets" % k)
         offsets = tuple(_finite(v, "operation %d's offset %d" % (k, i))
                         for i, v in enumerate(_VECTOR.iter_unpack(values.view())))
-    name = held.first(_NODE_NAME)
+    name = chunk.first(_NODE_NAME)
     return NodeData(offsets, None if name is None else _leaf(name).text())
 
 
