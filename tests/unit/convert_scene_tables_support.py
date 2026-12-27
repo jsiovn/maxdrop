@@ -134,6 +134,7 @@ UV_LAYERS = {
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
     "vray_utility_maps": ["UVMap"],  # V-Ray current
+    "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom

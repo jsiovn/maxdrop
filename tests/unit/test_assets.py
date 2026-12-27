@@ -26,11 +26,14 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
                 "corona_mix_blends": 1,
                 "layered": 3,
                 "displacement_vray": 1, "displacement_vray_dense": 1,  # one image, one record for all their Bitmaps
-                "displacement_corona": 1, "displacement_corona_dense": 1}  # the same, a CoronaBitmap among them
+                "displacement_corona": 1, "displacement_corona_dense": 1,  # the same, a CoronaBitmap among them
+                "realworld_maps": 1}  # the same, a VRayBitmap and CoronaBitmaps among them
 # no other fixture's material names a file
 # maps a modifier holds, which the oracle does not list: {fixture: how many are Bitmaps or CoronaBitmaps}
 MODIFIER_BITMAPS = {"displacement_vray": 22, "displacement_vray_dense": 1, "displacement_corona": 11,
                     "displacement_corona_dense": 1}
+# {fixture: how many more maps name a file than it has records}: realworld_maps' ten maps of one image
+SHARED_FILES = {"realworld_maps": 9}
 # files no material names: lights_photometric's web and IES file (one asset for both)
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
                 "corona_lights": [("Photometric", "fixture_crn.ies")],  # corona_lights: a CoronaLight's IES file
@@ -284,7 +287,8 @@ class FixtureTest(unittest.TestCase):
                 else:
                     checked += len(found)
                 del cf
-        self.assertEqual(checked, sum(ASSET_COUNTS.values()) + sum(len(v) for v in DOME_ASSETS.values()))
+        self.assertEqual(checked, sum(ASSET_COUNTS.values()) + sum(len(v) for v in DOME_ASSETS.values())
+                         + sum(SHARED_FILES.values()))
 
     def test_falls_back_to_the_older_stream(self):
         data = record(G1, "Bitmap", "a.png") + record(G2, "Photometric", "b.ies")
