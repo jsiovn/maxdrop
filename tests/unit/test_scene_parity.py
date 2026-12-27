@@ -90,6 +90,7 @@ COUNTS = {
                       "Omnilight": (24, 0, 0), "exposure_control": (10, 3, 0), "renderer": (37, 0, 0)},
     "vray_utility_maps": {"renderer": (37, 0, 0)},
     "realworld_maps": {"renderer": (37, 0, 0)},
+    "environment_wrapped": {"renderer": (37, 0, 0)},
 }
 
 

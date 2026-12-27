@@ -10,17 +10,17 @@
 -- FixtureRWPlainChecker: the switch off, tiling 2.5 x 2; the control.
 -- FixtureRWChecker: a size of 80 x 50, offset 10, 7. FixtureRWBitmap: a Bitmap, the same.
 -- FixtureRWPlainBitmap: the switch off, tiling 1/80 x 1/50, offset 10, 7: the values FixtureRWBitmap stores.
--- FixtureRWBitmapTurned: as FixtureRWBitmap, W angle 30. FixtureRWBitmapOnce: its U tile off. FixtureRWBitmapMirror: its
--- U mirror on. FixtureRWBitmapTiles: the switch on, tiling 2.5 x 2 (a size of 0.4 x 0.5), offset 0.05, 0.
+-- FixtureRWBitmapTurned: as FixtureRWBitmap, W angle 30. FixtureRWBitmapOnce: its U tile off. FixtureRWBitmapMirror:
+-- its U mirror on. FixtureRWBitmapTiles: the switch on, tiling 2.5 x 2 (a size of 0.4 x 0.5), offset 0.05, 0.
 -- FixtureRWVRayBitmap: a VRayBitmap as FixtureRWBitmapTurned.
 -- FixtureRWCorona, FixtureRWCoronaTurned: a CoronaBitmap, a size of 80 x 50, offset 10, 7, W angle 0 and 30.
 -- FixtureRWCoronaPlain: a CoronaBitmap without the switch, tiling 2.5 x 2, offset 0.05, 0, W angle 30.
 -- It saves to C:\maxdrop_fixtures\realworld_maps\, a folder of its own: keep fixture_dome.png out of it, or the file
 -- stores its path. Beside the scene it writes realworld_maps.measured.jsonl from the saved file loaded again: V-Ray
--- renders of the four boxes' tops, seen from above without perspective, with each map in turn in a white VRayLightMtl (white is
--- also where the map draws nothing). One line per map and box, x and y in units from the top's lower left corner, a
--- color as a letter (K black, R, G, B, C, M, Y, W white); the three maps of tiling 2.5 x 2 on the two boxes with the
--- switch off alone, their cells are finer than a pixel on the others:
+-- renders of the four boxes' tops, seen from above without perspective, with each map in turn in a white VRayLightMtl
+-- (white is also where the map draws nothing). One line per map and box, x and y in units from the top's lower left
+-- corner, a color as a letter (K black, R, G, B, C, M, Y, W white); the three maps of tiling 2.5 x 2 on the two boxes
+-- with the switch off alone, their cells are finer than a pixel on the others:
 -- "u" and "v": where the color changes along y = 12.75 and along x = 17.25, to half a unit.
 -- "rows": the colors at x = 5.25, 15.25 ... 195.25, a string for each y = 94.75, 84.75 ... 4.75.
 -- The script stops when the control's cells on FixtureRWBoxOff are not where its tiling puts them.
@@ -30,7 +30,8 @@
 -- session with nothing to keep, then sanitize and check the saved file before it goes into tests/fixtures/.
 (
 	local folder = @"C:\maxdrop_fixtures\realworld_maps\"
-	local picture = pathConfig.normalizePath ((getFilenamePath (getSourceFileName())) + @"..\..\tests\fixtures\fixture_dome.png")
+	local picture = pathConfig.normalizePath \
+		((getFilenamePath (getSourceFileName())) + @"..\..\tests\fixtures\fixture_dome.png")
 	local before = #(units.SystemType, units.SystemScale)
 	fn restore before =
 	(

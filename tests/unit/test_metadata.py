@@ -27,6 +27,7 @@ SUMMARY_MAPS = {"lights_standard.max": 1,
                 "corona_lights.max": 1,  # its CoronaSky; the Checkers of a light and the renderer are not counted
                 "environment_vray_map.max": 1,  # its Bitmap
                 "daylight_vray.max": 1,  # its VRaySky
+                "environment_wrapped.max": 1,  # its Color Correction
                 "corona_environment.max": 1,  # its CoronaSky
                 "compounds_helpers.max": 1}  # an operand's material, now below a ProBoolean's Multi/Sub-Object
 # vertices the summary counts and the oracle does not: a Corona proxy whose file is missing (8 vertices, no face, and
@@ -50,7 +51,8 @@ RENDERERS = {"environment.max": "V-Ray 5, update 2.1",
              "displacement_corona_dense.max": "Corona 12",
              "exposure_vray.max": "V-Ray 5, update 2.1",
              "vray_utility_maps.max": "V-Ray 5, update 2.1",
-             "realworld_maps.max": "V-Ray 5, update 2.1"}
+             "realworld_maps.max": "V-Ray 5, update 2.1",
+             "environment_wrapped.max": "V-Ray 5, update 2.1"}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs

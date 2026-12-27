@@ -135,6 +135,7 @@ UV_LAYERS = {
     "procedurals_more": ["UVMap"],
     "vray_utility_maps": ["UVMap"],  # V-Ray current
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
+    "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -423,7 +424,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                                "playback is not followed"],
           "proxy_layouts": ["proxy: 'proxy_hidden.vrmesh' not read: mapping channel 998 has only one of its two "
                             "parts",
-                            "proxy: 'proxy_old.vrmesh' not read: not a .vrmesh file of the layout V-Ray 5.2 writes"]}
+                            "proxy: 'proxy_old.vrmesh' not read: not a .vrmesh file of the layout V-Ray 5.2 writes"],
+          "environment_wrapped": ["light: %s is a Color Correction: not imported yet (environment -> World is later "
+                                  "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -502,7 +505,7 @@ SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 SHARP_EDGES_SMOOTHED_GRIDS = {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12}
 # the floors of the World fixtures (environment_color to daylight_vray, corona_environment): one polygon, no edge inside
 SHARP_EDGES_FLOORS = {p + "Floor": 0 for p in ("FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome",
-                                               "FixtureDay", "FixtureCrnDay")}
+                                               "FixtureDay", "FixtureCrnDay", "FixtureEnvWrap")}
 # proxies: a box of groups 0 (one face), 1 and 6
 SHARP_EDGES_PROXIES = {"FixtureProxySource": 9}
 # displacement_vray, displacement_vray_dense: their planes, one group

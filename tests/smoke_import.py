@@ -170,7 +170,8 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "exposure_control.max": 1,  # FixtureCtlManual's white balance
                   "proxy_voxels.max": 2,  # its animated file, its .abc
                   "corona_proxy.max": 1,  # the point cloud of its file
-                  "proxy_layouts.max": 2}  # its two files, not read
+                  "proxy_layouts.max": 2,  # its two files, not read
+                  "environment_wrapped.max": 2}  # its Color Corrections, in the slot and in the GI override
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}

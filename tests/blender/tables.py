@@ -124,6 +124,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "procedurals_more": ["UVMap"],
     "vray_utility_maps": ["UVMap"],  # V-Ray current
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
+    "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -223,6 +224,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_vray_color": {"FixtureEnvVRayFloor": 0, None: 12},
                "environment_vray_map": {"FixtureEnvPicFloor": 0, None: 12},
                "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
+               "environment_wrapped": {"FixtureEnvWrapFloor": 0, None: 12},
                "daylight_vray": {"FixtureDayFloor": 0, None: 12},
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
                # a box of groups 0 (one face), 1 and 6, and its proxies; the displaced boxes
@@ -276,7 +278,7 @@ PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
 # the floors of the World fixtures (environment_color to daylight_vray, corona_environment)
 PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
     "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
-    "FixtureCrnDay")})
+    "FixtureCrnDay", "FixtureEnvWrap")})
 PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displacement_vray, displacement_vray_dense
 PLANE_NORMALS.update({"FixtureVoxCut": 1.0})  # proxy_voxels: a plane
 PLANE_NORMALS.update({"FixtureDCMtlPlane": 1.0, "FixtureDCPlane": 1.0})  # displacement_corona, displacement_corona_dense

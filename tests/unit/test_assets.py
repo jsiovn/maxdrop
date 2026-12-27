@@ -32,8 +32,9 @@ ASSET_COUNTS = {"vray_maps": 7, "standard_physical": 1, "texmap_rules": 22, "cor
 # maps a modifier holds, which the oracle does not list: {fixture: how many are Bitmaps or CoronaBitmaps}
 MODIFIER_BITMAPS = {"displacement_vray": 22, "displacement_vray_dense": 1, "displacement_corona": 11,
                     "displacement_corona_dense": 1}
-# {fixture: how many more maps name a file than it has records}: realworld_maps' ten maps of one image
-SHARED_FILES = {"realworld_maps": 9}
+# {fixture: how many more maps name a file than it has records}: realworld_maps' ten maps of one
+# image, environment_wrapped's two
+SHARED_FILES = {"realworld_maps": 9, "environment_wrapped": 1}
 # files no material names: lights_photometric's web and IES file (one asset for both)
 LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
                 "corona_lights": [("Photometric", "fixture_crn.ies")],  # corona_lights: a CoronaLight's IES file
@@ -50,7 +51,9 @@ DOME_ASSETS = {"vray_dome": [("Bitmap", "fixture_dome.png")],
                # environment: its environment map and V-Ray's GI environment map
                "environment": [("Bitmap", "fixture_env.png"), ("Bitmap", "fixture_env_gi.png")],
                "environment_owner": [("Bitmap", "fixture_sky.png")],  # environment_owner: its Skylight's map
-               "environment_vray_map": [("Bitmap", "fixture_dome.png")]}  # its environment map
+               "environment_vray_map": [("Bitmap", "fixture_dome.png")],  # its environment map
+               # one record for the environment map's Bitmap and the one of V-Ray's GI override
+               "environment_wrapped": [("Bitmap", "fixture_dome.png")]}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
