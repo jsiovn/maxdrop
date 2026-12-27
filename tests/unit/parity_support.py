@@ -99,9 +99,10 @@ def tone_operators(scene_, renderer):
 
 # {fixture: maps of its oracle the reader does not reach}: a Gradient Ramp flag's map, held below its JData objects
 UNREACHED = {"procedurals_more": {"FixtureRampFlagMap"}}
-# {map class without a line in reader/owner_slots.py: its coords parameter}: Speckle, Smoke, Splat, Stucco. The reader
-# names no target where the file stores -1 (procedurals_more)
-UNNAMED_COORDS = {(0x62C32B8A, 0): 7, (0x0A845E7C, 0): 10, (0x090B04F9, 0): 9, (0x09312FBE, 0): 9}
+# {(superclass, class) of a map without a line in reader/owner_slots.py: its coords parameter}: Speckle, Smoke, Splat,
+# Stucco. The reader names no target where the file stores -1; test_materials_coords.py counts how often
+UNNAMED_COORDS = {(classids.SC_TEXMAP, cid): pid for cid, pid in (
+    ((0x62C32B8A, 0), 7), ((0x0A845E7C, 0), 10), ((0x090B04F9, 0), 9), ((0x09312FBE, 0), 9))}
 
 
 def graph_roots(scene_, oracle):
@@ -248,10 +249,9 @@ class Parity:
         - the coords of a class of UNNAMED_COORDS the file names no target for."""
         entry = self.scene.entry(owner)
         params = {p["id"]: p["value"] for p in oracle_block["params"]}
-        if entry is not None and tuple(entry.class_id) in UNNAMED_COORDS:
-            return lambda pid, k, ours: pid == UNNAMED_COORDS[tuple(entry.class_id)] and ours.index is None
         if entry is None or entry.superclass != classids.SC_MATERIAL:
-            return lambda pid, k, ours: False
+            coords = None if entry is None else UNNAMED_COORDS.get((entry.superclass, tuple(entry.class_id)))
+            return lambda pid, k, ours: pid == coords and ours.index is None
         if entry.class_id == classids.STANDARD_MTL and oracle_block["block_id"] == 3:
             answers = self.channels(owner, oracle_block)
 
