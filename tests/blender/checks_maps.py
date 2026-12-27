@@ -12,7 +12,7 @@ import tempfile
 import bpy
 
 from .core import check, close, empty_scene, ROOT
-from .tables import VALUE_TOLERANCE
+from .tables import IMAGE_BESIDE, VALUE_TOLERANCE
 from .nodes import _bsdfs, _decoded, _expected_mapping, _from, _input, _irs, _mapping_of, _meaned, _principled
 from .checks_materials import check_medium, check_principled
 
@@ -170,7 +170,7 @@ def check_fixture_materials(name, plan, desc, obs):
                 checked.add(material.name)
                 check("%s/%s: material named after the 3ds Max material" % (name, material.name),
                       material.name.split(".")[0] == (ir.name or "Material").split(".")[0], ir.name)
-                check_principled("%s/%s" % (name, material.name), material, ir)
+                check_principled("%s/%s" % (name, material.name), material, ir, present=name in IMAGE_BESIDE)
                 if ir.source == "CoronaPhysicalMtl":
                     corona.append(material)
     if name == "corona_physical":  # absolute: check_principled follows the IR, which drew 0.25 (maxdrop-em3.121)
