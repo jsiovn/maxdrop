@@ -6931,7 +6931,8 @@ The picture follows the stored numbers, not the preset: eight presets given the 
 not committed). Per axis, with N the count and h = gap / 100 in UV: the period is P = 1 / (N + h), and a tile
 fills [k P + h, (k + 1) P - h], so the mortar is 2 h wide and centered on each k P. Courses run along u and are
 counted from v = 0; every odd one is moved along +u by (0.5 - Line_Shift) P. A shift of 0.5 is thus a stack, 0 a
-running bond. N = 0 leaves one tile across, its mortar at u < h of the even courses only. Within an error of 0.0001 / 255 on all 256 + 768 samples of each:
+running bond. N = 0 leaves one tile across, its mortar at u < h of the even courses only. Within an error of
+0.0001 / 255 on all 256 + 768 samples of each:
 
 | Fixture | Type | Line_Shift | Count u x v | Gaps u, v |
 |---|---|---|---|---|
