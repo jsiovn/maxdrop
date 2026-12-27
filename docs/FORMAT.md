@@ -4589,7 +4589,10 @@ layout, all of this one variant.
   2,119 of them, 0 in 332, 2 to 5 in 2 to 23 of them, none in 3. No velocity (7), no names (8, 12).
 - V-Ray 5.2's whole mesh of each file, in an empty scene, against the decode: 153 files, 25,562,778 vertices, 26,318,107
   faces, 92,372,064 map corners, 0 differences (vertices, faces, smoothing groups, visible edges, material IDs, map
-  corners). In three files map coordinates are not a number, in V-Ray's mesh too (1,721,104 corners).
+  corners). In three files map coordinates are not a number, in V-Ray's mesh too (1,721,104 corners); of these files its
+  mesh has one map vertex more than the file, and a 0 where one of them has -0 (24 corners).
+- The visible edges' word of channel 6 has bits above 4 in 81 files (16 in 10 of them, 64 in 69, 4096 in 6). V-Ray's
+  visible edges are bits 1, 2 and 4 alone.
 - Three of the 18,016 sums do not hold, one each in three files; V-Ray shows the files all the same.
 - The bounding box in the preview's record is that of the geometry voxels in 18 files, in the other 135 one of another
   place, often of another size too. A geometry voxel's is exactly that of its vertices.
