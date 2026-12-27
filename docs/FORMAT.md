@@ -7013,6 +7013,133 @@ Seen only in files not committed (139 local scenes hold a class; maps counted as
   map in slot 1 in 3. Its features are 0.028 of the size, so at 0.1 a few thousandths of a file unit.
 - Smoke, 32 maps in 19 scenes; Splat 7 in 5; Stucco 6 in 4. All of them, and every Speckle, on Object XYZ.
 
+### VRayDirt, VRayCompTex and VRayEdgesTex, measured
+
+vray_utility_maps (3ds Max 2020, V-Ray 5.2 current, millimeters, gamma off; maxdrop-0nh.7) has one box per map: ten
+VRayDirt, ten VRayCompTex, five VRayEdgesTex. `vray_utility_maps.measured.jsonl` holds what V-Ray renders with them, from
+the saved file loaded again; tools/fixtures/vray_utility_maps.ms says what each key means. The setup: `3dsmaxbatch`,
+linear color mapping, gamma 1, clamp off, no GI, no lights, image filter off, bucket sampler with 16 rays a pixel and
+no adaptive ones, the maps' own subdivs (32) with the early termination off and the noise pattern locked, so two runs
+give the same bytes. A camera without perspective looks straight down on boxes made after the load. The control comes
+first: FixtureDirt on a flat floor is its unoccluded color, 0.784314, 0.392157, 0.196078.
+
+**VRayDirt** `(0x2F567899, 0x090D5EA4)`, block 0, its Output part in reference 1. The parameters a picture depends on:
+
+| Id | Parameter | Id | Parameter |
+|---|---|---|---|
+| 0 | radius (world units) | 24 | mode: 0 ambient occlusion, 1 to 3 of reflections, 4 inner occlusion |
+| 1 | distribution | 7 | consider_same_object_only |
+| 8 | falloff | 11 | invert_normal (transient: not in a file V-Ray 5.2 saves) |
+| 12, 13 | occluded_color, unoccluded_color | 14, 15, 16 | the occluded color's map, its switch, its amount in percent |
+| 9, 10, 20 | the radius' map, its switch, its amount | 17, 18, 19 | the unoccluded color's map, its switch, its amount |
+| 2, 32 | subdivs, subdivs_as_samples (noise only) | | |
+
+The color is unoccluded + (occluded - unoccluded) W, W the mean over the directions w of the half sphere about the
+normal of (1 - t / radius)^falloff, t the distance to what the ray w meets, 0 where it meets nothing within the radius.
+A direction at the angle a from the normal is taken with a density proportional to cos(a)^distribution per solid angle,
+for a negative distribution to (1 - cos(a))^|distribution|. So distribution 1 with falloff 0, the defaults, is the cosine
+weighted share of the directions that are blocked within the radius. On a floor at the distance x from a high wall that
+share is (acos(q) - q sqrt(1 - q^2)) / pi with q = x / radius: 1/2 at the wall, 0 from the radius on.
+
+Sixteen strips parallel to the wall, 0.02 radii wide, at 0.05, 0.15 ... 1.55 radii; the largest error over the 48 values
+of a line, the formula integrated numerically:
+
+| Fixture | What differs | Error |
+|---|---|---|
+| FixtureDirt, FixtureDirtWide | radius 100, 400: the same values at the same share of the radius | 0.052 / 255 |
+| FixtureDirtUniform | distribution 0 | 0.072 / 255 |
+| FixtureDirtFalloff | falloff 1.5 | 0.016 / 255 |
+| FixtureDirtUniformFalloff | distribution 0, falloff 0.5 | 0.017 / 255 |
+| FixtureDirtGrazing | distribution -5 | 0.035 / 255 |
+| FixtureDirtInner | mode 4: a wall is not seen; on the top of a box, toward its outer edge, the wall's curve | 0.051 / 255 |
+| FixtureDirtInvert | invert normal, set and saved: as FixtureDirt at the wall, nothing at an outer edge | 0.052 / 255 |
+| FixtureDirtSame | same object only: a wall of another object is not seen, one of the same mesh is | 0.052 / 255 |
+| FixtureDirtMaps | a map takes its color's place by its amount (50: half the color, half the map); a map of 0.5 on the radius at 50 makes it 0.75 of itself | 0.063 / 255 |
+
+From renders that are not committed: distributions 0.1, 2, 4, 5, 50 and -1 and falloffs 0.5, 1, 2 and 10 fit the same
+formula (at most 0.1 / 255); the radius' map counts by the mean of its three channels, and one of 2 doubles the radius;
+mode 4 sees through a thin object: a floor half a radius thick is occluded to 3/4 everywhere, which is the same
+formula; modes 1 to 3 leave the floor and its wall unoccluded seen from straight above; double_sided changes nothing at a
+wall or an edge. invert_normal does nothing in V-Ray 5.2, set by a script or read from a file (a made-up one that
+stores 11 as 1 with mode 0 loads with it off): the mode alone tells the inner occlusion.
+
+*In Blender* the Ambient Occlusion node has the same terms: Distance the radius, Inside mode 4, Only Local the same
+object only, its two results a mix of the two colors. Cycles describes it as cosine weighted with a hard end at the
+distance, which is distribution 1 with falloff 0; it has nothing for the other two. Not rendered here.
+
+**VRayCompTex** `(0x20D9613E, 0x2AF82B3C)`, block 0, no other reference: 0 sourceA, 1 sourceB, 2 operator, 3 multiplier. An
+older file has no parameter 3 (1 then, its default). With the colors A and B and their alphas a and b:
+
+| Operator | Color | Alpha |
+|---|---|---|
+| 0 | A + B | a + b |
+| 1 | A - B | a - b |
+| 2 | \|A - B\| | \|a - b\| |
+| 3 | A B | a b |
+| 4 | A / B | a / b |
+| 5 | min(A, B) | min(a, b) |
+| 6 | max(A, B) | max(a, b) |
+| 9 | A (1 - b) + B b: B over A, B's color straight | 1 |
+| 10 | A (1 - b) + B: B over A, B's color premultiplied | 1 |
+
+Nothing is clamped in the map itself. The multiplier m moves from A to that result, color and alpha: A + m (result - A)
+(FixtureCompHalf, 0.5; a multiplier of 2 goes on past it, not committed). Two materials show what the alpha does: a
+VRayLightMtl of color C gives color x alpha + C (1 - alpha), unclamped, so a sum of two opaque maps comes out twice as
+bright (alpha 2) and their difference black (alpha 0); a VRayMtl's diffuse color D gives color + D (1 - alpha), the
+color, the alpha and the sum each held to 0 to 1. These two lines and the table hold on every number of the ten
+fixtures within 0.0007 / 255. With opaque maps operators 0, 3, 5, 6, 9 and 10 leave nothing of D, and 9 and 10 are B
+alone. An empty source counts as black with alpha 0 (not committed: operators 0, 9 and 10 give the other source, 3 and
+5 nothing). Operators 7 and 8 gave white for one pair of colors, 11 and 12 nothing; no local scene holds one.
+
+*In Blender*: the Mix node's Add, Subtract, Difference, Multiply, Divide, Darken and Lighten with a factor of 1 for 0 to
+6, a mix by B's alpha for 9, that plus math nodes for 10, and one more mix from A by the multiplier.
+
+**VRayEdgesTex** `(0x275B64B5, 0x10D60363)`: reference 0 its coords (a UVGen), reference 1 its block, of block id **10**:
+
+| Id | Parameter | Id | Parameter |
+|---|---|---|---|
+| 0 | thickness | 7 | roundedCorners_raytraced |
+| 1 | coords | 8 | roundedCorners_sameObjectOnly |
+| 2 | HiddenEdges | 9 | roundedCorners_mode |
+| 3 | pixelWidth | 10 | roundedCorners_radius (transient: a script reads the thickness there, the file stores 0) |
+| 4 | widthType: 0 world units, 1 pixels (the default) | 11, 12, 13 | the thickness' map, its switch, its amount in percent |
+| 5 | edgesColor | | |
+| 6 | showSubtriangles | | |
+
+As the other maps' coords, parameter 1 is stored as -1 where the map was left as created; `reader/owner_slots.py` has no
+line for the class, reference 0 is it. In a color slot it draws the visible edges in edgesColor, sharp, over nothing (black
+with alpha 0):
+
+| Fixture | Width type | Line on an edge inside a flat face | On an outer edge |
+|---|---|---|---|
+| FixtureEdgesWorld | 0, thickness 8 (pixel width 3) | 16.0 units at two image sizes: twice the thickness | half |
+| FixtureEdgesPixels | 1, pixel width 6 (thickness 5) | 6.00 pixels at two image sizes: the pixel width | half |
+| FixtureEdgesMap | 0, thickness 8, a map of 0.5 on it | 8.0 units | half |
+
+In a bump slot it rounds the edges of the shading instead: the normal turns from the thickness on, measured from the
+edge, to halfway between the two faces at the edge. On a box (90 degrees) with thickness 20 the turn is close to linear, 45
+degrees x (1 - distance / thickness) within 1.3 degrees, 41.4 degrees at 1.17 units from the edge, 0 beyond 20
+(FixtureEdgesRound). The width type and the pixel width do nothing there: FixtureEdgesRoundPixels, type 1 with pixel
+width 3, gives the same numbers, and so does the bump amount (30 and 100; not committed: 1 too, and 0 switches it off).
+Not committed: the rounding goes through a VRayCompTex (operators 0 and 3), a Composite's first layer, a Mix' first map
+and a VRayNormalMap's bump map unchanged. HiddenEdges draws the triangles' diagonals too.
+
+*In Blender*: the Bevel node, its Radius the thickness, on the Normal of the shader (Cycles only; EEVEE has none); for
+lines the Wireframe node, whose Size is a line's whole width, in world units or pixels, but which draws every triangle.
+Neither was rendered here.
+
+Seen only in files not committed (116 local scenes hold a class; maps counted as objects of the file):
+
+- VRayDirt, 411 maps in 104 scenes: radius below 10 mm in 133, 10 to 200 mm in 188, above in 90; distribution 1 in
+  289, 0 in 113; falloff 0 in 350, 1.5 in 21, 0.5 in 13; mode 0 in 290, 4 in 65, not stored in the 56 of older
+  files; same object only in 16; the occluded color the lighter one in many (a mask of the corners); a map on the
+  unoccluded color in 161, on the occluded one in 76, on the radius in 37. invert_normal is stored in 406, 1 in two of
+  them, both with mode 0.
+- VRayCompTex, 105 maps in 19 scenes: operator 0 in 41, 3 in 40, 9 in 12, 10 in 6, 5 in 4, 6 in 2; a multiplier of 1
+  or none stored.
+- VRayEdgesTex, 86 maps in 25 scenes: width type 1 in 70, 0 in 16; thickness 0.002 to 2, 50 in one scene; radius (10)
+  stored as 0 in 49, as the thickness in the others that store it; a map on the thickness in none.
+
 ## Asset metadata
 
 - The files a scene names are listed in the stream `FileAssetMetaData3` (every fixture; empty, 0 bytes, when the
@@ -7286,3 +7413,8 @@ Not shown by any fixture yet, so not stated above:
   Ramp, the factors of a Tiles' variance and the four 3D maps as formulas; Tiles' Random_Shift, Holes and
   Edge_Roughness; the direction V of the ramp's Normal type in a perspective view and its back faces; the ramp's
   parameter 9 (4 in every file) and what a Source Map does.
+- Of [V-Ray's utility maps](#vraydirt-vraycomptex-and-vrayedgestex-measured): what V-Ray 5.2 does with a VRayDirt whose
+  file has no mode (24) but invert_normal 1; its modes 1 to 3 on a surface that reflects, environment_occlusion,
+  thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's
+  operators 7 and 8, and its alpha in other slots than the diffuse one; VRayEdgesTex' roundedCorners_mode 1 and 2, its
+  rounding of angles other than 90 degrees and of an inner corner, and across two objects.
