@@ -116,6 +116,13 @@ tools know how 3ds Max 2020 stores the two names; a file from another version th
 python -I tools/fixtures/blank_cgeo.py tests/fixtures/<name>.cgeo    # the date's digits become 0, in place
 ```
 
+`proxy_old.vrmesh` has the older layout, which nothing here writes: it is derived from `proxies.vrmesh`, and V-Ray's mesh
+of it is the proof (`proxy_layouts.mesh.jsonl`). The same input gives the same bytes:
+
+```powershell
+python -I tools/fixtures/old_vrmesh.py tests/fixtures/proxies.vrmesh tests/fixtures/proxy_old.vrmesh
+```
+
 A committed `.max` is the file its script saved then. A later change to the script that leaves the scene as it was
 (a guard, a comment) is committed without saving the file again, once a run of the changed script gives the same
 oracle and sidecar (`<name>.eval.jsonl`) as the committed ones: the script is the recipe of the scene, not a

@@ -4397,7 +4397,8 @@ Filmic's curves.
 Two geometry classes whose mesh is in a file beside the scene. `proxies` shows both nodes and one `.vrmesh`
 (`proxies.vrmesh`); `proxy_voxels` shows ten VRayProxy nodes and three more files: `proxy_voxels.vrmesh` (three meshes
 in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
-voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`. What only scratch files showed is
+voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`; `proxy_layouts` shows two VRayProxy
+nodes whose files MaxDrop does not read, `proxy_old.vrmesh` and `proxy_hidden.vrmesh`. What only scratch files showed is
 marked *probe*. MaxDrop makes a mesh of both.
 
 | Class | Block 0 |
@@ -4522,6 +4523,16 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   each object in voxels of its own (`proxy_voxels.vrmesh`: one each).
 - A voxel has the mapping channels its mesh has: the pyramid of `proxy_voxels.vrmesh` has none, the sphere only
   channel 1. In 3ds Max's mesh such a voxel's faces have `(0, 0, 0)` at every corner in a channel that another voxel has.
+- 3ds Max's two hidden map channels, -1 (vertex illumination) and -2 (vertex alpha), are stored by the same rule:
+  1000 + k and 2000 + k give 999 with 1999 and 998 with 1998. `proxy_hidden.vrmesh` is V-Ray's export of a box with both
+  (`proxy_layouts`), and V-Ray's mesh of it has them again, corner by corner. MaxDrop takes 1998 for the vertices of a
+  mapping channel 998 and refuses the file ("mapping channel 998 has only one of its two parts"). Six local files are
+  refused for it: 999 in two, 998 in two, 997 and 998 in two. With these channels left out all six equal V-Ray's mesh in
+  vertices, faces and the mapping channels from 0 up (seen only in files not committed; 997: [Open](#open)).
+- Of the two material IDs of channel 6, V-Ray takes the second, the `i32`: `proxies.vrmesh` with the first at 0 and the
+  second at 0 to 11 shows the IDs 1 to 12 (*probe*). The fixtures' are equal. In 8 of 304 local files of version
+  `0x1000`, all without channel 3, they are not, and V-Ray's IDs are the second on every face (seen only in files not
+  committed); MaxDrop reads the first.
 - Channel 7 is a forward difference: the move over the next 8 ticks, scaled to a frame, at 25, 30 and 60 frames per
   second (*probe*). In `proxy_frames.vrmesh` a width that grows by 2 a frame and a height that grows by 10 give 1 and 10.
 - Channel 8: a `u32` count and as many names of mapping channels (`vray_max_channel_0`...), `u32` 0, `u32` 1, a `u32`
@@ -4546,6 +4557,50 @@ channels together. All of that, each offset and each count is checked on the hea
 declared size over 1,032 times the packed one (more than deflate can give) is refused too, and unpacking stops one byte
 past the declared size. Two records that name one voxel, or voxels that overlap, are refused. A sum that does not hold
 is a line in the report, the mesh is read.
+
+### The older .vrmesh layout
+
+A file that starts with `vray` instead of `vrmesh` and a NUL. V-Ray 5.2 reads it like the newer one; MaxDrop refuses it
+today, in a scene ("not a .vrmesh file of the layout V-Ray 5.2 writes") and in a scene pack. `proxy_layouts` shows a
+VRayProxy of one, `proxy_old.vrmesh`. That file is derived: `tools/fixtures/old_vrmesh.py` rewrites `proxies.vrmesh`, for
+nothing here writes the layout as downloaded files have it. V-Ray's own mesh of it (`FixtureLayoutOld` in
+`proxy_layouts.mesh.jsonl`) equals the one of `proxies.vrmesh` (`FixtureProxy` in `proxies.mesh.jsonl`): 8 vertices, 12
+faces, 0 differences.
+
+| | Version `0x1000` | The older layout |
+|---|---|---|
+| Head | `vrmesh` and a NUL, `u32` version, `u64` offset of the voxel tables: 19 bytes | `vray`, `u64` offset of the voxel table: 12 bytes, no version |
+| First voxel | at 19 | at 12 |
+| Voxel table | one per frame, then a `u32` 0 | one, which ends the file: no `u32` 0 after it |
+| Channel flags | the low bits, `0x10` where compressed, `0x400` | the low bits alone |
+| Channel data | mostly zlib streams | as it is |
+| Preview voxel | channels 0, 1, 6, 8, 12 | channels 0 and 1 |
+
+Records, channel heads, the order of a voxel's parts, the sums, the meaning of the channels and the order in which
+3ds Max joins the voxels are those of [The .vrmesh file](#the-vrmesh-file).
+
+Seen only in files not committed (maxdrop-0nh.3): 153 local files of 27 scenes, every byte of each in its place in this
+layout, all of this one variant.
+
+- One table, one preview voxel at its end, 1 to 154 geometry voxels (one in 53 files; 2,122 in all), which follow each
+  other from byte 12 to the table without a gap.
+- A geometry voxel has the channels 0, 1, 6, 3, its mapping channels in pairs, 4, 5, in this order. Mapping channel 1 in
+  2,119 of them, 0 in 332, 2 to 5 in 2 to 23 of them, none in 3. No velocity (7), no names (8, 12).
+- V-Ray 5.2's whole mesh of each file, in an empty scene, against the decode: 153 files, 25,562,778 vertices, 26,318,107
+  faces, 92,372,064 map corners, 0 differences (vertices, faces, smoothing groups, visible edges, material IDs, map
+  corners). In three files map coordinates are not a number, in V-Ray's mesh too (1,721,104 corners).
+- Three of the 18,016 sums do not hold, one each in three files; V-Ray shows the files all the same.
+- In 152 files the bounding box in the preview's record is not that of its vertices: it is that of the geometry voxels
+  in 18 files, in the others one of another place, often of another size too. A geometry voxel's is exact.
+
+V-Ray 5.2 also reads a `vray` file with what the newer layout has: compressed channels, the flag `0x400`, the five
+channels of its preview, a `u32` 0 after the last table or none, two tables for two frames (scratch files made from the
+fixtures: *probe*). A reader needs no more than the other head: flags and tables say the
+rest, the end of the file ends the tables like a 0.
+
+What writes it: nothing in V-Ray 5.2 starts such a file. `vrayMeshExport` has no argument for it (it takes an unknown
+one without a word), `ply2vrmesh` no option. `ply2vrmesh -append` onto a file that starts with `vray` keeps that head,
+but adds compressed channels, the flag `0x400`, a `u32` 0 at the end and its own command line (all *probe*).
 
 ### The .cgeo file
 
@@ -6717,10 +6772,11 @@ Not shown by any fixture yet, so not stated above:
   several CoronaSuns before it stores the name; the size of a CoronaSun's disc, and the realistic sun under a turbidity
   outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; what else no render measured: the end of
   [Corona lights, measured](#corona-lights-measured).
-- Of proxies ([Proxies](#proxies)): the older `.vrmesh` layout, which starts with `vray` in place of `vrmesh`: 64 of the
-  66 files of two downloaded scenes, all of which V-Ray 5.2 opens; MaxDrop refuses it (maxdrop-r9a.24). A `.vrmesh`
-  version other than `0x1000`; what channel flag `0x400` means, the word after a channel of no elements, how the last 1
-  to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3 (0, but an `i32` 1 on the sphere of
+- Of proxies ([Proxies](#proxies)): of the older `.vrmesh` layout ([The older .vrmesh
+  layout](#the-older-vrmesh-layout)) the box of the preview's record, and whether an older V-Ray wrote it otherwise than
+  in the 153 local files; the channels 997 and 1997 (3ds Max 2020 has no map channel -3, and V-Ray's mesh shows none).
+  A `.vrmesh` version other than `0x1000`; what channel flag `0x400` means, the word after a channel of no elements, how
+  the last 1 to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3 (0, but an `i32` 1 on the sphere of
   `proxy_voxels.vrmesh`), the 0 and the 1 between the names of channel 8 and the two 0 of an object in channel 12, what
   the values of `anim_type` do and whether V-Ray moves a frame on by channel 7 or by the step from the frame before (the
   fixture's box grows evenly: both give the same), the channels of a point cloud (10, 100, 200, 300 and 3000 upwards)
