@@ -33,7 +33,8 @@ COMPARED = {(classids.BITMAP_TEX, 14): 77, (classids.VRAY_BITMAP, 31): 14, (clas
             ((0x62C32B8A, 0), 7): 1}  # Speckle: the one whose index the file stores
 # {map class of UNNAMED_COORDS: how many the reader names no target for}, exact too: an owner_slots.py line for the
 # class moves its number to COMPARED and ends its line in UNNAMED_COORDS
-UNNAMED = {(0x62C32B8A, 0): 1, (0x0A845E7C, 0): 1, (0x090B04F9, 0): 1, (0x09312FBE, 0): 1}
+UNNAMED = {(0x62C32B8A, 0): 1, (0x0A845E7C, 0): 1, (0x090B04F9, 0): 1, (0x09312FBE, 0): 1,
+           (0x275B64B5, 0x10D60363): 5}
 
 
 class CoordinatesParity(unittest.TestCase):

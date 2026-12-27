@@ -88,6 +88,7 @@ COUNTS = {
     # skipped: the camera picked in the control (VRayExposureControl below), its active and processBG (transient)
     "exposure_vray": {"Freecamera": (9, 0, 0), "Physical": (56, 0, 0), "VRayPhysicalCamera": (122, 0, 0),
                       "Omnilight": (24, 0, 0), "exposure_control": (10, 3, 0), "renderer": (37, 0, 0)},
+    "vray_utility_maps": {"renderer": (37, 0, 0)},
 }
 
 
