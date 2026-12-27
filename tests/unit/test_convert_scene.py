@@ -36,19 +36,24 @@ from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     SHARP_EDGES_CONTEXTS, SHARP_EDGES_EMESH, CURVES_UNDER_EXTRUDE, BUILT_BELOW, SHARP_EDGES_BASES, SHARP_EDGES_FFD_B,
     SHARP_EDGES_FFD_C, SHARP_EDGES_FFD, SHARP_EDGES_XFORM, SHARP_EDGES_SELECT, SHARP_EDGES_EPOLY, SHARP_EDGES_REST,
     SHARP_EDGES_SMOOTHED_GRIDS, SHARP_EDGES_FLOORS, SHARP_EDGES_PROXIES, SHARP_EDGES_DETACHED_TOP,
+    UNREAD_SHAPES, _shape,
 )
 from maxdrop_unit_tests.stackeval_support import NOISE_REACH  # noqa: E402
 
 
 def _run_py_table(name):
     """A module-level table of tests/blender/tables.py, whose package imports bpy: read from its source."""
-    path = os.path.join(ROOT, "tests", "blender", "tables.py")
+    return _table(os.path.join(ROOT, "tests", "blender", "tables.py"), name)
+
+
+def _table(path, name):
+    """The literal a module of path assigns to name, read from its source."""
     with open(path, encoding="utf-8") as f:
         tree = ast.parse(f.read(), path)
     for stmt in tree.body:
         if isinstance(stmt, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in stmt.targets):
             return ast.literal_eval(stmt.value)
-    raise AssertionError("no %s in tests/blender/tables.py" % name)
+    raise AssertionError("no %s in %s" % (name, path))
 
 
 def _uv_layers(fixture, mesh):
@@ -81,7 +86,7 @@ def _extruded_nodes():
     under an Extrude (an Extrude that is off leaves no eval_verts; test_counts_equal_the_oracle holds that rule to the
     node kinds). The tables are keyed by node name: an extruded object with instances would need its mesh's name."""
     return [(_name(p), o["name"]) for p in FIXTURES for o in _oracle(p)["nodes"]
-            if o["shape"] is not None and o["eval_verts"] is not None and o["name"] not in CURVES_UNDER_EXTRUDE]
+            if _shape(o) is not None and o["eval_verts"] is not None and o["name"] not in CURVES_UNDER_EXTRUDE]
 
 
 class FixtureTables(unittest.TestCase):
@@ -100,6 +105,13 @@ class FixtureTables(unittest.TestCase):
 
     def test_blender_run_uv_layers_lists_every_fixture(self):
         self._same_names(_run_py_table("UV_LAYERS"), "UV_LAYERS of tests/blender/tables.py")
+
+    def test_unread_shapes_are_the_fixture_s(self):
+        """Every table of shape classes MaxDrop does not read yet lists those parametric_objects holds, no other."""
+        nodes = _oracle(os.path.join(ROOT, "tests", "fixtures", "parametric_objects.max"))["nodes"]
+        self.assertEqual({tuple(o["base_class_id"]) for o in nodes if o["shape"] is not None}, UNREAD_SHAPES)
+        self.assertEqual(_run_py_table("UNREAD_SHAPES"), UNREAD_SHAPES)
+        self.assertEqual(_table(os.path.join(ROOT, "tests", "smoke_import.py"), "UNREAD_SHAPES"), UNREAD_SHAPES)
 
     def test_blender_run_extrude_tables_list_every_extruded_object(self):
         nodes = _extruded_nodes()
@@ -187,14 +199,14 @@ class Fixtures(unittest.TestCase):
     def test_counts_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
             for node, o in zip(desc.nodes, oracle["nodes"]):
-                extruded = o["shape"] is not None and o["eval_verts"] is not None \
+                extruded = _shape(o) is not None and o["eval_verts"] is not None \
                     and o["name"] not in CURVES_UNDER_EXTRUDE  # an Extrude on the shape
                 primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES
                 light = tuple(o["base_class_id"] or ()) in LIGHT_CLASSES and o["name"] not in UNBUILT_LIGHTS | EMITTERS
                 proxy = PROXY_COUNTS.get(o["name"])
                 kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or proxy is not None or \
                     o["name"] in EMITTERS else \
-                    conv.CURVE if o["shape"] else conv.LIGHT if light else \
+                    conv.CURVE if _shape(o) else conv.LIGHT if light else \
                     conv.CAMERA if o["camera"] is not None else conv.EMPTY
                 self.assertEqual(node.kind, kind, "%s %s" % (name, node.name))
                 self.assertEqual(node.emitter is not None, o["name"] in EMITTERS, "%s %s" % (name, node.name))
@@ -449,7 +461,7 @@ class Fixtures(unittest.TestCase):
         Bezier midpoint where 3ds Max interpolates it (straight segments included), resolution and bevel."""
         for name, desc, oracle in self.cases:
             for node, o in zip(desc.nodes, oracle["nodes"]):
-                if o["shape"] is None or node.kind == conv.MESH:  # an extruded shape is a mesh
+                if _shape(o) is None or node.kind == conv.MESH:  # an extruded shape is a mesh
                     self.assertIsNone(node.curve)
                     continue
                 label = "%s %s" % (name, node.name)

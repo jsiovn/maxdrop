@@ -118,6 +118,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
     "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
+    "parametric_objects": ["UVMap"],  # a box; its other objects are not read
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -236,7 +237,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
-               "BoneGeometry": "Bone"}  # stack_rest: its bones
+               "BoneGeometry": "Bone",  # stack_rest: its bones
+               "text": "Text"}  # parametric_objects
 FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group, every face flat
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)
@@ -600,3 +602,7 @@ DISPLACED_MATERIALS = {
         "FixtureDCMtlShared": ("FixtureDCMtlSharedA",) + _CORONA,
         "FixtureDCMtlUnevenMtl": (None, "BUMP", "WORLD", 2.5, 0.2, None),  # Corona's move there depends on the direction
         "FixtureDCMtlPlaneMtl": ("FixtureDCMtlPlane", "BUMP", "WORLD", 2.5, 0.2, None)}}
+# the oracle's base_class_id of the shape classes MaxDrop does not read yet: Text, Helix, Star, Donut. A node of one is a
+# placeholder, also under an Extrude (tests/unit/convert_scene_tables_support.py holds the same table)
+UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"),
+                 ("0x00001060", "0x00000000")}

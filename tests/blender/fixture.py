@@ -15,7 +15,7 @@ from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED, LIVE_COUNTS,
     MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES,
     PROXY_COUNTS, SHARP_EDGES,
-    SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
+    SHARP_EDGES_DEFAULT, UNREAD_SHAPES, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs, described
 from .checks_objects import (
@@ -94,12 +94,13 @@ def run_fixture(path, modules):
         if o["camera"] is not None:
             check_camera(label, ob, node, desc, o)
             continue
-        if o["shape"] is not None and node.kind == convert_scene.MESH:
+        shape = None if tuple(o["base_class_id"] or ()) in UNREAD_SHAPES else o["shape"]
+        if shape is not None and node.kind == convert_scene.MESH:
             check_extruded(label, ob, node, o, meters, plan)
             if node.converted:
                 check_converted(label, ob, node, o, meters, desc)
             continue
-        if o["shape"] is not None:
+        if shape is not None:
             check_curve(label, ob, edited_shape(path, o), meters)
             continue
         primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES  # built from its parameters

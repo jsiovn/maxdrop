@@ -35,6 +35,12 @@ chunks = importlib.import_module(_PKG + ".reader.chunks")
 classdir = importlib.import_module(_PKG + ".reader.classdir")
 scene = importlib.import_module(_PKG + ".reader.scene")
 shapes = importlib.import_module(_PKG + ".reader.shapes")
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+_shape = importlib.import_module(_TESTS + ".convert_scene_tables_support")._shape
 TOLERANCE = 1e-4
 
 
@@ -64,13 +70,13 @@ def read_fixture(path):
 class TestFixtures(unittest.TestCase):
     def test_every_fixture_against_the_oracle(self):
         """What 3ds Max's own conversion to an Editable Spline gives (the oracle) equals what the reader reads or
-        makes, knot by knot; a node that is no shape reads as None."""
+        makes, knot by knot; a node that is no shape, or of a class not read yet, reads as None."""
         for path in FIXTURES:
             oracle = _oracle(path)
             with self.subTest(fixture=os.path.basename(path)):
                 got = read_fixture(path)
                 for n in oracle["nodes"]:
-                    sh, want, label = got[n["name"]], n["shape"], n["name"]
+                    sh, want, label = got[n["name"]], _shape(n), n["name"]
                     self.assertEqual(sh is None, want is None, label)
                     if sh is None:
                         continue

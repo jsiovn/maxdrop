@@ -129,6 +129,7 @@ UV_LAYERS = {
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
     "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
+    "parametric_objects": ["UVMap"],  # a box; its other objects are not read
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -219,7 +220,9 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
-                "proxy_layouts": {"VRayProxy": 2}}  # the older .vrmesh layout, and 3ds Max's hidden map channels
+                "proxy_layouts": {"VRayProxy": 2},  # the older .vrmesh layout, and 3ds Max's hidden map channels
+                # parametric_objects: the primitives and the shapes (UNREAD_SHAPES) MaxDrop does not build yet
+                "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4, "Text": 4, "Helix": 3, "Star": 3, "Donut": 2}}
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -527,3 +530,12 @@ PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", "FixtureVoxProxyAInst"},
                     {"FixtureVoxFrames", "FixtureVoxFramesAnim"},
                     {"FixtureGeoProxy", "FixtureGeoAnim", "FixtureGeoPair", "FixtureGeoPairInst"}]
+# the oracle's base_class_id of the shape classes MaxDrop does not read yet: Text, Helix, Star, Donut (parametric_objects).
+# The oracle holds their splines; a node of one is a placeholder, also under an Extrude
+UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"),
+                 ("0x00001060", "0x00000000")}
+
+
+def _shape(o):
+    """The oracle's shape of node o, None for a class of UNREAD_SHAPES: MaxDrop has none for it."""
+    return None if tuple(o["base_class_id"] or ()) in UNREAD_SHAPES else o["shape"]
