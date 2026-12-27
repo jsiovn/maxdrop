@@ -1831,7 +1831,8 @@ them.
 
 ## Primitives
 
-The standard primitives, superclass `0x10`, keep one ParamBlock2 in reference slot 0 and no mesh: 3ds Max builds
+The standard primitives, superclass `0x10`, keep one ParamBlock2 in reference slot 0 (in files of the 3ds Max 2018
+format or newer; [older ones](#primitives-of-files-in-the-3ds-max-2017-format-or-older)) and no mesh: 3ds Max builds
 the mesh from the parameters each time (`convert/primitives/`; ids read on scratch scenes of 3ds Max 2020 with
 every parameter set apart, the meshes compared vertex for vertex with `o.baseObject.mesh` on about 80 of them, then
 the primitives fixture and its `primitives.mesh.jsonl`). Lengths in file units, angles in radians:
@@ -1849,7 +1850,7 @@ the primitives fixture and its `primitives.mesh.jsonl`). Lengths in file units, 
 | Torus `(0x20, 0)` | 0 radius 1, 1 radius 2, 2 rotation, 3 twist, 4 segments, 5 sides, 6 smooth (0 none, 1 groups alternating by side, 2 all, 3 alternating by segment), 7 slice, **8 slice to, 9 slice from** (the other way round from the rest), 10 mapping |
 
 Real-World Map Size is not in the block: `0x2150{0x0100 u32 1, 0x0110{0x0120 the class (classA, classB,
-superclass, 4), 0x0130 u32 flag}}` in the object's chunk; there is no `0x2150` while mapping is off. Read by
+superclass, 4), 0x0130 u32 flag}}` in the object's chunk; there may be no `0x2150` while mapping is off. Read by
 `maxdrop/reader/realworld.py`, as on Extrude and UVW Map.
 
 What 3ds Max builds (the TriMesh; MaxDrop merges two triangles that share an edge hidden in both, each with only that
@@ -1938,6 +1939,54 @@ A Slice whose end lands a float's rounding from U 1 (From 0 To 360, an arc of 0.
 turn from 3ds Max's. Plane's render scale and density act at render time only (built at the viewport size, a line in
 the report). Teapot is not built. A primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can ask for
 any number of segments.
+
+### Primitives of files in the 3ds Max 2017 format or older
+
+Every file saved by 3ds Max 2018 or older that was looked at is one. There Box, Pyramid, Sphere, Cylinder, Cone, Tube
+and Torus keep an old ParamBlock (class `(8, 0)`, superclass `0x8`, [Parameter blocks](#parameter-blocks)) in
+reference slot 0, where MaxDrop finds no ParamBlock2: "no parameter block (reference slot 0)", a placeholder. The save
+format decides, not the 3ds Max that wrote the file. Slot 0 in one scene (the objects of the primitives fixture) saved by 3ds
+Max 2020 in four formats, and in local scenes (maxdrop-0nh.2; seen only in files not committed):
+
+| Class | 3ds Max 2020 as 2017 | as 2018, 2019, 2020 | Local objects (scenes): the 2010 to 2016 formats, 2 files without a version |
+|---|---|---|---|
+| Box | old ParamBlock | ParamBlock2 | 1,940 (62) old |
+| Sphere | old ParamBlock | ParamBlock2 | 1,899 (46) old |
+| Cylinder | old ParamBlock | ParamBlock2 | 1,834 (58) old |
+| Tube | old ParamBlock | ParamBlock2 | 87 (10) old |
+| Torus | old ParamBlock | ParamBlock2 | 62 (9) old |
+| Cone | old ParamBlock | ParamBlock2 | 6 (4) old |
+| Pyramid | old ParamBlock | ParamBlock2 | none |
+| Plane, GeoSphere | ParamBlock2 | ParamBlock2 | 286 (49) and 3 (2), all ParamBlock2 |
+
+The local scenes in the 2018 and 2020 formats (14, all written by 3ds Max 2020) hold a ParamBlock2 on all their 1,286
+objects of the six classes. No local file is in the 2017 format, none in the 2018 format was written by 3ds Max 2018.
+
+**The old index is the ParamBlock2's id** of the table above, for all seven classes, with the same units (lengths in
+file units, angles in radians, hemisphere 0 .. 1) and Torus's slice to (8) before its slice from (9). Read on 22 objects with
+every parameter set apart (each switch on alone in one of them), saved by 3ds Max 2020 as 2017 and as 2020: the same
+values under the same numbers, 22 of 22. 3ds Max 2020 loads its 2017 file with the parameters and meshes it saved. Type
+of each index (0 float, 1 int, 4 bool), the same in the local files but where noted, and the block's `0x0005`:
+
+| Class | `0x0001` | `0x0005` | float | int | bool |
+|---|---|---|---|---|---|
+| Box, Pyramid | 7 | 1, 0 | 0 to 2 | 3 to 6 | |
+| Sphere | 10 | 3 | 0, 3, 8, 9 | 1, 4 to 7 | 2 |
+| Cylinder | 10 | 3 | 0, 1, 7, 8 | 2 to 4, 6, 9 | 5 |
+| Cone | 11 | 2 | 0 to 2, 8, 9 | 3 to 7, 10 | (6 in the 3 Cones of one local file, root container `0x2004`) |
+| Tube | 11 | 1 | 0 to 2, 8, 9 | 3 to 5, 7, 10 | 6 |
+| Torus | 11 | 3 | 0 to 3, 8, 9 | 4 to 7, 10 | |
+
+- Every index is stored, in order. The empty `0x0004` stands on the entries whose ParamBlock2 definition is animatable
+  (flag `0x1`; 23 blocks compared): all but generate mapping coords, and Sphere's 4, 5 and 7.
+- A parameter a controller holds has no value there but a reference of the block (6 local Cylinders, radius and sides;
+  a Cylinder's height animated in the 2017 save).
+- Real-World Map Size is in the object's own `0x2150`, as above. With mapping off some have no `0x2150`, others one whose
+  flag is 0.
+- The modifiers that `maxdrop/convert/` reads from a ParamBlock2 hold one in these files too, in all 11,215 modifier
+  objects of the 104 such scenes read: TurboSmooth, MeshSmooth, Shell, Symmetry, Smooth, Edit Poly, the FFDs and the
+  displacement modifiers of V-Ray and Corona.
+- Not looked at: Teapot (in no local scene).
 
 ## VRayLight
 
@@ -5449,7 +5498,8 @@ parameters. A block may store no entry at all (Standard's dynamics block, 4).
 
 The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 1, 2, 3 or 6; 1 on every
 Noise, Taper and Twist block of stack_basic and stack_noise), then per
-parameter a `0x0002` container: `0x0003` `u32` index, an empty `0x0004` on some (unknown), and the value chunk
+parameter a `0x0002` container: `0x0003` `u32` index, an empty `0x0004` on some (on a primitive's: the animatable
+ones), and the value chunk
 `0x0100` + ParamType: `0x0100` float, `0x0101` int, `0x0104` bool (fixtures: the Bitmap's Placement and Output,
 the Standard material's sampler), `0x0103` point3 (3 `f32`: stack_noise's Noise strength, [Noise](#noise));
 `0x0102` color follows the SDK's ParamType, no fixture has it.
@@ -6487,7 +6537,7 @@ Not shown by any fixture yet, so not stated above:
   - entries in `0x000E` instead of `0x100E`, same layout, in corpus scene A (saved as 3ds Max 2012); scenes A and
     B walk without an issue: 726 and 560 materials and maps, 33,543 and 41,274 stored parameters;
   - not known: the fourth `u32` of an entry, the third `u16` of a `0x0013` record,
-    `0x0005` and `0x0004` of the old ParamBlock, and the value layout of the types no file has shown (the reader
+    `0x0005` of the old ParamBlock, and the value layout of the types no file has shown (the reader
     keeps them as raw bytes).
 - Other root container ids: `0x2014` (the 2012 format, corpus scene A) occurs in the corpus, and the 64-bit
   chunk header (size 0, then a `u64`) in large ones.
