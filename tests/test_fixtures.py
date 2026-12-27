@@ -417,7 +417,8 @@ def cgeo_head(date="Date created: 0000-00-00 00:00:00", length=None):
 
 
 class ProxyFiles(unittest.TestCase):
-    """Files that are not compound files: a .vrmesh and a .cgeo hold their data in zlib streams."""
+    """Files that are not compound files: a .vrmesh and a .cgeo hold their data in zlib streams, a .vrmesh of the older
+    layout as it is."""
     NAMES = {"user name": ["jdoe7"], "computer name": ["box-42"]}
     HEAD = b"vrmesh\0" + struct.pack("<I", 0x1000)
     TOO_LARGE = "unreadable: too large to scan"
@@ -518,7 +519,7 @@ class ProxyFiles(unittest.TestCase):
                 data = f.read()
             self.assertEqual(check_fixture.problems(data), [], os.path.basename(path))
             whole = [stop for _start, stop, _content in check_fixture._zlib_streams(data) if stop is not None]
-            self.assertTrue(whole, "no stream found in " + os.path.basename(path))
+            self.assertEqual(bool(whole), os.path.basename(path) != "proxy_old.vrmesh", os.path.basename(path))
 
     def test_cli_refuses_a_cgeo_without_the_head_it_knows(self):
         with tempfile.TemporaryDirectory() as tmp:

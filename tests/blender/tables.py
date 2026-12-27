@@ -117,6 +117,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
+    "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -230,7 +231,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "corona_proxy": 9,  # the same groups; its proxies: what their file's normals make sharp
                # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
                "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCTurbo": 0, None: 8},
-               "displacement_corona_dense": 0}  # a plane
+               "displacement_corona_dense": 0,  # a plane
+               "proxy_layouts": 9}  # a box of groups 0 (one face), 1 and 6
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -246,6 +248,7 @@ PARTLY_FLAT.update({"FixtureProxy": 1, "FixtureProxyFlip": 1})  # the same face 
 # that face and the pyramid's eight
 PARTLY_FLAT.update({"FixtureVoxProxy" + k: 1 + 8 for k in ("", "A", "B", "AInst", "Flip")})
 PARTLY_FLAT.update({"FixtureGeoSource": 1})  # corona_proxy: its face of group 0
+PARTLY_FLAT.update({"FixtureLayoutSource": 1})  # proxy_layouts: its face of group 0
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,

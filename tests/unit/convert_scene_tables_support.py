@@ -128,6 +128,7 @@ UV_LAYERS = {
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
+    "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -217,7 +218,8 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
-                "proxy_voxels": {"VRayProxy": 2}}  # a file that does not exist and an Alembic one
+                "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
+                "proxy_layouts": {"VRayProxy": 2}}  # the older .vrmesh layout, and 3ds Max's hidden map channels
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -405,7 +407,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "proxy_voxels": ["proxy: 'fixture_missing.abc' not read: an Alembic file",
                            "proxy: 'fixture_missing.vrmesh' not found"] + [
                                "proxy: 'proxy_frames.vrmesh' is animated (2 frames): its first frame is built, its "
-                               "playback is not followed"]}
+                               "playback is not followed"],
+          "proxy_layouts": ["proxy: 'proxy_hidden.vrmesh' not read: mapping channel 998 has only one of its two "
+                            "parts",
+                            "proxy: 'proxy_old.vrmesh' not read: not a .vrmesh file of the layout V-Ray 5.2 writes"]}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -508,6 +513,8 @@ SHARP_EDGES_PROXIES.update({"FixtureVoxProxy": 9 + 12, "FixtureVoxProxyFlip": 9 
 PARTLY_FLAT.update({"FixtureVoxProxy": 1 + 8, "FixtureVoxProxyFlip": 1 + 8})
 # corona_proxy: the edges its file's normals make sharp (tests/unit/test_proxies_corona.py: which)
 SHARP_EDGES_PROXIES.update({"FixtureGeoProxy": 9, "FixtureGeoInches": 9, "FixtureGeoMillimeters": 9})
+SHARP_EDGES_PROXIES.update({"FixtureLayoutSource": 9})  # proxy_layouts: its box has the groups of proxies' one
+PARTLY_FLAT.update({"FixtureLayoutSource": 1})
 # (vertices, faces) of each proxy with a file, from the sidecars: the oracle has none (base_verts null)
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}

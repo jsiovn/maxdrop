@@ -40,7 +40,8 @@ LIGHT_ASSETS = {"lights_photometric": [("Photometric", "fixture_web.ies")],
                 "proxy_voxels": [("ExternalLink", "fixture_missing.abc"), ("ExternalLink", "fixture_missing.vrmesh"),
                                  ("ExternalLink", "proxy_cut.vrmesh"), ("ExternalLink", "proxy_frames.vrmesh"),
                                  ("ExternalLink", "proxy_voxels.vrmesh")],
-                "corona_proxy": [("ExternalLink", "corona_proxy.cgeo")]}  # one record for its six proxies
+                "corona_proxy": [("ExternalLink", "corona_proxy.cgeo")],  # one record for its six proxies
+                "proxy_layouts": [("ExternalLink", "proxy_hidden.vrmesh"), ("ExternalLink", "proxy_old.vrmesh")]}
 # images no material names: vray_dome's dome texture
 DOME_ASSETS = {"vray_dome": [("Bitmap", "fixture_dome.png")],
                # environment: its environment map and V-Ray's GI environment map
