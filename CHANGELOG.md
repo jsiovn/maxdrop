@@ -45,6 +45,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   CoronaBitmap without a size.
 - Textures: a CoronaBitmap with unequal U and V tiling and a W angle is turned before it is tiled, as V-Ray and Corona
   do. It was tiled first, so such a map now lies differently than in a scene imported before.
+- Shapes: a Rectangle, Circle, Ellipse, Arc or NGon with an animated parameter is an empty, with a line that names the
+  parameter. It was drawn with 0 in place of that value, without a line.
 
 ## [1.4.0] - 2026-12-26
 

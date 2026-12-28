@@ -366,6 +366,18 @@ def _stored(chunk, issues):
     return splines, steps, optimize is None or optimize != 0, inner == -1
 
 
+def _values(block):
+    """The _Params of a shape's own block. ChunkError when a controller holds a parameter of an old ParamBlock or its
+    entry has no value that can be read: get() gives None there, as for one not stored, and 0 would be drawn."""
+    if isinstance(block, pblock.ParamBlock):
+        for i in block.indices():
+            if block.controller(i) is not None:
+                raise ChunkError("parameter %d is animated (a controller)" % i)
+            if block.get(i) is None:
+                raise ChunkError("parameter %d has no value" % i)
+    return _Params(block)
+
+
 def _block(scene, refs, slot, superclasses):
     t = refs.get(slot)
     if t is None:
@@ -410,7 +422,7 @@ def read_shape(scene, i):
             params = _block(scene, refs, SLOT_PARAMS, (classids.SC_PARAMETER_BLOCK, classids.SC_PARAMETER_BLOCK2))
             if params is None:
                 raise ChunkError("no parameter block (reference slot 1)")
-            splines = _PARAMETRIC[entry.class_id](_Params(params), issues)
+            splines = _PARAMETRIC[entry.class_id](_values(params), issues)
             interp = _Params(_block(scene, refs, SLOT_INTERPOLATION, (classids.SC_PARAMETER_BLOCK,)))
             steps, optimize, adaptive = interp.number(0, DEFAULT_STEPS), interp.flag(1, True), interp.flag(2)
         render = _render(scene, refs, issues)
