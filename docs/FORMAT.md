@@ -6178,7 +6178,7 @@ The maps of texmap_rules (block 0 each; `convert/texmaps/`):
 
 Checker (maxdrop-o53.1.4, calibrated by maxdrop-o53.3.9) is a Mix of its two sides (map k when set and on, else color k)
 by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where floor(2x), floor(2y) is even) through a box
-filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then tiled (`checker_uv`,
+filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then tiled (`placed_uv`,
 every UVGen's order: a Bitmap's, a VRayBitmap's and a Gradient's since maxdrop-o53.3.12). Measured on the procedurals
 samples ("The procedural maps", below): 2 squares per tile and axis, color 2 on the square at the placed origin, the
 order of tiling and angle, soften 0.3 at tiling 1; the offset's place (subtracted before the tiling) on the gradients
@@ -6797,10 +6797,10 @@ FixtureProcedurals):
   coords are that UVGen class: maxdrop-o53.3.12 places them S R as well (`placed_uv`, the builder's `uv_transform`: two
   Mapping nodes when an angle is set, the turn about (0.5, 0.5) + offset, then the tiling). No committed Bitmap has
   unequal tiling with an angle and a render to check it against (vray_maps' bitmaps have both, no render): the order is
-  the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, keeps R S (one node; its
-  order with unequal tiling and an angle not measured). Measured since (maxdrop-0nh.8,
+  the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, kept R S
+  until maxdrop-0nh.17. Measured since (maxdrop-0nh.8,
   [Real-world scale](#real-world-scale-measured)): S R on a Bitmap with real-world scale, and on a CoronaBitmap with
-  it and without.
+  it and without, which MaxDrop now places so.
 - Soften: on the stored colors, FixtureCheckerSoft is color 1 + (color 2 - color 1) p, p = 0.5 + 0.5 Sx Sy, S(a) =
   (T(a + s) - T(a - s)) / (2 s), T(a) = |2 fract((a - 1) / 2) - 1| (Blender's PINGPONG at scale 1), a = 2x or 2y, s
   the soften: a box filter soften of a tile wide across each edge, the two axes multiplied (at a corner the cell
@@ -6831,7 +6831,7 @@ and `gradients_gamma.maps.jsonl` as procedurals writes its samples, from the sav
 - FixtureGradientTiledLinear (U / V tiling 2, offset (0.37, 0.13)) and FixtureGradientTiledRadial (tiling 2, offset
   (-0.12, 0.38); the offsets keep every cell center 0.05 from a seam under each candidate below) are within 0.004 /
   255 on every cell of (x, y) = (0.5, 0.5) + S ((u, v) - (0.5, 0.5) - offset), wrapped to the tile (fract): the offset
-  subtracted before the tiling, as `checker_uv` places it. The other candidates (the offset added, or added or
+  subtracted before the tiling, as `placed_uv` places it. The other candidates (the offset added, or added or
   subtracted after the tiling; a mirror or a clamp in place of fract) are 151.9 / 255 off or more on the linear one;
   on the radial one, symmetric about the tile center, a mirror fits as well.
 - FixtureGradientGammaFlat, three 128 swatches, reads 0.501961 on every cell, the internal value of a 128 swatch
@@ -7291,7 +7291,8 @@ its tiling says.
   the switch on with tiling 2.5 x 2, tiles such UVs from their origin.
 - **A CoronaBitmap's order** is measured with it: turned first, then tiled (S R), with the switch on
   (FixtureRWCoronaTurned) and off (FixtureRWCoronaPlain, 2.5 x 2 with W 30: 0 of 200 points wrong per box; tiled first,
-  what MaxDrop draws, 71). So is a Bitmap's with the switch on (FixtureRWBitmapTurned), and the offset's place before
+  what MaxDrop drew before maxdrop-0nh.17, 71).
+  So is a Bitmap's with the switch on (FixtureRWBitmapTurned), and the offset's place before
   the turn.
 
 | Map | Stored | Color changes along y = 12.75 on FixtureRWBoxOn, to half a unit |
@@ -7304,9 +7305,13 @@ Not committed: the same picture in a scene in inches (a size of 80 inches on a b
 for the Bitmap, the VRayBitmap and the CoronaBitmaps, turned or not (the points off the rule, at most 9 of 200, all
 within 1.5 units of a cell border).
 
-*MaxDrop today* tiles a map with the switch on about the tile center, with a line in the report: a UVGen's has the
-right size; without an angle it is moved by (1 - tiling) / 2 of a tile, so it is right at tiling 1 x 1, and with one it
-also turns about another point; a CoronaBitmap's size is taken for a tiling.
+*MaxDrop* places a Bitmap, a VRayBitmap, a Checker and a CoronaBitmap with the switch on by this rule (maxdrop-0nh.17:
+`placed_uv` and the builder's `uv_transform`, about `Mapping.pivot`, 0 with the switch and 0.5 without);
+`tests/unit/test_texmaps_realworld.py` holds it against every point of the sidecar. What the rule is not measured for is
+tiled about the tile center, with a line in the report: the switch with a U or V angle, in the plane VW or WU, in
+environment mapping, on object or world XYZ or the vertex colors, on a Gradient, and a CoronaBitmap whose size is 0 or
+not a finite number. A material's displacement slot is placed as its other slots, so that the relief stays on the
+picture (the slot itself is not measured); a displacement modifier refuses such a map.
 
 Seen only in files not committed (43 local scenes; maps counted as objects of the file): 708 maps with the switch on,
 626 Bitmaps, 53 VRayBitmaps of the older name VRayHDRI, 11 CoronaBitmaps, 7 VRayBitmaps, 5 Tiles, 3 CoronaMixes, 2
@@ -7620,7 +7625,7 @@ Not shown by any fixture yet, so not stated above:
 - Of [real-world scale](#real-world-scale-measured): a U or V angle with it, a Bitmap without it with unequal tiling
   and a W angle (its turn about the tile center is the Checker's and the CoronaBitmap's), a UVGen's planes other than
   UV, and the procedural maps other than Checker (Tiles and Gradient are seen with it in local files); a map with it in
-  the environment, on a dome light or in a displacement slot.
+  the environment, on a dome light or in a displacement slot (a material's: drawn by the rule all the same).
 - Of [a map behind a Color Correction in the environment](#a-map-behind-a-color-correction-in-the-environment-measured):
   a Bitmap in screen environment mapping, what 24 local scenes have in the slot, 21 of them behind a Color Correction; a
   Color Correction there with the gamma on, over a VRaySky, or with advanced lightness; RGB Tint, Output, Mix and

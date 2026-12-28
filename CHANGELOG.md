@@ -38,6 +38,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - V-Ray proxies: a `.vrmesh` whose two material IDs per face differ shows its materials. MaxDrop read the first, 0 on
   most faces of such a file, so they got the first material of a Multi/Sub-Object; it now reads the second, as V-Ray
   does.
+- Textures: a Bitmap, VRayBitmap, Checker or CoronaBitmap with **Use Real-World Scale** on is placed by its size and
+  offset in the scene's units, as V-Ray draws it. It was drawn about the wrong point, a CoronaBitmap also at a wrong
+  size, with the line "real-world scale, its tiling in scene units not converted". That line stays for what is not
+  measured: a U or V angle, another plane than UV, environment or XYZ mapping, the vertex colors, a Gradient.
+- Textures: a CoronaBitmap with unequal U and V tiling and a W angle is turned before it is tiled, as V-Ray and Corona
+  do. It was tiled first, so such a map now lies differently than in a scene imported before.
 
 ## [1.4.0] - 2026-12-26
 
