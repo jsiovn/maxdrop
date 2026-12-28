@@ -3,8 +3,8 @@
 What MaxDrop's reader (`maxdrop/reader/`) relies on, written down only once a committed fixture shows it. Each fact
 names the fixture (`tests/fixtures/<name>.max`, whose 3ds Max oracle is `<name>.oracle.json`, see
 [ORACLE.md](ORACLE.md)); the tests named here keep the facts true. Every fixture was saved by 3ds Max 2020 (file
-version 22000), in its own format but saved_as_2017, saved_as_2018 and saved_as_2019 (formats 19000, 20000,
-21000). What only other files have shown is listed under [Open](#open), not here.
+version 22000), in its own format but saved_as_2017 and primitives_2017 (format 19000), saved_as_2018 and
+saved_as_2019 (20000, 21000). What only other files have shown is listed under [Open](#open), not here.
 
 ## Chunks
 
@@ -1460,7 +1460,8 @@ block at slot 0:
 | Star `(0x1995, 0)` | 0 radius 1, 1 radius 2, 2 points (int), 3 distort (degrees), 4 fillet 1, 5 fillet 2 | interpolation | no | 7e-5 |
 | Donut `(0x1060, 0)` | 0 radius 1, 1 radius 2 | interpolation | no | 3e-5 |
 
-The rendering block has 28 entries in the fixture, 23 in every local file and in a scratch save as 2017 or 2018.
+The rendering block has 28 entries in the fixture, 23 in the 3ds Max 2017 format (FixtureText17 of the fixture
+primitives_2017), in every local file and in a scratch save as 2018.
 
 - **Donut**: the Circle's knots with radius 1, then with radius 2, both counterclockwise and closed, also when
   radius 2 is the larger one (FixtureDonutSwap).
@@ -1519,8 +1520,8 @@ layouts:
 | 255 (23) | older: `0x1000` font name and `0x1010` string, 8-bit text after its `u32` count, other characters as `\U+XXXX`; a glyph's `0x1000` is the character code, `0x10000000` + the code for an escape; CR and LF have a glyph too; no `0x1035`. Every character of every string has its glyph |
 | 65 (8) | the older one without any `0x1030`, on strings that are not empty: the outlines are not in the file, only a font could give them |
 
-The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. A scratch save as 2017,
-2018 or 2019 keeps this one, so no file made here shows the older one.
+The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. 3ds Max 2020 keeps this one
+when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one.
 
 ## Extrude
 
@@ -2061,8 +2062,12 @@ any number of segments.
 Every file saved by 3ds Max 2018 or older that was looked at is one. There Box, Pyramid, Sphere, Cylinder, Cone, Tube
 and Torus keep an old ParamBlock (class `(8, 0)`, superclass `0x8`, [Parameter blocks](#parameter-blocks)) in
 reference slot 0, where MaxDrop finds no ParamBlock2: "no parameter block (reference slot 0)", a placeholder. The save
-format decides, not the 3ds Max that wrote the file. Slot 0 in one scene (the objects of the primitives fixture) saved
-by 3ds Max 2020 in four formats, and in local scenes (maxdrop-0nh.2; seen only in files not committed):
+format decides, not the 3ds Max that wrote the file. The fixture primitives_2017 is one, saved as 2017 by 3ds Max 2020:
+14 objects of the seven classes, a Plane, a GeoSphere, two ChamferBoxes, two ChamferCyls and a Text, their parameters
+by id in `primitives_2017.params.jsonl`, 3ds Max's meshes in `primitives_2017.mesh.jsonl`;
+`tests/unit/test_primitives_2017.py` checks what is said of it here. Slot 0 in it, in the objects of the primitives
+fixture saved in the newer formats (maxdrop-0nh.2; as 2018 and 2019 not committed), and in local scenes (seen only in
+files not committed):
 
 | Class | 3ds Max 2020 as 2017 | as 2018, 2019, 2020 | Local objects (scenes): the 2010 to 2016 formats, 2 files without a version |
 |---|---|---|---|
@@ -2081,10 +2086,11 @@ written by 3ds Max 2018.
 
 **The old index is the ParamBlock2's id** of the table under [Primitives](#primitives), for all seven classes, with
 the same units (lengths in file units, angles in radians, hemisphere 0 .. 1) and Torus's slice to (8) before its slice
-from (9). Read on 22 scratch objects (not committed) with every parameter set apart (each switch on alone in one of
-them), saved by 3ds Max 2020 as 2017 and as 2020: the same values under the same numbers, 22 of 22. 3ds Max 2020 loads
-its 2017 file with the parameters and meshes it saved. Type of each index (0 float, 1 int, 4 bool), the same in the
-local files but where noted, and the block's `0x0005`:
+from (9). primitives_2017's 14 blocks hold the values of the ParamBlock2s 3ds Max 2020 has in memory under the same
+numbers (136 compared, 0 different), and so did 22 scratch objects with every parameter set apart (each switch on alone
+in one of them), saved as 2017 and as 2020. 3ds Max 2020 loads its 2017 file with the parameters and meshes it saved
+(scratch). Type of each index (0 float, 1 int, 4 bool) in the fixture, the same in the local files but where noted, and
+the block's `0x0005`:
 
 | Class | `0x0001` | `0x0005` | float | int | bool |
 |---|---|---|---|---|---|
@@ -2097,12 +2103,12 @@ local files but where noted, and the block's `0x0005`:
 | Torus | 11 | 3 | 0 to 3, 8, 9 | 4 to 7, 10 | |
 
 - Every index is stored, in order. The empty `0x0004` stands on the entries whose ParamBlock2 definition is animatable
-  (flag `0x1`; 23 blocks compared): all but generate mapping coords, and Sphere's 4, 5 and 7.
-- A parameter a controller holds has no value there but a reference of the block (6 local Cylinders, radius and sides;
-  a Cylinder's height animated in the 2017 save).
+  (flag `0x1`; 23 blocks compared): all but generate mapping coords, and Sphere's 4, 5 and 7 (primitives_2017).
+- A parameter a controller holds has no value there but a reference of the block (FixtureCylinder17Anim's height, a
+  Bezier Float at the block's slot 0; 6 local Cylinders, radius and sides).
 - Real-World Map Size is in the object's own `0x2150`, as above. With mapping off 823 of the 899 local objects with an
-  old block have no `0x2150` and 76 one whose flag is 0; newer files have both as well (FixtureBoxNoMap has none, 14
-  objects of the scratch save as 2020 a flag of 0).
+  old block have no `0x2150` and 76 one whose flag is 0, as FixtureBox17NoMap has; newer files have both as well
+  (FixtureBoxNoMap has none, 14 objects of the scratch save as 2020 a flag of 0).
 - The modifiers that `maxdrop/convert/` reads from a ParamBlock2 hold one in these files too, in all 11,215 modifier
   objects of the 104 such scenes read: TurboSmooth, MeshSmooth, Shell, Symmetry, Smooth, Edit Poly, the FFDs (one
   FFD(cyl) only) and VRayDisplacementMod. No such scene holds a CoronaDisplacementMod.
@@ -2120,8 +2126,10 @@ Real-World Map Size in the object's `0x2150`:
 | ChamferBox `(0x1AD73F40, 0x48EA0F97)` | 0 length (Y), 1 width (X), 2 height, 3 fillet, 4 length segments, 5 width segments, 6 height segments, 7 fillet segments, 8 mapping, 9 smooth |
 | ChamferCyl `(0x7B9A546E, 0x21A446A1)` | 0 radius, 1 height, 2 fillet, 3 height segments, 4 fillet segments, 5 sides, 6 cap segments, 7 smooth, 8 slice, 9 slice from, 10 slice to (radians), 11 mapping |
 
-In the 3ds Max 2017 format slot 0 is an old ParamBlock whose index is the id above, with the same values (the fixture
-saved as 2017 by 3ds Max 2020, not committed; as 2018 and 2019 a ParamBlock2 as well). Local files (seen only in
+In the 3ds Max 2017 format slot 0 is an old ParamBlock whose index is the id above, with the same values (two of each in
+the fixture primitives_2017: 44 values compared, 0 different; saved as 2018 and 2019 a ParamBlock2, scratch). Its types
+and `0x0005`: ChamferBox 0 to 3 float, 4 to 9 int, `0x0005` 1; ChamferCyl 0 to 2, 9 and 10 float, 3 to 8 and 11 int,
+`0x0005` 0; the empty `0x0004` on all but ChamferBox's 8 and 9 and ChamferCyl's 11. Local files (seen only in
 files not committed): 94 of 111 ChamferBoxes (21 scenes) and 140 of 147 ChamferCyls (14 scenes) have the old block.
 
 **Vertex positions** follow from the parameters; a scratch calculation gives the fixture's within 1e-5, both ways
@@ -5935,10 +5943,10 @@ Transient parameters are mostly not stored (VRayMtl: 25 of the 80 parameters of 
 (VRayMtl's alias 56 in block 5, VRayBlendMtl `blend_0`...): the parity test does not compare transient
 parameters. A block may store no entry at all (Standard's dynamics block, 4).
 
-The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 1, 2, 3 or 6, 0 on a Pyramid's; 1 on every
+The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 1, 2, 3 or 6, 0 on a Pyramid's and a ChamferCyl's; 1 on every
 Noise, Taper and Twist block of stack_basic and stack_noise), then per
 parameter a `0x0002` container: `0x0003` `u32` index, an empty `0x0004` on some (on a primitive's: the animatable
-ones, seen only in files not committed), and the value chunk
+ones, primitives_2017), and the value chunk
 `0x0100` + ParamType: `0x0100` float, `0x0101` int, `0x0104` bool (fixtures: the Bitmap's Placement and Output,
 the Standard material's sampler), `0x0103` point3 (3 `f32`: stack_noise's Noise strength, [Noise](#noise));
 `0x0102` color follows the SDK's ParamType, no fixture has it.
@@ -7330,8 +7338,8 @@ Not shown by any fixture yet, so not stated above:
   - not known: the fourth `u32` of an entry, the third `u16` of a `0x0013` record,
     `0x0005` of the old ParamBlock and its `0x0004` on other blocks than a primitive's, and the value layout of the types no file has shown (the reader
     keeps them as raw bytes).
-- The primitives' old ParamBlock: [Primitives of files in the 3ds Max 2017 format or
-  older](#primitives-of-files-in-the-3ds-max-2017-format-or-older), all of it seen only in files not committed.
+- The primitives' old ParamBlock as an older 3ds Max wrote it: [Primitives of files in the 3ds Max 2017 format or
+  older](#primitives-of-files-in-the-3ds-max-2017-format-or-older); the fixture there is a save of 3ds Max 2020.
 - Other root container ids: `0x2014` (the 2012 format, corpus scene A) occurs in the corpus, and the 64-bit
   chunk header (size 0, then a `u64`) in large ones.
 - Files of 3ds Max 2010 to 2012: none has been read (of 3ds Max 2009 and older 71 have:
