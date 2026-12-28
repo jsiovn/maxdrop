@@ -8,6 +8,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+### Added
+
+- V-Ray proxies: a `.vrmesh` of the older V-Ray layout, common in downloaded scenes, is read as a newer one is, out of a
+  scene pack too: its proxies import as meshes where they were empties. A `.vrmesh` that holds 3ds Max's vertex
+  illumination or alpha is read too, without these two; it was refused ("mapping channel 998 has only one of its two
+  parts").
+
 ### Fixed
 
 - Modifiers: an Edit Poly in which a move was begun and let go without moving anything is read. It was not applied, with

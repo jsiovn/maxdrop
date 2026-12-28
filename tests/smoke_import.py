@@ -170,7 +170,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "exposure_control.max": 1,  # FixtureCtlManual's white balance
                   "proxy_voxels.max": 2,  # its animated file, its .abc
                   "corona_proxy.max": 1,  # the point cloud of its file
-                  "proxy_layouts.max": 2,  # its two files, not read
+                  "proxy_layouts.max": 0,  # its two files read: the older layout, 3ds Max's hidden map channels
                   "environment_wrapped.max": 2,  # its Color Corrections, in the slot and in the GI override
                   "stack_epoly_b.max": 0,  # stack_epoly_b: every Edit Poly applied
                   "primitives_2017.max": 15}  # its primitives with an old ParamBlock
@@ -188,7 +188,6 @@ MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4 - 2, "displacement_vray_d
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
                         "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
-                        "proxy_layouts.max": 2,  # two VRayProxy of files that are not read
                         "parametric_objects.max": 20,  # its primitives and shapes (UNREAD_SHAPES)
                         "compounds_helpers.max": 16,  # its compound objects, V-Ray planes and Points
                         "particle_flow.max": 13,  # the nodes of its Particle Flow
@@ -200,8 +199,6 @@ UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exis
 # has its own, proxies its displacement modifiers' two
 PROXYLESS = {"proxies.max": (3, 2, 3), "proxy_voxels.max": (10, 1, 5), "corona_proxy.max": (6, 0, 3)}
 PROXYLESS.update({"proxy_layouts.max": (2, 0, 2)})
-# the same of a fixture imported from a pack with its proxy files, one of which the unpack refuses (as_pack)
-REFUSED_IN_PACK = {"proxy_layouts.max": (2, 1, 1)}  # the older .vrmesh layout
 # fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
 # with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
 LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
@@ -368,12 +365,11 @@ def only_known_gaps(body):
 
 
 @contextlib.contextmanager
-def without_proxy_files(name, counts=PROXYLESS):
-    """The counts of fixture name in FIXTURE are those without its proxy files (counts: a table like PROXYLESS)
-    meanwhile."""
+def without_proxy_files(name):
+    """The counts of fixture name in FIXTURE are those without its proxy files (PROXYLESS) meanwhile."""
     before = dict(FIXTURE)
-    if not argv and name in counts:
-        FIXTURE["placeholders"], FIXTURE["issues"], FIXTURE["unfound"] = counts[name]
+    if not argv and name in PROXYLESS:
+        FIXTURE["placeholders"], FIXTURE["issues"], FIXTURE["unfound"] = PROXYLESS[name]
     try:
         yield
     finally:
@@ -461,9 +457,8 @@ def as_pack(max_path, scratch, images_of_max, archive, ops):
         f.write(b"\x89PNG\r\n\x1a\n not used")
     entries.append((stem + "/unused/" + UNUSED, unused))
     zip_path = make_zip(os.path.join(folder, stem + ".zip"), entries)
-    with without_proxy_files(name, REFUSED_IN_PACK):
-        images = import_one(zip_path, "%s in a .zip (%d map and proxy files)" % (name, len(entries) - 2), max_name=name,
-                            pack_name=os.path.basename(zip_path))
+    images = import_one(zip_path, "%s in a .zip (%d map and proxy files)" % (name, len(entries) - 2), max_name=name,
+                        pack_name=os.path.basename(zip_path))
     check("%s in a .zip: no fewer images than from the .max" % name, images >= images_of_max,
           "%d from the .zip, %d from the .max" % (images, images_of_max))
     proxies = len({archive.name_key(arc.rsplit("/", 1)[-1]) for arc, _full in entries if archive.is_proxy(arc)})

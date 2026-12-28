@@ -8,6 +8,7 @@ sidecars tests/fixtures/*.mesh.jsonl), files written by vrmesh_support, and dama
     python -I -m unittest discover tests
 """
 import importlib
+import importlib.util
 import io
 import json
 import os
@@ -26,7 +27,7 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.vrmesh_support import (  # noqa: E402 (after the loader)
-    channel, GEOMETRY, grid, HEAD, mesh_channels, PREVIEW, voxel, vrmesh, words,
+    channel, GEOMETRY, grid, HEAD, mesh_channels, older, OLDER_HEAD, PREVIEW, voxel, vrmesh, words,
 )
 
 try:
@@ -44,11 +45,19 @@ if _PKG not in sys.modules:
 vr = importlib.import_module(_PKG + ".reader.vrmesh")
 geometry = importlib.import_module(_PKG + ".reader.geometry")
 errors = importlib.import_module(_PKG + ".reader.errors")
+_spec = importlib.util.spec_from_file_location("old_vrmesh", os.path.join(ROOT, "tools", "fixtures", "old_vrmesh.py"))
+old_vrmesh = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(old_vrmesh)
 
 POSITION = 1e-4  # the sidecars have 6 significant digits
 VERTS = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
 FACES = [(0, 1, 2), (0, 2, 3)]
 UVW = [(0, 0, 0), (1, 0, 0), (1, 1, 0)]
+
+
+def file_bytes(name):
+    with open(os.path.join(FIXTURES, name + ".vrmesh"), "rb") as f:
+        return f.read()
 
 
 def load(data, **options):
@@ -93,7 +102,7 @@ class Fixtures(unittest.TestCase):
         self.assertEqual((data.material_ids + 1).tolist(), [f["mat"] for f in faces])
         self.assertEqual((~data.hidden).reshape(-1, 3).astype(int).tolist(), [f["vis"] for f in faces])
         for k, key in ((1, "uv"), (3, "uv3")):
-            if faces[0][key] is None:
+            if faces[0].get(key) is None:
                 self.assertNotIn(k, data.maps)
                 continue
             mc = data.maps[k]
@@ -132,6 +141,25 @@ class Fixtures(unittest.TestCase):
         self.assertEqual(len(numpy.unique(p.data.positions, axis=0)), 35)  # the cut's vertices are double
         self._same(p.data, lines["FixtureVoxCut", 0])
 
+    def test_the_older_layout(self):
+        p = self._read("proxy_old")
+        self.assertEqual(p.frames, 1)
+        self._same(p.data, sidecar("proxy_layouts")["FixtureLayoutOld", 0])
+
+    def test_the_hidden_map_channels(self):
+        p = self._read("proxy_hidden")
+        self.assertEqual(list(p.data.maps), [1])
+        self._same(p.data, sidecar("proxy_layouts")["FixtureLayoutHidden", 0])
+
+    def test_several_voxels_in_the_older_layout(self):
+        """Derived from V-Ray's files: the reference is V-Ray's mesh of those."""
+        for name, node in (("proxy_voxels", "FixtureVoxProxy"), ("proxy_cut", "FixtureVoxCut")):
+            data = old_vrmesh.derive(file_bytes(name))
+            self.assertEqual(data[:4], b"vray")
+            p = load(data)
+            self.assertEqual((p.frames, p.notes), (1, []), name)
+            self._same(p.data, sidecar("proxy_voxels")[node, 0])
+
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Written(unittest.TestCase):
@@ -165,6 +193,40 @@ class Written(unittest.TestCase):
         self.assertEqual(load(data).frames, 2)
         with self.assertRaisesRegex(vr.VrmeshError, "no frame 3: it has 2"):
             load(data, frame=2)
+
+    def test_the_older_head_over_what_the_newer_layout_has(self):
+        """V-Ray 5.2 reads such files (maxdrop-0nh.3): packed channels, a closing 0 or none, two frames."""
+        shifted = [(x + 1, y, z) for x, y, z in VERTS]
+        for write in (vrmesh, older):
+            for packed in (True, False):
+                frames = [[(GEOMETRY, voxel(mesh_channels(v, FACES, ids=[2, 5], packed=packed))), (PREVIEW, b"none")]
+                          for v in (VERTS, shifted)]
+                for end in (b"", bytes(4)):
+                    with self.subTest(write=write.__name__, packed=packed, end=end):
+                        data = write(frames, end=end)
+                        for k in (0, 1):
+                            p = load(data, frame=k)
+                            self.assertEqual((p.frames, p.notes), (2, []))
+                            self.assertEqual(p.data.positions.tolist(), [list(v) for v in (VERTS, shifted)[k]])
+                            self.assertEqual(p.data.material_ids.tolist(), [2, 5])
+
+    def test_channels_990_to_999_are_no_mapping_channels(self):
+        """3ds Max's hidden channels -1 and -2 are 999 with 1999 and 998 with 1998."""
+        def pair(k):
+            return [channel(1000 + k, 12, words([.5] * 9, "f"), 0x401),
+                    channel(2000 + k, 12, words([0, 1, 2, 2, 1, 0], "i"), 0x402)]
+        for hidden in ([channel(cid, 12, bytes(36)) for cid in (990, 997, 998, 999, 1990, 1997, 1998, 1999)],
+                       [channel(1998, 12, bytes(36))], [channel(998, 12, bytes(36))], pair(990), pair(999)):
+            p = load(vrmesh([[(GEOMETRY, voxel(quad() + hidden))]]))
+            self.assertEqual((p.notes, list(p.data.maps)), ([], [1]))
+        self.assertEqual(list(load(vrmesh([[(GEOMETRY, voxel(quad() + pair(989)))]])).data.maps), [1, 989])
+        for half in pair(989):
+            with self.assertRaisesRegex(vr.VrmeshError, "mapping channel 989 has only one of its two parts"):
+                load(vrmesh([[(GEOMETRY, voxel(quad() + [half]))]]))
+
+    def test_the_visible_edges_are_three_bits(self):
+        p = load(older([[(GEOMETRY, voxel(mesh_channels(VERTS, FACES, visible=[4096 + 64 + 16 + 5, 64])))]]))
+        self.assertEqual(p.data.hidden.tolist(), [False, True, False] + [True] * 3)
 
     def test_a_wrong_sum_is_a_note(self):
         p = load(with_channel(1, channel(1, 12, words([0, 1, 2, 0, 2, 3], "i"), 0x402, stored=1)))
@@ -234,19 +296,28 @@ class Damaged(unittest.TestCase):
             load(data, **options)
 
     def test_cut_short_anywhere(self):
-        with open(os.path.join(FIXTURES, "proxies.vrmesh"), "rb") as f:
-            files = [f.read(), vrmesh([[(GEOMETRY, voxel(quad(packed=False))), (PREVIEW, b"")]] * 2)]
-        for data in files:
+        """Refused, but where a voxel table ends: a file without the closing 0 is one, of the frames before the cut."""
+        frames, table = [[(GEOMETRY, voxel(quad(packed=False))), (PREVIEW, b"")]] * 2, 4 + 2 * 36
+        for data, whole in ((file_bytes("proxies"), {4: 1}), (vrmesh(frames), {4: 2, 4 + table: 1}),
+                            (file_bytes("proxy_old"), {}), (older(frames), {table: 1})):
             load(data)
             for n in range(len(data)):
-                with self.assertRaises(vr.VrmeshError, msg="%d of %d bytes" % (n, len(data))):
-                    load(data[:n])
+                with self.subTest("%d of %d bytes" % (n, len(data))):
+                    if len(data) - n in whole:
+                        self.assertEqual(load(data[:n]).frames, whole[len(data) - n])
+                    else:
+                        self.assertRaises(vr.VrmeshError, load, data[:n])
+
+    def test_a_count_cut_short_behind_the_last_table(self):
+        for write in (vrmesh, older):
+            for n in (1, 2, 3):
+                self._refused(write([[(GEOMETRY, voxel(quad()))]], end=bytes(n)), "ends inside its voxel tables")
 
     def test_a_changed_byte(self):
         """Seeded: each a mesh or a VrmeshError, never another exception."""
         rng = random.Random(9)
-        for packed in (True, False):
-            data = vrmesh([[(GEOMETRY, voxel(quad(packed=packed)))] * 2])
+        for write, packed in ((vrmesh, True), (vrmesh, False), (older, False)):
+            data = write([[(GEOMETRY, voxel(quad(packed=packed)))] * 2])
             for _ in range(3000):
                 bad = bytearray(data)
                 for _k in range(rng.choice((1, 1, 4))):
@@ -260,8 +331,8 @@ class Damaged(unittest.TestCase):
         self.assertTrue(issubclass(vr.VrmeshError, errors.MaxFileError))
 
     def test_not_a_vrmesh(self):
-        self._refused(b"", "not a .vrmesh file of the layout V-Ray 5.2 writes")
-        self._refused(b"Ogawa" + bytes(100), "not a .vrmesh file of the layout V-Ray 5.2 writes")
+        for data in (b"", b"Ogawa" + bytes(100), b"vrmesh" + bytes([1]) * 100, b"vra"):
+            self._refused(data, "not a .vrmesh file of a layout MaxDrop reads")
         self._refused(vrmesh([[(GEOMETRY, voxel(quad()))]], version=0x2001), r"version 0x2001 is not read \(only 0x1000\)")
 
     def test_a_missing_file(self):
@@ -270,7 +341,7 @@ class Damaged(unittest.TestCase):
                 vr.read(os.path.join(folder, "none.vrmesh"))
             empty = os.path.join(folder, "empty.vrmesh")
             open(empty, "wb").close()
-            with self.assertRaisesRegex(vr.VrmeshError, "not a .vrmesh file of the layout V-Ray 5.2 writes"):
+            with self.assertRaisesRegex(vr.VrmeshError, "not a .vrmesh file of a layout MaxDrop reads"):
                 vr.read(empty)
 
     def test_offsets(self):
@@ -280,6 +351,19 @@ class Damaged(unittest.TestCase):
         for at in (0, HEAD - 1, HEAD + len(good), 1 << 40, (1 << 64) - 1):  # the head, the tables, past the end
             self._refused(vrmesh([[(GEOMETRY, at), (PREVIEW, good)]]), "a voxel at")
         self._refused(vrmesh([[(GEOMETRY, good), (GEOMETRY, HEAD + 4)]]), "overlaps")
+
+    def test_offsets_in_the_older_layout(self):
+        """Four bytes are a weak sign: a text can start with them, the offset behind them is then far past its end."""
+        good = voxel(quad(packed=False))
+        size = len(older([[(GEOMETRY, good)]]))
+        for at in (0, OLDER_HEAD - 1, size - 3, size, 1 << 40, (1 << 64) - 1):
+            self._refused(older([[(GEOMETRY, good)]], tables=at), "its voxel tables are at %d, outside the file's %d "
+                                                                  "bytes" % (at, size))
+        self._refused(b"vray settings of this scene, one a line", "its voxel tables are at")
+        self._refused(b"vray", "the file ends inside its head")
+        for at in (0, OLDER_HEAD - 1, OLDER_HEAD + len(good), 1 << 40, (1 << 64) - 1):
+            self._refused(older([[(GEOMETRY, at), (PREVIEW, good)]]), "a voxel at")
+        self._refused(older([[(GEOMETRY, good), (GEOMETRY, OLDER_HEAD + 4)]]), "overlaps")
 
     def test_records_naming_one_voxel(self):
         good = voxel(quad())

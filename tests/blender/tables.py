@@ -117,7 +117,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
-    "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
+    # a box and a proxy of its file, channel 1 alone; the proxy of the older layout has those of proxies' file
+    "proxy_layouts": {"FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"], None: ["UVMap"]},
     "parametric_objects": ["UVMap"],  # a box; its other objects are not read
     "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
@@ -244,7 +245,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
                "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCTurbo": 0, None: 8},
                "displacement_corona_dense": 0,  # a plane
-               "proxy_layouts": 9,  # a box of groups 0 (one face), 1 and 6
+               "proxy_layouts": 9,  # a box of groups 0 (one face), 1 and 6, and its proxies
                "primitives_2017": {"FixturePlane17": 0, "FixtureGeoSphere17": 0, None: 12}}  # one group each; a box
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
@@ -266,7 +267,8 @@ PARTLY_FLAT.update({"FixtureProxy": 1, "FixtureProxyFlip": 1})  # the same face 
 # that face and the pyramid's eight
 PARTLY_FLAT.update({"FixtureVoxProxy" + k: 1 + 8 for k in ("", "A", "B", "AInst", "Flip")})
 PARTLY_FLAT.update({"FixtureGeoSource": 1})  # corona_proxy: its face of group 0
-PARTLY_FLAT.update({"FixtureLayoutSource": 1})  # proxy_layouts: its face of group 0
+# proxy_layouts: the face of group 0 of its box and of the two files
+PARTLY_FLAT.update({"FixtureLayoutSource": 1, "FixtureLayoutOld": 1, "FixtureLayoutHidden": 1})
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,
@@ -555,12 +557,13 @@ EDIT_SPLINE_REFUSED = set()
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle's base counts count them, the mesh
 # and 3ds Max's evaluated one not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
-# (vertices, faces) of each proxy whose file is beside the scene (proxies, proxy_voxels, corona_proxy), from the sidecars'
-# meshes: the oracle has no base mesh of a proxy
+# (vertices, faces) of each proxy whose file is beside the scene (proxies, proxy_voxels, corona_proxy, proxy_layouts),
+# from the sidecars' meshes: the oracle has no base mesh of a proxy
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
+PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
 # of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the file's first
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 # the proxies that show one file with one flip and scale: objects of their own in 3ds Max, one mesh here

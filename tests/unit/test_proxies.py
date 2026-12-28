@@ -54,14 +54,14 @@ class Sidecars(unittest.TestCase):
         self.assertEqual(md.sharp_faces.tolist(), [f["sg"] == 0 for f in faces], label)
         layers = dict(md.uv_layers)
         for name, key in (("UVMap", "uv"), ("UVChannel_3", "uv3")):
-            self.assertEqual(name in layers, faces[0][key] is not None, label)
+            self.assertEqual(name in layers, faces[0].get(key) is not None, label)
             if name in layers:
                 numpy.testing.assert_allclose(layers[name].reshape(-1, 3, 2), [[c[:2] for c in f[key]] for f in faces],
                                               atol=1e-5, err_msg=label)
 
     def test_every_proxy_with_a_file(self):
         seen = set()
-        for fixture in ("proxies", "proxy_voxels"):
+        for fixture in ("proxies", "proxy_voxels", "proxy_layouts"):
             desc = _described(os.path.join(FIXTURES, fixture + ".max"))
             with open(os.path.join(FIXTURES, fixture + ".mesh.jsonl"), encoding="utf-8") as f:
                 want = {d["name"]: d for d in map(json.loads, f) if "verts" in d and not d.get("frame")}
@@ -73,7 +73,7 @@ class Sidecars(unittest.TestCase):
                 if name != OWN_PLAYBACK:
                     self._same(desc.meshes[node.mesh], want[name], desc.meters, name)
                 seen.add(name)
-        self.assertEqual(len(seen), 10)
+        self.assertEqual(len(seen), 12)
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
@@ -122,7 +122,7 @@ class Files(unittest.TestCase):
         self.write(vrmesh([square()])[:60])
         self.placeholders("proxy: 'proxies.vrmesh' not read: its voxel tables are at 158, outside the file's 60 bytes")
         self.write(b"")
-        self.placeholders("proxy: 'proxies.vrmesh' not read: not a .vrmesh file of the layout V-Ray 5.2 writes")
+        self.placeholders("proxy: 'proxies.vrmesh' not read: not a .vrmesh file of a layout MaxDrop reads")
         self.write(vrmesh([square()], version=0x2001))
         desc = self.placeholders("proxy: 'proxies.vrmesh' not read: version 0x2001 is not read (only 0x1000)")
         self.assertEqual(desc.proxies_missing, ["proxies.cgeo"])

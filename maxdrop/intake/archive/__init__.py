@@ -53,7 +53,8 @@ from .policy import (
     ZIP_NAME_GUESSES, _COPY_DEPTH, _COPY_VISIT_MAX, _CANDIDATES, _STALE_SECONDS, _RESERVATION_STALE_SECONDS,
     _RACE_RETRIES, _CHUNK, _MARKER_READ_MAX, _BY_HAND_TAIL, _BY_HAND, PackError, Cancelled, _OverLimit,
     DAMAGED, _DamagedEntry, password_message, Limits, DEFAULT_LIMITS, _size_text, _Budget, _SEP, Entry, kind, _CGEO_LEAD,
-    _CGEO_HEAD_MAX, _CGEO_LINE, _VRMESH_MAGIC, is_proxy, proxy_fault, refused_reason, extension, name_key, _skip_key,
+    _CGEO_HEAD_MAX, _CGEO_LINE, _VRMESH_MAGIC, _VRMESH_OLD_MAGIC, _VRMESH_OLD_HEAD, is_proxy, _vrmesh_fault, proxy_fault,
+    refused_reason, extension, name_key, _skip_key,
 )
 from .zips import (
     _ZIP_FLAG_ENCRYPTED, _ZIP_FLAG_PATCHED, _ZIP_FLAG_STRONG, _ZIP_FLAG_UTF8, _WIN_DIRECTORY, _WIN_REPARSE_POINT,

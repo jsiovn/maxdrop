@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""A writer of .vrmesh files, version 0x1000, for the tests: the layout of docs/FORMAT.md "The .vrmesh file" written
-out on its own, none of it taken from maxdrop/reader/vrmesh.py. Arrays in, bytes out; every number of the file can be
-set wrong.
+"""A writer of .vrmesh files, version 0x1000 and the older layout, for the tests: the layouts of docs/FORMAT.md "The
+.vrmesh file" and "The older .vrmesh layout" written out on their own, none of it taken from maxdrop/reader/vrmesh.py.
+Arrays in, bytes out; every number of the file can be set wrong.
 
     vrmesh([[(GEOMETRY, voxel(mesh_channels(verts, faces, groups, visible, ids, {1: (uvw, map_faces)})))]])
 """
@@ -15,7 +15,7 @@ import zlib
 
 GEOMETRY, PREVIEW = 1, 2
 PACKED = 0x10
-HEAD = 7 + 4 + 8
+HEAD, OLDER_HEAD = 7 + 4 + 8, 4 + 8
 
 
 def words(values, kind):
@@ -79,8 +79,10 @@ def mesh_channels(verts, faces, groups=None, visible=None, ids=None, maps=None, 
 
 def vrmesh(frames, version=0x1000, magic=b"vrmesh\0", tables=None, end=b"\0\0\0\0"):
     """The bytes of a file of frames, each [(voxel flags, voxel bytes)]; a voxel given as an int is that offset, none
-    written. tables: the offset the head names (None: the true one); end: what follows the last table."""
-    out, records = bytearray(HEAD), []
+    written. version: None for a head without one; tables: the offset the head names (None: the true one); end: what
+    follows the last table."""
+    head = magic + (b"" if version is None else struct.pack("<I", version))
+    out, records = bytearray(len(head) + 8), []
     for frame in frames:
         table = []
         for flags, data in frame:
@@ -96,8 +98,14 @@ def vrmesh(frames, version=0x1000, magic=b"vrmesh\0", tables=None, end=b"\0\0\0\
         for offset, flags in table:
             out += struct.pack("<Q6fI", offset, 0, 0, 0, 1, 1, 1, flags)
     out += end
-    struct.pack_into("<7sIQ", out, 0, magic, version, at if tables is None else tables)
+    out[:len(head) + 8] = head + struct.pack("<Q", at if tables is None else tables)
     return bytes(out)
+
+
+def older(frames, end=b"", **options):
+    """vrmesh() in the older layout: another head, and the last table ends the file. As downloaded files have it the
+    channels are not packed and there is one frame; what else V-Ray reads under that head can be written too."""
+    return vrmesh(frames, version=None, magic=b"vray", end=end, **options)
 
 
 def grid(rows, columns):

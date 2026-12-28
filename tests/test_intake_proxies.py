@@ -31,7 +31,7 @@ from maxdrop_tests.intake_support import (  # noqa: E402 (after the loader)
     archive, Base, files_under, PackError, patch_entry, read, ROOT, write,
 )
 from maxdrop_tests.unit.cgeo_support import block, cgeo, MESH, mesh  # noqa: E402
-from maxdrop_tests.unit.vrmesh_support import GEOMETRY, mesh_channels, voxel, vrmesh  # noqa: E402
+from maxdrop_tests.unit.vrmesh_support import GEOMETRY, mesh_channels, older, voxel, vrmesh  # noqa: E402
 
 try:
     import numpy
@@ -40,8 +40,9 @@ except ImportError:  # optional here: CI installs it, Blender ships it
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 TRIANGLE = [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)]
-NOT_VRMESH = "not a .vrmesh file of the layout V-Ray 5.2 writes"
+NOT_VRMESH = "not a .vrmesh file of a layout MaxDrop reads"
 VRMESH = vrmesh([[(GEOMETRY, voxel(mesh_channels(*TRIANGLE)))]])
+OLDER = older([[(GEOMETRY, voxel(mesh_channels(*TRIANGLE, packed=False)))]])
 CGEO = cgeo([block(MESH, mesh(*TRIANGLE))])
 LONG = VRMESH + random.Random(1).randbytes(20000)  # zipfile hands out what precedes the damage: it reads 4 KiB at once
 ALL_OUT = "every proxy file left out: with them the scene is over "
@@ -155,12 +156,41 @@ class FirstBytes(Proxies):
         self.assertIsNone(self.fault(CGEO, "a.cgeo"))
         found = [n for n in os.listdir(FIXTURES) if archive.is_proxy(n)]
         self.assertGreaterEqual(len(found), 5)
-        refused = {"proxy_old.vrmesh": NOT_VRMESH}  # the older layout
         for name in found:
-            self.assertEqual(archive.proxy_fault(os.path.join(FIXTURES, name)), refused.get(name), name)
-        package = archive.__name__.split(".")[0]
-        self.assertEqual(archive._VRMESH_MAGIC, importlib.import_module(package + ".reader.vrmesh").MAGIC)
-        self.assertEqual(archive._CGEO_HEAD_MAX, importlib.import_module(package + ".reader.cgeo").MAX_HEAD)
+            self.assertIsNone(archive.proxy_fault(os.path.join(FIXTURES, name)), name)
+        reader = self.reader("vrmesh")
+        self.assertEqual((archive._VRMESH_MAGIC, archive._VRMESH_OLD_MAGIC), (reader.MAGIC, reader.OLD_MAGIC))
+        self.assertEqual(archive._CGEO_HEAD_MAX, self.reader("cgeo").MAX_HEAD)
+
+    @staticmethod
+    def reader(name):
+        return importlib.import_module("%s.reader.%s" % (archive.__name__.split(".")[0], name))
+
+    def test_a_vrmesh_that_is_none_is_refused_in_the_readers_words(self):
+        reader, size = self.reader("vrmesh"), len(OLDER)
+        outside = [OLDER[:4] + struct.pack("<Q", at) + OLDER[12:] for at in (0, 11, size - 3, size, 1 << 40)]
+        for data in [b"", b"vra", b"Ogawa" + bytes(50), CGEO, b"vray", OLDER[:11], b"vray settings, one a line"] + outside:
+            with self.subTest(data[:12]):
+                fault = self.fault(data, "a.vrmesh")
+                with self.assertRaises(reader.VrmeshError) as refused:
+                    reader.read(os.path.join(self.tmp, "a.vrmesh"))
+                self.assertEqual(fault, str(refused.exception))
+
+    @unittest.skipIf(numpy is None, "numpy missing")
+    def test_a_vrmesh_the_reader_reads_is_no_fault(self):
+        for data in (VRMESH, VRMESH[:-4], OLDER, OLDER + bytes(4)):  # with and without a closing 0
+            self.assertIsNone(self.fault(data, "a.vrmesh"))
+            self.reader("vrmesh").read(os.path.join(self.tmp, "a.vrmesh"))
+        for data in (VRMESH[:30], OLDER[:-1]):  # past the head it is the reader's to refuse
+            self.assertIsNone(self.fault(data, "a.vrmesh"))
+
+    def test_the_older_layout_in_a_pack_and_a_text_that_starts_like_it(self):
+        path = self.pack([("room.max", b"MAX"), ("old.vrmesh", OLDER), ("text.vrmesh", b"vray settings, one a line")])
+        r = self.unpack(path, "old.vrmesh", "text.vrmesh")
+        self.assert_holds(r, "old.vrmesh")
+        (name, fault), = r.refused
+        self.assertEqual(name, "text.vrmesh")
+        self.assertRegex(fault, r"^its voxel tables are at \d+, outside the file's 25 bytes$")
 
     def test_a_link_in_its_place_ends_the_unpack(self):
         outside = os.path.join(self.tmp, "outside.txt")

@@ -128,7 +128,9 @@ UV_LAYERS = {
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
-    "proxy_layouts": ["UVMap"],  # a box; its proxies' files are not read
+    # a box and a proxy of its file, channel 1 alone; the proxy of the older layout has those of proxies' file
+    "proxy_layouts": collections.defaultdict(lambda: ["UVMap"], {
+        "FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"]}),
     "parametric_objects": ["UVMap"],  # a box; its other objects are not read
     "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
@@ -228,7 +230,6 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
-                "proxy_layouts": {"VRayProxy": 2},  # the older .vrmesh layout, and 3ds Max's hidden map channels
                 # parametric_objects: the primitives and the shapes (UNREAD_SHAPES) MaxDrop does not build yet
                 "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4, "Text": 4, "Helix": 3, "Star": 3, "Donut": 2},
                 # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
@@ -427,9 +428,6 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                            "proxy: 'fixture_missing.vrmesh' not found"] + [
                                "proxy: 'proxy_frames.vrmesh' is animated (2 frames): its first frame is built, its "
                                "playback is not followed"],
-          "proxy_layouts": ["proxy: 'proxy_hidden.vrmesh' not read: mapping channel 998 has only one of its two "
-                            "parts",
-                            "proxy: 'proxy_old.vrmesh' not read: not a .vrmesh file of the layout V-Ray 5.2 writes"],
           "environment_wrapped": ["light: %s is a Color Correction: not imported yet (environment -> World is later "
                                   "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")],
           "stack_epoly_b": [],
@@ -539,14 +537,16 @@ SHARP_EDGES_PROXIES.update({"FixtureVoxProxy": 9 + 12, "FixtureVoxProxyFlip": 9 
 PARTLY_FLAT.update({"FixtureVoxProxy": 1 + 8, "FixtureVoxProxyFlip": 1 + 8})
 # corona_proxy: the edges its file's normals make sharp (tests/unit/test_proxies_corona.py: which)
 SHARP_EDGES_PROXIES.update({"FixtureGeoProxy": 9, "FixtureGeoInches": 9, "FixtureGeoMillimeters": 9})
-SHARP_EDGES_PROXIES.update({"FixtureLayoutSource": 9})  # proxy_layouts: its box has the groups of proxies' one
-PARTLY_FLAT.update({"FixtureLayoutSource": 1})
+# proxy_layouts: its box, and that of its two proxies, has the groups of proxies' one
+SHARP_EDGES_PROXIES.update({"FixtureLayoutSource": 9, "FixtureLayoutOld": 9, "FixtureLayoutHidden": 9})
+PARTLY_FLAT.update({"FixtureLayoutSource": 1, "FixtureLayoutOld": 1, "FixtureLayoutHidden": 1})
 SHARP_EDGES_PROXIES.update({"FixturePlane17": 0, "FixtureGeoSphere17": 0})  # primitives_2017: one group each
 # (vertices, faces) of each proxy with a file, from the sidecars: the oracle has none (base_verts null)
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
+PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
 # the proxies of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the
 # file's first (tests/unit/test_proxies.py holds it to the sidecar)
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}

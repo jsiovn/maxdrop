@@ -2,24 +2,25 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The mesh of a .vrmesh, the file a VRayProxy shows (docs/FORMAT.md "The .vrmesh file"): version 0x1000.
+"""The mesh of a .vrmesh, the file a VRayProxy shows: version 0x1000 (docs/FORMAT.md "The .vrmesh file") and the older
+layout, which has another head and is read by the same code ("The older .vrmesh layout").
 
     p = read(path, max_loops=budget, check=stop)    # Proxy, or VrmeshError with the reason
     p.data                                          # reader.geometry MeshData of one frame, the first by default
     p.frames                                        # how many frames the file has (1: not animated)
-    p.notes                                         # lines for the caller: a wrong sum, voxels left out, IDs out of range
+    p.notes                                         # lines for the caller: a wrong sum, voxels or IDs left out
 
 The mesh is in the file's own units and axes: the file stores no unit, and a proxy's flip, scale and the meters are the
-caller's. It is what 3ds Max shows of the file (the sidecars of proxies and proxy_voxels): the geometry voxels of the
-frame joined, the last of the table first, each with its vertices and faces in the order of the file. Nothing is
-welded: a vertex on a cut between two voxels is in both and stays double. A mapping channel that one voxel has and
-another lacks is (0, 0, 0) at the corners of the other.
+caller's. It is what 3ds Max shows of the file (the sidecars of proxies, proxy_voxels and proxy_layouts): the geometry
+voxels of the frame joined, the last of the table first, each with its vertices and faces in the order of the file.
+Nothing is welded: a vertex on a cut between two voxels is in both and stays double. A mapping channel that one voxel
+has and another lacks is (0, 0, 0) at the corners of the other.
 
 Read: channel 0 (vertices), 1 (faces), 6 (smoothing groups, visible edges, material IDs, zero-based as stored: the
 second of a face's two, as V-Ray does) and 1000 + k with 2000 + k (mapping channel k, 0 the vertex color). Skipped:
 the preview voxel (flag 2: faces unwelded, not always all of them), the normals (4, 5: MeshData has no place for them,
 the smoothing groups carry the shading as for an Editable Mesh), the velocity (7), names, the wire color and the list of
-objects (3, 8, 12).
+objects (3, 8, 12), 3ds Max's hidden map channels (k from 990 up: 999 is its vertex illumination, 998 its alpha).
 
 The file comes from anywhere and is read through seeks, never whole. First the layout alone: every offset and count
 against the file's size, the numbers of frames, voxels and channels against the limits below, the vertices and corners
@@ -37,8 +38,8 @@ import zlib
 from . import geometry
 from .errors import MaxFileError
 
-MAGIC = b"vrmesh\0"
-VERSION = 0x1000
+MAGIC, OLD_MAGIC = b"vrmesh\0", b"vray"
+VERSION = 0x1000  # the older layout has none
 MAX_FRAMES = 1 << 16  # 36 minutes at 30 frames a second; each costs a seek
 MAX_VOXELS = 1 << 16  # of one frame: at V-Ray's 20,000 faces a voxel far past geometry.MAX_LOOPS
 MAX_CHANNELS = 256  # of one voxel: two for each of 3ds Max's 100 mapping channels, and nine others
@@ -47,12 +48,13 @@ MAX_FRAME_CHANNELS = 1 << 17  # of a frame's voxels together: each costs an obje
 GEOMETRY, PREVIEW = 1, 2  # a voxel's flags
 COMPRESSED = 0x10  # a channel's flag
 VERTICES, FACES, FACE_DATA = 0, 1, 6
-MAP_VERTICES, MAP_FACES, MAP_CHANNELS = 1000, 2000, 1000  # 1000 + k and 2000 + k, k below 1000
+# 1000 + k and 2000 + k, k below 990: 3ds Max has the channels 0 to 99, and hidden ones below 0 (-1 gives 999 and 1999)
+MAP_VERTICES, MAP_FACES, MAP_CHANNELS = 1000, 2000, 990
 ELEMENT = 12  # bytes of an element of every channel read here
 _EDGES = (1, 2, 4)  # channel 6: the edges 1 to 3 that are visible
 MAX_ID = 0xFFFF  # channel 6 has 32 bits for a material ID, MeshData.material_ids 16
 
-_HEAD = struct.Struct("<7sIQ")
+_HEAD, _OLD_HEAD = struct.Struct("<7sIQ"), struct.Struct("<4sQ")  # the last value: the offset of the voxel tables
 _COUNT = struct.Struct("<I")
 _RECORD = struct.Struct("<Q6fI")
 _CHANNEL = struct.Struct("<IIHHI")
@@ -99,8 +101,9 @@ def read(path, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
 def read_stream(f, size, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
     """read() of an open, seekable binary file of size bytes."""
     try:
-        frames, records, tables = _tables(f, size, frame, geometry.Asked(check))
-        voxels, notes = _voxels(f, records, tables, max_loops, geometry.Asked(check))
+        first, tables = _head(f, size)
+        frames, records = _tables(f, size, tables, frame, geometry.Asked(check))
+        voxels, notes = _voxels(f, records, first, tables, max_loops, geometry.Asked(check))
         data, odd, wrong, summed = _mesh(f, voxels, geometry.Asked(check))
     except MemoryError:
         raise VrmeshError("does not fit in memory") from None
@@ -119,20 +122,30 @@ def _bytes(f, at, n, what):
     return data
 
 
-def _tables(f, size, frame, asked):
-    """(the number of frames, [(offset, flags)] of frame's voxels, the offset of the tables)."""
+def _head(f, size):
+    """(the size of the head, the offset of the voxel tables) of a file of either layout."""
     head = f.read(_HEAD.size)
-    if head[:len(MAGIC)] != MAGIC:
-        raise VrmeshError("not a .vrmesh file of the layout V-Ray 5.2 writes")  # V-Ray opens others, older ones
-    if len(head) != _HEAD.size:
+    if head.startswith(MAGIC):
+        layout = _HEAD
+    elif head.startswith(OLD_MAGIC):
+        layout = _OLD_HEAD
+    else:
+        raise VrmeshError("not a .vrmesh file of a layout MaxDrop reads")
+    if len(head) < layout.size:
         raise VrmeshError("the file ends inside its head")
-    _magic, version, tables = _HEAD.unpack(head)
-    if version != VERSION:
-        raise VrmeshError("version 0x%X is not read (only 0x%X)" % (version, VERSION))
-    if not _HEAD.size <= tables <= size - _COUNT.size:
+    _magic, *version, tables = layout.unpack_from(head)
+    if version and version[0] != VERSION:
+        raise VrmeshError("version 0x%X is not read (only 0x%X)" % (version[0], VERSION))
+    if not layout.size <= tables <= size - _COUNT.size:
         raise VrmeshError("its voxel tables are at %d, outside the file's %d bytes" % (tables, size))
+    return layout.size, tables
+
+
+def _tables(f, size, tables, frame, asked):
+    """(the number of frames, [(offset, flags)] of frame's voxels) of the tables at offset tables: a count of 0 ends
+    them, or the end of the file."""
     frames, at, records = 0, tables, None
-    while True:
+    while at < size:
         asked(1)
         n, = _COUNT.unpack(_bytes(f, at, _COUNT.size, "voxel tables"))
         at += _COUNT.size
@@ -151,17 +164,17 @@ def _tables(f, size, frame, asked):
         at += n * _RECORD.size
     if records is None:
         raise VrmeshError("no frame %d: it has %d" % (frame + 1, frames))
-    return frames, records, tables
+    return frames, records
 
 
-def _voxels(f, records, tables, max_loops, asked):
-    """([_Voxel] of the geometry voxels of records in the table's order, the notes), nothing but heads read; the
-    totals of the frame checked."""
+def _voxels(f, records, first, tables, max_loops, asked):
+    """([_Voxel] of the geometry voxels of records in the table's order, the notes), nothing but heads read; each voxel
+    between the offsets first and tables, the totals of the frame checked."""
     wanted = [(offset, k) for k, (offset, flags) in enumerate(records) if flags & GEOMETRY]
     other = sum(1 for _offset, flags in records if not flags & (GEOMETRY | PREVIEW))
     if not wanted:
         raise VrmeshError("no geometry in its frame")
-    found, end, last, total = {}, _HEAD.size, None, 0
+    found, end, last, total = {}, first, None, 0
     for offset, k in sorted(wanted):
         if offset == last:
             raise VrmeshError("two entries of its voxel table name one voxel")
@@ -216,7 +229,8 @@ def _voxel(channels):
     """The _Voxel of a geometry voxel's channels, their sizes and counts checked against each other."""
     kept = {}
     for c in channels:
-        if c.id not in (VERTICES, FACES, FACE_DATA) and not MAP_VERTICES <= c.id < MAP_FACES + MAP_CHANNELS:
+        if c.id not in (VERTICES, FACES, FACE_DATA) and not any(
+                0 <= c.id - part < MAP_CHANNELS for part in (MAP_VERTICES, MAP_FACES)):
             continue
         if c.id in kept:
             raise VrmeshError("a voxel has channel %d twice" % c.id)
