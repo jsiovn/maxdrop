@@ -102,15 +102,14 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   vertex color channel is channel 0), the axis (UV, VW, WU) and the coordinate source; environment mapping and the
   object or world XYZ sources are described and named as an issue (no UVs drive them). With real-world scale the
   tiling is the inverse of a size and the offset a length, about the UV origin (Mapping.pivot, measured:
-  maxdrop-0nh.8); with a U or V angle, another plane or another source it is an issue.
-  Cropping or placement when applied and not the whole image; the Output (invert,
-  amount, RGB level and offset) when it changes anything; alpha when the Bitmap gives its alpha to a mono input
-  (mono output Alpha) or as its color (RGB output Alpha). A Bitmap without a file is no image (an issue).
+  maxdrop-0nh.8); with a U or V angle, another plane or another source it is an issue. Cropping or placement when
+  applied and not the whole image; the Output (invert, amount, RGB level and offset) when it changes anything; alpha
+  when the Bitmap gives its alpha to a mono input (mono output Alpha) or as its color (RGB output Alpha). A Bitmap
+  without a file is no image (an issue).
 - CoronaBitmap -> Image the same way, from its own parameters: UVW scale (a size with real-world scale) and offset,
-  W angle, tiling (none, repeat, mirror) per axis,
-  map channel, blur, clipping (crop or place), gamma (-1 automatic: 2.2 whatever the scene's
-  gamma and input gamma, its override applied also with the gamma off, both measured), mono / RGB output alpha;
-  its Output part as a Bitmap's.
+  W angle, tiling (none, repeat, mirror) per axis, map channel, blur, clipping (crop or place), gamma (-1 automatic:
+  2.2 whatever the scene's gamma and input gamma, its override applied also with the gamma off, both measured), mono /
+  RGB output alpha; its Output part as a Bitmap's.
 - VRayBitmap (VRayHDRI before V-Ray 5: the same class) -> Image the same way: its Placement and Output parts as a
   Bitmap's, its own crop / place and mono / RGB output alpha; its transfer function as the gamma (none: 1.0, inverse
   gamma g: 1 / g, sRGB and auto: automatic, from 3ds Max: a Bitmap's automatic gamma, linear for an EXR or HDR
@@ -149,11 +148,11 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   stored values with the gamma off, as the MASK_MIXES.
 - Gradient -> ColorRamp(Gradient leaf) of its three colors (color 3 at 0, color 2 at color2Pos, color 1 at 1), or
   with a map on a side Mix(Mix(side 3, side 2), side 1) by two Remaps of the leaf (maps_pattern: gradient_value,
-  linear v or radial twice the distance from the center, on its UVGen's placement, real-world scale an issue),
-  under its Output part, in
-  MASK_MIXES (the samples interpolate the stored values), exact, not counted. Its noise is not converted (an
-  issue), another type is drawn linear (an issue), in a normal map's normal slot nothing (an issue); tiled it
-  repeats per tile, with the gamma on it interpolates the linear colors (both measured: gradients, gradients_gamma).
+  linear v or radial twice the distance from the center, on its UVGen's placement, real-world scale an issue), under
+  its Output part, in MASK_MIXES (the samples interpolate the stored values), exact, not counted. Its noise is not
+  converted (an issue), another type is drawn linear (an issue), in a normal map's normal slot nothing (an issue);
+  tiled it repeats per tile, with the gamma on it interpolates the linear colors (both measured: gradients,
+  gradients_gamma).
   Gradient Ramp has no rule: its flags are outside any parameter block (docs/FORMAT.md).
 - Noise -> Mix(side 1, side 2) by a Noise leaf (maps_xyz) under its Output part, as a Falloff (also in a gamma-off
   scene: MASK_MIXES), approximated and counted in stats.approximated: Blender's Noise Texture on its Coordinates

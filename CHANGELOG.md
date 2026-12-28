@@ -41,7 +41,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Textures: a Bitmap, VRayBitmap, Checker or CoronaBitmap with **Use Real-World Scale** on is placed by its size and
   offset in the scene's units, as V-Ray draws it. It was drawn about the wrong point, a CoronaBitmap also at a wrong
   size, with the line "real-world scale, its tiling in scene units not converted". That line stays for what is not
-  measured: a U or V angle, another plane than UV, environment or XYZ mapping, the vertex colors, a Gradient.
+  measured (a U or V angle, another plane than UV, environment or XYZ mapping, the vertex colors, a Gradient) and for a
+  CoronaBitmap without a size.
 - Textures: a CoronaBitmap with unequal U and V tiling and a W angle is turned before it is tiled, as V-Ray and Corona
   do. It was tiled first, so such a map now lies differently than in a scene imported before.
 

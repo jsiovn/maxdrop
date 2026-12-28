@@ -7307,11 +7307,12 @@ within 1.5 units of a cell border).
 
 *MaxDrop* places a Bitmap, a VRayBitmap, a Checker and a CoronaBitmap with the switch on by this rule (maxdrop-0nh.17:
 `placed_uv` and the builder's `uv_transform`, about `Mapping.pivot`, 0 with the switch and 0.5 without);
-`tests/unit/test_texmaps_realworld.py` holds it against every point of the sidecar. What the rule is not measured for is
-tiled about the tile center, with a line in the report: the switch with a U or V angle, in the plane VW or WU, in
-environment mapping, on object or world XYZ or the vertex colors, on a Gradient, and a CoronaBitmap whose size is 0 or
-not a finite number. A material's displacement slot is placed as its other slots, so that the relief stays on the
-picture (the slot itself is not measured); a displacement modifier refuses such a map.
+`tests/unit/test_texmaps_realworld.py` holds it against every point of the sidecar, and every half unit along its two
+lines (one sample of 600 off, on the edge of a turned cell of FixtureRWCoronaPlain). What the rule is not measured for
+is tiled about the tile center, with a line in the report: the switch with a U or V angle, in the plane VW or WU, in
+environment mapping, on object or world XYZ or the vertex colors, on a Gradient, and a CoronaBitmap whose size is not
+stored, not a finite number or 0 (below 1e-30). A material's displacement slot is placed as its other slots, so that the
+relief stays on the picture (the slot itself is not measured); a displacement modifier refuses such a map.
 
 Seen only in files not committed (43 local scenes; maps counted as objects of the file): 708 maps with the switch on,
 626 Bitmaps, 53 VRayBitmaps of the older name VRayHDRI, 11 CoronaBitmaps, 7 VRayBitmaps, 5 Tiles, 3 CoronaMixes, 2
@@ -7622,7 +7623,8 @@ Not shown by any fixture yet, so not stated above:
   thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's
   operators 7, 8, 11 and 12, and its alpha in other slots than the diffuse one; VRayEdgesTex' roundedCorners_mode 1
   and 2, its rounding of angles other than 90 degrees and of an inner corner, and across two objects.
-- Of [real-world scale](#real-world-scale-measured): a U or V angle with it, a Bitmap without it with unequal tiling
+- Of [real-world scale](#real-world-scale-measured): a U or V angle with it, a W angle on a Checker or a crop with it
+  (both drawn by the rule), a Bitmap without it with unequal tiling
   and a W angle (its turn about the tile center is the Checker's and the CoronaBitmap's), a UVGen's planes other than
   UV, and the procedural maps other than Checker (Tiles and Gradient are seen with it in local files); a map with it in
   the environment, on a dome light or in a displacement slot (a material's: drawn by the rule all the same).

@@ -209,7 +209,7 @@ class CheckerRule(Checks):
     def test_placement_issues(self):
         """Tile off or mirror: the pattern repeats; map channel 0: UV channel 1; planar XYZ: drawn with the UVs."""
         tex = tx.TexmapConverter(FakeGraph(_checker()), None)
-        tex._mapping = lambda uv, m: tx.Mapping(tile=(False, True), mirror=(True, False), channel=0,
+        tex._mapping = lambda uv, m, by_size: tx.Mapping(tile=(False, True), mirror=(True, False), channel=0,
                                                 source=tx.OBJECT_XYZ)
         g = tex.convert(mat.MapRef(1), tx.COLOR)
         self.assertEqual(g.root.mask.mapping, tx.Mapping(source=tx.OBJECT_XYZ))

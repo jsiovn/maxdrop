@@ -76,4 +76,4 @@ def check_realworld(plan):
     tex, mask = _drawn("FixtureRWBitmapOnce")
     drawn = sorted({x for x, y in POINTS if _sample_image(tex, (x, y), mask) is not None})
     check("realworld_maps: FixtureRWBitmapOnce is drawn once, from its offset 10 to 90", drawn == [
-        15.25 + 10.0 * i for i in range(8) if 15.25 + 10.0 * i < 90.0], str(drawn))
+        15.25 + 10.0 * i for i in range(8)], str(drawn))

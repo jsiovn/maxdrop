@@ -14,7 +14,7 @@ from .ids import (
     BUMP, CHECKER,
     CK_COLOR1, CK_COLOR2, CK_MAP1, CK_MAP2, CK_ON1, CK_ON2, CK_SOFTEN, GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1,
     GD_MAP2, GD_MAP3, GD_NOISE, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE, GRADIENT_LINEAR, GRADIENT_RADIAL,
-    GRADIENT_TYPES, NORMAL, TILE_CENTER,
+    GRADIENT_TYPES, NORMAL,
 )
 from .ir import Checker, ColorRamp, Constant, Gradient, Mix, Remap
 from .maps import _other_side, _own_output, _sides, WHITE
@@ -46,8 +46,8 @@ def placed_uv(mapping, u, v):
     the order procedurals' FixtureCheckerTiled (U 2, V 3, W 30) and FixtureRampTiled (a Gradient Ramp on the same UVGen
     class) show, a CoronaBitmap's too, its offset taken off before the turn (maxdrop-0nh.8); a Bitmap's and a Gradient's
     are assumed to be the same (maxdrop-o53.3.12), whose offset is measured without an angle (maxdrop-em3.169). About
-    the UV origin (real-world scale), S R ((u, v) - offset): measured on all four classes that take it (maxdrop-0nh.8).
-    The U and V angles are not measured."""
+    the UV origin (real-world scale), S R ((u, v) - offset): measured on a Bitmap, a VRayBitmap and a CoronaBitmap, on
+    a Checker without an angle (maxdrop-0nh.8). The U and V angles are not measured."""
     p, r = mapping.pivot, _rotation(mapping.angle)
     d = (u - p - mapping.offset[0], v - p - mapping.offset[1], 0.0)
     return tuple(p + mapping.tiling[i] * sum(r[i][k] * d[k] for k in range(3)) for i in range(2))
@@ -102,9 +102,7 @@ def _pattern_mapping(conv, m, walk, cls):
     mirror (the pattern repeats), map channel 0 (UV channel 1), environment, planar XYZ and, on another pattern than
     the Checker, real-world scale (measured on no other)."""
     uv = next((p for _s, p in sorted(m.parts.items()) if p.superclass == classids.SC_UVGEN), None)
-    mapping = conv._mapping(uv, m)
-    if m.class_id != CHECKER:
-        mapping = dataclasses.replace(mapping, pivot=TILE_CENTER)
+    mapping = conv._mapping(uv, m, by_size=m.class_id == CHECKER)
     conv._placement_issues(m, walk, cls, mapping)
     if not all(mapping.tile) or any(mapping.mirror):
         conv._issue(walk, m.index, "%s %r: tile off or mirror not converted: the pattern repeats" % (cls, m.name))

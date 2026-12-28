@@ -9,6 +9,7 @@ stay placed about the tile's center (maxdrop-0nh.17).
     python -I -m unittest discover tests
 """
 import collections
+import dataclasses
 import importlib
 import json
 import math
@@ -105,23 +106,40 @@ class Measured(unittest.TestCase):
     def setUp(self):
         self.f = Fixture("realworld_maps")
         self.addCleanup(self.f.close)
-
-    def test_the_colors_v_ray_draws(self):
         tops, picture = _tops(os.path.join(FIXTURE_DIR, "realworld_maps.max")), _picture()
         with open(SIDECAR, encoding="utf-8") as f:
-            lines = [json.loads(line) for line in f]
-        self.assertEqual(len(lines), LINES)
-        for line in lines:
+            self.lines = [json.loads(line) for line in f]
+        self.assertEqual(len(self.lines), LINES)
+        for line in self.lines:
+            root, uv = self.f.irs[line["name"]].textures["base_color"].root, tops[line["box"]]
+            line["drawn"] = lambda x, y, root=root, uv=uv: _letter(root, *uv(x, y), picture)
+
+    def test_the_colors_v_ray_draws(self):
+        for line in self.lines:
             with self.subTest(line["name"], box=line["box"]):
-                root = self.f.irs[line["name"]].textures["base_color"].root
-                uv = tops[line["box"]]
-                got = ["".join(_letter(root, *uv(x, y), picture) for x in XS) for y in YS]
+                got = ["".join(line["drawn"](x, y) for x in XS) for y in YS]
                 off = sum(a != b for ours, theirs in zip(got, line["rows"]) for a, b in zip(ours, theirs))
                 self.assertEqual((off, [len(r) for r in line["rows"]]), (0, [len(XS)] * len(YS)), "points off, of 200")
+
+    def test_where_the_colors_change(self):
+        """Every half unit along the sidecar's two lines, 600 samples: finer than its points, on which a Checker's
+        squares lie the same about the tile's center. A sample may fall on the edge of a turned cell."""
+        for line in self.lines:
+            with self.subTest(line["name"], box=line["box"]):
+                off = sum(line["drawn"](x, 12.75) != c for x, c in _halves(line["u"], SIZE_X))
+                off += sum(line["drawn"](17.25, y) != c for y, c in _halves(line["v"], SIZE_Y))
+                self.assertLessEqual(off, 1 if line["name"] == "FixtureRWCoronaPlain" else 0, "samples off, of 600")
 
     def test_no_line(self):
         self.assertEqual([r for _i, r in self.f.tex.stats.issues if "real-world" in r], [])
         self.assertEqual([r for ir in self.f.irs.values() for g in ir.textures.values() for r in g.issues], [])
+
+
+def _halves(changes, size):
+    """(place, letter) every half unit up to size, from 0.25, of the sidecar's [place, letter] of each change."""
+    for i in range(int(2 * size)):
+        x = 0.25 + i / 2.0
+        yield x, [letter for place, letter in changes if place < x][-1]
 
 
 def _uvgen(real=True, old=None, **chunk):
@@ -142,12 +160,17 @@ CHECKER = _Class("Checker", classids.CHECKER, {})
 GRADIENT = _Class("Gradient", classids.GRADIENT, {})
 
 
-def _converted(cls, params=None, **uvgen):
-    """(the Mapping, the issues) of a map of class cls on _uvgen(uvgen)."""
+def _scene(cls, params=None, **uvgen):
+    """A graph of one map of class cls, object 1, on _uvgen(uvgen)."""
     m = FakeMap(1, cls.class_id, {**cls.params, **(params or {})}, cls=cls.name, name="m")
     part, chunk_map = _uvgen(**uvgen)
     m.parts = {0: part}
-    g = tx.TexmapConverter(FakeGraph(m, chunk_map=chunk_map), _table()).convert(mat.MapRef(1), tx.COLOR)
+    return FakeGraph(m, chunk_map=chunk_map)
+
+
+def _converted(cls, params=None, **uvgen):
+    """(the Mapping, the issues) of the map of _scene()."""
+    g = tx.TexmapConverter(_scene(cls, params, **uvgen), _table()).convert(mat.MapRef(1), tx.COLOR)
     leaf = g.root.mask if isinstance(g.root, tx.Mix) else g.root
     while not hasattr(leaf, "mapping"):  # a Gradient's: under the ColorRamp, and a Decode with the gamma off
         leaf = leaf.input
@@ -179,9 +202,9 @@ class Switch(Checks):
         cases = [(BITMAP, dict(old={tx.UV_U_ANGLE: 0.2})), (BITMAP, dict(old={tx.UV_V_ANGLE: 0.2})),
                  (BITMAP, dict(axis=1)), (BITMAP, dict(axis=2)), (BITMAP, dict(axis=7)), (BITMAP, dict(kind=1)),
                  (BITMAP, dict(source=tx.OBJECT_XYZ)), (BITMAP, dict(source=tx.VERTEX_COLOR)),
-                 (BITMAP, dict(source=tx.WORLD_XYZ)), (BITMAP, dict(channel=0)), (CHECKER, dict(channel=0)),
-                 (VRAY, dict(old={tx.UV_U_ANGLE: 0.2})),
-                 (CHECKER, dict(old={tx.UV_V_ANGLE: 0.2})), (CHECKER, dict(axis=1)), (GRADIENT, dict()),
+                 (BITMAP, dict(source=tx.WORLD_XYZ)), (BITMAP, dict(source=9)), (BITMAP, dict(channel=0)),
+                 (VRAY, dict(old={tx.UV_U_ANGLE: 0.2})), (CHECKER, dict(old={tx.UV_V_ANGLE: 0.2})),
+                 (CHECKER, dict(axis=1)), (CHECKER, dict(channel=0)), (GRADIENT, dict()),
                  (GRADIENT, dict(old={tx.UV_W_ANGLE: 0.2}))]
         for cls, uvgen in cases:
             with self.subTest(cls.name, **uvgen):
@@ -195,6 +218,33 @@ class Switch(Checks):
         mapping, issues = _converted(VRAY, params={tx.VB_MAP_TYPE: 2})
         self.assertEqual((mapping.pivot, mapping.environment, mapping.real_world), (tx.TILE_CENTER, True, True))
         self.assertEqual(issues, ["VRayBitmap 'm': environment mapping (type 2), drawn with the UVs"])
+
+    def test_a_materials_displacement_slot_as_its_color(self):
+        """The slot itself is not measured; about another point the relief would leave the picture."""
+        ir = mat.MaterialIR(0, "m", "test", base_color=mat.Input((0.5,) * 3, mat.MapRef(1)))
+        ir.displacement = mat.Displacement(mat.MapRef(1), 0.0, 1.0, True, True, False)
+        graphs = tx.texture_graphs(ir, tx.TexmapConverter(_scene(BITMAP, old={tx.UV_W_ANGLE: 0.5}), _table()))
+        color, relief = (graphs[k] for k in ("base_color", "displacement"))
+        self.assertEqual((color.root.mapping, color.issues), (relief.root.mapping, relief.issues))
+        self.assertEqual((relief.root.mapping.pivot, relief.issues), (tx.UV_ORIGIN, ()))
+
+    def test_on_a_dome(self):
+        """No turn by the offset, a length there, as before; a dome's own lines alone where the converter takes the
+        map for a surface's, its line too for a Bitmap in environment mapping."""
+        lights = importlib.import_module("maxdrop_convert_test.convert.lights")
+        corona = FakeGraph(_cbitmap(1, p105=(80.0, 50.0, 1.0), p106=(10.0, 7.0, 0.0), p114=1))
+        placement = lights.DOME_PLACEMENT % "a.png"
+        cases = ((_scene(BITMAP), math.pi / 2.0, [lights.DOME_PROJECTION % ("a.png", "texture"), placement]),
+                 (_scene(BITMAP, kind=1), math.pi / 2.0, [
+                     LINE % ("Bitmap", "m"), lights.DOME_PROJECTION % ("a.png", "an unknown environment mapping"),
+                     placement]),
+                 (corona, 0.0, [lights.DOME_CORONA % "a.png"]))
+        for graph, turn, lines in cases:
+            with self.subTest(lines[0]):
+                g = tx.TexmapConverter(graph, _table()).convert(mat.MapRef(1), tx.COLOR)
+                g = dataclasses.replace(g, root=dataclasses.replace(g.root, found="a.png"))
+                dome, issues = lights.dome_texture(g, graph, lights.DomeDescription(1, "d"))
+                self.assertEqual((dome.turn, issues), (turn, lines))
 
     def test_a_corona_bitmaps_size(self):
         """A size that has no inverse is drawn as before, as a tiling about the tile's center, with the line."""

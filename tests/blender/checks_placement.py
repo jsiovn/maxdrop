@@ -403,10 +403,9 @@ def check_builder_clipped_normal():
 def check_builder_checker():
     """MaterialBuilder on hand-made IRs (beads maxdrop-o53.1.4, maxdrop-o53.3.9): a Checker leaf is Math nodes on
     the placed UV that the node evaluator reads as texmaps.checker_value on a 12 x 12 grid of UVs (tiling 2 x 3;
-    tiled, offset and turned, turned before it is tiled; about the UV origin; on UV channel 2), 0 or 1
-    and both; soft (0.3 tiled and
-    turned, 0.8 whose ramps meet) blended between; the Mix between the two colors by it; in a bump input the Bump's
-    height."""
+    tiled, offset and turned, turned before it is tiled; about the UV origin; on UV channel 2), 0 or 1 and both; soft
+    (0.3 tiled and turned, 0.8 whose ramps meet) blended between; the Mix between the two colors by it; in a bump
+    input the Bump's height."""
     from maxdrop.build import materials as build_materials
     from maxdrop.build.materials.sockets import uv_layer_name
     from maxdrop.convert import materials as cm
