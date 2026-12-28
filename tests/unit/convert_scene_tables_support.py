@@ -139,7 +139,7 @@ UV_LAYERS = {
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
     "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
     "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
-    "primitives_2017": ["UVMap"],  # a plane, a GeoSphere and a box; its other objects are not read
+    "primitives_2017": collections.defaultdict(lambda: ["UVMap"], {"FixtureBox17NoMap": []}),  # as in primitives
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -215,11 +215,20 @@ SHARP_EDGES_PRIMITIVES = {"FixtureBox": 36, "FixtureBoxDown": 12, "FixtureBoxNoM
                           "FixtureSphereSliceHemi": 29, "FixtureGeoHemi": 30, "FixtureGeoHemiTetra": 6,
                           "FixtureCylinderSlice": 30, "FixtureCylinderSliceDown": 19, "FixtureConeSlice": 26,
                           "FixtureTubeSlice": 36, "FixtureTorusSlice": 60}
-FLAT_MESHES = {"FixtureGeoOcta"}
+# primitives_2017, from its sidecar's triangles and groups (FixtureSphere17 and FixtureCone17Slice: Smooth off); its
+# box, an Editable Poly
+SHARP_EDGES_PRIMITIVES.update({"FixtureBox17": 36, "FixtureBox17NoMap": 12, "FixturePyramid17": 26,
+                               "FixtureSphere17": 143, "FixtureSphere17Slice": 29, "FixtureSphere17Squash": 10,
+                               "FixtureCylinder17": 22, "FixtureCylinder17Slice": 37, "FixtureCone17": 20,
+                               "FixtureCone17Slice": 48, "FixtureTube17": 36, "FixtureTube17Slice": 40,
+                               "FixtureTorus17": 91, "FixtureTorus17Slice": 60, "FixturePlane17": 0,
+                               "FixtureGeoSphere17": 0, "FixtureSlab17": 12})
+FLAT_MESHES = {"FixtureGeoOcta", "FixtureSphere17"}
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
 PARTLY_FLAT.update({"FixtureEPClearSmooth": 2})  # stack_epoly: its two polygons whose group was cleared
+PARTLY_FLAT.update({"FixtureCone17Slice": 16})  # primitives_2017: Smooth off, all but its two cut planes
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
@@ -237,9 +246,8 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
                                   "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
                                   "ShapeStandard": 1, "DisplayParticles": 1},  # every node of its Particle Flow
-                # primitives_2017: the primitives with an old ParamBlock (UNREAD_PRIMITIVES), the classes not built yet
-                "primitives_2017": {"Box": 2, "Pyramid": 1, "Sphere": 3, "Cylinder": 3, "Cone": 2, "Tube": 2,
-                                    "Torus": 2, "ChamferBox": 3, "ChamferCyl": 4, "Text": 1}}
+                # primitives_2017: the animated Cylinder (UNREAD_PRIMITIVES), the classes not built yet
+                "primitives_2017": {"Cylinder": 1, "ChamferBox": 3, "ChamferCyl": 4, "Text": 1}}
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -431,8 +439,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "environment_wrapped": ["light: %s is a Color Correction: not imported yet (environment -> World is later "
                                   "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")],
           "stack_epoly_b": [],
-          # one per node of UNREAD_PRIMITIVES
-          "primitives_2017": ["primitive: no parameter block (reference slot 0)"] * 15}
+          "primitives_2017": ["primitive: parameter 1 is animated (a controller)"]}  # its animated Cylinder's height
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -540,7 +547,6 @@ SHARP_EDGES_PROXIES.update({"FixtureGeoProxy": 9, "FixtureGeoInches": 9, "Fixtur
 # proxy_layouts: its box, and that of its two proxies, has the groups of proxies' one
 SHARP_EDGES_PROXIES.update({"FixtureLayoutSource": 9, "FixtureLayoutOld": 9, "FixtureLayoutHidden": 9})
 PARTLY_FLAT.update({"FixtureLayoutSource": 1, "FixtureLayoutOld": 1, "FixtureLayoutHidden": 1})
-SHARP_EDGES_PROXIES.update({"FixturePlane17": 0, "FixtureGeoSphere17": 0})  # primitives_2017: one group each
 # (vertices, faces) of each proxy with a file, from the sidecars: the oracle has none (base_verts null)
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
@@ -558,12 +564,9 @@ ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", 
 # The oracle holds their splines; a node of one is a placeholder, also under an Extrude
 UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"),
                  ("0x00001060", "0x00000000")}
-# the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's, whose parameters are in an old
-# ParamBlock
-UNREAD_PRIMITIVES = {
-    "FixtureBox17", "FixtureBox17NoMap", "FixturePyramid17", "FixtureSphere17", "FixtureSphere17Slice",
-    "FixtureSphere17Squash", "FixtureCylinder17", "FixtureCylinder17Slice", "FixtureCylinder17Anim", "FixtureCone17",
-    "FixtureCone17Slice", "FixtureTube17", "FixtureTube17Slice", "FixtureTorus17", "FixtureTorus17Slice"}
+# the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's Cylinder whose height a
+# controller holds. It stays one: the old ParamBlock has no value there, and animated parameters are not evaluated
+UNREAD_PRIMITIVES = {"FixtureCylinder17Anim"}
 
 
 def _shape(o):

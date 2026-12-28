@@ -8,7 +8,8 @@ convert.primitives share.
     on = flag(scene.chunk(i), class_id)     # bool; class_id: the object's or the modifier's own ClassID
 
 The flag is not in a parameter block: the object's or modifier's own chunk holds 0x2150 {0x0100 u32 1, 0x0110
-{0x0120 naming a class (the first 8 bytes its ClassID), 0x0130 u32 flag}, ...}; no 0x2150 while mapping is off.
+{0x0120 naming a class (the first 8 bytes its ClassID), 0x0130 u32 flag}, ...}; while mapping is off some files have no
+0x2150, others one whose flag is 0.
 0x2150 can hold several 0x0110 entries (an instanced modifier, another plug-in's data): only the first one whose
 0x0120 names class_id is the flag. docs/FORMAT.md says which fixture shows what.
 

@@ -127,7 +127,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
     "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
     "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
-    "primitives_2017": ["UVMap"],  # a plane, a GeoSphere and a box; its other objects are not read
+    "primitives_2017": {"FixtureBox17NoMap": []},  # else UVMap, as in primitives
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -246,7 +246,13 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCTurbo": 0, None: 8},
                "displacement_corona_dense": 0,  # a plane
                "proxy_layouts": 9,  # a box of groups 0 (one face), 1 and 6, and its proxies
-               "primitives_2017": {"FixturePlane17": 0, "FixtureGeoSphere17": 0, None: 12}}  # one group each; a box
+               # as SHARP_EDGES_PRIMITIVES of tests/unit/convert_scene_tables_support.py
+               "primitives_2017": {"FixtureBox17": 36, "FixturePyramid17": 26, "FixtureSphere17": 143,
+                                   "FixtureSphere17Slice": 29, "FixtureSphere17Squash": 10, "FixtureCylinder17": 22,
+                                   "FixtureCylinder17Slice": 37, "FixtureCone17": 20, "FixtureCone17Slice": 48,
+                                   "FixtureTube17": 36, "FixtureTube17Slice": 40, "FixtureTorus17": 91,
+                                   "FixtureTorus17Slice": 60, "FixturePlane17": 0, "FixtureGeoSphere17": 0,
+                                   None: 12}}  # its boxes without segments
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -256,7 +262,8 @@ CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
                # particle_flow
                "PF_Source": "PF Source", "Particle_View": "Particle View", "Position_Icon": "Position Icon",
                "speed": "Speed", "rotation": "Rotation"}
-FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group, every face flat
+# a GeoSphere and a Sphere not smoothed: no smoothing group, every face flat
+FLAT_SHADED = {"FixtureGeoOcta", "FixtureSphere17"}
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
@@ -269,6 +276,7 @@ PARTLY_FLAT.update({"FixtureVoxProxy" + k: 1 + 8 for k in ("", "A", "B", "AInst"
 PARTLY_FLAT.update({"FixtureGeoSource": 1})  # corona_proxy: its face of group 0
 # proxy_layouts: the face of group 0 of its box and of the two files
 PARTLY_FLAT.update({"FixtureLayoutSource": 1, "FixtureLayoutOld": 1, "FixtureLayoutHidden": 1})
+PARTLY_FLAT.update({"FixtureCone17Slice": 16})  # primitives_2017: Smooth off, all but its two cut planes
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,
@@ -486,6 +494,8 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
 HOLLOW.update({"FixtureCap" + k for k in ("Tube", "TubeSlice", "TubeSliceTwo", "TubeSliceDown", "Torus",
                                           "TorusSlice")})  # stack_smoothed_caps' tubes and tori
 HOLLOW.update({"FixtureVoxProxy" + k for k in ("", "A", "B", "AInst", "Flip")})  # a box, a sphere and a pyramid
+HOLLOW.update({"Fixture" + k for k in ("Sphere17Slice", "Sphere17Squash", "Cylinder17Slice", "Cone17Slice", "Tube17",
+                                       "Tube17Slice", "Torus17", "Torus17Slice")})  # primitives_2017
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
@@ -630,9 +640,7 @@ UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0
 # fixtures whose Principled inputs name an image of tests/fixtures/ (fixture_dome.png): drawn, where the others' are not
 # found
 IMAGE_BESIDE = {"realworld_maps"}
-# the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's, whose parameters are in an old
-# ParamBlock (tests/unit/convert_scene_tables_support.py holds the same table)
-UNREAD_PRIMITIVES = {
-    "FixtureBox17", "FixtureBox17NoMap", "FixturePyramid17", "FixtureSphere17", "FixtureSphere17Slice",
-    "FixtureSphere17Squash", "FixtureCylinder17", "FixtureCylinder17Slice", "FixtureCylinder17Anim", "FixtureCone17",
-    "FixtureCone17Slice", "FixtureTube17", "FixtureTube17Slice", "FixtureTorus17", "FixtureTorus17Slice"}
+# the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's Cylinder whose height a
+# controller holds. It stays one: the old ParamBlock has no value there, and animated parameters are not evaluated
+# (tests/unit/convert_scene_tables_support.py holds the same table)
+UNREAD_PRIMITIVES = {"FixtureCylinder17Anim"}

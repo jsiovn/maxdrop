@@ -333,7 +333,7 @@ class Fixtures(unittest.TestCase):
                     "displacement_corona": SHARP_EDGES_DETACHED_TOP,
                     "stack_epoly_b": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
-                if name == "primitives":  # FixtureBox is a name of other fixtures too
+                if name in ("primitives", "primitives_2017"):  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
                 want_here = SHARP_EDGES_SMOOTHED.get(md.name, SHARP_EDGES_EXTRUDE.get(
                     md.name, SHARP_EDGES_UVWMAP.get(md.name, want)))
