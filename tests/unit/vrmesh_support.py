@@ -77,6 +77,18 @@ def mesh_channels(verts, faces, groups=None, visible=None, ids=None, maps=None, 
     return out
 
 
+def preview_channels(verts, faces, ids=None, visible=7, packed=True):
+    """The channels of a preview of triangles as V-Ray 5.2 writes them, but 8 and 12: each face's three vertices its
+    own, no smoothing group, the first material ID 0 and the second the zero-based one of ids (None: no channel 6, as in
+    the older layout)."""
+    corners = [verts[v] for face in faces for v in face]
+    out = [channel(0, 12, _flat(corners, "f"), 0x1, packed=packed),
+           channel(1, 12, words(range(len(corners)), "i"), 0x2, packed=packed)]
+    if ids is not None:
+        out.append(channel(6, 12, b"".join(struct.pack("<IHHi", 0, visible, 0, m) for m in ids), 0x8, packed=packed))
+    return out
+
+
 def vrmesh(frames, version=0x1000, magic=b"vrmesh\0", tables=None, end=b"\0\0\0\0"):
     """The bytes of a file of frames, each [(voxel flags, voxel bytes)]; a voxel given as an int is that offset, none
     written. version: None for a head without one; tables: the offset the head names (None: the true one); end: what

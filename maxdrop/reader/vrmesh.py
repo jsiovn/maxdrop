@@ -6,6 +6,7 @@
 layout, which has another head and is read by the same code ("The older .vrmesh layout").
 
     p = read(path, max_loops=budget, check=stop)    # Proxy, or VrmeshError with the reason
+    p = read(path, max_loops=budget, preview=True)  # the same of the frame's preview
     p.data                                          # reader.geometry MeshData of one frame, the first by default
     p.frames                                        # how many frames the file has (1: not animated)
     p.notes                                         # lines for the caller: a wrong sum, voxels or IDs left out
@@ -18,9 +19,15 @@ has and another lacks is (0, 0, 0) at the corners of the other.
 
 Read: channel 0 (vertices), 1 (faces), 6 (smoothing groups, visible edges, material IDs, zero-based as stored: the
 second of a face's two, as V-Ray does) and 1000 + k with 2000 + k (mapping channel k, 0 the vertex color). Skipped:
-the preview voxel (flag 2: faces unwelded, not always all of them), the normals (4, 5: MeshData has no place for them,
-the smoothing groups carry the shading as for an Editable Mesh), the velocity (7), names, the wire color and the list of
-objects (3, 8, 12), 3ds Max's hidden map channels (k from 990 up: 999 is its vertex illumination, 998 its alpha).
+the preview voxel (flag 2), the normals (4, 5: MeshData has no place for them, the smoothing groups carry the shading
+as for an Editable Mesh), the velocity (7), names, the wire color and the list of objects (3, 8, 12), 3ds Max's hidden
+map channels (k from 990 up: 999 is its vertex illumination, 998 its alpha).
+
+With preview=True the preview voxel is read instead of the geometry voxels: a simplified mesh of the frame, three
+vertices to a face, under the same limits and checks. Of it channels 0, 1 and 6 are read, of channel 6 the material ID
+alone: the smoothing groups of V-Ray's previews are 0, so its faces are flat, and its triangles stay triangles whatever
+the visible edges say (one committed preview says none is). It has no mapping channel. The older layout's preview has no
+channel 6: ID 0. A frame without a preview is a VrmeshError.
 
 The file comes from anywhere and is read through seeks, never whole. First the layout alone: every offset and count
 against the file's size, the numbers of frames, voxels and channels against the limits below, the vertices and corners
@@ -83,28 +90,29 @@ class _Channel(collections.namedtuple("_Channel", "size count id depends flags s
 
 
 class _Voxel(collections.namedtuple("_Voxel", "channels vertices faces maps")):
-    """A geometry voxel: {id: _Channel} of the channels read here, its numbers of vertices and faces, and its mapping
-    channels, sorted."""
+    """A geometry or preview voxel: {id: _Channel} of the channels read here, its numbers of vertices and faces, and its
+    mapping channels, sorted."""
     __slots__ = ()
 
 
-def read(path, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
-    """The Proxy of frame (0: the first) of the .vrmesh at path; VrmeshError with the reason when it is not read,
-    TooLarge when only the frame's weight() is over max_loops (known before any mesh data is read)."""
+def read(path, max_loops=geometry.MAX_LOOPS, frame=0, check=None, preview=False):
+    """The Proxy of frame (0: the first) of the .vrmesh at path, of its preview with preview; VrmeshError with the
+    reason when it is not read, TooLarge when only the weight() of what is asked for is over max_loops (known before any
+    mesh data is read)."""
     try:
         with open(path, "rb") as f:
-            return read_stream(f, os.fstat(f.fileno()).st_size, max_loops, frame, check)
+            return read_stream(f, os.fstat(f.fileno()).st_size, max_loops, frame, check, preview)
     except OSError as exc:
         raise VrmeshError("cannot be read: %s" % (exc.strerror or type(exc).__name__)) from exc
 
 
-def read_stream(f, size, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
+def read_stream(f, size, max_loops=geometry.MAX_LOOPS, frame=0, check=None, preview=False):
     """read() of an open, seekable binary file of size bytes."""
     try:
         first, tables = _head(f, size)
         frames, records = _tables(f, size, tables, frame, geometry.Asked(check))
-        voxels, notes = _voxels(f, records, first, tables, max_loops, geometry.Asked(check))
-        data, odd, wrong, summed = _mesh(f, voxels, geometry.Asked(check))
+        voxels, notes = _voxels(f, records, first, tables, max_loops, geometry.Asked(check), preview)
+        data, odd, wrong, summed = _mesh(f, voxels, geometry.Asked(check), preview)
     except MemoryError:
         raise VrmeshError("does not fit in memory") from None
     if odd:
@@ -167,13 +175,12 @@ def _tables(f, size, tables, frame, asked):
     return frames, records
 
 
-def _voxels(f, records, first, tables, max_loops, asked):
-    """([_Voxel] of the geometry voxels of records in the table's order, the notes), nothing but heads read; each voxel
-    between the offsets first and tables, the totals of the frame checked."""
-    wanted = [(offset, k) for k, (offset, flags) in enumerate(records) if flags & GEOMETRY]
-    other = sum(1 for _offset, flags in records if not flags & (GEOMETRY | PREVIEW))
+def _voxels(f, records, first, tables, max_loops, asked, preview):
+    """([_Voxel] of the geometry voxels of records, or of its preview, in the table's order, the notes), nothing but
+    heads read; each voxel between the offsets first and tables, the totals of the frame checked."""
+    wanted = [(offset, k) for k, (offset, flags) in enumerate(records) if flags & (PREVIEW if preview else GEOMETRY)]
     if not wanted:
-        raise VrmeshError("no geometry in its frame")
+        raise VrmeshError("no %s in its frame" % ("preview" if preview else "geometry"))
     found, end, last, total = {}, first, None, 0
     for offset, k in sorted(wanted):
         if offset == last:
@@ -185,9 +192,12 @@ def _voxels(f, records, first, tables, max_loops, asked):
         total += len(channels)
         if total > MAX_FRAME_CHANNELS:
             raise VrmeshError("more than %d channels in a frame" % MAX_FRAME_CHANNELS)
-        found[k], last = _voxel(channels), offset
+        found[k], last = _voxel(channels, preview), offset
     voxels = [found[k] for k in sorted(found)]
     _totals(voxels, max_loops)
+    if preview:
+        return voxels, []
+    other = sum(1 for _offset, flags in records if not flags & (GEOMETRY | PREVIEW))
     notes = ["%d voxels of another kind than a mesh left out" % other] if other else []
     bare = sum(v.faces for v in voxels if FACE_DATA not in v.channels)
     if bare:
@@ -225,12 +235,13 @@ def _channels(f, at, end):
     return [_Channel(*c, at + k * _COUNT.size) for k, c in enumerate(found)], at + n * _COUNT.size
 
 
-def _voxel(channels):
-    """The _Voxel of a geometry voxel's channels, their sizes and counts checked against each other."""
+def _voxel(channels, preview):
+    """The _Voxel of a geometry voxel's channels, or of a preview's without its mapping channels, their sizes and counts
+    checked against each other."""
     kept = {}
     for c in channels:
-        if c.id not in (VERTICES, FACES, FACE_DATA) and not any(
-                0 <= c.id - part < MAP_CHANNELS for part in (MAP_VERTICES, MAP_FACES)):
+        if c.id not in (VERTICES, FACES, FACE_DATA) and (preview or not any(
+                0 <= c.id - part < MAP_CHANNELS for part in (MAP_VERTICES, MAP_FACES))):
             continue
         if c.id in kept:
             raise VrmeshError("a voxel has channel %d twice" % c.id)
@@ -239,7 +250,7 @@ def _voxel(channels):
         kept[c.id] = c
     for cid, what in ((VERTICES, "vertices"), (FACES, "faces")):
         if cid not in kept:
-            raise VrmeshError("a geometry voxel without %s" % what)
+            raise VrmeshError("a %s voxel without %s" % ("preview" if preview else "geometry", what))
     faces = kept[FACES].count
     maps = sorted({c - (MAP_FACES if c >= MAP_FACES else MAP_VERTICES) for c in kept if c >= MAP_VERTICES})
     for k in maps:
@@ -350,9 +361,9 @@ class _Reading:
         return words
 
 
-def _mesh(f, voxels, asked):
+def _mesh(f, voxels, asked, preview):
     """(MeshData, faces whose material ID is out of range, wrong sums, sums checked) of the voxels joined, the last
-    first."""
+    first; of a preview without groups and hidden edges."""
     import numpy
     voxels = voxels[::-1]
     nv, nf = sum(v.vertices for v in voxels), sum(v.faces for v in voxels)
@@ -371,8 +382,9 @@ def _mesh(f, voxels, asked):
         if FACE_DATA in v.channels:
             # u32 groups, u16 visible edges, u16 ID, i32 the ID again: V-Ray takes this one, where they differ too
             words = reading.words(v.channels[FACE_DATA])
-            groups[at_f:to_f] = words[:, 0]
-            hidden[at_f:to_f] = (words[:, 1:2] & numpy.array(_EDGES, dtype=numpy.uint32)) == 0
+            if not preview:
+                groups[at_f:to_f] = words[:, 0]
+                hidden[at_f:to_f] = (words[:, 1:2] & numpy.array(_EDGES, dtype=numpy.uint32)) == 0
             fits = words[:, 2] <= MAX_ID  # a negative one is a large u32
             ids[at_f:to_f] = numpy.where(fits, words[:, 2], 0)
             odd += v.faces - int(numpy.count_nonzero(fits))

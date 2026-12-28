@@ -27,7 +27,7 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.vrmesh_support import (  # noqa: E402 (after the loader)
-    channel, GEOMETRY, grid, HEAD, mesh_channels, older, OLDER_HEAD, PREVIEW, voxel, vrmesh, words,
+    channel, GEOMETRY, grid, HEAD, mesh_channels, older, OLDER_HEAD, PREVIEW, preview_channels, voxel, vrmesh, words,
 )
 
 try:
@@ -285,6 +285,207 @@ class Written(unittest.TestCase):
         asked.clear()
         load(vrmesh([[(GEOMETRY, voxel(quad()))]]), check=lambda: asked.append(1))
         self.assertEqual(asked, [])  # the caller asked just before
+
+
+def preview_voxels(data):
+    """Per frame of a file, {channel id: its bytes} of the preview voxel, decoded from docs/FORMAT.md alone."""
+    old = data[:4] == b"vray"
+    at, = struct.unpack_from("<Q", data, 4 if old else 11)
+    frames = []
+    while at < len(data):
+        n, = struct.unpack_from("<I", data, at)
+        if not n:
+            break
+        records = [struct.unpack_from("<Q6fI", data, at + 4 + 36 * k) for k in range(n)]
+        at += 4 + 36 * n
+        (offset, *_box, _flags), = [r for r in records if r[-1] == PREVIEW]
+        count, = struct.unpack_from("<I", data, offset)
+        heads = [struct.unpack_from("<IIHHI", data, offset + 4 + 16 * k) for k in range(count)]
+        pos, found = offset + 4 + 16 * count, {}
+        for size, elements, cid, _depends, flags in heads:
+            if flags & 0x10:
+                packed, = struct.unpack_from("<I", data, pos)
+                found[cid] = zlib.decompress(data[pos + 4:pos + 4 + packed])
+                pos += 4 + packed
+            else:
+                found[cid] = data[pos:pos + size * elements]
+                pos += size * elements
+        frames.append(found)
+    return frames
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Previews(unittest.TestCase):
+    """read(..., preview=True): V-Ray's own previews against a decode of their own, and written ones."""
+
+    # vertices, faces, the material IDs and how many of the triangles are faces of the whole mesh
+    COMMITTED = {"proxies": (36, 12, {1, 4}, 12), "proxy_hidden": (36, 12, {1, 4}, 12),
+                 "proxy_frames": (36, 12, set(range(6)), 12), "proxy_old": (36, 12, {0}, 12),
+                 "proxy_voxels": (198, 66, {0, 1, 2}, 64), "proxy_cut": (42, 14, {0}, 2)}
+
+    def _refused(self, data, reason, error=None, **options):
+        with self.assertRaisesRegex(error or vr.VrmeshError, reason) as caught:
+            load(data, preview=True, **options)
+        return caught.exception
+
+    def _file(self, channels, write=vrmesh):
+        return write([[(GEOMETRY, voxel(quad())), (PREVIEW, voxel(channels))]])
+
+    def test_every_committed_file(self):
+        for name, (verts, faces, ids, shared) in self.COMMITTED.items():
+            data = file_bytes(name)
+            decoded = preview_voxels(data)
+            self.assertEqual(len(decoded), 2 if name == "proxy_frames" else 1)
+            for frame, want in enumerate(decoded):
+                with self.subTest(name, frame=frame):
+                    self.assertEqual(sorted(want), [0, 1] if name == "proxy_old" else [0, 1, 6, 8, 12])
+                    p = load(data, frame=frame, preview=True)
+                    d = p.data
+                    self.assertEqual((p.frames, p.notes), (len(decoded), []))
+                    self.assertEqual((len(d.positions), len(d.loop_starts)), (verts, faces))
+                    self.assertEqual(d.positions.tobytes(), want[0])
+                    self.assertEqual(d.loop_vertices.tobytes(), want[1])
+                    face_data = list(struct.iter_unpack("<IHHi", want[6])) if 6 in want else [(0, 7, 0, 0)] * faces
+                    self.assertEqual(d.material_ids.tolist(), [f[3] for f in face_data])
+                    self.assertEqual({f[0] for f in face_data}, {0})  # V-Ray gives a preview no smoothing group
+                    self.assertEqual(set(d.material_ids.tolist()), ids)
+                    self.assertEqual((d.smoothing_groups.any(), d.hidden.any(), d.maps), (False, False, {}))
+                    if 12 in want:
+                        self.assertEqual(struct.unpack_from("<2I", want[12], 8), (verts, faces))
+                    whole = load(data, frame=frame).data
+                    points = {tuple(p) for p in numpy.round(whole.positions, 4).tolist()}
+                    self.assertLessEqual({tuple(p) for p in numpy.round(d.positions, 4).tolist()}, points)
+                    self.assertEqual(len(self._triangles(d) & self._triangles(whole)), shared)
+
+    @staticmethod
+    def _triangles(data):
+        """The faces of data as sets of their corners' places, at four decimals."""
+        corners = numpy.round(data.positions[data.loop_vertices.reshape(-1, 3)].astype(float), 4) + 0.0
+        return {frozenset(map(tuple, face)) for face in corners.tolist()}
+
+    def test_a_preview_that_is_the_whole_mesh_is_3ds_maxs(self):
+        """The four files whose preview has every face, against 3ds Max's mesh of the proxy."""
+        for name, scene, node, frames in (("proxies", "proxies", "FixtureProxy", 1),
+                                          ("proxy_old", "proxy_layouts", "FixtureLayoutOld", 1),
+                                          ("proxy_hidden", "proxy_layouts", "FixtureLayoutHidden", 1),
+                                          ("proxy_frames", "proxy_voxels", "FixtureVoxFrames", 2)):
+            for frame in range(frames):
+                want = sidecar(scene)[node, frame]
+                left = [([want["verts"][v] for v in f["v"]], f["mat"]) for f in want["faces"]]
+                d = load(file_bytes(name), frame=frame, preview=True).data
+                for corners, mat in zip(d.positions[d.loop_vertices.reshape(-1, 3)], (d.material_ids + 1).tolist()):
+                    same = [k for k, (face, ref) in enumerate(left) if name == "proxy_old" or ref == mat
+                            if any(numpy.abs(numpy.roll(face, turn, axis=0) - corners).max() <= POSITION
+                                   for turn in range(3))]
+                    self.assertEqual(len(same), 1, (name, frame))
+                    left.pop(same[0])
+                self.assertEqual(left, [], (name, frame))
+
+    def test_what_is_read_of_a_written_one(self):
+        """The second ID; neither groups, nor hidden edges, nor a mapping channel, whole or half."""
+        channels = mesh_channels(VERTS, FACES, [1, 2], [0, 3], [0, 9], seconds=[4, 3])
+        extra = [channel(1001, 12, words([.5] * 9, "f"), 0x401), channel(12, 1, b"names", 0x404, stored=9)]
+        p = load(self._file(channels + extra), preview=True)
+        self.assertEqual((p.notes, p.frames), ([], 1))
+        self.assertEqual(p.data.positions.tolist(), [list(v) for v in VERTS])
+        self.assertEqual(p.data.loop_vertices.tolist(), [0, 1, 2, 0, 2, 3])
+        self.assertEqual(p.data.material_ids.tolist(), [4, 3])
+        self.assertEqual((p.data.smoothing_groups.tolist(), p.data.hidden.any(), p.data.maps), ([0, 0], False, {}))
+
+    def test_without_channel_6_the_first_material_and_no_note(self):
+        for write, packed in ((older, False), (vrmesh, True)):
+            p = load(self._file(preview_channels(VERTS, FACES, packed=packed), write), preview=True)
+            self.assertEqual((p.notes, p.data.material_ids.tolist()), ([], [0, 0]))
+            self.assertEqual(p.data.loop_vertices.tolist(), list(range(6)))
+
+    def test_the_frames_own(self):
+        moved = [(x + 1, y, z) for x, y, z in VERTS]
+        data = vrmesh([[(PREVIEW, voxel(preview_channels(v, FACES, [2, 5]))), (GEOMETRY, voxel(quad()))]
+                       for v in (VERTS, moved)])
+        for frame, x in ((0, 0), (1, 1)):
+            p = load(data, frame=frame, preview=True)
+            self.assertEqual((p.frames, p.data.positions[0].tolist()), (2, [x, 0, 0]))
+        self._refused(data, "no frame 3: it has 2", frame=2)
+
+    def test_notes(self):
+        channels = preview_channels(VERTS, FACES, [65536, -1])
+        channels[0] = channel(0, 12, words([c for f in FACES for v in f for c in VERTS[v]], "f"), 0x1, stored=1)
+        self.assertEqual(load(self._file(channels), preview=True).notes, [
+            "2 faces with a material ID outside 0 to 65535: ID 1", "1 of its 3 checksums do not match their data"])
+
+    def test_no_preview(self):
+        self._refused(vrmesh([[(GEOMETRY, voxel(quad())), (4, b"hair")]]), "no preview in its frame")
+        self._refused(self._file([]), "a preview voxel without vertices")
+        self._refused(self._file(preview_channels(VERTS, FACES)[:1]), "a preview voxel without faces")
+        self._refused(self._file(preview_channels([], [])), "no faces")
+
+    def test_a_damaged_one(self):
+        good = voxel(preview_channels(VERTS, FACES, [0, 0]))
+        for at in (0, HEAD - 1, 1 << 40, (1 << 64) - 1):
+            self._refused(vrmesh([[(GEOMETRY, voxel(quad())), (PREVIEW, at)]]), "a voxel at")
+        self._refused(vrmesh([[(PREVIEW, good), (PREVIEW, HEAD)]]), "two entries")
+        whole = zlib.compress(bytes(72))
+        for cid, bad, reason in (
+                (1, channel(1, 12, words([0, 1, 2, 3, 4, 6], "i")), "channel 1: an index past its 6 vertices"),
+                (1, channel(1, 12, words([0, 1, 2, 3, 4, -1], "i")), "channel 1: an index past its 6 vertices"),
+                (0, channel(0, 24, bytes(72)), "elements of 24 bytes"),
+                (0, channel(0, 12, bytes(72), count=1 << 31), "cannot come from"),
+                (0, channel(0, 12, bytes(72), count=1 << 31, packed=False), "leaves its part"),
+                (0, channel(0, 12, bytes(72), stream=zlib.compress(bytes(1 << 20))), "unpacks to more than its 72 bytes"),
+                (0, channel(0, 12, bytes(72), stream=whole[:-5]), "cut short"),
+                (6, channel(6, 12, bytes(12)), "channel 6 has 1 elements for 2 faces")):
+            channels = [bad if k == cid else c for k, c in zip((0, 1, 6), preview_channels(VERTS, FACES, [0, 0]))]
+            data = self._file(channels)
+            self._refused(data, reason)
+            self.assertEqual(len(load(data).data.loop_starts), 2)  # the whole mesh is read all the same
+
+    def test_cut_short_anywhere(self):
+        for data in (file_bytes("proxies"), file_bytes("proxy_old")):
+            for n in range(len(data) - 4):  # without the closing 0 it is a file too
+                self.assertRaises(vr.VrmeshError, load, data[:n], preview=True)
+
+    def test_a_changed_byte(self):
+        """Seeded: each a mesh or a VrmeshError, never another exception."""
+        rng = random.Random(15)
+        for write, packed in ((vrmesh, True), (vrmesh, False), (older, False)):
+            data = self._file(preview_channels(VERTS, FACES, [0, 1], packed=packed), write)
+            for _ in range(3000):
+                bad = bytearray(data)
+                for _k in range(rng.choice((1, 1, 4))):
+                    bad[rng.randrange(len(bad))] = rng.choice((0, 1, 0x7F, 0x80, 0xFF, rng.randrange(256)))
+                try:
+                    load(bytes(bad), preview=True)
+                except vr.VrmeshError:
+                    pass
+
+    def test_the_callers_limit_is_met_before_anything_is_unpacked(self):
+        data = self._file(preview_channels(VERTS, FACES, [0, 0]))
+        p = load(data, max_loops=6, preview=True)
+        self.assertEqual(vr.weight(p.data), 6)
+        loose = self._file(mesh_channels(VERTS * 5, FACES))
+        with mock.patch.object(vr.zlib, "decompressobj", side_effect=AssertionError("unpacked")):
+            self._refused(data, "6 vertices, more than the 5 read here", vr.TooLarge, max_loops=5)
+            shared = self._file(mesh_channels(VERTS, FACES))
+            self._refused(shared, "6 face corners, more than the 5 read here", vr.TooLarge, max_loops=5)
+            self._refused(loose, "20 vertices, more than the 6 read here", vr.TooLarge, max_loops=6)
+        with mock.patch.object(geometry, "MAX_LOOPS", 5):
+            self.assertNotIsInstance(self._refused(data, "6 face corners, more than the 5"), vr.TooLarge)
+
+    def test_the_check_is_asked(self):
+        class Stop(Exception):
+            pass
+
+        def stop():
+            raise Stop()
+        verts, faces, _uvw = grid(100, 100)
+        data = self._file(mesh_channels(verts, faces))
+        with mock.patch.object(geometry, "CHECK_EVERY", 5000):
+            with self.assertRaises(Stop):
+                load(data, check=stop, preview=True)
+
+    def test_too_little_memory(self):
+        with mock.patch.object(vr, "_mesh", side_effect=MemoryError):
+            self._refused(self._file(preview_channels(VERTS, FACES)), "does not fit in memory")
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
