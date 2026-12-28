@@ -635,9 +635,9 @@ DISPLACED_MATERIALS = {
         "FixtureDCMtlShared": ("FixtureDCMtlSharedA",) + _CORONA,
         "FixtureDCMtlUnevenMtl": (None, "BUMP", "WORLD", 2.5, 0.2, None),  # Corona's move there depends on the direction
         "FixtureDCMtlPlaneMtl": ("FixtureDCMtlPlane", "BUMP", "WORLD", 2.5, 0.2, None)}}
-# the oracle's base_class_id of the shape classes MaxDrop does not read yet: Helix, Star, Donut. A node of one is a
+# the oracle's base_class_id of the shape classes a fixture holds and MaxDrop does not read: none now. A node of one is a
 # placeholder, also under an Extrude (tests/unit/convert_scene_tables_support.py holds the same table)
-UNREAD_SHAPES = {("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"), ("0x00001060", "0x00000000")}
+UNREAD_SHAPES = set()
 # fixtures whose Principled inputs name an image of tests/fixtures/ (fixture_dome.png): drawn, where the others' are not
 # found
 IMAGE_BESIDE = {"realworld_maps"}

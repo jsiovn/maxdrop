@@ -466,7 +466,7 @@ def check_curve(label, ob, shape, meters):
     check(label + ": splines, points and cyclic flags", got == [(len(w["knots"]), w["closed"], 'BEZIER') for w in want],
           str(got))
     check(label + ": 3D", cu.dimensions == '3D', cu.dimensions)
-    steps = 12 if shape["adaptive"] else shape["steps"] + 1
+    steps = 12 if shape["adaptive"] else (shape["steps"] or 0) + 1  # null: a Helix has none
     check(label + ": resolution from the steps", cu.resolution_u == steps and
           all(sp.resolution_u == steps for sp in cu.splines), "%d vs %d" % (cu.resolution_u, steps))
     if shape["renderable"] and shape["rectangular"]:

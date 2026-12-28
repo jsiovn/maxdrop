@@ -1449,12 +1449,11 @@ The parametric shapes are made by the reader the way 3ds Max makes them, fitted 
 
 ### Text, Helix, Star and Donut
 
-The Text is read (`maxdrop/reader/shapes_text.py` its chunk and its lines, `maxdrop/reader/shapes.py` the splines;
-`tests/unit/test_shapes_text.py`); Helix, Star and Donut not yet: a placeholder, and a modifier on one is not applied.
-The fixture parametric_objects holds 2 to 4 of each, its `parametric_objects.params.jsonl` every parameter by index, its
-oracle 3ds Max's own knots, which `tests/unit/test_shapes.py` compares with the reader's. The rules of the other three
-were run on those parameters outside the repository. The table gives the largest distance from the oracle's knots and
-vectors (file units, float32 text of the oracle: 5e-5 is its last digit).
+Read by `maxdrop/reader/shapes.py`, a Text's own chunk and its lines by `maxdrop/reader/shapes_text.py`
+(`tests/unit/test_shapes_text.py`). The fixture parametric_objects holds 2 to 4 of each, its
+`parametric_objects.params.jsonl` every parameter by index, its oracle 3ds Max's own knots; `tests/unit/test_shapes.py`
+compares the reader with both. The table gives the largest distance from the oracle's knots and vectors (file units,
+float32 text of the oracle: 5e-5 is its last digit).
 "Scratch" is a file of 3ds Max 2020 that is not committed, "local" one of the downloaded scenes (66 of the 67 that
 hold one of the six classes of the fixture read; seen only in files not committed). Superclass `0x40`, the rendering
 block at slot 0:
@@ -1471,10 +1470,12 @@ primitives_2017), in every local file and in a scratch save as 2018.
 
 - **Donut**: the Circle's knots with radius 1, then with radius 2, both counterclockwise and closed, also when
   radius 2 is the larger one (FixtureDonutSwap).
-- **Helix**: one open spline of straight segments, n = the whole part of 40 x turns, at least 1 (12 turn counts from
-  0 to 100 on scratch); knot i at f = i / n: angle 360 degrees x turns x f (backwards with direction 0), radius
+- **Helix**: one open spline of straight segments, n = the whole part of 40 x turns, at least 1, the product in
+  float32: 1.15 turns are 46 segments (every fortieth of a turn up to 3 turns and 16 other counts from 0 to 1000 on
+  scratch); knot i at f = i / n: angle 360 degrees x turns x f (backwards with direction 0), radius
   linear from radius 1 to radius 2, z = height x f^e for a bias below 0 and height x (1 - (1 - f)^e) above, e = 1 + 9
-  x |bias|. The vectors lie at a third of the way to the neighbour.
+  x |bias|. The vectors lie at a third of the way to the neighbour. Turns below 0 are drawn as 0, a bias past -1 or 1 as
+  that, a direction other than 1 clockwise (scratch).
 - **Star**: a closed spline of 2 x points corners, corner i at i x 180 / points degrees: the even ones at radius 2,
   turned by distort, the odd ones at radius 1. Without fillets one knot per corner, its vectors at the knot. A corner
   with a fillet (fillet 1 at radius 1, fillet 2 at radius 2) is two Bezier knots at the fillet's length from it, the
@@ -1482,7 +1483,8 @@ primitives_2017), in every local file and in a scratch save as 2018.
   corner towards the radius 2 corner before it as it lies without distort, at a radius 2 corner towards the radius 1
   corner before it with distort counted; the second knot is the first one's mirror image in the corner's own radius,
   so with distort it is off the edge. With distort and tight fillets (170 degrees, scratch) the distance is 2e-4.
-  When only one fillet is 0 its corners stay one knot (scratch).
+  When only one fillet is 0, or below it, its corners stay one knot (scratch). Points below 3 are drawn as 3, above 100
+  as 100, whatever is stored, a distort of 400 as 180 (scratch).
 
 **Text** keeps, in its own chunk:
 
@@ -7434,10 +7436,11 @@ Not shown by any fixture yet, so not stated above:
   other directions than +X, a rectangular section of width or length 0 (not drawn, an issue), the angle of a round
   section (not drawn); the `f32` and the last `u32` of a knot, `0x2904`, `0x1070` of the
   BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes, which stay placeholders:
-  [Helix, Star and Donut](#text-helix-star-and-donut), whose rules are known, and Section, NURBS curves...
+  Section, NURBS curves...
 - Of Text: the older layout's line ends, widths and placement (no file made here has it, so nothing of 3ds Max's to
   compare with); the upper bits of `0x1035`'s last byte (as a signed byte -8 in the fixture, 0 and -88 too in files
-  not committed), `0x2000`, `0x2010` and `0x2020`. Of Helix, Star and Donut: their `0x7FC2`.
+  not committed), `0x2000`, `0x2010` and `0x2020`. A Star with both radii 0 and fillets, where 3ds Max leaves its
+  fillets' knots on +X. Of Helix, Star and Donut: their `0x7FC2`.
 - Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): their meshes beyond the vertex positions; whether the
   0.005 of the fillet's limit follows the system unit.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other

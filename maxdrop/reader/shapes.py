@@ -28,11 +28,11 @@ Max makes them (every segment material ID 1, zero-based 0), checked against 3ds 
 Spline (the oracle): a circular arc of angle a has vectors of radius * veccalc(a), the SDK's float32 bisection for
 the vector length (0.5517862 for 90 degrees, not the textbook 0.5523); an Arc always has 3 segments, its angles
 clamped to [0, 360], a reversed pie starting at `from`, then the center; an NGon's corner radius makes two knots per
-corner, an Ellipse's outline a second spline. A Text has the same blocks (slot 1: 0 size, 1 kerning, 2 leading) and
-stores the outline of every glyph it uses: shapes_text.py reads them and lays out the lines, the splines are placed here.
-Every shape keeps its rendering block in slot 0 (old ParamBlock: 0
-thickness, 1 sides, 2 angle in degrees, 6 Enable In Renderer, 8 Enable In Viewport, 11 rectangular, 12 width, 13
-length, 14 the rectangular section's angle in degrees).
+corner, an Ellipse's outline a second spline; a Helix has 40 straight segments a turn and no slot 2, a Star one knot per
+corner or two with a fillet, a Donut two circles. A Text has the same blocks (slot 1: 0 size, 1 kerning, 2 leading) and
+stores the outline of every glyph it uses: shapes_text.py reads them and lays out the lines, the splines are placed
+here. Every shape keeps its rendering block in slot 0 (old ParamBlock: 0 thickness, 1 sides, 2 angle in degrees, 6 Enable
+In Renderer, 8 Enable In Viewport, 11 rectangular, 12 width, 13 length, 14 the rectangular section's angle in degrees).
 
 The file comes from anywhere: a spline whose record cannot be read is left out (an issue), a shape whose
 parameters cannot be read raises ShapeError (a ChunkError) naming the object; counts are bounded by the payload,
@@ -52,8 +52,10 @@ SMOOTH, CORNER, BEZIER, BEZIER_CORNER = 0, 1, 2, 3
 CURVE, LINE = 0, 1
 KNOT_NAMES = {SMOOTH: "smooth", CORNER: "corner", BEZIER: "bezier", BEZIER_CORNER: "bezierCorner"}
 SEGMENT_NAMES = {CURVE: "curve", LINE: "line"}
+HELIX_SEGMENTS = 40  # per turn
 MAX_KNOTS = 1 << 20  # per shape: a hostile count must not become millions of tuples
 MAX_SIDES = 10000  # NGon: 3ds Max offers 3 to 100
+MAX_POINTS = 100  # Star: 3ds Max draws no more, whatever is stored
 MAX_STEPS = 100  # 3ds Max's own limit
 DEFAULT_STEPS = 6
 
@@ -231,6 +233,59 @@ def _circle_shape(params, _issues):
     return [Spline(_circle(4, params.size(0)), True)]
 
 
+def _donut(params, _issues):
+    return [Spline(_circle(4, params.size(i)), True) for i in (0, 1)]
+
+
+def _helix(params, _issues):
+    """One open spline of straight segments, 40 a turn. A bias bends the height towards one end."""
+    radius1, radius2, height, turns = params.size(0), params.size(1), params.number(2), params.size(3)
+    bias = min(max(params.number(4), -1.0), 1.0)
+    if HELIX_SEGMENTS * turns >= MAX_KNOTS:
+        raise ChunkError("%g turns, more than %d knots" % (turns, MAX_KNOTS))
+    n = max(int(_f32(HELIX_SEGMENTS * turns)), 1)  # 1.15 turns are 46 segments: 45.9999990 before it is rounded
+    full, power, points = 2 * math.pi * turns * (1 if params.number(5, 1) == 1 else -1), 1 + 9 * abs(bias), []
+    for k in range(n + 1):
+        f = k / n
+        radius, rise = radius1 + (radius2 - radius1) * f, f ** power if bias < 0 else 1 - (1 - f) ** power
+        points.append((radius * math.cos(full * f), radius * math.sin(full * f), height * rise))
+    return [Spline([Knot(CORNER, LINE, p, _toward(p, points[max(k - 1, 0)], 1 / 3.0),
+                         _toward(p, points[min(k + 1, n)], 1 / 3.0)) for k, p in enumerate(points)], False)]
+
+
+def _star(params, issues):
+    """The even corners lie at radius 2, turned by distort, the odd ones at radius 1. A fillet makes two knots of a
+    corner, the second the first one's mirror image in the corner's own radius."""
+    radii, fillets = (params.size(1), params.size(0)), (params.size(5), params.size(4))
+    distort, stored = math.radians(min(max(params.number(3), -180.0), 180.0)), params.number(2, 5)
+    points = int(min(max(stored, 3), MAX_POINTS))
+    if points != stored:
+        issues.append("%g points, drawn with %d" % (stored, points))
+
+    def corner(k, turn):
+        a = k * math.pi / points + (0.0 if k % 2 else turn)
+        return radii[k % 2] * math.cos(a), radii[k % 2] * math.sin(a), a
+
+    knots = []
+    for k in range(2 * points):
+        x, y, a = corner(k, distort)
+        d = fillets[k % 2]
+        if d == 0:
+            p = _p(x, y)
+            knots.append(Knot(BEZIER, CURVE, p, p, p))
+            continue
+        # from a corner at radius 1 the line runs to where the corner before it would lie without distort
+        qx, qy, _a = corner(k - 1, 0.0)
+        length = math.hypot(qx - x, qy - y) or 1.0
+        ux, uy, v = (qx - x) / length, (qy - y) / length, veccalc(math.pi / 2)
+        first = [(x + ux * d * f, y + uy * d * f) for f in (1, 1 + v, 1 - v)]  # the knot, away from and to the corner
+        c, s = math.cos(2 * a), math.sin(2 * a)
+        second = [(c * px + s * py, s * px - c * py) for px, py in first]
+        knots.append(Knot(BEZIER, CURVE, _p(*first[0]), _p(*first[1]), _p(*first[2])))
+        knots.append(Knot(BEZIER, CURVE, _p(*second[0]), _p(*second[2]), _p(*second[1])))
+    return [Spline(knots, True)]
+
+
 def _ellipse(params, issues):
     x, y = params.size(1) / 2.0, params.size(0) / 2.0
     unit = _circle(4, 1.0)
@@ -302,6 +357,9 @@ _PARAMETRIC = {
     classids.ELLIPSE: _ellipse,
     classids.ARC: _arc,
     classids.NGON: _ngon,
+    classids.HELIX: _helix,
+    classids.STAR: _star,
+    classids.DONUT: _donut,
 }
 _STORED = frozenset((classids.SPLINE_SHAPE, classids.LINE))
 
@@ -490,6 +548,8 @@ def read_shape(scene, i):
                 splines = _PARAMETRIC[entry.class_id](_values(params), issues)
             interp = _Params(_block(scene, refs, SLOT_INTERPOLATION, (classids.SC_PARAMETER_BLOCK,)))
             steps, optimize, adaptive = interp.number(0, DEFAULT_STEPS), interp.flag(1, True), interp.flag(2)
+            if entry.class_id == classids.HELIX:  # it has no such block: straight segments
+                steps, optimize, adaptive = 0, False, False
         render = _render(scene, refs, issues)
         steps = int(min(max(steps, 0), MAX_STEPS))
     except (MaxFileError, MemoryError, OverflowError) as exc:

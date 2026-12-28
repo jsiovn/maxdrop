@@ -103,12 +103,13 @@ RENDER = (1.0, 12, 0.0, 1.0, 12, 0.0, 0, 0, 0, 0, 1, 0, 2.0, 6.0)
 
 def _scene(*objects):
     """Class indices: 0 ParamBlock, 1 SplineShape, 2 Line, 3 NGon, 4 Ellipse (here with an old block), 5 Rectangle,
-    6 Arc, 7 Circle, 8 Text. Object 0 is a rendering block."""
+    6 Arc, 7 Circle, 8 Text, 9 Helix, 10 Star, 11 Donut. Object 0 is a rendering block."""
     classes = classdir.ClassDirectory.parse(
         _entry(8, 0, 8, "ParamBlock") + _entry(0xA, 0, 0x40, "SplineShape") + _entry(0x1040, 0, 0x40, "Line") +
         _entry(0x1050, 0, 0x40, "NGon") + _entry(0x1097, 0, 0x40, "Ellipse") + _entry(0x1065, 0, 0x40, "Rectangle") +
         _entry(0x1996, 0, 0x40, "Arc") + _entry(0x1999, 0, 0x40, "Circle") +
-        _entry(0x1993, 0, 0x40, "Text"))
+        _entry(0x1993, 0, 0x40, "Text") + _entry(0x1994, 0, 0x40, "Helix") + _entry(0x1995, 0, 0x40, "Star") +
+        _entry(0x1060, 0, 0x40, "Donut"))
     return scene.Scene(node(0x2025, _old_block(*RENDER), *objects), classes)
 
 

@@ -503,7 +503,8 @@ class Fixtures(unittest.TestCase):
                                3 * numpy.asarray(sp.left[j]) + numpy.asarray(sp.points[j])) / 8 / desc.meters
                         numpy.testing.assert_allclose(mid, knot["mid"], atol=1e-4, err_msg="%s knot %d" % (label, k))
                 s = o["shape"]
-                self.assertEqual(cd.resolution, conv.ADAPTIVE if s["adaptive"] else s["steps"] + 1, label)
+                self.assertEqual(cd.resolution, conv.ADAPTIVE if s["adaptive"] else (s["steps"] or 0) + 1, label)
+                # null on a Helix, which has no steps: straight segments
                 if s["renderable"] and s["rectangular"]:
                     self.assertEqual(cd.bevel_depth, 0.0, label)
                     x, y = s["width"] / 2 * desc.meters, s["length"] / 2 * desc.meters

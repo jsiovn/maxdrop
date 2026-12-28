@@ -25,6 +25,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Shapes: a Text imports as a curve, below an Extrude as a mesh, from the letter outlines the file stores, so its font
   need not be installed. It was an empty. A Text stored the way files of about 3ds Max 2013 to 2015 do is placed by the
   same rule, with a line in the report; one that holds no outlines stays an empty, and its line says so.
+- Shapes: a Helix, a Star and a Donut import as curves, with the knots 3ds Max gives them. Each was an empty.
 
 ### Fixed
 

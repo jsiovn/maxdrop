@@ -241,8 +241,8 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
-                # parametric_objects: the primitives and the shapes (UNREAD_SHAPES) MaxDrop does not build yet
-                "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4, "Helix": 3, "Star": 3, "Donut": 2},
+                # parametric_objects: the primitives MaxDrop does not build yet
+                "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4},
                 # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
                 "compounds_helpers": {"Boolean": 6, "ProBoolean": 2, "VRayPlane": 2, "Point": 6},
                 "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
@@ -562,9 +562,9 @@ PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", "FixtureVoxProxyAInst"},
                     {"FixtureVoxFrames", "FixtureVoxFramesAnim"},
                     {"FixtureGeoProxy", "FixtureGeoAnim", "FixtureGeoPair", "FixtureGeoPairInst"}]
-# the oracle's base_class_id of the shape classes MaxDrop does not read yet: Helix, Star, Donut (parametric_objects).
-# The oracle holds their splines; a node of one is a placeholder, also under an Extrude
-UNREAD_SHAPES = {("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"), ("0x00001060", "0x00000000")}
+# the oracle's base_class_id of the shape classes a fixture holds and MaxDrop does not read: none now. The oracle holds
+# their splines; a node of one is a placeholder, also under an Extrude
+UNREAD_SHAPES = set()
 # the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's Cylinder whose height a
 # controller holds. It stays one: the old ParamBlock has no value there, and animated parameters are not evaluated
 UNREAD_PRIMITIVES = {"FixtureCylinder17Anim"}
