@@ -4782,9 +4782,9 @@ Filmic's curves.
 Two geometry classes whose mesh is in a file beside the scene. `proxies` shows both nodes and one `.vrmesh`
 (`proxies.vrmesh`); `proxy_voxels` shows ten VRayProxy nodes and three more files: `proxy_voxels.vrmesh` (three meshes
 in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
-voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`; `proxy_layouts` shows two
-VRayProxy nodes, of a file in the older layout and of one with hidden map channels: `proxy_old.vrmesh` and
-`proxy_hidden.vrmesh`. What only scratch files showed is marked *probe*. MaxDrop makes a mesh of both classes.
+voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`; `proxy_layouts` shows two VRayProxy
+nodes, of a file in the older layout and of one with hidden map channels: `proxy_old.vrmesh`, `proxy_hidden.vrmesh`.
+What only scratch files showed is marked *probe*. MaxDrop makes a mesh of both classes.
 
 | Class | Block 0 |
 |---|---|
@@ -4936,23 +4936,24 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
 What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 +
 k and 2000 + k (k below 990); not the preview, the normals (4, 5: the smoothing groups carry the shading), the velocity
 (7) and channels 3, 8 and 12. The end of the file ends the voxel tables as a `u32` 0 does. Another version than 0x1000
-is refused, and so is a file that starts neither with `vrmesh` and a NUL nor as [the older
-layout](#the-older-vrmesh-layout) does ("not a .vrmesh file of a layout MaxDrop reads"), or one past 65,536 frames,
-65,536 voxels in a frame, 256 channels in a voxel, 131,072 in a frame, 2^26 vertices or 2^27 face corners in the frame,
-the last two also counted over its mapping channels together. A caller's lower limit holds for the vertices and for the
-face corners, and three times over for the map vertices and the map corners of all channels together. All of that, each
-offset and each count is checked on the heads, before a channel is unpacked; a declared size over 1,032 times the packed
-one (more than deflate can give) is refused too, and unpacking stops one byte past the declared size. Two records that
-name one voxel, or voxels that overlap, are refused. A sum that does not hold is a line in the report, the mesh is read.
+is refused, and so is a file that starts as neither layout does ("not a .vrmesh file of a layout MaxDrop reads"), or
+one past 65,536 frames, 65,536 voxels in a frame, 256 channels in a voxel, 131,072 in a frame, 2^26 vertices or
+2^27 face corners in the frame, the last two also counted over its mapping channels together. A caller's lower limit
+holds for the vertices and for the face corners, and three times over for the map vertices and the map corners of all
+channels together. All of that, each offset and each count is checked on the heads, before a channel is unpacked; a
+declared size over 1,032 times the packed one (more than deflate can give) is refused too, and unpacking stops one byte
+past the declared size. Two records that name one voxel, or voxels that overlap, are refused. A sum that does not hold
+is a line in the report, the mesh is read.
 
 ### The older .vrmesh layout
 
-A file that starts with `vray` instead of `vrmesh` and a NUL. V-Ray 5.2 reads it like the newer one, and so does
-MaxDrop, with the same limits and checks. Four bytes are a weak sign (a text can start with them): the offset behind
-them has to lie in the file, for a scene pack to keep the file too. `proxy_layouts` shows a VRayProxy of one,
-`proxy_old.vrmesh`. That file is derived: `tools/fixtures/old_vrmesh.py` rewrites `proxies.vrmesh`, for nothing here
-writes the layout as downloaded files have it. V-Ray's own mesh of it (`FixtureLayoutOld` in `proxy_layouts.mesh.jsonl`)
-equals the one of `proxies.vrmesh` (`FixtureProxy` in `proxies.mesh.jsonl`): 8 vertices, 12 faces, 0 differences.
+A file that starts with `vray` instead of `vrmesh` and a NUL. V-Ray 5.2 reads it like the newer one, MaxDrop too,
+with the same limits and checks. Four bytes are a weak sign (a text can start with them): the offset behind them has to
+lie in the file, or the file is refused, in a scene and in a scene pack. `proxy_layouts` shows a
+VRayProxy of one, `proxy_old.vrmesh`. That file is derived: `tools/fixtures/old_vrmesh.py` rewrites `proxies.vrmesh`, for
+nothing here writes the layout as downloaded files have it. V-Ray's own mesh of it (`FixtureLayoutOld` in
+`proxy_layouts.mesh.jsonl`) equals the one of `proxies.vrmesh` (`FixtureProxy` in `proxies.mesh.jsonl`): 8 vertices, 12
+faces, 0 differences.
 
 | | Version `0x1000` | The older layout |
 |---|---|---|

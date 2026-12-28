@@ -369,7 +369,7 @@ def _mesh(f, voxels, asked):
         loops[at_f:to_f] = reading.corners(v.channels[FACES], v.vertices)
         loops[at_f:to_f] += at_v
         if FACE_DATA in v.channels:
-            # u32 groups, u16 visible edges, u16 ID, i32 the ID again: the one V-Ray takes, other writers set only it
+            # u32 groups, u16 visible edges, u16 ID, i32 the ID again: V-Ray takes this one, where they differ too
             words = reading.words(v.channels[FACE_DATA])
             groups[at_f:to_f] = words[:, 0]
             hidden[at_f:to_f] = (words[:, 1:2] & numpy.array(_EDGES, dtype=numpy.uint32)) == 0
