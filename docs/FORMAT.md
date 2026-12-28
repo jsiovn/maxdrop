@@ -4856,6 +4856,16 @@ come to 0.03 to 0.64 million corners in 14 of them. The last one shows files at 
 have a preview that is read, of 10,000 triangles at most; 383 of them hold a larger mesh, and 288 of those previews have
 9,900 or more (maxdrop-0nh.15).
 
+All this is the import option *Proxies: Up to the Budget*, the default. With *Preview Meshes* every `.vrmesh` gives
+its preview, counted against the first budget, the only one then: one line says of how many files, and a preview past it
+leaves an empty. A `.cgeo`, and a `.vrmesh` whose preview is missing or damaged (a line), is built whole within the same
+budget. With *All* every proxy is its file's own mesh and nothing is counted: what is left are the limits of the readers
+for one file (64 million vertices, 128 million face corners) and those of a scene pack's unpack; the memory is the
+scene's. Previews that reach the budget, 3,495,000 triangles with material IDs, no shared vertex and no mapping channel,
+stay far within 2 GB (Blender 5.2, written files, committed memory; maxdrop-0nh.16): one preview 6.2 s and 1.10 GB, four
+of 873,750 triangles from three files 5.9 s and 0.95 GB, one shown at four object offsets and flipped, of which only the
+first fits, 7.4 s and 1.18 GB.
+
 What MaxDrop follows of a Corona proxy: the file, looked up the same way and read whatever its name ends in, but `.abc`,
 and forceFileUnits. The mesh is scaled from the file's unit to the scene's as [Units](#the-cgeo-file) says. The proxies
 of one file and unit are one mesh. Every face gets one smoothing group and the file's normals make the sharp edges: an

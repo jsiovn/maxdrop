@@ -207,6 +207,7 @@ class Page(unittest.TestCase):
                 "<strong>Lights and cameras</strong>: V-Ray plane, disc and sphere lights",
                 "<strong>Light Strength</strong> scales every light",
                 "<strong>Text Encoding</strong> picks the code page",
+                "<strong>Proxies</strong> picks how proxies come in",
                 "Slice and hemispheres included", "V-Ray mesh lights as glowing meshes",
                 "the V-Ray dome light as the World", "CoronaHairMtl (simplified)", "CoronaVolumeMtl as a volume",
                 "<strong>Teapot</strong>: it arrives as an empty",

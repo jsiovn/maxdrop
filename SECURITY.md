@@ -78,7 +78,8 @@ are read by MaxDrop too; the parser inherited from io_scene_max is gone. What it
   checked before the data they describe is read, a compressed part is inflated no further than they allow (hair
   in a `.cgeo`, which is dropped: at most 256 MiB), at most 65,536 frames in a file, 10 x 2^20 face corners of proxy
   meshes in a scene and 2 x 2^20 more of the previews that stand in for the meshes past them; an IES file of more than
-  4 MiB is refused.
+  4 MiB is refused. Those two limits of a scene's proxies are the default: the import option *Proxies: All* lifts them
+  on the user's word, and each file then has the limits of one mesh alone (above).
 - **One kind of error:** anything malformed in the `.max` that stops its reading raises MaxFileError, and the import
   ends in "Not imported" with its message; a memory or recursion failure that slips past these checks is reported the
   same way. A proxy or IES file that cannot be read costs its own object or light beam and a line in the report; the

@@ -61,7 +61,7 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   renderer, or else Corona's, the scene's view exposure) and the file's render size Blender's.
 - **Proxies**: a V-Ray proxy's `.vrmesh` and a Corona proxy's `.cgeo` as the mesh 3ds Max shows of them, when the file
   is found (an animated one at its first frame). A `.vrmesh` of the older V-Ray layout, common in downloaded scenes, is
-  read too.
+  read too. The import option **Proxies** picks whole meshes or V-Ray's light previews.
 - **Displacement**, with V-Ray or Corona as the renderer: a material's displacement map as its Displacement output,
   which moves the surface where the mesh is fine enough and is bump only elsewhere (MaxDrop adds no mesh detail for it),
   and VRayDisplacementMod and CoronaDisplacementMod with one image of their own as a Displace modifier over a
@@ -114,6 +114,9 @@ above.
    - **Object Filter** picks whether materials and UV maps come along; **Forward** and **Up** turn the scene.
    - **Modifiers**: **Keep as Blender Modifiers** turns TurboSmooth, MeshSmooth, Shell and Symmetry into Subdivision
      Surface, Solidify and Mirror, and a displacement modifier into Displace; **Ignore** leaves them out.
+   - **Proxies**: **Up to the Budget** builds the proxies whole until they reach 10.5 million face corners (about 2 GB
+     of memory) and V-Ray's own previews past that; **Preview Meshes** builds every V-Ray proxy as its simplified
+     preview, light and fast; **All** builds every proxy whole, whatever memory that takes.
    - **Light Strength** scales every light and the World (default 1.43: Cycles then renders them as bright as V-Ray;
      use 1 for a Corona scene).
    - **Keep Targets** aims target cameras and lights at their targets with a Track To constraint, so they follow

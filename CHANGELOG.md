@@ -18,6 +18,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   preview V-Ray keeps in the `.vrmesh`: a simplified mesh with the material IDs, without UVs and smoothing. They were
   empties. A line in the report names each such file. A Corona proxy past the limit stays an empty: its file has no
   preview mesh.
+- Import options: **Proxies** picks what proxies are made of. *Up to the Budget*, the default, is the limit above.
+  *Preview Meshes* builds every V-Ray proxy as its file's preview, light and fast; a Corona proxy, whose file has none,
+  comes in whole. *All* builds every proxy whole without a limit for the scene: a large one can need more memory than
+  the computer has.
 
 ### Fixed
 
