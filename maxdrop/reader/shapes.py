@@ -205,6 +205,10 @@ class _Params:
                                                      else "not a number: %r" % (v,)))
         return float(v)
 
+    def size(self, i):
+        """Parameter i as a length: 3ds Max draws one below 0 as 0."""
+        return max(self.number(i), 0.0)
+
     def flag(self, i, default=False):
         """Parameter i as a switch: a number other than 0; anything else is the default."""
         v = self.get(i)
@@ -212,8 +216,7 @@ class _Params:
 
 
 def _rectangle(params, _issues):
-    length, width, radius = params.number(0), params.number(1), params.number(2)
-    x, y, r = abs(width) / 2.0, abs(length) / 2.0, max(radius, 0.0)
+    x, y, r = params.size(1) / 2.0, params.size(0) / 2.0, params.size(2)
     if r <= 0:
         return [Spline(_polygon([_p(x, y), _p(-x, y), _p(-x, -y), _p(x, -y)]), True)]
     v = r * veccalc(math.pi / 2)
@@ -225,12 +228,11 @@ def _rectangle(params, _issues):
 
 
 def _circle_shape(params, _issues):
-    return [Spline(_circle(4, abs(params.number(0))), True)]
+    return [Spline(_circle(4, params.size(0)), True)]
 
 
 def _ellipse(params, issues):
-    length, width = params.number(0), params.number(1)
-    x, y = abs(width) / 2.0, abs(length) / 2.0
+    x, y = params.size(1) / 2.0, params.size(0) / 2.0
     unit = _circle(4, 1.0)
     splines = [Spline(_scaled(unit, x, y), True)]
     if params.flag(3):  # the outline: both semi-axes plus the thickness, each clamped at 0
@@ -244,10 +246,10 @@ def _ellipse(params, issues):
 
 
 def _arc(params, _issues):
-    radius, start, end = params.number(0), params.number(1), params.number(2)
+    radius, start, end = params.size(0), params.number(1), params.number(2)
     start, end = min(max(start, 0.0), 360.0), min(max(end, 0.0), 360.0)
     span = end - start if end >= start else end + 360.0 - start  # from = to: a zero-length arc
-    knots = _arc_knots(abs(radius), math.radians(start), math.radians(span) / 3.0, 4)
+    knots = _arc_knots(radius, math.radians(start), math.radians(span) / 3.0, 4)
     knots[0] = knots[0]._replace(in_vec=knots[0].point)
     knots[-1] = knots[-1]._replace(out_vec=knots[-1].point)
     pie = params.flag(3)
@@ -260,11 +262,11 @@ def _arc(params, _issues):
 
 
 def _ngon(params, issues):
-    radius, stored = params.number(0), params.number(1, 6)
+    radius, stored = params.size(0), params.number(1, 6)
     sides = int(min(max(stored, 3), MAX_SIDES))
     if sides != stored:
         issues.append("%g sides, drawn with %d" % (stored, sides))
-    r = abs(radius) if params.flag(4) else abs(radius) / math.cos(math.pi / sides)  # scribe 0: r is the apothem
+    r = radius if params.flag(4) else radius / math.cos(math.pi / sides)  # scribe 0: r is the apothem
     if params.flag(2):  # circular: the corner radius is ignored
         return [Spline(_circle(sides, r), True)]
     step = 2 * math.pi / sides
@@ -395,8 +397,7 @@ def _knot_count(shape):
 
 def _text(chunk, params, issues):
     """The splines of a Text: per line its glyphs' outlines, then its underline, the whole centered in X."""
-    size, kerning, leading = params.number(0), params.number(1), params.number(2)
-    size = max(size, 0.0)  # 3ds Max draws a size below 0 as 0
+    size, kerning, leading = params.size(0), params.number(1), params.number(2)
     text = shapes_text.read(chunk, issues)
     if not text.characters:
         return []

@@ -1371,6 +1371,10 @@ values in a scratch file of 3ds Max 2020 and in FixtureLine: 0 thickness (the di
 viewport settings, 11 rectangular, 12 width, 13 length, 14 the rectangular angle (degrees; shapes_more's
 FixtureSection: 30 beside a round angle of 15), 21 the auto-smooth threshold (radians).
 
+A length, width or radius below 0, which only a script can set, is drawn as 0 (Circle, Arc, NGon, Rectangle and Ellipse at
+-10 on scratch; Helix, Star and Donut too). An animated parameter has no value in the old ParamBlock: the shape is a
+placeholder, "parameter 1 is animated (a controller)".
+
 A rectangular section, as 3ds Max renders it (`snapshotAsMesh renderMesh:true`, shapes_more and probes): the width
 lies across the curve in its plane, the length along the plane's normal (a line along X: Y +-width / 2, Z +-length /
 2; along Z: X and Y; a Circle: radial and Z), turned by the angle (FixtureSection, at its first point: (Y, Z) =

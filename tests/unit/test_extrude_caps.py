@@ -349,18 +349,8 @@ CROSS_PROBES = {
 }
 
 
-class _RectParams:
-    """The parameter block of a Rectangle for reader.shapes._rectangle: length, width, corner radius."""
-
-    def __init__(self, *values):
-        self.values = values
-
-    def number(self, i, default=0.0):
-        return self.values[i]
-
-
 def _pill(length, width, radius):
-    return shapes._rectangle(_RectParams(length, width, radius), [])[0]
+    return shapes._rectangle(shapes._Params({0: length, 1: width, 2: radius}), [])[0]
 
 
 @unittest.skipIf(numpy is None, "numpy missing")

@@ -219,6 +219,15 @@ class TestSynthetic(unittest.TestCase):
         k = shapes.read_shape(_parametric(6, (1000.0, 0.0, 0.0, 0, 0)), 3).splines[0].knots[0]
         _close(self, k.out_vec, (1000, 1.46484375, 0), "zero-length arc vector")
 
+    def test_a_size_below_0_is_drawn_as_0(self):
+        """As 3ds Max draws each of them (scratch, -10); an Ellipse and a Rectangle keep their other side."""
+        for cls, params, extent in ((7, (-10.0,), (0, 0)), (6, (-10.0, 20.0, 200.0, 0, 0), (0, 0)),
+                                    (3, (-10.0, 5, 0, 0.0, 0), (0, 0)), (3, (-10.0, 5, 1, 0.0, 1), (0, 0)),
+                                    (4, (-10.0, 20.0, 0.0, 0), (10, 0)), (5, (-10.0, 20.0, 0.0), (10, 0))):
+            with self.subTest(cls=cls, params=params):
+                points = [k.point for sp in shapes.read_shape(_parametric(cls, params), 3).splines for k in sp.knots]
+                _close(self, [max(abs(p[0]) for p in points), max(abs(p[1]) for p in points)], extent, "extent")
+
     def test_steps_clamped(self):
         sh = shapes.read_shape(_parametric(7, (5.0,), interp=(1000, 1, 0)), 3)
         self.assertEqual(sh.steps, shapes.MAX_STEPS)
