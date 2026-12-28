@@ -28,6 +28,9 @@ SRGB, NON_COLOR, LINEAR = "sRGB", "Non-Color", "Linear Rec.709"  # Blender color
 EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ = (  # Placement coordinate source
     reader_materials.UV_EXPLICIT, reader_materials.UV_OBJECT_XYZ, reader_materials.UV_VERTEX_COLOR,
     reader_materials.UV_WORLD_XYZ)
+# Mapping.pivot: the point of the UVs, on both axes, a map is turned and tiled about; the origin with real-world scale
+# (measured, maxdrop-0nh.8)
+TILE_CENTER, UV_ORIGIN = 0.5, 0.0
 MAX_DEPTH = 8
 DEFAULT_METERS = 0.0254  # meters per system unit of a scene that does not say: 3ds Max's default, inches
 MAX_NODES = 256  # nodes of one graph drawn as a tree
@@ -66,13 +69,15 @@ NORMAL_MAPS = {
 NORMAL_BUMP_METHOD, CORONA_ADD_GAMMA = 6, 502
 
 # CoronaBitmap, block 0: tiling 0 none, 1 repeat, 2 mirror; wAngle in radians. uAngle (130) is the U offset times
-# 2 pi (Corona keeps the two in step, for an environment map's turn): not read
+# 2 pi (Corona keeps the two in step, for an environment map's turn): not read. uvwScale is a size while
+# realWorldScale is on
 CB_FILE, CB_CHANNEL, CB_SCALE, CB_OFFSET, CB_BLUR, CB_TILE_U, CB_TILE_V, CB_REAL_WORLD = (
     101, 103, 105, 106, 107, 108, 109, 114)
 CB_MONO, CB_RGB, CB_CLIP_ON, CB_CLIP_MODE, CB_CLIP_U, CB_CLIP_V, CB_CLIP_W, CB_CLIP_H = (
     117, 118, 119, 120, 121, 122, 123, 124)
 CB_GAMMA, CB_W_ANGLE = 125, 129
 CB_NO_TILE, CB_MIRROR = 0, 2
+CB_SIZE_MIN = 1e-30  # a smaller size counts as 0: the nodes' floats cannot hold its inverse times an offset
 # VRayBitmap (VRayHDRI), block 0 (rgbColorSpace: block 3); its Placement is a standard UVGen, read as a Bitmap's.
 # mapType 4 is 3ds Max standard mapping (the UVGen), 0 to 3 environment projections; its own mapChannel (7) only
 # serves those: the UVGen's channel is the one used

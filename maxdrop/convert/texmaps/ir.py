@@ -8,15 +8,17 @@ import dataclasses
 
 from .ids import (
     CIRCULAR, EXPLICIT, GRADIENT_LINEAR, NORMAL_BLEND, OBJECT_XYZ, PERPENDICULAR, REGULAR, REWIRE_NONE, SRGB,
+    TILE_CENTER,
 )
 
 
 @dataclasses.dataclass(frozen=True)
 class Mapping:
-    """How a Bitmap is laid on the surface. angle: U, V, W in radians; axis 0 UV, 1 VW, 2 WU; source EXPLICIT (the
-    map channel), OBJECT_XYZ, VERTEX_COLOR (channel 0) or WORLD_XYZ. turned_first: the order of a UVGen, turned
-    about the tile center, then tiled (measured, maxdrop-o53.3.9); False tiles first (a CoronaBitmap's, not
-    measured with unequal tiling and an angle)."""
+    """How a Bitmap is laid on the surface (placed_uv). angle: U, V, W in radians; axis 0 UV, 1 VW, 2 WU; source
+    EXPLICIT (the map channel), OBJECT_XYZ, VERTEX_COLOR (channel 0) or WORLD_XYZ. real_world: the map's Use Real-World
+    Scale as stored. pivot: TILE_CENTER, or UV_ORIGIN for a map placed by the rule of that switch, whose tiling is the
+    inverse of its size and whose offset is a length, both in the UVs' unit (the file's, on a real-world object); a map
+    with the switch on that the rule is not measured for keeps TILE_CENTER."""
     channel: int = 1
     tiling: tuple = (1.0, 1.0)
     offset: tuple = (0.0, 0.0)
@@ -28,7 +30,7 @@ class Mapping:
     environment: bool = False
     real_world: bool = False
     blur: float = 1.0
-    turned_first: bool = True
+    pivot: float = TILE_CENTER
 
 
 @dataclasses.dataclass(frozen=True)
@@ -169,7 +171,7 @@ class Facing:
 @dataclasses.dataclass(frozen=True)
 class Checker:
     """A Checker map's pattern, a float: 0 on the squares of its color 1, 1 on those of color 2, blended across the
-    edges by soften (checker_value), on the UV its Mapping places (checker_uv: turned, then tiled); soften 0 when
+    edges by soften (checker_value), on the UV its Mapping places (placed_uv: turned, then tiled); soften 0 when
     drawn hard. A leaf: the Mix above it holds the two sides."""
     mapping: Mapping = Mapping()
     soften: float = 0.0

@@ -100,14 +100,17 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
 
 - Bitmap -> Image. Its Placement: tiling, offset, U / V / W angles, tile and mirror per axis, the map channel (the
   vertex color channel is channel 0), the axis (UV, VW, WU) and the coordinate source; environment mapping and the
-  object or world XYZ sources are described and named as an issue (no UVs drive them), real-world scale too (its
-  tiling is in scene units). Cropping or placement when applied and not the whole image; the Output (invert,
+  object or world XYZ sources are described and named as an issue (no UVs drive them). With real-world scale the
+  tiling is the inverse of a size and the offset a length, about the UV origin (Mapping.pivot, measured:
+  maxdrop-0nh.8); with a U or V angle, another plane or another source it is an issue.
+  Cropping or placement when applied and not the whole image; the Output (invert,
   amount, RGB level and offset) when it changes anything; alpha when the Bitmap gives its alpha to a mono input
   (mono output Alpha) or as its color (RGB output Alpha). A Bitmap without a file is no image (an issue).
-- CoronaBitmap -> Image the same way, from its own parameters: UVW scale and offset, W angle, tiling (none, repeat,
-  mirror) per axis, map channel, blur, clipping (crop or place), gamma (-1 automatic: 2.2 whatever the scene's
-  gamma and input gamma, its override applied also with the gamma off, both measured), mono / RGB output alpha,
-  real-world scale (an issue); its Output part as a Bitmap's.
+- CoronaBitmap -> Image the same way, from its own parameters: UVW scale (a size with real-world scale) and offset,
+  W angle, tiling (none, repeat, mirror) per axis,
+  map channel, blur, clipping (crop or place), gamma (-1 automatic: 2.2 whatever the scene's
+  gamma and input gamma, its override applied also with the gamma off, both measured), mono / RGB output alpha;
+  its Output part as a Bitmap's.
 - VRayBitmap (VRayHDRI before V-Ray 5: the same class) -> Image the same way: its Placement and Output parts as a
   Bitmap's, its own crop / place and mono / RGB output alpha; its transfer function as the gamma (none: 1.0, inverse
   gamma g: 1 / g, sRGB and auto: automatic, from 3ds Max: a Bitmap's automatic gamma, linear for an EXR or HDR
@@ -139,14 +142,15 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   be read is drawn linear, an issue); another type or direction is peeled to map 1, else color 1, counted, an
   issue), Output (its Output part as an Adjust) and RGB Tint (a Tint unless the identity). Measured in 3ds Max 2020
   (renderMap, a rendered sphere for the Falloff): see the constants below.
-- Checker -> Mix(side 1, side 2) by a Checker leaf on its UVGen's placement (maps_pattern: checker_uv, turned then
+- Checker -> Mix(side 1, side 2) by a Checker leaf on its UVGen's placement (maps_pattern: placed_uv, turned then
   tiled; checker_value, the formula the builder draws), exact, not counted; in a bump input the Bump of the pattern,
   in a normal map's normal slot nothing (an issue). Measured on procedurals' samples (maxdrop-o53.3.9): color 2 on
   the square at the origin, 2 squares a tile, soften a box filter; a soft Checker (checker_soft) is computed on the
   stored values with the gamma off, as the MASK_MIXES.
 - Gradient -> ColorRamp(Gradient leaf) of its three colors (color 3 at 0, color 2 at color2Pos, color 1 at 1), or
   with a map on a side Mix(Mix(side 3, side 2), side 1) by two Remaps of the leaf (maps_pattern: gradient_value,
-  linear v or radial twice the distance from the center, on its UVGen's placement), under its Output part, in
+  linear v or radial twice the distance from the center, on its UVGen's placement, real-world scale an issue),
+  under its Output part, in
   MASK_MIXES (the samples interpolate the stored values), exact, not counted. Its noise is not converted (an
   issue), another type is drawn linear (an issue), in a normal map's normal slot nothing (an issue); tiled it
   repeats per tile, with the gamma on it interpolates the linear colors (both measured: gradients, gradients_gamma).
@@ -220,13 +224,14 @@ from ..params import finite as _finite
 from .ids import (
     ChunkError, COLOR, DATA, MASK, NORMAL, BUMP, FLOATS, DATA_RGB, BUMP_RGB, _RGB_KINDS, _BASE_KINDS, STORED,
     STORED_RGB, _AS_STORED, SRGB, NON_COLOR, LINEAR, EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ, MAX_DEPTH,
+    TILE_CENTER, UV_ORIGIN,
     MAX_NODES, SRGB_GAMMA, GAMMA_TOLERANCE, SRGB_TWICE, FALLOFF, VRAY_DIRT, VRAY_COLOR2BUMP, OUTPUT, RGB_TINT, MIX,
     RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, GRADIENT, NORMAL_BUMP, CORONA_NORMAL, IMAGES,
     _NormalIds,
     NORMAL_MAPS,
     NORMAL_BUMP_METHOD, CORONA_ADD_GAMMA, CB_FILE, CB_CHANNEL, CB_SCALE, CB_OFFSET, CB_BLUR, CB_TILE_U, CB_TILE_V,
     CB_REAL_WORLD, CB_MONO, CB_RGB, CB_CLIP_ON, CB_CLIP_MODE, CB_CLIP_U, CB_CLIP_V, CB_CLIP_W, CB_CLIP_H, CB_GAMMA,
-    CB_W_ANGLE, CB_NO_TILE, CB_MIRROR, VB_FILE, VB_MULT, VB_MAP_TYPE, VB_GAMMA, VB_RENDER_MULT, VB_CROP_ON,
+    CB_W_ANGLE, CB_NO_TILE, CB_MIRROR, CB_SIZE_MIN, VB_FILE, VB_MULT, VB_MAP_TYPE, VB_GAMMA, VB_RENDER_MULT, VB_CROP_ON,
     VB_CROP_MODE, VB_CROP_U, VB_CROP_V, VB_CROP_W, VB_CROP_H, VB_RGB, VB_MONO, VB_COLOR_SPACE, VB_SOURCE, VB_SOURCE_ON,
     VB_RGB_SPACE, VB_RGB_SPACE_BLOCK, VB_STANDARD, VB_INTENSITY, VB_ACESCG, VB_LINEAR, VB_INVERSE_GAMMA, VB_SRGB,
     VB_FROM_MAX, VB_AUTOMATIC, FLOAT_IMAGES, MAX_MULTIPLIER, _IMAGE_FILES, CC_METHOD, CC_TEMPERATURE, CC_COLOR,
@@ -277,7 +282,7 @@ from .maps_color import (
 )
 from .maps_pattern import (
     BLACK, CHECKER_SQUARES, CHECKER_SOFT_MIN, CHECKER_SOFT_MAX, GRADIENT_GREY, GRADIENT_POS, GRADIENT_SPAN, _rotation,
-    placed_uv, checker_uv, _pingpong, _square_wave, checker_value, checker_soft, gradient_value, _pattern_mapping,
+    placed_uv, _pingpong, _square_wave, checker_value, checker_soft, gradient_value, _pattern_mapping,
     _checker, _gradient_pos, _gradient,
 )
 from .maps_xyz import (

@@ -53,7 +53,7 @@ class _Measured(unittest.TestCase):
 
 class TiledAndNoisy(_Measured):
     """gradients (gamma off): a tiled linear and a tiled radial Gradient (U / V tiling 2, an offset each) and one with
-    noise. The tiled ones are exact: the UV turned, offset and tiled as every UVGen's (checker_uv), then wrapped to
+    noise. The tiled ones are exact: the UV turned, offset and tiled as every UVGen's (placed_uv), then wrapped to
     the tile (fract); of the candidates (the offset's sign, before or after the tiling; fract, mirror or clamp) only
     that fits the linear one (the radial one is symmetric: mirror fits it too)."""
 

@@ -187,9 +187,9 @@ class _Textures:
         return _out(wrap, "Value")
 
     def checker_squares(self, mapping, depth, shift):
-        """The UV a Checker's UVGen places (texmaps.checker_uv: turned about the tile center, then tiled) in squares
-        (times CHECKER_SQUARES), x plus shift: uv_transform's Mapping nodes (the turn about (0.5, 0.5) + offset when
-        an angle is set, then the tiling). Its map channel is 1 or more: texmaps reported a channel 0 and drew it on
+        """The UV a Checker's UVGen places (texmaps.placed_uv: turned about its pivot, then tiled) in squares (times
+        CHECKER_SQUARES), x plus shift: uv_transform's Mapping nodes (the turn about the pivot + offset when an angle
+        is set, then the tiling). Its map channel is 1 or more: texmaps reported a channel 0 and drew it on
         UV channel 1, so self.channel() has nothing to say here."""
         placed = uv_transform(mapping, tx.CHECKER_SQUARES, shift)
         vector = self.uv(mapping.channel, depth + len(placed))

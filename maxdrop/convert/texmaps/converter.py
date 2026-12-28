@@ -16,13 +16,14 @@ from ..params import finite as _finite
 from .ids import (
     _IMAGE_FILES, BM_APPLY, BM_CLIP_H, BM_CLIP_U, BM_CLIP_V, BM_CLIP_W, BM_CROP_PLACE, BM_FILE, BM_MONO, BM_RGB, BUMP,
     CB_BLUR, CB_CHANNEL, CB_CLIP_H, CB_CLIP_MODE, CB_CLIP_ON, CB_CLIP_U, CB_CLIP_V, CB_CLIP_W, CB_GAMMA, CB_MIRROR,
-    CB_MONO, CB_NO_TILE, CB_OFFSET, CB_REAL_WORLD, CB_RGB, CB_SCALE, CB_TILE_U, CB_TILE_V, CB_W_ANGLE, CHECKER,
-    ChunkError,
+    CB_MONO, CB_NO_TILE, CB_OFFSET, CB_REAL_WORLD, CB_RGB, CB_SCALE, CB_SIZE_MIN, CB_TILE_U, CB_TILE_V, CB_W_ANGLE,
+    CHECKER, ChunkError,
     COLOR, CORONA_ADD_GAMMA, CORONA_NORMAL, DEFAULT_METERS, DISPLAY_MIXES, EXPLICIT, FLOAT_IMAGES, FLOATS, IMAGES,
     MASK, MASK_MIXES, MAX_DEPTH, MAX_MULTIPLIER, MAX_NODES, NON_COLOR, NORMAL, NORMAL_BUMP, NORMAL_BUMP_METHOD,
     NORMAL_MAPS, OBJECT_XYZ,
-    OUT_AMOUNT, OUT_LEVEL, OUT_OFFSET, SRGB_GAMMA, STORED, STORED_RGB, UV_BLUR, UV_U_ANGLE, UV_U_OFFSET, UV_U_TILING,
-    UV_V_ANGLE, UV_V_OFFSET, UV_V_TILING, UV_W_ANGLE, VB_ACESCG, VB_AUTOMATIC, VB_COLOR_SPACE, VB_CROP_H, VB_CROP_MODE,
+    OUT_AMOUNT, OUT_LEVEL, OUT_OFFSET, SRGB_GAMMA, STORED, STORED_RGB, TILE_CENTER, UV_BLUR, UV_ORIGIN, UV_U_ANGLE,
+    UV_U_OFFSET, UV_U_TILING, UV_V_ANGLE, UV_V_OFFSET, UV_V_TILING, UV_W_ANGLE,
+    VB_ACESCG, VB_AUTOMATIC, VB_COLOR_SPACE, VB_CROP_H, VB_CROP_MODE,
     VB_CROP_ON, VB_CROP_U, VB_CROP_V, VB_CROP_W, VB_FROM_MAX, VB_GAMMA, VB_INTENSITY, VB_INVERSE_GAMMA, VB_LINEAR,
     VB_MAP_TYPE, VB_MONO, VB_MULT, VB_RENDER_MULT, VB_RGB, VB_RGB_SPACE, VB_RGB_SPACE_BLOCK, VB_SOURCE, VB_SOURCE_ON,
     VB_SRGB, VB_STANDARD, VERTEX_COLOR, VRAY_DIRT, WORLD_XYZ,
@@ -385,13 +386,13 @@ class TexmapConverter:
                                   self._output(out, m), colorspace(kind, gamma, stored), gamma, alpha), kind, stored)
 
     def _placement_issues(self, m, walk, cls, mapping):
-        """The issues of a UVGen's mapping that no UVs can draw."""
+        """The issues of a mapping that no UVs can draw, or whose real-world scale is not placed by its rule."""
         if mapping.environment:
             self._issue(walk, m.index, "%s %r: environment mapping, drawn with the UVs" % (cls, m.name))
         elif mapping.source in (OBJECT_XYZ, WORLD_XYZ):
             self._issue(walk, m.index, "%s %r: planar %s XYZ mapping, drawn with the UVs" % (
                 cls, m.name, "object" if mapping.source == OBJECT_XYZ else "world"))
-        if mapping.real_world:
+        if mapping.real_world and mapping.pivot != UV_ORIGIN:
             self._issue(walk, m.index, "%s %r: real-world scale, its tiling in scene units not converted"
                         % (cls, m.name))
 
@@ -401,7 +402,7 @@ class TexmapConverter:
         scales by the overall one; the render one applies when V-Ray renders)."""
         map_type = m.param(VB_MAP_TYPE, 0)
         if map_type not in (None, VB_STANDARD):
-            mapping = dataclasses.replace(mapping, environment=True)
+            mapping = dataclasses.replace(mapping, environment=True, pivot=TILE_CENTER)
             self._issue(walk, m.index, "VRayBitmap %r: environment mapping (type %r), drawn with the UVs"
                         % (m.name, map_type))
         else:
@@ -479,10 +480,11 @@ class TexmapConverter:
         return None
 
     def _corona_image(self, m, kind, walk, entry, found, out):
-        """A CoronaBitmap's Image. Its tiling, offset and W angle place the image (measured in 3ds Max), tiled before it
-        is turned (turned_first False, where a Bitmap's UVGen turns first: a CoronaBitmap is not a UVGen and its order
-        with unequal tiling and an angle is not measured); its environment mode applies only to an environment map. Its
-        gamma applies with the gamma on and off (Corona 12 renders the same internal value); with it off a color input
+        """A CoronaBitmap's Image. Its tiling, offset and W angle place the image as a UVGen's (measured, turned before
+        it is tiled: maxdrop-0nh.8); with real-world scale its tiling is a size, whose inverse is a UVGen's (a size
+        without one, or on the vertex colors: drawn as the tiling, an issue); its environment mode applies only to an
+        environment map. Its gamma applies with the gamma on and off (Corona 12 renders the same internal value); with
+        it off a color input
         or a mask shows it decoded once more (_shown, maxdrop-em3.165)."""
         def mode(pid):
             v = m.param(pid, 0)
@@ -491,15 +493,17 @@ class TexmapConverter:
         channel = m.param(CB_CHANNEL, 0)
         if not (isinstance(channel, int) and not isinstance(channel, bool) and 0 <= channel <= 99):
             channel = 1
+        tiling, pivot = _vec(m, CB_SCALE, (1.0, 1.0, 1.0))[:2], TILE_CENTER
+        real_world = _flag(m, CB_REAL_WORLD, False)
+        if real_world and channel != 0 and all(abs(s) >= CB_SIZE_MIN for s in _vec(m, CB_SCALE, (0.0, 0.0, 0.0))[:2]):
+            tiling, pivot = tuple(1.0 / s for s in tiling), UV_ORIGIN
         mapping = Mapping(
-            channel=channel, tiling=_vec(m, CB_SCALE, (1.0, 1.0, 1.0))[:2],
+            channel=channel, tiling=tiling,
             offset=_vec(m, CB_OFFSET, (0.0, 0.0, 0.0))[:2],
             angle=(0.0, 0.0, _num(m, CB_W_ANGLE, 0.0)),
             tile=(tile_u != CB_NO_TILE, tile_v != CB_NO_TILE), mirror=(tile_u == CB_MIRROR, tile_v == CB_MIRROR),
-            real_world=_flag(m, CB_REAL_WORLD, False), blur=_num(m, CB_BLUR, 1.0), turned_first=False)
-        if mapping.real_world:
-            self._issue(walk, m.index, "CoronaBitmap %r: real-world scale, its tiling in scene units not converted"
-                        % (m.name,))
+            real_world=real_world, blur=_num(m, CB_BLUR, 1.0), pivot=pivot)
+        self._placement_issues(m, walk, "CoronaBitmap", mapping)
         crop = None
         clip = tuple(_num(m, pid, d) for pid, d in ((CB_CLIP_U, 0.0), (CB_CLIP_V, 0.0), (CB_CLIP_W, 1.0),
                                                      (CB_CLIP_H, 1.0)))
@@ -516,6 +520,8 @@ class TexmapConverter:
                      colorspace(kind, gamma), gamma, alpha)
 
     def _mapping(self, uv, m):
+        """A UVGen's Mapping. With real-world scale it is placed by the rule of that switch where the rule is measured:
+        on a map channel's UVs (not 0, the vertex colors), in the plane UV, without a U or V angle."""
         if uv is None:
             return Mapping()
         p = reader_materials.placement(self.graph.scene, uv.index)
@@ -525,18 +531,22 @@ class TexmapConverter:
         def old(index, default):
             return self._old(uv, index, default, m, "Coordinates")
 
+        angle = (old(UV_U_ANGLE, 0.0), old(UV_V_ANGLE, 0.0), old(UV_W_ANGLE, 0.0))
+        by_size = (p.real_world and source == EXPLICIT and channel != 0 and not p.environment and p.axis in (None, 0)
+                   and not any(angle[:2]))
         return Mapping(
             channel=channel,
             tiling=(old(UV_U_TILING, 1.0), old(UV_V_TILING, 1.0)),
             offset=(old(UV_U_OFFSET, 0.0), old(UV_V_OFFSET, 0.0)),
-            angle=(old(UV_U_ANGLE, 0.0), old(UV_V_ANGLE, 0.0), old(UV_W_ANGLE, 0.0)),
+            angle=angle,
             tile=p.tile,
             mirror=p.mirror,
             axis=p.axis if p.axis in (0, 1, 2) else 0,
             source=source,
             environment=p.environment,
             real_world=p.real_world,
-            blur=old(UV_BLUR, 1.0))
+            blur=old(UV_BLUR, 1.0),
+            pivot=UV_ORIGIN if by_size else TILE_CENTER)
 
     def _output(self, part, m):
         """The TexOutput of map m's Output part, None when it changes nothing."""

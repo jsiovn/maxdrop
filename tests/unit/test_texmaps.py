@@ -620,9 +620,9 @@ class Guards(Checks):
         tex, g = _image(*_placed(uv=uv))
         self.assertEqual(g.root.mapping.tile, (False, False))
         self.assertEqual(g.root.mapping.mirror, (False, True))
-        self.assertTrue(g.root.mapping.real_world)
+        self.assertEqual((g.root.mapping.real_world, g.root.mapping.pivot), (True, tx.UV_ORIGIN))
         self.assertEqual(g.root.mapping.channel, 4)
-        self.assertTrue(any("real-world" in r for r in g.issues))
+        self.assertEqual(g.issues, (), "real-world scale is placed (test_texmaps_realworld.py)")
 
     def test_gamma(self):
         cases = ((_info(1.8, 5), 1.8, tx.LINEAR), (_info(2.2, 5), 2.2, tx.SRGB), (_info(1.0, 20), None, tx.SRGB),
