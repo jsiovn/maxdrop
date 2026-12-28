@@ -25,6 +25,7 @@ from .checks_objects import (
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
 from .checks_proxies import check_corona_proxies, check_proxies
+from .checks_realworld import check_realworld
 from .checks_displaced import check_displaced, FIXTURES as DISPLACED
 from .checks_displacement_output import check_displacement_outputs
 from .checks_layers import check_layers_more, check_layers_nested, check_layers_render
@@ -343,6 +344,8 @@ def run_fixture(path, modules):
         check_proxies(path)
     if name == "corona_proxy":
         check_corona_proxies(path)
+    if name == "realworld_maps":
+        check_realworld(plan)
     if name == "vray_mesh_light":
         lit = sorted(ob.name for ob in obs if ob.type == 'MESH' and ob.name.startswith("FixtureEmitter")
                      and ob.name != "FixtureEmitterSource")
