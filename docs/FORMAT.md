@@ -4846,8 +4846,9 @@ with written files, no two faces sharing a vertex (maxdrop-0nh.15), committed me
 | `.vrmesh` | its own, flipped, and another file's, 349,525 triangles each | 12.8 s, 1.69 GB | 13.8 s, 1.69 GB |
 | `.vrmesh`, at three object offsets | its own at the second and third, 349,525 triangles each | 13.8 s, 2.01 GB | 14.8 s, 2.01 GB |
 
-The last case came to 2.01 GB before there were previews too: the mesh of the first offset is made while the file's own
-is still held for the next, and the previews add nothing to that peak.
+The last case came to 2.01 GB before there were previews too: the points at the second offset are checked, in double
+precision, while the file's mesh and the first one made of it are held (maxdrop-0nh.37). The previews do not add to that
+peak: with one of 699,050 triangles of another file before or after that mesh it was 1.99 and 2.00 GB.
 
 Of 45 downloaded scenes with proxies 15 pass the budget of the whole meshes, with 100 files. The previews that stand in
 come to 0.03 to 0.64 million corners in 14 of them. The last one shows files at many object offsets and needs 2,099,988,
