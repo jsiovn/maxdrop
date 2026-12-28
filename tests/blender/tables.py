@@ -351,8 +351,8 @@ FOV_TOLERANCE = 0.05  # degrees
 KEPT_SIZE = (1234, 567, 50)  # the scene's render size before each import (empty_scene)
 KEPT_EXPOSURE = -0.25  # the scene's view exposure before each import (empty_scene), kept by a scene camera without one
 USER_WORLD = "UserWorld"  # the scene's World before each import (empty_scene)
-BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource"}  # meshes a fixture leaves without a material: the
-# mesh lights' sources (vray_dome, vray_mesh_light)
+BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource",  # meshes a fixture leaves without a material: the
+               "FixtureTextExtrude"}  # mesh lights' sources (vray_dome, vray_mesh_light), parametric_objects' Text
 # mesh lights (tools/fixtures/vray_mesh_light.ms, vray_dome.ms): the radiance in W/m2/sr by hand (docs/FORMAT.md,
 # "VRayLight": default units m 1500 / (683 pi); W m / (pi a), a double-sided one over 2 a; lm m / (683 pi a); a the
 # object-space mesh area), the world box of the emitter's mesh in file units from the scripts (the source's mesh at

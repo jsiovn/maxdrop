@@ -16,8 +16,9 @@ from mathutils.geometry import interpolate_bezier
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .nodes import _advance, _cancel_run, _state
 from .tables import (
-    BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EDIT_SPLINE_REFUSED, EXTRUDE_BELOW_EDITS, EXTRUDE_EULER,
-    EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
+    BARE_MESHES, BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EDIT_SPLINE_REFUSED, EXTRUDE_BELOW_EDITS,
+    EXTRUDE_EULER, EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE,
+    SCENE_EXPOSURE,
 )
 
 
@@ -207,7 +208,7 @@ def check_extruded(label, ob, node, o, meters, plan):
     check(label + ": sharp edges", count == EXTRUDE_SHARP_EDGES[name], str(count))
     indices = [p.material_index for p in mesh.polygons]
     check(label + ": each face on its material's slot", indices == plan[node.mesh].indices.tolist(), str(indices))
-    check(label + ": a material", any(sl.material for sl in ob.material_slots))
+    check(label + ": a material", any(sl.material for sl in ob.material_slots) == (name not in BARE_MESHES))
 
 
 # 3ds Max leaves the seam of FixtureOrder's shelled boxes unwelded (32 vertices before the TurboSmooth, 100 after);
