@@ -41,6 +41,7 @@ except ImportError:  # optional here: CI installs it, Blender ships it
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 TRIANGLE = [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)]
 NOT_VRMESH = "not a .vrmesh file of a layout MaxDrop reads"
+UNREADABLE = "not a .vrmesh file MaxDrop can read: "
 VRMESH = vrmesh([[(GEOMETRY, voxel(mesh_channels(*TRIANGLE)))]])
 OLDER = older([[(GEOMETRY, voxel(mesh_channels(*TRIANGLE, packed=False)))]])
 CGEO = cgeo([block(MESH, mesh(*TRIANGLE))])
@@ -169,12 +170,13 @@ class FirstBytes(Proxies):
     def test_a_vrmesh_that_is_none_is_refused_in_the_readers_words(self):
         reader, size = self.reader("vrmesh"), len(OLDER)
         outside = [OLDER[:4] + struct.pack("<Q", at) + OLDER[12:] for at in (0, 11, size - 3, size, 1 << 40)]
-        for data in [b"", b"vra", b"Ogawa" + bytes(50), CGEO, b"vray", OLDER[:11], b"vray settings, one a line"] + outside:
+        for data in [b"", b"vra", b"Ogawa" + bytes(50), CGEO, b"vray", OLDER[:11],
+                     b"vray settings, one a line"] + outside:
             with self.subTest(data[:12]):
                 fault = self.fault(data, "a.vrmesh")
                 with self.assertRaises(reader.VrmeshError) as refused:
                     reader.read(os.path.join(self.tmp, "a.vrmesh"))
-                self.assertEqual(fault, str(refused.exception))
+                self.assertEqual(fault, ("" if data[:4] != b"vray" else UNREADABLE) + str(refused.exception))
 
     @unittest.skipIf(numpy is None, "numpy missing")
     def test_a_vrmesh_the_reader_reads_is_no_fault(self):
@@ -190,7 +192,14 @@ class FirstBytes(Proxies):
         self.assert_holds(r, "old.vrmesh")
         (name, fault), = r.refused
         self.assertEqual(name, "text.vrmesh")
-        self.assertRegex(fault, r"^its voxel tables are at \d+, outside the file's 25 bytes$")
+        self.assertRegex(fault, "^" + UNREADABLE + r"its voxel tables are at \d+, outside the file's 25 bytes$")
+
+    def test_a_farther_copy_of_a_damaged_older_one(self):
+        """The reason ends the sentence "the copy nearer the scene is ..."."""
+        path = self.pack([("s/room.max", b"MAX"), ("s/a.vrmesh", b"vray"), ("far/A.vrmesh", OLDER)])
+        fault = "not a .vrmesh file MaxDrop can read: the file ends inside its head"
+        self.assertEqual(self.unpack(path, "a.vrmesh").refused, [
+            ("s/a.vrmesh", fault), ("far/A.vrmesh", "not tried: the copy nearer the scene is " + fault)])
 
     def test_a_link_in_its_place_ends_the_unpack(self):
         outside = os.path.join(self.tmp, "outside.txt")

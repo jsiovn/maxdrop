@@ -238,7 +238,8 @@ _CGEO_HEAD_MAX = 1 << 16
 _CGEO_LINE = re.compile(rb"^Version:", re.MULTILINE)
 _VRMESH_MAGIC = b"vrmesh\0"
 _VRMESH_OLD_MAGIC = b"vray"
-_VRMESH_OLD_HEAD = struct.Struct("<4sQ")  # the magic, the offset of the voxel table, a u32 at least
+_VRMESH_OLD_HEAD = struct.Struct("<4sQ")  # the magic, the offset of the voxel table
+_VRMESH_UNREADABLE = "not a .vrmesh file MaxDrop can read: "
 
 
 def is_proxy(base):
@@ -246,17 +247,18 @@ def is_proxy(base):
 
 
 def _vrmesh_fault(head, size):
-    """proxy_fault() of a .vrmesh of size bytes that starts with head, in the reader's words."""
+    """proxy_fault() of a .vrmesh of size bytes that starts with head, in the reader's words, but led by what
+    _refuse_proxy's sentence needs: "the copy nearer the scene is ..."."""
     if head.startswith(_VRMESH_MAGIC):
         return None
     if not head.startswith(_VRMESH_OLD_MAGIC):
         return "not a .vrmesh file of a layout MaxDrop reads"
     if len(head) < _VRMESH_OLD_HEAD.size:
-        return "the file ends inside its head"
+        return _VRMESH_UNREADABLE + "the file ends inside its head"
     _magic, tables = _VRMESH_OLD_HEAD.unpack(head)
-    # four bytes are a weak sign, a text can start so: the offset has to be one in the file
+    # four bytes are a weak sign, a text can start so: the table, a u32 at least, has to lie in the file
     if not len(head) <= tables <= size - 4:
-        return "its voxel tables are at %d, outside the file's %d bytes" % (tables, size)
+        return _VRMESH_UNREADABLE + "its voxel tables are at %d, outside the file's %d bytes" % (tables, size)
     return None
 
 

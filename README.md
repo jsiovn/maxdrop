@@ -60,7 +60,7 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   the one of V-Ray's exposure control or of the Physical Camera control at its default physical scale when V-Ray is the
   renderer, or else Corona's, the scene's view exposure) and the file's render size Blender's.
 - **Proxies**: a V-Ray proxy's `.vrmesh` and a Corona proxy's `.cgeo` as the mesh 3ds Max shows of them, when the file
-  is found (an animated one at its first frame). A `.vrmesh` of an older V-Ray version, common in downloaded scenes, is
+  is found (an animated one at its first frame). A `.vrmesh` of the older V-Ray layout, common in downloaded scenes, is
   read too.
 - **Displacement**, with V-Ray or Corona as the renderer: a material's displacement map as its Displacement output,
   which moves the surface where the mesh is fine enough and is bump only elsewhere (MaxDrop adds no mesh detail for it),
