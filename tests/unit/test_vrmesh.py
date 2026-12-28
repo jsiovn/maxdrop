@@ -431,7 +431,7 @@ class Previews(unittest.TestCase):
                 (0, channel(0, 24, bytes(72)), "elements of 24 bytes"),
                 (0, channel(0, 12, bytes(72), count=1 << 31), "cannot come from"),
                 (0, channel(0, 12, bytes(72), count=1 << 31, packed=False), "leaves its part"),
-                (0, channel(0, 12, bytes(72), stream=zlib.compress(bytes(1 << 20))), "unpacks to more than its 72 bytes"),
+                (0, channel(0, 12, bytes(72), stream=zlib.compress(bytes(1 << 20))), "to more than its 72 bytes"),
                 (0, channel(0, 12, bytes(72), stream=whole[:-5]), "cut short"),
                 (6, channel(6, 12, bytes(12)), "channel 6 has 1 elements for 2 faces")):
             channels = [bad if k == cid else c for k, c in zip((0, 1, 6), preview_channels(VERTS, FACES, [0, 0]))]

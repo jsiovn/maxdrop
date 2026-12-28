@@ -72,8 +72,11 @@ it says, found by describe(..., files) with the names of assets; without them it
 file, flip and scale share one mesh, as instances do: the first one's base object stands for the others' in the mesh
 key. A .cgeo has normals instead of smoothing groups: they make its sharp edges (normal_edges), which its Carrier takes
 through the modifiers evaluated on it (sharp) but not below a converted smoother. A file that is not found, an Alembic
-file, one the reader refuses and a mesh past convert.proxies.MAX_PROXY_CORNERS are a placeholder with an issue
-("proxy: ..."); desc.proxies_missing names the files not found.
+file and one the reader refuses are a placeholder with an issue ("proxy: ..."); desc.proxies_missing names the files not
+found. A mesh past convert.proxies.MAX_PROXY_CORNERS is made of the preview its .vrmesh holds, V-Ray's simplified mesh of
+the file, with everything above it as on the file's own mesh (an issue, once per file); its key has walk.PREVIEW after
+the offset when other meshes of the same base are the file's own. Without a preview, past MAX_PREVIEW_CORNERS and for a
+.cgeo it is a placeholder with an issue.
 
 A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a primitive built
 here, a proxy or a shape read here, when it has no object, or when the reader refuses its geometry or its record;

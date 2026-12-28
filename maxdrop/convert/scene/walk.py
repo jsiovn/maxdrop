@@ -29,6 +29,9 @@ from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors,
 from .smoothed import _below
 
 
+PREVIEW = ("preview", True)  # in the key of a mesh made of a proxy's preview beside those made of its file's own mesh
+
+
 def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, views=None, cancel=None,
              files=None):
     """The SceneDescription of a reader.scene.Scene; meters is the length of one file unit; convert_modifiers False
@@ -188,21 +191,26 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     _stage, _ext, run, rest = _evaluated(scene, stacks, node, desc.issues, i, False) \
                         if stack.modifiers else ((), None, (), ())
                     offset = _offset(t, i)
-                    ran = _mapped_mesh(scene, desc, runs, mapped, (base, offset), carrier, run, i, offset, meters,
-                                       ranges)
-                    rest = _rest(run, ran, rest)
-                    _above(scene, rest, desc.issues, i)
                     room = functools.partial(proxy_files.room, base) \
                         if proxy_files is not None and proxy_files.is_proxy(base) else None
-                    if ran is not None and ran.carrier is not None:  # None: its positions do not fit single precision
-                        conv, conv_issues = _converted(scene, rest, meters, offset, told, convert_modifiers)
-                        shell, (seam, above) = _rim(conv), _seam(conv)
-                        mirrors = _mirrors(conv, seam if shell is None else shell)
-                        key = _described(desc, ran, i, name, offset, meters, _shading(conv), check,
-                                         shell is not None, mirrors, above, _below(conv), room)
-                    if ran is not None and key is None:  # past the cap of the proxies' meshes: a placeholder
-                        desc.issues.append((i, proxy_files.past_cap(base)))
-                        runs.refuse(base, ran)
+                    on_base = functools.partial(_on_base, scene, desc, runs, mapped, ranges, told, i, name, run, rest,
+                                                offset, meters, convert_modifiers, check)
+                    said = len(desc.issues)
+                    made = on_base((base, offset), carrier, room)
+                    if made.refused:  # past the budget of the proxies' meshes: made of the file's preview
+                        runs.refuse(base, made.ran)
+                        data, lines = proxy_files.stand_in(base, check)
+                        if data is not None:
+                            whole = made
+                            made = on_base((base, offset, PREVIEW), stackeval.of_base(data, None),
+                                           functools.partial(room, stand_in=True))
+                            made = made._replace(issues=list(dict.fromkeys(whole.issues + made.issues)))
+                            if made.refused:
+                                runs.refuse(base, made.ran)
+                                lines.append(proxy_files.past_both(base))
+                        desc.issues.extend((i, x) for x in lines)
+                        desc.issues[said:] = dict.fromkeys(desc.issues[said:])  # what both said of the modifiers
+                    ran, key, conv, conv_issues, shell, seam, above, mirrors = made
                     if key is not None:
                         if room is not None:
                             runs.built.add(ran.key)
@@ -289,6 +297,35 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     if proxy_files is not None:
         desc.proxies_missing = proxy_files.missing
     return desc
+
+
+class _Made(collections.namedtuple("_Made", "ran key converted issues shell seam above mirrors")):
+    """What _on_base made: ran, the _Ran (None: its positions do not fit single precision); key, the mesh's in
+    desc.meshes, None without one; converted and issues, _converted's; shell, seam, above and mirrors, what _rim, _seam
+    and _mirrors say of them."""
+    __slots__ = ()
+
+    @property
+    def refused(self):
+        """Whether it has no mesh because room said no."""
+        return self.ran is not None and self.key is None
+
+
+def _on_base(scene, desc, runs, mapped, ranges, told, node, name, run, rest, offset, meters, convert, check, key,
+             carrier, room):
+    """The _Made of node's mesh on the convert.stackeval Carrier carrier of its base, mesh key key, under the modifiers
+    run and rest (_evaluated); room is _described's."""
+    ran = _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges)
+    rest = _rest(run, ran, rest)
+    _above(scene, rest, desc.issues, node)
+    if ran is None or ran.carrier is None:
+        return _Made(ran, None, (), [], None, None, (), ())
+    conv, issues = _converted(scene, rest, meters, offset, told, convert)
+    shell, (seam, above) = _rim(conv), _seam(conv)
+    mirrors = _mirrors(conv, seam if shell is None else shell)
+    key = _described(desc, ran, node, name, offset, meters, _shading(conv), check, shell is not None, mirrors, above,
+                     _below(conv), room)
+    return _Made(ran, key, conv, issues, shell, seam, above, mirrors)
 
 
 def _stand(proxy_files, base):

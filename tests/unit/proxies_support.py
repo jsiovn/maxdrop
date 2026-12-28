@@ -11,7 +11,7 @@ from unittest import mock
 
 from .cgeo_support import block, cgeo, MESH, mesh
 from .convert_scene_support import _PKG
-from .vrmesh_support import GEOMETRY, mesh_channels, voxel, vrmesh
+from .vrmesh_support import GEOMETRY, mesh_channels, PREVIEW, preview_channels, voxel, vrmesh
 
 proxies = importlib.import_module(_PKG + ".convert.proxies")
 classids = importlib.import_module(_PKG + ".reader.classids")
@@ -34,6 +34,11 @@ def square(**options):
     return [(GEOMETRY, voxel(mesh_channels(*SQUARE, **options)))]
 
 
+def preview(verts=SQUARE[0], faces=SQUARE[1][:1], ids=(3,)):
+    """The preview voxel of a frame: of square(), its first face alone, material ID 4."""
+    return [(PREVIEW, voxel(preview_channels(verts, faces, ids)))]
+
+
 def folded(**options):
     """The bytes of a .cgeo that shows SQUARE, its two faces apart in their normals."""
     return cgeo([block(MESH, mesh(*SQUARE, *FOLD))], **options)
@@ -41,9 +46,9 @@ def folded(**options):
 
 @contextlib.contextmanager
 def one_file(reader=proxies.vrmesh):
-    """Every Editable Mesh and Editable Poly is taken for a proxy of one file of reader, a square, meanwhile; yields
-    what the reader gives. No fixture has a proxy under modifiers."""
-    data = vrmesh([square()]) if reader is proxies.vrmesh else folded()
+    """Every Editable Mesh and Editable Poly is taken for a proxy of one file of reader, a square (a .vrmesh's preview:
+    one of its two faces), meanwhile; yields what the reader gives. No fixture has a proxy under modifiers."""
+    data = vrmesh([square() + preview()]) if reader is proxies.vrmesh else folded()
     file = reader.read_stream(io.BytesIO(data), len(data))
     name = "a.vrmesh" if reader is proxies.vrmesh else "a.cgeo"
     meshes = (classids.EDITABLE_MESH, classids.EDITABLE_POLY)
@@ -53,6 +58,9 @@ def one_file(reader=proxies.vrmesh):
 
     def proxy(lookup, base):
         return proxies._Proxy(reader, name, name, None, False, False, 1.0, None, [])
+
+    def read(*_args, check=None, **options):
+        return reader.read_stream(io.BytesIO(data), len(data), **options) if options else file
     with mock.patch.object(proxies.Lookup, "is_proxy", is_proxy), mock.patch.object(proxies.Lookup, "_proxy", proxy), \
-            mock.patch.object(reader, "read", lambda *args, **options: file):
+            mock.patch.object(reader, "read", read):
         yield file
