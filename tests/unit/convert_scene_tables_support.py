@@ -137,6 +137,7 @@ UV_LAYERS = {
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
     "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
     "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
+    "primitives_2017": ["UVMap"],  # a plane, a GeoSphere and a box; its other objects are not read
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -234,7 +235,10 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "compounds_helpers": {"Boolean": 6, "ProBoolean": 2, "VRayPlane": 2, "Point": 6},
                 "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
                                   "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
-                                  "ShapeStandard": 1, "DisplayParticles": 1}}  # every node of its Particle Flow
+                                  "ShapeStandard": 1, "DisplayParticles": 1},  # every node of its Particle Flow
+                # primitives_2017: the primitives with an old ParamBlock (UNREAD_PRIMITIVES), the classes not built yet
+                "primitives_2017": {"Box": 2, "Pyramid": 1, "Sphere": 2, "Cylinder": 3, "Cone": 2, "Tube": 2,
+                                    "Torus": 2, "ChamferBox": 2, "ChamferCyl": 2, "Text": 1}}
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -428,7 +432,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                             "proxy: 'proxy_old.vrmesh' not read: not a .vrmesh file of the layout V-Ray 5.2 writes"],
           "environment_wrapped": ["light: %s is a Color Correction: not imported yet (environment -> World is later "
                                   "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")],
-          "stack_epoly_b": []}
+          "stack_epoly_b": [],
+          # one per node of UNREAD_PRIMITIVES
+          "primitives_2017": ["primitive: no parameter block (reference slot 0)"] * 14}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -535,6 +541,7 @@ PARTLY_FLAT.update({"FixtureVoxProxy": 1 + 8, "FixtureVoxProxyFlip": 1 + 8})
 SHARP_EDGES_PROXIES.update({"FixtureGeoProxy": 9, "FixtureGeoInches": 9, "FixtureGeoMillimeters": 9})
 SHARP_EDGES_PROXIES.update({"FixtureLayoutSource": 9})  # proxy_layouts: its box has the groups of proxies' one
 PARTLY_FLAT.update({"FixtureLayoutSource": 1})
+SHARP_EDGES_PROXIES.update({"FixturePlane17": 0, "FixtureGeoSphere17": 0})  # primitives_2017: one group each
 # (vertices, faces) of each proxy with a file, from the sidecars: the oracle has none (base_verts null)
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
@@ -551,6 +558,12 @@ ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", 
 # The oracle holds their splines; a node of one is a placeholder, also under an Extrude
 UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"),
                  ("0x00001060", "0x00000000")}
+# the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's, whose parameters are in an old
+# ParamBlock
+UNREAD_PRIMITIVES = {
+    "FixtureBox17", "FixtureBox17NoMap", "FixturePyramid17", "FixtureSphere17", "FixtureSphere17Slice",
+    "FixtureCylinder17", "FixtureCylinder17Slice", "FixtureCylinder17Anim", "FixtureCone17", "FixtureCone17Slice",
+    "FixtureTube17", "FixtureTube17Slice", "FixtureTorus17", "FixtureTorus17Slice"}
 
 
 def _shape(o):

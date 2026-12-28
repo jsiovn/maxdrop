@@ -37,7 +37,7 @@ from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     SHARP_EDGES_FFD_C, SHARP_EDGES_FFD, SHARP_EDGES_XFORM, SHARP_EDGES_SELECT, SHARP_EDGES_EPOLY, SHARP_EDGES_EPOLY_B,
     SHARP_EDGES_REST,
     SHARP_EDGES_SMOOTHED_GRIDS, SHARP_EDGES_FLOORS, SHARP_EDGES_PROXIES, SHARP_EDGES_DETACHED_TOP,
-    UNREAD_SHAPES, _shape,
+    UNREAD_SHAPES, UNREAD_PRIMITIVES, _shape,
 )
 from maxdrop_unit_tests.stackeval_support import NOISE_REACH  # noqa: E402
 
@@ -110,6 +110,9 @@ class FixtureTables(unittest.TestCase):
     def test_unread_shapes_is_one_table(self):
         self.assertEqual(_run_py_table("UNREAD_SHAPES"), UNREAD_SHAPES)
         self.assertEqual(_table(os.path.join(ROOT, "tests", "smoke_import.py"), "UNREAD_SHAPES"), UNREAD_SHAPES)
+
+    def test_unread_primitives_is_one_table(self):
+        self.assertEqual(_run_py_table("UNREAD_PRIMITIVES"), UNREAD_PRIMITIVES)
 
     def test_blender_run_extrude_tables_list_every_extruded_object(self):
         nodes = _extruded_nodes()
@@ -200,12 +203,18 @@ class Fixtures(unittest.TestCase):
                   for node, o in zip(desc.nodes, oracle["nodes"]) if o["shape"] is not None and node.kind == conv.EMPTY}
         self.assertEqual(unread, UNREAD_SHAPES)
 
+    def test_unread_primitives_are_those_no_mesh_is_made_of(self):
+        """A node MaxDrop builds leaves UNREAD_PRIMITIVES: its checks would not run."""
+        unread = {o["name"] for _name, desc, oracle in self.cases for node, o in zip(desc.nodes, oracle["nodes"])
+                  if tuple(o["base_class_id"] or ()) in PRIMITIVE_CLASSES and node.kind == conv.EMPTY}
+        self.assertEqual(unread, UNREAD_PRIMITIVES)
+
     def test_counts_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
             for node, o in zip(desc.nodes, oracle["nodes"]):
                 extruded = _shape(o) is not None and o["eval_verts"] is not None \
                     and o["name"] not in CURVES_UNDER_EXTRUDE  # an Extrude on the shape
-                primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES
+                primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES and o["name"] not in UNREAD_PRIMITIVES
                 light = tuple(o["base_class_id"] or ()) in LIGHT_CLASSES and o["name"] not in UNBUILT_LIGHTS | EMITTERS
                 proxy = PROXY_COUNTS.get(o["name"])
                 kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or proxy is not None or \

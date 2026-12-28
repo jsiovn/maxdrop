@@ -15,7 +15,7 @@ from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED, LIVE_COUNTS,
     MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES,
     PROXY_COUNTS, SHARP_EDGES,
-    SHARP_EDGES_DEFAULT, UNREAD_SHAPES, USER_WORLD, UV_LAYERS,
+    SHARP_EDGES_DEFAULT, UNREAD_PRIMITIVES, UNREAD_SHAPES, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs, described
 from .checks_objects import (
@@ -103,7 +103,8 @@ def run_fixture(path, modules):
         if shape is not None:
             check_curve(label, ob, edited_shape(path, o), meters)
             continue
-        primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES  # built from its parameters
+        # built from its parameters
+        primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES and o["name"] not in UNREAD_PRIMITIVES
         if o["base_verts"] is None and not primitive and o["name"] not in PROXY_COUNTS:
             want = CLASS_NAMES.get(o["base_class_name"], o["base_class_name"])
             check(label + ": placeholder empty", ob.type == 'EMPTY' and ob.get("maxdrop_class") == want,

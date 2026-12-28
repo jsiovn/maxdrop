@@ -90,7 +90,8 @@ FLOORS = {"vray_lights": 0, "vray_dome": 60, "lights_standard": 10, "lights_phot
           "vray_utility_maps": 5790,
           "realworld_maps": 2780,
           "environment_wrapped": 340,
-          "stack_epoly_b": 170}
+          "stack_epoly_b": 170,
+          "primitives_2017": 170}
 
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover

@@ -126,6 +126,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
     "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
     "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
+    "primitives_2017": ["UVMap"],  # a plane, a GeoSphere and a box; its other objects are not read
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -243,7 +244,8 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
                "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCTurbo": 0, None: 8},
                "displacement_corona_dense": 0,  # a plane
-               "proxy_layouts": 9}  # a box of groups 0 (one face), 1 and 6
+               "proxy_layouts": 9,  # a box of groups 0 (one face), 1 and 6
+               "primitives_2017": {"FixturePlane17": 0, "FixtureGeoSphere17": 0, None: 12}}  # one group each; a box
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -285,6 +287,7 @@ PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
 PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displacement_vray, displacement_vray_dense
 PLANE_NORMALS.update({"FixtureVoxCut": 1.0})  # proxy_voxels: a plane
 PLANE_NORMALS.update({"FixtureDCMtlPlane": 1.0, "FixtureDCPlane": 1.0})  # displacement_corona, displacement_corona_dense
+PLANE_NORMALS.update({"FixturePlane17": 1.0})  # primitives_2017
 INSIDE_OUT = {"FixtureBoxInside"}
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -624,3 +627,9 @@ UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0
 # fixtures whose Principled inputs name an image of tests/fixtures/ (fixture_dome.png): drawn, where the others' are not
 # found
 IMAGE_BESIDE = {"realworld_maps"}
+# the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's, whose parameters are in an old
+# ParamBlock (tests/unit/convert_scene_tables_support.py holds the same table)
+UNREAD_PRIMITIVES = {
+    "FixtureBox17", "FixtureBox17NoMap", "FixturePyramid17", "FixtureSphere17", "FixtureSphere17Slice",
+    "FixtureCylinder17", "FixtureCylinder17Slice", "FixtureCylinder17Anim", "FixtureCone17", "FixtureCone17Slice",
+    "FixtureTube17", "FixtureTube17Slice", "FixtureTorus17", "FixtureTorus17Slice"}
