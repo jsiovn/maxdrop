@@ -91,9 +91,8 @@ REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x79aa6e1d", "0x71a075b7
 # TurboSmooth, MeshSmooth, Shell, Symmetry: kept as Blender modifiers (convert/modifiers.py)
 CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3b9b1a16", "0x6d84e8d0"),
                ("0x2d7e702b", "0x0be41a6e")}
-# the shape classes MaxDrop does not read yet: Text, Helix, Star, Donut: a placeholder, nothing on it applied
-UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"),
-                 ("0x00001060", "0x00000000")}
+# the shape classes MaxDrop does not read yet: Helix, Star, Donut: a placeholder, nothing on it applied
+UNREAD_SHAPES = {("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"), ("0x00001060", "0x00000000")}
 # modifiers the current fixture's report must name as not applied (modifier_pivot: 2), issues it must list
 FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "unfound": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
@@ -188,10 +187,10 @@ MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4 - 2, "displacement_vray_d
 FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
                         "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
-                        "parametric_objects.max": 20,  # its primitives and shapes (UNREAD_SHAPES)
+                        "parametric_objects.max": 16,  # its chamfer primitives and the shapes of UNREAD_SHAPES
                         "compounds_helpers.max": 16,  # its compound objects, V-Ray planes and Points
                         "particle_flow.max": 13,  # the nodes of its Particle Flow
-                        "primitives_2017.max": 9}  # an animated Cylinder, 7 chamfer primitives, a Text
+                        "primitives_2017.max": 8}  # an animated Cylinder, 7 chamfer primitives
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone
 UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
 # (placeholders, issues, "not found" lines) of a fixture imported from a pack without its proxy files (two_scenes):

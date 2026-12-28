@@ -119,7 +119,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
     # a box and a proxy of its file, channel 1 alone; the proxy of the older layout has those of proxies' file
     "proxy_layouts": {"FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"], None: ["UVMap"]},
-    "parametric_objects": ["UVMap"],  # a box; its other objects are not read
+    "parametric_objects": ["UVMap"],  # a box and an extruded Text; its chamfer primitives are not read
     "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
@@ -257,7 +257,6 @@ SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
                "BoneGeometry": "Bone",  # stack_rest: its bones
-               "text": "Text",  # parametric_objects
                "Boolean2": "Boolean", "Boolean3": "Boolean",  # compounds_helpers: the older and the newer Boolean
                # particle_flow
                "PF_Source": "PF Source", "Particle_View": "Particle View", "Position_Icon": "Position Icon",
@@ -523,7 +522,8 @@ EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"
                      "FixtureCapExtMorph": ["UVMap"], "FixtureCapExtHole": ["UVMap"], "FixtureCapExtGrid": ["UVMap"],
                      "FixtureCapExtGridHole": ["UVMap"], "FixtureCapExtCircle": ["UVMap"],
                      "FixtureCapExtDown": ["UVMap"], "FixtureCapExtGridDown": ["UVMap"],
-                     "FixtureCapExtIslands": ["UVMap"], "FixtureCapExtGridIslands": ["UVMap"]}
+                     "FixtureCapExtIslands": ["UVMap"], "FixtureCapExtGridIslands": ["UVMap"],
+                     "FixtureTextExtrude": ["UVMap"]}
 EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole": 68, "FixtureExtIsland": 36,
                        "FixtureExtOpen": 0, "FixtureExtMirror": 72, "FixtureExtAdaptive": 256,
                        "FixtureExtShapeIDs": 41, "FixtureExtShapeIDsRect": 12, "FixtureUVWExtrude": 12,
@@ -543,7 +543,8 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        # stack_smoothed_caps: below a TurboSmooth (Smooth Result): none
                        "FixtureCapExtMorph": 0, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 0,
                        "FixtureCapExtGridHole": 0, "FixtureCapExtCircle": 0, "FixtureCapExtDown": 0,
-                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0}
+                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0,
+                       "FixtureTextExtrude": 135}  # parametric_objects: the letters A, I and O
 EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "FixtureExtIsland": 2,
                  "FixtureExtOpen": None, "FixtureExtMirror": 2, "FixtureExtAdaptive": 2, "FixtureExtShapeIDs": 0,
                  "FixtureExtShapeIDsRect": 2, "FixtureUVWExtrude": 2, "FixturePieRevExt": 2,
@@ -558,7 +559,8 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  # stack_smoothed_caps: the base meshes, caps joined (the holed ones kept: a hole through each)
                  "FixtureCapExtMorph": 2, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 2, "FixtureCapExtGridHole": 0,
                  "FixtureCapExtCircle": None, "FixtureCapExtDown": 2, "FixtureCapExtGridDown": 2,
-                 "FixtureCapExtIslands": 4, "FixtureCapExtGridIslands": 4}
+                 "FixtureCapExtIslands": 4, "FixtureCapExtGridIslands": 4,
+                 "FixtureTextExtrude": 2}  # parametric_objects: A and O 0 each (a hole), I 2
 # stack_bases: the extrusion under an Edit Mesh whose moves are refused (3ds Max's triangles of the caps are not
 # known), the oracle's values after it: the checks it changes (the moved vertices the box)
 EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}}
@@ -633,10 +635,9 @@ DISPLACED_MATERIALS = {
         "FixtureDCMtlShared": ("FixtureDCMtlSharedA",) + _CORONA,
         "FixtureDCMtlUnevenMtl": (None, "BUMP", "WORLD", 2.5, 0.2, None),  # Corona's move there depends on the direction
         "FixtureDCMtlPlaneMtl": ("FixtureDCMtlPlane", "BUMP", "WORLD", 2.5, 0.2, None)}}
-# the oracle's base_class_id of the shape classes MaxDrop does not read yet: Text, Helix, Star, Donut. A node of one is a
+# the oracle's base_class_id of the shape classes MaxDrop does not read yet: Helix, Star, Donut. A node of one is a
 # placeholder, also under an Extrude (tests/unit/convert_scene_tables_support.py holds the same table)
-UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"),
-                 ("0x00001060", "0x00000000")}
+UNREAD_SHAPES = {("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"), ("0x00001060", "0x00000000")}
 # fixtures whose Principled inputs name an image of tests/fixtures/ (fixture_dome.png): drawn, where the others' are not
 # found
 IMAGE_BESIDE = {"realworld_maps"}

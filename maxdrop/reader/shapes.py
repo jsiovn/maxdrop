@@ -28,7 +28,9 @@ Max makes them (every segment material ID 1, zero-based 0), checked against 3ds 
 Spline (the oracle): a circular arc of angle a has vectors of radius * veccalc(a), the SDK's float32 bisection for
 the vector length (0.5517862 for 90 degrees, not the textbook 0.5523); an Arc always has 3 segments, its angles
 clamped to [0, 360], a reversed pie starting at `from`, then the center; an NGon's corner radius makes two knots per
-corner, an Ellipse's outline a second spline. Every shape keeps its rendering block in slot 0 (old ParamBlock: 0
+corner, an Ellipse's outline a second spline. A Text has the same blocks (slot 1: 0 size, 1 kerning, 2 leading) and
+stores the outline of every glyph it uses: shapes_text.py reads them and lays out the lines, the splines are placed here.
+Every shape keeps its rendering block in slot 0 (old ParamBlock: 0
 thickness, 1 sides, 2 angle in degrees, 6 Enable In Renderer, 8 Enable In Viewport, 11 rectangular, 12 width, 13
 length, 14 the rectangular section's angle in degrees).
 
@@ -41,7 +43,7 @@ import functools
 import math
 import struct
 
-from . import chunks, classids, pblock
+from . import chunks, classids, pblock, shapes_text
 from .errors import MaxFileError
 
 ChunkError = chunks.ChunkError
@@ -166,10 +168,13 @@ def _arc_knots(radius, start, step, count):
     return out
 
 
+def _mapped(knots, f):
+    """knots with f applied to their positions and vectors."""
+    return [k._replace(point=f(k.point), in_vec=f(k.in_vec), out_vec=f(k.out_vec)) for k in knots]
+
+
 def _scaled(knots, sx, sy):
-    def sc(p):
-        return (p[0] * sx, p[1] * sy, p[2])
-    return [k._replace(point=sc(k.point), in_vec=sc(k.in_vec), out_vec=sc(k.out_vec)) for k in knots]
+    return _mapped(knots, lambda p: (p[0] * sx, p[1] * sy, p[2]))
 
 
 def _reversed(knots):
@@ -303,7 +308,7 @@ def is_shape(scene, i):
     """Whether object i is a shape class read here."""
     entry = scene.entry(i)
     return entry is not None and entry.superclass == classids.SC_SHAPE and (
-        entry.class_id in _STORED or entry.class_id in _PARAMETRIC)
+        entry.class_id in _STORED or entry.class_id in _PARAMETRIC or entry.class_id == classids.TEXT)
 
 
 def _int(chunk, fmt=_I32):
@@ -378,6 +383,62 @@ def _values(block):
     return _Params(block)
 
 
+def _knot_count(shape):
+    """How many knots _spline can make of a BezierShape's splines, without making them."""
+    total = 0
+    for c in shape.find_all(_SPLINE):
+        count, data = _int(c.first(_KNOT_COUNT), _U32), c.first(_KNOTS)
+        if count is not None and data is not None:
+            total += min(count, data.payload_size // _KNOT.size)
+    return total
+
+
+def _text(chunk, params, issues):
+    """The splines of a Text: per line its glyphs' outlines, then its underline, the whole centered in X."""
+    size, kerning, leading = params.number(0), params.number(1), params.number(2)
+    size = max(size, 0.0)  # 3ds Max draws a size below 0 as 0
+    text = shapes_text.read(chunk, issues)
+    if not text.characters:
+        return []
+    rows = shapes_text.lines(text, size, kerning, leading)
+    uses = collections.Counter(key for row in rows for key, _x in row.glyphs)
+    stored = {key: text.glyphs[key].outline for key in uses if text.glyphs[key].outline is not None}
+
+    def of_each(read):
+        """{key: read(its stored outline)}; a glyph it fails on is left out, an issue."""
+        out = {}
+        for key, shape in list(stored.items()):
+            try:
+                out[key] = read(shape)
+            except MaxFileError as exc:
+                issues.append("glyph %d left out: %s" % (key, exc))
+                del stored[key]
+        return out
+
+    total = sum(uses[key] * n for key, n in of_each(_knot_count).items()) + (4 * len(rows) if text.underline else 0)
+    if total > MAX_KNOTS:
+        raise ChunkError("more than %d knots" % MAX_KNOTS)
+    scale, slant = size / shapes_text.UNITS, shapes_text.SLANT if text.italic else 0.0
+
+    def outline(shape):
+        """Its splines at the Text's size; one without knots is dropped: MAX_KNOTS would not count it."""
+        return [sp._replace(knots=_mapped(sp.knots, lambda p: ((p[0] + slant * p[1]) * scale, p[1] * scale, p[2] * scale)))
+                for sp in (_spline(c) for c in shape.find_all(_SPLINE)) if sp.knots]
+
+    outlines = of_each(outline)
+    placed = []  # (splines, x, y)
+    for row in rows:
+        placed.extend((outlines[key], x, row.baseline) for key, x in row.glyphs if key in outlines)
+        if text.underline:
+            top, bottom = (-size * f for f in shapes_text.UNDERLINE)
+            corners = [_p(0, top), _p(0, bottom), _p(row.width, bottom), _p(row.width, top)]
+            placed.append(([Spline(_polygon(corners), True)], row.start, row.under))
+    xs = [p[0] + x for splines, x, _y in placed for sp in splines for k in sp.knots for p in (k.point, k.in_vec, k.out_vec)]
+    middle = (min(xs) + max(xs)) / 2.0 if xs else 0.0
+    return [sp._replace(knots=tuple(_mapped(sp.knots, lambda p: (p[0] + x - middle, p[1] + y, p[2]))))
+            for splines, x, y in placed for sp in splines]
+
+
 def _block(scene, refs, slot, superclasses):
     t = refs.get(slot)
     if t is None:
@@ -422,7 +483,10 @@ def read_shape(scene, i):
             params = _block(scene, refs, SLOT_PARAMS, (classids.SC_PARAMETER_BLOCK, classids.SC_PARAMETER_BLOCK2))
             if params is None:
                 raise ChunkError("no parameter block (reference slot 1)")
-            splines = _PARAMETRIC[entry.class_id](_values(params), issues)
+            if entry.class_id == classids.TEXT:
+                splines = _text(scene.chunk(i), _values(params), issues)
+            else:
+                splines = _PARAMETRIC[entry.class_id](_values(params), issues)
             interp = _Params(_block(scene, refs, SLOT_INTERPOLATION, (classids.SC_PARAMETER_BLOCK,)))
             steps, optimize, adaptive = interp.number(0, DEFAULT_STEPS), interp.flag(1, True), interp.flag(2)
         render = _render(scene, refs, issues)

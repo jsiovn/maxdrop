@@ -131,6 +131,7 @@ CIRCLE = ClassId(0x00001999, 0)
 ELLIPSE = ClassId(0x00001097, 0)
 ARC = ClassId(0x00001996, 0)
 NGON = ClassId(0x00001050, 0)
+TEXT = ClassId(0x00001993, 0)
 
 # Modifiers.
 EXTRUDE = ClassId(0x000000A0, 0)
@@ -323,6 +324,7 @@ CLASSES = {
     (SC_SHAPE, ELLIPSE): "Ellipse",
     (SC_SHAPE, ARC): "Arc",
     (SC_SHAPE, NGON): "NGon",
+    (SC_SHAPE, TEXT): "Text",
     (SC_OSMODIFIER, EXTRUDE): "Extrude",
     (SC_OSMODIFIER, UVW_MAP): "UVW Map",
     (SC_OSMODIFIER, TURBOSMOOTH): "TurboSmooth",

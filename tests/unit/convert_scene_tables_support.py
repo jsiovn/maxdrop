@@ -131,7 +131,7 @@ UV_LAYERS = {
     # a box and a proxy of its file, channel 1 alone; the proxy of the older layout has those of proxies' file
     "proxy_layouts": collections.defaultdict(lambda: ["UVMap"], {
         "FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"]}),
-    "parametric_objects": ["UVMap"],  # a box; its other objects are not read
+    "parametric_objects": ["UVMap"],  # a box and an extruded Text; its chamfer primitives are not read
     "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
@@ -184,7 +184,9 @@ SHARP_EDGES_EXTRUDE = {"FixtureExtRect": 4 * 2 + 8, "FixtureExtL": 6 + 12, "Fixt
                        # stack_smoothed_caps: below a TurboSmooth (Smooth Result): none
                        "FixtureCapExtMorph": 0, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 0,
                        "FixtureCapExtGridHole": 0, "FixtureCapExtCircle": 0, "FixtureCapExtDown": 0,
-                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0}
+                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0,
+                       # parametric_objects: the letters A, I and O, as many as 3ds Max has (hard_edges of its sidecar)
+                       "FixtureTextExtrude": 135}
 # uvwmap: boxes of 3 x 2 x 2 segments, a group per side: 28 edges; the cylinder's two rims; the sphere is smooth
 SHARP_EDGES_UVWMAP = {"FixtureUVWCyl": 32, "FixtureUVWSphere": 0, "FixtureUVWSharedB": SHARP_EDGES_POLY_BOX,
                       # uvwmap_oblique: smooth spheres, the rims of a 10-sided cylinder
@@ -240,14 +242,14 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
                 # parametric_objects: the primitives and the shapes (UNREAD_SHAPES) MaxDrop does not build yet
-                "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4, "Text": 4, "Helix": 3, "Star": 3, "Donut": 2},
+                "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4, "Helix": 3, "Star": 3, "Donut": 2},
                 # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
                 "compounds_helpers": {"Boolean": 6, "ProBoolean": 2, "VRayPlane": 2, "Point": 6},
                 "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
                                   "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
                                   "ShapeStandard": 1, "DisplayParticles": 1},  # every node of its Particle Flow
                 # primitives_2017: the animated Cylinder (UNREAD_PRIMITIVES), the classes not built yet
-                "primitives_2017": {"Cylinder": 1, "ChamferBox": 3, "ChamferCyl": 4, "Text": 1}}
+                "primitives_2017": {"Cylinder": 1, "ChamferBox": 3, "ChamferCyl": 4}}
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -560,10 +562,9 @@ PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", "FixtureVoxProxyAInst"},
                     {"FixtureVoxFrames", "FixtureVoxFramesAnim"},
                     {"FixtureGeoProxy", "FixtureGeoAnim", "FixtureGeoPair", "FixtureGeoPairInst"}]
-# the oracle's base_class_id of the shape classes MaxDrop does not read yet: Text, Helix, Star, Donut (parametric_objects).
+# the oracle's base_class_id of the shape classes MaxDrop does not read yet: Helix, Star, Donut (parametric_objects).
 # The oracle holds their splines; a node of one is a placeholder, also under an Extrude
-UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"),
-                 ("0x00001060", "0x00000000")}
+UNREAD_SHAPES = {("0x00001994", "0x00000000"), ("0x00001995", "0x00000000"), ("0x00001060", "0x00000000")}
 # the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's Cylinder whose height a
 # controller holds. It stays one: the old ParamBlock has no value there, and animated parameters are not evaluated
 UNREAD_PRIMITIVES = {"FixtureCylinder17Anim"}
