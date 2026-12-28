@@ -5,9 +5,9 @@
 """The mesh a proxy shows: a VRayProxy's .vrmesh or a Corona proxy's .cgeo found, read, flipped and scaled
 (docs/FORMAT.md "Proxies"). No bpy.
 
-    found = Lookup(scene, files, assets, meters)    # files a convert.textures.TextureIndex, assets a
-                                            #   reader.assets.AssetTable, meters the length of the scene's stored unit;
-                                            #   a fifth one, the mode: BUDGET (the default), PREVIEWS or ALL (below)
+    found = Lookup(scene, files, assets, meters, mode)  # files a convert.textures.TextureIndex, assets a
+                                            #   reader.assets.AssetTable, meters the length of the scene's stored unit,
+                                            #   mode BUDGET (the default), PREVIEWS or ALL (below)
     found.is_proxy(base)                    # whether base object index base is a VRayProxy or a CProxy
     found.stand(base)                       # the base object whose mesh it has: the first proxy of the same file, flip
                                             #   and scale (every proxy shows its first frame); base itself for the rest

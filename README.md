@@ -116,7 +116,8 @@ above.
      Surface, Solidify and Mirror, and a displacement modifier into Displace; **Ignore** leaves them out.
    - **Proxies**: **Up to the Budget** builds the proxies whole until they reach 10.5 million face corners (about 2 GB
      of memory) and V-Ray's own previews past that; **Preview Meshes** builds every V-Ray proxy as its simplified
-     preview, light and fast; **All** builds every proxy whole, whatever memory that takes.
+     preview, light and fast; **All** builds every proxy whole, whatever memory that takes. A Corona proxy has no
+     preview: it comes in whole within that limit and as an empty past it, unless you pick **All**.
    - **Light Strength** scales every light and the World (default 1.43: Cycles then renders them as bright as V-Ray;
      use 1 for a Corona scene).
    - **Keep Targets** aims target cameras and lights at their targets with a Track To constraint, so they follow

@@ -4862,7 +4862,7 @@ leaves an empty. A `.cgeo`, and a `.vrmesh` whose preview is missing or damaged 
 budget. With *All* every proxy is its file's own mesh and nothing is counted: what is left are the limits of the readers
 for one file (64 million vertices, 128 million face corners) and those of a scene pack's unpack; the memory is the
 scene's. Previews that reach the budget, 3,495,000 triangles with material IDs, no shared vertex and no mapping channel,
-stay far within 2 GB (Blender 5.2, written files, committed memory; maxdrop-0nh.16): one preview 6.2 s and 1.10 GB, four
+stay far within 2 GB (Blender 5.2, written files, committed memory; maxdrop-0nh.16): one preview 7.7 s and 1.11 GB, four
 of 873,750 triangles from three files 5.9 s and 0.95 GB, one shown at four object offsets and flipped, of which only the
 first fits, 7.4 s and 1.18 GB.
 
