@@ -2061,11 +2061,14 @@ any number of segments.
 
 Every file saved by 3ds Max 2018 or older that was looked at is one. There Box, Pyramid, Sphere, Cylinder, Cone, Tube
 and Torus keep an old ParamBlock (class `(8, 0)`, superclass `0x8`, [Parameter blocks](#parameter-blocks)) in
-reference slot 0, where MaxDrop finds no ParamBlock2: "no parameter block (reference slot 0)", a placeholder. The save
+reference slot 0. MaxDrop reads it by index as it reads a ParamBlock2 by id; what the slot holds decides, never a version
+(`read_params` in `convert/primitives/specs.py`). An old ParamBlock on a Plane or a GeoSphere, which no file has shown, is
+"no parameter block (reference slot 0)", a placeholder. The save
 format decides, not the 3ds Max that wrote the file. The fixture primitives_2017 is one, saved as 2017 by 3ds Max 2020:
 15 objects of the seven classes, a Plane, a GeoSphere, three ChamferBoxes, four ChamferCyls and a Text, their
 parameters by id in `primitives_2017.params.jsonl` (`tests/unit/test_primitives_2017.py` compares the blocks with it),
-3ds Max's meshes in `primitives_2017.mesh.jsonl`. Slot 0 in it, in the objects of the primitives
+3ds Max's meshes in `primitives_2017.mesh.jsonl` (MaxDrop's of the 14 objects without a controller are the same: the
+same test). Slot 0 in it, in the objects of the primitives
 fixture saved in the newer formats (maxdrop-0nh.2; as 2018 and 2019 not committed), and in local scenes (seen only in
 files not committed):
 
@@ -2106,7 +2109,9 @@ the block's `0x0005`:
 - Every index is stored, in order. The empty `0x0004` stands on the entries whose ParamBlock2 definition is animatable
   (flag `0x1`; 23 blocks compared): all but generate mapping coords, and Sphere's 4, 5 and 7 (primitives_2017).
 - A parameter a controller holds has no value there but a reference of the block (FixtureCylinder17Anim's height, a
-  Bezier Float at the block's slot 0; 6 local Cylinders, radius and sides).
+  Bezier Float at the block's slot 0; 6 local Cylinders, radius and sides). MaxDrop asks for one before it takes an index
+  without a value for one not stored: a placeholder with the line "primitive: parameter 1 is animated (a controller)", as
+  for a ParamBlock2.
 - Real-World Map Size is in the object's own `0x2150`, as above. With mapping off 823 of the 899 local objects with an
   old block have no `0x2150` and 76 one whose flag is 0, as FixtureBox17NoMap has; newer files have both as well
   (FixtureBoxNoMap has none, 14 objects of the scratch save as 2020 a flag of 0).
@@ -7343,8 +7348,10 @@ Not shown by any fixture yet, so not stated above:
   - not known: the fourth `u32` of an entry, the third `u16` of a `0x0013` record,
     `0x0005` of the old ParamBlock and its `0x0004` on other blocks than a primitive's, and the value layout of the types no file has shown (the reader
     keeps them as raw bytes).
-- The primitives' old ParamBlock as an older 3ds Max wrote it: [Primitives of files in the 3ds Max 2017 format or
-  older](#primitives-of-files-in-the-3ds-max-2017-format-or-older); the fixture there is a save of 3ds Max 2020.
+- Of the primitives' old ParamBlock ([Primitives of files in the 3ds Max 2017 format or
+  older](#primitives-of-files-in-the-3ds-max-2017-format-or-older); the fixture there is a save of 3ds Max 2020): a bool
+  for a Cone's smooth, in one local file (MaxDrop reads it as the int, checked on made-up bytes), and which entries have
+  the empty `0x0004` in files an older 3ds Max wrote (not read).
 - Other root container ids: `0x2014` (the 2012 format, corpus scene A) occurs in the corpus, and the 64-bit
   chunk header (size 0, then a `u64`) in large ones.
 - Files of 3ds Max 2010 to 2012: none has been read (of 3ds Max 2009 and older 71 have:

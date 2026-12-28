@@ -17,6 +17,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ### Fixed
 
+- Primitives: the Box, Pyramid, Sphere, Cylinder, Cone, Tube and Torus of a file in the 3ds Max 2017 format or older
+  (every scene of 3ds Max 2018 or older seen so far) are imported, as those of a newer file are. Each was an empty, with
+  the line "primitive: no parameter block (reference slot 0)". One with an animated parameter stays an empty, and its line
+  names the parameter.
 - Modifiers: an Edit Poly in which a move was begun and let go without moving anything is read. It was not applied, with
   a line that its edit cannot be read ("node data is not a container"). Its other operations now decide: it is applied
   when MaxDrop evaluates them all, else the report names the first one it does not.
