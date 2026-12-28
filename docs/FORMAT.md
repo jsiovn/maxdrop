@@ -1445,10 +1445,12 @@ The parametric shapes are made by the reader the way 3ds Max makes them, fitted 
 
 ### Text, Helix, Star and Donut
 
-MaxDrop does not read these four yet: a placeholder, and a modifier on one is not applied. The fixture
-parametric_objects holds 2 to 4 of each, its `parametric_objects.params.jsonl` every parameter by index, its oracle
-3ds Max's own knots. The rules below were run on those parameters outside the repository and compared with the
-oracle's knots and vectors (largest distance in file units, float32 text of the oracle: 5e-5 is its last digit).
+The Text is read (`maxdrop/reader/shapes_text.py` its chunk and its lines, `maxdrop/reader/shapes.py` the splines;
+`tests/unit/test_shapes_text.py`); Helix, Star and Donut not yet: a placeholder, and a modifier on one is not applied.
+The fixture parametric_objects holds 2 to 4 of each, its `parametric_objects.params.jsonl` every parameter by index, its
+oracle 3ds Max's own knots, which `tests/unit/test_shapes.py` compares with the reader's. The rules of the other three
+were run on those parameters outside the repository. The table gives the largest distance from the oracle's knots and
+vectors (file units, float32 text of the oracle: 5e-5 is its last digit).
 "Scratch" is a file of 3ds Max 2020 that is not committed, "local" one of the downloaded scenes (66 of the 67 that
 hold one of the six classes of the fixture read; seen only in files not committed). Superclass `0x40`, the rendering
 block at slot 0:
@@ -1494,17 +1496,26 @@ An empty string has no `0x1030` and no `0x1035` (scratch). The outlines need no 
 the splines are, per line and character in order:
 
 - a CR ends a line, an LF does not and draws nothing: LF alone keeps the line going, CR LF starts a new one
-  (FixtureTextJustify). Line k's baseline is at y = -k x (size + leading); the first is at 0;
+  (FixtureTextJustify). Neither moves the pen, and an LF is no gap of a justified line. Line k's baseline is at y =
+  -k x (size + leading); the first is at 0;
 - the glyph's knots and vectors times s; italic adds 0.3 x y to x (the stored outline is upright);
 - the pen moves by advance x s + kerning after each character, the last of a line too; the sum is the line's width.
   Lines start at 0 (left), half (center) or all (right) of what they lack to the widest line; justify starts at 0 and
   spreads what is lacking over the gaps between the line's characters, blanks and letters alike, the last line too
   (FixtureTextJustify; center: FixtureTextExtrude, right: FixtureTextLines);
 - with underline a closed rectangle follows each line's glyphs, an empty line's too (FixtureTextLines): x over the
-  line's width, y from 0.05 to 0.1 x size below its baseline;
+  line's width, y from 0.05 to 0.1 x size below its baseline. On a justified Text it is as wide as the widest line, also
+  under a line of one character or none; under a last line without a character (the string ends with a line end) it lies
+  below the first line's baseline, however many lines there are (both scratch);
 - at last everything moves along X so that the middle of the extent of all knots and vectors, underlines included, is
   at 0, whatever the alignment. The vectors count where they reach past the knots: a slanted O (FixtureTextExtrude,
   0.06 off by its knots alone).
+
+A size below 0 gives what 0 gives: every glyph a point, kerning and leading still counted (scratch). A Text with
+an empty string and underline is one rectangle without a width (100 wide when justified, and so is a justified string of
+one LF: scratch); MaxDrop draws nothing for an empty string. A font whose name begins with @ (vertical, East Asian)
+follows the same rule: 32 Texts in four such fonts, with Chinese, Japanese and Korean characters, over the four
+alignments, plain and italic with underline, at most 7e-5 (scratch).
 
 No pair kerning of the font is applied ("AVAToWA", scratch). Checked on the fixture's 4 Texts and 162 of scratch (12
 strings over the four alignments, each plain, underlined, with kerning and leading, both; the same italic in three
@@ -1521,7 +1532,12 @@ layouts:
 | 65 (8) | the older one without any `0x1030`, on strings that are not empty: the outlines are not in the file, only a font could give them |
 
 The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. 3ds Max 2020 keeps this one
-when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one.
+when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one. MaxDrop places
+it by the rule above, a line in the report: its units are 1000 to the size too (23 characters that local files hold in
+one font in both layouts have the same advance and the same outline), CR and LF are taken as the newer layout marks
+them. A Text without any `0x1030` whose string is not empty is a placeholder, "no outlines stored: only its font could draw
+them"; no font is looked up. Of 856 local Texts (41 scenes, two more than above read) the reader builds 790, 304 of them
+of the older layout, and refuses the 66 without outlines.
 
 ## Extrude
 
@@ -7414,10 +7430,10 @@ Not shown by any fixture yet, so not stated above:
   other directions than +X, a rectangular section of width or length 0 (not drawn, an issue), the angle of a round
   section (not drawn); the `f32` and the last `u32` of a knot, `0x2904`, `0x1070` of the
   BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes, which stay placeholders:
-  [Text, Helix, Star and Donut](#text-helix-star-and-donut), whose rules are known, and Section, NURBS curves...
+  [Helix, Star and Donut](#text-helix-star-and-donut), whose rules are known, and Section, NURBS curves...
 - Of Text: the older layout's line ends, widths and placement (no file made here has it, so nothing of 3ds Max's to
   compare with); the upper bits of `0x1035`'s last byte (as a signed byte -8 in the fixture, 0 and -88 too in files
-  not committed), `0x2000`, `0x2010` and `0x2020`; vertical fonts (names beginning with @). Of Helix, Star and Donut: their `0x7FC2`.
+  not committed), `0x2000`, `0x2010` and `0x2020`. Of Helix, Star and Donut: their `0x7FC2`.
 - Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): their meshes beyond the vertex positions; whether the
   0.005 of the fillet's limit follows the system unit.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other

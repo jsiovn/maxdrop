@@ -22,6 +22,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   *Preview Meshes* builds every V-Ray proxy as its file's preview, light and fast; a Corona proxy, whose file has none,
   comes in whole. *All* builds every proxy whole without a limit for the scene: a large one can need more memory than
   the computer has.
+- Shapes: a Text imports as a curve, below an Extrude as a mesh, from the letter outlines the file stores, so its font
+  need not be installed. It was an empty. A Text stored the way files of about 3ds Max 2013 to 2015 do is placed by the
+  same rule, with a line in the report; one that holds no outlines stays an empty, and its line says so.
 
 ### Fixed
 
