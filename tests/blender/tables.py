@@ -631,5 +631,5 @@ IMAGE_BESIDE = {"realworld_maps"}
 # ParamBlock (tests/unit/convert_scene_tables_support.py holds the same table)
 UNREAD_PRIMITIVES = {
     "FixtureBox17", "FixtureBox17NoMap", "FixturePyramid17", "FixtureSphere17", "FixtureSphere17Slice",
-    "FixtureCylinder17", "FixtureCylinder17Slice", "FixtureCylinder17Anim", "FixtureCone17", "FixtureCone17Slice",
-    "FixtureTube17", "FixtureTube17Slice", "FixtureTorus17", "FixtureTorus17Slice"}
+    "FixtureSphere17Squash", "FixtureCylinder17", "FixtureCylinder17Slice", "FixtureCylinder17Anim", "FixtureCone17",
+    "FixtureCone17Slice", "FixtureTube17", "FixtureTube17Slice", "FixtureTorus17", "FixtureTorus17Slice"}

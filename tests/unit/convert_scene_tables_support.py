@@ -237,8 +237,8 @@ PLACEHOLDERS = {"lookat": {"Point": 1},
                                   "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
                                   "ShapeStandard": 1, "DisplayParticles": 1},  # every node of its Particle Flow
                 # primitives_2017: the primitives with an old ParamBlock (UNREAD_PRIMITIVES), the classes not built yet
-                "primitives_2017": {"Box": 2, "Pyramid": 1, "Sphere": 2, "Cylinder": 3, "Cone": 2, "Tube": 2,
-                                    "Torus": 2, "ChamferBox": 2, "ChamferCyl": 2, "Text": 1}}
+                "primitives_2017": {"Box": 2, "Pyramid": 1, "Sphere": 3, "Cylinder": 3, "Cone": 2, "Tube": 2,
+                                    "Torus": 2, "ChamferBox": 3, "ChamferCyl": 4, "Text": 1}}
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -434,7 +434,7 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
                                   "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")],
           "stack_epoly_b": [],
           # one per node of UNREAD_PRIMITIVES
-          "primitives_2017": ["primitive: no parameter block (reference slot 0)"] * 14}
+          "primitives_2017": ["primitive: no parameter block (reference slot 0)"] * 15}
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -562,8 +562,8 @@ UNREAD_SHAPES = {("0x00001993", "0x00000000"), ("0x00001994", "0x00000000"), ("0
 # ParamBlock
 UNREAD_PRIMITIVES = {
     "FixtureBox17", "FixtureBox17NoMap", "FixturePyramid17", "FixtureSphere17", "FixtureSphere17Slice",
-    "FixtureCylinder17", "FixtureCylinder17Slice", "FixtureCylinder17Anim", "FixtureCone17", "FixtureCone17Slice",
-    "FixtureTube17", "FixtureTube17Slice", "FixtureTorus17", "FixtureTorus17Slice"}
+    "FixtureSphere17Squash", "FixtureCylinder17", "FixtureCylinder17Slice", "FixtureCylinder17Anim", "FixtureCone17",
+    "FixtureCone17Slice", "FixtureTube17", "FixtureTube17Slice", "FixtureTorus17", "FixtureTorus17Slice"}
 
 
 def _shape(o):

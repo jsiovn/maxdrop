@@ -3,8 +3,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- The primitives in the 3ds Max 2017 format: when 3ds Max 2020 saves in it, Box, Pyramid, Sphere, Cylinder, Cone, Tube,
--- Torus, ChamferBox and ChamferCyl hold an old ParamBlock, as in older files (docs/FORMAT.md, "Primitives of files in the
--- 3ds Max 2017 format or older"), Plane and GeoSphere a ParamBlock2.
+-- Torus, ChamferBox and ChamferCyl hold an old ParamBlock, as in older files (docs/FORMAT.md, "Primitives of files in
+-- the 3ds Max 2017 format or older"), Plane and GeoSphere a ParamBlock2.
 -- Left as they are (not collapsed), the parameters of each off their defaults and apart from one another:
 -- FixtureBox17: length 21, width 32, height 43; 3 x 2 x 4 segments (width, length, height).
 -- FixtureBox17NoMap: 11 x 13 x 17, Generate Mapping Coords off.
@@ -33,6 +33,14 @@
 -- FixtureText17: "Ab" and "cde" (CR LF between them), Arial, size 18, kerning 1.25, leading 2.5, centered.
 -- FixtureSlab17, a box converted to an Editable Poly, is there for the import smoke test, which expects a mesh from
 -- every fixture. One Standard material on every node.
+-- After it, so that no two switches of a class are equal in every object of it (a swapped pair of indexes shows):
+-- FixtureSphere17Squash: radius 7, 10 segments, hemisphere 0.4 squashed, no slice.
+-- FixtureCBox17Smooth: 9 x 16 x 12, fillet 2; 3 x 1 x 2 segments, 4 fillet segments, smoothed, Generate Mapping Coords
+--   off.
+-- FixtureCCyl17Smooth: radius 8, height 13, fillet 1.25; 1 height, 4 fillet and 2 cap segments, 9 sides, smoothed,
+--   Generate Mapping Coords off.
+-- FixtureCCyl17Slice: radius 9, height 16, fillet 2; 3 height, 1 fillet and 2 cap segments, 10 sides, From 40 To 290,
+--   not smoothed, Generate Mapping Coords off.
 -- It also writes, beside the scene (3ds Max 2020 holds a ParamBlock2 for every one of the primitives in memory):
 -- - primitives_2017.mesh.jsonl: per primitive its base object's TriMesh at frame 0, as primitives.ms writes its own.
 -- - primitives_2017.params.jsonl: per object "params" ([id, name, type, value], the ids of the ParamBlock2, angles in
@@ -180,6 +188,17 @@
 		pos:[30, 260, 0]
 	local slab = Box name:"FixtureSlab17" length:10 width:10 height:2 mapcoords:true pos:[120, 260, 0]
 	convertToPoly slab
+	local added = #( \
+		Sphere name:"FixtureSphere17Squash" radius:7 segs:10 smooth:true hemisphere:0.4 chop:1 recenter:false slice:false \
+			mapcoords:true realWorldMapSize:false pos:[200, 0, 0], \
+		ChamferBox name:"FixtureCBox17Smooth" length:9 width:16 height:12 fillet:2 length_segments:3 width_segments:1 \
+			height_segments:2 fillet_segments:4 smooth:true mapcoords:false realWorldMapSize:false pos:[160, 210, 0], \
+		ChamferCyl name:"FixtureCCyl17Smooth" radius:8 height:13 fillet:1.25 height_segments:1 fillet_segments:4 sides:9 \
+			cap_segments:2 smooth_on:true slice_on:false slice_from:0 slice_to:0 mapcoords:false realWorldMapSize:false \
+			pos:[200, 210, 0], \
+		ChamferCyl name:"FixtureCCyl17Slice" radius:9 height:16 fillet:2 height_segments:3 fillet_segments:1 sides:10 \
+			cap_segments:2 smooth_on:false slice_on:true slice_from:40 slice_to:290 mapcoords:false \
+			realWorldMapSize:false pos:[240, 210, 0])
 
 	local mat = StandardMaterial name:"FixtureGrey" diffuse:(color 128 128 128)
 	for o in (objects as array) do o.material = mat
@@ -190,11 +209,12 @@
 		throw "primitives_2017: not saved"
 
 	local out = createFile (folder + "primitives_2017.mesh.jsonl")
-	for o in primitives do format "%\n" (dumpMesh o) to:out
+	for o in primitives + added do format "%\n" (dumpMesh o) to:out
 	close out
 	out = createFile (folder + "primitives_2017.params.jsonl")
 	for o in primitives do format "%\n" (paramsLine o) to:out
 	format "%\n" (paramsLine words) to:out
+	for o in added do format "%\n" (paramsLine o) to:out
 	close out
 	"primitives_2017: " + (objects.count as string) + " objects"
 )

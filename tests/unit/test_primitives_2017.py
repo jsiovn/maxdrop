@@ -9,6 +9,7 @@ Text's layout. The fixture is of use only as long as it holds the old ParamBlock
     python -I -m unittest discover tests
 """
 import importlib
+import itertools
 import json
 import math
 import os
@@ -95,7 +96,18 @@ class OldBlocks(unittest.TestCase):
                     self.assertTrue(math.isclose(block.get(k), want[k], rel_tol=1e-6), "%d: %r, %r" % (
                         k, block.get(k), want[k]))
                     compared += 1
-        self.assertEqual(compared, 180)
+        self.assertEqual(compared, 224)
+
+    def test_no_two_parameters_of_a_class_are_equal_throughout(self):
+        """Two of one type that were would pass the comparison above the other way round as well."""
+        columns = {}
+        for _name, row, _o, _i in self._primitives():
+            for pid, _pname, _type, value in row["params"]:
+                columns.setdefault(row["class"], {}).setdefault(pid, []).append(value)
+        for cls, (kind, _five, kinds, _unmarked) in BLOCKS.items():
+            pairs = itertools.combinations(columns[cls], 2) if kind == OLD else ()
+            self.assertEqual([(a, b) for a, b in pairs if kinds[a] == kinds[b] and columns[cls][a] == columns[cls][b]],
+                             [], cls)
 
     def test_a_parameter_a_controller_holds_has_no_value(self):
         """The animated height: a Bezier Float in the block's reference slot 0, where get() gives the default."""
@@ -107,6 +119,7 @@ class OldBlocks(unittest.TestCase):
 
     def test_real_world_map_size_is_in_the_object(self):
         for name, row, obj, _b in self._primitives():
+            self.assertIsNotNone(self.scene.chunk(obj).first(0x2150), name)  # also where it is off
             got = realworld.flag(self.scene.chunk(obj), self.scene.entry(obj).class_id)
             self.assertEqual(int(got), row["object"]["realWorldMapSize"], name)
 

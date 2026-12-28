@@ -173,7 +173,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "proxy_layouts.max": 2,  # its two files, not read
                   "environment_wrapped.max": 2,  # its Color Corrections, in the slot and in the GI override
                   "stack_epoly_b.max": 0,  # stack_epoly_b: every Edit Poly applied
-                  "primitives_2017.max": 14}  # its primitives with an old ParamBlock
+                  "primitives_2017.max": 15}  # its primitives with an old ParamBlock
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
@@ -192,7 +192,7 @@ FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max"
                         "parametric_objects.max": 20,  # its primitives and shapes (UNREAD_SHAPES)
                         "compounds_helpers.max": 16,  # its compound objects, V-Ray planes and Points
                         "particle_flow.max": 13,  # the nodes of its Particle Flow
-                        "primitives_2017.max": 19}  # 14 primitives with an old ParamBlock, 4 chamfer ones, a Text
+                        "primitives_2017.max": 23}  # 15 primitives with an old ParamBlock, 7 chamfer ones, a Text
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone
 UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
 # (placeholders, issues, "not found" lines) of a fixture imported from a pack without its proxy files (two_scenes):

@@ -2063,9 +2063,9 @@ Every file saved by 3ds Max 2018 or older that was looked at is one. There Box, 
 and Torus keep an old ParamBlock (class `(8, 0)`, superclass `0x8`, [Parameter blocks](#parameter-blocks)) in
 reference slot 0, where MaxDrop finds no ParamBlock2: "no parameter block (reference slot 0)", a placeholder. The save
 format decides, not the 3ds Max that wrote the file. The fixture primitives_2017 is one, saved as 2017 by 3ds Max 2020:
-14 objects of the seven classes, a Plane, a GeoSphere, two ChamferBoxes, two ChamferCyls and a Text, their parameters
-by id in `primitives_2017.params.jsonl`, 3ds Max's meshes in `primitives_2017.mesh.jsonl`;
-`tests/unit/test_primitives_2017.py` checks what is said of it here. Slot 0 in it, in the objects of the primitives
+15 objects of the seven classes, a Plane, a GeoSphere, three ChamferBoxes, four ChamferCyls and a Text, their
+parameters by id in `primitives_2017.params.jsonl` (`tests/unit/test_primitives_2017.py` compares the blocks with it),
+3ds Max's meshes in `primitives_2017.mesh.jsonl`. Slot 0 in it, in the objects of the primitives
 fixture saved in the newer formats (maxdrop-0nh.2; as 2018 and 2019 not committed), and in local scenes (seen only in
 files not committed):
 
@@ -2086,8 +2086,9 @@ written by 3ds Max 2018.
 
 **The old index is the ParamBlock2's id** of the table under [Primitives](#primitives), for all seven classes, with
 the same units (lengths in file units, angles in radians, hemisphere 0 .. 1) and Torus's slice to (8) before its slice
-from (9). primitives_2017's 14 blocks hold the values of the ParamBlock2s 3ds Max 2020 has in memory under the same
-numbers (136 compared, 0 different), and so did 22 scratch objects with every parameter set apart (each switch on alone
+from (9). primitives_2017's 15 blocks hold the values of the ParamBlock2s 3ds Max 2020 has in memory under the same
+numbers (146 compared, 0 different; no two parameters of one type are equal in every object of a class, so a swapped
+pair would show), and so did 22 scratch objects with every parameter set apart (each switch on alone
 in one of them), saved as 2017 and as 2020. 3ds Max 2020 loads its 2017 file with the parameters and meshes it saved
 (scratch). Type of each index (0 float, 1 int, 4 bool) in the fixture, the same in the local files but where noted, and
 the block's `0x0005`:
@@ -2126,8 +2127,9 @@ Real-World Map Size in the object's `0x2150`:
 | ChamferBox `(0x1AD73F40, 0x48EA0F97)` | 0 length (Y), 1 width (X), 2 height, 3 fillet, 4 length segments, 5 width segments, 6 height segments, 7 fillet segments, 8 mapping, 9 smooth |
 | ChamferCyl `(0x7B9A546E, 0x21A446A1)` | 0 radius, 1 height, 2 fillet, 3 height segments, 4 fillet segments, 5 sides, 6 cap segments, 7 smooth, 8 slice, 9 slice from, 10 slice to (radians), 11 mapping |
 
-In the 3ds Max 2017 format slot 0 is an old ParamBlock whose index is the id above, with the same values (two of each in
-the fixture primitives_2017: 44 values compared, 0 different; saved as 2018 and 2019 a ParamBlock2, scratch). Its types
+In the 3ds Max 2017 format slot 0 is an old ParamBlock whose index is the id above, with the same values (three and four
+objects of the fixture primitives_2017: 78 values compared, 0 different, no pair of switches equal in all of them; saved
+as 2018 and 2019 a ParamBlock2, scratch). Its types
 and `0x0005`: ChamferBox 0 to 3 float, 4 to 9 int, `0x0005` 1; ChamferCyl 0 to 2, 9 and 10 float, 3 to 8 and 11 int,
 `0x0005` 0; the empty `0x0004` on all but ChamferBox's 8 and 9 and ChamferCyl's 11. Local files (seen only in
 files not committed): 94 of 111 ChamferBoxes (21 scenes) and 140 of 147 ChamferCyls (14 scenes) have the old block.
@@ -5943,7 +5945,8 @@ Transient parameters are mostly not stored (VRayMtl: 25 of the 80 parameters of 
 (VRayMtl's alias 56 in block 5, VRayBlendMtl `blend_0`...): the parity test does not compare transient
 parameters. A block may store no entry at all (Standard's dynamics block, 4).
 
-The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 1, 2, 3 or 6, 0 on a Pyramid's and a ChamferCyl's; 1 on every
+The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 0 to 3, 5, 6, 14 or 102 in the fixtures; 0 on a Pyramid's, a
+ChamferCyl's and the interpolation block of most shapes, 1 on every
 Noise, Taper and Twist block of stack_basic and stack_noise), then per
 parameter a `0x0002` container: `0x0003` `u32` index, an empty `0x0004` on some (on a primitive's: the animatable
 ones, primitives_2017), and the value chunk
