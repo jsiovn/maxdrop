@@ -4834,16 +4834,20 @@ with two channels fits (1.68 GB; maxdrop-r9a.24).
 A mesh past that budget is made of the preview its `.vrmesh` holds ([below](#the-vrmesh-file)), with the same flip,
 scale, offset and modifiers; one line per file says so. That holds for a further mesh of a file that is there (another
 object offset, other modifiers) too. The previews have a budget of their own, 2 x 2^20 face corners (699,050 triangles),
-counted the same way, each distinct mesh once: by the time one is needed the whole meshes have spent theirs. A file
-whose preview is missing, damaged or past that budget leaves an empty, its line gives both reasons; a `.cgeo` has points
-for the viewport, no preview mesh, and leaves an empty. Measured on Blender 5.2 with written files, no two faces sharing
-a vertex (maxdrop-0nh.15), committed memory:
+counted the same way, each distinct mesh once: they take nothing from the whole meshes, and little may be left of the
+first budget when one is needed. A file whose preview is missing, damaged or past that budget leaves an empty, its line
+gives both reasons; a `.cgeo` has points for the viewport, no preview mesh, and leaves an empty. Measured on Blender 5.2
+with written files, no two faces sharing a vertex (maxdrop-0nh.15), committed memory:
 
 | Whole mesh, 3,495,000 triangles, three mapping channels | Previews | Without them | With them |
 |---|---|---|---|
 | `.cgeo`, named by two more proxies in other units | one file, plain and flipped, 349,525 triangles each | 14.4 s, 1.91 GB | 14.3 s, 1.97 GB |
 | the same | one of 699,050 triangles, its file wanted again by the last node | | 14.8 s, 1.99 GB |
 | `.vrmesh` | its own, flipped, and another file's, 349,525 triangles each | 12.8 s, 1.69 GB | 13.8 s, 1.69 GB |
+| `.vrmesh`, at three object offsets | its own at the second and third, 349,525 triangles each | 13.8 s, 2.01 GB | 14.8 s, 2.01 GB |
+
+The last case came to 2.01 GB before there were previews too: the mesh of the first offset is made while the file's own
+is still held for the next, and the previews add nothing to that peak.
 
 Of 45 downloaded scenes with proxies 15 pass the budget of the whole meshes, with 100 files. The previews that stand in
 come to 0.03 to 0.64 million corners in 14 of them. The last one shows files at many object offsets and needs 2,099,988,

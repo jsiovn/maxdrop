@@ -201,10 +201,10 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                         runs.refuse(base, made.ran)
                         data, lines = proxy_files.stand_in(base, check)
                         if data is not None:
-                            whole = made
+                            noted, made = made.issues, None  # the refused mesh's arrays go
                             made = on_base((base, offset, PREVIEW), stackeval.of_base(data, None),
                                            functools.partial(room, stand_in=True))
-                            made = made._replace(issues=list(dict.fromkeys(whole.issues + made.issues)))
+                            made = made._replace(issues=list(dict.fromkeys(noted + made.issues)))
                             if made.refused:
                                 runs.refuse(base, made.ran)
                                 lines.append(proxy_files.past_both(base))

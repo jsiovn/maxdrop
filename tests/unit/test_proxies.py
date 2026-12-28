@@ -17,6 +17,7 @@ import sys
 import tempfile
 import types
 import unittest
+import weakref
 from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
@@ -459,7 +460,7 @@ class StandIn(unittest.TestCase):
             "proxy: 'proxies.vrmesh': its preview: 1 faces with a material ID outside 0 to 65535: ID 1"])
 
     def test_out_of_single_precision(self):
-        """FixtureProxyFlip's scale of 2.5 takes the preview past it: its corners come back."""
+        """FixtureProxyFlip's scale of 2.5 takes the preview past it. That its corners come back: Held."""
         far = [(3e38, 0, 0), (0, 3e38, 0), (0, 0, 3e38)]
         desc = self._written(vrmesh([square() + preview(far, [(0, 1, 2)])]))
         self.assertEqual(nodes_of(desc)["FixtureProxyFlip"].kind, conv.EMPTY)
@@ -535,6 +536,24 @@ class StandIn(unittest.TestCase):
         said = [x for x in whole.issues if x[1].endswith(": a note")]
         self.assertGreater(len(said), 3)
         self.assertEqual([x for x in desc.issues if x[1].endswith(": a note")], said)
+
+    def test_a_refused_meshs_arrays_go(self):
+        """What the modifiers made of the whole mesh is let go once the preview is taken, not with the last node."""
+        refused, alive, runs = [], [], scene_stack._Runs
+        refuse, drop = runs.refuse, runs.drop
+
+        def refusing(made, base, ran):
+            if ran.done and ran.carrier is not None:
+                refused.append(weakref.ref(ran.carrier.data.positions))
+            refuse(made, base, ran)
+
+        def dropping(made, base):
+            drop(made, base)
+            alive.extend(r for r in refused if r() is not None)
+        with mock.patch.object(runs, "refuse", refusing), mock.patch.object(runs, "drop", dropping):
+            as_proxies(6, 1000)
+        self.assertGreater(len(refused), 1)
+        self.assertEqual(alive, [])
 
     def test_a_refused_preview_is_not_kept(self):
         runs, real = [], scene_stack._Runs.refuse
@@ -612,6 +631,8 @@ class Held(unittest.TestCase):
         data, lines, refusal = lookup._preview(1, lookup._whole)
         self.assertEqual((data, lines, str(refusal)), (None, [], "the previews have more than 5 face corners with it"))
         self.assertIsInstance(refusal, proxies.vrmesh.TooLarge)
+        lookup.drop(0)
+        self.assertEqual((lookup._whole.left, lookup._read_previews), (5, {}))
 
     def test_a_cancel_ends_the_reading_of_a_preview(self):
         class Stop(Exception):

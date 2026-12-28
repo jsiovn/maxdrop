@@ -29,9 +29,9 @@ every proxy before the first mesh(): a file's data goes with the last stand-in t
 The distinct meshes of a scene's proxies may have MAX_PROXY_CORNERS face corners (vrmesh.weight). A mesh past them is
 made of the preview its .vrmesh holds, V-Ray's own simplified mesh of the file, without mapping channels and smoothing
 groups: mesh() gives it when the file's own mesh does not fit, stand_in() for a further mesh of a file that is there
-(another object offset, a run of modifiers). The previews have a budget of their own, MAX_PREVIEW_CORNERS, for the whole
-meshes have spent theirs by then. A file without a readable preview, a preview past that budget and every .cgeo (it has
-points for the viewport, no preview mesh) leave a placeholder.
+(another object offset, a run of modifiers). The previews have a budget of their own, MAX_PREVIEW_CORNERS: they take
+nothing from the whole meshes, and little may be left of those' when one is needed. A file without a readable preview, a
+preview past that budget and every .cgeo (it has points for the viewport, no preview mesh) leave a placeholder.
 
 Of V-Ray's parameters fileName, proxy_scale and flip_axis are followed, of Corona's filename and forceFileUnits. A
 .vrmesh states no unit, its numbers are the scene's; a .cgeo states its own, unless forceFileUnits names another. The
@@ -45,9 +45,9 @@ from ..reader import cgeo, classids, geometry, pblock, units, vrmesh
 from ..reader.errors import MaxFileError
 from . import params, textures
 
-# face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: the heaviest they
-# allow, one mesh with three mapping channels and no shared vertex, peaks at 1.91 GB in Blender 5.2 (docs/FORMAT.md
-# "Proxies"), 1.99 GB with the previews
+# face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: one mesh with three mapping channels
+# and no shared vertex, the heaviest they allow, peaks at 1.91 GB in Blender 5.2, 1.99 GB with the previews, 2.01 GB
+# with and without them where its file is at several object offsets (docs/FORMAT.md "Proxies")
 MAX_PROXY_CORNERS = 10 << 20
 MAX_PREVIEW_CORNERS = 2 << 20  # of the previews that stand in for the meshes past it, beside them
 
@@ -188,9 +188,10 @@ class Lookup:
         self._shown.pop(stand, None)
         self._users[proxy.path] -= 1
         # what is held of a file is counted: a stand-in that gives its share back lets it go, the next one reads again
-        if self._whole.drop(stand):
+        whole, previews = self._whole.drop(stand), self._previews.drop(stand)
+        if whole:
             self._read.pop((proxy.reader, proxy.path), None)
-        if self._previews.drop(stand) or not self._users[proxy.path]:
+        if whole or previews or not self._users[proxy.path]:  # whole: a preview may be charged to it (_preview)
             self._read_previews.pop(proxy.path, None)
 
     def _past_cap(self, proxy):
