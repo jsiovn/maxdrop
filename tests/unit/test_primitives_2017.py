@@ -186,13 +186,15 @@ class Built(unittest.TestCase):
         for name in self.built:
             with self.subTest(name):
                 p, issues = prim.read_params(self.scene, self.objects[name])
+                row = self.params[name]
                 self.assertEqual((p.name, p.real_world, issues),
-                                 (self.params[name]["class"], bool(self.params[name]["object"]["realWorldMapSize"]), []))
-                want = {pid: value for pid, _name, _type, value in self.params[name]["params"]}
+                                 (row["class"], bool(row["object"]["realWorldMapSize"]), []))
+                want = {pid: value for pid, _name, _type, value in row["params"]}
                 got = {pid: p.values[key] for key, (pid, _k, _d, _m) in prim._SPECS[p.class_id][1].items()}
                 self.assertEqual(sorted(got), sorted(want))
                 for pid, value in got.items():
-                    self.assertTrue(math.isclose(value, want[pid], rel_tol=1e-6), "%d: %r, %r" % (pid, value, want[pid]))
+                    self.assertTrue(math.isclose(value, want[pid], rel_tol=1e-6), "%d: %r, %r" % (
+                        pid, value, want[pid]))
 
     def test_the_meshes_equal_3ds_max(self):
         kinds = [BLOCKS[self.dump[n]["class"]][0] for n in self.built]

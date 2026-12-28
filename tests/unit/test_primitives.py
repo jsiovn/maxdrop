@@ -57,7 +57,7 @@ if _TESTS not in sys.modules:
     _tests = types.ModuleType(_TESTS)
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
-from maxdrop_unit_tests.primitives_support import POSITION_TOLERANCE, compare, load_dump  # noqa: E402 (after the loader)
+from maxdrop_unit_tests.primitives_support import POSITION_TOLERANCE, compare, load_dump  # noqa: E402 (the loader)
 
 DEG = math.pi / 180.0
 # what tools/fixtures/primitives.ms sets, by node (lengths in the file's units, angles in radians)
