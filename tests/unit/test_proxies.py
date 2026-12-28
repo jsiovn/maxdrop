@@ -29,7 +29,7 @@ from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402
     _described, _PKG, cfb, conv, numpy, reader_scene, ROOT, textures,
 )
 from maxdrop_unit_tests.proxies_support import (  # noqa: E402
-    lines_of, nodes_of, one_file, preview, proxies, SQUARE, square,
+    described, lines_of, nodes_of, one_file, preview, proxies, SQUARE, square,
 )
 from maxdrop_unit_tests.vrmesh_support import (  # noqa: E402
     channel, GEOMETRY, grid, mesh_channels, PREVIEW, preview_channels, voxel, vrmesh, words,
@@ -587,10 +587,10 @@ class Held(unittest.TestCase):
         self.read = patch.start()
         self.addCleanup(patch.stop)
 
-    def _lookup(self, cap, previews=100):
+    def _lookup(self, cap, previews=100, mode=proxies.BUDGET):
         with mock.patch.object(proxies, "MAX_PROXY_CORNERS", cap), \
                 mock.patch.object(proxies, "MAX_PREVIEW_CORNERS", previews):
-            lookup = proxies.Lookup(None, None, None, 1.0)
+            lookup = proxies.Lookup(None, None, None, 1.0, mode)
         self.assertEqual([lookup.stand(k) for k in (0, 1)], [0, 1])
         self.read.reset_mock()
         return lookup
@@ -634,6 +634,17 @@ class Held(unittest.TestCase):
         lookup.drop(0)
         self.assertEqual((lookup._whole.left, lookup._read_previews), (5, {}))
 
+    def test_what_no_mesh_was_made_of_comes_back_under_previews(self):
+        lookup = self._lookup(5, mode=proxies.PREVIEWS)
+        self.assertEqual(len(lookup.mesh(0)[0].loop_starts), 1)
+        self.assertEqual(lookup._whole.left, 2)
+        self.assertEqual(lookup.mesh(1), (None, None, [
+            "proxy: 'a.vrmesh' not built: the scene's proxies have more than 5 face corners with it"]))
+        lookup.drop(0)
+        lookup.drop(1)
+        self.assertEqual((lookup._whole.left, lookup._read_previews, lookup._shown), (5, {}, {}))
+        self.assertEqual(lookup.scene_lines(), [])
+
     def test_a_cancel_ends_the_reading_of_a_preview(self):
         class Stop(Exception):
             pass
@@ -643,6 +654,155 @@ class Held(unittest.TestCase):
         lookup = self._lookup(0)
         with mock.patch.object(proxies.geometry, "CHECK_EVERY", 1), self.assertRaises(Stop):
             lookup._preview(0, lookup._previews, check)
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Modes(unittest.TestCase):
+    """What the caller says the proxies are made of. proxy_voxels' weights: Cap, StandIn."""
+
+    def _faces(self, desc):
+        """{node: faces} of the VRayProxy nodes, None for one without a mesh."""
+        return {n.replace("FixtureVox", ""): None if node.mesh is None else len(desc.meshes[node.mesh].loop_starts)
+                for n, node in nodes_of(desc).items()}
+
+    def _scene_lines(self, desc):
+        return [r for i, r in desc.issues if i is None and "prox" in r]
+
+    def _as_previews(self, files):
+        return ["proxies: the preview mesh is built for %s (the import option Proxies: Preview Meshes)" % files]
+
+    def _written(self, data, mode, **budgets):
+        """proxies.max beside a file."""
+        with tempfile.TemporaryDirectory() as folder:
+            scene = os.path.join(folder, "proxies.max")
+            shutil.copy(os.path.join(FIXTURES, "proxies.max"), scene)
+            with open(os.path.join(folder, "proxies.vrmesh"), "wb") as f:
+                f.write(data)
+            return described(scene, mode, **budgets)
+
+    def _same(self, desc, want):
+        self.assertEqual([(n.kind, n.mesh) for n in desc.nodes], [(n.kind, n.mesh) for n in want.nodes])
+        self.assertEqual(desc.issues, want.issues)
+        for key, md in want.meshes.items():
+            self.assertEqual((desc.meshes[key].positions.tolist(), desc.meshes[key].loop_vertices.tolist()),
+                             (md.positions.tolist(), md.loop_vertices.tolist()))
+
+    def test_the_budget_is_what_a_caller_without_a_mode_gets(self):
+        self._same(_described(os.path.join(FIXTURES, "proxy_voxels.max")), described("proxy_voxels", proxies.BUDGET))
+        self.assertEqual(self._scene_lines(described("proxy_voxels", cap=1)), [])
+
+    def test_previews_of_every_file(self):
+        whole, desc = described("proxy_voxels"), described("proxy_voxels", proxies.PREVIEWS)
+        faces = {n: len(proxies.vrmesh.read(os.path.join(FIXTURES, n + ".vrmesh"), preview=True).data.loop_starts)
+                 for n in ("proxy_voxels", "proxy_frames", "proxy_cut")}
+        self.assertEqual(self._faces(desc), dict(
+            {n: faces["proxy_voxels"] for n in ("Proxy", "ProxyA", "ProxyB", "ProxyAInst", "ProxyFlip")},
+            Frames=faces["proxy_frames"], FramesAnim=faces["proxy_frames"], Cut=faces["proxy_cut"], Missing=None,
+            Alembic=None))
+        self.assertNotEqual(self._faces(whole)["Proxy"], faces["proxy_voxels"])
+        self.assertNotEqual(self._faces(whole)["Cut"], faces["proxy_cut"])
+        self.assertEqual([n.mesh for n in desc.nodes], [n.mesh for n in whole.nodes])
+        self.assertEqual(self._scene_lines(desc), self._as_previews("3 files"))
+        self.assertEqual(lines_of(desc), lines_of(whole))
+        plain, flipped = (desc.meshes[nodes_of(desc)["FixtureVox" + n].mesh].positions for n in ("Proxy", "ProxyFlip"))
+        x, y, z = plain.T
+        numpy.testing.assert_allclose(flipped, numpy.stack((x, -z, y), axis=1) * 0.5, rtol=1e-6)
+
+    def test_previews_are_charged_to_the_budget_of_the_whole_meshes(self):
+        enough = 2 * 198 + 36 + 42
+        self.assertNotIn("Cut", {n for n, faces in self._faces(
+            described("proxy_voxels", proxies.PREVIEWS, enough, 0)).items() if faces is None})
+        for previews in (0, 1000):
+            desc = described("proxy_voxels", proxies.PREVIEWS, enough - 1, previews)
+            self.assertEqual({n for n, faces in self._faces(desc).items() if faces is None}, {"Cut", "Missing", "Alembic"})
+            self.assertEqual([r for n, r in lines_of(desc) if n == "FixtureVoxCut"], [
+                "proxy: 'proxy_cut.vrmesh' not built: the scene's proxies have more than 473 face corners with it"])
+            self.assertEqual(self._scene_lines(desc), self._as_previews("2 files"))
+
+    def test_a_further_preview_past_the_budget(self):
+        """stack_xform's meshes as proxies of one square, whose preview has 3 corners."""
+        with one_file():
+            whole = described("stack_xform", proxies.PREVIEWS)
+            meshes = len(whole.meshes)
+            self.assertGreater(meshes, 3)
+            self.assertEqual({len(md.loop_starts) for md in whole.meshes.values()}, {1})
+            self.assertEqual([r for _i, r in whole.issues], self._as_previews("1 file"))
+            self.assertEqual(len(described("stack_xform", proxies.PREVIEWS, 3 * meshes, 0).meshes), meshes)
+            short = described("stack_xform", proxies.PREVIEWS, 3 * 3 + 2)
+        self.assertEqual(len(short.meshes), 3)
+        left = [n.index for n in short.nodes if n.kind == conv.EMPTY]
+        self.assertEqual(short.issues, [
+            (i, "proxy: 'a.vrmesh' not built: the scene's proxies have more than 11 face corners with it")
+            for i in left] + [(None, r) for r in self._as_previews("1 file")])
+
+    def test_a_file_without_a_preview_is_built_whole(self):
+        bad = preview_channels(SQUARE[0], SQUARE[1][:1])
+        bad[1] = channel(1, 12, words([0, 1, 3], "i"))
+        for voxels, reason in (([], "no preview in its frame"),
+                               ([(PREVIEW, voxel(bad))], "channel 1: an index past its 3 vertices")):
+            data = vrmesh([square() + voxels])
+            desc = self._written(data, proxies.PREVIEWS)
+            self.assertEqual({len(desc.meshes[n.mesh].loop_starts) for n in nodes_of(desc).values()}, {2})
+            self.assertEqual([r for _n, r in lines_of(desc)], [
+                "proxy: 'proxies.vrmesh': its own mesh is built, it has no preview to take: " + reason])
+            self.assertEqual(self._scene_lines(desc), [])
+            desc = self._written(data, proxies.PREVIEWS, cap=5)
+            self.assertEqual({n.kind for n in nodes_of(desc).values()}, {conv.EMPTY})
+            self.assertEqual({r for _n, r in lines_of(desc)}, {
+                "proxy: 'proxies.vrmesh' not built: the scene's proxies have more than 5 face corners with it; nor its "
+                "preview: " + reason})
+
+    def test_a_further_mesh_of_a_file_without_a_preview(self):
+        with one_file(previewed=False):
+            desc = described("stack_xform", proxies.PREVIEWS, 6 * 3 + 5, 1000)
+        self.assertEqual({len(md.loop_starts) for md in desc.meshes.values()}, {2})
+        self.assertEqual(len(desc.meshes), 3)
+        left = [n.index for n in desc.nodes if n.kind == conv.EMPTY]
+        self.assertEqual([x for x in desc.issues if x[0] in left], [
+            (i, "proxy: 'a.vrmesh' not built: the scene's proxies have more than 23 face corners with it; nor its "
+                "preview: no preview in its frame") for i in left])
+        self.assertEqual([r for i, r in desc.issues if i not in left], [
+            "proxy: 'a.vrmesh': its own mesh is built, it has no preview to take: no preview in its frame"])
+
+    def test_a_file_that_is_not_read(self):
+        """The one line it always had, whatever is asked of it."""
+        for mode in (proxies.BUDGET, proxies.PREVIEWS, proxies.ALL):
+            desc = self._written(b"nothing", mode)
+            self.assertEqual({n.kind for n in nodes_of(desc).values()}, {conv.EMPTY})
+            self.assertEqual({r for _n, r in lines_of(desc)}, {
+                "proxy: 'proxies.vrmesh' not read: not a .vrmesh file of a layout MaxDrop reads"})
+            self.assertEqual(self._scene_lines(desc), [])
+
+    def test_a_preview_out_of_single_precision_is_not_counted(self):
+        far = [(float("inf"), 0, 0), (0, 1, 0), (0, 0, 1)]
+        desc = self._written(vrmesh([square() + preview(far, [(0, 1, 2)])]), proxies.PREVIEWS)
+        self.assertEqual({n.kind for n in nodes_of(desc).values()}, {conv.EMPTY})
+        self.assertEqual(self._scene_lines(desc), [])
+
+    def test_all_has_no_budget(self):
+        self._same(described("proxy_voxels", proxies.ALL, 1, 1), described("proxy_voxels"))
+        with one_file():
+            self._same(described("stack_xform", proxies.ALL, 1, 0), described("stack_xform"))
+
+    def test_all_keeps_the_readers_limits(self):
+        with mock.patch.object(proxies.geometry, "MAX_LOOPS", 5):
+            desc = self._written(vrmesh([square() + preview()]), proxies.ALL)
+        self.assertEqual({n.kind for n in nodes_of(desc).values()}, {conv.EMPTY})
+        self.assertEqual({r for _n, r in lines_of(desc)}, {
+            "proxy: 'proxies.vrmesh' not read: 6 face corners, more than the 5 read here"})
+
+    def test_nothing_of_a_file_is_kept(self):
+        made = []
+        real = proxies.Lookup.__init__
+
+        def init(lookup, *args):
+            real(lookup, *args)
+            made.append(lookup)
+        with mock.patch.object(proxies.Lookup, "__init__", init):
+            for mode in (proxies.PREVIEWS, proxies.ALL):
+                described("proxy_voxels", mode)
+                described("proxy_voxels", mode, 40)
+        self.assertEqual([(lookup._read, lookup._read_previews, lookup._shown) for lookup in made], [({}, {}, {})] * 4)
 
 
 class Names(unittest.TestCase):

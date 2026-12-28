@@ -76,7 +76,8 @@ file and one the reader refuses are a placeholder with an issue ("proxy: ..."); 
 found. A mesh past convert.proxies.MAX_PROXY_CORNERS is made of the preview its .vrmesh holds, V-Ray's simplified mesh of
 the file, with everything above it as on the file's own mesh (an issue, once per file); its key has walk.PREVIEW after
 the offset when other meshes of the same base are the file's own. Without a preview, past MAX_PREVIEW_CORNERS and for a
-.cgeo it is a placeholder with an issue.
+.cgeo it is a placeholder with an issue. describe(..., proxy_mode=convert.proxies.PREVIEWS) takes the preview of every
+.vrmesh instead (an issue of the scene, with the number of files), ALL every file's own mesh without a budget.
 
 A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a primitive built
 here, a proxy or a shape read here, when it has no object, or when the reader refuses its geometry or its record;

@@ -31,7 +31,7 @@ from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402
     _described, _PKG, cfb, conv, numpy, reader_scene, ROOT, textures,
 )
 from maxdrop_unit_tests.proxies_support import (  # noqa: E402
-    FOLD, folded, lines_of, nodes_of, one_file, preview, proxies, SQUARE, square,
+    described, FOLD, folded, lines_of, nodes_of, one_file, preview, proxies, SQUARE, square,
 )
 from maxdrop_unit_tests.vrmesh_support import vrmesh  # noqa: E402
 
@@ -243,6 +243,21 @@ class BothClasses(unittest.TestCase):
         self.assertEqual({n.kind for n in nodes_of(desc, "CProxy").values()}, {conv.EMPTY})
         self.assertEqual({r for _n, r in lines_of(desc, "CProxy")}, {
             "proxy: 'proxies.cgeo' not built: the scene's proxies have more than 5 face corners with it"})
+
+    def test_a_cgeo_under_each_mode(self):
+        """Whole within the budget it shares with the previews (3 corners, 2 of the file's proxies), past it the line it
+        always had; whole whatever it takes when all are asked for."""
+        self.write("proxies.vrmesh", vrmesh([square() + preview()]))
+        self.write("proxies.cgeo", folded())
+        for mode, cap, faces, kind in ((proxies.PREVIEWS, 12, 1, conv.MESH), (proxies.PREVIEWS, 11, 1, conv.EMPTY),
+                                       (proxies.ALL, 1, 2, conv.MESH)):
+            desc = described(self.scene, mode, cap)
+            self.assertEqual({len(desc.meshes[n.mesh].loop_starts) for n in nodes_of(desc).values()}, {faces})
+            self.assertEqual({n.kind for n in nodes_of(desc, "CProxy").values()}, {kind})
+            self.assertEqual({len(desc.meshes[n.mesh].loop_starts) for n in nodes_of(desc, "CProxy").values()
+                              if n.mesh is not None}, {2} if kind == conv.MESH else set())
+            self.assertEqual({r for _n, r in lines_of(desc, "CProxy")}, set() if kind == conv.MESH else {
+                "proxy: 'proxies.cgeo' not built: the scene's proxies have more than 11 face corners with it"})
 
     def test_the_cap_counts_the_normals(self):
         """A mesh of 6 corners, 4 vertices, 13 map vertices and 6 normals weighs 7: a third of the last two together."""

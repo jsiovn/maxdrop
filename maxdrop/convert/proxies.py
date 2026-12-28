@@ -6,7 +6,8 @@
 (docs/FORMAT.md "Proxies"). No bpy.
 
     found = Lookup(scene, files, assets, meters)    # files a convert.textures.TextureIndex, assets a
-                                            #   reader.assets.AssetTable, meters the length of the scene's stored unit
+                                            #   reader.assets.AssetTable, meters the length of the scene's stored unit;
+                                            #   a fifth argument, the mode: BUDGET (this one), PREVIEWS or ALL
     found.is_proxy(base)                    # whether base object index base is a VRayProxy or a CProxy
     found.stand(base)                       # the base object whose mesh it has: the first proxy of the same file, flip
                                             #   and scale (every proxy shows its first frame); base itself for the rest
@@ -21,6 +22,7 @@
     found.room(stand, data, stand_in=True)  # room() for a mesh made of that
     found.past_both(stand)                  # the placeholder's line where that has no room either
     found.drop(stand)                       # no node needs stand any more
+    found.scene_lines()                     # after the last mesh: the lines the report gets for the scene
 
 The file is looked up as a texture is (TextureIndex.find: the scene's folder first, never a UNC path) and read once per
 import, whatever the number of proxies that show it; nothing is kept from one import to the next. Call stand() for
@@ -33,12 +35,19 @@ groups: mesh() gives it when the file's own mesh does not fit, stand_in() for a 
 nothing from the whole meshes, and little may be left of those' when one is needed. A file without a readable preview, a
 preview past that budget and every .cgeo (it has points for the viewport, no preview mesh) leave a placeholder.
 
+That is the mode BUDGET. Under PREVIEWS every .vrmesh gives its preview, counted against MAX_PROXY_CORNERS, the only
+budget then: one line for the scene says of how many files; a preview past it leaves a placeholder. What has no preview
+is the file's own mesh within the same budget: a .cgeo, and a .vrmesh whose preview is missing or damaged, with a line.
+Under ALL every mesh is the file's own and nothing is counted: what the readers refuse of one file is all that bounds
+it.
+
 Of V-Ray's parameters fileName, proxy_scale and flip_axis are followed, of Corona's filename and forceFileUnits. A
 .vrmesh states no unit, its numbers are the scene's; a .cgeo states its own, unless forceFileUnits names another. The
 playback of an animated file is not followed: its first frame is taken, a line says so. An Alembic file (.abc) is not
 read. The class says which reader a file gets, never its name.
 """
 import collections
+import math
 
 from .. import pathnames
 from ..reader import cgeo, classids, geometry, pblock, units, vrmesh
@@ -51,6 +60,8 @@ from . import params, textures
 MAX_PROXY_CORNERS = 10 << 20
 MAX_PREVIEW_CORNERS = 2 << 20  # of the previews that stand in for the meshes past it, beside them
 
+BUDGET, PREVIEWS, ALL = "budget", "previews", "all"  # what a scene's proxies are made of: Lookup's mode
+
 SLOT_BLOCK = 0  # the proxy's only reference, its ParamBlock2
 P_FILE = 0  # of both classes
 P_SCALE, P_FLIP = 2, 20  # VRayProxy
@@ -60,6 +71,8 @@ PAST_CAP = "proxy: %r not built: the scene's proxies have more than %d face corn
 NO_PREVIEW = "; nor its preview: %s"  # after PAST_CAP
 PAST_PREVIEWS = "the previews have more than %d face corners with it"
 STAND_IN = "proxy: %r: its preview mesh is built: the scene's proxies have more than %d face corners with it"
+NOT_PREVIEWED = "proxy: %r: its own mesh is built, it has no preview to take: %s"
+AS_PREVIEWS = "proxies: the preview mesh is built for %d file%s (the import option Proxies: Preview Meshes)"
 
 
 class _Proxy(collections.namedtuple("_Proxy", "reader name path refusal unfound flip scale unit lines")):
@@ -105,10 +118,12 @@ class _Budget:
 class Lookup:
     """The proxy files of one scene description (module docstring)."""
 
-    def __init__(self, scene, index, assets, meters):
+    def __init__(self, scene, index, assets, meters, mode=BUDGET):
         self.scene, self.index, self.assets, self.meters = scene, index, assets, meters
         self.missing = []
-        self._whole, self._previews = _Budget(MAX_PROXY_CORNERS), _Budget(MAX_PREVIEW_CORNERS)
+        self._mode = mode
+        self._whole = _Budget(math.inf if mode == ALL else MAX_PROXY_CORNERS)
+        self._previews = self._whole if mode == PREVIEWS else _Budget(MAX_PREVIEW_CORNERS)
         self._stand_of = {}  # base object index of a proxy -> its stand-in
         self._stands = {}  # what makes two proxies one mesh -> their stand-in
         self._proxies = {}  # stand-in -> _Proxy
@@ -119,6 +134,7 @@ class Lookup:
         self._read_previews = {}  # path -> the Proxy of its preview or the reader's error, while it has users
         self._shown = {}  # stand-in -> (MeshData, refusal) of _preview, until it is dropped
         self._previewed = set()  # stand-ins whose mesh() is the preview
+        self._by_mode = set()  # paths of the files a mesh was made of the preview of because the mode is PREVIEWS
 
     def is_proxy(self, base):
         return any(self.scene.is_a(base, classids.SC_GEOMOBJECT, cid) for cid in (classids.VRAY_PROXY,
@@ -145,6 +161,14 @@ class Lookup:
             if proxy.unfound:
                 self.missing.append(proxy.name)
             return None, None, proxy.lines + [proxy.refusal]
+        refusal = None
+        if self._mode == PREVIEWS and proxy.reader is vrmesh:
+            data, lines, refusal = self._preview(stand, self._previews, check)
+            if data is not None:
+                self._previewed.add(stand)
+                return data, None, proxy.lines + lines
+            if isinstance(refusal, vrmesh.TooLarge):
+                return None, None, proxy.lines + [self._past_cap(proxy)]
         found = self._file(proxy.reader, proxy.path, check)
         past = isinstance(found, proxy.reader.TooLarge)
         if isinstance(found, MaxFileError) and not past:
@@ -155,6 +179,8 @@ class Lookup:
                 self._previewed.add(stand)
             return data, None, proxy.lines + lines
         lines = proxy.lines + self._file_lines(proxy, found)
+        if refusal is not None:
+            lines += self._once(proxy, NOT_PREVIEWED, [NOT_PREVIEWED % (proxy.name, refusal)])
         if proxy.reader is vrmesh:
             return _placed(found.data, proxy.flip, proxy.scale), None, lines
         scale = (found.unit if proxy.unit is None else proxy.unit) / self.meters
@@ -162,7 +188,10 @@ class Lookup:
 
     def room(self, stand, data, stand_in=False):
         if stand_in or stand in self._previewed:
-            return self._previews.room(stand, vrmesh.weight(data))
+            fits = self._previews.room(stand, vrmesh.weight(data))
+            if fits and self._mode == PREVIEWS:
+                self._by_mode.add(self._proxies[stand].path)
+            return fits
         proxy = self._proxies[stand]
         held = self._read.get((proxy.reader, proxy.path))  # a .cgeo's normals stay while another stand-in waits for it
         return self._whole.room(stand, vrmesh.weight(data, _normals(proxy.reader, held)))
@@ -179,7 +208,12 @@ class Lookup:
         return data, self._once(proxy, STAND_IN, [STAND_IN % (proxy.name, self._whole.corners)]) + lines
 
     def past_both(self, stand):
-        return self._past_cap(self._proxies[stand]) + NO_PREVIEW % (PAST_PREVIEWS % self._previews.corners)
+        line = self._past_cap(self._proxies[stand])
+        return line if self._mode == PREVIEWS else line + NO_PREVIEW % (PAST_PREVIEWS % self._previews.corners)
+
+    def scene_lines(self):
+        files = len(self._by_mode)
+        return [AS_PREVIEWS % (files, "" if files == 1 else "s")] if files else []
 
     def drop(self, stand):
         proxy = self._proxies.get(stand)

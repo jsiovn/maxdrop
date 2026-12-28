@@ -33,14 +33,15 @@ PREVIEW = ("preview", True)  # in the key of a mesh made of a proxy's preview be
 
 
 def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, views=None, cancel=None,
-             files=None):
+             files=None, proxy_mode=proxies.BUDGET):
     """The SceneDescription of a reader.scene.Scene; meters is the length of one file unit; convert_modifiers False
     leaves the modifiers Blender has an equivalent for in node.modifiers, unconverted and unreported; assets, the
     scene's reader.assets.AssetTable, names the files of web and IES lights (None: not named); views, the file's
     convert.cameras.SavedViews, picks the scene camera (None: the first camera); cancel, a callable asked before each
     node of both walks and inside the read and description of a large mesh, ends it with Cancelled once it returns
     true; files, a convert.textures.TextureIndex, finds the IES files of VRayIES lights and, with assets, the mesh files
-    of VRayProxy and CProxy objects (None: not looked up, a proxy is a placeholder without an issue)."""
+    of VRayProxy and CProxy objects (None: not looked up, a proxy is a placeholder without an issue); proxy_mode, one of
+    convert.proxies' BUDGET, PREVIEWS and ALL, says what those are made of."""
     if not (math.isfinite(meters) and meters > 0):
         raise ValueError("meters per unit must be a positive number, not %r" % (meters,))
     check = _raising(cancel)
@@ -48,7 +49,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     stacks = reader_modifiers.Modifiers(scene)
     desc = SceneDescription(meters, unit)
     stored = unit.meters if unit is not None else meters  # what the file's own numbers are in
-    proxy_files = proxies.Lookup(scene, files, assets, stored) if files is not None and assets is not None else None
+    proxy_files = proxies.Lookup(scene, files, assets, stored, proxy_mode) \
+        if files is not None and assets is not None else None
     order = scene.walk()
     found = {}  # node -> (reader Node, Stack or None), or the ChunkError its record or object stack raised
     shape_of = {}  # base object index -> reader Shape, or the text of the reader's refusal (_shape)
@@ -296,6 +298,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     desc.layers = _layer_descriptions(scene, layers)
     if proxy_files is not None:
         desc.proxies_missing = proxy_files.missing
+        desc.issues.extend((None, x) for x in proxy_files.scene_lines())
     return desc
 
 
@@ -365,13 +368,13 @@ def _base_mesh(scene, desc, base, node, built, check, proxy_files=None):
     return None
 
 
-def read(path, meters=None, convert_modifiers=True, files=None):
+def read(path, meters=None, convert_modifiers=True, files=None, proxy_mode=proxies.BUDGET):
     """The SceneDescription of a .max file. meters None: the file's system unit, 1.0 when it does not say;
-    convert_modifiers and files as describe's."""
+    convert_modifiers, files and proxy_mode as describe's."""
     with cfb.CompoundFile(path) as cf:
         sc = reader_scene.Scene.from_file(cf)
         unit = units.system_unit(sc)
         if meters is None:
             meters = unit.meters if unit is not None else 1.0
         return describe(sc, meters, unit, convert_modifiers, reader_assets.AssetTable.from_file(cf),
-                        cameras.saved_views(cf), files=files)
+                        cameras.saved_views(cf), files=files, proxy_mode=proxy_mode)
