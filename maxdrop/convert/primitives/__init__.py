@@ -12,8 +12,8 @@ GeoSphere, Cylinder, Cone, Tube and Torus (Teapot is not built: it stays a place
 Each keeps one parameter block in reference slot 0, its parameters by id (docs/FORMAT.md, "Primitives"): a ParamBlock2,
 or, in a file of the 3ds Max 2017 format or older, for all but Plane and GeoSphere, an old ParamBlock whose index is
 that id. The mesh is the one the object's own TriMesh holds (`o.mesh`), checked vertex for vertex against 3ds Max
-2020: the same vertices (their order aside), the same triangles merged into the polygons 3ds Max shows (two triangles that share a hidden
-edge are one quad; a cap's fan stays triangles around its center vertex, so the vertex and triangle counts are 3ds
+2020: the same vertices (their order aside), the same triangles merged into the polygons 3ds Max shows (two triangles
+that share a hidden edge are one quad; a cap's fan stays triangles around its center vertex, so the vertex and triangle counts are 3ds
 Max's; MeshData.hidden says which edges between the polygons 3ds Max hides: a Cylinder's or Cone's cap fans at one cap
 segment, a sliced one's cut planes, a sliced Tube's or Torus's end fans, None where there are none, for a smoother
 above: docs/FORMAT.md "On a primitive or an extrusion"), smoothing groups and material IDs as 3ds Max assigns them
@@ -27,8 +27,8 @@ scale and density act only at render time: built at their viewport size (an issu
 
 The file comes from anywhere: a missing block, a parameter a controller holds (in either kind of block) or one that is
 no number or not finite raise PrimitiveError; segments below 3ds Max's own minimum are raised to it, a mesh past
-MAX_CORNERS face corners is refused, and so is one whose points or UVs are not finite (sizes near the float range). A size of 0 builds the flat
-or collapsed mesh 3ds Max builds (UVs that would divide by it take 0 there). No bpy; numpy is imported when a mesh is
+MAX_CORNERS face corners is refused, and so is one whose points or UVs are not finite (sizes near the float range). A
+size of 0 builds the flat or collapsed mesh 3ds Max builds (UVs that would divide by it take 0 there). No bpy; numpy is imported when a mesh is
 made (or a chopped hemisphere's rings are counted), and every generator works on whole arrays of points and faces, in
 the order 3ds Max makes them.
 """
