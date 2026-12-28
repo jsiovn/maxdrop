@@ -124,12 +124,15 @@ def params_of(class_id, block, real_world=False):
 
 
 def _old_block(chunk, class_id):
-    """The old ParamBlock of chunk for params_of. PrimitiveError when a controller holds one of the class's parameters:
-    get() gives None there, as for one not stored, and the default would build a wrong mesh."""
+    """The old ParamBlock of chunk for params_of. PrimitiveError when a controller holds one of the class's parameters
+    or its entry has no value that can be read: get() gives None there, as for one not stored, and the default would
+    build a wrong mesh."""
     block = pblock.ParamBlock.from_chunk(chunk)
     for pid, _kind, _default, _minimum in _SPECS[class_id][1].values():
         if block.controller(pid) is not None:
             raise PrimitiveError(_ANIMATED % pid)
+        if pid in block and block.get(pid) is None:
+            raise PrimitiveError("parameter %d has no value" % pid)
     return block
 
 

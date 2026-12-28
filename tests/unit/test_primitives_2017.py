@@ -307,6 +307,18 @@ class HandMade(unittest.TestCase):
         self.assertEqual((p.radius, p.height, p.height_segs, p.cap_segs, p.sides, p.smooth, p.slice, p.mapping, issues),
                          (4.0, 5.0, 5, 1, 18, True, False, True, []))
 
+    def test_an_index_stored_without_a_value_is_refused(self):
+        """A damaged entry: nothing after its index, a value or a controller of no known type, a value cut short; also
+        with a whole entry of the same index after it."""
+        size = _container(0x0002, _leaf(0x0003, struct.pack("<I", 0)), _leaf(0x0100, struct.pack("<f", 10.0)))
+        whole = _container(0x0002, _leaf(0x0003, struct.pack("<I", 2)), _leaf(0x0100, struct.pack("<f", 40.0)))
+        for rest in ((), (_leaf(0x0004),), (_leaf(0x0105, struct.pack("<f", 40.0)),), (_leaf(0x0205),),
+                     (_leaf(0x0100, b"\0\0"),)):
+            damaged = _container(0x0002, _leaf(0x0003, struct.pack("<I", 2)), *rest)
+            for entries in ((size, damaged), (size, damaged, whole)):
+                with self.subTest(rest=rest, entries=len(entries)):
+                    self._refused("^parameter 2 has no value$", classids.BOX, _container(0, *entries))
+
     def test_a_point3_where_a_number_belongs_is_refused(self):
         self._refused("^parameter 0 is not a number: ", classids.SPHERE, _old_block({0: (1.0, 2.0, 3.0), 1: 12}))
 
