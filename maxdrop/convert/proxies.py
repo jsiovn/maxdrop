@@ -47,7 +47,7 @@ from . import params, textures
 
 # face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: the heaviest they
 # allow, one mesh with three mapping channels and no shared vertex, peaks at 1.91 GB in Blender 5.2 (docs/FORMAT.md
-# "Proxies")
+# "Proxies"), 1.99 GB with the previews
 MAX_PROXY_CORNERS = 10 << 20
 MAX_PREVIEW_CORNERS = 2 << 20  # of the previews that stand in for the meshes past it, beside them
 

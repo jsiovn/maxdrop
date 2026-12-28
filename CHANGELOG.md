@@ -14,6 +14,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   scene pack too: its proxies import as meshes where they were empties. A `.vrmesh` that holds 3ds Max's vertex
   illumination or alpha is read too, without these two; it was refused ("mapping channel 998 has only one of its two
   parts").
+- V-Ray proxies: in a scene whose proxies have more than 10.5 million face corners, those past the limit come in as the
+  preview V-Ray keeps in the `.vrmesh`: a simplified mesh with the material IDs, without UVs and smoothing. They were
+  empties. A line in the report names each such file. A Corona proxy past the limit stays an empty: its file has no
+  preview mesh.
 
 ### Fixed
 

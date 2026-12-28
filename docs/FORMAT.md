@@ -4831,6 +4831,26 @@ normals count with the map vertices: three channels, no shared vertex and a norm
 they did not. With them the heaviest such mesh has 2.62 million triangles (1.62 GB), and one of 3,495,000 triangles
 with two channels fits (1.68 GB; maxdrop-r9a.24).
 
+A mesh past that budget is made of the preview its `.vrmesh` holds ([below](#the-vrmesh-file)), with the same flip,
+scale, offset and modifiers; one line per file says so. That holds for a further mesh of a file that is there (another
+object offset, other modifiers) too. The previews have a budget of their own, 2 x 2^20 face corners (699,050 triangles),
+counted the same way, each distinct mesh once: by the time one is needed the whole meshes have spent theirs. A file
+whose preview is missing, damaged or past that budget leaves an empty, its line gives both reasons; a `.cgeo` has points
+for the viewport, no preview mesh, and leaves an empty. Measured on Blender 5.2 with written files, no two faces sharing
+a vertex (maxdrop-0nh.15), committed memory:
+
+| Whole mesh, 3,495,000 triangles, three mapping channels | Previews | Without them | With them |
+|---|---|---|---|
+| `.cgeo`, named by two more proxies in other units | one file, plain and flipped, 349,525 triangles each | 14.4 s, 1.91 GB | 14.3 s, 1.97 GB |
+| the same | one of 699,050 triangles, its file wanted again by the last node | | 14.8 s, 1.99 GB |
+| `.vrmesh` | its own, flipped, and another file's, 349,525 triangles each | 12.8 s, 1.69 GB | 13.8 s, 1.69 GB |
+
+Of 45 downloaded scenes with proxies 15 pass the budget of the whole meshes, with 100 files. The previews that stand in
+come to 0.03 to 0.64 million corners in 14 of them. The last one shows files at many object offsets and needs 2,099,988,
+2,836 more than there are: 2 of its 2,318 proxies stay empties, where 173 were. All 455 `.vrmesh` files of the 45 scenes
+have a preview that is read, of 10,000 triangles at most; 383 of them hold a larger mesh, and 288 of those previews have
+9,900 or more (maxdrop-0nh.15).
+
 What MaxDrop follows of a Corona proxy: the file, looked up the same way and read whatever its name ends in, but `.abc`,
 and forceFileUnits. The mesh is scaled from the file's unit to the scene's as [Units](#the-cgeo-file) says. The proxies
 of one file and unit are one mesh. Every face gets one smoothing group and the file's normals make the sharp edges: an
@@ -4891,9 +4911,12 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   into voxels. `tests/fixtures/proxies.mesh.jsonl` holds the source mesh: the decoded file equals it face by face
   (positions, channels 1 and 3, smoothing groups, visible edges, material IDs), 8 vertices and 12 faces.
 - A material ID is one less than 3ds Max's, as elsewhere in the `.max` format.
-- The preview voxel holds faces unwelded, three vertices each, and not always all of them: 66 of the 68 in
-  `proxy_voxels.vrmesh`, 14 of the 48 in `proxy_cut.vrmesh`; their smoothing groups are 0. A reader takes the voxels
-  with flag 1 only.
+- The preview voxel holds a simplified mesh of the frame, not a part of its faces: 66 triangles for the 68 of
+  `proxy_voxels.vrmesh`, of which 64 are faces of the mesh, 14 for the 48 of `proxy_cut.vrmesh`, of which 2 are. In the
+  fixture files every one of its corners is a vertex of the mesh and the boxes of both are the same; the four files of
+  12 triangles have all of them in it. Its faces are unwelded, three vertices each. Channel 6 has smoothing groups 0, the
+  first material ID 0 and the material ID in the second; there is no mapping channel. A reader of the mesh takes the
+  voxels with flag 1 only.
 - `tests/fixtures/proxy_voxels.mesh.jsonl` holds 3ds Max's own mesh of each node of `proxy_voxels`; the three decoded
   files equal it face by face, in its order of vertices and faces (maxdrop-r9a.4):
 
@@ -4940,8 +4963,11 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   numbers of tables, voxels and channels a limit, and several records may name one voxel.
 
 What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 +
-k and 2000 + k (k below 990); not the preview, the normals (4, 5: the smoothing groups carry the shading), the velocity
-(7) and channels 3, 8 and 12. The end of the file ends the voxel tables as a `u32` 0 does. Another version than 0x1000
+k and 2000 + k (k below 990); not the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and
+channels 3, 8 and 12. The preview is read only for a proxy past the scene's budget ([above](#proxies)), instead of the
+geometry and under the same limits and checks: channels 0 and 1 and the material IDs of 6, so its triangles are flat,
+all their edges visible, without mapping channels. The end of the file ends the voxel tables as a `u32` 0 does. Another
+version than 0x1000
 is refused, and so is a file that starts as neither layout does ("not a .vrmesh file of a layout MaxDrop reads"), or
 one past 65,536 frames, 65,536 voxels in a frame, 256 channels in a voxel, 131,072 in a frame, 2^26 vertices or
 2^27 face corners in the frame, the last two also counted over its mapping channels together. A caller's lower limit
