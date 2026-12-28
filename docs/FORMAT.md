@@ -4979,8 +4979,8 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
 
 What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 +
 k and 2000 + k (k below 990); not the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and
-channels 3, 8 and 12. The preview is read only for a proxy past the scene's budget ([above](#proxies)), instead of the
-geometry and under the same limits and checks: channels 0 and 1 and the material IDs of 6, so its triangles are flat,
+channels 3, 8 and 12. The preview is read only for a proxy past the scene's budget, or for every one with the option
+*Proxies: Preview Meshes* ([above](#proxies)), instead of the geometry and under the same limits and checks: channels 0 and 1 and the material IDs of 6, so its triangles are flat,
 all their edges visible, without mapping channels. The end of the file ends the voxel tables as a `u32` 0 does. Another
 version than 0x1000
 is refused, and so is a file that starts as neither layout does ("not a .vrmesh file of a layout MaxDrop reads"), or
