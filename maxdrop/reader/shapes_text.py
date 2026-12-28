@@ -13,12 +13,12 @@ No font is looked up: the file holds one outline per distinct glyph (0x1030: 0x1
 a BezierShape as an Editable Spline's, read by shapes.py), UNITS units to the size. Two layouts: the newer one has the
 string in 0x1015 (UTF-16) and the glyphs by their index in the font, listed per character in 0x1035 (u32 count, then u32
 index and a u8 whose low three bits mark a line end); the older one the string in 0x1010 (8-bit, other characters as
-\\U+XXXX) and the glyphs by character code. An older file may hold no glyph at all: only the font could draw that Text, a
-ChunkError. The older layout is placed by the newer one's rule, which is checked against 3ds Max's own splines
+\\U+XXXX) and the glyphs by character code. An older file may hold no glyph at all: only the font could draw that Text,
+a ChunkError. The older layout is placed by the newer one's rule, which is checked against 3ds Max's own splines
 (docs/FORMAT.md "Text, Helix, Star and Donut").
 
-The file comes from anywhere: counts are checked against the payload and MAX_CHARACTERS; a glyph record that cannot be read
-costs that glyph (an issue), a character without a stored glyph the Text. No bpy.
+The file comes from anywhere: counts are checked against the payload and MAX_CHARACTERS; a glyph record that cannot be
+read costs that glyph (an issue), a character without a stored glyph the Text. No bpy.
 """
 import collections
 import math

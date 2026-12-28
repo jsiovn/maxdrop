@@ -218,7 +218,8 @@ class Refused(unittest.TestCase):
                 ("no glyph list (0x1035)", (_string("A"), glyph)),
                 ("an empty glyph list (0x1035)", (_string("A"), glyph, _characters())),
                 ("9 characters announced, 5 bytes of them", (_string("A"), glyph, _characters(A, count=9))),
-                ("a string of 99 bytes, 2 stored", (leaf(0x1015, struct.pack("<I", 99) + b"A\0"), glyph, _characters(A))),
+                ("a string of 99 bytes, 2 stored",
+                 (leaf(0x1015, struct.pack("<I", 99) + b"A\0"), glyph, _characters(A))),
                 ("a string of 99 bytes, 2 stored", (leaf(0x1010, struct.pack("<I", 99) + b"A\0"), glyph)),
                 ("glyph 66 is not stored", (_string("AB"), glyph, _characters(A, B))),
                 ("glyph 66 is not stored", (_old_string(b"AB"), glyph))):

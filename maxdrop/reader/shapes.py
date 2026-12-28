@@ -31,8 +31,9 @@ clamped to [0, 360], a reversed pie starting at `from`, then the center; an NGon
 corner, an Ellipse's outline a second spline; a Helix has 40 straight segments a turn and no slot 2, a Star one knot per
 corner or two with a fillet, a Donut two circles. A Text has the same blocks (slot 1: 0 size, 1 kerning, 2 leading) and
 stores the outline of every glyph it uses: shapes_text.py reads them and lays out the lines, the splines are placed
-here. Every shape keeps its rendering block in slot 0 (old ParamBlock: 0 thickness, 1 sides, 2 angle in degrees, 6 Enable
-In Renderer, 8 Enable In Viewport, 11 rectangular, 12 width, 13 length, 14 the rectangular section's angle in degrees).
+here. Every shape keeps its rendering block in slot 0 (old ParamBlock: 0 thickness, 1 sides, 2 angle in degrees, 6
+Enable In Renderer, 8 Enable In Viewport, 11 rectangular, 12 width, 13 length, 14 the rectangular section's angle in
+degrees).
 
 The file comes from anywhere: a spline whose record cannot be read is left out (an issue), a shape whose
 parameters cannot be read raises ShapeError (a ChunkError) naming the object; counts are bounded by the payload,
@@ -481,7 +482,9 @@ def _text(chunk, params, issues):
 
     def outline(shape):
         """Its splines at the Text's size; one without knots is dropped: MAX_KNOTS would not count it."""
-        return [sp._replace(knots=_mapped(sp.knots, lambda p: ((p[0] + slant * p[1]) * scale, p[1] * scale, p[2] * scale)))
+        def f(p):
+            return (p[0] + slant * p[1]) * scale, p[1] * scale, p[2] * scale
+        return [sp._replace(knots=_mapped(sp.knots, f))
                 for sp in (_spline(c) for c in shape.find_all(_SPLINE)) if sp.knots]
 
     outlines = of_each(outline)
@@ -492,7 +495,8 @@ def _text(chunk, params, issues):
             top, bottom = (-size * f for f in shapes_text.UNDERLINE)
             corners = [_p(0, top), _p(0, bottom), _p(row.width, bottom), _p(row.width, top)]
             placed.append(([Spline(_polygon(corners), True)], row.start, row.under))
-    xs = [p[0] + x for splines, x, _y in placed for sp in splines for k in sp.knots for p in (k.point, k.in_vec, k.out_vec)]
+    xs = [p[0] + x for splines, x, _y in placed for sp in splines for k in sp.knots
+          for p in (k.point, k.in_vec, k.out_vec)]
     middle = (min(xs) + max(xs)) / 2.0 if xs else 0.0
     return [sp._replace(knots=tuple(_mapped(sp.knots, lambda p: (p[0] + x - middle, p[1] + y, p[2]))))
             for splines, x, y in placed for sp in splines]

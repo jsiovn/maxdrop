@@ -260,7 +260,8 @@ class TestSynthetic(unittest.TestCase):
                                     (3, (-10.0, 5, 0, 0.0, 0), (0, 0)), (3, (-10.0, 5, 1, 0.0, 1), (0, 0)),
                                     (4, (-10.0, 20.0, 0.0, 0), (10, 0)), (5, (-10.0, 20.0, 0.0), (10, 0)),
                                     (HELIX, (-10.0, -5.0, 0.0, 1.3, 0.0, 1), (0, 0)),
-                                    (STAR, (-20.0, -10.0, 5, 0.0, -1.0, -1.0), (0, 0)), (DONUT, (-20.0, -10.0), (0, 0))):
+                                    (STAR, (-20.0, -10.0, 5, 0.0, -1.0, -1.0), (0, 0)),
+                                    (DONUT, (-20.0, -10.0), (0, 0))):
             with self.subTest(cls=cls, params=params):
                 points = [k.point for sp in shapes.read_shape(_parametric(cls, params), 3).splines for k in sp.knots]
                 _close(self, [max(abs(p[0]) for p in points), max(abs(p[1]) for p in points)], extent, "extent")
@@ -294,8 +295,8 @@ class TestSynthetic(unittest.TestCase):
 
     def test_helix_segments(self):
         """The whole part of 40 x turns, the product in float32 (1.15 x 40 is 46 there), at least 1; no turn below 0."""
-        for turns, segments in ((1.15, 46), (0.35, 14), (0.7, 28), (2.5, 100), (0.026, 1), (0.024, 1), (0.0, 1), (-2.5, 1),
-                                (0.0499, 1), (0.05, 2)):
+        for turns, segments in ((1.15, 46), (0.35, 14), (0.7, 28), (2.5, 100), (0.026, 1), (0.024, 1), (0.0, 1),
+                                (-2.5, 1), (0.0499, 1), (0.05, 2)):
             with self.subTest(turns=turns):
                 sh = shapes.read_shape(_parametric(HELIX, (10.0, 5.0, 20.0, turns, 0.0, 1)), 3)
                 self.assertEqual((len(sh.splines), sh.splines[0].closed, sh.issues), (1, False, ()))
@@ -318,7 +319,8 @@ class TestSynthetic(unittest.TestCase):
     def test_helix_direction_and_bias(self):
         """Direction 1 turns counterclockwise, any other value clockwise; the bias is held to -1 .. 1."""
         def middle(bias, direction=1):
-            return shapes.read_shape(_parametric(HELIX, (10.0, 10.0, 16.0, 0.5, bias, direction)), 3).splines[0].knots[10]
+            sh = shapes.read_shape(_parametric(HELIX, (10.0, 10.0, 16.0, 0.5, bias, direction)), 3)
+            return sh.splines[0].knots[10]
         _close(self, middle(0.0).point, (0, 10, 8), "bias 0")
         for direction in (0, 2, -1):
             _close(self, middle(0.0, direction).point, (0, -10, 8), "clockwise")

@@ -1371,8 +1371,8 @@ values in a scratch file of 3ds Max 2020 and in FixtureLine: 0 thickness (the di
 viewport settings, 11 rectangular, 12 width, 13 length, 14 the rectangular angle (degrees; shapes_more's
 FixtureSection: 30 beside a round angle of 15), 21 the auto-smooth threshold (radians).
 
-A length, width or radius below 0, which only a script can set, is drawn as 0 (Circle, Arc, NGon, Rectangle and Ellipse at
--10 on scratch; Helix, Star and Donut too). An animated parameter has no value in the old ParamBlock: the shape is a
+A length, width or radius below 0, which only a script can set, is drawn as 0 (Circle, Arc, NGon, Rectangle and Ellipse
+at -10 on scratch; Helix, Star and Donut too). An animated parameter has no value in the old ParamBlock: the shape is a
 placeholder, "parameter 1 is animated (a controller)".
 
 A rectangular section, as 3ds Max renders it (`snapshotAsMesh renderMesh:true`, shapes_more and probes): the width
@@ -1541,10 +1541,10 @@ The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one fr
 when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one. MaxDrop places
 it by the rule above, a line in the report: its units are 1000 to the size too (23 characters that local files hold in
 one font in both layouts have the same advance and the same outline), CR and LF are taken as the newer layout marks
-them. That branch is checked on bytes built in a test alone: the fixture's glyphs rewritten into the older layout give the
-same knots (`tests/unit/test_shapes_text.py`). A Text without any `0x1030` whose string is not empty is a placeholder,
-"no outlines stored: only its font could draw them"; no font is looked up. Of 856 local Texts (41 scenes, two more than above read) the reader builds 790, 304 of them
-of the older layout, and refuses the 66 without outlines.
+them. That branch is checked on bytes built in a test alone: the fixture's glyphs rewritten into the older layout give
+the same knots (`tests/unit/test_shapes_text.py`). A Text without any `0x1030` whose string is not empty is a placeholder,
+"no outlines stored: only its font could draw them"; no font is looked up. Of 856 local Texts (41 scenes, two more than
+above read) the reader builds 790, 304 of them of the older layout, and refuses the 66 without outlines.
 
 ## Extrude
 

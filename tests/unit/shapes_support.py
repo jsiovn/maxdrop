@@ -114,7 +114,7 @@ def _scene(*objects):
 
 
 def _parametric(cls, params, interp=(6, 1, 0), children=()):
-    """Objects 1, 2, 3: the parameter block, the interpolation block, the shape (class cls; children: its own chunks)."""
+    """Objects 1, 2, 3: the parameter block, the interpolation block, the shape (class cls; children: its chunks)."""
     return _scene(_old_block(*params), _old_block(*interp), node(cls, _refs(0, 1, 2), leaf(0x204B, b"\x2e"), *children))
 
 
