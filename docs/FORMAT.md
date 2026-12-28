@@ -1541,8 +1541,9 @@ The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one fr
 when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one. MaxDrop places
 it by the rule above, a line in the report: its units are 1000 to the size too (23 characters that local files hold in
 one font in both layouts have the same advance and the same outline), CR and LF are taken as the newer layout marks
-them. A Text without any `0x1030` whose string is not empty is a placeholder, "no outlines stored: only its font could draw
-them"; no font is looked up. Of 856 local Texts (41 scenes, two more than above read) the reader builds 790, 304 of them
+them. That branch is checked on bytes built in a test alone: the fixture's glyphs rewritten into the older layout give the
+same knots (`tests/unit/test_shapes_text.py`). A Text without any `0x1030` whose string is not empty is a placeholder,
+"no outlines stored: only its font could draw them"; no font is looked up. Of 856 local Texts (41 scenes, two more than above read) the reader builds 790, 304 of them
 of the older layout, and refuses the 66 without outlines.
 
 ## Extrude
