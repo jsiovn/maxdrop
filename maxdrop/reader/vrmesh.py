@@ -7,7 +7,7 @@
     p = read(path, max_loops=budget, check=stop)    # Proxy, or VrmeshError with the reason
     p.data                                          # reader.geometry MeshData of one frame, the first by default
     p.frames                                        # how many frames the file has (1: not animated)
-    p.notes                                         # lines for the caller: a wrong sum, voxels left out
+    p.notes                                         # lines for the caller: a wrong sum, voxels left out, IDs out of range
 
 The mesh is in the file's own units and axes: the file stores no unit, and a proxy's flip, scale and the meters are the
 caller's. It is what 3ds Max shows of the file (the sidecars of proxies and proxy_voxels): the geometry voxels of the
@@ -15,10 +15,11 @@ frame joined, the last of the table first, each with its vertices and faces in t
 welded: a vertex on a cut between two voxels is in both and stays double. A mapping channel that one voxel has and
 another lacks is (0, 0, 0) at the corners of the other.
 
-Read: channel 0 (vertices), 1 (faces), 6 (smoothing groups, visible edges, material IDs, zero-based as stored) and
-1000 + k with 2000 + k (mapping channel k, 0 the vertex color). Skipped: the preview voxel (flag 2: faces unwelded,
-not always all of them), the normals (4, 5: MeshData has no place for them, the smoothing groups carry the shading as
-for an Editable Mesh), the velocity (7), names, the wire color and the list of objects (3, 8, 12).
+Read: channel 0 (vertices), 1 (faces), 6 (smoothing groups, visible edges, material IDs, zero-based as stored: the
+second of a face's two, as V-Ray does) and 1000 + k with 2000 + k (mapping channel k, 0 the vertex color). Skipped:
+the preview voxel (flag 2: faces unwelded, not always all of them), the normals (4, 5: MeshData has no place for them,
+the smoothing groups carry the shading as for an Editable Mesh), the velocity (7), names, the wire color and the list of
+objects (3, 8, 12).
 
 The file comes from anywhere and is read through seeks, never whole. First the layout alone: every offset and count
 against the file's size, the numbers of frames, voxels and channels against the limits below, the vertices and corners
@@ -49,6 +50,7 @@ VERTICES, FACES, FACE_DATA = 0, 1, 6
 MAP_VERTICES, MAP_FACES, MAP_CHANNELS = 1000, 2000, 1000  # 1000 + k and 2000 + k, k below 1000
 ELEMENT = 12  # bytes of an element of every channel read here
 _EDGES = (1, 2, 4)  # channel 6: the edges 1 to 3 that are visible
+MAX_ID = 0xFFFF  # channel 6 has 32 bits for a material ID, MeshData.material_ids 16
 
 _HEAD = struct.Struct("<7sIQ")
 _COUNT = struct.Struct("<I")
@@ -99,9 +101,11 @@ def read_stream(f, size, max_loops=geometry.MAX_LOOPS, frame=0, check=None):
     try:
         frames, records, tables = _tables(f, size, frame, geometry.Asked(check))
         voxels, notes = _voxels(f, records, tables, max_loops, geometry.Asked(check))
-        data, wrong, summed = _mesh(f, voxels, geometry.Asked(check))
+        data, odd, wrong, summed = _mesh(f, voxels, geometry.Asked(check))
     except MemoryError:
         raise VrmeshError("does not fit in memory") from None
+    if odd:
+        notes.append("%d faces with a material ID outside 0 to %d: ID 1" % (odd, MAX_ID))
     if wrong:
         notes.append("%d of its %d checksums do not match their data" % (wrong, summed))
     return Proxy(data, frames, notes)
@@ -333,7 +337,8 @@ class _Reading:
 
 
 def _mesh(f, voxels, asked):
-    """(MeshData, wrong sums, sums checked) of the voxels joined, the last first."""
+    """(MeshData, faces whose material ID is out of range, wrong sums, sums checked) of the voxels joined, the last
+    first."""
     import numpy
     voxels = voxels[::-1]
     nv, nf = sum(v.vertices for v in voxels), sum(v.faces for v in voxels)
@@ -343,22 +348,25 @@ def _mesh(f, voxels, asked):
     groups = numpy.zeros(nf, dtype=numpy.uint32)
     ids = numpy.zeros(nf, dtype=numpy.uint16)
     hidden = numpy.zeros((nf, 3), dtype=bool)
-    at_v = at_f = 0
+    at_v = at_f = odd = 0
     for v in voxels:
         to_v, to_f = at_v + v.vertices, at_f + v.faces
         positions[at_v:to_v] = reading.points(v.channels[VERTICES])
         loops[at_f:to_f] = reading.corners(v.channels[FACES], v.vertices)
         loops[at_f:to_f] += at_v
         if FACE_DATA in v.channels:
-            words = reading.words(v.channels[FACE_DATA])  # u32 groups, u16 visible edges, u16 ID, i32 the ID again
+            # u32 groups, u16 visible edges, u16 ID, i32 the ID again: the one V-Ray takes, other writers set only it
+            words = reading.words(v.channels[FACE_DATA])
             groups[at_f:to_f] = words[:, 0]
             hidden[at_f:to_f] = (words[:, 1:2] & numpy.array(_EDGES, dtype=numpy.uint32)) == 0
-            ids[at_f:to_f] = words[:, 1] >> 16
+            fits = words[:, 2] <= MAX_ID  # a negative one is a large u32
+            ids[at_f:to_f] = numpy.where(fits, words[:, 2], 0)
+            odd += v.faces - int(numpy.count_nonzero(fits))
         at_v, at_f = to_v, to_f
     maps = {k: _map(reading, voxels, k, nf) for k in _map_channels(voxels)}
     data = geometry.MeshData(positions, loops.reshape(-1), numpy.arange(0, 3 * nf, 3, dtype=numpy.int32), groups, ids,
                              maps, hidden=hidden.reshape(-1))
-    return data, reading.wrong, reading.summed
+    return data, odd, reading.wrong, reading.summed
 
 
 def _map(reading, voxels, k, faces):

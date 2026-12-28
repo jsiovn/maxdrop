@@ -57,16 +57,17 @@ def voxel(channels, count=None):
         part for k in range(3) for part in (c[k] for c in channels))
 
 
-def mesh_channels(verts, faces, groups=None, visible=None, ids=None, maps=None, packed=True):
+def mesh_channels(verts, faces, groups=None, visible=None, ids=None, maps=None, packed=True, seconds=None):
     """The channels of a mesh of triangles, as V-Ray orders them: groups the smoothing groups, visible the three-bit
     masks of the visible edges and ids the zero-based material IDs per face (None: 1, 7 and 0), maps {channel:
-    (map vertices, map faces)}."""
+    (map vertices, map faces)}. seconds: the second material ID of each face (None: the first again)."""
     n = len(faces)
-    if groups is None and visible is None and ids is None and hasattr(faces, "astype"):
+    if groups is None and visible is None and ids is None and seconds is None and hasattr(faces, "astype"):
         data = struct.pack("<IHHi", 1, 7, 0, 0) * n
     else:
-        data = b"".join(struct.pack("<IHHi", g, v, m, m) for g, v, m in zip(
-            groups or [1] * n, visible or [7] * n, ids or [0] * n))
+        ids = ids or [0] * n
+        data = b"".join(struct.pack("<IHHi", g, v, m, second) for g, v, m, second in zip(
+            groups or [1] * n, visible or [7] * n, ids, seconds or ids))
     out = [channel(0, 12, _flat(verts, "f"), 0x401, packed=packed),
            channel(1, 12, _flat(faces, "i"), 0x402, packed=packed),
            channel(6, 12, data, 0x408, packed=packed)]

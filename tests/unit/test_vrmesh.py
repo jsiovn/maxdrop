@@ -177,6 +177,17 @@ class Written(unittest.TestCase):
         self.assertEqual((p.data.smoothing_groups.tolist(), p.data.material_ids.tolist(), bool(p.data.hidden.any())),
                          ([0, 0], [0, 0], False))
 
+    def test_the_material_id_is_the_second_of_the_two(self):
+        p = load(vrmesh([[(GEOMETRY, voxel(mesh_channels(VERTS, FACES, ids=[0, 7], seconds=[4, 3])))]]))
+        self.assertEqual((p.data.material_ids.tolist(), p.notes), ([4, 3], []))
+        self.assertEqual((p.data.smoothing_groups.tolist(), bool(p.data.hidden.any())), ([1, 1], False))
+
+    def test_a_material_id_out_of_range_is_id_1_with_a_note(self):
+        first, last = (voxel(mesh_channels(VERTS, FACES, seconds=ids)) for ids in ([65537, 65535], [-1, 2]))
+        p = load(vrmesh([[(GEOMETRY, first), (GEOMETRY, last)]]))
+        self.assertEqual(p.data.material_ids.tolist(), [0, 2, 0, 65535])
+        self.assertEqual(p.notes, ["2 faces with a material ID outside 0 to 65535: ID 1"])
+
     def test_a_voxel_of_another_kind_is_left_out_with_a_note(self):
         p = load(vrmesh([[(4, b"hair"), (GEOMETRY, voxel(quad()))]]))
         self.assertEqual(p.notes, ["1 voxels of another kind than a mesh left out"])

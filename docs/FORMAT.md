@@ -4918,7 +4918,8 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
 - Of the two material IDs of channel 6, V-Ray takes the second, the `i32`: `proxies.vrmesh` with the first at 0 and the
   second at 0 to 11 shows the IDs 1 to 12 (*probe*). The fixtures' are equal. In 8 of 304 local files of version
   `0x1000`, all without channel 3, they are not, and V-Ray's IDs are the second on every face (seen only in files not
-  committed); MaxDrop reads the first.
+  committed). MaxDrop reads the second. The mesh it makes has 16 bits for an ID: a face whose ID is below 0 or above
+  65535 gets the first material, with a line (what V-Ray does with one is not measured).
 - Channel 7 is a forward difference: the move over the next 8 ticks, scaled to a frame, at 25, 30 and 60 frames per
   second (*probe*). In `proxy_frames.vrmesh` a width that grows by 2 a frame and a height that grows by 10 give 1 and 10.
 - Channel 8: a `u32` count and as many names of mapping channels (`vray_max_channel_0`...), `u32` 0, `u32` 1, a `u32`
