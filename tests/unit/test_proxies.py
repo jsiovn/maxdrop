@@ -35,6 +35,7 @@ from maxdrop_unit_tests.vrmesh_support import (  # noqa: E402
     channel, GEOMETRY, grid, mesh_channels, PREVIEW, preview_channels, voxel, vrmesh, words,
 )
 
+options = importlib.import_module(_PKG + ".options")
 report = importlib.import_module(_PKG + ".convert.report")
 scene_stack = importlib.import_module(_PKG + ".convert.scene.stack")
 walk = importlib.import_module(_PKG + ".convert.scene.walk")
@@ -803,6 +804,25 @@ class Modes(unittest.TestCase):
                 described("proxy_voxels", mode)
                 described("proxy_voxels", mode, 40)
         self.assertEqual([(lookup._read, lookup._read_previews, lookup._shown) for lookup in made], [({}, {}, {})] * 4)
+
+
+class Option(unittest.TestCase):
+    """maxdrop/options.py: what the operator's enum stands for."""
+
+    def test_its_choices(self):
+        self.assertEqual([(item[0], item[1], item[3]) for item in options.PROXIES], [
+            ("PREVIEW", "Preview Meshes", 0), ("BUDGET", "Up to the Budget", 1), ("ALL", "All", 2)])
+        self.assertEqual(options.PROXY_MODES, {"PREVIEW": proxies.PREVIEWS, "BUDGET": proxies.BUDGET, "ALL": proxies.ALL})
+
+    def test_what_its_words_say_of_convert(self):
+        labels = {item[0]: item for item in options.PROXIES}
+        self.assertIn("%.1f million face corners" % (proxies.MAX_PROXY_CORNERS / 1e6), labels["BUDGET"][2])
+        self.assertIn("Proxies: %s)" % labels["PREVIEW"][1], proxies.AS_PREVIEWS)
+
+    def test_options_built_without_it_have_the_default(self):
+        values = dict.fromkeys(set(options.ImportOptions.__slots__) - set(options.ImportOptions.DEFAULTS))
+        self.assertEqual(options.ImportOptions(**values).proxies, "BUDGET")
+        self.assertEqual(options.ImportOptions(proxies="ALL", **values).proxies, "ALL")
 
 
 class Names(unittest.TestCase):

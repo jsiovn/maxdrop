@@ -173,16 +173,16 @@ def check_run_guards(textured):
         ops._guard(False)
 
     source = types.SimpleNamespace(units='CENTIMETERS', scale_objects=2.0, light_strength=2.5, keep_targets=True,
-                                   modifiers='IGNORE', object_filter={'UV'}, pack_scene="not kept")
+                                   modifiers='IGNORE', proxies='PREVIEW', object_filter={'UV'}, pack_scene="not kept")
     ops._store_last(source, bpy.context.window_manager)
     last = bpy.context.window_manager.operator_properties_last("import_scene.maxdrop")
     check("guards: the windowed import's settings kept as the last-used ones (Scene is not)",
           last.units == 'CENTIMETERS' and abs(last.scale_objects - 2.0) < 1e-6 and abs(last.light_strength - 2.5) < 1e-6
-          and last.keep_targets and last.modifiers == 'IGNORE' and set(last.object_filter) == {'UV'}
-          and last.pack_scene == "",
-          "%s %s %s %s %s %s %r" % (last.units, last.scale_objects, last.light_strength, last.keep_targets,
-                                    last.modifiers, set(last.object_filter), last.pack_scene))
-    for name in ("units", "scale_objects", "light_strength", "keep_targets", "modifiers", "object_filter"):
+          and last.keep_targets and last.modifiers == 'IGNORE' and last.proxies == 'PREVIEW'
+          and set(last.object_filter) == {'UV'} and last.pack_scene == "",
+          "%s %s %s %s %s %s %s %r" % (last.units, last.scale_objects, last.light_strength, last.keep_targets,
+                                       last.modifiers, last.proxies, set(last.object_filter), last.pack_scene))
+    for name in ("units", "scale_objects", "light_strength", "keep_targets", "modifiers", "proxies", "object_filter"):
         last.property_unset(name)
 
     release = threading.Event()

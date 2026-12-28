@@ -6,6 +6,7 @@
 # the earlier changes.
 # Modified for MaxDrop, 2026-12-24 (jsiovn). The World is made from the environment's background
 # color or map, V-Ray's environment overrides, a Skylight and a VRaySky too.
+# Modified for MaxDrop, 2026-12-29 (jsiovn). The scene description gets the option Proxies.
 
 """The import pipeline: a file read (in a worker thread from a window), its scene built in steps, and _Run,
 which drains them, reports and removes what a cancelled run made."""
@@ -18,7 +19,7 @@ from bpy_extras.io_utils import axis_conversion
 from mathutils import Matrix
 
 from . import prefs
-from .options import TEXT_CODECS
+from .options import PROXY_MODES, TEXT_CODECS
 from .packs import (
     _archive, _defect, _DEFECTS, _meters, _norm, _plural, _reason, _referenced_maps, _TARGETS, _UNREADABLE,
 )
@@ -383,7 +384,7 @@ def _read_file(max_path, opts, dirs, cancel):
         read.walk = files.report
         desc = convert_scene.describe(sc, meters, unit, convert_modifiers=opts.modifiers == 'KEEP',
                                       assets=table, views=cameras.saved_views(cf), cancel=cancel,
-                                      files=files.share())
+                                      files=files.share(), proxy_mode=PROXY_MODES[opts.proxies])
         read.slots, read.counts, read.failed = None, None, []
         _world_textures(sc, desc, table, files, renderer, name)
         _displacements(sc, desc, table, files, renderer, name, 'UV' in opts.object_filter)
