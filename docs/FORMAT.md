@@ -1966,7 +1966,9 @@ TurboSmooth of one iteration, its sidecar as stack_smoothed's):
 - ChamferCyl with Slice: the spokes of the four fans of its cut planes are hidden, each fan is one polygon; the planes'
   quads stay (FixtureCCylSlice, FixtureCCyl17, FixtureCCyl17Slice of the
   [chamfer primitives](#chamferbox-and-chamfercyl)' sidecars). A ChamferCyl without Slice and a ChamferBox: nothing, a
-  cap's fan hides its spokes on one side only. No fixture has a smoother above one.
+  cap's fan hides its spokes on one side only. FixtureCBoxTurbo and FixtureCCylTurbo (a Slice) have a TurboSmooth of one
+  iteration: 3ds Max's polygons, their mapping and its smoothed counts (`chamfers.eval.jsonl`). No fixture has a
+  MeshSmooth above one.
 - Extrude: every edge between two faces of one cap is hidden, morph or grid. A cap without a hole is one polygon:
   a grid cap's points inside it go, so it is the morph cap (FixtureCapExtGrid: 38 vertices and 72 triangles as
   FixtureCapExtMorph; also downwards, in several segments, two solids, Cap End off). A holed cap becomes a polygon
@@ -2055,9 +2057,13 @@ extrusion](#on-a-primitive-or-an-extrusion)):
 
 **Slice and hemispheres** (probed on about 300 meshes of a headless 3ds Max 2020, then the primitives fixture's
 eleven nodes for them). Slice keeps the arc From - To (in 0 .. 360 degrees, 0 a whole turn) and builds it with as many
-steps as the full turn has segments or sides. The angles are subtracted and reduced in single precision, so From 360 To
-0 is a whole turn as From 0 To 360 and From 40 To 40 are, with both cut planes (FixtureCylinderTurn; Sphere, Cone, Tube
-and Torus in a scratch file), while From 0.00001 degrees past To is a sliver:
+steps as the full turn has segments or sides; a whole turn keeps its two cut planes (From 360 To 0:
+FixtureCylinderTurn). 3ds Max finds the arc in single precision (530 scratch slices, their angles one to ten turns
+apart, all as MaxDrop's): From is stepped by whole turns until it is at most one above To, and where the two are then
+the same the arc is a whole turn. Where rounding leaves them apart it is a sliver, a solid without width: From 315 To
+-45 is a whole turn, a Cylinder's From -45 To 315 a sliver. Which pairs these are depends on the class: Cylinder, Cone
+and ChamferCyl take the two angles as they are, a Sphere adds a quarter turn to both first, a Tube and a Torus step - To
+until it is at most a turn above - From (From -60 To 300 is a whole turn but on these two). The parts:
 
 - **Sphere hemisphere**: the cut at polar angle (1 - hemisphere) · 180° (hemisphere at most 0.9999). Chopped, the
   rings keep their places every 360° / segments down to the cut, counted in single precision (k · Δ ≤ cut), then a
@@ -2092,10 +2098,10 @@ and Torus in a scratch file), while From 0.00001 degrees past To is a sliver:
   1)); smoothing by segment alternates without a last row apart; a fan around the tube's center at each end, the
   start's ID 2, the end's ID 3, group 8; real-world as the Tube's.
 
-A Slice whose end lands a float's rounding from U 1 (a Cylinder's From 400 To 40, an arc of 0.01°) can give one face's U
-a whole turn from 3ds Max's. Plane's render scale and density act at render time only (built at the viewport size, a
-line in the report). Teapot is not built. A primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can ask
-for any number of segments.
+A Slice whose end lands a float's rounding from U 1 (a Cylinder's From 400 To 40, an arc of 0.01°) can put the U of some
+faces a whole turn from 3ds Max's. Plane's render scale and density act at render time only (built at the viewport size,
+a line in the report). Teapot is not built. A primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can
+ask for any number of segments.
 
 ### Primitives of files in the 3ds Max 2017 format or older
 
@@ -2201,7 +2207,8 @@ files not committed): 94 of 111 ChamferBoxes (21 scenes) and 140 of 147 ChamferC
   of the same rule (scratch).
 - **A ChamferBox of 0.01 file units or less** on a side has a limit of 0 or below, whatever its fillet, and the mesh
   takes that f: FixtureCBoxThin, 0.008 high with a fillet of 0, has f -0.001. Its outer faces lie 0.001 farther out on
-  every side and its fillets fold inwards.
+  every side and its fillets fold inwards. 27 scratch boxes thin in length, width, height or all of them, down to
+  0.0005, follow the same rule, UVs included.
 - ChamferCyl's fillet stops at the radius and half the height: 3ds Max stores the cut value, whichever of the three is
   set. At that limit a cap or the side has no size left, its vertices on top of one another (FixtureCCylRound,
   FixtureCCylHalf).
@@ -2228,9 +2235,8 @@ object, the top at the pivot under a negative height:
   its vertex on the axis. The two cut planes come after the other faces, at each step the one at slice from before the
   one at slice to: a fan from the side's top vertex on the axis over the outline of the top cap and fillet, the side's
   quads, a fan from the side's lowest vertex on the axis. Groups 1 (the plane at slice to) and 2 (at slice from), 0
-  with Smooth off; material ID 1. The arc is that of the other primitives ("Slice and hemispheres" above): two angles
-  that are the same, or 360 degrees apart, make a whole turn that keeps both cut planes (FixtureCCylWhole,
-  FixtureCCylTurn).
+  with Smooth off; material ID 1. The arc is a Cylinder's ("Slice and hemispheres" above); a whole turn keeps both cut
+  planes (FixtureCCylWhole, FixtureCCylTurn).
 
 **UVs** (channel 1, with mapping on). The faces of the caps and of both fillets are mapped flat, those of the side
 around it:

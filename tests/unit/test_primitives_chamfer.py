@@ -7,13 +7,15 @@
 The 35 of the fixtures parametric_objects, chamfers (ParamBlock2) and primitives_2017 (old ParamBlock): their parameters
 against 3ds Max's (<fixture>.params.jsonl), their meshes against the TriMeshes 3ds Max built (<fixture>.mesh.jsonl),
 points, polygons, IDs, smoothing groups, UVs and hidden edges, and through convert.scene the oracle's counts and world
-boxes (the two under a TurboSmooth: test_polygons_caps.py). The Cylinder of chamfers: a Slice From 360 To 0.
+boxes (the two under a TurboSmooth: test_polygons_caps.py). The Cylinder of chamfers: a Slice From 360 To 0; slices of
+angles a turn or more apart on every sliced primitive.
 Hand-made blocks: the defaults, a fillet at and past its limit, sizes and counts 3ds Max would change, the corner
 budget, a height below 0, whole turns.
 
     python -I -m unittest discover tests
 """
 import importlib
+import itertools
 import json
 import math
 import os
@@ -207,7 +209,29 @@ class Sidecars(unittest.TestCase):
 
 @unittest.skipUnless(numpy is not None, "numpy is missing")
 class WholeTurn(unittest.TestCase):
-    """A Slice From 360 To 0 on a primitive that is no chamfer (revolved.py _pie, which every sliced one shares)."""
+    """A Slice of angles whole turns apart (revolved.py _pie, which every sliced primitive shares)."""
+
+    # (From, To) in degrees: whether 3ds Max 2020 built a whole turn, else a sliver, of a Cylinder, Cone and ChamferCyl,
+    # of a Sphere, of a Tube and Torus (scratch objects)
+    TURNS = {(-45, 315): (0, 1, 0), (315, -45): (1, 1, 1), (-30, 330): (0, 0, 0), (-60, 300): (1, 1, 0),
+             (180, 540): (1, 0, 0), (540, 180): (1, 1, 1), (0, 1080): (1, 1, 0), (0, -720): (1, 1, 1),
+             (10, 730): (1, 0, 0), (-553, -193): (0, 0, 1), (484, 844): (0, 1, 1), (-361, -1): (0, 0, 1),
+             (4000, 400): (0, 1, 0)}
+    SIZES = {"radius": 10.0, "radius1": 10.0, "radius2": 3.0, "height": 13.0, "fillet": 2.0, "sides": 5, "segs": 5}
+
+    def test_a_turn_or_a_sliver_as_in_3ds_max(self):
+        for k, group in enumerate(((classids.CYLINDER, classids.CONE, classids.CHAMFER_CYL), (classids.SPHERE,),
+                                   (classids.TUBE, classids.TORUS))):
+            for class_id in group:
+                spec = prim._SPECS[class_id][1]
+                for angles, want in self.TURNS.items():
+                    a, b = (float(numpy.float32(math.radians(x))) for x in angles)
+                    values = dict(self.SIZES, slice=1, slice_from=a, slice_to=b)
+                    p, _issues = prim.params_of(class_id, Block({spec[key][0]: v for key, v in values.items()
+                                                                 if key in spec}))
+                    data, _issues = prim.build(p)
+                    across = numpy.ptp(data.positions[:, :2], axis=0).max()
+                    self.assertEqual(across > 15.0, bool(want[k]), "%s %s" % (p.name, angles))
 
     def test_the_cylinder_is_3ds_max_s(self):
         with cfb.CompoundFile(_path("chamfers", ".max")) as cf:
@@ -291,6 +315,20 @@ class HandMade(unittest.TestCase):
                     spans = [abs({**BOX, key: size}[k]) + 0.002 for k in ("width", "length", "height")]
                     numpy.testing.assert_allclose(numpy.ptp(data.positions, axis=0), spans, atol=1e-6)
 
+    def test_a_box_thin_all_round_has_finite_uvs_or_is_refused(self):
+        """Under a fillet below 0 what the side's U is divided by can be 0: about 0.0017 long and wide."""
+        sizes = (1e-30, 0.0005, 0.0017, 0.004, 0.0099, 3e38)
+        built = 0
+        for length, width, height, segs in itertools.product(sizes, sizes, sizes, (1, 2, 5)):
+            p = _params("ChamferBox", dict(length=length, width=width, height=height, fillet=0.0), fillet_segs=segs)
+            try:
+                data, _issues = prim.build(p)
+            except prim.PrimitiveError:
+                continue
+            built += 1
+            self.assertTrue(numpy.isfinite(data.positions).all() and numpy.isfinite(data.maps[1].uvw).all(), p)
+        self.assertGreater(built, 0)
+
     def test_what_is_refused_of_a_fillet(self):
         """A ChamferCyl's past its limit (3ds Max itself never stores one), either one's below 0."""
         for cls, sizes, line in (
@@ -356,9 +394,8 @@ class HandMade(unittest.TestCase):
                     self.assertEqual(down.loop_vertices.tolist(), up.loop_vertices.tolist())
                     numpy.testing.assert_allclose(down.maps[1].uvw, up.maps[1].uvw, atol=2e-6)
 
-    def test_a_whole_turn_whichever_way_it_is_written(self):
-        """3ds Max takes the difference of the angles in single precision, where 360 degrees are a hair past 2 pi; one
-        of 0.00001 degrees is a sliver."""
+    def test_a_whole_turn_keeps_its_cut_planes(self):
+        """The mesh of From 0 To 0, turned; a From 0.00001 degrees past To is a sliver."""
         turn = float(numpy.float32(2 * math.pi))
         whole, _issues = prim.build(_params("ChamferCyl", CYL, slice=1))
         for a, b in ((turn, 0.0), (0.0, turn), (-turn, 0.0), (2 * turn, 0.0), (0.0, 2 * turn), (1.0, 1.0)):

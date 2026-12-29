@@ -46,7 +46,7 @@ from .specs import (
 )
 from .builder import _Builder, _stack, _corners, _first_use, _grid, _sign
 from .flat import _box, _plane, _div, _pyramid
-from .revolved import _pie, _sphere_rings, _sphere, _seam, _cylinder, _cylinder_pie, _tube, _alternate, _torus
+from .revolved import _arc, _pie, _sphere_rings, _sphere, _seam, _cylinder, _cylinder_pie, _tube, _alternate, _torus
 from .geosphere import _solid, _slerp, _geo_uv, _geo_base, _geosphere
 from .chamfer import _chamfer_box, _chamfer_check, _chamfer_cyl, _chamfer_faces
 from .dispatch import _faces, build, _make, mesh

@@ -5,20 +5,38 @@
 """The primitives turned around an axis: Sphere, Cylinder (and its pie slice), Tube and Torus."""
 import math
 
+from ...reader import classids
 from .specs import _SEAM, _TAU, _f32
 from .builder import _corners, _stack
 
 
+def _arc(a, b):
+    """a - b in radians in 0 .. 2 pi, a whole turn where they are the same: 3ds Max's way, a stepped by whole turns in
+    single precision. Angles a turn apart can thus leave a sliver: From -45 To 315 degrees does, From 315 To -45 not."""
+    turn = _f32(_TAU)
+    if max(abs(a), abs(b)) > 64 * turn:  # a file's only: not stepped down turn by turn
+        a, b = math.fmod(a, turn), math.fmod(b, turn)
+    a, b = _f32(a), _f32(b)
+    while a < b:
+        a = _f32(a + turn)
+    while a > _f32(b + turn):
+        a = _f32(a - turn)
+    return turn if a == b else _f32(a - b)
+
+
 def _pie(p):
     """(start, arc) of a primitive's Slice, radians: the part kept runs arc from start counterclockwise (start the
-    slice's To angle, arc From - To in 0 .. 2 pi, 0 a whole turn); (0, 2 pi) without Slice. In single precision, as
-    3ds Max: From 360 degrees To 0 is a whole turn, and its 360 degrees are a hair past 2 pi."""
+    slice's To angle, arc From - To in 0 .. 2 pi, 0 a whole turn); (0, 2 pi) without Slice. 3ds Max turns a Sphere by a
+    quarter first and measures a Tube and a Torus the other way round, which rounds otherwise."""
     if not p.slice:
         return 0.0, _TAU
-    turn = _f32(_TAU)
-    arc = math.fmod(2.0 * _f32((p.slice_from - p.slice_to) / 2.0), turn)  # halved: the difference may pass the range
-    if arc <= 0.0:
-        arc += turn
+    if p.class_id == classids.SPHERE:
+        quarter = _f32(_TAU / 4)
+        arc = _arc(p.slice_from + quarter, p.slice_to + quarter)
+    elif p.class_id in (classids.TUBE, classids.TORUS):
+        arc = _arc(-p.slice_to, -p.slice_from)
+    else:
+        arc = _arc(p.slice_from, p.slice_to)
     return math.fmod(p.slice_to, _TAU), arc
 
 

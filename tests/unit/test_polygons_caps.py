@@ -69,7 +69,7 @@ def _edges(md):
 
 class _Compared:
     """The smoothed nodes of a fixture against its sidecar."""
-    SCENE, PREFIX, COUNT = None, "", 0
+    SCENE, PREFIX, COUNT = None, "", (0, 0)  # COUNT: the nodes compared, all of the scene's
     UV_APPROXIMATED = {}
     HOLED = ()
 
@@ -89,7 +89,7 @@ class _Compared:
 
     def test_every_node_is_compared(self):
         self.assertEqual(sorted(self.nodes), sorted(n[len(self.PREFIX):] for n in self.records))
-        self.assertEqual(len(self.nodes), self.COUNT)
+        self.assertEqual((len(self.nodes), len(self.desc.nodes)), self.COUNT)
 
     def test_the_polygons_are_3ds_max_s(self):
         """Per node the polygons by their corners and material IDs, and the vertices (a center inside a joined fan,
@@ -141,13 +141,13 @@ class _Compared:
 @unittest.skipIf(numpy is None, "numpy missing")
 class Chamfers(_Compared, unittest.TestCase):
     """FixtureCBoxTurbo and FixtureCCylTurbo (a Slice)."""
-    SCENE, PREFIX, COUNT = CHAMFERS, "Fixture", 2
+    SCENE, PREFIX, COUNT = CHAMFERS, "Fixture", (2, 21)
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Fixture(_Compared, unittest.TestCase):
     """stack_smoothed_caps."""
-    SCENE, PREFIX, COUNT = CAPS, PREFIX, 38
+    SCENE, PREFIX, COUNT = CAPS, PREFIX, (38, 38)
     UV_APPROXIMATED, HOLED = UV_APPROXIMATED, HOLED
 
     def test_the_holed_caps_keep_their_faces_and_are_named(self):

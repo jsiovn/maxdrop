@@ -73,8 +73,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   (every scene of 3ds Max 2018 or older seen so far) are imported, as those of a newer file are. Each was an empty, with
   the line "primitive: no parameter block (reference slot 0)". One with an animated parameter stays an empty, and its line
   names the parameter.
-- Primitives: a Sphere, Cylinder, Cone, Tube or Torus with a Slice from 360 to 0 degrees is the whole turn 3ds Max makes
-  of it. It was a sliver without width.
+- Primitives: a Sphere, Cylinder, Cone, Tube or Torus with a Slice whose angles are whole turns apart is what 3ds Max
+  makes of it, most often the whole turn. From 360 to 0 degrees was a sliver without width.
 - Modifiers: an Edit Poly in which a move was begun and let go without moving anything is read. It was not applied, with
   a line that its edit cannot be read ("node data is not a container"). Its other operations now decide: it is applied
   when MaxDrop evaluates them all, else the report names the first one it does not.
