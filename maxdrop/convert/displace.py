@@ -307,6 +307,15 @@ def mean_edge(md, world, meters):
     return float(numpy.sqrt((d ** 2).sum(axis=1)).mean()) / meters
 
 
+def size(mds, world=None, meters=1.0):
+    """(face corners, mean edge as mean_edge's, 0.0 without world) of MeshDescriptions mds together."""
+    corners = [len(md.loop_vertices) for md in mds]
+    total = sum(corners)
+    if world is None or not total:
+        return total, 0.0
+    return total, sum(n * mean_edge(md, world, meters) for n, md in zip(corners, mds)) / total
+
+
 def above(converted, corners, edge, key):
     """(face corners, mean edge) of a mesh of corners and edge above its converted modifiers (ModifierDescriptions), key
     'levels' (the viewport) or 'render_levels'; counted as modifiers.budget does."""
@@ -352,6 +361,7 @@ def wire(scene, desc, assets=None, files=None, renderer=None, uvs=True):
     from ..reader import materials as reader_materials
     from . import colors
     from .materials import MapRef
+    from .scene import meshes_of
     wanted = [(node, f) for node in desc.nodes for f in node.displacements if f.reason is None]
     if not wanted:
         return
@@ -367,7 +377,7 @@ def wire(scene, desc, assets=None, files=None, renderer=None, uvs=True):
                                    else ())
             if f.span != 0.0:
                 ir = tex.convert(MapRef(f.texmap), texmaps.DATA)
-                d = _displace(f, found, ir, desc.meshes[node.mesh], uvs)
+                d = _displace(f, found, ir, meshes_of(desc, node), uvs)
                 notes += (() if swatches.linear else (GAMMA_NOTE,)) + (ir.issues if ir is not None else ())
             elif f.world:
                 d = UNIFORM
@@ -389,9 +399,9 @@ def wire(scene, desc, assets=None, files=None, renderer=None, uvs=True):
         desc.textures_missing = files.report.missing
 
 
-def _displace(facts, found, graph, md, uvs):
-    """The Displace, without its density, of Facts whose Move is found and whose map converts to graph, on
-    MeshDescription md; or a reason."""
+def _displace(facts, found, graph, mds, uvs):
+    """The Displace, without its density, of Facts whose Move is found and whose map converts to graph, on the faces of
+    MeshDescriptions mds; or a reason."""
     from .scene import UV_FIRST, UV_NAME
     p = placed(facts, graph)
     if isinstance(p, str):
@@ -399,7 +409,7 @@ def _displace(facts, found, graph, md, uvs):
     if p.image.found is None:
         return NOT_FOUND % p.image.name
     layer = UV_FIRST if p.channel == 1 else UV_NAME % p.channel
-    if not uvs or layer not in (name for name, _uv in md.uv_layers):
+    if not uvs or any(layer not in (name for name, _uv in md.uv_layers) for md in mds):
         return NO_UVS % p.channel
     return Displace(p.image, p.channel, layer, p.scale, p.offset, p.extension, p.gamma, found.limits, None)
 
@@ -407,16 +417,16 @@ def _displace(facts, found, graph, md, uvs):
 def _dense(desc, made):
     """(made with the Density of each Displace that has one, the issue of a scene that got fewer levels than its objects
     alone)."""
+    from .scene import meshes_of
     rows, both = [i for i, (_node, _f, _move, d) in enumerate(made) if d is not None], []
-    edges = {i: mean_edge(desc.meshes[made[i][0].mesh], made[i][0].world, desc.meters)
-             for i in rows if made[i][1].edge is not None}
+    sizes = {i: size(meshes_of(desc, node), node.world if f.edge is not None else None, desc.meters)
+             for i in rows for node, f in [made[i][:2]]}
     for key, alone, together in (("levels", OBJECT_VIEWPORT, SCENE_VIEWPORT),
                                  ("render_levels", OBJECT_RENDER, SCENE_RENDER)):
         items = []
         for i in rows:
             node, f = made[i][:2]
-            md = desc.meshes[node.mesh]
-            corners, edge = above(node.converted, len(md.loop_vertices), edges.get(i, 0.0), key)
+            corners, edge = above(node.converted, *sizes[i], key)
             items.append((corners, levels(corners, alone, edge, f.edge)))
         both.append((items, spread(items, together)[0]))
     (alone_v, view), (alone_r, render) = both

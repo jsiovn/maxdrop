@@ -171,11 +171,15 @@ def _node(index, mesh, scale=(1.0, 1.0, 1.0), converted=(), displacements=(), wo
                                  displacements=displacements)
 
 
+class _Mesh(types.SimpleNamespace):
+    __hash__ = object.__hash__  # as a MeshDescription
+
+
 def _mesh(size=10.0):
     """A square of that side in scene units, one face."""
     p = numpy.array([[0, 0, 0], [size, 0, 0], [size, size, 0], [0, size, 0]], dtype=numpy.float32) * MM
-    return types.SimpleNamespace(positions=p, loop_vertices=numpy.arange(4), loop_starts=numpy.array([0]),
-                                 loop_totals=numpy.array([4]), uv_layers=[("UVMap", None)])
+    return _Mesh(positions=p, loop_vertices=numpy.arange(4), loop_starts=numpy.array([0]),
+                 loop_totals=numpy.array([4]), uv_layers=[("UVMap", None)])
 
 
 @unittest.skipIf(numpy is None, "numpy not installed")
@@ -183,7 +187,7 @@ class Join(unittest.TestCase):
     """On descriptions made here: squares, their diagonal the side x the square root of 2, a slot at 1 of full."""
     ROOT2 = math.sqrt(2.0)
 
-    def _join(self, nodes, meshes, d=None, renderer=VRAY, offset=None, curves=None, **settings):
+    def _join(self, nodes, meshes, d=None, renderer=VRAY, offset=None, curves=None, booleans=None, **settings):
         """(the joined Displacement, material lines, node lines) of one material on nodes."""
         ir = mat.MaterialIR(7, "M", "VRayMtl", displacement=d or mat.Displacement(mat.MapRef(9), 0.0, 1.0, True, True))
         ir.textures["displacement"] = texmaps.TextureGraphIR(texmaps.Image(1, "a.png"), texmaps.DATA)
@@ -199,7 +203,7 @@ class Join(unittest.TestCase):
         transforms = types.SimpleNamespace(
             offset=lambda i: turn,
             object_world=lambda i: numpy.array(turn) @ numpy.array(by_index[i].world).T)  # the reader's: rows
-        desc = types.SimpleNamespace(nodes=nodes, meshes=meshes, meters=MM)
+        desc = types.SimpleNamespace(nodes=nodes, meshes=meshes, meters=MM, booleans=booleans or {})
         with mock.patch.object(rule.controllers, "Transforms", lambda scene: transforms):
             lines, on_nodes = rule.join(None, desc, slots, mat.Displacing(renderer, **settings))
         self.assertEqual("displacement" in ir.textures, ir.displacement is not None)
@@ -280,6 +284,18 @@ class Join(unittest.TestCase):
             d, _lines, _on = self._join([_node(1, "a", scale)], {"a": _mesh()},
                                         mat.Displacement(mat.MapRef(9), 0.0, 1.0 * MM))
             self.assertIsNone(d.users)
+
+    def test_the_operands_of_a_boolean(self):
+        """Its faces are Blender's, of every operand: their edges and UV maps count with those of its own mesh."""
+        own, acting = _mesh(10.0), _mesh(40.0)
+        acting.uv_layers = []
+        d, _lines, _on = self._join([_node(1, "a")], {"a": own},
+                                    booleans={1: scenes.BooleanDescription("UNION", own, acting)})
+        self.assertAlmostEqual(d.users.edge / MM, 25.0, places=4)
+        self.assertEqual(d.users.unmapped, (1,))
+        d, _lines, _on = self._join([_node(1, "a")], {"a": own}, booleans={1: "a reason"})
+        self.assertAlmostEqual(d.users.edge / MM, 10.0, places=4)
+        self.assertEqual(d.users.unmapped, ())
 
     def test_turned_instances_are_measured_once(self):
         """The lengths of their axes differ in the last bits."""

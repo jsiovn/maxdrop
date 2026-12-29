@@ -91,13 +91,18 @@ placeholder (an issue).
 A ProBoolean is a MESH of the result its object stores (reader.geometry); one whose result is not valid at frame 0 is a
 placeholder (an issue). Its operands are not read. Its carrier has no kind, as a proxy's.
 
-A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a ProBoolean, a
-primitive built here, a proxy, a VRayPlane, a Point or a shape read here, when it has no object, or when the reader
-refuses its geometry or its record; placeholders counts them by the class name of the file's class directory
-("" when there is none). A Dummy helper (a group head is one), a Target (the node a target camera or light aims at) and
-a Point are EMPTYs too, but that is their conversion, not a placeholder; a Point's node.display says how its empty is
-drawn, and one whose parameters cannot be read is a placeholder (an issue). A group head keeps its members as children:
-that is how 3ds Max stores a group.
+A Boolean of the older class (booleans) stores its operands only. It becomes a MESH of the operand Blender's Boolean
+modifier starts from; desc.booleans[node.index] has the operations and the meshes that act on it, all of them in
+desc.meshes with the node as their user, keyed (BOOLEAN, ...). One without a description, and one of the newer class, is
+a placeholder (an issue says why).
+
+A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a ProBoolean, a Boolean
+described here, a primitive built here, a proxy, a VRayPlane, a Point or a shape read here, when it has no object, or
+when the reader refuses its geometry or its record; placeholders counts them by the class name of the file's class
+directory ("" when there is none). A Dummy helper (a group head is one), a Target (the node a target camera or light
+aims at) and a Point are EMPTYs too, but that is their conversion, not a placeholder; a Point's node.display says how
+its empty is drawn, and one whose parameters cannot be read is a placeholder (an issue). A group head keeps its members
+as children: that is how 3ds Max stores a group.
 
 The nodes of a Particle Flow (reader.classids.is_particle_flow of the object at the bottom of the stack: its source,
 events, operators, engine, groups and views) are counted in particle_flow by class name and described nowhere else: no
@@ -240,7 +245,7 @@ from .descriptions import (
     EXPOSURE_CONTROL,
     ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, EmptyDisplay, LookAtDescription, _TRACK,
     NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description, MeshDescription, SplineDescription, CurveDescription,
-    LayerDescription, SceneDescription, BooleanDescription, blender_matrix, determinant3,
+    LayerDescription, SceneDescription, BooleanDescription, meshes_of, blender_matrix, determinant3,
 )
 from .meshes import (
     sharp_edges, open_edges, _open_loops, _merged_edges, rim_corners, _disjoint, mesh_area, valid_faces,

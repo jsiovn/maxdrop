@@ -19,11 +19,12 @@ import collections
 
 from ...reader import classids, compounds, controllers, shapes
 from .. import displace, modifiers as rules, stackeval, uvwmap
-from .descriptions import _SPENT, BOOLEAN, BooleanDescription, ChunkError, MAX_BUILT_CORNERS, SceneDescription
+from .descriptions import BOOLEAN, BooleanDescription, ChunkError, MAX_BUILT_CORNERS, SceneDescription
 from .rims import _shading
 from .stack import _class_name, _converted, _described, _evaluated, _mapped_mesh, _Runs
 
 MAX_DEPTH = 8  # Booleans inside each other, the outermost counted
+MAX_OPERANDS = 4096  # operand objects of a scene, one per operation of each node: the 331 scenes of a census hold 772
 UNION, INTERSECT, DIFFERENCE = "UNION", "INTERSECT", "DIFFERENCE"  # as Blender's modifier names them
 # the stored operation -> (Blender's, whether B is the mesh the object carries and A the one that acts on it)
 OPERATIONS = {compounds.UNION: (UNION, False), compounds.INTERSECTION: (INTERSECT, False),
@@ -48,6 +49,8 @@ NO_BASE = "it has no base object"
 CLASS = "its class is not read: %s"
 MODIFIER = "%s above it is not evaluated"
 NO_FACES = "its mesh has no faces"
+SPENT = "the meshes before it, primitives, extrusions and operands, reach %d face corners, the budget for one scene"
+MANY = "the Booleans before it have %d operand objects, the limit for one scene"
 
 # What the report says on a node
 NOT_BUILT = "boolean: not built: %s"
@@ -83,6 +86,7 @@ class Booleans:
         self.levels = {}  # Boolean object index -> its _Level, or the text of its refusal
         self.made = {}  # (Boolean object index, node offset, material, shading) -> BooleanDescription, or its refusal
         self.used = set()  # base objects an operand's mesh was made of
+        self.operands = 0  # operand objects of the nodes so far (MAX_OPERANDS)
 
     def on_node(self, desc, node, offset, told, convert):
         """(mesh key, ModifierDescriptions) of reader Node node, whose base object is a Boolean, with the object offset
@@ -93,10 +97,12 @@ class Booleans:
         _stage, _ext, run, rest = _evaluated(self.scene, self.stacks, node, issues, i, False)
         above = [m for m in run + rest if not uvwmap.is_uvwmap(m)]
         converted, more = _converted(self.scene, above, self.meters, offset, heard, convert)
-        d = desc.booleans[i] = self.of(self.scene.object_stack(node.object).base, offset, node, _shading(converted))
+        d = desc.booleans[i] = MANY % MAX_OPERANDS if self.operands >= MAX_OPERANDS else self.of(
+            self.scene.object_stack(node.object).base, offset, node, _shading(converted))
         if isinstance(d, str):
             desc.issues.append((i, NOT_BUILT % d))
             return None, ()
+        self.operands += d.operations()
         told |= heard
         if len(above) < len(run + rest):
             issues.append((i, UVW_MAP))
@@ -108,7 +114,7 @@ class Booleans:
         for md in meshes:
             desc.meshes[md.key] = md
             md.users.append(i)
-        converted, lowered = rules.budget(converted, sum(len(md.loop_vertices) for md in meshes))
+        converted, lowered = rules.budget(converted, displace.size(meshes)[0])
         desc.issues.extend(issues + [(i, x) for x in more + lowered])
         if converted:
             desc.issues.append((i, ACT_ON_RESULT))
@@ -253,16 +259,16 @@ class _Meshes:
     def _made(self, leaf):
         """The MeshDescription, or None: the last issue says why, no new one that no mesh of the class is read."""
         b, base = self.booleans, leaf.base
-        again = base in b.used
-        if again and b.built[0] >= MAX_BUILT_CORNERS:
-            raise _Refused(leaf.label + _SPENT % MAX_BUILT_CORNERS)
+        again, spent = base in b.used, b.built[0]
+        if again and spent >= MAX_BUILT_CORNERS:
+            raise _Refused(leaf.label + SPENT % MAX_BUILT_CORNERS)
         if base not in self.carriers:
             self.carriers[base] = b.base_mesh(b.scene, self.into, base, self.node, b.built, b.check)
         carrier = self.carriers[base]
         if carrier is None:
             return None
         b.used.add(base)
-        if again:
+        if again and b.built[0] == spent:  # base_mesh counts a primitive it builds again
             b.built[0] += len(carrier.data.loop_vertices)
         place = None if leaf.place == controllers.IDENTITY else leaf.place
         ran = _mapped_mesh(b.scene, self.into, self.runs, self.mapped, (base, place), carrier, leaf.run, self.node,

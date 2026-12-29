@@ -31,6 +31,7 @@ chunks = importlib.import_module(_PKG + ".reader.chunks")
 classids = importlib.import_module(_PKG + ".reader.classids")
 compounds = importlib.import_module(_PKG + ".reader.compounds")
 controllers = importlib.import_module(_PKG + ".reader.controllers")
+displace = importlib.import_module(_PKG + ".convert.displace")
 modifiers = importlib.import_module(_PKG + ".reader.modifiers")
 stackeval = importlib.import_module(_PKG + ".convert.stackeval")
 
@@ -243,6 +244,11 @@ class Damaged(unittest.TestCase):
             compounds.most_keys(changed(), below(UNION, 3)(changed()))
         with mock.patch.object(compounds, "MAX_CONTROLLERS", 10):
             self.assertEqual(compounds.most_keys(changed(), below(UNION, 3)(changed())), 0)
+
+
+def moved(x):
+    """A reader matrix: the identity moved by x along the X axis."""
+    return controllers.IDENTITY[:3] + ((x, 0.0, 0.0) + tuple(controllers.IDENTITY[3][3:]),)
 
 
 def lines_of(desc, name):
@@ -509,6 +515,10 @@ class Slots(unittest.TestCase):
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Reasons(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.scene = changed()
+
     """Why a Boolean has no description: a placeholder with that line; the other nodes are as without the change."""
 
     def reason(self, name, *edits, meters=INCH):
@@ -628,6 +638,51 @@ class Reasons(unittest.TestCase):
         self.assertEqual(built, [len(d.acting.loop_vertices)])
         with mock.patch.object(booleans, "MAX_BUILT_CORNERS", 0):
             self.assertRegex(self.reason(UNION, twice), "^operand B: .* reach 0 face corners")
+
+    def test_a_primitive_is_counted_once_per_use(self):
+        """base_mesh counts the corners of what it builds itself: a second description adds them once, not twice."""
+        scene, built = changed(), [0]
+
+        def base_mesh(scene, desc, base, node, built, check):
+            carrier = conv._base_mesh(scene, desc, base, node, built, check)
+            built[0] += len(carrier.data.loop_vertices)
+            return carrier
+        made = booleans.Booleans(scene, modifiers.Modifiers(scene), INCH, built, None, base_mesh)
+        base, node = boolean_of(scene, UNION), types.SimpleNamespace(index=0, name="", material=None)
+        d = made.of(base, None, node)
+        once = sum(len(md.loop_vertices) for md in d.meshes())
+        self.assertEqual(built, [once])
+        made.of(base, moved(5.0), node)
+        self.assertEqual(built, [2 * once])
+
+    def test_the_operand_objects_of_a_scene(self):
+        """Each is an object and an operation of Blender's, also of the nodes that share one description: a small file
+        can ask for millions."""
+        with mock.patch.object(booleans, "MAX_OPERANDS", 3):
+            desc = conv.describe(changed(), INCH)
+        kinds = {n.name: n.kind for n in desc.nodes}
+        self.assertEqual([kinds[name] for name in NODES], [conv.MESH] * 3 + [conv.EMPTY] * 2)
+        for name in NODES[3:]:
+            self.assertEqual(lines_of(desc, name), ["boolean: not built: the Booleans before it have 3 operand "
+                                                    "objects, the limit for one scene"])
+        self.assertEqual(desc.placeholders, {"Boolean": 3})
+        base = boolean_of(self.scene, UNION)
+        shared = [referring(name, boolean_of(self.scene, name), base) for name in NODES[1:4]]
+        with mock.patch.object(booleans, "MAX_OPERANDS", 2):
+            desc = conv.describe(changed(*shared), INCH)
+        kinds = {n.name: n.kind for n in desc.nodes}
+        self.assertEqual([kinds[name] for name in NODES], [conv.MESH] * 2 + [conv.EMPTY] * 3)
+
+    def test_a_displacement_modifier_on_an_operand(self):
+        """The evaluated run passes it, and it would be lost with the operand."""
+        real = modifiers.Modifiers.object_stack
+
+        def object_stack(stacks, i):
+            st = real(stacks, i)
+            return st._replace(modifiers=tuple(m._replace(class_id=displace.VRAY[1]) for m in st.modifiers))
+        with mock.patch.object(modifiers.Modifiers, "object_stack", object_stack):
+            desc = conv.describe(changed(), INCH)
+        self.assertEqual(lines_of(desc, NESTED), ["boolean: not built: operand A: Smooth above it is not evaluated"])
 
     def test_a_cancelled_one(self):
         class Stop(Exception):

@@ -244,6 +244,10 @@ class BooleanDescription(collections.namedtuple("BooleanDescription", "operation
             d = d.carried
         return d, out[::-1]
 
+    def operations(self):
+        """The number of its operations, its operands' too: each is a Boolean modifier with an operand object."""
+        return 1 + sum(x.operations() for x in (self.carried, self.acting) if isinstance(x, BooleanDescription))
+
     def meshes(self):
         """The MeshDescriptions of the operands, the object's own first."""
         md, modifiers = self.modifiers()
@@ -251,6 +255,13 @@ class BooleanDescription(collections.namedtuple("BooleanDescription", "operation
         for _operation, acting in modifiers:
             out.extend(acting.meshes() if isinstance(acting, BooleanDescription) else [acting])
         return list(dict.fromkeys(out))
+
+
+def meshes_of(desc, node):
+    """The MeshDescriptions whose faces NodeDescription node's object shows below its converted modifiers: its own, and
+    of a Boolean its operands' too."""
+    d = desc.booleans.get(node.index)
+    return d.meshes() if isinstance(d, BooleanDescription) else [desc.meshes[node.mesh]]
 
 
 class SceneDescription:

@@ -117,13 +117,14 @@ def _keep_shear(ob, local):
 
 
 def _shear_helper(built, collection):
-    if not built.helpers:
+    helper = next((ob for ob in built.helpers if ob[HELPER_PROPERTY] == "shear"), None)
+    if helper is None:
         helper = bpy.data.objects.new(SHEAR_HELPER, None)
         helper.empty_display_type = 'PLAIN_AXES'
         helper[HELPER_PROPERTY] = "shear"
         collection.objects.link(helper)
         built.helpers.append(helper)
-    return built.helpers[0]
+    return helper
 
 
 def _attribute(mesh, name, domain):

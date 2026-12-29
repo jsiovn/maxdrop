@@ -132,7 +132,7 @@ def check_booleans(path, desc, obs, meters):
 def check_boolean_materials(modules):
     """compounds_helpers with a material per face ID on its Booleans: each face of the evaluated mesh has the material
     of the operand it comes from, by the area per ID of 3ds Max's result. A smoother of the node goes above its Boolean
-    modifier."""
+    modifier; two nodes of one Boolean, the second hidden and frozen."""
     from maxdrop.build import modifiers as build_modifiers
     from maxdrop.convert import materials as convert_materials, modifiers as modifier_rules
     empty_scene()
@@ -158,6 +158,11 @@ def check_boolean_materials(modules):
               set(got) == set(want) and all(abs(got[k] - a) < VOLUME * a for k, a in want.items()),
               "%s vs %s" % (got, want))
     empty_scene()
+    # the Union's object under a second node, hidden and frozen
+    shared, union = (next(n for n in desc.nodes if n.name == name) for name in ("FixtureBoolIntersect",
+                                                                                 "FixtureBoolUnion"))
+    desc.booleans[shared.index], shared.mesh = desc.booleans[union.index], union.mesh
+    shared.hidden = shared.frozen = True
     smoothed.converted = (modifier_rules.ModifierDescription(
         0, modifier_rules.SUBSURF, "Round", "TurboSmooth", True, (("levels", 1), ("render_levels", 1)), None, None),)
     _cols, built, _view_layer = build_scene(desc, "boolean_smoothed", modules)
@@ -167,6 +172,17 @@ def check_boolean_materials(modules):
     check("booleans: a converted modifier of the node above its Boolean modifier",
           [m.type for m in ob.modifiers] == ['BOOLEAN', 'SUBSURF'] and boxes[0] > boxes[1],
           "%s %s" % ([m.type for m in ob.modifiers], boxes))
+    first, second = built.objects[union.index], built.objects[shared.index]
+    a, b = _operands(first)[0], _operands(second)[0]
+    check("booleans: two nodes of one Boolean: one mesh, one operand mesh, an operand object each",
+          first.data == second.data and a.data == b.data and a != b and a.parent == first and b.parent == second)
+    check("booleans: the operand of a frozen node is not selectable either", (a.hide_select, b.hide_select) == (
+        False, True), "%s %s" % (a.hide_select, b.hide_select))
+    second.hide_viewport = False
+    second.hide_set(False)
+    sizes = [_measured(*_evaluated(o, desc.meters))[0] for o in (first, second)]
+    check("booleans: a node hidden in 3ds Max, shown again: the same solid", abs(sizes[0] - sizes[1]) <
+          VOLUME * abs(sizes[0]), str(sizes))
 
 
 def check_boolean_cleanup():
