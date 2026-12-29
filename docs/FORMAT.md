@@ -7410,13 +7410,15 @@ A's color; a channel below 0 renders as 0 there, on a diffuse surface too. Its c
 
 - a divisor of 0 leaves A, as Blender's Divide does;
 - b under 9 and 10: a VRayColor's own alpha, held within 0 to 1; a Bitmap's or VRayBitmap's image alpha, with a line; 1 for
-  any other map, so B alone;
+  any other map, so B alone. The alpha comes from the Image Texture node that draws the color: EEVEE gives an sRGB
+  image's color already times its alpha from a node whose Alpha is not used (an alpha of 0.5 under operator 9: 0.55
+  instead of 0.70), Cycles does not;
 - a multiplier outside 0 to 1 is drawn at the nearer end, with a line, though V-Ray goes on past it;
 - another operator, a source that is not set and a scene that renders with Corona stay the first bitmap below, with a line,
   a normal map's normal slot without one.
 
 The alpha is not converted: a line under operators 1 and 2 at the root of a slot (D is missing), and one on a VRayLightMtl
-whose texmap is a VRayCompTex.
+whose texmap is a VRayCompTex of operator 0 to 6 (the alpha of 9 and 10 is 1).
 
 **VRayEdgesTex** `(0x275B64B5, 0x10D60363)`: reference 0 its coords (a UVGen), reference 1 its block, of block id **10**:
 

@@ -169,6 +169,13 @@ class Facing:
 
 
 @dataclasses.dataclass(frozen=True)
+class ImageAlpha:
+    """The alpha of an Image that is drawn for its color beside it, a float: the same node's, as Blender gives a color
+    already times its alpha from a node whose alpha is not used (EEVEE, an sRGB image: maxdrop-0nh.26)."""
+    image: Image
+
+
+@dataclasses.dataclass(frozen=True)
 class Occlusion:
     """A VRayDirt's occlusion W, a float: the cosine weighted share of the directions about the normal that meet a surface
     within distance (a node: meters), 0 in the open, 1 closed in. inside: the directions into the object instead; local:
@@ -362,6 +369,8 @@ def _children(node):
         return (node.a, node.b)
     if isinstance(node, Occlusion):
         return (node.distance,)
+    if isinstance(node, ImageAlpha):
+        return (node.image,)
     if isinstance(node, Composite):
         return tuple(n for layer in node.layers for n in (layer.node, layer.mask) if n is not None)
     if isinstance(node, NormalMap):

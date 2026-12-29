@@ -159,22 +159,30 @@ class MadeUp(Checks):
         self.assertIsNone(g, "the lost one fills it")
 
     def test_an_image_over_a_map(self):
-        """B a Bitmap or a VRayBitmap: its image's alpha, from the same image, without its Output part."""
+        """B a Bitmap or a VRayBitmap: its image's alpha, from the very image drawn."""
         line = "VRayCompTex 'c': source B over A by its image's alpha (not measured)"
         for op in (9, 10):
             tex, g = self.graph(comp(op, 3, 2), _bitmap(2), vcolor(3, A))
             over = g.root if op == 9 else g.root.a
             self.assertEqual((over.a, over.factor), (tx.Constant(A), 0.0))
-            self.assertIsInstance(over.mask, tx.Image)
-            self.assertEqual((over.mask.alpha, over.mask.output, over.mask.name), (True, None, "a.png"))
-            if op == 9:
-                self.assertIsInstance(over.b, tx.Image)
-                self.assertFalse(over.b.alpha)
-            else:
+            self.assertIsInstance(over.mask, tx.ImageAlpha)
+            self.assertIs(over.mask.image, over.b if op == 9 else g.root.b)
+            self.assertEqual((over.mask.image.alpha, over.mask.image.name), (False, "a.png"))
+            if op == 10:
                 self.assertEqual((g.root.op, over.b), (tx.BLEND_ADD, tx.Constant((0.0, 0.0, 0.0))))
-                self.assertIsInstance(g.root.b, tx.Image)
+            self.assertEqual([i.name for i in tx.images(g.root)], ["a.png"])
             self.assertEqual((g.issues, g.approximated), ((line,), True))
             self.assertEqual((tex.stats.approximated, tex.stats.peeled), ({"VRayCompTex": 1}, {}))
+
+    def test_a_map_met_again_through_a_cycle(self):
+        """B converted once already, met again on a chain that holds it: no exception."""
+        maps = (comp(9, 2, 3), _bitmap(2), FakeMap(3, tx.MIX, {0: 0.5, 6: Ref(2), 8: Ref(1)}, [2, 1], cls="Mix"),
+                FakeMap(4, tx.RGB_MULTIPLY, {2: Ref(1)}, [1], cls="RGB Multiply"))
+        for order in ((4, 3), (3, 4), (1, 3, 4)):
+            for swatches in (colors.GAMMA_ON, colors.GAMMA_OFF):
+                tex = tx.TexmapConverter(FakeGraph(*maps), _table(), swatches=swatches)
+                for i in order:
+                    self.assertIsNotNone(tex.convert(mat.MapRef(i), tx.COLOR), order)
 
     def test_an_opaque_map_over_another_hides_it(self):
         """Another map at B has an alpha of 1: B alone, exact; so has a VRayColor that stores none."""
@@ -254,9 +262,11 @@ class MadeUp(Checks):
 
 class LightMaterial(Checks):
     def test_its_brightness_has_a_line(self):
+        """Not for a map that is not drawn by its operator, nor for operators 9 and 10, whose alpha is 1."""
         line = "VRayLightMtl 'Glow': its brightness can differ from V-Ray's: the alpha of its VRayCompTex not converted"
-        for objects, on, lines in (((comp(0), vcolor(2, A), vcolor(3, B)), 1, [line]),
-                                   ((comp(0), vcolor(2, A), vcolor(3, B)), 0, []), ((vcolor(1, A),), 1, [])):
+        for objects, on, lines in [((comp(op), vcolor(2, A), vcolor(3, B)), 1, lines) for op, lines in (
+                (0, [line]), (7, []), (9, []), (10, []))] + [
+                ((comp(0), vcolor(2, A), vcolor(3, B)), 0, []), ((vcolor(1, A),), 1, [])]:
             light = FakeMap(0, classids.VRAY_LIGHT_MTL, {2: Ref(1), 3: on}, [1], cls="VRayLightMtl",
                             superclass=classids.SC_MATERIAL, name="Glow")
             graph = FakeGraph(light, *objects)

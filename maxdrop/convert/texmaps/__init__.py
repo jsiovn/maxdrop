@@ -86,11 +86,11 @@ found, Mapping, Crop, TexOutput, color space, gamma, alpha), Constant, Invert, D
 stored values, shown decoded), Mix(a, b, factor, mask), Multiply,
 Blend (an arithmetic operation, optionally in a gamma space),
 ColorCorrect (with its rewiring), Composite (CompositeLayers bottom first: node, opacity, blend mode, mask), Facing
-(a Falloff's ratio), Occlusion (the share of the directions blocked within a distance: a VRayDirt's), Checker (a
-Checker's 0 / 1 pattern on its placement), Gradient (a Gradient's linear or radial pattern on its placement), Tiles (a
-Tiles map's 0 / 1 layout on its placement) and TileTint (one value per tile of
-it), ColorRamp (a float through a ramp of constants), Noise and Cellular (a 3D map's
-pattern on its Coordinates, lengths in meters, UV units on a map channel),
+(a Falloff's ratio), Occlusion (the share of the directions blocked within a distance: a VRayDirt's), ImageAlpha (of an
+Image drawn beside it), Checker (a Checker's 0 / 1 pattern on its placement), Gradient (a Gradient's linear or radial
+pattern on its placement), Tiles (a Tiles map's 0 / 1 layout on its placement) and TileTint (one value per tile of it),
+ColorRamp (a float through a ramp of constants), Noise and Cellular (a 3D map's pattern on its Coordinates, lengths in
+meters, UV units on a map channel),
 Remap (a float through a polyline: a Falloff's mix curve), Smoothstep (a Mix's curve on its
 mask), Adjust (a wrapper's Output), Tint, NormalMap (an image, its strength, flips, the map channel of
 its tangents, an additional Bump) and Bump (a height input and its strength). A map reached by
@@ -191,7 +191,7 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   (TexmapConverter.convert's shaded) and a VRayDirt that stores no radius. White in a scene that renders with Corona.
 - VRayCompTex -> source A joined to source B by its operator (maps_vray), as V-Ray holds them (MASK_MIXES), the mean after
   it in a float input: a Blend (add, minus, difference, multiply, divide, min, max), or B over A by B's alpha (a
-  VRayColor's number, an image's alpha, approximated with an issue, else 1); then a Mix from A by its multiplier. Exact
+  VRayColor's number, an ImageAlpha, approximated with an issue, else 1); then a Mix from A by its multiplier. Exact
   in its color (maxdrop-0nh.7, maxdrop-0nh.26), its alpha not carried: an issue at the root of a slot for minus and
   difference, counted as approximated, and one on a VRayLightMtl. Another operator, a source that is not set or a scene
   that renders with Corona: the first image below, counted as below, with an issue.
@@ -299,7 +299,7 @@ from .ids import (
 from .ir import (
     Mapping, Crop, TexOutput, Image, Constant, Invert, Decode, Mix, Multiply, Blend, ColorCorrect, CompositeLayer,
     Composite, Facing, Checker, Gradient, ColorRamp, Coordinates, Noise, Cellular, Remap, Smoothstep, Adjust, Tint,
-    Bump, NormalMap, Tiles, TileTint, Occlusion,
+    Bump, NormalMap, Tiles, TileTint, Occlusion, ImageAlpha,
     TextureGraphIR, TexmapStats, _Walk, _children,
     _has_decode, tree_size, images, first_image, channels,
 )
@@ -339,7 +339,7 @@ from .maps_cellular import (
     _cellular,
 )
 from .maps_vray import (
-    DIRT_PARAMS, dirt_reach, _unread, _dirt_distance, _dirt, _joined, _lerped, _comp_alpha, _comp_tex,
+    DIRT_PARAMS, dirt_reach, _unread, _dirt_distance, _dirt, _joined, _lerped, _map, _comp_alpha, _comp_tex,
 )
 from .dispatch import _KEEP, SLOT_KINDS
 from .graphs import MEAN_ROW, _kept, _leveled, texture_graphs

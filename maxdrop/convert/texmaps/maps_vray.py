@@ -4,9 +4,8 @@
 
 """The rules of VRayDirt (its two sides mixed by an Occlusion leaf) and VRayCompTex (two maps by an operator), as
 docs/FORMAT.md has them (measured by maxdrop-0nh.7)."""
-import dataclasses
-
 from ...reader import classids
+from ...reader.chunks import ChunkError
 from ...reader.classids import ClassId
 from ..params import finite as _finite
 from .ids import (
@@ -15,7 +14,7 @@ from .ids import (
     VD_OCCLUDED_AMOUNT, VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_RADIUS, VD_RADIUS_AMOUNT, VD_RADIUS_MAP, VD_RADIUS_ON,
     VD_SAME_OBJECT, VD_UNOCCLUDED, VD_UNOCCLUDED_AMOUNT, VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON,
 )
-from .ir import Blend, Constant, Image, Mix, Multiply, Occlusion
+from .ir import Blend, Constant, Image, ImageAlpha, Mix, Multiply, Occlusion
 from .maps import _other_side, _own_output, _sides, _vray_dirt, _weighed, _wrapper_input
 from .maps_color import _vray_color
 from .values import _constant_value, _flag, _num, blend_value
@@ -131,19 +130,27 @@ def _lerped(a, b, weight):
     return out if value is None else Constant(value)
 
 
-def _comp_alpha(conv, m, b, node, note):
-    """The alpha of a VRayCompTex's source B, map b of that node: a VRayColor's number, held within 0..1; a Bitmap's or
-    VRayBitmap's image as its alpha (how V-Ray takes it here is not measured); else 1, an opaque map's."""
-    cls = ClassId(*b.class_id)
+def _map(conv, i):
+    """(the map object i, its ClassId), (None, None) when it is no readable map."""
+    try:
+        m = conv.graph.get(i) if conv.graph.superclass(i) == classids.SC_TEXMAP else None
+    except ChunkError:
+        m = None
+    return (m, ClassId(*m.class_id)) if m is not None else (None, None)
+
+
+def _comp_alpha(source, cls, node, note):
+    """The alpha of a VRayCompTex's source B, a map of that class and node: a VRayColor's number, held within 0..1; a
+    Bitmap's or VRayBitmap's image as its alpha (how V-Ray takes it here is not measured); else 1, an opaque map's."""
     if cls == classids.VRAY_COLOR:
-        alpha = float(_num(b, VC_ALPHA, 1.0))
+        alpha = float(_num(source, VC_ALPHA, 1.0))
         held = min(1.0, max(0.0, alpha))
         if held != alpha:
             note("the alpha %g of source B drawn as %g" % (alpha, held))
         return held
     if isinstance(node, Image) and cls in (classids.BITMAP_TEX, classids.VRAY_BITMAP):
         note("source B over A by its image's alpha (not measured)")
-        return dataclasses.replace(node, alpha=True, output=None)
+        return ImageAlpha(node)
     return 1.0
 
 
@@ -173,11 +180,10 @@ def _comp_tex(conv, m, kind, walk, depth, chain):
         if image is not None:
             note(why, False)
         return image
-    inner, known, below = _wrapper_input(conv, kind), {}, None
-    if op not in COMP_OPS:
-        below = conv._get(conv._on(m, CT_B, None), walk, depth, chain)
-        if below is not None and ClassId(*below.class_id) == classids.VRAY_COLOR:
-            known[CT_B] = _vray_color(conv, below, inner, walk, depth, chain, alpha_used=True)
+    inner, known = _wrapper_input(conv, kind), {}
+    source, cls = _map(conv, conv._on(m, CT_B, None))  # not _get: a B met through a cycle is no other map
+    if op not in COMP_OPS and cls == classids.VRAY_COLOR:
+        known[CT_B] = _vray_color(conv, source, inner, walk, depth, chain, alpha_used=True)
     (a, b), lost = _sides(conv, m, ((CT_A, None), (CT_B, None)), inner, walk, depth, chain, known)
     if _unread(m, CT_MULTIPLIER, 1):
         note("multiplier %r not read: 1" % (m.param(CT_MULTIPLIER, 0),))
@@ -194,7 +200,7 @@ def _comp_tex(conv, m, kind, walk, depth, chain):
     if op in COMP_OPS:
         result = _joined(COMP_OPS[op], a, b)
     else:
-        alpha = _comp_alpha(conv, m, below, b, note)
+        alpha = _comp_alpha(source, cls, b, note)
         result = _lerped(a, b if op == COMP_OVER or alpha == 1.0 else Constant((0.0, 0.0, 0.0)), alpha)
         if op == COMP_OVER_PREMULTIPLIED and alpha != 1.0:
             result = _joined(BLEND_ADD, result, b)

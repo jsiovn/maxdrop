@@ -128,7 +128,8 @@ def check_import_dirt():
 def check_builder_comp():
     """MaterialBuilder on hand-made IRs: a difference that goes below 0 and a product of an image and a color as one Mix
     node each, not clamped and not floored; a float input the mean after the product; an image over a color by its own
-    alpha; without its file the other source, or the input's own value when that is a color."""
+    alpha, from the node that draws it; without its file the other source, or the input's own value when that is a
+    color; a product that is left a color in an inverted float input."""
     from maxdrop.build import materials as build_materials
     from maxdrop.convert import materials as cm
     from maxdrop.convert import texmaps as tx
@@ -160,14 +161,22 @@ def check_builder_comp():
         check("builder comp: a float input takes the mean of the product", node is not None
               and node.bl_idname == "ShaderNodeMix" and node.blend_type == 'MULTIPLY')
         for image, label in ((found, "found"), (lost, "not found")):
-            alpha = tx.Image(1, image.name, image.path, "", image.found, alpha=True)
-            socket = made(tx.Mix(tx.Constant(red), image, 0.0, alpha))
+            socket = made(tx.Mix(tx.Constant(red), image, 0.0, tx.ImageAlpha(image)))
             node = _from(socket)
             if image is found:
-                ok = node is not None and _input(node, "Factor_Float").links[0].from_socket.name == "Alpha"
+                factor = _input(node, "Factor_Float").links[0]
+                ok = factor.from_socket.name == "Alpha" and factor.from_node == _from(_input(node, "B_Color"))
             else:
                 ok = node is None and close(list(socket.default_value)[:3], list(red), 1e-6)
             check("builder comp: an image %s over a color, by its alpha" % label, ok)
+        over = tx.Mix(tx.Constant(red), tx.Constant((0.0, 0.0, 0.0)), 0.0, tx.ImageAlpha(found))
+        node = _from(made(tx.Blend(tx.BLEND_ADD, over, found)))
+        check("builder comp: a premultiplied image over a color, its alpha and its color from one node",
+              _from(_input(_from(_input(node, "A_Color")), "Factor_Float")) == _from(_input(node, "B_Color")))
+        half = tx.Mix(tx.Constant(red), lost, 0.5)
+        socket = made(tx.Invert(tx.Blend(tx.BLEND_MULTIPLY, half, tx.Constant((0.6, 1.0, 1.0)))), "roughness", tx.DATA)
+        check("builder comp: an image not found below a product in an inverted float input", not socket.is_linked
+              and abs(socket.default_value - 0.8) < 1e-6, socket.default_value)
         for op in (tx.BLEND_MINUS, tx.BLEND_MULTIPLY):
             socket = made(tx.Blend(op, tx.Constant(red), lost))
             check("builder comp: %s, an image not found and a color, the input's own value" % op, not socket.is_linked

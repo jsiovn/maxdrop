@@ -42,6 +42,7 @@ class _MapNodes:
         if v is MISSING:
             return MISSING
         if not isinstance(v, bpy.types.NodeSocket):
+            v = _as(v, space)  # two constants of a Blend are a color in a float input too (arith)
             return tuple(1.0 - c for c in v) if space == COLOR else 1.0 - v
         if space == COLOR:
             n = self.node("ShaderNodeInvert", depth)
@@ -103,7 +104,10 @@ class _MapNodes:
     def mix(self, n, space, depth):
         """A missing side gives the other one; a missing mask the mix amount. A constant side below 0: unclamped."""
         va, vb = self.graph(n.a, space, depth + 1), self.graph(n.b, space, depth + 1)
-        mask = self.graph(n.mask, FLOAT, depth + 1) if n.mask is not None else MISSING  # its node even when unused
+        if isinstance(n.mask, tx.ImageAlpha):
+            mask = self.image_alpha(n.mask.image, depth + 1)
+        else:
+            mask = self.graph(n.mask, FLOAT, depth + 1) if n.mask is not None else MISSING  # its node even when unused
         if va is MISSING or vb is MISSING:
             return vb if va is MISSING else va
         node, a, b, result = self.mix_node(space, depth)
@@ -123,6 +127,7 @@ class _MapNodes:
             other = vb if va is MISSING else va
             return other if isinstance(other, bpy.types.NodeSocket) else MISSING
         if not isinstance(va, bpy.types.NodeSocket) and not isinstance(vb, bpy.types.NodeSocket):
+            va, vb = _as(va, space), _as(vb, space)
             return tuple(x * y for x, y in zip(va, vb)) if space == COLOR else va * vb
         if space == COLOR:
             node, a, b, result = self.mix_node(space, depth, 'MULTIPLY')
@@ -368,6 +373,13 @@ class _MapNodes:
         self.links.new(_out(dot, "Value"), m.inputs[0])
         m.inputs[1].default_value, m.inputs[2].default_value = -0.5, 0.5
         return m.outputs[0]
+
+    def image_alpha(self, img, depth):
+        """The alpha of an Image from the node that draws its color (texmaps.ImageAlpha), MISSING without its file."""
+        tex = self.texture_nodes.get(id(img))
+        if tex is None:
+            tex = self.texture_nodes[id(img)] = self.texture_node(img, depth)
+        return MISSING if tex.image is None else self.masked(img, tex, "Alpha", depth)
 
     def occlusion(self, n, depth):
         """An Occlusion leaf, a float socket: 1 - the AO of an Ambient Occlusion node (1 where nothing is met), its

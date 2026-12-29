@@ -6,6 +6,7 @@
 import dataclasses
 
 from ...reader import classids
+from .. import texmaps as _texmaps
 from ..params import flag as _flag, num as _num
 from . import displacement
 from .ids import METAL_REFLECTION
@@ -79,12 +80,14 @@ def vray_mtl(conv, m, ir):
 
 def vray_light_mtl(conv, m, ir):
     """VRayLightMtl, block 0: 0 color, 1 multiplier, 2 / 3 texmap (on), 5 / 6 opacity_texmap (on), 9 / 11 / 10
-    displacement_texmap (on, multiplier: a factor). V-Ray weighs the texmap by its alpha, which a VRayCompTex makes
-    other than 1 from opaque maps (docs/FORMAT.md) and no graph carries: a line."""
+    displacement_texmap (on, multiplier: a factor). V-Ray weighs the texmap by its alpha, which no graph carries: a
+    line for a VRayCompTex drawn by an operator that can make it other than 1 (docs/FORMAT.md)."""
     ir.base_color, ir.roughness, ir.specular = Input((0.0, 0.0, 0.0)), Input(1.0), Input(0.0)
     texmap = conv.map_ref(m, 2, 3, None, 0, ir=ir)
     ir.emission_color = Input(conv.rgb(m, 0, 0, (1.0, 1.0, 1.0)), texmap)
-    if texmap is not None and conv.is_class(texmap.index, classids.SC_TEXMAP, classids.VRAY_COMP_TEX):
+    if texmap is not None and conv.is_class(texmap.index, classids.SC_TEXMAP, classids.VRAY_COMP_TEX) \
+            and conv.graph.get(texmap.index).param(_texmaps.CT_OPERATOR, 0) in _texmaps.COMP_OPS \
+            and not (conv.texmaps is not None and conv.texmaps.corona):
         conv.issue(m.index, "VRayLightMtl %r: its brightness can differ from V-Ray's: the alpha of its VRayCompTex not "
                    "converted" % (m.name,), ir)
     ir.emission_strength = max(0.0, _num(m, 1, 0, 1.0))
