@@ -303,9 +303,7 @@ from .maps_pattern import (
     placed_uv, _pingpong, _square_wave, checker_value, checker_soft, gradient_value, _pattern_mapping,
     _checker, _gradient_pos, _gradient,
 )
-from .maps_ramp import (
-    RAMP_MAX_FLAGS, RAMP_STEPS, RAMP_FINEST, ramp_weight, _segment, _ramp_flags, _ramp_side, _gradient_ramp,
-)
+from .maps_ramp import RAMP_MAX_FLAGS, RAMP_STEPS, ramp_weight, _segment, _ramp_flags, _ramp_side, _gradient_ramp
 from .maps_tiles import (
     TILES_COUNT_MAX, TILES_SPAN, TILES_THIN, TILES_FADE, TilesBrick, _periods, _in_joint, tiles_value, tiles_brick,
     _tiles,

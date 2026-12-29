@@ -315,21 +315,20 @@ class Rule(Checks):
         _t, g = self.convert(*many[:32])
         self.assertEqual(len(g.root.stops), 32)
 
-    def test_many_curved_flags_stay_within_the_curves_points(self):
-        """Every curve of 32 flags, and of 32 with one wide way, has at most MAX_CURVE_SAMPLES points, in order, and
-        still bends: within 2 / 255 of the weights."""
-        spread = tuple(k / 31 for k in range(32))
-        for positions in (spread, tuple(p / 10 for p in spread[:-1]) + (1.0,)):
-            for interpolation, code in ((ALL_EASE_IN, tx.EASE_IN), (ALL_EASE_IN_OUT, tx.EASE_IN_OUT),
-                                        (ALL_EASE_OUT, tx.EASE_OUT), (ALL_SOLID, tx.RAMP_SOLID)):
-                _t, g = self.convert(*(_flag((p,) * 3, p) for p in positions), interpolation=interpolation)
-                xs = [x for x, _y in g.root.input.points]
-                self.assertLessEqual(len(xs), tx.MAX_CURVE_SAMPLES)
-                self.assertEqual(xs, sorted(xs))
-                for a, b in zip(positions, positions[1:]):
-                    for t in (0.1, 0.5, 0.9):
-                        want = a + (b - a) * tx.ramp_weight(code, t)
-                        self.assertAlmostEqual(evaluate(g.root, a + (b - a) * t, 0.5)[0], want, delta=WORST)
+    def test_many_curved_flags(self):
+        """32 flags, black and white in turn: one curve of a bounded size, its points in order, within 1 / 255 of the
+        weights on every way, however short."""
+        places = tuple(k / 31 for k in range(32))
+        for interpolation, code in ((ALL_EASE_IN, tx.EASE_IN), (ALL_EASE_IN_OUT, tx.EASE_IN_OUT),
+                                    (ALL_EASE_OUT, tx.EASE_OUT)):
+            _t, g = self.convert(*(_flag((k % 2,) * 3, p) for k, p in enumerate(places)), interpolation=interpolation)
+            xs = [x for x, _y in g.root.input.points]
+            self.assertEqual((len(xs), xs), (31 * tx.RAMP_STEPS[code][0] + 1, sorted(xs)))
+            for k, (a, b) in enumerate(zip(places, places[1:])):
+                for t in (0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95):
+                    w = tx.ramp_weight(code, t)
+                    self.assertAlmostEqual(evaluate(g.root, a + (b - a) * t, 0.5)[0], 1 - w if k % 2 else w,
+                                           delta=1 / 255)
 
     def test_noise(self):
         tex, g = self.convert(*THREE, p1=0.1)

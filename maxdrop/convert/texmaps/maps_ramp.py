@@ -10,8 +10,8 @@ import collections
 import math
 
 from .ids import (
-    ChunkError, EASE_IN, EASE_IN_OUT, EASE_OUT, MAX_CURVE_SAMPLES, NORMAL, RAMP_CUSTOM, RAMP_NORMAL, RAMP_SOLID,
-    RAMP_STRAIGHT, RAMP_TYPES, RP_NOISE, RP_TYPE,
+    ChunkError, EASE_IN, EASE_IN_OUT, EASE_OUT, NORMAL, RAMP_CUSTOM, RAMP_NORMAL, RAMP_SOLID, RAMP_STRAIGHT, RAMP_TYPES,
+    RP_NOISE, RP_TYPE,
 )
 from .ir import ColorRamp, Constant, Facing, Gradient, Invert, Mix, Remap
 from .maps import _own_output
@@ -21,10 +21,9 @@ from .maps_pattern import _pattern_mapping, GRADIENT_SPAN
 RAMP_MAX_FLAGS = 32  # the most elements Blender's Color Ramp takes (4.2 to 5.2)
 # An eased segment as a polyline: its steps, and the power that crowds them toward its start, where the weight's slope
 # is not finite (Ease Out) or changes fastest (Ease In). Within 0.8 / 255 of the weight; Blender bakes a Float Curve
-# into 256 entries over the ramp anyway, so a short segment gets fewer: at most RAMP_FINEST over the whole ramp, which
-# keeps the curve of RAMP_MAX_FLAGS flags within MAX_CURVE_SAMPLES points
+# into 256 entries over the ramp anyway. RAMP_MAX_FLAGS bounds the curve (559 points): held to MAX_CURVE_SAMPLES as a
+# Falloff's, one of 23 flags is twice as far off in Blender
 RAMP_STEPS = {EASE_IN: (12, 1.5), EASE_IN_OUT: (18, 1.0), EASE_OUT: (12, 3.0)}
-RAMP_FINEST = MAX_CURVE_SAMPLES - 2 * RAMP_MAX_FLAGS
 _EASE_IN_POWER, _EASE_OUT_POWER = math.log(0.35) / math.log(0.5), math.log(0.65) / math.log(0.5)
 
 _Flag = collections.namedtuple("_Flag", "position color map code")  # code: the interpolation to the next flag
@@ -51,7 +50,6 @@ def _segment(flag, end):
     if flag.code == RAMP_SOLID:
         return ((start, 0.0), (end - min(GRADIENT_SPAN, width / 2.0), 0.0), (end, 1.0))
     steps, power = RAMP_STEPS.get(flag.code, (1, 1.0))
-    steps = max(1, min(steps, int(width * RAMP_FINEST)))
     ts = [(k / steps) ** power for k in range(steps)]
     return tuple((start + width * t, ramp_weight(flag.code, t)) for t in ts) + ((end, 1.0),)
 

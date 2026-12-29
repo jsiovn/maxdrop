@@ -28,17 +28,21 @@ def _kind(node):
 
 def check_builder_ramp():
     """MaterialBuilder on hand-made IRs: a Gradient leaf across, box and spiral, as placed and tiled, offset and turned,
-    is nodes that give texmaps.gradient_value on a grid; 32 flags, the most the rule draws, are 32 elements."""
+    is nodes that give texmaps.gradient_value on a grid; 32 flags, the most the rule draws, are 32 elements; a flag whose
+    image is not found shows the color of the flag beside it."""
     from maxdrop.build import materials as build_materials
     from maxdrop.convert import materials as cm
     from maxdrop.convert import texmaps as tx
     empty_scene()
     builder = build_materials.MaterialBuilder()
 
-    def ramp(k, leaf, stops):
+    def made(k, root):
         ir = cm.MaterialIR(160 + k, "Ramp%d" % k, "test", base_color=cm.Input((0.5, 0.5, 0.5), cm.MapRef(1)))
-        ir.textures = {"base_color": tx.TextureGraphIR(tx.ColorRamp(leaf, stops), tx.COLOR)}
+        ir.textures = {"base_color": tx.TextureGraphIR(root, tx.COLOR)}
         return _from(_principled(builder.make(ir)).inputs["Base Color"])
+
+    def ramp(k, leaf, stops):
+        return made(k, tx.ColorRamp(leaf, stops))
 
     try:
         turned = tx.Mapping(tiling=(1.5, 2.0), offset=(0.1, -0.2), angle=(0.0, 0.0, math.radians(30.0)))
@@ -57,6 +61,15 @@ def check_builder_ramp():
         got = [(e.position, e.color[0]) for e in ramp(0, tx.Gradient(), stops).color_ramp.elements]
         check("builder ramp: a Color Ramp of %d elements" % len(stops), len(got) == len(stops)
               and all(close(a, (x, c[0]), 1e-6) for a, (x, c) in zip(got, stops)), len(got))
+        lost = tx.Image(1, "gone.png", "gone.png", "", None)
+        first, second = (tx.Remap(tx.Gradient(), ((a, 0.0), (b, 1.0))) for a, b in ((0.0, 0.4), (0.4, 1.0)))
+        for k, (label, sides, want) in enumerate((
+                ("middle", (tx.Constant(RED), lost), RED), ("first", (lost, tx.Constant(GREEN)), GREEN)), 8):
+            node = made(k, tx.Mix(tx.Mix(*sides, 0.0, first), tx.Constant(BLUE), 0.0, second))
+            ok = node is not None and node.bl_idname == "ShaderNodeMix" and not _input(node, "A_Color").is_linked
+            got = [list(_input(node, i).default_value)[:3] for i in ("A_Color", "B_Color")] if ok else []
+            check("builder ramp: the %s flag's image not found, the color beside it" % label,
+                  ok and close(got[0], list(want), 1e-6) and close(got[1], list(BLUE), 1e-6), got)
     finally:
         empty_scene()
 

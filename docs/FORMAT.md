@@ -7162,12 +7162,14 @@ scratch script, not committed), the largest difference from the fixtures' sample
 
 Blender reads a Float Curve from a table of 256 entries. Against the formulas at 4,096 points along u the curves are
 within 1.1 / 255 but in two places: an Ease Out is up to 2.5 / 255 off in the first 1 / 400 of the ramp, and a Solid
-flag's edge is a blend 1 / 256 of the ramp wide, just before the next flag. A curve gets at most 256 points: a short way
-between two flags has fewer steps.
+flag's edge is a blend 1 / 256 of the ramp wide, just before the next flag. The more flags share the table, the further
+off: with 9 of them, black and white in turn, an Ease Out is up to 5.2 / 255 off right after a flag, an Ease In 0.4 and
+an Ease In Out 0.8; with 32 they are up to 18, 9.4 and 3.0 / 255 off, 1.2 / 255 or less at the mean point.
 
 - Noise is left out: a line, counted approximated.
 - A flag's map that converts to nothing: the flag's color, a line, counted approximated.
-- Two flags at one position: one flag when they are the same (4 of 303 ramps in 75 local scenes have such a pair, at 0).
+- Two flags at one position: one flag when they are the same (4 of the 303 ramps the reader was run on, in 75 local
+  scenes, a count of its own beside the one below, have such a pair, at 0).
   Which of two different ones comes first is not measured (no local ramp has them).
 - Two different flags at one position, another type than the five above, a ramp the reader refuses (none of the 303) and
   more than 32 flags, what a Color Ramp holds (at most 23 locally), leave the first image below the map, with a line.

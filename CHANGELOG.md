@@ -45,7 +45,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   was replaced by the first image below it, or left out. Its noise is not drawn, with a line in the report; the other
   types stay as they were, now with a line that names the type.
 - Report: the line that counts Noise, Cellular and Tiles as "drawn with Blender's own pattern" now says "drawn
-  approximately", as it also counts a Gradient Ramp without its noise.
+  approximately", as it also counts a Gradient Ramp without its noise. So does the line of a CoronaLight's texture.
 
 ### Fixed
 
