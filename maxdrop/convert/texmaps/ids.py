@@ -174,8 +174,8 @@ CT_A, CT_B, CT_OPERATOR, CT_MULTIPLIER = 0, 1, 2, 3
 COMP_OPS = {0: BLEND_ADD, 1: BLEND_MINUS, 2: BLEND_DIFFERENCE, 3: BLEND_MULTIPLY, 4: BLEND_DIVIDE, 5: BLEND_MIN,
             6: BLEND_MAX}
 COMP_OVER, COMP_OVER_PREMULTIPLIED = 9, 10
-# VRayEdgesTex, the block with id 10 (docs/FORMAT.md; 10 the radius a script reads, not kept in the file, and what draws
-# lines, 2 to 6, are not read)
+# VRayEdgesTex, the block with id 10 (docs/FORMAT.md; 10, the radius a script reads, is transient and, like what draws
+# lines, 2 to 6, not read)
 VE_BLOCK, VE_THICKNESS, VE_RAYTRACED, VE_SAME_OBJECT, VE_MODE, VE_MAP, VE_MAP_ON = 10, 0, 7, 8, 9, 11, 12
 # The Radius of Blender's Bevel node per thickness: Cycles weighs what is near more than V-Ray does, whose normal turns
 # evenly from the thickness on. 1.6 is within 5.7 degrees of V-Ray at every distance from a 90 degree edge, 1.6 in the

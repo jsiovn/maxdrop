@@ -6076,7 +6076,8 @@ Reference parameters, checked against the oracle's targets on every fixture:
   of the fixtures (Checkers 82 of 85, Bitmaps 42 of 55, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the
   others, the object 3ds Max reports (maxdrop-zuw.3, corona_lights' two Checkers): `owner_slots.py` keeps slot 0 for it,
   and a parameter a valid `0x0013` does not list takes that slot under the rule below. Dent's `coords` (9, procedurals)
-  is the same: stored -1, the oracle's target is an XYZGen, which the map holds at slot 0 (maxdrop-zuw.4.1).
+  is the same: stored -1, the oracle's target is an XYZGen, which the map holds at slot 0 (maxdrop-zuw.4.1). So is
+  VRayEdgesTex' (1), in its block 10, which has no `0x0013` at all (maxdrop-0nh.31).
   `tests/unit/test_materials_coords.py` compares every one with the oracle's target (maxdrop-zuw.4.25).
   A file saved in the 3ds Max 2012 format (format 14000, corpus scene A) has no `0x0013` in any block, and some
   stored indices are -1 although 3ds Max reports the map set (Color Correction `map`, Mix `map1` / `map2` /
@@ -7490,7 +7491,7 @@ width 3, gives the same numbers, and so does the bump amount (30 and 100; not co
 Not committed: the rounding goes through a VRayCompTex (operators 0 and 3), a Composite's first layer, a Mix' first map
 and a VRayNormalMap's bump map unchanged; HiddenEdges on draws the triangles' diagonals too; a new map has width type 1.
 
-*In Blender*: the Bevel node, its Radius the thickness, on the Normal of the shader (Cycles only; EEVEE has none); for
+*In Blender*: the Bevel node, its Radius fitted below, on the Normal of the shader (Cycles only; EEVEE has none); for
 lines the Wireframe node, whose Size is a line's whole width, in world units or pixels, but which draws every triangle
 (not rendered, and not used).
 
@@ -7517,8 +7518,9 @@ map's or a Bump's normal through it unchanged; Cycles keeps that normal and roun
 Approximated and counted, with a line that says the node works in Cycles only. A bump amount of 0 builds nothing and says
 nothing. A line more, the node still by the thickness: a map on the thickness, roundedCorners_mode other than 0,
 roundedCorners_raytraced or roundedCorners_sameObjectOnly other than 1 (Cycles' node looks at its own object only). Not
-converted, "no bitmap below" as before: a VRayEdgesTex in any other slot, below another map (the rounding goes through some
-of them in V-Ray, above), as a normal map's bump, in a scene that renders with Corona, with a thickness of 0 or less.
+converted, as before, the first bitmap on its thickness or, without one, "no bitmap below": a VRayEdgesTex in any other
+slot, below another map (the rounding goes through some of them in V-Ray, above), as a normal map's bump, in a scene that
+renders with Corona, with a thickness of 0 or less.
 
 Seen only in files not committed (116 local scenes hold a class; maps counted as objects of the file):
 
