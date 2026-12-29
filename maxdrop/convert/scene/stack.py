@@ -271,7 +271,7 @@ def _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, met
 def _positions_fit(desc, data, offset, meters, node, refusal):
     """Whether reader MeshData data's positions fit single precision (_positions); an issue when they do not."""
     try:
-        _positions(data, offset, meters)
+        _positions(data, offset, meters, keep=False)
     except MeshError as exc:
         desc.issues.append((node, "%s: %s" % (refusal, exc)))
         return False
