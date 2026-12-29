@@ -21,6 +21,7 @@ from .meshes import normal_edges
 from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
 from .helpers import _point, build_planes, ON_PLANE
+from .booleans import Booleans, is_boolean
 from .stack import (
     _above, _class_name, _converted, _described, _displacements, _evaluated, _extruded, _Extrusions, _layer,
     _layer_descriptions, _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped,
@@ -95,6 +96,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     unseen = {}  # camera base object index -> why it is not built
     camera_params = {}  # camera base object index -> its values (convert.cameras.read_params)
     points = {}  # Point base object index -> its EmptyDisplay, or why its parameters cannot be read (_point)
+    booleans = Booleans(scene, stacks, meters, built, check, _base_mesh)
     planes = []  # the NodeDescriptions of the VRayPlanes, built once the rest of the scene is described
     mm = stored * 1000.0  # the thin lens is in the file's own unit
     for i in order:
@@ -196,6 +198,9 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 display = _point(scene, desc, points, base, i, meters)
             elif base is not None and scene.is_a(base, classids.SC_GEOMOBJECT, classids.VRAY_PLANE):
                 class_name, is_plane = _class_name(scene, base), True
+            elif base is not None and is_boolean(scene, base):
+                class_name = _class_name(scene, base)
+                desc.booleans[i] = booleans.of(base, _offset(t, i), i, name)
             elif base is not None:
                 class_name = _class_name(scene, base)
                 base = _stand(proxy_files, base)

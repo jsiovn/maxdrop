@@ -79,6 +79,9 @@ CORONA_PROXY = ClassId(0x2B0264BC, 0x05EC07F5)  # its mesh is in a .cgeo (conver
 VRAY_PLANE = ClassId(0x628140F6, 0x3BDB0E0C)  # endless: no mesh and no size in the file (convert/scene/helpers.py)
 POINT = ClassId(0x00002013, 0)  # a helper
 PRO_BOOLEAN = ClassId(0x31CEA620, 0x2257F993)  # a compound object, its result stored (reader/geometry.py)
+# Both are "Boolean" in the class directory. Neither stores a result; the newer one is not read
+BOOLEAN = ClassId(0x51DB4F2F, 0x1C596B1A)  # MAXScript's Boolean2 (reader/compounds.py)
+BOOLEAN_NEW = ClassId(0x7BC209AF, 0x01BBAC5F)  # MAXScript's Boolean3
 PF_SOURCE = ClassId(0x50320C9A, 0)  # the source of a Particle Flow, the one class of it outside PARTICLE_FLOW_PARTS
 # The second part of the ClassID of every other Particle Flow class: an operator's or a test's, the engine's own
 # objects' (docs/FORMAT.md, "Particle Flow"). The first part alone does not tell a class.
@@ -306,6 +309,8 @@ CLASSES = {
     (SC_GEOMOBJECT, VRAY_PLANE): "VRayPlane",
     (SC_HELPER, POINT): "Point",
     (SC_GEOMOBJECT, PRO_BOOLEAN): "ProBoolean",
+    (SC_GEOMOBJECT, BOOLEAN): "Boolean",
+    (SC_GEOMOBJECT, BOOLEAN_NEW): "Boolean",
     (SC_GEOMOBJECT, PF_SOURCE): "PF Source",
     (SC_GEOMOBJECT, BOX): "Box",
     (SC_GEOMOBJECT, SPHERE): "Sphere",

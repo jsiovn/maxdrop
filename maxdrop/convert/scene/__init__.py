@@ -18,6 +18,8 @@
     desc.render                         # convert.cameras RenderSettings (render size), None when not stored
     desc.placeholders                   # Counter: class name -> nodes built as an empty
     desc.particle_flow                  # Counter: class name -> nodes of a Particle Flow, not in desc.nodes
+    desc.booleans[node.index]           # BooleanDescription of a Boolean's node (its operands' meshes), or the reason
+                                        #   there is none
     desc.layers                         # LayerDescription per layer that holds a node, a parent before its children
     desc.unknown_controllers            # Counter: controller class name -> times met
     desc.issues                         # [(node object index, None for the whole scene or a scene-level label
@@ -238,7 +240,7 @@ from .descriptions import (
     EXPOSURE_CONTROL,
     ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, EmptyDisplay, LookAtDescription, _TRACK,
     NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description, MeshDescription, SplineDescription, CurveDescription,
-    LayerDescription, SceneDescription, blender_matrix, determinant3,
+    LayerDescription, SceneDescription, BooleanDescription, blender_matrix, determinant3,
 )
 from .meshes import (
     sharp_edges, open_edges, _open_loops, _merged_edges, rim_corners, _disjoint, mesh_area, valid_faces,
@@ -264,4 +266,5 @@ from .smoothed import _below, _cut, _polygons_part, _smoothed
 from .helpers import (
     PLANE, PLANE_LINE, NO_PLANE, ON_PLANE, MIN_SIDE, MAX_SIDE, point_display, world_box, plane_square, build_planes,
 )
+from .booleans import Booleans, is_boolean
 from .walk import describe, read, _base_mesh

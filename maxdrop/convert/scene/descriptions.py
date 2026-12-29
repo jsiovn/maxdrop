@@ -223,6 +223,16 @@ class LayerDescription:
         return "LayerDescription(%d, %r, parent=%r)" % (self.index, self.name, self.parent)
 
 
+class BooleanDescription(collections.namedtuple("BooleanDescription", "operation carried acting lines",
+                                                defaults=((),))):
+    """An older Boolean compound object as Blender's Boolean modifier takes it (convert.scene.booleans): operation, the
+    modifier's word for what acting does to carried (UNION, INTERSECT or DIFFERENCE); carried and acting, each the
+    MeshDescription of an operand in the space of the outermost Boolean's object, its offset baked, or the
+    BooleanDescription of an operand that is such an object itself; lines, what the report has to say of the operands'
+    meshes (on the outermost one)."""
+    __slots__ = ()
+
+
 class SceneDescription:
     """nodes in walk order, meshes {key: MeshDescription}, curves {key: CurveDescription}, lights {key:
     convert.lights.LightDescription} and cameras {key: convert.cameras.CameraDescription} in order of first use,
@@ -236,10 +246,11 @@ class SceneDescription:
     unknown_controllers and issues, particle_flow {class name: nodes} of the Particle Flow nodes that are in the file
     and not in nodes, proxies_missing the file name of each issue that says a proxy's file was not found
     (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded, drawn_knots
-    the knots counted against MAX_DRAWN_KNOTS."""
+    the knots counted against MAX_DRAWN_KNOTS, booleans {node index: its BooleanDescription, one for the nodes of one
+    object and offset, or the text of why it has none} of the nodes whose base object is a Boolean."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
                  "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
-                 "exposure", "proxies_missing", "textures_missing", "drawn_knots", "particle_flow")
+                 "exposure", "proxies_missing", "textures_missing", "drawn_knots", "particle_flow", "booleans")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
@@ -248,7 +259,7 @@ class SceneDescription:
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
         self.particle_flow = collections.Counter()
-        self.issues = []
+        self.issues, self.booleans = [], {}
         self.proxies_missing, self.textures_missing, self.drawn_knots = [], [], 0
 
     @property
