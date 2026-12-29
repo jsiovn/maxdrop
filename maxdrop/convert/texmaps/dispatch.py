@@ -21,8 +21,7 @@ from .maps_xyz import _noise
 _KEEP = {MIX: _mix, RGB_MULTIPLY: _rgb_multiply, COLOR_CORRECTION: _color_correction, COMPOSITE: _composite,
          classids.CORONA_COLOR: _corona_color, classids.CORONA_MIX: _corona_mix, classids.VRAY_COLOR: _vray_color,
          FALLOFF: _falloff, OUTPUT: _output_map, RGB_TINT: _rgb_tint, VRAY_COLOR2BUMP: _color2bump,
-         CHECKER: _checker, NOISE: _noise, CELLULAR: _cellular, GRADIENT: _gradient,
-         TILES: _tiles}
+         CHECKER: _checker, NOISE: _noise, CELLULAR: _cellular, GRADIENT: _gradient, TILES: _tiles}
 _PEEL = {VRAY_DIRT: _vray_dirt}
 
 # MaterialIR input -> its kind (normal and bump: MapRefs of their own)

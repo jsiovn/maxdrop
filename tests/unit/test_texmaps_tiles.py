@@ -156,6 +156,17 @@ class Brick(Checks):
                        for i in range(-10, 100) for j in range(-10, 100)]
                 self.assertEqual([p for p in uvs if _brick(numbers, *p) != tx.tiles_value(leaf, *p)], [])
 
+    def test_any_readable_numbers_draw(self):
+        """Whatever finite numbers a file holds, the node gets finite sizes above 0 and an offset within its range."""
+        for tiny in (0.0, 1e-47, 1e-20):
+            for count in ((1e-45, 1e5), (1e5, 1e-45), (1e-45, 1e-45)):
+                for shift in (0.5, -3.4e38, 1e-30, 0.5 - 1e-17):
+                    for gap in ((tiny, tiny), (tiny, 1e-9), (1e-9, tiny)):
+                        with self.subTest(count=count, gap=gap, shift=shift):
+                            b = tx.tiles_brick(tx.Tiles(tx.Mapping(), count, gap, shift))
+                            self.assertTrue(all(0.0 < x < math.inf for x in b.scale + (b.width, b.height)), b)
+                            self.assertTrue(b.mortar >= 0.0 and 0.0 <= b.offset <= 1.0, b)
+
     def test_a_stretched_axis_keeps_a_hairline(self):
         """An axis without a mortar beside one with: the joint left on it is 1 / 400 of the other's or less."""
         for gap, at in (((0.0, 0.02), (0.25, 0.1)), ((0.02, 0.0), (0.1, 0.2))):
