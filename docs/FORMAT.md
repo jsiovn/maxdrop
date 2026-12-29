@@ -1374,7 +1374,8 @@ FixtureSection: 30 beside a round angle of 15), 21 the auto-smooth threshold (ra
 A length, width or radius below 0, which only a script can set, is drawn as 0 (Circle, Arc, NGon, Rectangle and Ellipse
 at -10 on scratch; Helix, Star and Donut too). An animated parameter has no value in the old ParamBlock: the shape is a
 placeholder, "parameter 1 is animated (a controller)". An entry of the rendering or the interpolation block a controller
-holds only shapes the bevel or the resolution: 3ds Max's default is drawn, with a line.
+holds only shapes the bevel or the resolution: 3ds Max's default is drawn, with a line. The shapes drawn from a few
+values, a Text's letters too, may have 2^20 knots in one scene: the next one is a placeholder with a line.
 
 A rectangular section, as 3ds Max renders it (`snapshotAsMesh renderMesh:true`, shapes_more and probes): the width
 lies across the curve in its plane, the length along the plane's normal (a line along X: Y +-width / 2, Z +-length /
@@ -1450,11 +1451,11 @@ The parametric shapes are made by the reader the way 3ds Max makes them, fitted 
 
 ### Text, Helix, Star and Donut
 
-Read by `maxdrop/reader/shapes.py`, a Text's own chunk and its lines by `maxdrop/reader/shapes_text.py`
-(`tests/unit/test_shapes_text.py`). The fixture parametric_objects holds 2 to 4 of each, its
-`parametric_objects.params.jsonl` every parameter by index, its oracle 3ds Max's own knots; `tests/unit/test_shapes.py`
-compares the reader with both. The table gives the largest distance from the oracle's knots and vectors (file units,
-float32 text of the oracle: 5e-5 is its last digit).
+Read by `maxdrop/reader/shapes.py`, a Text's own chunk and its lines by `maxdrop/reader/shapes_text.py`. The fixture
+parametric_objects holds 2 to 4 of each, its `parametric_objects.params.jsonl` every parameter by index, its oracle
+3ds Max's own knots; `tests/unit/test_shapes.py` compares the reader with both, `tests/unit/test_shapes_text.py` holds
+the rules only scratch files show. The table gives the largest distance from the oracle's knots and vectors (file
+units, float32 text of the oracle: 5e-5 is its last digit).
 "Scratch" is a file of 3ds Max 2020 that is not committed, "local" one of the downloaded scenes (66 of the 67 that
 hold one of the six classes of the fixture read; seen only in files not committed). Superclass `0x40`, the rendering
 block at slot 0:
@@ -1475,8 +1476,8 @@ primitives_2017), in every local file and in a scratch save as 2018.
   float32: 1.15 turns are 46 segments (every fortieth of a turn up to 3 turns and 16 other counts from 0 to 1000 on
   scratch); knot i at f = i / n: angle 360 degrees x turns x f (backwards with direction 0), radius
   linear from radius 1 to radius 2, z = height x f^e for a bias below 0 and height x (1 - (1 - f)^e) above, e = 1 + 9
-  x |bias|. The vectors lie at a third of the way to the neighbour. Turns below 0 are drawn as 0, a bias past -1 or 1 as
-  that, a direction other than 1 clockwise (scratch).
+  x |bias|. The vectors lie at a third of the way to the neighbour.
+  Turns below 0 are drawn as 0, a bias past -1 or 1 as that, a direction other than 1 clockwise (scratch).
 - **Star**: a closed spline of 2 x points corners, corner i at i x 180 / points degrees: the even ones at radius 2,
   turned by distort, the odd ones at radius 1. Without fillets one knot per corner, its vectors at the knot. A corner
   with a fillet (fillet 1 at radius 1, fillet 2 at radius 2) is two Bezier knots at the fillet's length from it, the
@@ -1538,15 +1539,15 @@ layouts:
 | 255 (23) | older: `0x1000` font name and `0x1010` string, 8-bit text after its `u32` count, other characters as `\U+XXXX`; a glyph's `0x1000` is the character code, `0x10000000` + the code for an escape; CR and LF have a glyph too; no `0x1035`. Every character of every string has its glyph |
 | 65 (8) | the older one without any `0x1030`, on strings that are not empty: the outlines are not in the file, only a font could give them |
 
-The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. 3ds Max 2020 keeps this
-one when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one. MaxDrop
-places it by the rule above, a line in the report: its units are 1000 to the size too (23 characters that local files
-hold in one font in both layouts have the same advance and the same outline), CR and LF are taken as the newer layout
-marks them. That branch is checked on bytes built in a test alone: the fixture's glyphs rewritten into the older
-layout give the same knots (`tests/unit/test_shapes_text.py`). A Text without any `0x1030` whose string is not empty
-is a placeholder, "no outlines stored: only its font could draw them"; no font is looked up. Of 856 local Texts (41
-scenes, two more than above read) the reader builds 790, 304 of them of the older layout, and refuses the 66 without
-outlines.
+The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. 3ds Max 2020 keeps this one
+when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one.
+MaxDrop places it by the rule above, a line in the report: its units are 1000 to the size too (23 characters that
+local files hold in one font in both layouts have the same advance and the same outline), CR and LF are taken as the
+newer layout marks them. That branch is checked on bytes built in a test alone: the fixture's glyphs rewritten into
+the older layout give the same knots (`tests/unit/test_shapes_text.py`). A Text without any `0x1030` whose string is
+not empty is a placeholder, "no outlines stored: only its font could draw them"; no font is looked up. Of 856 local
+Texts (41 scenes, two more than above read) the reader builds 790, 304 of them of the older layout, and refuses the 66
+without outlines.
 
 ## Extrude
 
