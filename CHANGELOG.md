@@ -11,19 +11,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 ### Added
 
 - V-Ray proxies: a `.vrmesh` of the older V-Ray layout, common in downloaded scenes, is read as a newer one is, out of a
-  scene pack too: its proxies import as meshes where they were empties. A `.vrmesh` that holds 3ds Max's vertex
-  illumination or alpha is read too, without these two; it was refused ("mapping channel 998 has only one of its two
-  parts").
-- Scene packs: a pack unpacked by 1.4.0 is unpacked once more, into a new folder, when its folder lacks a `.vrmesh` the
-  scene's asset list names: 1.4.0 left the older layout out.
-- V-Ray proxies: in a scene whose proxies have more than 10.5 million face corners, those past the limit come in as the
-  preview V-Ray keeps in the `.vrmesh`: a simplified mesh with the material IDs, without UVs and smoothing. They were
+  scene pack too: its proxies import as meshes where they were empties. A pack unpacked by 1.4.0, which left the older
+  layout out, is unpacked once more, into a new folder, when its folder lacks a `.vrmesh` the scene's asset list names. A
+  `.vrmesh` that holds 3ds Max's vertex illumination or alpha is read too, without these two; it was refused ("mapping
+  channel 998 has only one of its two parts").
+- Proxies: in a scene whose proxies have more than 10.5 million face corners, the V-Ray proxies past the limit come in as
+  the preview V-Ray keeps in the `.vrmesh`: a simplified mesh with the material IDs, without UVs and smoothing. They were
   empties. A line in the report names each such file. A Corona proxy past the limit stays an empty: its file has no
-  preview mesh.
-- Import options: **Proxies** picks what proxies are made of. *Up to the Budget*, the default, is the limit above.
-  *Preview Meshes* builds every V-Ray proxy as its file's preview, light and fast; a Corona proxy, whose file has none,
-  comes in whole. *All* builds every proxy whole without a limit for the scene: a large one can need more memory than
-  the computer has.
+  preview mesh. The new import option **Proxies** picks what proxies are made of: *Up to the Budget*, the default, is that
+  limit; *Preview Meshes* builds every V-Ray proxy as its file's preview, light and fast, and a Corona proxy whole; *All*
+  builds every proxy whole without a limit for the scene: a large one can need more memory than the computer has.
 - Shapes: a Text imports as a curve, below an Extrude as a mesh, from the letter outlines the file stores, so its font
   need not be installed. It was an empty. A Text stored the way files of about 3ds Max 2013 to 2015 do is placed by the
   same rule, with a line in the report; one that holds no outlines stays an empty, and its line says so.
@@ -76,9 +73,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   the line "primitive: no parameter block (reference slot 0)". One with an animated parameter stays an empty, and its line
   names the parameter.
 - Primitives: a Sphere, Cylinder, Cone, Tube or Torus with a Slice whose angles are whole turns apart has the shape 3ds
-  Max gives it, most often the whole turn. From 360 to 0 degrees was a sliver without width.
-- Primitives: on a sliced Cylinder or Cone the mapping of the cut planes, and with Real-World Map Size that of a narrow
-  slice's caps, sits where 3ds Max has it.
+  Max gives it, most often the whole turn: from 360 to 0 degrees was a sliver without width. On a sliced Cylinder or Cone
+  the mapping of the cut planes, and with Real-World Map Size that of a narrow slice's caps, sits where 3ds Max has it.
 - Modifiers: an Edit Poly in which a move was begun and let go without moving anything is read. It was not applied, with
   a line that its edit cannot be read ("node data is not a container"). Its other operations now decide: it is applied
   when MaxDrop evaluates them all, else the report names the first one it does not.
