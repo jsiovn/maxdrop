@@ -2,9 +2,9 @@
 --
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
--- More procedural maps: Gradient Ramp beyond procedurals.ms and Tiles, which MaxDrop draws as nodes, and Speckle, Smoke,
--- Splat and Stucco, which it has no rule for. One Editable Poly box per Standard material, its diffuse map the map named
--- after the material.
+-- More procedural maps: Tiles, and Gradient Ramp beyond procedurals.ms, which MaxDrop draws as nodes; Speckle, Smoke,
+-- Splat and Stucco, which it has no rule for. One Editable Poly box per Standard material, its diffuse map the map
+-- named after the material.
 -- Gradient Ramps, three flags each, the middle one off the center where the curve counts:
 -- FixtureRampEaseIn, FixtureRampEaseInOut, FixtureRampEaseOut, FixtureRampSolid: Linear, interpolation type 1, 2, 3, 5,
 -- (20, 40, 200) at 0, (250, 200, 30) at 37, (60, 220, 120) at 100.

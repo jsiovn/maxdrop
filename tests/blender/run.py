@@ -90,8 +90,8 @@ VRay2SidedMtl lets light through).
 proxy_voxels: the VRayProxy objects of one file share its mesh, flip and scale make another one; each face on the
 material of its ID in 3ds Max's mesh, the instance with its own material. Imported again with each choice of the option
 Proxies (an enum of three, Up to the Budget its default): with All and Up to the Budget the default import's faces and
-report lines, with Preview Meshes the same objects with the faces of their files' previews and one line more in the
-report, with the number of files.
+report lines on proxies, with Preview Meshes the same objects with the faces of their files' previews and one such line
+more, with the number of files.
 proxies in a .zip with its .vrmesh damaged: imported, the proxies empties, the report says why.
 layers_nested: the objects below a hidden parent layer (one and two levels down) are out of the view layer, the one below a frozen parent layer cannot
 be selected, as the oracle's inherited layer flags say; only the flagged layers' own collections carry a flag.
