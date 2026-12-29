@@ -62,7 +62,8 @@ class Report:
     "color swatches"). materials_built is None when the import made no materials."""
     __slots__ = ("source", "unit", "meters", "nodes", "objects_built", "meshes_built", "curves_built",
                  "lights_built", "cameras_built", "scene_camera", "scene_camera_note", "render_size", "layers",
-                 "hidden_layers", "selection_sets", "hidden", "unrenderable", "frozen", "groups", "placeholders", "unknown_controllers", "modifiers",
+                 "hidden_layers", "selection_sets", "hidden", "unrenderable", "frozen", "groups", "placeholders",
+                 "unknown_controllers", "modifiers",
                  "modifiers_applied", "modifiers_converted",
                  "dropped_uv_layers", "unknown_controller_nodes", "geometry_errors", "issues", "pack", "pack_name",
                  "materials_built", "materials", "wrappers", "grey_materials", "undisplaced", "displacements", "maps_peeled", "maps_unsupported",
