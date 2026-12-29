@@ -114,7 +114,7 @@ class GeometryError(ChunkError):
 
 
 class OutOfDate(GeometryError):
-    """The file holds no result of a compound object that is valid at frame 0: nothing is damaged."""
+    """A compound object has no stored result that is known to be valid at frame 0."""
 
 
 class Asked:

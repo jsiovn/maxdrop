@@ -141,20 +141,25 @@ class Interval(unittest.TestCase):
     NAME = "FixtureProSubtract"
 
     def check_refused(self, *edits):
-        """The node a placeholder with the line, its mesh not read; the other ProBoolean built."""
-        with mock.patch.object(geometry, "read_editable_mesh", side_effect=geometry.read_editable_mesh) as read:
-            desc = conv.describe(changed(*edits), INCH)
+        """The node a placeholder with the line; the other ProBoolean built."""
+        desc = conv.describe(changed(*edits), INCH)
         node = next(n for n in desc.nodes if n.name == self.NAME)
         self.assertEqual((node.kind, node.mesh, node.class_name), (conv.EMPTY, None, "ProBoolean"))
         self.assertEqual(desc.placeholders["ProBoolean"], 1)
         self.assertEqual(lines_of(desc, self.NAME), [LINE])
-        self.assertEqual(read.call_count, 1)
         self.assertEqual(next(n for n in desc.nodes if n.name == "FixtureProMixed").kind, conv.MESH)
 
     def test_not_at_frame_0(self):
         for interval in (NEVER, (1, 160), (-160, -1), (160, -160)):
             with self.subTest(interval=interval):
                 self.check_refused(written(self.NAME, 0x0130, "<2i", *interval))
+
+    def test_the_interval_comes_before_the_mesh(self):
+        """A broken result that is not valid either: the interval's line, not the damage's."""
+        broken = written(self.NAME, 0x0912, "<I", 57, inside=0x0150)
+        self.check_refused(written(self.NAME, 0x0130, "<2i", *NEVER), broken)
+        lines = lines_of(conv.describe(changed(broken), INCH), self.NAME)
+        self.assertRegex(lines[0], "^geometry: .*bytes for 57 items")
 
     def test_at_frame_0(self):
         for interval in (FOREVER, (-160, 0), (0, 160)):
@@ -213,7 +218,7 @@ class Damaged(unittest.TestCase):
         def edit(data, scene):  # the last chunk of the result says it is longer than the result
             last = list(scene.chunk(base_of(scene, self.NAME)[1]).first(0x0150).children)[-1]
             struct.pack_into("<I", data, last.offset + 2, last.end - last.offset + 1000)
-        self.check_broken("", edit)
+        self.check_broken("ends after its parent, 1000 bytes past", edit)
 
     def test_the_limits_of_a_mesh(self):
         for cap, value, reason in (("MAX_VERTICES", 27, "28 vertices, more than the 27"),
@@ -226,6 +231,14 @@ class Damaged(unittest.TestCase):
 @unittest.skipIf(numpy is None, "numpy missing")
 class Uses(unittest.TestCase):
     """What takes the mesh: a carrier of no kind for the modifiers above, a mesh light."""
+
+    def test_the_carrier(self):
+        scene = changed()
+        for name in NAMES:
+            node, base = base_of(scene, name)
+            carrier = conv._base_mesh(scene, conv.SceneDescription(INCH), base, node, [0], None)
+            self.assertEqual((carrier.kind, carrier.order), (None, None), name)
+            self.assertIs(carrier.hidden, carrier.data.hidden, name)  # what a TurboSmooth above joins
 
     def test_a_smooth_above_one(self):
         """The Smooth of FixtureBoolNested's operand put between FixtureProMixed's node and its ProBoolean: refused, as

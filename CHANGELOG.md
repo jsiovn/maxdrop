@@ -34,7 +34,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   the Point is, and is no longer counted as a placeholder.
 - Compound objects: a ProBoolean imports as the mesh 3ds Max last made of it, with its smoothing, materials and mapping.
   It was an empty. One whose stored mesh does not hold at frame 0 still is, with a line in the report. Its operands are
-  not imported.
+  not imported. A V-Ray mesh light that picks a ProBoolean emits that mesh too.
 
 ### Fixed
 

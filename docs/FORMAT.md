@@ -2312,9 +2312,11 @@ Reference slots: 2k the operand k, 2k + 1 its transform controller.
 - MaxDrop reads `0x0150` as an Editable Mesh's container when frame 0 is in the interval, both ends counted
   (`read_pro_boolean`). Else, and without a result or an interval of 8 bytes, the node is a placeholder with the line
   `compound: not built: the ProBoolean's stored result is not valid at frame 0`. Operands, operations, matrices and
-  flags are not read. The local objects: 173 built, the 5 with the empty interval placeholders, none refused as
-  damaged. No fixture has an invalid interval: `tests/unit/test_compounds.py` changes the eight bytes in memory. What a
-  Smooth, Edit Mesh or Edit Poly makes of such a mesh was not measured: they are not applied above one.
+  flags are not read. The local objects (counted by node): 173 built, the 5 with the empty interval placeholders, none
+  refused as damaged. The 5 are instances of 2 objects, so the report has 2 lines, each on its object's first node, as
+  for any mesh. No fixture has an invalid interval: `tests/unit/test_compounds.py` changes the eight bytes in memory.
+  What the modifiers above make of such a mesh was not measured: a Smooth, Edit Mesh or Edit Poly is not applied, a
+  TurboSmooth or MeshSmooth joins its triangles across their hidden edges as an Editable Mesh's.
 
 ### The newer Boolean
 
