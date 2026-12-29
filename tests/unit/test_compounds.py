@@ -172,6 +172,13 @@ class Interval(unittest.TestCase):
         self.check_refused(renamed(self.NAME, 0x0130, 0x0131))
         self.check_refused(renamed(self.NAME, 0x0150, 0x0151))
 
+    def test_an_object_that_is_no_container(self):
+        def edit(data, scene):
+            offset = scene.chunk(base_of(scene, self.NAME)[1]).offset + 2
+            size, = struct.unpack_from("<I", data, offset)
+            struct.pack_into("<I", data, offset, size & 0x7FFFFFFF)
+        self.check_refused(edit)
+
     def test_an_interval_of_another_size(self):
         def two_chunks(data, scene):  # the 14 bytes of 0x0130: one of 2 bytes, then an empty one
             chunk = scene.chunk(base_of(scene, self.NAME)[1]).first(0x0130)
@@ -270,10 +277,19 @@ class Uses(unittest.TestCase):
             scene = changed(*edits)
             node, base = base_of(scene, name)
             found = conv._mesh_of(scene, conv.SceneDescription(INCH), scene.node(node).object, node, [0])
+            values = {lights.MESH_OBJECT: scene.node(node).object}
+            light = conv._emitter_mesh(scene, conv.SceneDescription(INCH), values, node, INCH, [0])
             if built:
                 self.assertEqual((found[0], len(found[1].loop_starts)), (base, 56))
+                # its area from the sidecar's triangles
+                want = sidecar()[name]
+                a, b, c = (numpy.asarray(want["verts"])[[f["v"][k] for f in want["faces"]]] for k in range(3))
+                area = numpy.linalg.norm(numpy.cross(b - a, c - a), axis=1).sum() / 2 * INCH * INCH
+                self.assertEqual((light[0], len(light[1].loop_starts), light[3:]), (base, 56, ((), ())))
+                self.assertAlmostEqual(light[2], area, delta=area * 1e-5)
             else:
                 self.assertEqual(found, lights.EMITTER_UNREAD % OUT_OF_DATE)
+                self.assertEqual(light, found)
 
 
 if __name__ == "__main__":
