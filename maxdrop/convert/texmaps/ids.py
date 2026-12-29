@@ -43,6 +43,7 @@ SRGB_TWICE = 5.0
 FALLOFF = classids.FALLOFF
 VRAY_DIRT = classids.VRAY_DIRT
 VRAY_COMP_TEX = classids.VRAY_COMP_TEX
+VRAY_EDGES_TEX = classids.VRAY_EDGES_TEX
 VRAY_COLOR2BUMP = classids.VRAY_COLOR2BUMP
 OUTPUT = classids.OUTPUT_MAP
 RGB_TINT = classids.RGB_TINT
@@ -173,6 +174,13 @@ CT_A, CT_B, CT_OPERATOR, CT_MULTIPLIER = 0, 1, 2, 3
 COMP_OPS = {0: BLEND_ADD, 1: BLEND_MINUS, 2: BLEND_DIFFERENCE, 3: BLEND_MULTIPLY, 4: BLEND_DIVIDE, 5: BLEND_MIN,
             6: BLEND_MAX}
 COMP_OVER, COMP_OVER_PREMULTIPLIED = 9, 10
+# VRayEdgesTex, the block with id 10 (docs/FORMAT.md; 10 the radius a script reads, not kept in the file, and what draws
+# lines, 2 to 6, are not read)
+VE_BLOCK, VE_THICKNESS, VE_RAYTRACED, VE_SAME_OBJECT, VE_MODE, VE_MAP, VE_MAP_ON = 10, 0, 7, 8, 9, 11, 12
+# The Radius of Blender's Bevel node per thickness: Cycles weighs what is near more than V-Ray does, whose normal turns
+# evenly from the thickness on. 1.6 is within 5.7 degrees of V-Ray at every distance from a 90 degree edge, 1.6 in the
+# mean, where 1 is up to 16.5 short; more is closer still but turns the normal past the thickness (maxdrop-0nh.31)
+BEVEL_REACH = 1.6
 # Mix, block 0: 1 lower, 2 upper (Use Curve's transition zone, 3ds Max's defaults 0.3 and 0.7)
 MIX_LOWER, MIX_UPPER = 1, 2
 # Checker, block 0: 0 soften, 1 / 2 color1 / 2, 3 / 4 map1 / 2, 5 / 6 their switches, 7 coords (its UVGen, a part)

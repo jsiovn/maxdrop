@@ -93,7 +93,8 @@ ColorRamp (a float through a ramp of constants), Noise and Cellular (a 3D map's 
 meters, UV units on a map channel),
 Remap (a float through a polyline: a Falloff's mix curve), Smoothstep (a Mix's curve on its
 mask), Adjust (a wrapper's Output), Tint, NormalMap (an image, its strength, flips, the map channel of
-its tangents, an additional Bump) and Bump (a height input and its strength). A map reached by
+its tangents, an additional Bump), Bump (a height input and its strength) and Bevel (edges rounded within a radius: a
+VRayEdgesTex'). A map reached by
 several paths is converted once per kind and depth, so a graph is a DAG of shared nodes; a graph larger than
 MAX_NODES when drawn as a tree is cut down to its first image (an issue).
 
@@ -195,6 +196,11 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   in its color (maxdrop-0nh.7, maxdrop-0nh.26), its alpha not carried: an issue at the root of a slot for minus and
   difference, counted as approximated, and one on a VRayLightMtl. Another operator, a source that is not set or a scene
   that renders with Corona: the first image below, counted as below, with an issue.
+- VRayEdgesTex -> Bevel by its thickness in meters (maps_vray), only as the map of a bump input itself, whose amount does
+  not scale it (0: no graph, nothing counted); approximated, counted, an issue (measured on edges of 90 degrees:
+  maxdrop-0nh.7; the factor BEVEL_REACH of Blender's node: maxdrop-0nh.31). A map on the thickness and the rounding's
+  other modes are an issue each. In any other input, below another map, without a thickness above 0 or in a scene that
+  renders with Corona: a class without a rule, as below.
 - Peeled to the first usable map below, an approximation counted by class: VRayColor2Bump (its map). An Output or RGB
   Tint without a map (or with it off) is drawn as over a white map, its own Output or tint applied; a VRayColor2Bump
   without a map (it has no switch) is the constant (0.5, 0.5, 1); neither is counted (3ds Max 2020 renderMap and V-Ray
@@ -228,7 +234,8 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   images are missing (_leveled).
 
 Each map object counts at most once in stats.peeled, stats.unsupported or stats.approximated (a procedural map
-drawn with Blender's own pattern, a Gradient Ramp without its noise or a flag's map), each issue once in stats.issues.
+drawn with Blender's own pattern, a Gradient Ramp without its noise or a flag's map, a VRayEdgesTex' rounded edges), each
+issue once in stats.issues.
 The file comes from anywhere: a reference cycle, a chain deeper than MAX_DEPTH, a reference to an object that is not
 a map or a damaged object end that branch (an issue), a shared map is converted once (no blow-up through repeated
 references), and unreadable Placement, Output or BitmapInfo chunks take the defaults. Those chunks are read by
@@ -253,7 +260,7 @@ from .ids import (
     STORED_RGB, _AS_STORED, SRGB, NON_COLOR, LINEAR, EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ, MAX_DEPTH,
     TILE_CENTER, UV_ORIGIN,
     MAX_NODES, SRGB_GAMMA, GAMMA_TOLERANCE, SRGB_TWICE, FALLOFF, VRAY_DIRT, VRAY_COMP_TEX, VRAY_COLOR2BUMP, OUTPUT,
-    RGB_TINT, MIX,
+    RGB_TINT, MIX, VRAY_EDGES_TEX,
     RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, GRADIENT, TILES, GRADIENT_RAMP, NORMAL_BUMP,
     CORONA_NORMAL, IMAGES,
     _NormalIds,
@@ -288,7 +295,8 @@ from .ids import (
     VD_RADIUS, VD_DISTRIBUTION, VD_SAME_OBJECT, VD_FALLOFF, VD_RADIUS_MAP, VD_RADIUS_ON, VD_OCCLUDED, VD_UNOCCLUDED,
     VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_OCCLUDED_AMOUNT, VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON, VD_UNOCCLUDED_AMOUNT,
     VD_RADIUS_AMOUNT, VD_MODE, DIRT_AMBIENT, DIRT_INNER, CT_A, CT_B, CT_OPERATOR, CT_MULTIPLIER, COMP_OPS, COMP_OVER,
-    COMP_OVER_PREMULTIPLIED,
+    COMP_OVER_PREMULTIPLIED, VE_BLOCK, VE_THICKNESS, VE_RAYTRACED, VE_SAME_OBJECT, VE_MODE, VE_MAP, VE_MAP_ON,
+    BEVEL_REACH,
     NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN,
     SCREEN, COLOR_DODGE, LINEAR_DODGE, SPOTLIGHT, SPOTLIGHT_BLEND, OVERLAY, SOFT_LIGHT, HARD_LIGHT, PIN_LIGHT, HARD_MIX,
     DIFFERENCE, EXCLUSION, HUE, SATURATION, COLOR_BLEND, VALUE, BLENDS, CC_REWIRE_MODE, CC_REWIRE, REWIRE_NONE,
@@ -299,7 +307,7 @@ from .ids import (
 from .ir import (
     Mapping, Crop, TexOutput, Image, Constant, Invert, Decode, Mix, Multiply, Blend, ColorCorrect, CompositeLayer,
     Composite, Facing, Checker, Gradient, ColorRamp, Coordinates, Noise, Cellular, Remap, Smoothstep, Adjust, Tint,
-    Bump, NormalMap, Tiles, TileTint, Occlusion, ImageAlpha,
+    Bump, NormalMap, Tiles, TileTint, Occlusion, ImageAlpha, Bevel,
     TextureGraphIR, TexmapStats, _Walk, _children,
     _has_decode, tree_size, images, first_image, channels,
 )
@@ -340,6 +348,7 @@ from .maps_cellular import (
 )
 from .maps_vray import (
     DIRT_PARAMS, dirt_reach, _unread, _dirt_distance, _dirt, _joined, _lerped, _map, _comp_alpha, _comp_tex,
+    EDGES_PARAMS, _edges,
 )
 from .dispatch import _KEEP, SLOT_KINDS
 from .graphs import MEAN_ROW, _kept, _leveled, texture_graphs

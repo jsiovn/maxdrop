@@ -304,6 +304,8 @@ def _normal_linked(tex, present):
             if isinstance(r, tx.NormalMap):
                 linked = linked or _fold(r.input, present) is MAP or (
                     r.bump is not None and _fold(r.bump.input, present) is MAP)
+            elif isinstance(r, tx.Bevel):
+                linked = True
             else:
                 linked = linked or _fold(r.input if isinstance(r, tx.Bump) else r, present) is MAP
     return linked

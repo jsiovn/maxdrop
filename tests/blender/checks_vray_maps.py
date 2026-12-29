@@ -2,8 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks of the nodes of V-Ray's utility maps: a VRayDirt's occlusion (bead maxdrop-0nh.25) and a VRayCompTex'
-operators (bead maxdrop-0nh.26) on hand-made graphs and as vray_utility_maps is imported. Nothing is rendered."""
+"""Checks of the nodes of V-Ray's utility maps: a VRayDirt's occlusion (bead maxdrop-0nh.25), a VRayCompTex' operators
+(bead maxdrop-0nh.26) and a VRayEdgesTex' rounded edges (bead maxdrop-0nh.31) on hand-made graphs and as
+vray_utility_maps is imported. Nothing is rendered."""
 import os
 import shutil
 import tempfile
@@ -222,5 +223,68 @@ def check_import_comp():
               and lines[0].startswith("Procedural maps drawn approximately") and "VRayCompTex 2" in lines[0]
               and all("operator %d: the material's color below it not converted" % op in line
                       for op, line in zip((1, 2), lines[1:])), lines)
+    finally:
+        empty_scene()
+
+
+def check_builder_edges():
+    """MaterialBuilder on hand-made IRs: a Bevel leaf alone, the surface's own normal in; over a normal map, that map's
+    normal in; the Translucent BSDF of a two-sided material takes the same normal as the shader."""
+    from maxdrop.build import materials as build_materials
+    from maxdrop.convert import materials as cm
+    from maxdrop.convert import texmaps as tx
+    empty_scene()
+    builder = build_materials.MaterialBuilder()
+    bevel = tx.TextureGraphIR(tx.Bevel(0.02), tx.BUMP)
+    tilted = tx.TextureGraphIR(tx.NormalMap(tx.Constant((0.6, 0.5, 0.9))), tx.NORMAL)
+
+    def made(textures, **more):
+        ir = cm.MaterialIR(182, "Edges", "test", **more)
+        ir.textures = textures
+        material = builder.make(ir)
+        return material, _from(_principled(material).inputs["Normal"])
+
+    try:
+        for label, textures in (("alone", {"bump": bevel}), ("over a normal map", {"normal": tilted, "bump": bevel})):
+            material, node = made(textures)
+            ok = node is not None and node.bl_idname == "ShaderNodeBevel" \
+                and abs(node.inputs["Radius"].default_value - 0.032) < 1e-7
+            check("builder edges: %s, a Bevel node at 1.6 times the radius" % label, ok)
+            below = _from(node.inputs["Normal"]) if ok else None
+            check("builder edges: %s, the normal it takes" % label, below is None if "normal" not in textures
+                  else below is not None and below.bl_idname == "ShaderNodeNormalMap")
+        material, node = made({"bump": bevel}, translucency=cm.Input(0.5))
+        leaf = next(n for n in material.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfTranslucent")
+        check("builder edges: a Translucent BSDF takes the same normal", node is not None
+              and _from(leaf.inputs["Normal"]) == node)
+    finally:
+        empty_scene()
+
+
+def check_import_edges():
+    """vray_utility_maps imported: the two VRayEdgesTex in a bump slot a Bevel node on the shader's Normal, no Bump node
+    in their trees, the three in a color slot nothing; what the report says of the five."""
+    empty_scene()
+    rounded = ("FixtureEdgesRound", "FixtureEdgesRoundPixels")
+    try:
+        result = bpy.ops.import_scene.maxdrop(filepath=FIXTURE)
+        check("import edges: finished", result == {'FINISHED'}, result)
+        for name in rounded + ("FixtureEdgesWorld", "FixtureEdgesPixels", "FixtureEdgesMap"):
+            material = bpy.data.materials[name]
+            node = _from(_principled(material).inputs["Normal"])
+            kinds = {n.bl_idname for n in material.node_tree.nodes}
+            if name in rounded:
+                check("import edges: %s a Bevel node, thickness 20 mm times 1.6" % name, node is not None
+                      and node.bl_idname == "ShaderNodeBevel" and not node.inputs["Normal"].is_linked
+                      and abs(node.inputs["Radius"].default_value - 0.032) < 1e-7 and "ShaderNodeBump" not in kinds, kinds)
+            else:
+                check("import edges: %s keeps the surface's normal" % name, node is None
+                      and "ShaderNodeBevel" not in kinds, kinds)
+        text = bpy.data.texts.get("MaxDrop Report")
+        lines = [x.strip() for x in text.as_string().splitlines() if "VRayEdgesTex" in x] if text is not None else []
+        check("import edges: the report counts the two drawn approximately and names all five",
+              any(x.startswith("Procedural maps drawn approximately") and "VRayEdgesTex 2" in x for x in lines)
+              and sum("rounded edges drawn with a Bevel node (Cycles only)" in x for x in lines) == 2
+              and sum("no bitmap below" in x for x in lines) == 3, lines)
     finally:
         empty_scene()

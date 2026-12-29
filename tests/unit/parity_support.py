@@ -98,10 +98,9 @@ def tone_operators(scene_, renderer):
 
 
 # {(superclass, class) of a map without a line in reader/owner_slots.py: its coords parameter}: Speckle, Smoke, Splat,
-# Stucco, VRayEdgesTex. The reader names no target where the file stores -1; test_materials_coords.py counts how often
+# Stucco. The reader names no target where the file stores -1; test_materials_coords.py counts how often
 UNNAMED_COORDS = {(classids.SC_TEXMAP, cid): pid for cid, pid in (
-    ((0x62C32B8A, 0), 7), ((0x0A845E7C, 0), 10), ((0x090B04F9, 0), 9), ((0x09312FBE, 0), 9),
-    ((0x275B64B5, 0x10D60363), 1))}
+    ((0x62C32B8A, 0), 7), ((0x0A845E7C, 0), 10), ((0x090B04F9, 0), 9), ((0x09312FBE, 0), 9))}
 
 
 def graph_roots(scene_, oracle):

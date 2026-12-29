@@ -19,7 +19,9 @@ class _Textures:
 
     def normal_root(self, n, depth, normal):
         """The Normal output of a normal or bump graph's root (normal when its images are missing); normal: a
-        normal to bump further, or None."""
+        normal to bump or bevel further, or None."""
+        if isinstance(n, tx.Bevel):
+            return self.bevel(n, depth, normal)
         if isinstance(n, tx.NormalMap):
             out = self.normal_map(n, depth + (1 if n.bump is not None else 0))
             out = normal if out is None else out
@@ -38,6 +40,14 @@ class _Textures:
         b.invert = n.strength < 0  # a negative bump amount inverts the height
         _in(b, "Strength").default_value = min(1.0, abs(n.strength))
         _in(b, "Distance").default_value = max(1.0, abs(n.strength))
+        if normal is not None:
+            self.links.new(normal, _in(b, "Normal"))
+        return _out(b, "Normal")
+
+    def bevel(self, n, depth, normal):
+        """A Bevel node over normal (None: the surface's), which EEVEE passes on as it is; its samples as created."""
+        b = self.node("ShaderNodeBevel", depth)
+        _in(b, "Radius").default_value = n.radius * tx.BEVEL_REACH
         if normal is not None:
             self.links.new(normal, _in(b, "Normal"))
         return _out(b, "Normal")

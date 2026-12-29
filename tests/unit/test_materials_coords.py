@@ -30,11 +30,11 @@ FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 # new fixture that holds such a map changes its number
 COMPARED = {(classids.BITMAP_TEX, 14): 85, (classids.VRAY_BITMAP, 31): 15, (classids.CHECKER, 7): 89,
             (classids.GRADIENT, 19): 7, (classids.NOISE, 12): 17, (classids.CELLULAR, 21): 2, (classids.DENT, 9): 1,
+            (classids.VRAY_EDGES_TEX, 1): 5,
             ((0x62C32B8A, 0), 7): 1}  # Speckle: the one whose index the file stores
 # {map class of UNNAMED_COORDS: how many the reader names no target for}, exact too: an owner_slots.py line for the
 # class moves its number to COMPARED and ends its line in UNNAMED_COORDS
-UNNAMED = {(0x62C32B8A, 0): 1, (0x0A845E7C, 0): 1, (0x090B04F9, 0): 1, (0x09312FBE, 0): 1,
-           (0x275B64B5, 0x10D60363): 5}
+UNNAMED = {(0x62C32B8A, 0): 1, (0x0A845E7C, 0): 1, (0x090B04F9, 0): 1, (0x09312FBE, 0): 1}
 
 
 class CoordinatesParity(unittest.TestCase):

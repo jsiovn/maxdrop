@@ -187,7 +187,8 @@ class Fixtures(unittest.TestCase):
         tex = classids.SC_TEXMAP  # keyed by superclass too: Checker's ClassId is Multi/Sub-Object's
         corpus_pids = {(tex, classids.OUTPUT_MAP, 0): 0,  # Output's map1: measured on corpus scene A only
                        (tex, classids.BITMAP_TEX, 14): 0, (tex, classids.CHECKER, 7): 0,  # coords: the stored indices
-                       (tex, classids.GRADIENT, 19): 0, (tex, classids.NOISE, 12): 0, (tex, classids.DENT, 9): 0}
+                       (tex, classids.GRADIENT, 19): 0, (tex, classids.NOISE, 12): 0, (tex, classids.DENT, 9): 0,
+                       (tex, classids.VRAY_EDGES_TEX, 1): 0}
         for (superclass, class_id), blocks in owner_slots.TABLE.items():
             for block_id, want in blocks.items():
                 with self.subTest(class_id=class_id, block=block_id):
@@ -195,8 +196,11 @@ class Fixtures(unittest.TestCase):
                     if class_id in corpus_only:
                         self.assertIsNone(found)
                         continue
-                    self.assertIsNotNone(found, "no fixture 0x0013 for this entry")
                     fixture = {pid: s for pid, s in want.items() if (superclass, class_id, pid) not in corpus_pids}
+                    if fixture:
+                        self.assertIsNotNone(found, "no fixture 0x0013 for this entry")
+                    else:
+                        found = found or {}  # only coords: the block has no table at all
                     self.assertEqual({pid: found.get(pid) for pid in fixture}, fixture)
                     for (sc, cid, pid), slot in corpus_pids.items():
                         if (sc, cid) == (superclass, class_id):

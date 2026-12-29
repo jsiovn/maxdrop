@@ -314,6 +314,13 @@ class Bump:
 
 
 @dataclasses.dataclass(frozen=True)
+class Bevel:
+    """A VRayEdgesTex' rounded edges, at the root of a bump input only: the normal turned from radius (meters) on, measured
+    from an edge, to halfway between the two faces at it. A leaf without a strength."""
+    radius: float
+
+
+@dataclasses.dataclass(frozen=True)
 class NormalMap:
     """A tangent-space normal image, its strength, its channel flips, the map channel of its tangents and an
     additional Bump (or None)."""
@@ -339,7 +346,8 @@ class TextureGraphIR:
 class TexmapStats:
     """peeled {class name: map objects peeled}, unsupported {class name: map objects without a usable map below},
     approximated {class name: procedural map objects drawn approximately (with Blender's own pattern, a Gradient
-    Ramp without its noise or a flag's map, a VRayDirt of another distribution or falloff than Blender's)}, issues
+    Ramp without its noise or a flag's map, a VRayDirt of another distribution or falloff than Blender's, a
+    VRayEdgesTex' rounded edges)}, issues
     [(object index, reason)]."""
     __slots__ = ("peeled", "unsupported", "approximated", "issues")
 

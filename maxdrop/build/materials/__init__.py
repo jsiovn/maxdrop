@@ -148,7 +148,9 @@ MULTIPLY_ADD by its spread),
 Remap (Float Curve, its points straight between them, not clipped; the Mix it
 drives does not clamp its factor), Smoothstep (Map Range SMOOTHSTEP, or a step: 1 - LESS_THAN), Adjust (a map's
 Output, as an image's), Tint (Separate Color, three scales, two adds), NormalMap (Normal Map node, flips through
-Separate / Combine Color), Bump (Bump node). A texture file that was not found (or does not load) keeps its Image
+Separate / Combine Color), Bump (Bump node), Bevel (Bevel node, its Radius BEVEL_REACH times the leaf's, over the normal
+map's result; Cycles only, EEVEE takes its Normal input as it is: 4.2, 4.5, 5.2).
+A texture file that was not found (or does not load) keeps its Image
 Texture node, without an image and not connected. The texture lookup (convert.textures) reports a file not found by
 name; the builder reports a file that does not load. The graph above the node carries on without it (a Mix gives its
 other side, but that of a Tiles whose tiles lost their image nothing, nor that of a VRayDirt whose unoccluded side did,

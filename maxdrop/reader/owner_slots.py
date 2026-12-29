@@ -35,9 +35,10 @@ TABLE = {
     (_MTL, classids.VRAY_MTL): {4: {100 + k: 7 + k for k in range(27)}},  # texmap_diffuse ... in the maps block
     # coords (Bitmap 14, Checker 7, Dent 9, Gradient 19, Noise 12): never in 0x0013, stored -1 in most fixture maps
     # (Dent's one: -1) and otherwise the owner's slot 0, the UVGen (Dent, Noise: the XYZGen) 3ds Max reports
-    # (maxdrop-zuw.3; the oracle's class of the target, maxdrop-zuw.4.1)
+    # (maxdrop-zuw.3; the oracle's class of the target, maxdrop-zuw.4.1). VRayEdgesTex 1, in its block 10, alike
     (_TEX, classids.BITMAP_TEX): {0: {14: 0, 15: 2}},
     (_TEX, classids.VRAY_BITMAP): {0: {31: 2}},
+    (_TEX, classids.VRAY_EDGES_TEX): {10: {1: 0}},
     (_TEX, classids.RGB_TINT): {0: {3: 1}},
     (_TEX, classids.MIX): {0: {6: 1, 7: 2, 8: 3, 12: 4}},
     (_TEX, classids.NOISE): {0: {12: 0, 2: 2, 3: 3, 13: 4}},

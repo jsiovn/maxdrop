@@ -2,19 +2,21 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The rules of VRayDirt (its two sides mixed by an Occlusion leaf) and VRayCompTex (two maps by an operator), as
-docs/FORMAT.md has them (measured by maxdrop-0nh.7)."""
-from ...reader import classids
+"""The rules of VRayDirt (its two sides mixed by an Occlusion leaf), VRayCompTex (two maps by an operator) and VRayEdgesTex
+(a Bevel leaf in a bump slot), as docs/FORMAT.md has them (measured by maxdrop-0nh.7)."""
+from ...reader import classids, pblock
 from ...reader.chunks import ChunkError
 from ...reader.classids import ClassId
+from .. import params
 from ..params import finite as _finite
 from .ids import (
     BLEND_ADD, BUMP, BUMP_RGB, COMP_OPS, COMP_OVER, COMP_OVER_PREMULTIPLIED, CT_A, CT_B, CT_MULTIPLIER, CT_OPERATOR,
     DATA, DIRT_AMBIENT, DIRT_INNER, NORMAL, VC_ALPHA, VD_DISTRIBUTION, VD_FALLOFF, VD_MODE, VD_OCCLUDED,
     VD_OCCLUDED_AMOUNT, VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_RADIUS, VD_RADIUS_AMOUNT, VD_RADIUS_MAP, VD_RADIUS_ON,
-    VD_SAME_OBJECT, VD_UNOCCLUDED, VD_UNOCCLUDED_AMOUNT, VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON,
+    VD_SAME_OBJECT, VD_UNOCCLUDED, VD_UNOCCLUDED_AMOUNT, VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON, VE_BLOCK, VE_MAP, VE_MAP_ON,
+    VE_MODE, VE_RAYTRACED, VE_SAME_OBJECT, VE_THICKNESS,
 )
-from .ir import Blend, Constant, Image, ImageAlpha, Mix, Multiply, Occlusion
+from .ir import Bevel, Blend, Constant, Image, ImageAlpha, Mix, Multiply, Occlusion
 from .maps import _other_side, _own_output, _sides, _vray_dirt, _weighed, _wrapper_input
 from .maps_color import _vray_color
 from .values import _constant_value, _flag, _num, blend_value
@@ -25,6 +27,9 @@ DIRT_PARAMS = ((VD_RADIUS, "radius", 1), (VD_DISTRIBUTION, "distribution", 1), (
                (VD_MODE, "mode", 1), (VD_OCCLUDED, "occluded color", 3), (VD_UNOCCLUDED, "unoccluded color", 3),
                (VD_OCCLUDED_AMOUNT, "occluded map amount", 1), (VD_UNOCCLUDED_AMOUNT, "unoccluded map amount", 1),
                (VD_RADIUS_AMOUNT, "radius map amount", 1))
+# (id, name in an issue, the one value measured, which V-Ray creates the map with) of what a VRayEdgesTex rounds by
+EDGES_PARAMS = ((VE_MODE, "rounded corners mode", 0), (VE_RAYTRACED, "rounded corners raytraced", 1),
+                (VE_SAME_OBJECT, "rounded corners of the same object only", 1))
 
 
 def dirt_reach(falloff):
@@ -205,3 +210,28 @@ def _comp_tex(conv, m, kind, walk, depth, chain):
         if op == COMP_OVER_PREMULTIPLIED and alpha != 1.0:
             result = _joined(BLEND_ADD, result, b)
     return _lerped(a, result, multiplier)
+
+
+def _edges(conv, m, kind, walk, depth, chain):
+    """A Bevel by the thickness in meters at the root of a bump input, approximated, counted, a line: Blender's node, in
+    Cycles only. The width type, the pixel width and the color change nothing there. A map on the thickness and a value of
+    EDGES_PARAMS that is not the one measured: a line, the Bevel by the thickness all the same. Peeled as a class without a
+    rule is in every other input (a color slot draws lines) and below another map, in a scene that renders with Corona
+    (not measured) and with a thickness that is not above 0."""
+    def line(text):
+        conv._issue(walk, m.index, "VRayEdgesTex %r: %s" % (m.name, text))
+
+    radius = params.num(m, VE_THICKNESS, VE_BLOCK, 0.0) * conv.meters
+    if kind != BUMP or len(chain) != 1 or conv.corona or not radius > 0.0:
+        return conv._peel_to_image(m, kind, walk, depth, chain, "no bitmap below")
+    line("rounded edges drawn with a Bevel node (Cycles only)")
+    above = m.param(VE_MAP, VE_BLOCK)
+    if isinstance(above, pblock.Reference) and above.index is not None and params.flag(m, VE_MAP_ON, VE_BLOCK, True):
+        line("the map on its thickness not converted")
+    for pid, name, measured in EDGES_PARAMS:
+        value = params.num(m, pid, VE_BLOCK, measured)
+        if value != measured:
+            line("%s %g not measured: drawn as %g" % (name, value, measured))
+    walk.approximated = True
+    conv._count(conv.stats.approximated, m)
+    return Bevel(radius)

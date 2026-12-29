@@ -26,17 +26,18 @@ from .ids import (
     VB_ACESCG, VB_AUTOMATIC, VB_COLOR_SPACE, VB_CROP_H, VB_CROP_MODE,
     VB_CROP_ON, VB_CROP_U, VB_CROP_V, VB_CROP_W, VB_FROM_MAX, VB_GAMMA, VB_INTENSITY, VB_INVERSE_GAMMA, VB_LINEAR,
     VB_MAP_TYPE, VB_MONO, VB_MULT, VB_RENDER_MULT, VB_RGB, VB_RGB_SPACE, VB_RGB_SPACE_BLOCK, VB_SOURCE, VB_SOURCE_ON,
-    VB_SRGB, VB_STANDARD, VERTEX_COLOR, VRAY_DIRT, WORLD_XYZ,
+    VB_SRGB, VB_STANDARD, VERTEX_COLOR, VRAY_DIRT, VRAY_EDGES_TEX, WORLD_XYZ,
 )
 from .ir import (
-    _has_decode, _Walk, Bump, Constant, Crop, Decode, first_image, Image, Invert, Mapping, Mix, Multiply, NormalMap,
-    TexmapStats, TexOutput, TextureGraphIR, tree_size,
+    _has_decode, _Walk, Bevel, Bump, Constant, Crop, Decode, first_image, Image, Invert, Mapping, Mix, Multiply,
+    NormalMap, TexmapStats, TexOutput, TextureGraphIR, tree_size,
 )
 from .values import (
     _auto_gamma, _constant_value, _flag, _num, _ref, _shown, _stored_mask, _stored_value, _vec, base_kind, colorspace,
 )
 from .maps import _black_white, CORONA_RENDERER, WHITE
 from .maps_pattern import checker_soft
+from .maps_vray import _map
 from .dispatch import _KEEP
 
 
@@ -144,6 +145,8 @@ class TexmapConverter:
         return False
 
     def _converted(self, ref, kind, value):
+        if kind == BUMP and ref.amount == 0.0 and not self.corona and _map(self, ref.index)[1] == VRAY_EDGES_TEX:
+            return None  # V-Ray rounds no edge there (maxdrop-0nh.7): nothing is lost, so nothing is said
         walk = _Walk()
         # a gamma-off color input mixed with its own value by an amount below 1: V-Ray mixes the stored values and the
         # display-referred scene shows the result decoded (maxdrop-6n0.6.18), as a Mix at a color root; a scale (a
@@ -172,6 +175,8 @@ class TexmapConverter:
         return out
 
     def _slot(self, root, ref, kind, value, walk):
+        if isinstance(root, Bevel):  # the slot's amount does not scale it (maxdrop-0nh.7)
+            return root
         amount = ref.amount
         if ref.invert:
             root = Invert(root)
