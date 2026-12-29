@@ -2,16 +2,17 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks of the nodes of V-Ray's utility maps: a VRayDirt's occlusion (bead maxdrop-0nh.25) on hand-made leaves and as
-vray_utility_maps is imported. Nothing is rendered."""
+"""Checks of the nodes of V-Ray's utility maps: a VRayDirt's occlusion (bead maxdrop-0nh.25) and a VRayCompTex'
+operators (bead maxdrop-0nh.26) on hand-made graphs and as vray_utility_maps is imported. Nothing is rendered."""
 import os
 import shutil
 import tempfile
 
 import bpy
 
+from .checks_ramp import _dangling
 from .core import check, close, empty_scene, ROOT
-from .nodes import _from, _input, _principled, _write_png
+from .nodes import _from, _input, _meaned, _principled, _write_png
 
 FIXTURE = os.path.join(ROOT, "tests", "fixtures", "vray_utility_maps.max")
 OPEN, CLOSED = [c / 255 for c in (200, 100, 50)], [c / 255 for c in (10, 20, 30)]
@@ -120,5 +121,97 @@ def check_import_dirt():
         check("import dirt: the report counts the four drawn approximately, and says why", len(lines) > 1
               and lines[0].startswith("Procedural maps drawn approximately") and "VRayDirt 4" in lines[0]
               and any("falloff 1.5 drawn as a hard end" in x for x in lines), lines)
+    finally:
+        empty_scene()
+
+
+def check_builder_comp():
+    """MaterialBuilder on hand-made IRs: a difference that goes below 0 and a product of an image and a color as one Mix
+    node each, not clamped and not floored; a float input the mean after the product; an image over a color by its own
+    alpha; without its file the other source, or the input's own value when that is a color."""
+    from maxdrop.build import materials as build_materials
+    from maxdrop.convert import materials as cm
+    from maxdrop.convert import texmaps as tx
+    from maxdrop.convert import textures as ct
+    empty_scene()
+    scratch = tempfile.mkdtemp(prefix="maxdrop-comp-")
+    builder = build_materials.MaterialBuilder()
+    own, red = (0.3, 0.4, 0.5), (1.0, 0.0, 0.0)
+
+    def made(root, slot="base_color", kind=tx.COLOR):
+        ir = cm.MaterialIR(181, "Comp", "test", base_color=cm.Input(own, cm.MapRef(1)),
+                           roughness=cm.Input(0.25, cm.MapRef(1)))
+        ir.textures = {slot: tx.TextureGraphIR(root, kind)}
+        return _principled(builder.make(ir)).inputs["Base Color" if slot == "base_color" else "Roughness"]
+
+    try:
+        png = os.path.join(scratch, "source.png")
+        _write_png(png)
+        found = tx.Image(1, "source.png", "source.png", "", ct.Found(png, ct.SCENE))
+        lost = tx.Image(2, "gone.png", "gone.png", "", None)
+        for op, blend in ((tx.BLEND_MINUS, 'SUBTRACT'), (tx.BLEND_MULTIPLY, 'MULTIPLY')):
+            node = _from(made(tx.Blend(op, found, tx.Constant(red))))
+            check("builder comp: %s one Mix node, neither clamped nor floored" % op, node.bl_idname == "ShaderNodeMix"
+                  and (node.blend_type, node.clamp_result) == (blend, False)
+                  and _input(node, "Factor_Float").default_value == 1.0
+                  and _from(_input(node, "A_Color")).bl_idname == "ShaderNodeTexImage"
+                  and close(list(_input(node, "B_Color").default_value)[:3], list(red), 1e-6), node.bl_idname)
+        node = _meaned(made(tx.Blend(tx.BLEND_MULTIPLY, found, tx.Constant(red)), "roughness", tx.DATA))
+        check("builder comp: a float input takes the mean of the product", node is not None
+              and node.bl_idname == "ShaderNodeMix" and node.blend_type == 'MULTIPLY')
+        for image, label in ((found, "found"), (lost, "not found")):
+            alpha = tx.Image(1, image.name, image.path, "", image.found, alpha=True)
+            socket = made(tx.Mix(tx.Constant(red), image, 0.0, alpha))
+            node = _from(socket)
+            if image is found:
+                ok = node is not None and _input(node, "Factor_Float").links[0].from_socket.name == "Alpha"
+            else:
+                ok = node is None and close(list(socket.default_value)[:3], list(red), 1e-6)
+            check("builder comp: an image %s over a color, by its alpha" % label, ok)
+        for op in (tx.BLEND_MINUS, tx.BLEND_MULTIPLY):
+            socket = made(tx.Blend(op, tx.Constant(red), lost))
+            check("builder comp: %s, an image not found and a color, the input's own value" % op, not socket.is_linked
+                  and close(list(socket.default_value)[:3], list(own), 1e-6), list(socket.default_value))
+            node = _from(made(tx.Blend(op, found, lost)))
+            check("builder comp: %s, an image not found and one found, that one" % op,
+                  node is not None and node.bl_idname == "ShaderNodeTexImage")
+    finally:
+        empty_scene()
+        for img in list(bpy.data.images):
+            bpy.data.images.remove(img)
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def check_import_comp():
+    """vray_utility_maps imported: each FixtureComp* the one color its operator gives of its two VRayColors, decoded as a
+    gamma-off scene shows it, a channel below 0 as 0; no node of the file left hanging; what the report says of them."""
+    empty_scene()
+    a, b, alpha = (0.8, 0.4, 0.1), (0.25, 0.5, 0.75), 0.7
+    want = {"FixtureComp0": [x + y for x, y in zip(a, b)], "FixtureComp1": [x - y for x, y in zip(a, b)],
+            "FixtureComp3": [x * y for x, y in zip(a, b)], "FixtureComp4": [x / y for x, y in zip(a, b)],
+            "FixtureComp9": [x * (1 - alpha) + y * alpha for x, y in zip(a, b)],
+            "FixtureComp10": [x * (1 - alpha) + y for x, y in zip(a, b)],
+            "FixtureCompHalf": [x + 0.5 * y for x, y in zip(a, b)]}
+    try:
+        result = bpy.ops.import_scene.maxdrop(filepath=FIXTURE)
+        check("import comp: finished", result == {'FINISHED'}, result)
+        for name, stored in want.items():
+            socket = _principled(bpy.data.materials[name]).inputs["Base Color"]
+            shown = [max(0.0, c) / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in stored]
+            check("import comp: %s the color of its operator" % name, not socket.is_linked
+                  and close(list(socket.default_value)[:3], shown, 1e-5), [list(socket.default_value), shown])
+        hanging = {}
+        for m in (m for m in bpy.data.materials if m.name.startswith("Fixture")):
+            nodes = m.node_tree.nodes  # a Mix by a number, as a VRayDirt's side with a map amount, is whole
+            hanging[m.name] = [n for n in _dangling(m) if nodes[n].bl_idname != "ShaderNodeMix"
+                               or not any(o.is_linked for o in nodes[n].outputs)]
+        check("import comp: no node of the file left hanging", len(hanging) == 25 and not any(hanging.values()),
+              {k: v for k, v in hanging.items() if v} or len(hanging))
+        text = bpy.data.texts.get("MaxDrop Report")
+        lines = [x.strip() for x in text.as_string().splitlines() if "VRayCompTex" in x] if text is not None else []
+        check("import comp: the report counts the two whose alpha shows, and says why", len(lines) == 3
+              and lines[0].startswith("Procedural maps drawn approximately") and "VRayCompTex 2" in lines[0]
+              and all("operator %d: the material's color below it not converted" % op in line
+                      for op, line in zip((1, 2), lines[1:])), lines)
     finally:
         empty_scene()

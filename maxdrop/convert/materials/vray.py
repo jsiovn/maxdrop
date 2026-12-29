@@ -5,6 +5,7 @@
 """The rules of VRayMtl, VRayLightMtl, VRayFastSSS2 and the V-Ray car paint materials."""
 import dataclasses
 
+from ...reader import classids
 from ..params import flag as _flag, num as _num
 from . import displacement
 from .ids import METAL_REFLECTION
@@ -78,9 +79,14 @@ def vray_mtl(conv, m, ir):
 
 def vray_light_mtl(conv, m, ir):
     """VRayLightMtl, block 0: 0 color, 1 multiplier, 2 / 3 texmap (on), 5 / 6 opacity_texmap (on), 9 / 11 / 10
-    displacement_texmap (on, multiplier: a factor)."""
+    displacement_texmap (on, multiplier: a factor). V-Ray weighs the texmap by its alpha, which a VRayCompTex makes
+    other than 1 from opaque maps (docs/FORMAT.md) and no graph carries: a line."""
     ir.base_color, ir.roughness, ir.specular = Input((0.0, 0.0, 0.0)), Input(1.0), Input(0.0)
-    ir.emission_color = Input(conv.rgb(m, 0, 0, (1.0, 1.0, 1.0)), conv.map_ref(m, 2, 3, None, 0, ir=ir))
+    texmap = conv.map_ref(m, 2, 3, None, 0, ir=ir)
+    ir.emission_color = Input(conv.rgb(m, 0, 0, (1.0, 1.0, 1.0)), texmap)
+    if texmap is not None and conv.is_class(texmap.index, classids.SC_TEXMAP, classids.VRAY_COMP_TEX):
+        conv.issue(m.index, "VRayLightMtl %r: its brightness can differ from V-Ray's: the alpha of its VRayCompTex not "
+                   "converted" % (m.name,), ir)
     ir.emission_strength = max(0.0, _num(m, 1, 0, 1.0))
     ir.alpha = Input(1.0, conv.map_ref(m, 5, 6, None, 0, ir=ir))
     displacement.slot(conv, m, ir, conv.map_ref(m, 9, 11, None, 0, ir=ir), vray=(0.0, _num(m, 10, 0, 1.0)))

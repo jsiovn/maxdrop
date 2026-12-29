@@ -2,16 +2,23 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The rule of VRayDirt: its two sides mixed by an Occlusion leaf (docs/FORMAT.md; measured by maxdrop-0nh.7)."""
+"""The rules of VRayDirt (its two sides mixed by an Occlusion leaf) and VRayCompTex (two maps by an operator), as
+docs/FORMAT.md has them (measured by maxdrop-0nh.7)."""
+import dataclasses
+
+from ...reader import classids
+from ...reader.classids import ClassId
 from ..params import finite as _finite
 from .ids import (
-    BUMP, BUMP_RGB, DATA, DIRT_AMBIENT, DIRT_INNER, NORMAL, VD_DISTRIBUTION, VD_FALLOFF, VD_MODE, VD_OCCLUDED,
+    BLEND_ADD, BUMP, BUMP_RGB, COMP_OPS, COMP_OVER, COMP_OVER_PREMULTIPLIED, CT_A, CT_B, CT_MULTIPLIER, CT_OPERATOR,
+    DATA, DIRT_AMBIENT, DIRT_INNER, NORMAL, VC_ALPHA, VD_DISTRIBUTION, VD_FALLOFF, VD_MODE, VD_OCCLUDED,
     VD_OCCLUDED_AMOUNT, VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_RADIUS, VD_RADIUS_AMOUNT, VD_RADIUS_MAP, VD_RADIUS_ON,
     VD_SAME_OBJECT, VD_UNOCCLUDED, VD_UNOCCLUDED_AMOUNT, VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON,
 )
-from .ir import Constant, Mix, Multiply, Occlusion
-from .maps import _own_output, _sides, _vray_dirt, _weighed
-from .values import _constant_value, _flag, _num
+from .ir import Blend, Constant, Image, Mix, Multiply, Occlusion
+from .maps import _other_side, _own_output, _sides, _vray_dirt, _weighed, _wrapper_input
+from .maps_color import _vray_color
+from .values import _constant_value, _flag, _num, blend_value
 
 
 # (id, name in an issue, how many numbers it is) of the parameters the drawn occlusion rests on
@@ -102,3 +109,90 @@ def _dirt(conv, m, kind, walk, depth, chain):
                                                      ((1.0, 1.0, 1.0), (0.0, 0.0, 0.0)))]
     occlusion = Occlusion(distance, mode == DIRT_INNER, _flag(m, VD_SAME_OBJECT, False))
     return _own_output(conv, m, Mix(sides[0], sides[1], 0.0, occlusion))
+
+
+def _joined(op, a, b):
+    """a op b as a Blend, two constants folded."""
+    va, vb = _constant_value(a), _constant_value(b)
+    return Blend(op, a, b) if va is None or vb is None else Constant(blend_value(op, va, vb))
+
+
+def _lerped(a, b, weight):
+    """a moved to b by weight, a number or an Image's alpha (without its file: a), constants folded."""
+    if not isinstance(weight, float):
+        return Mix(a, b, 0.0, weight)
+    if weight in (0.0, 1.0):
+        return b if weight else a
+    out = Mix(a, b, weight)
+    value = _constant_value(out)
+    return out if value is None else Constant(value)
+
+
+def _comp_alpha(conv, m, b, node, note):
+    """The alpha of a VRayCompTex's source B, map b of that node: a VRayColor's number, held within 0..1; a Bitmap's or
+    VRayBitmap's image as its alpha (how V-Ray takes it here is not measured); else 1, an opaque map's."""
+    cls = ClassId(*b.class_id)
+    if cls == classids.VRAY_COLOR:
+        alpha = float(_num(b, VC_ALPHA, 1.0))
+        held = min(1.0, max(0.0, alpha))
+        if held != alpha:
+            note("the alpha %g of source B drawn as %g" % (alpha, held))
+        return held
+    if isinstance(node, Image) and cls in (classids.BITMAP_TEX, classids.VRAY_BITMAP):
+        note("source B over A by its image's alpha (not measured)")
+        return dataclasses.replace(node, alpha=True, output=None)
+    return 1.0
+
+
+def _comp_tex(conv, m, kind, walk, depth, chain):
+    """A op B per channel on the values V-Ray holds, nothing clamped (COMP_OPS; a divisor of 0 leaves A, as Blender
+    divides: not measured), or B over A by B's alpha (_comp_alpha), then A moved to that by the multiplier (not stored: 1).
+    The map's own alpha is not converted. V-Ray shows the material's color through where it is below 1, so operators 1
+    and 2, whose alpha is 0 for opaque sources, are approximated, counted and have a line at the root of a slot. In a
+    float input the mean comes after the operation (_wrapper_input). Peeled to its first image, with a line: another
+    operator, a source that is not set, a scene that renders with Corona (none measured); a normal map's normal slot
+    without one. A source that converts to nothing: the other one (_other_side)."""
+    def note(text, approximated=True):
+        conv._issue(walk, m.index, "VRayCompTex %r: %s" % (m.name, text))
+        if approximated:
+            walk.approximated = True
+            conv._count(conv.stats.approximated, m)
+
+    if kind == NORMAL:
+        return conv._peel_to_image(m, kind, walk, depth, chain, "no bitmap below")
+    op = m.param(CT_OPERATOR, 0)
+    unset = next((name for pid, name in ((CT_A, "A"), (CT_B, "B")) if conv._on(m, pid, None) is None), None)
+    why = "not converted in a scene that renders with Corona" if conv.corona else \
+        "operator %r not converted" % (op,) if op not in COMP_OPS and op not in (COMP_OVER, COMP_OVER_PREMULTIPLIED) \
+        else "source %s not set" % unset if unset is not None else None
+    if why is not None:
+        image = conv._peel_to_image(m, kind, walk, depth, chain, why)
+        if image is not None:
+            note(why, False)
+        return image
+    inner, known, below = _wrapper_input(conv, kind), {}, None
+    if op not in COMP_OPS:
+        below = conv._get(conv._on(m, CT_B, None), walk, depth, chain)
+        if below is not None and ClassId(*below.class_id) == classids.VRAY_COLOR:
+            known[CT_B] = _vray_color(conv, below, inner, walk, depth, chain, alpha_used=True)
+    (a, b), lost = _sides(conv, m, ((CT_A, None), (CT_B, None)), inner, walk, depth, chain, known)
+    if _unread(m, CT_MULTIPLIER, 1):
+        note("multiplier %r not read: 1" % (m.param(CT_MULTIPLIER, 0),))
+    stored = float(_num(m, CT_MULTIPLIER, 1.0))
+    multiplier = min(1.0, max(0.0, stored))
+    if multiplier != stored:
+        note("multiplier %g drawn as %g" % (stored, multiplier))
+    if multiplier == 0.0:
+        return a
+    if any(lost):
+        return _other_side(conv, m, (a, b), walk)
+    if len(chain) == 1 and op in (1, 2):
+        note("operator %d: the material's color below it not converted" % op)
+    if op in COMP_OPS:
+        result = _joined(COMP_OPS[op], a, b)
+    else:
+        alpha = _comp_alpha(conv, m, below, b, note)
+        result = _lerped(a, b if op == COMP_OVER or alpha == 1.0 else Constant((0.0, 0.0, 0.0)), alpha)
+        if op == COMP_OVER_PREMULTIPLIED and alpha != 1.0:
+            result = _joined(BLEND_ADD, result, b)
+    return _lerped(a, result, multiplier)

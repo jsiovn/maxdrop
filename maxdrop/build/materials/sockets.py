@@ -36,7 +36,7 @@ COLOR, FLOAT = "color", "float"
 BLEND_OPS = {tx.BLEND_ADD: 'ADD', tx.BLEND_SUBTRACT: 'SUBTRACT', tx.BLEND_DIVIDE: 'DIVIDE', tx.BLEND_MIN: 'DARKEN',
              tx.BLEND_MAX: 'LIGHTEN', tx.BLEND_DIFFERENCE: 'DIFFERENCE', tx.BLEND_SCREEN: 'SCREEN',
              tx.BLEND_OVERLAY: 'OVERLAY', tx.BLEND_HARD_LIGHT: 'OVERLAY', tx.BLEND_LINEAR_BURN: 'ADD',
-             tx.BLEND_LINEAR_LIGHT: 'LINEAR_LIGHT'}
+             tx.BLEND_LINEAR_LIGHT: 'LINEAR_LIGHT', tx.BLEND_MINUS: 'SUBTRACT', tx.BLEND_MULTIPLY: 'MULTIPLY'}
 # never below 0 on the layers' magnitudes: no closing ABSOLUTE
 NON_NEGATIVE_BLENDS = (tx.BLEND_ADD, tx.BLEND_SUBTRACT, tx.BLEND_DIFFERENCE, tx.BLEND_LINEAR_BURN, tx.BLEND_BURN)
 # Composite blend mode -> the Mix node's blend type drawn at factor 1 (texmaps: AVERAGE, SPOTLIGHT, SPOTLIGHT_BLEND

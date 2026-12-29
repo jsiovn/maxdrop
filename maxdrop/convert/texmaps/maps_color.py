@@ -68,14 +68,15 @@ def _corona_color(conv, m, kind, walk, depth, chain):
     return conv._swatch(tuple(c * mult for c in swatch), kind)
 
 
-def _vray_color(conv, m, kind, walk, depth, chain):
+def _vray_color(conv, m, kind, walk, depth, chain, alpha_used=False):
     """VRayColor: its swatch (color, else red / green / blue) times rgb_multiplier, then to the power color_gamma
     (renderMap in 3ds Max: (100 gray, multiplier 2, gamma 2) -> 255 * (200 / 255) ^ 2), then made linear by the
     scene's rule like every swatch. In temperature mode color holds V-Ray's own temperature color, taken through
     the same rule (V-Ray 5.2 renders it the same with the gamma on and off: decoded with it off, as CoronaColor's
     temperature). A mono input takes the color, not the alpha (measured with a Mix mask); on a mask in a color
     graph the Constant is the scene's rule applied to the mean of the swatch, on a data input the mean as stored
-    (V-Ray 5.2: glossiness 0.251 for grey 64 in both modes), as every swatch constant's (_swatch)."""
+    (V-Ray 5.2: glossiness 0.251 for grey 64 in both modes), as every swatch constant's (_swatch). alpha_used: the map
+    above draws its alpha (a VRayCompTex's source B), so no line."""
     mode = m.param(VC_MODE, 0)
     v = m.param(VC_COLOR, 0)
     if not (isinstance(v, tuple) and len(v) >= 3 and all(_finite(c) for c in v[:3])):
@@ -100,7 +101,7 @@ def _vray_color(conv, m, kind, walk, depth, chain):
     if mode not in (None, 0, 1):
         conv._issue(walk, m.index, "VRayColor %r: color mode %r not converted: its color" % (m.name, mode))
     alpha = m.param(VC_ALPHA, 0)
-    if _finite(alpha) and alpha != 1.0:
+    if _finite(alpha) and alpha != 1.0 and not alpha_used:
         conv._issue(walk, m.index, "VRayColor %r: alpha %r not converted: 1" % (m.name, alpha))
     primaries = m.param(VC_PRIMARIES, 0)
     if primaries not in (None, 0):

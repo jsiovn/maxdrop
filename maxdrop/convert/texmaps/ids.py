@@ -42,6 +42,7 @@ SRGB_TWICE = 5.0
 # ClassIDs (texmap superclass), aliased from reader/classids.py.
 FALLOFF = classids.FALLOFF
 VRAY_DIRT = classids.VRAY_DIRT
+VRAY_COMP_TEX = classids.VRAY_COMP_TEX
 VRAY_COLOR2BUMP = classids.VRAY_COLOR2BUMP
 OUTPUT = classids.OUTPUT_MAP
 RGB_TINT = classids.RGB_TINT
@@ -111,9 +112,10 @@ BLEND_ADD, BLEND_SUBTRACT, BLEND_DIVIDE, BLEND_MIN, BLEND_MAX, BLEND_DIFFERENCE 
 BLEND_SCREEN, BLEND_OVERLAY, BLEND_HARD_LIGHT, BLEND_DODGE, BLEND_BURN, BLEND_LINEAR_BURN, BLEND_LINEAR_LIGHT = (
     "screen", "overlay", "hard_light", "dodge", "burn", "linear_burn", "linear_light")
 BLEND_EXCLUSION = "exclusion"
+BLEND_MINUS, BLEND_MULTIPLY = "minus", "multiply"  # VRayCompTex's: a - b not floored; a b whose mean comes after it
 BLEND_OPS = (BLEND_ADD, BLEND_SUBTRACT, BLEND_DIVIDE, BLEND_MIN, BLEND_MAX, BLEND_DIFFERENCE, BLEND_SCREEN,
              BLEND_OVERLAY, BLEND_HARD_LIGHT, BLEND_DODGE, BLEND_BURN, BLEND_LINEAR_BURN, BLEND_LINEAR_LIGHT,
-             BLEND_EXCLUSION)
+             BLEND_EXCLUSION, BLEND_MINUS, BLEND_MULTIPLY)
 # CoronaMix mixOperation (the names of Corona's Mix Operation list) -> Blend op (bottom op top), measured with
 # renderMap (maxdrop-em3.28, maxdrop-em3.117): 0 add, 1 subtract (bottom - top, at least 0), 3 divide (bottom /
 # top), 4 minimum, 5 maximum, 8 difference, 9 screen, 10 overlay, 11 color dodge, 12 color burn, 13 linear burn, 14
@@ -165,6 +167,12 @@ VD_RADIUS_MAP, VD_RADIUS_ON, VD_OCCLUDED, VD_UNOCCLUDED = 9, 10, 12, 13
 VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_OCCLUDED_AMOUNT = 14, 15, 16
 VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON, VD_UNOCCLUDED_AMOUNT, VD_RADIUS_AMOUNT, VD_MODE = 17, 18, 19, 20, 24
 DIRT_AMBIENT, DIRT_INNER = 0, 4
+# VRayCompTex, block 0 (docs/FORMAT.md). operator: COMP_OPS A op B, 9 B over A, 10 the same with B's color premultiplied;
+# 7, 8 and those above 10 are not known
+CT_A, CT_B, CT_OPERATOR, CT_MULTIPLIER = 0, 1, 2, 3
+COMP_OPS = {0: BLEND_ADD, 1: BLEND_MINUS, 2: BLEND_DIFFERENCE, 3: BLEND_MULTIPLY, 4: BLEND_DIVIDE, 5: BLEND_MIN,
+            6: BLEND_MAX}
+COMP_OVER, COMP_OVER_PREMULTIPLIED = 9, 10
 # Mix, block 0: 1 lower, 2 upper (Use Curve's transition zone, 3ds Max's defaults 0.3 and 0.7)
 MIX_LOWER, MIX_UPPER = 1, 2
 # Checker, block 0: 0 soften, 1 / 2 color1 / 2, 3 / 4 map1 / 2, 5 / 6 their switches, 7 coords (its UVGen, a part)
@@ -230,5 +238,6 @@ XYZ_SOURCES = reader_materials.XYZ_SOURCES  # stored coordinate source -> EXPLIC
 
 # the maps computed on the values the renderer holds in a gamma-off scene: at a color root in STORED under a Decode
 # (_convert_node), and those not a wrapper of their own (_wrapper_input) in a mask the mean of it decoded
-MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT, GRADIENT_RAMP, VRAY_DIRT)
+MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT, GRADIENT_RAMP, VRAY_DIRT,
+              VRAY_COMP_TEX)
 DISPLAY_MIXES = MASK_MIXES + (COLOR_CORRECTION, OUTPUT, RGB_TINT)

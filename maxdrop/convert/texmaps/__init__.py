@@ -78,8 +78,8 @@ color input mixes the input's own value as stored with its map in STORED, under 
 self-illumination of 40 with a VRayColor 220 at 50 % 0.510; a Standard's Diffuse Level other than 1 on its diffuse
 map, a scale, keeps the decoded mix, while _leveled's diffuse at level 1 takes the stored one: neither measured with
 an amount; an amount of 0 is the value alone). Inside a mask such a mix (MASK_MIXES: a Mix, Composite, CoronaMix,
-Falloff or VRayDirt, not black to white) is computed on the held values too, and the mask is the mean of it decoded
-(Decode mean; a Mix of greys 40 / 220 at 50 % as a mask 0.510, shown 0.223).
+Falloff, VRayDirt or VRayCompTex, not black to white) is computed on the held values too, and the mask is the mean of
+it decoded (Decode mean; a Mix of greys 40 / 220 at 50 % as a mask 0.510, shown 0.223).
 
 The graph's nodes (frozen dataclasses): Image (an image map: the file as the scene stores it, the one the texture lookup
 found, Mapping, Crop, TexOutput, color space, gamma, alpha), Constant, Invert, Decode (a gamma-off color mixed on
@@ -189,6 +189,12 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   the radius. Peeled to its unoccluded side (the map when on, else the color), counted as below: with an issue the modes
   that occlude reflections and a radius or falloff that is not usable; without one a normal, bump or displacement input
   (TexmapConverter.convert's shaded) and a VRayDirt that stores no radius. White in a scene that renders with Corona.
+- VRayCompTex -> source A joined to source B by its operator (maps_vray), as V-Ray holds them (MASK_MIXES), the mean after
+  it in a float input: a Blend (add, minus, difference, multiply, divide, min, max), or B over A by B's alpha (a
+  VRayColor's number, an image's alpha, approximated with an issue, else 1); then a Mix from A by its multiplier. Exact
+  in its color (maxdrop-0nh.7, maxdrop-0nh.26), its alpha not carried: an issue at the root of a slot for minus and
+  difference, counted as approximated, and one on a VRayLightMtl. Another operator, a source that is not set or a scene
+  that renders with Corona: the first image below, counted as below, with an issue.
 - Peeled to the first usable map below, an approximation counted by class: VRayColor2Bump (its map). An Output or RGB
   Tint without a map (or with it off) is drawn as over a white map, its own Output or tint applied; a VRayColor2Bump
   without a map (it has no switch) is the constant (0.5, 0.5, 1); neither is counted (3ds Max 2020 renderMap and V-Ray
@@ -245,7 +251,8 @@ from .ids import (
     ChunkError, COLOR, DATA, MASK, NORMAL, BUMP, FLOATS, DATA_RGB, BUMP_RGB, _RGB_KINDS, _BASE_KINDS, STORED,
     STORED_RGB, _AS_STORED, SRGB, NON_COLOR, LINEAR, EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ, MAX_DEPTH,
     TILE_CENTER, UV_ORIGIN,
-    MAX_NODES, SRGB_GAMMA, GAMMA_TOLERANCE, SRGB_TWICE, FALLOFF, VRAY_DIRT, VRAY_COLOR2BUMP, OUTPUT, RGB_TINT, MIX,
+    MAX_NODES, SRGB_GAMMA, GAMMA_TOLERANCE, SRGB_TWICE, FALLOFF, VRAY_DIRT, VRAY_COMP_TEX, VRAY_COLOR2BUMP, OUTPUT,
+    RGB_TINT, MIX,
     RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, GRADIENT, TILES, GRADIENT_RAMP, NORMAL_BUMP,
     CORONA_NORMAL, IMAGES,
     _NormalIds,
@@ -261,6 +268,7 @@ from .ids import (
     CM_MAP_BOTTOM, CM_COLOR_TOP, CM_COLOR_BOTTOM, CM_MASK, CM_MASK_ON, CM_TOP_ON, CM_BOTTOM_ON, CM_MULTIPLY, CM_MIX,
     CM_GAMMA, CM_SRGB, BLEND_ADD, BLEND_SUBTRACT, BLEND_DIVIDE, BLEND_MIN, BLEND_MAX, BLEND_DIFFERENCE, BLEND_SCREEN,
     BLEND_OVERLAY, BLEND_HARD_LIGHT, BLEND_DODGE, BLEND_BURN, BLEND_LINEAR_BURN, BLEND_LINEAR_LIGHT, BLEND_EXCLUSION,
+    BLEND_MINUS, BLEND_MULTIPLY,
     BLEND_OPS, CM_BLENDS, CM_OP_NAMES, CM_SRGB_GAMMA, CM_GAMMA_RANGE, CM_GAMMA_OPS, CM_OFFSET_SCALE, CORONA_KELVIN,
     BM_CLIP_U, BM_CLIP_V, BM_CLIP_W, BM_CLIP_H, BM_APPLY, BM_CROP_PLACE, BM_MONO, BM_RGB, BM_FILE, FO_COLOR1,
     FO_AMOUNT1, FO_MAP1, FO_ON1, FO_COLOR2, FO_AMOUNT2, FO_MAP2, FO_ON2, FO_TYPE, FO_DIRECTION, FO_IOR_OVERRIDE, FO_IOR,
@@ -278,7 +286,8 @@ from .ids import (
     TL_HOLES, TL_FADE, TL_ROUGHNESS, TL_ROW_EDIT, TL_COLUMN_EDIT, TL_MORTAR_MAP, TL_TILE_MAP, TILES_FLAWS,
     VD_RADIUS, VD_DISTRIBUTION, VD_SAME_OBJECT, VD_FALLOFF, VD_RADIUS_MAP, VD_RADIUS_ON, VD_OCCLUDED, VD_UNOCCLUDED,
     VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_OCCLUDED_AMOUNT, VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON, VD_UNOCCLUDED_AMOUNT,
-    VD_RADIUS_AMOUNT, VD_MODE, DIRT_AMBIENT, DIRT_INNER,
+    VD_RADIUS_AMOUNT, VD_MODE, DIRT_AMBIENT, DIRT_INNER, CT_A, CT_B, CT_OPERATOR, CT_MULTIPLIER, COMP_OPS, COMP_OVER,
+    COMP_OVER_PREMULTIPLIED,
     NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN,
     SCREEN, COLOR_DODGE, LINEAR_DODGE, SPOTLIGHT, SPOTLIGHT_BLEND, OVERLAY, SOFT_LIGHT, HARD_LIGHT, PIN_LIGHT, HARD_MIX,
     DIFFERENCE, EXCLUSION, HUE, SATURATION, COLOR_BLEND, VALUE, BLENDS, CC_REWIRE_MODE, CC_REWIRE, REWIRE_NONE,
@@ -328,6 +337,8 @@ from .maps_cellular import (
     CELL_ROUGHNESS, CELL_LACUNARITY, cellular_placement, cellular_power, cellular_ramp, _thresholds, _cellular_leaf,
     _cellular,
 )
-from .maps_vray import DIRT_PARAMS, dirt_reach, _unread, _dirt_distance, _dirt
+from .maps_vray import (
+    DIRT_PARAMS, dirt_reach, _unread, _dirt_distance, _dirt, _joined, _lerped, _comp_alpha, _comp_tex,
+)
 from .dispatch import _KEEP, SLOT_KINDS
 from .graphs import MEAN_ROW, _kept, _leveled, texture_graphs

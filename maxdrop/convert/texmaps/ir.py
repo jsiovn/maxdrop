@@ -118,7 +118,7 @@ class Blend:
     add a + b, subtract a - b floored at 0, divide a / b (a where b is 0, as Blender divides), min, max, difference
     |a - b|, screen 1 - (1 - a)(1 - b), overlay 2ab where a < 0.5 else 1 - 2(1 - a)(1 - b), hard light overlay(b, a),
     dodge a / (1 - b) at most 1 (1 where b is 1), burn 1 - (1 - a) / b at least 0 (0 where b is 0), linear burn
-    a + b - 1 at least 0, linear light a + 2b - 1, exclusion a + b - 2ab. Not clamped otherwise (CoronaMix's
+    a + b - 1 at least 0, linear light a + 2b - 1, exclusion a + b - 2ab, minus a - b, multiply a b. Not clamped otherwise (CoronaMix's
     formulas, drawn as they are: maxdrop-em3.161). A CoronaMix in sRGB mode is gamma 2.2 (the magnitudes of a
     negative layer, as Corona takes them: renderMap, maxdrop-em3.161)."""
     op: str

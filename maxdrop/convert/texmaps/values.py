@@ -11,8 +11,8 @@ from .. import colors, params
 from ..params import finite as _finite
 from .ids import (
     _AS_STORED, _BASE_KINDS, _RGB_KINDS, BLEND_ADD, BLEND_BURN, BLEND_DIFFERENCE, BLEND_DIVIDE, BLEND_DODGE,
-    BLEND_EXCLUSION, BLEND_HARD_LIGHT, BLEND_LINEAR_BURN, BLEND_LINEAR_LIGHT, BLEND_MAX, BLEND_MIN, BLEND_OVERLAY,
-    BLEND_SCREEN, BLEND_SUBTRACT, COLOR, CORONA_KELVIN, FLOAT_IMAGES, GAMMA_TOLERANCE, LINEAR, MASK, MAX_MULTIPLIER,
+    BLEND_EXCLUSION, BLEND_HARD_LIGHT, BLEND_LINEAR_BURN, BLEND_LINEAR_LIGHT, BLEND_MAX, BLEND_MIN, BLEND_MINUS,
+    BLEND_MULTIPLY, BLEND_OVERLAY, BLEND_SCREEN, BLEND_SUBTRACT, COLOR, CORONA_KELVIN, FLOAT_IMAGES, GAMMA_TOLERANCE, LINEAR, MASK, MAX_MULTIPLIER,
     NON_COLOR, SRGB, SRGB_GAMMA, SRGB_TWICE, STORED_RGB,
 )
 from .ir import Adjust, Constant, Decode, Mix, Tint
@@ -78,7 +78,8 @@ def blend_value(op, a, b, gamma=1.0):
              BLEND_DODGE: lambda: 1.0 if y == 1.0 else min(1.0, x / (1.0 - y)),
              BLEND_BURN: lambda: 0.0 if y == 0.0 else max(0.0, 1.0 - (1.0 - x) / y),
              BLEND_LINEAR_BURN: lambda: max(0.0, x + y - 1.0), BLEND_LINEAR_LIGHT: lambda: x + 2.0 * y - 1.0,
-             BLEND_EXCLUSION: lambda: x + y - 2.0 * x * y}[op]()
+             BLEND_EXCLUSION: lambda: x + y - 2.0 * x * y, BLEND_MINUS: lambda: x - y,
+             BLEND_MULTIPLY: lambda: x * y}[op]()
         r = min(MAX_MULTIPLIER, max(-MAX_MULTIPLIER, r))
         return abs(r) ** gamma if gamma != 1.0 else r
     if isinstance(a, tuple):
