@@ -181,10 +181,14 @@ class Planes(unittest.TestCase):
             self.assertGreater(numpy.dot(numpy.cross(b - a, c - b), normal), 0.0, n.name)
 
     def test_a_square_of_the_floor_centered_under_the_scene(self):
+        others = [n for n in self.desc.nodes if n.kind == conv.MESH and n.class_name != "VRayPlane"]
         low, high = (numpy.asarray(x) / self.desc.meters for x in helpers.world_box(scene_of(
-            {n.mesh: self.desc.meshes[n.mesh].positions for n in self.desc.nodes if n.name == "FixtureBox"},
-            [n for n in self.desc.nodes if n.name == "FixtureBox"])))
-        numpy.testing.assert_allclose((low, high), ((-5, -65, 0), (5, -55, 2)), atol=1e-4)  # the one other mesh
+            {n.mesh: self.desc.meshes[n.mesh].positions for n in others}, others)))
+        names = [n.name for n in others]
+        boxes = [(o["bbox_min"], o["bbox_max"]) for o in _oracle(FIXTURE)["nodes"] if o["name"] in names]
+        box = numpy.min([a for a, _b in boxes], axis=0), numpy.max([b for _a, b in boxes], axis=0)  # 3ds Max's
+        self.assertEqual(names, ["FixtureBox", "FixtureProSubtract", "FixtureProMixed"])
+        numpy.testing.assert_allclose((low, high), box, atol=1e-3)
         for n, o in self.cases:
             p = self.corners(n)
             for k in range(4):
@@ -192,7 +196,7 @@ class Planes(unittest.TestCase):
                 self.assertAlmostEqual(numpy.linalg.norm(edge) * self.desc.meters, 100.0, delta=1e-3)
                 self.assertAlmostEqual(numpy.dot(edge, after) / (edge @ edge), 0.0, places=5)
             m = numpy.asarray(o["object_transform"]).reshape(4, 3)
-            middle = numpy.array([[x, y, z] for x in (-5, 5) for y in (-65, -55) for z in (0, 2)]) - m[3]
+            middle = numpy.array([[x, y, z] for x, _y, _z in box for _x, y, _z in box for _x, _y, z in box]) - m[3]
             for axis in m[:2]:
                 along = middle @ (axis / numpy.linalg.norm(axis))
                 self.assertAlmostEqual((p.mean(axis=0) - m[3]) @ (axis / numpy.linalg.norm(axis)),

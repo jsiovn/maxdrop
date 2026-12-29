@@ -133,7 +133,8 @@ UV_LAYERS = {
         "FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"]}),
     # a box, an extruded Text, chamfer primitives (two with mapping off)
     "parametric_objects": collections.defaultdict(lambda: ["UVMap"], {"FixtureCBoxFlat": [], "FixtureCCylFlat": []}),
-    "compounds_helpers": {"FixtureBox": ["UVMap"]},  # its VRayPlanes: UVs not known; its compound objects are not read
+    # a box and the stored results of its two ProBooleans; its VRayPlanes: UVs not known; its Booleans are not read
+    "compounds_helpers": {"FixtureBox": ["UVMap"], "FixtureProSubtract": ["UVMap"], "FixtureProMixed": ["UVMap"]},
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
     "vray_utility_maps": ["UVMap"],  # V-Ray current
@@ -254,7 +255,7 @@ PLACEHOLDERS = {"stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
                 # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
-                "compounds_helpers": {"Boolean": 6, "ProBoolean": 2},
+                "compounds_helpers": {"Boolean": 6},
                 "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
                                   "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
                                   "ShapeStandard": 1, "DisplayParticles": 1},  # every node of its Particle Flow
@@ -566,6 +567,10 @@ PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVo
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
 PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
+# (vertices, faces) of the ProBooleans' stored results (compounds_helpers), from the sidecar too, and the edges its
+# smoothing groups make sharp
+COMPOUND_COUNTS = {"FixtureProSubtract": (26, 56), "FixtureProMixed": (28, 52)}
+SHARP_EDGES_PROXIES.update({"FixtureProSubtract": 39, "FixtureProMixed": 42})
 # (vertices, faces) of the squares VRayPlanes are built as (convert/scene/helpers.py): the oracle has none, and its box is
 # that of their icons
 PLANE_COUNTS = {"FixtureVRayPlane": (4, 1), "FixtureVRayPlaneBare": (4, 1)}

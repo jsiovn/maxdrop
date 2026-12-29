@@ -78,6 +78,7 @@ VRAY_PROXY = ClassId(0x6CF53873, 0x1FF85498)  # its mesh is in a .vrmesh (conver
 CORONA_PROXY = ClassId(0x2B0264BC, 0x05EC07F5)  # its mesh is in a .cgeo (convert/proxies.py)
 VRAY_PLANE = ClassId(0x628140F6, 0x3BDB0E0C)  # endless: no mesh and no size in the file (convert/scene/helpers.py)
 POINT = ClassId(0x00002013, 0)  # a helper
+PRO_BOOLEAN = ClassId(0x31CEA620, 0x2257F993)  # a compound object, its result stored (reader/geometry.py)
 
 # Lights (convert/lights/).
 VRAY_LIGHT = ClassId(0x3C5575A1, 0x5FD602DF)
@@ -288,6 +289,7 @@ CLASSES = {
     (SC_GEOMOBJECT, CORONA_PROXY): "CProxy",
     (SC_GEOMOBJECT, VRAY_PLANE): "VRayPlane",
     (SC_HELPER, POINT): "Point",
+    (SC_GEOMOBJECT, PRO_BOOLEAN): "ProBoolean",
     (SC_GEOMOBJECT, BOX): "Box",
     (SC_GEOMOBJECT, SPHERE): "Sphere",
     (SC_GEOMOBJECT, CYLINDER): "Cylinder",

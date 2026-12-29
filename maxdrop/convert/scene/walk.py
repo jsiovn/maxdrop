@@ -353,8 +353,8 @@ def _stand(proxy_files, base):
 def _base_mesh(scene, desc, base, node, built, check, proxy_files=None):
     """The convert.stackeval Carrier of base object base's mesh (an Editable Mesh, an Editable Poly or a primitive:
     its kind from the class, its order from it: stackeval.order_of; the file of a proxy that proxy_files, a
-    convert.proxies.Lookup, finds: no kind), None when the reader refuses it (an issue on node) or reads no mesh of
-    its class."""
+    convert.proxies.Lookup, finds, and a ProBoolean's stored result: no kind), None when the reader refuses it (an
+    issue on node) or reads no mesh of its class."""
     if proxy_files is not None and proxy_files.is_proxy(base):
         data, normals, lines = proxy_files.mesh(base, check)
         desc.issues.extend((node, x) for x in lines)
@@ -367,6 +367,9 @@ def _base_mesh(scene, desc, base, node, built, check, proxy_files=None):
                                                    check))
     try:
         data = geometry.read_mesh(scene, base, check)
+    except geometry.OutOfDate as exc:
+        desc.issues.append((node, "compound: not built: %s" % exc))
+        return None
     except geometry.GeometryError as exc:
         desc.issues.append((node, "geometry: %s" % exc))
         return None
