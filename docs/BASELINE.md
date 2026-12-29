@@ -840,10 +840,10 @@ were written down before anything was measured.
 The answer is yes. Four results are not as they were written down, and the owner should know them. Why none is a no:
 
 - **9 proxy files that 1.4.0 built whole are a preview now**, without UVs and smoothing (315 proxies in 5 scenes): their
-  textures no longer lie as they did. This is a step back for them, not foreseen, and it follows from two rules that do
-  what they are meant to: files of the older layout are read, so they count toward the budget of 10.5 million face
-  corners, and later files of the scene pass it. Every such proxy is a mesh, as the gate asks, its file is named in the
-  report, and the import option Proxies: All builds it whole.
+  textures no longer lie as they did. This is a step back for them, not foreseen: files of the older layout are read, so
+  they count toward the budget of 10.5 million face corners, and later files of the scene pass it. The gate's condition,
+  every proxy past the budget a mesh or a preview, holds. Counted proxy by proxy; 7,951 others that were empties are a
+  mesh or a preview. Each such file is named in the report, and the import option Proxies: All builds it whole.
 - **344 of the 893 Extrudes that sat above an unread shape are still not applied.** The shape below is read now, but
   most have an Edit Spline made on several splines at once between the two, the others an FFD or a Bend. They were
   empties and are curves, with the line 1.4.0 has for that: less than expected, nothing lost. 474 are applied, 75 are
