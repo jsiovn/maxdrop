@@ -31,6 +31,7 @@ chunks = importlib.import_module(_PKG + ".reader.chunks")
 classids = importlib.import_module(_PKG + ".reader.classids")
 compounds = importlib.import_module(_PKG + ".reader.compounds")
 controllers = importlib.import_module(_PKG + ".reader.controllers")
+modifiers = importlib.import_module(_PKG + ".reader.modifiers")
 stackeval = importlib.import_module(_PKG + ".convert.stackeval")
 
 FIXTURE = os.path.join(ROOT, "tests", "fixtures", "compounds_helpers.max")
@@ -244,10 +245,34 @@ class Damaged(unittest.TestCase):
             self.assertEqual(compounds.most_keys(changed(), below(UNION, 3)(changed())), 0)
 
 
-def leaves(d):
-    """The MeshDescriptions of a BooleanDescription, the carried ones first."""
-    return [md for part in (d.carried, d.acting)
-            for md in (leaves(part) if isinstance(part, conv.BooleanDescription) else [part])]
+def lines_of(desc, name):
+    index = next(n.index for n in desc.nodes if n.name == name)
+    return [r for i, r in desc.issues if i == index]
+
+
+def stacked(name, on_node=True):
+    """An edit: the Smooth of FixtureBoolNested's operand A, its derived object, between the node called name and its
+    object (on_node False: set on the older Boolean called name, whoever refers to that derived object)."""
+    def edit(data, scene):
+        derived, base = scene.refs(boolean_of(scene, NESTED))[0], boolean_of(scene, name)
+        chunk = scene.chunk(derived).first(REFS)
+        struct.pack_into("<i", data, chunk.payload_offset + chunk.payload_size - 4, base)
+        if on_node:
+            referring(name, base, derived)(data, scene)
+    return edit
+
+
+def referring(name, old, new):
+    """An edit: the node called name refers to object new where it referred to object old."""
+    def edit(data, scene):
+        chunk = scene.chunk(next(i for i in scene.walk() if scene.node(i).name == name))
+        for refs in (chunk.first(0x2034), chunk.first(0x2035)):
+            for off in range(0, 0 if refs is None else refs.payload_size - 3, 4):
+                if struct.unpack_from("<I", data, refs.payload_offset + off)[0] == old:
+                    struct.pack_into("<I", data, refs.payload_offset + off, new)
+                    return
+        raise AssertionError("%s does not refer to %d" % (name, old))
+    return edit
 
 
 def box(points):
@@ -295,12 +320,12 @@ class Described(unittest.TestCase):
             "FixtureBoolUnion": "UNION", "FixtureBoolIntersect": "INTERSECT", "FixtureBoolSubtract": "DIFFERENCE",
             "FixtureBoolReverse": "DIFFERENCE", "FixtureBoolNested": "DIFFERENCE"})
         for name in NODES:
-            self.assertEqual([md.name for md in leaves(self.found[name])], [name] * (3 if name == NESTED else 2))
+            self.assertEqual([md.name for md in self.found[name].meshes()], [name] * (3 if name == NESTED else 2))
             self.assertEqual(self.found[name].lines, (), name)
 
     def test_the_boxes(self):
         """Of a union the box of both meshes is the result's; what is cut lies inside the mesh that is carried."""
-        a, b = leaves(self.found[UNION])
+        a, b = self.found[UNION].meshes()
         numpy.testing.assert_allclose(box(numpy.concatenate((units(a), units(b)))), box(self.results[UNION]), rtol=0,
                                       atol=1e-4)
         for name, carried in (("FixtureBoolSubtract", True), ("FixtureBoolReverse", True), (NESTED, True),
@@ -319,7 +344,7 @@ class Described(unittest.TestCase):
         self.check_places(self.scene, d.acting.carried, (INNER, 0), (NESTED, 1))
         self.check_places(self.scene, d.acting.acting, (INNER, 1), (NESTED, 1))
         # its Smooth is evaluated: the one operand of the fixture with a modifier
-        self.assertEqual([[m.name for m in md.applied] for md in leaves(d)], [["Smooth"], [], []])
+        self.assertEqual([[m.name for m in md.applied] for md in d.meshes()], [["Smooth"], [], []])
 
     def check_places(self, scene, md, *path):
         """md is the mesh of the operand path[0] (its Boolean's name, its slot), placed through each Boolean of path."""
@@ -338,30 +363,37 @@ class Described(unittest.TestCase):
         self.assertIsInstance(d.carried, conv.BooleanDescription)
         self.check_places(scene, d.carried.acting, (INNER, 1), (NESTED, 0))
         self.check_places(scene, d.acting, (NESTED, 1))
+        self.assertEqual(d.modifiers(), (d.carried.carried, [("UNION", d.carried.acting), ("DIFFERENCE", d.acting)]))
+        self.assertEqual(d.meshes(), [d.carried.carried, d.carried.acting, d.acting])
 
     def test_a_mirrored_operand_keeps_its_faces_out(self):
         rows = [-1.0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
         d = conv.describe(changed(written(on(UNION), (B_MATRIX, B_ROWS), "<12f", *rows)), INCH)
         acting = d.booleans[self.index[UNION]].acting
-        whole = [volume(md) for name in NODES for md in leaves(self.found[name])]
+        whole = [volume(md) for name in NODES for md in self.found[name].meshes()]
         self.assertTrue(all(v > 0 for v in whole), whole)
         self.assertGreater(volume(acting), 0)
 
     def test_two_nodes_of_one_object_share_one(self):
-        def edit(data, scene):
-            node, other = (next(i for i in scene.walk() if scene.node(i).name == name)
-                           for name in (UNION, "FixtureBoolIntersect"))
-            old, new = scene.node(other).object, scene.node(node).object
-            chunk = scene.chunk(other)
-            for refs in (chunk.first(0x2034), chunk.first(0x2035)):
-                for off in range(0, 0 if refs is None else refs.payload_size - 3, 4):
-                    if struct.unpack_from("<I", data, refs.payload_offset + off)[0] == old:
-                        struct.pack_into("<I", data, refs.payload_offset + off, new)
-                        return
-            raise AssertionError("no reference to the object")
-        found = conv.describe(changed(edit), INCH).booleans
-        self.assertIsInstance(found[self.index[UNION]], conv.BooleanDescription)
-        self.assertIs(found[self.index[UNION]], found[self.index["FixtureBoolIntersect"]])
+        other = "FixtureBoolIntersect"
+        shared = referring(other, boolean_of(self.scene, other), boolean_of(self.scene, UNION))
+        desc = conv.describe(changed(shared), INCH)
+        d = desc.booleans[self.index[UNION]]
+        self.assertIsInstance(d, conv.BooleanDescription)
+        self.assertIs(d, desc.booleans[self.index[other]])
+        for md in d.meshes():
+            self.assertEqual(sorted(md.users), sorted((self.index[UNION], self.index[other])))
+
+    def test_two_nodes_of_one_object_with_other_materials(self):
+        """Meshes of their own: Blender's modifier takes no material that a slot links to an object."""
+        other, scene = "FixtureBoolIntersect", changed()
+        base, node = boolean_of(scene, UNION), scene.node(self.index[UNION])
+        made = booleans.Booleans(scene, modifiers.Modifiers(scene), INCH, [0], None, conv._base_mesh)
+        self.assertEqual(node.material, scene.node(self.index[other]).material)
+        a, b = made.of(base, None, node), made.of(base, None, scene.node(self.index[other]))
+        self.assertIs(a, b)
+        c = made.of(base, None, types.SimpleNamespace(index=node.index, name="", material=(node.material or 0) + 1))
+        self.assertFalse({md.key for md in a.meshes()} & {md.key for md in c.meshes()})
 
     def test_a_primitive_and_a_stored_result_as_operands(self):
         def base_of(name):
@@ -370,26 +402,126 @@ class Described(unittest.TestCase):
             d = conv.describe(changed(pointed(UNION, 0, base_of(name))), INCH).booleans[self.index[UNION]]
             self.assertEqual(len(d.carried.positions), vertices, name)
 
-    def test_nothing_else_moves(self):
-        """The nodes are placeholders as before and say nothing: no mesh and no line of theirs in the scene's."""
-        self.assertEqual(self.desc.placeholders, {"Boolean": 6})
-        mine = {self.index[name] for name in NODES + (NEW,)}
-        self.assertEqual({n.kind for n in self.desc.nodes if n.index in mine}, {conv.EMPTY})
-        self.assertFalse([issue for issue in self.desc.issues if issue[0] in mine])
-        self.assertFalse(mine & {u for md in self.desc.meshes.values() for u in md.users})
+    def test_the_nodes(self):
+        """A MESH that carries the description's first mesh; every mesh of it among the scene's, the node its user."""
+        self.assertEqual(self.desc.placeholders, {"Boolean": 1})
+        nodes = {n.name: n for n in self.desc.nodes}
+        for name in NODES:
+            meshes = self.found[name].meshes()
+            self.assertEqual((nodes[name].kind, nodes[name].mesh, nodes[name].class_name, lines_of(self.desc, name)),
+                             (conv.MESH, meshes[0].key, "Boolean", []))
+            for md in meshes:
+                self.assertIs(self.desc.meshes[md.key], md)
+                self.assertEqual(md.users, [nodes[name].index])
+        self.assertIs(self.found["FixtureBoolReverse"].meshes()[0], self.found["FixtureBoolReverse"].carried)
+        self.assertEqual((nodes[NEW].kind, nodes[NEW].mesh), (conv.EMPTY, None))
+        self.assertEqual(lines_of(self.desc, NEW), ["boolean: not built: the newer Boolean class is not read"])
+
+    def test_what_the_operands_say_is_named_once(self):
+        def edit(data, scene):  # a face of operand B that uses a vertex twice: left out
+            other = "FixtureBoolIntersect"
+            referring(other, boolean_of(scene, other), boolean_of(scene, UNION))(data, scene)
+        real = geometry.read_mesh
+
+        def read_mesh(scene, i, check=None):
+            data = real(scene, i, check)
+            if i == scene.refs(boolean_of(self.scene, UNION))[1]:
+                data.loop_vertices = data.loop_vertices.copy()
+                data.loop_vertices[1] = data.loop_vertices[0]
+            return data
+        with mock.patch.object(geometry, "read_mesh", read_mesh):
+            desc = conv.describe(changed(edit), INCH)
+        said = [r for name in (UNION, "FixtureBoolIntersect") for r in lines_of(desc, name)]
+        self.assertEqual(said, ["boolean: operand B: geometry: 1 faces with a repeated vertex or doubled, left out"])
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Above(unittest.TestCase):
+    """The modifiers of a node above its Boolean: the fixture has none, its one Smooth is put there."""
+
+    def described(self, kind=None, convert=True):
+        """FixtureBoolUnion's node under a modifier: the Smooth, or one whose class id reads as kind."""
+        with mock.patch.object(modifiers.Modifiers, "object_stack", self.stack(kind)) if kind else mock.MagicMock():
+            desc = conv.describe(changed(stacked(UNION)), INCH, convert_modifiers=convert)
+        return desc, next(n for n in desc.nodes if n.name == UNION)
+
+    @staticmethod
+    def stack(kind):
+        real = modifiers.Modifiers.object_stack
+
+        def object_stack(self, i):
+            st = real(self, i)
+            return st._replace(modifiers=tuple(m._replace(class_id=kind) for m in st.modifiers))
+        return object_stack
+
+    def test_one_that_is_evaluated_elsewhere(self):
+        desc, node = self.described()
+        self.assertEqual((node.kind, node.converted, node.applied, node.modifiers), (conv.MESH, (), (), ("Smooth",)))
+        self.assertEqual(lines_of(desc, UNION),
+                         ["modifiers: Smooth not applied: the file has no result of the Boolean below it"])
+
+    def test_a_uvw_map(self):
+        desc, node = self.described(classids.UVW_MAP)
+        self.assertEqual((node.kind, node.modifiers), (conv.MESH, ("Smooth",)))
+        self.assertEqual(lines_of(desc, UNION), ["uvw map: a UVW Map above a Boolean is not evaluated"])
+
+    def test_one_that_becomes_a_blender_modifier(self):
+        """A smoother: its shading is that of every operand's mesh, in the meshes' key."""
+        rules = importlib.import_module(_PKG + ".convert.modifiers")
+        for shading in (None, rules.SMOOTH, rules.CREASE):
+            made = rules.ModifierDescription(7, rules.SUBSURF, "Round", "TurboSmooth", True,
+                                             (("levels", 1), ("render_levels", 1)), None, shading)
+            with mock.patch.object(rules, "is_convertible", lambda m: m.name == "Smooth"), \
+                    mock.patch.object(rules, "convert", lambda _scene, m, *_args: (made._replace(index=m.index), [])), \
+                    mock.patch.object(stackeval, "entry", lambda _m: None):
+                desc, node = self.described()
+                left, plain = self.described(convert=False)
+            self.assertEqual([m.name for m in node.converted], ["Round"])
+            self.assertEqual((node.kind, node.modifiers), (conv.MESH, ()))
+            self.assertEqual(lines_of(desc, UNION), [booleans.ACT_ON_RESULT])
+            self.assertEqual((plain.kind, plain.converted, plain.modifiers), (conv.MESH, (), ("Smooth",)))
+            self.assertEqual(lines_of(left, UNION), [])
+            for md in desc.booleans[node.index].meshes():
+                self.assertEqual(md.key[4], shading)
+                self.assertEqual((md.creases, len(md.sharp_edges) > 0),
+                                 (shading == rules.CREASE, shading != rules.SMOOTH))
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Slots(unittest.TestCase):
+    """convert.materials.assign: the meshes of one Boolean have the slots of all their IDs, in one order."""
+
+    def test_the_slots_of_two_operands(self):
+        materials = importlib.import_module(_PKG + ".convert.materials")
+        desc = conv.describe(changed(), INCH)
+        node = next(n for n in desc.nodes if n.name == UNION)
+        own, acting = desc.booleans[node.index].meshes()
+        own.material_indices[:] = 4
+        acting.material_indices[:] = [0, 0, 2, 2, 4, 4]
+        irs = {0: object(), 4: object()}  # ID 2: no sub-material
+        conv_materials = types.SimpleNamespace(material_for=lambda _m, mid: irs.get(mid))
+        slots = materials.assign(desc, {}, conv_materials)
+        self.assertEqual(slots[own.key].slots, [[irs[0]], [None], [irs[4]]])
+        self.assertEqual(slots[acting.key].slots, slots[own.key].slots)
+        self.assertEqual(slots[own.key].indices.tolist(), [2] * 6)
+        self.assertEqual(slots[acting.key].indices.tolist(), [0, 0, 1, 1, 2, 2])
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Reasons(unittest.TestCase):
-    """Why a Boolean has no description; the other nodes are as without the change."""
+    """Why a Boolean has no description: a placeholder with that line; the other nodes are as without the change."""
 
     def reason(self, name, *edits, meters=INCH):
         whole, desc = conv.describe(changed(), meters), conv.describe(changed(*edits), meters)
         for a, b in zip(whole.nodes, desc.nodes):
-            self.assertEqual((a.name, a.kind, a.mesh), (b.name, b.kind, b.mesh))
-        self.assertEqual(whole.issues, desc.issues)
-        found = desc.booleans[next(n.index for n in desc.nodes if n.name == name)]
-        self.assertIsInstance(found, str)
+            self.assertEqual((a.name, a.kind, a.mesh) if a.name != name else (name, conv.EMPTY, None),
+                             (b.name, b.kind, b.mesh))
+        index = next(n.index for n in desc.nodes if n.name == name)
+        self.assertEqual([x for x in desc.issues if x[0] != index], whole.issues)
+        self.assertEqual(desc.placeholders, {"Boolean": 2})
+        found = desc.booleans[index]
+        self.assertEqual(lines_of(desc, name), ["boolean: not built: " + found])
+        self.assertFalse([md for md in desc.meshes.values() if index in md.users])
         return found
 
     def test_the_operation(self):
@@ -438,7 +570,7 @@ class Reasons(unittest.TestCase):
             desc = conv.describe(changed(*edits), INCH)
         found = {n.name: desc.booleans[n.index] for n in desc.nodes if n.index in desc.booleans}
         self.assertEqual(found[UNION], "operand A: operand A: operand A: more than 3 Booleans inside each other")
-        self.assertEqual(len(leaves(found["FixtureBoolIntersect"])), 4)  # the refusal is the row's, not the object's
+        self.assertEqual(len(found["FixtureBoolIntersect"].meshes()), 4)  # the refusal is the row's, not the object's
 
     def test_an_operand_without_a_mesh(self):
         def object_of(name):
@@ -471,11 +603,9 @@ class Reasons(unittest.TestCase):
         self.assertIsInstance(found[UNION], conv.BooleanDescription)
 
     def test_a_modifier_above_a_nested_one(self):
-        def edit(data, scene):  # the stack of operand A, a Smooth, set on the Boolean that is operand B
-            derived, inner = scene.refs(boolean_of(scene, NESTED))[0], boolean_of(scene, INNER)
-            chunk = scene.chunk(derived).first(REFS)
-            struct.pack_into("<i", data, chunk.payload_offset + chunk.payload_size - 4, inner)
-        self.assertEqual(self.reason(NESTED, edit), "operand A: Smooth above it is not evaluated")
+        """The stack of operand A, a Smooth, set on the Boolean that is operand B."""
+        self.assertEqual(self.reason(NESTED, stacked(INNER, on_node=False)),
+                         "operand A: Smooth above it is not evaluated")
 
     def test_an_evaluator_that_refuses(self):
         def edit(data, scene):  # the Smooth of operand A set on a ProBoolean, a mesh of no known kind
@@ -489,13 +619,12 @@ class Reasons(unittest.TestCase):
         """The first use of a stored mesh is free, as a node's; every further one counts."""
         twice = pointed(UNION, 1, lambda _s, refs: refs[0])
         scene = changed(twice)
-        built = [0]
-        made = booleans.Booleans(scene, importlib.import_module(_PKG + ".reader.modifiers").Modifiers(scene), INCH,
-                                 built, None, conv._base_mesh)
-        d = made.of(boolean_of(scene, UNION), None, 0, UNION)
+        built, node = [0], types.SimpleNamespace(index=0, name="", material=None)
+        made = booleans.Booleans(scene, modifiers.Modifiers(scene), INCH, built, None, conv._base_mesh)
+        d = made.of(boolean_of(scene, UNION), None, node)
         self.assertEqual(built, [len(d.acting.loop_vertices)])
-        self.assertIs(made.of(boolean_of(scene, UNION), None, 1, "another"), d)
-        made.of(boolean_of(scene, "FixtureBoolIntersect"), None, 0, "")
+        self.assertIs(made.of(boolean_of(scene, UNION), None, node), d)
+        made.of(boolean_of(scene, "FixtureBoolIntersect"), None, node)
         self.assertEqual(built, [len(d.acting.loop_vertices)])
         with mock.patch.object(booleans, "MAX_BUILT_CORNERS", 0):
             self.assertRegex(self.reason(UNION, twice), "^operand B: .* reach 0 face corners")
@@ -510,7 +639,7 @@ class Reasons(unittest.TestCase):
         made = booleans.Booleans(scene, None, INCH, [0], check, conv._base_mesh)
         with mock.patch.object(made, "_part", lambda i, place: booleans._Part(i, (), place, False)), \
                 self.assertRaises(Stop):
-            made.of(boolean_of(scene, UNION), None, 0, "")
+            made.of(boolean_of(scene, UNION), None, types.SimpleNamespace(index=0, name="", material=None))
         self.assertEqual(made.made, {})
 
 

@@ -169,6 +169,9 @@ VRayCompTex of vray_utility_maps as imported and as named in the report.
 displaced (checks_displaced.py): each node of the displacement fixtures that gets a Displace, its modifiers' order and
 levels, every vertex moved by the rule along its normal, the flat tops by the heights V-Ray and Corona gave; a build
 that fails after the textures, an image not found or not loaded, an import without UV maps or without materials.
+booleans (checks_booleans.py): the evaluated mesh of each older Boolean of compounds_helpers against 3ds Max's result in
+the sidecar (5e-4 units, 1e-4 of the volume), its hidden operand objects, moved with it, shown; another operation out of
+that bound; the faces' materials by their area per ID; the operands gone after a cancelled, undone or failed import.
 displacement output (checks_displacement_output.py): the materials of every fixture whose Material Output has a
 Displacement are those of a table by hand (DISPLACED_MATERIALS: method, space, Scale, Midlevel, Height), moving by the
 heights V-Ray and Corona gave; the report's counts; an image that does not load, the limits of the method and the

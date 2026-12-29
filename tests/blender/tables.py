@@ -121,7 +121,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "proxy_layouts": {"FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"], None: ["UVMap"]},
     # a box, an extruded Text, chamfer primitives (two with mapping off)
     "parametric_objects": {"FixtureCBoxFlat": [], "FixtureCCylFlat": [], None: ["UVMap"]},
-    # a box and the stored results of its ProBooleans; its VRayPlanes have none (check_plane); its Booleans are not read
+    # boxes, those of its Booleans' operands too, and the stored results of its ProBooleans; its VRayPlanes have none
+    # (check_plane)
     "compounds_helpers": ["UVMap"],
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
@@ -263,7 +264,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "parametric_objects": {"FixtureCBox": 0, "FixtureCBoxReal": 0, "FixtureCBoxFlat": 48,
                                       "FixtureCBoxSharp": 0, "FixtureCCyl": 0, "FixtureCCylSlice": 28,
                                       "FixtureCCylFlat": 63, "FixtureCCylSharp": 0, None: 12},
-               # its ProBooleans: the edges the sidecar's smoothing groups make sharp; its box
+               # its ProBooleans: the edges the sidecar's smoothing groups make sharp; its box and its Booleans' boxes
                "compounds_helpers": {"FixtureProSubtract": 39, "FixtureProMixed": 42, None: 12}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
@@ -514,6 +515,8 @@ HOLLOW.update({"Fixture" + k for k in ("Sphere17Slice", "Sphere17Squash", "Cylin
                                        "Tube17Slice", "Torus17", "Torus17Slice")})  # primitives_2017
 HOLLOW.update({"FixtureCCylSlice", "FixtureCCyl17", "FixtureCCyl17Slice"})  # sliced ChamferCyls
 HOLLOW.update({"FixtureProSubtract", "FixtureProMixed"})  # boxes cut by and joined with others
+HOLLOW.update({"FixtureBoolUnion", "FixtureBoolIntersect", "FixtureBoolSubtract", "FixtureBoolReverse",
+               "FixtureBoolNested"})  # the box each carries: the oracle's box is the result's
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
@@ -597,6 +600,13 @@ PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Mil
 PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
 # (vertices, faces) of the stored results of compounds_helpers' ProBooleans, from the sidecar as well
 COMPOUND_COUNTS = {"FixtureProSubtract": (26, 56), "FixtureProMixed": (28, 52)}
+# compounds_helpers' older Booleans: the operation of each Boolean modifier, the object's own first, then its operands'
+# (checks_booleans.py), and (vertices, faces) of the box each carries
+BOOLEANS = {"FixtureBoolUnion": ('UNION',), "FixtureBoolIntersect": ('INTERSECT',),
+            "FixtureBoolSubtract": ('DIFFERENCE',), "FixtureBoolReverse": ('DIFFERENCE',),
+            "FixtureBoolNested": ('DIFFERENCE', 'UNION')}
+COMPOUND_COUNTS.update({name: (8, 6) for name in BOOLEANS})
+BARE_MESHES.update(BOOLEANS)
 # (vertices, faces, side in meters) of the squares compounds_helpers' VRayPlanes are built as (checks_objects.check_plane):
 # the oracle has no counts, and its box is that of their icons
 PLANE_COUNTS = {"FixtureVRayPlane": (4, 1, 100.0), "FixtureVRayPlaneBare": (4, 1, 100.0)}

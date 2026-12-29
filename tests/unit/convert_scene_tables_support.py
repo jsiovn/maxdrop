@@ -133,8 +133,10 @@ UV_LAYERS = {
         "FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"]}),
     # a box, an extruded Text, chamfer primitives (two with mapping off)
     "parametric_objects": collections.defaultdict(lambda: ["UVMap"], {"FixtureCBoxFlat": [], "FixtureCCylFlat": []}),
-    # a box and the stored results of its two ProBooleans; its VRayPlanes: UVs not known; its Booleans are not read
-    "compounds_helpers": {"FixtureBox": ["UVMap"], "FixtureProSubtract": ["UVMap"], "FixtureProMixed": ["UVMap"]},
+    # a box, the stored results of its two ProBooleans and the boxes of its older Booleans' operands; its VRayPlanes:
+    # UVs not known
+    "compounds_helpers": {"Fixture" + k: ["UVMap"] for k in (
+        "Box", "ProSubtract", "ProMixed", "BoolUnion", "BoolIntersect", "BoolSubtract", "BoolReverse", "BoolNested")},
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
     "vray_utility_maps": ["UVMap"],  # V-Ray current
@@ -254,8 +256,7 @@ PLACEHOLDERS = {"stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
-                # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
-                "compounds_helpers": {"Boolean": 6},
+                "compounds_helpers": {"Boolean": 1},  # compounds_helpers: the newer Boolean class
                 "primitives_2017": {"Cylinder": 1}}  # the animated one (UNREAD_PRIMITIVES)
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
@@ -448,8 +449,9 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "environment_wrapped": ["light: %s is a Color Correction: not imported yet (environment -> World is later "
                                   "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")],
           "stack_epoly_b": [],
-          # its two VRayPlanes, over a scene smaller than the floor of their size
-          "compounds_helpers": ["plane: a VRayPlane has no end in 3ds Max: built as a square of 100 m"] * 2,
+          # FixtureBoolNew; its two VRayPlanes, over a scene smaller than the floor of their size
+          "compounds_helpers": ["boolean: not built: the newer Boolean class is not read"] +
+                               ["plane: a VRayPlane has no end in 3ds Max: built as a square of 100 m"] * 2,
           "primitives_2017": ["primitive: parameter 1 is animated (a controller)"]}  # its animated Cylinder's height
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
@@ -568,6 +570,10 @@ PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)
 # smoothing groups make sharp
 COMPOUND_COUNTS = {"FixtureProSubtract": (26, 56), "FixtureProMixed": (28, 52)}
 SHARP_EDGES_PROXIES.update({"FixtureProSubtract": 39, "FixtureProMixed": 42})
+# its older Booleans: each node carries a box and its operand objects are boxes; their result is Blender's
+BOOLEANS = {"FixtureBool" + k for k in ("Union", "Intersect", "Subtract", "Reverse", "Nested")}
+COMPOUND_COUNTS.update({name: (8, 6) for name in BOOLEANS})
+SHARP_EDGES_PROXIES.update({name: 12 for name in BOOLEANS})
 # (vertices, faces) of the squares VRayPlanes are built as (convert/scene/helpers.py): the oracle has none, and its box is
 # that of their icons
 PLANE_COUNTS = {"FixtureVRayPlane": (4, 1), "FixtureVRayPlaneBare": (4, 1)}

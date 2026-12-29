@@ -185,9 +185,14 @@ class Planes(unittest.TestCase):
         low, high = (numpy.asarray(x) / self.desc.meters for x in helpers.world_box(scene_of(
             {n.mesh: self.desc.meshes[n.mesh].positions for n in others}, others)))
         names = [n.name for n in others]
-        boxes = [(o["bbox_min"], o["bbox_max"]) for o in _oracle(FIXTURE)["nodes"] if o["name"] in names]
+        cut = [n for n in others if n.index in self.desc.booleans]  # the oracle's box is the result's
+        boxes = [(o["bbox_min"], o["bbox_max"]) for o in _oracle(FIXTURE)["nodes"]
+                 if o["name"] in names and o["name"] not in [n.name for n in cut]]
+        boxes.append([numpy.asarray(x) / self.desc.meters for x in helpers.world_box(scene_of(
+            {n.mesh: self.desc.meshes[n.mesh].positions for n in cut}, cut))])
         box = numpy.min([a for a, _b in boxes], axis=0), numpy.max([b for _a, b in boxes], axis=0)  # 3ds Max's
-        self.assertEqual(names, ["FixtureBox", "FixtureProSubtract", "FixtureProMixed"])
+        self.assertEqual(names, ["FixtureBox"] + ["FixtureBool" + k for k in (
+            "Union", "Intersect", "Subtract", "Reverse", "Nested")] + ["FixtureProSubtract", "FixtureProMixed"])
         numpy.testing.assert_allclose((low, high), box, atol=1e-3)
         for n, o in self.cases:
             p = self.corners(n)

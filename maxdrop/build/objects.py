@@ -85,9 +85,9 @@ SELF_TARGET = "it is aimed at itself"
 class Built:
     """objects {node index: Object}, meshes {mesh key: Mesh}, curves {curve key: Curve}, lights {light key:
     Light}, cameras {camera key: Camera}, dropped_uv_layers
-    (channels Blender had no room for), helpers (objects that are no node: the shear helper), materials {Max
-    material object index: Material}, emitters {emitter key: its Emission Material}, texts {(IES file name, text):
-    Text} (build.lights: one per file)."""
+    (channels Blender had no room for), helpers (objects that are no node: the shear helper, then the operands of
+    Booleans, which build.booleans adds), materials {Max material object index: Material}, emitters {emitter key: its
+    Emission Material}, texts {(IES file name, text): Text} (build.lights: one per file)."""
     __slots__ = ("objects", "meshes", "curves", "lights", "cameras", "dropped_uv_layers", "helpers", "materials",
                  "emitters", "texts")
 

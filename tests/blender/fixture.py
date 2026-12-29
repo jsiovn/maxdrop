@@ -13,12 +13,13 @@ from mathutils import Vector
 
 from .core import check, close, empty_scene, max_rows, objects_of, ROOT, world_of
 from .tables import (
-    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, COMPOUND_COUNTS, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED,
-    LIVE_COUNTS, MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLANE_NORMALS,
+    BARE_MESHES, BBOX_TOLERANCE, BOOLEANS, CLASS_NAMES, COMPOUND_COUNTS, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT,
+    JOINED, LIVE_COUNTS, MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLANE_NORMALS,
     PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
     SHARP_EDGES_DEFAULT, UNREAD_PRIMITIVES, UNREAD_SHAPES, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs, described
+from .checks_booleans import check_booleans
 from .checks_objects import (
     check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_plane,
     check_points, check_pro_boolean, check_render, check_shapes_more, edited_shape,
@@ -64,11 +65,15 @@ def run_fixture(path, modules):
     sheared = any(n.sheared and n.parent is None for n in desc.nodes)  # controllers: FixtureScaleAxis
     sections = [ob for ob in bpy.data.objects if ob.get("maxdrop_helper") == "section"]
     sectioned = sum(1 for cd in desc.curves.values() if cd.section is not None)
-    check("%s: one object per node, one empty per mirror object, one for top-level sheared nodes, one per section"
-          % name, len(desc.nodes) == len(nodes) == len(bpy.data.objects) - len(helpers) - len(shears) - len(sections)
-          and len(helpers) == mirrors and len(shears) == int(sheared) and len(sections) == sectioned,
-          "%d objects, %d nodes, %d mirror empties, %d shear empties, %d sections" % (
-              len(bpy.data.objects), len(nodes), len(helpers), len(shears), len(sections)))
+    operands = [ob for ob in bpy.data.objects if ob.get("maxdrop_helper") == "operand"]
+    acting = sum(len(BOOLEANS[n.name]) for n in desc.nodes if name == "compounds_helpers" and n.name in BOOLEANS)
+    others = len(helpers) + len(shears) + len(sections) + len(operands)
+    check("%s: one object per node, one empty per mirror object, one for top-level sheared nodes, one per section, one "
+          "per operand of a Boolean" % name, len(desc.nodes) == len(nodes) == len(bpy.data.objects) - others
+          and len(helpers) == mirrors and len(shears) == int(sheared) and len(sections) == sectioned
+          and len(operands) == acting,
+          "%d objects, %d nodes, %d mirror empties, %d shear empties, %d sections, %d operands" % (
+              len(bpy.data.objects), len(nodes), len(helpers), len(shears), len(sections), len(operands)))
     flow = sum(desc.particle_flow.values())
     check("%s: each node of the file placed or counted as a Particle Flow's" % name, len(nodes) + flow == in_file,
           "%d placed, %d counted, %d in the file" % (len(nodes), flow, in_file))
@@ -129,13 +134,16 @@ def run_fixture(path, modules):
         check(label + ": mesh object", ob.type == 'MESH', ob.type)
         if ob.type != 'MESH':
             continue
-        check_converted(label, ob, node, o, meters, desc)
+        if o["name"] not in BOOLEANS:  # check_booleans
+            check_converted(label, ob, node, o, meters, desc)
         mesh = ob.data
         mw = world_of(ob)
         world = [mw @ v.co for v in mesh.vertices]
         lo = [min(p[k] for p in world) / meters for k in range(3)]
         hi = [max(p[k] for p in world) / meters for k in range(3)]
-        if not o["modifiers"] and o["name"] not in PLAYED_PROXIES:
+        if o["name"] in BOOLEANS:
+            pass  # the oracle's box is the result's: check_booleans
+        elif not o["modifiers"] and o["name"] not in PLAYED_PROXIES:
             # the oracle's box is after the modifiers, the base mesh is built
             check(label + ": world bounding box", close(lo, o["bbox_min"], BBOX_TOLERANCE)
                   and close(hi, o["bbox_max"], BBOX_TOLERANCE),
@@ -236,6 +244,7 @@ def run_fixture(path, modules):
     if name == "compounds_helpers":
         check_points(path, desc, obs, nodes, meters)
         check_pro_boolean(path)
+        check_booleans(path, desc, obs, meters)
     if name == "extrude":
         kinds = [ob.type for ob in obs]
         check("extrude: thirteen meshes, the switched-off Extrude a curve",

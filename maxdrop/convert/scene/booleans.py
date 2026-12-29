@@ -6,7 +6,8 @@
 modifier does with them.
 
     booleans = Booleans(scene, stacks, meters, built, check, base_mesh)     # one per scene
-    d = booleans.of(base, offset, node, name)       # a BooleanDescription, or the text of why there is none
+    d = booleans.of(base, offset, node)             # a BooleanDescription, or the text of why there is none
+    key, converted = booleans.on_node(desc, node, offset, told, convert)    # the same in desc, for build/
 
 The file stores no result, so what is not measured cannot be checked against one: it is a reason, not a guess
 (docs/FORMAT.md, "The older Boolean"). An operand is an object with its modifiers: its mesh is the one a node of it
@@ -17,9 +18,10 @@ without a mesh is looked at before the first mesh is read. No bpy.
 import collections
 
 from ...reader import classids, compounds, controllers, shapes
-from .. import displace
-from .descriptions import _SPENT, BooleanDescription, ChunkError, MAX_BUILT_CORNERS, SceneDescription
-from .stack import _class_name, _described, _evaluated, _mapped_mesh, _Runs
+from .. import displace, modifiers as rules, stackeval, uvwmap
+from .descriptions import _SPENT, BOOLEAN, BooleanDescription, ChunkError, MAX_BUILT_CORNERS, SceneDescription
+from .rims import _shading
+from .stack import _class_name, _converted, _described, _evaluated, _mapped_mesh, _Runs
 
 MAX_DEPTH = 8  # Booleans inside each other, the outermost counted
 UNION, INTERSECT, DIFFERENCE = "UNION", "INTERSECT", "DIFFERENCE"  # as Blender's modifier names them
@@ -47,6 +49,12 @@ CLASS = "its class is not read: %s"
 MODIFIER = "%s above it is not evaluated"
 NO_FACES = "its mesh has no faces"
 
+# What the report says on a node
+NOT_BUILT = "boolean: not built: %s"
+UVW_MAP = "uvw map: a UVW Map above a Boolean is not evaluated"
+NOT_APPLIED = "modifiers: %s not applied: the file has no result of the Boolean below it"
+ACT_ON_RESULT = "boolean: the modifiers above it act on Blender's result, whose faces are not 3ds Max's"
+
 
 class _Refused(Exception):
     """An object that gets no description; the text is the reason."""
@@ -73,24 +81,59 @@ class Booleans:
         self.scene, self.stacks, self.meters = scene, stacks, meters
         self.built, self.check, self.base_mesh = built, check, base_mesh
         self.levels = {}  # Boolean object index -> its _Level, or the text of its refusal
-        self.made = {}  # (Boolean object index, node offset) -> BooleanDescription, or the text of its refusal
+        self.made = {}  # (Boolean object index, node offset, material, shading) -> BooleanDescription, or its refusal
         self.used = set()  # base objects an operand's mesh was made of
 
-    def of(self, base, offset, node, name):
-        """The BooleanDescription of Boolean object base with the object offset offset (None: the identity), its meshes
-        called name, or why it has none; the same one for every node of that object and offset."""
-        key = (base, offset)
+    def on_node(self, desc, node, offset, told, convert):
+        """(mesh key, ModifierDescriptions) of reader Node node, whose base object is a Boolean, with the object offset
+        offset: its description, or why there is none, in desc.booleans, its meshes in desc.meshes, its lines in
+        desc.issues; (None, ()) without one. The modifiers above it that become Blender modifiers act on Blender's
+        result; the others have no mesh to be evaluated on. told and convert as stack._converted's."""
+        i, issues, heard = node.index, [], set(told)
+        _stage, _ext, run, rest = _evaluated(self.scene, self.stacks, node, issues, i, False)
+        above = [m for m in run + rest if not uvwmap.is_uvwmap(m)]
+        converted, more = _converted(self.scene, above, self.meters, offset, heard, convert)
+        d = desc.booleans[i] = self.of(self.scene.object_stack(node.object).base, offset, node, _shading(converted))
+        if isinstance(d, str):
+            desc.issues.append((i, NOT_BUILT % d))
+            return None, ()
+        told |= heard
+        if len(above) < len(run + rest):
+            issues.append((i, UVW_MAP))
+        issues.extend((i, NOT_APPLIED % (_class_name(self.scene, m.index) or "a modifier")) for m in above
+                      if stackeval.entry(m) is not None and not displace.is_displacement(m))
+        meshes = d.meshes()
+        if not meshes[0].users:
+            issues.extend((i, "boolean: " + x) for x in d.lines)
+        for md in meshes:
+            desc.meshes[md.key] = md
+            md.users.append(i)
+        converted, lowered = rules.budget(converted, sum(len(md.loop_vertices) for md in meshes))
+        desc.issues.extend(issues + [(i, x) for x in more + lowered])
+        if converted:
+            desc.issues.append((i, ACT_ON_RESULT))
+        return meshes[0].key, converted
+
+    def of(self, base, offset, node, shading=None):
+        """The BooleanDescription of Boolean object base with the object offset offset (None: the identity) on reader
+        Node node, or why it has none; shading: _described's, a smoother's above it. One for every node of the same
+        object, offset, material and shading: Blender's modifier takes no material that a slot links to an object."""
+        key = (base, offset, node.material, shading)
         if key not in self.made:
             try:
-                self.made[key] = self._describe(base, offset, node, name)
+                self.made[key] = self._describe(key, node)
             except _Refused as exc:
                 self.made[key] = str(exc)
         return self.made[key]
 
-    def _describe(self, base, offset, node, name):
+    def _describe(self, key, node):
+        base, offset, _material, shading = key
         tree = self._tree(base, controllers.IDENTITY if offset is None else offset, "", ())
-        meshes = _Meshes(self, node, name)
-        return self._filled(tree, meshes)._replace(lines=tuple(meshes.lines))
+        meshes = _Meshes(self, node, shading)
+        d = self._filled(tree, meshes)._replace(lines=tuple(meshes.lines))
+        for n, md in enumerate(d.meshes()):
+            md.key, md.users = (BOOLEAN,) + key + (n,), []
+        return d
 
     def _tree(self, base, place, label, above):
         """The BooleanDescription of Boolean object base with a _Leaf where a mesh goes; place: of its space in the
@@ -186,8 +229,8 @@ class _Meshes:
     """The operands' meshes of one outermost Boolean, made by the functions that make a node's on a SceneDescription of
     their own; lines: what those said, each after its operand's label."""
 
-    def __init__(self, booleans, node, name):
-        self.booleans, self.node, self.name = booleans, node, name
+    def __init__(self, booleans, node, shading):
+        self.booleans, self.node, self.name, self.shading = booleans, node.index, node.name, shading
         self.into, self.runs, self.mapped = SceneDescription(booleans.meters), _Runs(), {}
         self.carriers = {}  # base object index -> its convert.stackeval Carrier
         self.lines = []
@@ -226,4 +269,5 @@ class _Meshes:
                            place, b.meters)
         if ran is None or ran.stop is not None:
             return None
-        return self.into.meshes[_described(self.into, ran, self.node, self.name, place, b.meters, check=b.check)]
+        return self.into.meshes[_described(self.into, ran, self.node, self.name, place, b.meters, self.shading,
+                                           b.check)]

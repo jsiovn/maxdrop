@@ -363,7 +363,8 @@ def wire(scene, desc, assets=None, files=None, renderer=None, uvs=True):
         found = move(f, scales(node.world), f.diagonal, desc.meters)
         d = notes = None
         if isinstance(found, Move):
-            notes = found.notes + ((BOX_NOTE,) if f.relative and node.converted else ())
+            notes = found.notes + ((BOX_NOTE,) if f.relative and (node.converted or node.index in desc.booleans)
+                                   else ())
             if f.span != 0.0:
                 ir = tex.convert(MapRef(f.texmap), texmaps.DATA)
                 d = _displace(f, found, ir, desc.meshes[node.mesh], uvs)

@@ -9,6 +9,9 @@ from ...reader import chunks
 
 
 MESH, CURVE, EMPTY, LIGHT, CAMERA = "MESH", "CURVE", "EMPTY", "LIGHT", "CAMERA"
+# the key of an operand's mesh: (BOOLEAN, the outermost Boolean object's index, its node's offset, material and shading,
+# n), n 0 for the one the node carries
+BOOLEAN = "boolean"
 # an emitter mesh's key: (EMITTER, light base, mesh base object index, the light node's offset); a cylinder
 # CoronaLight's: (EMITTER, light base, light base, None)
 EMITTER = "emitter"
@@ -232,6 +235,23 @@ class BooleanDescription(collections.namedtuple("BooleanDescription", "operation
     meshes (on the outermost one)."""
     __slots__ = ()
 
+    def modifiers(self):
+        """(the MeshDescription of the object, [(operation, what acts on it)] in the order of its modifiers): the
+        operations of an operand that is carried come before the one it is an operand of."""
+        out, d = [], self
+        while isinstance(d, BooleanDescription):
+            out.append((d.operation, d.acting))
+            d = d.carried
+        return d, out[::-1]
+
+    def meshes(self):
+        """The MeshDescriptions of the operands, the object's own first."""
+        md, modifiers = self.modifiers()
+        out = [md]
+        for _operation, acting in modifiers:
+            out.extend(acting.meshes() if isinstance(acting, BooleanDescription) else [acting])
+        return list(dict.fromkeys(out))
+
 
 class SceneDescription:
     """nodes in walk order, meshes {key: MeshDescription}, curves {key: CurveDescription}, lights {key:
@@ -246,8 +266,8 @@ class SceneDescription:
     unknown_controllers and issues, particle_flow {class name: nodes} of the Particle Flow nodes that are in the file
     and not in nodes, proxies_missing the file name of each issue that says a proxy's file was not found
     (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded, drawn_knots
-    the knots counted against MAX_DRAWN_KNOTS, booleans {node index: its BooleanDescription, one for the nodes of one
-    object and offset, or the text of why it has none} of the nodes whose base object is a Boolean."""
+    the knots counted against MAX_DRAWN_KNOTS, booleans {node index: its BooleanDescription, whose meshes are in meshes
+    too, or the text of why it has none} of the nodes whose base object is a Boolean."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
                  "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
                  "exposure", "proxies_missing", "textures_missing", "drawn_knots", "particle_flow", "booleans")

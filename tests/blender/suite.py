@@ -12,6 +12,7 @@ import traceback
 import bpy
 
 from .core import argv, check, ROOT
+from .checks_booleans import check_boolean_cleanup, check_boolean_materials
 from .checks_objects import check_camera_settings, check_ignore_option
 from .checks_lights import (
     check_dome_undo, check_ies_cleanup, check_ies_light, check_light_nodes, check_light_spread, check_spread_cancel,
@@ -211,6 +212,8 @@ def main():
                                  ("light texture", check_light_texture),
                                  ("spread cancel", lambda: check_spread_cancel(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_mesh_light.max"))),
+                                 ("boolean materials", lambda: check_boolean_materials(modules)),
+                                 ("boolean cleanup", check_boolean_cleanup),
                                  ("displace", check_displace),
                                  ("displacement failures", check_displacement_failures),
                                  ("displacement textures", check_displacement_textures),

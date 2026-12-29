@@ -38,7 +38,7 @@ no images), material issues or, on
 Blender 4, Principled inputs that Blender lacks; and the modifiers not applied, as many as the oracle lists, in a
 fixture whose oracle lists some (modifier_pivot; the ones converted to Blender modifiers are not counted), the
 issues a fixture is made to raise (uvwmap, stack_convert, stack_shell, vray_lights), the placeholders of classes
-not built yet (compounds_helpers' Booleans) and the nodes of a Particle Flow, not placed (particle_flow). lookat, saved
+not built yet (compounds_helpers' new Boolean) and the nodes of a Particle Flow, not placed (particle_flow). lookat, saved
 with a Perspective viewport active, names its first camera as the scene camera in the report's render line, not as an
 issue. Two scenes in one run: the text holds both reports;
 a file that was not imported is named after them.
@@ -173,7 +173,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "proxy_layouts.max": 0,  # its two files read: the older layout, 3ds Max's hidden map channels
                   "environment_wrapped.max": 2,  # its Color Corrections, in the slot and in the GI override
                   "stack_epoly_b.max": 0,  # stack_epoly_b: every Edit Poly applied
-                  "compounds_helpers.max": 2,  # the squares its VRayPlanes are built as
+                  "compounds_helpers.max": 3,  # the squares its VRayPlanes are built as; its newer Boolean
                   "primitives_2017.max": 1}  # its Cylinder with an animated height
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
@@ -189,7 +189,7 @@ MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4 - 2, "displacement_vray_d
 FIXTURE_PLACEHOLDERS = {"stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
                         "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
-                        "compounds_helpers.max": 6,  # its Booleans
+                        "compounds_helpers.max": 1,  # its newer Boolean
                         "primitives_2017.max": 1}  # an animated Cylinder
 # nodes of a Particle Flow, counted in the report and not placed
 NOT_PLACED = {"particle_flow.max": 13}

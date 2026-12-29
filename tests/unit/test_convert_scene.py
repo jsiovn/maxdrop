@@ -30,7 +30,7 @@ from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the 
 from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     UV_LAYERS, SHARP_EDGES_POLY_BOX, SHARP_EDGES_EDITABLE_MESH, SHARP_EDGES_TALL_BOX, SHARP_EDGES_OPEN_BOX,
     SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, SHARP_EDGES_CHAMFERS,
-    COMPOUND_COUNTS, FLAT_MESHES, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLAYED_PROXIES, PROXY_COUNTS,
+    BOOLEANS, COMPOUND_COUNTS, FLAT_MESHES, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLAYED_PROXIES, PROXY_COUNTS,
     PRIMITIVE_CLASSES, PLACEHOLDERS, ISSUES, JOINED, LIGHT_CLASSES, UNBUILT_LIGHTS, EMITTERS, SHARP_EDGES_SMOOTHED,
     SHARP_EDGES_SEGMENTED_BOX, SHARP_EDGES_DEFORM, SHARP_EDGES_TWO_SEGMENT_BOX, SHARP_EDGES_EDITS,
     SHARP_EDGES_CONTEXTS, SHARP_EDGES_EMESH, CURVES_UNDER_EXTRUDE, BUILT_BELOW, SHARP_EDGES_BASES, SHARP_EDGES_FFD_B,
@@ -190,7 +190,7 @@ class Fixtures(unittest.TestCase):
                 if node.kind != conv.MESH or any(m != "UVW Map" for m in node.modifiers) or node.converted or \
                         (o["modifiers"] and not node.applied) or node.emitter is not None:
                     continue
-                if node.name in PLAYED_PROXIES or node.name in PLANE_COUNTS:
+                if node.name in PLAYED_PROXIES or node.name in PLANE_COUNTS or node.name in BOOLEANS:
                     continue
                 if any(not m["enabled_in_views"] for m in o["modifiers"]):  # the oracle's box is the viewport's
                     continue  # test_modifier_switches.py

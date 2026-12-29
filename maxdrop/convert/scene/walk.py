@@ -200,7 +200,10 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 class_name, is_plane = _class_name(scene, base), True
             elif base is not None and is_boolean(scene, base):
                 class_name = _class_name(scene, base)
-                desc.booleans[i] = booleans.of(base, _offset(t, i), i, name)
+                key, converted = booleans.on_node(desc, node, _offset(t, i), told, convert_modifiers)
+                if key is not None:
+                    kind = MESH
+                    applied, modifiers = _split(scene, stack.modifiers, (), converted)
             elif base is not None:
                 class_name = _class_name(scene, base)
                 base = _stand(proxy_files, base)
