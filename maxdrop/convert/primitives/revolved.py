@@ -5,18 +5,20 @@
 """The primitives turned around an axis: Sphere, Cylinder (and its pie slice), Tube and Torus."""
 import math
 
-from .specs import _SEAM, _TAU
+from .specs import _SEAM, _TAU, _f32
 from .builder import _corners, _stack
 
 
 def _pie(p):
     """(start, arc) of a primitive's Slice, radians: the part kept runs arc from start counterclockwise (start the
-    slice's To angle, arc From - To in 0 .. 2 pi, 0 a whole turn); (0, 2 pi) without Slice."""
+    slice's To angle, arc From - To in 0 .. 2 pi, 0 a whole turn); (0, 2 pi) without Slice. In single precision, as
+    3ds Max: From 360 degrees To 0 is a whole turn, and its 360 degrees are a hair past 2 pi."""
     if not p.slice:
         return 0.0, _TAU
-    arc = math.fmod(p.slice_from - p.slice_to, _TAU)
+    turn = _f32(_TAU)
+    arc = math.fmod(2.0 * _f32((p.slice_from - p.slice_to) / 2.0), turn)  # halved: the difference may pass the range
     if arc <= 0.0:
-        arc += _TAU
+        arc += turn
     return math.fmod(p.slice_to, _TAU), arc
 
 

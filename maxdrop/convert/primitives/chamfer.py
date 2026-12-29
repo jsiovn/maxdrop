@@ -17,10 +17,11 @@ _BOX_MARGIN = 0.005  # file units: 3ds Max stops a ChamferBox's fillet this far 
 _COUNTS = {"length_segs": 1, "width_segs": 1, "height_segs": 1, "fillet_segs": 1, "cap_segs": 1, "sides": 3}
 
 
-def _chamfer_check(p, issues):
-    """Whether the mapping of p, a ChamferBox or ChamferCyl, is built (an issue where it is asked for and is not).
-    PrimitiveError for what no mesh of 3ds Max's shows. Its meshes have a fillet too large cut to the limit, but files
-    hold larger ones: refused, not cut here."""
+def _chamfer_check(p):
+    """p, a ChamferBox or ChamferCyl, with the fillet 3ds Max makes its mesh with: a ChamferBox's is cut to its limit,
+    which a file may hold a larger one than (3ds Max does not cut it where the height is set). The limit of a box of
+    0.01 or less is below 0: its mesh is that much larger all round. PrimitiveError for what no mesh of 3ds Max's
+    shows."""
     v = p.values
     for key, least in _COUNTS.items():
         if key in v and v[key] < least:
@@ -29,24 +30,12 @@ def _chamfer_check(p, issues):
         if key in v and ((v[key] < 0.0 and key != "height") or (v[key] == 0.0 and key != "fillet")):
             raise PrimitiveError("%s %g is not built" % (key, v[key]))
     if p.class_id == classids.CHAMFER_BOX:
-        half, key = min((abs(v[key]) / 2, key) for key in ("length", "width", "height"))
-        limit = half - _BOX_MARGIN
-        if limit < 1e-6 * half:
-            raise PrimitiveError("%s %g is not built (too thin for 3ds Max's fillet limit)" % (key, v[key]))
-    else:
-        half = limit = min(p.radius, abs(p.height) / 2)
-    if p.fillet > limit + 1e-6 * half:  # one at the limit is in the file in single precision, as the sizes are
+        limit = min(p.length, p.width, abs(p.height)) / 2 - _BOX_MARGIN
+        return p._replace(values=dict(v, fillet=min(p.fillet, limit)))
+    limit = min(p.radius, abs(p.height) / 2)
+    if p.fillet > limit * (1.0 + 1e-6):  # one at the limit is in the file in single precision, as the sizes are
         raise PrimitiveError("fillet %g is not built (past 3ds Max's limit, %g)" % (p.fillet, limit))
-    if v.get("slice"):
-        turn = (p.slice_from - p.slice_to) % _TAU
-        if min(turn, _TAU - turn) < 1e-6:
-            raise PrimitiveError("a slice of a whole turn is not built")
-        if p.height < 0.0:
-            raise PrimitiveError("a slice with a height below 0 is not built (%g)" % p.height)
-    if p.mapping and p.height < 0.0:
-        issues.append("mapping coordinates are not built")
-        return False
-    return p.mapping
+    return p
 
 
 def _chamfer_faces(p):
@@ -151,8 +140,11 @@ def _chamfer_box(b, p):
     def below(x, y):
         return (x + w / 2) * su, (ln / 2 - y) * sv
 
-    around = np.concatenate(((0.0,), np.hypot(np.diff(px[nf]), np.diff(py[nf])))).cumsum()
-    if not p.real_world:  # 3ds Max's own, seen on one box of one segment a side: over four fillets more, the end at 1
+    step = np.hypot(np.diff(px[nf]), np.diff(py[nf]))
+    if f < 0.0:  # at the corners the ring then runs backward
+        step[(np.diff(i) == 0) & (np.diff(j) == 0)] *= -1.0
+    around = np.concatenate(((0.0,), step)).cumsum()
+    if not p.real_world:  # 3ds Max's own: over four fillets more, the end at 1
         around /= around[-1] + 4 * f
         around[-1] = 1.0
     side = around, _side_v(np, p, nf, levels)[:, None]
@@ -182,12 +174,12 @@ def _chamfer_box(b, p):
 def _chamfer_cyl(b, p):
     """The top cap's center and its rings from the inside out, the profile's levels, the bottom cap's rings and its
     center, each ring from +X counterclockwise; with Slice sides + 1 points over the part kept, from To to From, and
-    after each of the side's rings a point on the axis. UV: caps and fillets flat over the whole circle (not mirrored
-    below), the side's U around."""
+    after each of the side's rings a point on the axis. A fillet of one segment has smoothing groups of its own, and so
+    has the side then. UV: caps and fillets flat over the whole circle (not mirrored below), the side's U around."""
     np = b.np
     r, f = p.radius, p.fillet
     ns, nc, nf, nh = p.sides, p.cap_segs, p.fillet_segs, p.height_segs
-    group = 4 if p.smooth else 0
+    cap, fillet, wall = (0, 0, 0) if not p.smooth else (4, 8, 16) if nf == 1 else (4, 4, 4)
     start, arc = _pie(p)
     step = np.arange(ns + 1, dtype=np.int64)
     a = start + (step if p.slice else step % ns) * arc / ns
@@ -216,29 +208,32 @@ def _chamfer_cyl(b, p):
     flat = (x + r) / size, (y + r) / size
     around = step / ns * (arc * r if p.real_world else arc / _TAU)
     whole = (0, ns)
-    _between(b, group, ids, flat, (0, 1), whole, (0, 1, 2))
-    _between(b, group, ids, flat, (1, first), whole)
-    _between(b, group, ids, (around, _side_v(np, p, first, len(z))[:, None]), (first, last), whole)
-    _between(b, group, ids, flat, (last, len(z) - 2), whole)
-    _between(b, group, ids, flat, (len(z) - 2, len(z) - 1), whole, (0, 1, 3))
+    _between(b, cap, ids, flat, (0, 1), whole, (0, 1, 2))
+    _between(b, cap, ids, flat, (1, nc), whole)
+    _between(b, fillet, ids, flat, (nc, first), whole)
+    _between(b, wall, ids, (around, _side_v(np, p, first, len(z))[:, None]), (first, last), whole)
+    _between(b, fillet, ids, flat, (last, last + nf), whole)
+    _between(b, cap, ids, flat, (last + nf, len(z) - 2), whole)
+    _between(b, cap, ids, flat, (len(z) - 2, len(z) - 1), whole, (0, 1, 3))
     if p.slice:
-        _cut_planes(b, p, ids[:, [0, -1]], axis, rho, z)
+        _cut_planes(b, p, ids[:, [0, -1]], axis, rho, z - min(p.height, 0.0))
 
 
 def _cut_planes(b, p, rim, axis, rho, z):
-    """The two planes of a ChamferCyl's Slice between its outline rim (level, start or end), rho out from the axis at z,
-    and the points axis at the side's levels: a fan from the first of these over the top cap and fillet, a quad per step
-    of the side, a fan from the last over the lower ones; each time the end's face (at From) before the start's. A fan's
-    triangles are one region. UV: U out from the axis, V up."""
+    """The two planes of a ChamferCyl's Slice between its outline rim (level, start or end), rho out from the axis at z
+    above the bottom, and the points axis at the side's levels: a fan from the first of these over the top cap and
+    fillet, a quad per step of the side, a fan from the last over the lower ones; each time the end's face (at From)
+    before the start's. A fan's triangles are one region. UV: U out from the axis, V up."""
     np = b.np
     first, last = p.cap_segs + p.fillet_segs, p.cap_segs + p.fillet_segs + p.height_segs
     start_group, end_group = (1, 2) if p.smooth else (0, 0)
     uv = _stack(np, rho, z)
     axis_uv = _stack(np, 0.0, z[first:last + 1])
     if not p.real_world:  # 3ds Max's own: the axis' V over the side's height, the outline's over the whole
-        uv /= (p.radius, p.height)
-        side = p.height - 2 * p.fillet
-        axis_uv *= 1.0 / side if side > 1e-6 * p.height else 0.0
+        height = abs(p.height)
+        uv /= (p.radius, height)
+        side = height - 2 * p.fillet
+        axis_uv *= 1.0 / side if side > 1e-6 * height else 0.0  # 3ds Max's is infinite where the side is a line
 
     def fans(k, hub, regions):
         middle, middle_uv = np.full(len(k), axis[hub]), np.broadcast_to(axis_uv[hub], (len(k), 2))

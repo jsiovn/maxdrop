@@ -343,7 +343,7 @@ class Fixtures(unittest.TestCase):
                     want = SHARP_EDGES_PRIMITIVES[md.name]
                 want_here = SHARP_EDGES_SMOOTHED.get(md.name, SHARP_EDGES_EXTRUDE.get(
                     md.name, SHARP_EDGES_UVWMAP.get(md.name, want)))
-                if name == "parametric_objects":
+                if name in ("parametric_objects", "chamfers"):
                     want_here = SHARP_EDGES_CHAMFERS.get(md.name, want_here)
                 if name == "stack_shell":
                     want_here = SHARP_EDGES_SHELL.get(md.name, want_here)

@@ -133,6 +133,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # else UVMap, as in primitives
     "primitives_2017": {"FixtureBox17NoMap": [], "FixtureCBox17Flat": [], "FixtureCBox17Smooth": [],
                         "FixtureCCyl17Flat": [], "FixtureCCyl17Smooth": [], "FixtureCCyl17Slice": []},
+    "chamfers": ["UVMap"],  # chamfer primitives, two under a TurboSmooth, and a Cylinder
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -264,6 +265,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "parametric_objects": {"FixtureCBox": 0, "FixtureCBoxReal": 0, "FixtureCBoxFlat": 48,
                                       "FixtureCBoxSharp": 0, "FixtureCCyl": 0, "FixtureCCylSlice": 28,
                                       "FixtureCCylFlat": 63, "FixtureCCylSharp": 0, None: 12},
+               "chamfers": {"FixtureCCylOne": 24, "FixtureCCylSliceDown": 24, "FixtureCCylSliceDownReal": 41,
+                            "FixtureCCylWhole": 17, "FixtureCCylTurn": 20, "FixtureCCylHalfSlice": 20,
+                            "FixtureCylinderTurn": 24, None: 0},
                # its ProBooleans: the edges the sidecar's smoothing groups make sharp; its box and its Booleans' boxes
                "compounds_helpers": {"FixtureProSubtract": 39, "FixtureProMixed": 42, None: 12}}
 SHARP_EDGES_DEFAULT = 12
@@ -369,6 +373,11 @@ BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource", "FixtureTextExtrude"
 # parametric_objects' chamfer primitives
 BARE_MESHES.update({"FixtureCBox" + k for k in ("", "Real", "Flat", "Sharp")})
 BARE_MESHES.update({"FixtureCCyl" + k for k in ("", "Slice", "Flat", "Sharp")})
+# chamfers' (its Cylinder has a material)
+BARE_MESHES.update({"FixtureCBox" + k for k in ("Segs", "Five", "Down", "DownReal", "Limit", "Past", "Thin", "Turbo")})
+BARE_MESHES.update({"FixtureCCyl" + k for k in (
+    "Down", "DownReal", "Real", "One", "SliceDown", "SliceDownReal", "Whole", "Turn", "Round", "Half", "HalfSlice",
+    "Turbo")})
 BARE_MESHES.update({"FixtureVRayPlane", "FixtureVRayPlaneBare", "FixtureProMixed"})  # compounds_helpers
 # mesh lights (tools/fixtures/vray_mesh_light.ms, vray_dome.ms): the radiance in W/m2/sr by hand (docs/FORMAT.md,
 # "VRayLight": default units m 1500 / (683 pi); W m / (pi a), a double-sided one over 2 a; lm m / (683 pi a); a the
@@ -514,6 +523,8 @@ HOLLOW.update({"FixtureVoxProxy" + k for k in ("", "A", "B", "AInst", "Flip")}) 
 HOLLOW.update({"Fixture" + k for k in ("Sphere17Slice", "Sphere17Squash", "Cylinder17Slice", "Cone17Slice", "Tube17",
                                        "Tube17Slice", "Torus17", "Torus17Slice")})  # primitives_2017
 HOLLOW.update({"FixtureCCylSlice", "FixtureCCyl17", "FixtureCCyl17Slice"})  # sliced ChamferCyls
+HOLLOW.update({"FixtureCCyl" + k for k in ("SliceDown", "SliceDownReal", "Whole", "Turn", "HalfSlice", "Turbo")})
+HOLLOW.update({"FixtureCylinderTurn"})  # a Cylinder's slice of a whole turn: its cut planes meet on the axis
 HOLLOW.update({"FixtureProSubtract", "FixtureProMixed"})  # boxes cut by and joined with others
 HOLLOW.update({"FixtureBoolUnion", "FixtureBoolIntersect", "FixtureBoolSubtract", "FixtureBoolReverse",
                "FixtureBoolNested"})  # the box each carries: the oracle's box is the result's
@@ -533,6 +544,9 @@ FACING_IN.update({"FixtureFFDBoxAll": 9, "FixtureFFDCylAll": 7})
 # stack_smoothed: three triangles on one edge through the middle of their box, the two joined ones facing up
 FACING_IN.update({"FixtureSmThree": 2})
 FACING_IN.update({"FixtureEPBRecords": 1})  # stack_epoly_b: its flipped polygon
+# chamfers: the box of 0.008 grows by 0.001 all round, so its fillets' quads fold over (3ds Max's mesh in its sidecar: 64
+# of its triangles)
+FACING_IN.update({"FixtureCBoxThin": 32})
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],

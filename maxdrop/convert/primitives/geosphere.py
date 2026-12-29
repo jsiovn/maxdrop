@@ -4,16 +4,9 @@
 
 """GeoSphere: the base solids and their subdivided, slerped lattice."""
 import math
-import struct
 
-from .specs import _TAU
+from .specs import _TAU, _f32
 from .builder import _first_use, _stack
-
-
-def _f32(x):
-    """x rounded to single precision: 3ds Max's angle of 180 degrees is a hair past pi, so the point's y is a hair
-    below 0 and its U is 0, not 1."""
-    return struct.unpack("<f", struct.pack("<f", x))[0]
 
 
 def _solid(base_type):
@@ -31,6 +24,7 @@ def _solid(base_type):
     else:
         z, rho = 1.0 / math.sqrt(5.0), 2.0 / math.sqrt(5.0)
         pts = [(0.0, 0.0, 1.0)]
+        # 3ds Max's angle of 180 degrees is a hair past pi: the point's y is a hair below 0, its U 0, not 1
         pts += [(rho * math.cos(_f32(k * _TAU / 5)), rho * math.sin(_f32(k * _TAU / 5)), z) for k in range(5)]
         pts += [(rho * math.cos(_f32((k + 0.5) * _TAU / 5)), rho * math.sin(_f32((k + 0.5) * _TAU / 5)), -z)
                 for k in range(5)]

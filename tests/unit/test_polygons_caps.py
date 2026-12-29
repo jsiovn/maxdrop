@@ -4,8 +4,8 @@
 
 """The polygons a TurboSmooth subdivides on a primitive or an extrusion (convert/polygons.py inside(), the builders'
 regions), without Blender: tests/fixtures/stack_smoothed_caps.eval.jsonl has per node the mesh the smoother receives
-(probed), 3ds Max's polygons of it (poly) and the smoothed mesh (eval); synthetic meshes for inside() and the faces a
-polygon Blender cannot hold is left as.
+(probed), 3ds Max's polygons of it (poly) and the smoothed mesh (eval), chamfers.eval.jsonl the same of a ChamferBox and
+a sliced ChamferCyl; synthetic meshes for inside() and the faces a polygon Blender cannot hold is left as.
 
     python -I -m unittest discover tests
 """
@@ -27,7 +27,7 @@ from maxdrop_unit_tests.stackeval_support import sidecar  # noqa: E402
 polygons = importlib.import_module(_PKG + ".convert.polygons")
 smoothed = importlib.import_module(_PKG + ".convert.scene.smoothed")
 CAPS = os.path.join(ROOT, "tests", "fixtures", "stack_smoothed_caps.max")
-SIDECAR = CAPS[:-4] + ".eval.jsonl"
+CHAMFERS = os.path.join(ROOT, "tests", "fixtures", "chamfers.max")
 PREFIX = "FixtureCap"
 # the holed caps join into a polygon that visits vertices twice (3ds Max keeps it, Blender cannot): their faces stay
 HOLED = ("ExtHole", "ExtGridHole")
@@ -67,33 +67,35 @@ def _edges(md):
             for s, t in zip(md.loop_starts, md.loop_totals) for k in range(t)}
 
 
-@unittest.skipIf(numpy is None, "numpy missing")
-class Fixture(unittest.TestCase):
-    """stack_smoothed_caps against its sidecar."""
+class _Compared:
+    """The smoothed nodes of a fixture against its sidecar."""
+    SCENE, PREFIX, COUNT = None, "", 0
+    UV_APPROXIMATED = {}
+    HOLED = ()
 
     @classmethod
     def setUpClass(cls):
-        cls.records = sidecar(SIDECAR)
-        cls.desc = conv.read(CAPS)
-        cls.nodes = {n.name[len(PREFIX):]: n for n in cls.desc.nodes}
+        cls.records = sidecar(cls.SCENE[:-4] + ".eval.jsonl")
+        cls.desc = conv.read(cls.SCENE)
+        cls.nodes = {n.name[len(cls.PREFIX):]: n for n in cls.desc.nodes if n.name in cls.records}
 
     def _places(self, name):
         """(mesh description, 3ds Max's polygons, per vertex of the description the place of 3ds Max's vertex there:
         a tuple of the sidecar's coordinates)."""
         md = self.desc.meshes[self.nodes[name].mesh]
-        want = self.records[PREFIX + name]["poly"]
+        want = self.records[self.PREFIX + name]["poly"]
         match = _matched(md.positions / self.desc.meters, want["verts"])
         return md, want, [tuple(want["verts"][k]) if k >= 0 else None for k in match.tolist()]
 
     def test_every_node_is_compared(self):
-        self.assertEqual(sorted(self.nodes), sorted(n[len(PREFIX):] for n in self.records))
-        self.assertEqual(len(self.nodes), 38)
+        self.assertEqual(sorted(self.nodes), sorted(n[len(self.PREFIX):] for n in self.records))
+        self.assertEqual(len(self.nodes), self.COUNT)
 
     def test_the_polygons_are_3ds_max_s(self):
         """Per node the polygons by their corners and material IDs, and the vertices (a center inside a joined fan,
         a grid point inside a joined cap: gone)."""
         for name in self.nodes:
-            if name in HOLED:
+            if name in self.HOLED:
                 continue
             md, want, place = self._places(name)
             self.assertEqual(len(md.positions), len(want["verts"]), name)
@@ -110,8 +112,8 @@ class Fixture(unittest.TestCase):
         for name in self.nodes:
             md = self.desc.meshes[self.nodes[name].mesh]
             got = len(md.positions) + len(_edges(md)) + len(md.loop_starts), 2 * len(md.loop_vertices)
-            want = self.records[PREFIX + name]["eval"]
-            if name in HOLED:
+            want = self.records[self.PREFIX + name]["eval"]
+            if name in self.HOLED:
                 self.assertNotEqual(got, (len(want["verts"]), len(want["faces"])), name)
             else:
                 self.assertEqual(got, (len(want["verts"]), len(want["faces"])), name)
@@ -119,7 +121,7 @@ class Fixture(unittest.TestCase):
     def test_the_mapping_is_3ds_max_s(self):
         """Every corner's map vertex, but the polygons UV_APPROXIMATED counts."""
         for name in self.nodes:
-            if name in HOLED:
+            if name in self.HOLED:
                 continue
             md, want, place = self._places(name)
             theirs = {}
@@ -133,7 +135,20 @@ class Fixture(unittest.TestCase):
                 mine = theirs[_turned(corners)]
                 wrong += any(abs(float(uv[s + k][j]) - mine[c][j]) > 2e-5 for k, c in enumerate(corners)
                              for j in range(2))
-            self.assertEqual(wrong, UV_APPROXIMATED.get(name, 0), name)
+            self.assertEqual(wrong, self.UV_APPROXIMATED.get(name, 0), name)
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Chamfers(_Compared, unittest.TestCase):
+    """FixtureCBoxTurbo and FixtureCCylTurbo (a Slice)."""
+    SCENE, PREFIX, COUNT = CHAMFERS, "Fixture", 2
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Fixture(_Compared, unittest.TestCase):
+    """stack_smoothed_caps."""
+    SCENE, PREFIX, COUNT = CAPS, PREFIX, 38
+    UV_APPROXIMATED, HOLED = UV_APPROXIMATED, HOLED
 
     def test_the_holed_caps_keep_their_faces_and_are_named(self):
         """Their faces as without a smoother (the morph cap's triangles, the grid cap's cells and band); the line

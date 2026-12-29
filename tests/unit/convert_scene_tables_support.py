@@ -146,6 +146,7 @@ UV_LAYERS = {
     "primitives_2017": collections.defaultdict(lambda: ["UVMap"], {  # as in primitives; five chamfer primitives
         "FixtureBox17NoMap": [], "FixtureCBox17Flat": [], "FixtureCBox17Smooth": [], "FixtureCCyl17Flat": [],
         "FixtureCCyl17Smooth": [], "FixtureCCyl17Slice": []}),
+    "chamfers": ["UVMap"],  # chamfer primitives, two under a TurboSmooth, and a Cylinder
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -238,6 +239,14 @@ SHARP_EDGES_PRIMITIVES.update({"FixtureCBox17": 0, "FixtureCBox17Flat": 196, "Fi
                                "FixtureCCyl17Slice": 200})
 SHARP_EDGES_CHAMFERS = {"FixtureCBox": 0, "FixtureCBoxReal": 0, "FixtureCBoxFlat": 48, "FixtureCBoxSharp": 0,
                         "FixtureCCyl": 0, "FixtureCCylSlice": 28, "FixtureCCylFlat": 63, "FixtureCCylSharp": 0}
+# chamfers, from its sidecar's triangles and groups, all Smooth: also the rims of a side and its fillets where these have
+# one segment (FixtureCCylOne, FixtureCCylSliceDownReal); below a TurboSmooth (Smooth Result) none; a Cylinder's slice
+SHARP_EDGES_CHAMFERS.update({"FixtureCBox" + k: 0 for k in (
+    "Segs", "Five", "Down", "DownReal", "Limit", "Past", "Thin", "Turbo")})
+SHARP_EDGES_CHAMFERS.update({"FixtureCCyl" + k: 0 for k in ("Down", "DownReal", "Real", "Round", "Half", "Turbo")})
+SHARP_EDGES_CHAMFERS.update({"FixtureCCylOne": 24, "FixtureCCylSliceDown": 24, "FixtureCCylSliceDownReal": 41,
+                             "FixtureCCylWhole": 17, "FixtureCCylTurn": 20, "FixtureCCylHalfSlice": 20,
+                             "FixtureCylinderTurn": 24})
 FLAT_MESHES = {"FixtureGeoOcta", "FixtureSphere17"}
 # the chamfer primitives with Smooth off, a slice's cut planes too
 FLAT_MESHES.update({"FixtureCBoxFlat", "FixtureCCylFlat", "FixtureCBox17Flat", "FixtureCCyl17Flat", "FixtureCCyl17Slice"})

@@ -52,7 +52,8 @@ def _faces(p):
 def build(p):
     """(MeshData of Params p, issues); PrimitiveError for what is not built."""
     issues = []
-    mapping = _chamfer_check(p, issues) if p.class_id in _CHAMFERS else p.mapping
+    if p.class_id in _CHAMFERS:
+        p = _chamfer_check(p)
     faces = _faces(p)
     if faces * 4 > MAX_CORNERS:  # four corners per face at most
         raise PrimitiveError("%s of %d faces refused (more than %d)" % (p.name, faces, MAX_CORNERS // 4))
@@ -60,7 +61,7 @@ def build(p):
     b = _Builder(numpy)
     with numpy.errstate(all="ignore"):  # sizes that overflow give points or UVs data() refuses
         _make(b, p, issues)
-        return b.data(mapping), issues
+        return b.data(p.mapping), issues
 
 
 def _make(b, p, issues):

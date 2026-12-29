@@ -29,8 +29,8 @@ The file comes from anywhere: a missing block, a parameter a controller holds (i
 no number or not finite raise PrimitiveError; segments below 3ds Max's own minimum are raised to it, a mesh past
 MAX_CORNERS face corners is refused, and so is one whose points or UVs are not finite (sizes near the float range). A
 size of 0 builds the flat or collapsed mesh 3ds Max builds (UVs that would divide by it take 0 there). On a ChamferBox
-or ChamferCyl too few segments, a fillet too large and a size of 0 are refused (chamfer.py). No bpy; numpy
-is imported when a mesh is made (or a chopped hemisphere's rings are counted), and every generator works on whole
+or ChamferCyl too few segments, a size of 0 and a ChamferCyl's fillet past its limit are refused (chamfer.py). No bpy;
+numpy is imported when a mesh is made (or a chopped hemisphere's rings are counted), and every generator works on whole
 arrays of points and faces, in the order 3ds Max makes them.
 """
 
@@ -41,12 +41,12 @@ import struct
 from ...reader import chunks, classids, geometry, pblock, realworld
 
 from .specs import (
-    ChunkError, SLOT_BLOCK, MAX_CORNERS, _TAU, _SEAM, PrimitiveError, _SPECS, Params, is_primitive, _value, params_of,
-    read_params,
+    ChunkError, SLOT_BLOCK, MAX_CORNERS, _TAU, _SEAM, _f32, PrimitiveError, _SPECS, Params, is_primitive, _value,
+    params_of, read_params,
 )
 from .builder import _Builder, _stack, _corners, _first_use, _grid, _sign
 from .flat import _box, _plane, _div, _pyramid
 from .revolved import _pie, _sphere_rings, _sphere, _seam, _cylinder, _cylinder_pie, _tube, _alternate, _torus
-from .geosphere import _f32, _solid, _slerp, _geo_uv, _geo_base, _geosphere
+from .geosphere import _solid, _slerp, _geo_uv, _geo_base, _geosphere
 from .chamfer import _chamfer_box, _chamfer_check, _chamfer_cyl, _chamfer_faces
 from .dispatch import _faces, build, _make, mesh

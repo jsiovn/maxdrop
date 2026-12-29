@@ -4,11 +4,12 @@
 
 """ChamferBox and ChamferCyl (maxdrop/convert/primitives/chamfer.py), no Blender.
 
-The 15 of the fixtures parametric_objects (ParamBlock2) and primitives_2017 (old ParamBlock): their parameters against
-3ds Max's (<fixture>.params.jsonl), their meshes against the TriMeshes 3ds Max built (<fixture>.mesh.jsonl), points,
-polygons, IDs, smoothing groups, UVs and hidden edges, and through convert.scene the oracle's counts and world boxes.
+The 35 of the fixtures parametric_objects, chamfers (ParamBlock2) and primitives_2017 (old ParamBlock): their parameters
+against 3ds Max's (<fixture>.params.jsonl), their meshes against the TriMeshes 3ds Max built (<fixture>.mesh.jsonl),
+points, polygons, IDs, smoothing groups, UVs and hidden edges, and through convert.scene the oracle's counts and world
+boxes (the two under a TurboSmooth: test_polygons_caps.py). The Cylinder of chamfers: a Slice From 360 To 0.
 Hand-made blocks: the defaults, a fillet at and past its limit, sizes and counts 3ds Max would change, the corner
-budget, a height below 0 with mapping, the slices no fixture shows.
+budget, a height below 0, whole turns.
 
     python -I -m unittest discover tests
 """
@@ -45,12 +46,16 @@ if _TESTS not in sys.modules:
     _tests = types.ModuleType(_TESTS)
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
-from maxdrop_unit_tests.primitives_support import POSITION_TOLERANCE, compare, load_dump  # noqa: E402 (the loader)
+from maxdrop_unit_tests.primitives_support import compare, load_dump  # noqa: E402 (the loader)
 
-FIXTURES = {"parametric_objects": 8, "primitives_2017": 7}  # chamfer objects in each
+FIXTURES = {"parametric_objects": 8, "primitives_2017": 7, "chamfers": 20}  # chamfer objects in each
 CLASSES = {"ChamferBox": classids.CHAMFER_BOX, "ChamferCyl": classids.CHAMFER_CYL}
-SLICED = {"FixtureCCylSlice", "FixtureCCyl17", "FixtureCCyl17Slice"}
-NO_MAPPING = "mapping coordinates are not built"
+SLICED = {"FixtureCCylSlice", "FixtureCCyl17", "FixtureCCyl17Slice", "FixtureCCylSliceDown", "FixtureCCylSliceDownReal",
+          "FixtureCCylWhole", "FixtureCCylTurn", "FixtureCCylHalfSlice", "FixtureCCylTurbo"}
+SMOOTHED = {"FixtureCBoxTurbo", "FixtureCCylTurbo"}
+# where 3ds Max's V is infinite (null in the sidecar): on the axis of the cut planes of a side that has no height left
+NO_SIDE = "FixtureCCylHalfSlice"
+EXACT = 2e-5  # points and UVs, in 3ds Max's order: far below the 0.001 a box of 0.008 grows by
 
 
 def _path(fixture, suffix):
@@ -64,6 +69,17 @@ def _edges(data):
             for s, n in zip(data.loop_starts.tolist(), data.loop_totals.tolist()) for k in range(n)}
 
 
+def _without_nulls(dump):
+    """The corners (point, u, v) of dump whose U or V is null; that number is made 0, MaxDrop's."""
+    out = []
+    for f in dump["faces"]:
+        for v, uv in zip(f["v"], f.get("uv", ())):
+            if None in uv:
+                out.append((dump["verts"][v], *uv[:2]))
+                uv[:] = [0.0 if x is None else x for x in uv]
+    return out
+
+
 @unittest.skipUnless(numpy is not None, "numpy is missing")
 class Sidecars(unittest.TestCase):
     """The fixtures' objects against what 3ds Max wrote beside them."""
@@ -71,6 +87,7 @@ class Sidecars(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows, cls.built = {}, {}  # by node name: (its row of params.jsonl, its row of mesh.jsonl), what is built
+        cls.nulls = {}
         for fixture, count in FIXTURES.items():
             with open(_path(fixture, ".params.jsonl"), encoding="ascii") as f:
                 params = {r["name"]: r for r in map(json.loads, f) if r and r.get("class") in CLASSES}
@@ -81,6 +98,7 @@ class Sidecars(unittest.TestCase):
                 objects = {n.name: sc.object_stack(n.object).base for n in map(sc.node, sc.walk())}
                 for name, row in params.items():
                     cls.rows[name] = row, dump[name]
+                    cls.nulls[name] = _without_nulls(dump[name])
                     cls.built[name] = prim.read_params(sc, objects[name]), prim.mesh(sc, objects[name])
 
     def test_the_parameters_are_3ds_max_s(self):
@@ -97,7 +115,7 @@ class Sidecars(unittest.TestCase):
                         pid, value, want[pid]))
 
     def test_the_meshes_equal_3ds_max(self):
-        self.assertEqual(len(self.rows), 15)
+        self.assertEqual(len(self.rows), sum(FIXTURES.values()))
         problems = []
         for name, (_row, dump) in self.rows.items():
             _params, (data, issues) = self.built[name]
@@ -105,20 +123,30 @@ class Sidecars(unittest.TestCase):
             problems += compare(name, data, dump)
         self.assertEqual(problems, [])
 
+    def test_an_infinite_v_is_0_on_the_axis_only(self):
+        self.assertEqual({name for name, nulls in self.nulls.items() if nulls}, {NO_SIDE})
+        self.assertEqual({(x, y, z, u, v) for (x, y, z), u, v in self.nulls[NO_SIDE]}, {(0, 0, 5, 0, None)})
+
     def test_the_points_and_triangles_are_in_3ds_max_s_order(self):
-        """A polygon's triangles from its first corner are 3ds Max's, the split of a quad too."""
+        """A polygon's triangles from its first corner are 3ds Max's, the split of a quad too; each corner's UV."""
         for name, (_row, dump) in self.rows.items():
             _params, (data, _issues) = self.built[name]
             want = numpy.asarray(dump["verts"], dtype=numpy.float64)
             self.assertEqual(data.positions.shape, want.shape, name)
-            self.assertLessEqual(float(numpy.abs(data.positions - want).max()),
-                                 POSITION_TOLERANCE * float(numpy.abs(want).max()), name)
+            self.assertLessEqual(float(numpy.abs(data.positions - want).max()), EXACT, name)
             v = data.loop_vertices.tolist()
-            ours = [(v[s], v[s + k], v[s + k + 1]) for s, n in zip(data.loop_starts.tolist(), data.loop_totals.tolist())
-                    for k in range(1, n - 1)]
+            corners = [(s, s + k, s + k + 1) for s, n in zip(data.loop_starts.tolist(), data.loop_totals.tolist())
+                       for k in range(1, n - 1)]
+            ours = [tuple(v[c] for c in t) for t in corners]
             theirs = [tuple(f["v"]) for f in dump["faces"]]
             self.assertEqual([t[t.index(min(t)):] + t[:t.index(min(t))] for t in ours],
                              [t[t.index(min(t)):] + t[:t.index(min(t))] for t in theirs], name)
+            self.assertEqual(sorted(data.maps), [1] if "uv" in dump["faces"][0] else [], name)
+            if data.maps:
+                uv = data.maps[1].uvw[data.maps[1].indices, :2]
+                got = [uv[t[o.index(x)]] for t, o, f in zip(corners, ours, theirs) for x in f]
+                numpy.testing.assert_allclose(got, [x[:2] for f in dump["faces"] for x in f["uv"]], rtol=0, atol=EXACT,
+                                              err_msg=name)
 
     def test_the_polygons_are_as_many_as_counted(self):
         """The count the corner budget is held against."""
@@ -164,6 +192,8 @@ class Sidecars(unittest.TestCase):
             self.assertEqual(len(nodes), count)
             self.assertFalse({i for i, _line in desc.issues} & {n.index for n in nodes})
             for node in nodes:
+                if node.name in SMOOTHED:
+                    continue
                 o = oracle[node.name]
                 self.assertEqual(node.kind, conv.MESH, node.name)
                 md = desc.meshes[node.mesh]
@@ -173,6 +203,19 @@ class Sidecars(unittest.TestCase):
                 world = md.positions.astype(numpy.float64) @ m[:3, :3].T + m[:3, 3]
                 numpy.testing.assert_allclose(world.min(axis=0), o["bbox_min"], atol=1e-3, err_msg=node.name)
                 numpy.testing.assert_allclose(world.max(axis=0), o["bbox_max"], atol=1e-3, err_msg=node.name)
+
+
+@unittest.skipUnless(numpy is not None, "numpy is missing")
+class WholeTurn(unittest.TestCase):
+    """A Slice From 360 To 0 on a primitive that is no chamfer (revolved.py _pie, which every sliced one shares)."""
+
+    def test_the_cylinder_is_3ds_max_s(self):
+        with cfb.CompoundFile(_path("chamfers", ".max")) as cf:
+            sc = scene.Scene.from_file(cf)
+            obj, = (n.object for n in map(sc.node, sc.walk()) if n.name == "FixtureCylinderTurn")
+            data, issues = prim.mesh(sc, obj)
+        dump = load_dump(_path("chamfers", ".mesh.jsonl"))["FixtureCylinderTurn"]
+        self.assertEqual((issues, compare("FixtureCylinderTurn", data, dump)), ([], []))
 
 
 class Block:
@@ -227,35 +270,36 @@ class HandMade(unittest.TestCase):
                 self.assertEqual((issues, len(data.loop_starts)), ([], prim._faces(p)))
                 self.assertTrue(numpy.isfinite(data.positions).all())
 
-    def test_a_sliced_one_with_no_side_left_has_finite_uvs(self):
-        data, _issues = prim.build(_params("ChamferCyl", CYL, fillet=5.0, slice=1, slice_from=1.0, slice_to=2.0))
-        self.assertTrue(numpy.isfinite(data.maps[1].uvw).all())
+    def test_a_box_s_fillet_past_its_limit_is_cut(self):
+        """The mesh of one at the limit, whichever size is the smallest."""
+        for sizes, limit in ((dict(BOX, fillet=4.0), 3.995), (dict(BOX, height=-8.0, fillet=50.0), 3.995),
+                             (dict(BOX, length=2.0), 0.995), (dict(BOX, width=1.5, fillet=0.75), 0.745)):
+            with self.subTest(sizes=sizes):
+                cut, issues = prim.build(_params("ChamferBox", sizes, length_segs=2))
+                want, _issues = prim.build(_params("ChamferBox", dict(sizes, fillet=limit), length_segs=2))
+                self.assertEqual(issues, [])
+                numpy.testing.assert_array_equal(cut.positions, want.positions)
+                numpy.testing.assert_array_equal(cut.maps[1].uvw, want.maps[1].uvw)
 
-    def test_a_fillet_past_its_limit_is_refused(self):
+    def test_a_box_too_thin_for_a_fillet_grows(self):
+        """Half of a size of 0.008 less 0.005 is a fillet of -0.001: 0.001 more on every side."""
+        for key, size in (("height", 0.008), ("height", -0.008), ("width", 0.008), ("length", 0.008)):
+            for fillet in (0.0, 1.0):
+                with self.subTest(key=key, size=size, fillet=fillet):
+                    data, issues = prim.build(_params("ChamferBox", BOX, **{key: size, "fillet": fillet}))
+                    self.assertEqual(issues, [])
+                    spans = [abs({**BOX, key: size}[k]) + 0.002 for k in ("width", "length", "height")]
+                    numpy.testing.assert_allclose(numpy.ptp(data.positions, axis=0), spans, atol=1e-6)
+
+    def test_what_is_refused_of_a_fillet(self):
+        """A ChamferCyl's past its limit (3ds Max itself never stores one), either one's below 0."""
         for cls, sizes, line in (
-                ("ChamferBox", dict(BOX, fillet=4.0), r"^fillet 4 is not built \(past 3ds Max's limit, 3\.995\)$"),
-                ("ChamferBox", dict(BOX, height=-8.0, fillet=5.0), r"^fillet 5 .* limit, 3\.995\)$"),
-                ("ChamferBox", dict(BOX, length=2.0), r"^fillet 1 .* limit, 0\.995\)$"),
-                ("ChamferCyl", dict(CYL, fillet=5.1), r"^fillet 5\.1 .* limit, 5\)$"),
+                ("ChamferCyl", dict(CYL, fillet=5.1), r"^fillet 5\.1 is not built \(past 3ds Max's limit, 5\)$"),
                 ("ChamferCyl", dict(CYL, radius=2.0, fillet=2.5), r"^fillet 2\.5 .* limit, 2\)$"),
                 ("ChamferCyl", dict(CYL, fillet=-1.0), "^fillet -1 is not built$"),
                 ("ChamferBox", dict(BOX, fillet=-1.0), "^fillet -1 is not built$")):
             with self.subTest(cls=cls, sizes=sizes):
                 self._refused(line, cls, sizes)
-
-    def test_a_fillet_at_the_limit_of_a_thin_box_is_built(self):
-        """Its rounding is that of the size, much larger than the limit."""
-        height, fillet = (float(numpy.float32(x)) for x in (0.0102, 0.0001))
-        data, _issues = prim.build(_params("ChamferBox", BOX, height=height, fillet=fillet))
-        self.assertTrue(numpy.isfinite(data.positions).all())
-
-    def test_a_box_too_thin_for_a_limit_names_its_size(self):
-        """Half of 0.01 less 0.005 leaves no fillet, not even 0: what 3ds Max makes of it no fixture shows."""
-        for key, size in (("height", 0.008), ("height", -0.008), ("height", float(numpy.float32(0.01))),
-                          ("width", 0.004), ("length", 0.01)):
-            with self.subTest(key=key, size=size):
-                self._refused(r"^%s %g is not built \(too thin for 3ds Max's fillet limit\)$" % (key, size),
-                              "ChamferBox", BOX, **{key: size, "fillet": 0.0})
 
     def test_a_parameter_a_controller_holds_is_refused(self):
         """In a ParamBlock2; the old block: test_primitives_2017.py."""
@@ -298,30 +342,43 @@ class HandMade(unittest.TestCase):
                 data, _issues = prim.build(p)
                 self.assertEqual(len(data.loop_starts), prim._faces(p))
 
-    def test_a_height_below_0_has_no_mapping_and_says_so(self):
-        """No fixture shows its UVs. The mesh is that of the same height above 0, hanging from the pivot."""
-        for cls, sizes in (("ChamferBox", BOX), ("ChamferCyl", CYL)):
-            with self.subTest(cls):
-                down, issues = prim.build(_params(cls, sizes, height=-sizes["height"]))
-                self.assertEqual((down.maps, issues), ({}, [NO_MAPPING]))
-                quiet, issues = prim.build(_params(cls, sizes, height=-sizes["height"], mapping=0))
-                self.assertEqual((quiet.maps, issues), ({}, []))
-                up, issues = prim.build(_params(cls, sizes))
-                self.assertEqual((sorted(up.maps), issues), ([1], []))
-                numpy.testing.assert_allclose(down.positions, up.positions - [0, 0, sizes["height"]], atol=1e-6)
-                self.assertEqual(down.loop_vertices.tolist(), up.loop_vertices.tolist())
+    def test_a_height_below_0_hangs_the_same_mesh_from_the_pivot(self):
+        """The same UVs too, the cut planes' V from the bottom up."""
+        for cls, sizes, values in (("ChamferBox", BOX, {}), ("ChamferCyl", CYL, {}), ("ChamferCyl", CYL, dict(
+                slice=1, slice_from=1.0, slice_to=3.0))):
+            for real in (False, True):
+                with self.subTest(cls=cls, values=values, real=real):
+                    down, issues = prim.build(_params(cls, sizes, height=-sizes["height"], **values)._replace(
+                        real_world=real))
+                    self.assertEqual(issues, [])
+                    up, _issues = prim.build(_params(cls, sizes, **values)._replace(real_world=real))
+                    numpy.testing.assert_allclose(down.positions, up.positions - [0, 0, sizes["height"]], atol=1e-6)
+                    self.assertEqual(down.loop_vertices.tolist(), up.loop_vertices.tolist())
+                    numpy.testing.assert_allclose(down.maps[1].uvw, up.maps[1].uvw, atol=2e-6)
 
-    def test_the_slices_no_fixture_shows_are_refused(self):
-        turn = 2 * math.pi
-        for a, b in ((0.0, 0.0), (1.0, 1.0), (turn, 0.0), (0.0, float(numpy.float32(turn)))):
-            self._refused("^a slice of a whole turn is not built$", "ChamferCyl", CYL, slice=1, slice_from=a,
-                          slice_to=b)
-        self._refused(r"^a slice with a height below 0 is not built \(-10\)$", "ChamferCyl", CYL, height=-10.0,
-                      slice=1, slice_from=1.0)
+    def test_a_whole_turn_whichever_way_it_is_written(self):
+        """3ds Max takes the difference of the angles in single precision, where 360 degrees are a hair past 2 pi; one
+        of 0.00001 degrees is a sliver."""
+        turn = float(numpy.float32(2 * math.pi))
+        whole, _issues = prim.build(_params("ChamferCyl", CYL, slice=1))
+        for a, b in ((turn, 0.0), (0.0, turn), (-turn, 0.0), (2 * turn, 0.0), (0.0, 2 * turn), (1.0, 1.0)):
+            with self.subTest(a=a, b=b):
+                data, _issues = prim.build(_params("ChamferCyl", CYL, slice=1, slice_from=a, slice_to=b))
+                cos, sin = math.cos(b), math.sin(b)
+                turned = whole.positions @ [[cos, sin, 0], [-sin, cos, 0], [0, 0, 1]]
+                numpy.testing.assert_allclose(data.positions, turned, atol=1e-5)
+        sliver, _issues = prim.build(_params("ChamferCyl", CYL, slice=1, slice_from=math.radians(1e-5)))
+        self.assertLess(numpy.ptp(sliver.positions[:, 1]), 1e-5)
+
+    def test_one_fillet_segment_has_smoothing_groups_of_its_own(self):
+        """3ds Max's edges around the fillets, but not where Smooth is off or the fillet has more segments."""
+        for values, groups in ((dict(fillet_segs=1), {4, 8, 16}), (dict(fillet_segs=2), {4}),
+                               (dict(fillet_segs=1, smooth=0), {0})):
+            data, _issues = prim.build(_params("ChamferCyl", CYL, **values))
+            self.assertEqual(set(data.smoothing_groups.tolist()), groups, values)
 
     def test_real_world_size_scales_the_mapping(self):
-        """Without Slice no fixture shows it: a ChamferCyl's caps by the diameter, its side by the outline and the
-        height without the fillets."""
+        """A ChamferCyl's caps by the diameter, its side by the outline and the height without the fillets."""
         p = _params("ChamferCyl", CYL)
         plain, _issues = prim.build(p)
         real, _issues = prim.build(p._replace(real_world=True))

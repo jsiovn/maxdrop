@@ -5,6 +5,7 @@
 """The primitives' parameter blocks: the classes, their parameters and read_params()."""
 import collections
 import math
+import struct
 
 from ...reader import chunks, classids, pblock, realworld
 
@@ -19,6 +20,11 @@ MAX_CORNERS = 1 << 21
 _TAU = 2.0 * math.pi
 _SEAM = 1e-6
 _ANIMATED = "parameter %d is animated (a controller)"
+
+
+def _f32(x):
+    """x rounded to single precision, in which 3ds Max calculates."""
+    return struct.unpack("<f", struct.pack("<f", x))[0]
 
 
 class PrimitiveError(ChunkError):
