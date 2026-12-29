@@ -92,6 +92,8 @@ material of its ID in 3ds Max's mesh, the instance with its own material. Import
 Proxies (an enum of three, Up to the Budget its default): with All and Up to the Budget the default import's faces and
 report lines on proxies, with Preview Meshes the same objects with the faces of their files' previews and one such line
 more, with the number of files.
+corona_proxy: the CoronaProxy objects of one .cgeo and unit share its mesh, the two of a forced unit have their own;
+sharp edges where the file's normals differ across an edge.
 proxies in a .zip with its .vrmesh damaged: imported, the proxies empties, the report says why.
 layers_nested: the objects below a hidden parent layer (one and two levels down) are out of the view layer, the one below a frozen parent layer cannot
 be selected, as the oracle's inherited layer flags say; only the flagged layers' own collections carry a flag.
