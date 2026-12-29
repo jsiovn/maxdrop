@@ -91,9 +91,10 @@ placeholder (an issue). Its operands are not read. Its carrier has no kind, as a
 A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a ProBoolean, a
 primitive built here, a proxy, a VRayPlane, a Point or a shape read here, when it has no object, or when the reader
 refuses its geometry or its record; placeholders counts them by the class name of the file's class directory
-("" when there is none). A Dummy helper (a group head is one), a Target (the node a target camera or light aims at) and a Point are EMPTYs too, but that is
-their conversion, not a placeholder; a Point's node.display says how its empty is drawn, and one whose parameters cannot
-be read is a placeholder (an issue). A group head keeps its members as children: that is how 3ds Max stores a group.
+("" when there is none). A Dummy helper (a group head is one), a Target (the node a target camera or light aims at) and
+a Point are EMPTYs too, but that is their conversion, not a placeholder; a Point's node.display says how its empty is
+drawn, and one whose parameters cannot be read is a placeholder (an issue). A group head keeps its members as children:
+that is how 3ds Max stores a group.
 
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its
@@ -105,7 +106,8 @@ VRayLight's mesh light is a MESH of its emitter (node.emitter, the key into desc
 lights.EmitterDescription, one per light object): its mesh object's base mesh (the light's own, else the picked
 node's object; an Editable Mesh, Editable Poly, ProBoolean or primitive built here; a shape under an Extrude, extruded
 here) in object space with the light node's offset baked, keyed (EMITTER, light base, mesh base, offset), the light's
-nodes its users; its area (mesh_area, object space) sets the radiance in lm and W. The mesh object's modifiers that render
+nodes its users; its area (mesh_area, object space) sets the radiance in lm and W. The mesh object's modifiers that
+render
 above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
 node.converted, with the light node's offset; build.emitters spreads the radiance over the mesh under them); the
 rest are an issue. A CoronaLight of cylinder shape without an IES file read is such a MESH too: the side of its cylinder
