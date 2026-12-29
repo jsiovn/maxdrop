@@ -175,7 +175,7 @@ def _emitter_shape(scene, desc, stacks, obj, node, extrusions):
         kind, text = data
         return lights.EMITTER_UNREAD % ("its Extrude is not made: " + text if kind == _SPENT_KIND else text)
     try:
-        _positions(data, None, desc.meters)  # before the light node's offset, applied in _emitter (describe)
+        _positions(data, None, desc.meters, keep=False)  # before the light node's offset, which _emitter applies
     except MeshError as exc:
         return lights.EMITTER_UNREAD % exc
     return stack.base, data, stack, ext
@@ -212,7 +212,7 @@ def _mesh_of(scene, desc, obj, node, built, check=None):
     if data is None:
         return lights.EMITTER_CLASS % (_class_name(scene, mesh_base) or "an unknown class")
     try:
-        _positions(data, None, desc.meters)  # before the light node's offset, applied in _emitter (describe)
+        _positions(data, None, desc.meters, keep=False)  # before the light node's offset, which _emitter applies
     except MeshError as exc:
         return lights.EMITTER_UNREAD % exc
     return mesh_base, data, stack

@@ -309,9 +309,9 @@ def _reversed_loops(loop_starts, loop_totals):
 def _positions(data, offset, meters, keep=True):
     """The float64 positions (V, 3) of reader MeshData data, the offset (a reader matrix, or None) applied, then
     meters; MeshError when one is not a number Blender's single precision holds (inf, NaN, past the largest
-    float32). keep False: that check alone, None: nothing of the mesh's size is made. Both in the same slices of
-    geometry.CHECK_EVERY rows: a matrix product's last bits may depend on their number, and data the check lets
-    through must not be refused when its mesh is made (_positions_fit)."""
+    float32). keep False: only that check; it gives None and makes nothing of the mesh's size. Both work in the same
+    slices of geometry.CHECK_EVERY rows: a matrix product's last bits may depend on their number, and a mesh made of
+    the very data the check let through must not be refused (_positions_fit)."""
     import numpy
     points = numpy.asarray(data.positions)
     placed = numpy.empty(points.shape, dtype=numpy.float64) if keep else None
