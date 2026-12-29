@@ -2241,7 +2241,8 @@ around it:
 
 ## Compound objects
 
-MaxDrop builds a ProBoolean, as the result its file stores; the two others are placeholders so far. The fixture
+MaxDrop builds a ProBoolean, as the result its file stores, and the older Boolean with Blender's Boolean modifier
+("In Blender" below); the newer Boolean is a placeholder. The fixture
 compounds_helpers holds five nodes of the older Boolean (and
 a sixth object of it as an operand, FixtureBoolNestedB), two ProBooleans and one newer Boolean, with 3ds Max's result
 meshes (`compounds_helpers.mesh.jsonl`) and, per operand, its name, operation and transform
@@ -2346,6 +2347,30 @@ Boolean modifiers, give 3ds Max's solid in Blender 4.2.23 and 5.2.0 with every s
 3ds Max's result has one of Blender's within 2e-4, the volumes agree within 6e-6 of their value. With three operands
 Blender may leave up to 4 vertices more. Not compared: faces, UVs, smoothing and materials; coplanar faces, open or
 self-intersecting operands.
+
+`maxdrop/build/booleans.py` builds the older Boolean this way: the node's object has the mesh of the operand it carries
+and one Boolean modifier per operation, the lowest of its stack; what acts on it is a mesh object of its own, a child of
+the node's object without a transform (the places are in the meshes), hidden from viewport and render. An operand that
+is a Boolean has modifiers and operand objects of its own.
+
+- **The bound**, checked for the five older Booleans of compounds_helpers on every run of the fixture tests
+  (`tests/blender/checks_booleans.py`): each vertex of 3ds Max's result has one of the evaluated mesh within 5e-4 units,
+  the volume differs by less than 1e-4 of its value. Measured on Blender 4.2.23, 4.5.16 and 5.2.0: at most 6.5e-5 units
+  and 9e-6, FixtureBoolNested too, which has 2 vertices more than 3ds Max's. Hiding the operands, or moving and turning
+  the node, changes nothing.
+- **The solver** is Exact, the only one all three versions have: Blender 4.2 has Fast and Exact, 4.5 Fast, Exact and
+  Manifold, 5.2 Float, Exact and Manifold. On the fixture all of them stay in the bound. Of the 25 local nodes with a
+  description, whose operands are closed meshes, Exact gives a closed solid for each on 5.2, and Float a mesh with open
+  edges for 19 (two operands taken off one after the other).
+- **Materials**: a face keeps the material of the operand it comes from. On the fixture, with a material per ID put on
+  the nodes, the area of the faces of each ID is 3ds Max's within 1e-4 on the three versions. The modifier numbers a
+  face by its slot in the mesh it comes from, so all meshes of one Boolean get the same slots; on Blender 5.2 it does
+  not see a material that a slot links to the object, so nodes of one Boolean object with other materials get meshes of
+  their own.
+- **Modifiers above it**: those that become Blender modifiers go above the Boolean modifiers and act on Blender's faces,
+  not 3ds Max's. A UVW Map and the modifiers MaxDrop evaluates into a mesh have none to be evaluated on: they are not
+  applied, a line in the report names them. None of the 25 has another one than UVW Map.
+- Not compared: UVs, smoothing, the faces themselves; coplanar, open or self-intersecting operands.
 
 ### Loft
 
