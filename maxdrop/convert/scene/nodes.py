@@ -7,7 +7,9 @@ import math
 
 from ...reader import controllers, shapes
 from .. import cameras, lights, primitives
-from .descriptions import _SPENT, ChunkError, CURVE, CurveError, EMPTY, MAX_BUILT_CORNERS, OFFSET
+from .descriptions import (
+    _KNOTS_SPENT, _SPENT, ChunkError, CURVE, CurveError, EMPTY, MAX_BUILT_CORNERS, MAX_DRAWN_KNOTS, OFFSET,
+)
 from .curves import curve_description
 
 
@@ -112,12 +114,34 @@ def _primitive(scene, base, issues, node, built):
     return data
 
 
+def _knots_spent(desc, class_id):
+    """Why a shape of class_id is not read, edited or described any more (MAX_DRAWN_KNOTS), None while it is."""
+    if desc.drawn_knots < MAX_DRAWN_KNOTS or shapes.is_stored(class_id):
+        return None
+    return _KNOTS_SPENT % MAX_DRAWN_KNOTS
+
+
+def _count_knots(desc, sh):
+    if not shapes.is_stored(sh.class_id):
+        desc.drawn_knots += sum(len(sp.knots) for sp in sh.splines)
+
+
+def _read_shape(scene, desc, base):
+    """The reader Shape of base within the scene's budget of knots; ChunkError when it is refused."""
+    spent = _knots_spent(desc, scene.entry(base).class_id)
+    if spent:
+        raise ChunkError("not built: " + spent)
+    sh = shapes.read_shape(scene, base)
+    _count_knots(desc, sh)
+    return sh
+
+
 def _shape(scene, desc, shape_of, base, node):
     """The reader Shape of base, read once (shape_of caches it, or the text of its refusal), None when refused; its
     issues, or the refusal, are named on the first node only."""
     if base not in shape_of:
         try:
-            shape_of[base] = shapes.read_shape(scene, base)
+            shape_of[base] = _read_shape(scene, desc, base)
             desc.issues.extend((node, "shape: %s" % x) for x in shape_of[base].issues)
         except ChunkError as exc:  # ShapeError, or a block the reader refuses
             shape_of[base] = str(exc)
@@ -128,9 +152,9 @@ def _shape(scene, desc, shape_of, base, node):
 
 def _curve(scene, desc, shape_of, unbuilt, base, node, name, offset, meters, shaped=None):
     """(kind, curve key) of a node whose base object is a shape: CURVE and its key in desc.curves, made on first
-    use; EMPTY and None when the reader refuses the shape or its curve does not fit single precision (an issue,
-    named on the first node of the key: unbuilt holds the keys refused). shape_of caches the reader's Shapes
-    (small: knots, no arrays), whose issues are named once, on the first node. shaped: the convert.scene.stack
+    use; EMPTY and None when the reader refuses the shape, its curve does not fit single precision or the scene's
+    knots are spent (an issue, named on the first node of the key: unbuilt holds the keys refused). shape_of caches the
+    reader's Shapes, whose issues are named once, on the first node. shaped: the convert.scene.stack
     _Shaped of the node's shape stage (None: none), whose shape is drawn, its key parts appended to the key."""
     sh = _shape(scene, desc, shape_of, base, node) if shaped is None else shaped.shape
     if sh is None:
@@ -142,12 +166,16 @@ def _curve(scene, desc, shape_of, unbuilt, base, node, name, offset, meters, sha
     cd = desc.curves.get(key)
     if cd is None:
         try:
+            spent = _knots_spent(desc, sh.class_id)
+            if spent:
+                raise CurveError(spent)
             cd, issues = curve_description(key, name, sh, offset, meters)
         except CurveError as exc:
             unbuilt.add(key)
             desc.issues.append((node, "shape: not built: %s" % exc))
             return EMPTY, None
         desc.curves[key] = cd
+        _count_knots(desc, sh)
         desc.issues.extend((node, "shape: %s" % x) for x in issues)
     cd.users.append(node)
     return CURVE, key

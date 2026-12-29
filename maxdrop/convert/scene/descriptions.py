@@ -21,6 +21,10 @@ MAX_EDGE_MASKS = 64  # distinct smoothing-group masks paired on one non-manifold
 # MB (an adaptive Extrude several seconds, also when it is refused: ExtrudeError.spent counts it). Checked before
 # each is made, so the last one made can pass it by up to its own cap.
 MAX_BUILT_CORNERS = 1 << 24
+# Knots of the shapes of one scene that are drawn from a few values (a Helix's turns, a Text's repeated letters), each
+# counted when it is read, edited and described: some 500 bytes and 5 microseconds a time. One shape has its own cap
+# (reader.shapes.MAX_KNOTS); checked before each step as MAX_BUILT_CORNERS is
+MAX_DRAWN_KNOTS = 1 << 20
 # Face corners of a mesh with its copies under the Mirrors below a Shell, counted for the rim's corners (each Mirror
 # doubles them): past it the corners are not counted (a line in the report)
 MAX_MIRRORED_CORNERS = 1 << 22
@@ -40,6 +44,7 @@ SEAM_STAYS = ("the rim of the Shell below it along the mirror plane differs from
 SEAM_UNTESTED = ("whether the rim of the Shell below it lies on the mirror plane is not tested (with its copies the "
                  "mesh would pass %d face corners): where it does, it differs from 3ds Max's" % MAX_MIRRORED_CORNERS)
 _SPENT = "the primitives and extrusions before it reach %d face corners, the budget for one scene"
+_KNOTS_SPENT = "the shapes before it reach %d knots, the budget for one scene"
 SHEAR_TOLERANCE = 1e-5  # |cos| between two rows of a local matrix
 OFFSET = "its object is offset from its pivot: the camera looks from the pivot, 3ds Max from the object"
 NO_RECEIVE = "shadows: Receive Shadows is off: Blender has no such switch per object, it receives shadows"
@@ -223,10 +228,11 @@ class SceneDescription:
     exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per
     file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
     unknown_controllers and issues, proxies_missing the file name of each issue that says a proxy's file was not found
-    (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded."""
+    (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded, drawn_knots
+    the knots counted against MAX_DRAWN_KNOTS."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
                  "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
-                 "exposure", "proxies_missing", "textures_missing")
+                 "exposure", "proxies_missing", "textures_missing", "drawn_knots")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
@@ -235,7 +241,7 @@ class SceneDescription:
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
         self.issues = []
-        self.proxies_missing, self.textures_missing = [], []
+        self.proxies_missing, self.textures_missing, self.drawn_knots = [], [], 0
 
     @property
     def camera_exposure(self):

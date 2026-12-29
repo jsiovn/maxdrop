@@ -365,6 +365,11 @@ _PARAMETRIC = {
 _STORED = frozenset((classids.SPLINE_SHAPE, classids.LINE))
 
 
+def is_stored(class_id):
+    """Whether a shape class keeps its knots in the file; the others draw any number of them from a few values."""
+    return class_id in _STORED
+
+
 def is_shape(scene, i):
     """Whether object i is a shape class read here."""
     entry = scene.entry(i)

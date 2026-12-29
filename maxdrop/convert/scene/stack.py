@@ -6,11 +6,11 @@
 layers."""
 import collections
 
-from ...reader import controllers, shapes
+from ...reader import controllers
 from .. import displace, extrude, modifiers as rules, stackeval, uvwmap
 from .descriptions import _SPENT, ChunkError, LayerDescription, MAX_BUILT_CORNERS, MeshError
 from .meshes import _merged_edges, _positions, mesh_description
-from .nodes import _shape
+from .nodes import _count_knots, _knots_spent, _read_shape, _shape
 from .rims import _large, _rim_edges, _unit, lowered
 from .smoothed import _polygons_part, _smoothed
 
@@ -77,11 +77,15 @@ def _shaped(scene, desc, shape_of, runs, base, stage, node):
         for k, m in enumerate(stage):
             cls = _class_name(scene, m.index) or "a modifier"
             try:
+                spent = _knots_spent(desc, sh.class_id)
+                if spent:
+                    raise stackeval.Refused(spent)
                 sh, notes = stackeval.shape_entry(m)(scene, m, sh)
             except stackeval.Refused as exc:
                 desc.issues.append((node, "modifiers: %s not applied: %s" % (cls, exc)))
                 stop = k
                 break
+            _count_knots(desc, sh)
             if m.index not in runs.noted:
                 runs.noted.add(m.index)
                 desc.issues.extend((node, "modifiers: %s: %s" % (cls, x)) for x in notes)
@@ -472,7 +476,7 @@ class _Extrusions:
             sh = shaped.shape
         elif light and base not in self.shape_of:
             try:
-                sh = shapes.read_shape(self.scene, base)
+                sh = _read_shape(self.scene, self.desc, base)
             except ChunkError as exc:  # not kept: the shape's own node reads it again and names it
                 return _SHAPE_KIND, str(exc)
             self.shape_of[base] = sh

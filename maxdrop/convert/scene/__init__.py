@@ -200,7 +200,8 @@ an issue (NO_RECEIVE).
 A local matrix with shear (a scale along a rotated axis) sets node.sheared: Blender's matrix_basis cannot hold
 it, so build/ puts the rest into matrix_parent_inverse. A base object's reader arrays (an extruded shape's too) are
 dropped once its last node is described. Once the primitives and extrusions made so far have MAX_BUILT_CORNERS face
-corners, the next primitive is a placeholder and the next extruded shape a curve (an issue each).
+corners, the next primitive is a placeholder and the next extruded shape a curve (an issue each); once the shapes
+drawn from a few values have MAX_DRAWN_KNOTS knots, the next one is a placeholder.
 Nothing here imports bpy; numpy is imported when a scene is described.
 """
 
@@ -214,8 +215,9 @@ from .. import cameras, colors, extrude, ies, lights, modifiers as rules, primit
 
 from .descriptions import (
     MESH, CURVE, EMPTY, LIGHT, CAMERA, EMITTER, ADAPTIVE, UV_FIRST, UV_NAME, MAX_EDGE_MASKS, MAX_BUILT_CORNERS,
-    MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE, SEAM_STAYS,
-    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, EXPOSURE_CONTROL,
+    MAX_DRAWN_KNOTS, MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE,
+    SEAM_STAYS, SEAM_UNTESTED, _SPENT, _KNOTS_SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING,
+    EXPOSURE_CONTROL,
     ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK,
     NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description, MeshDescription, SplineDescription, CurveDescription,
     LayerDescription, SceneDescription, blender_matrix, determinant3,
@@ -225,7 +227,9 @@ from .meshes import (
     _reversed_loops, _positions, mesh_description, normal_edges,
 )
 from .curves import _straight, segment_ids, curve_description, rectangular_section, _fits, _flat, sheared
-from .nodes import _dome, _light, _camera, _primitive, _shape, _curve
+from .nodes import (
+    _dome, _light, _camera, _primitive, _knots_spent, _count_knots, _read_shape, _shape, _curve,
+)
 from .emitters import (
     _cylinder, _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_shape, _source_object, _mesh_of,
 )
