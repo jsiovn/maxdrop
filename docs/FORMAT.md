@@ -7472,8 +7472,8 @@ whose texmap is a VRayCompTex of operator 0 to 6 (the alpha of 9 and 10 is 1).
 | 5 | edgesColor | | |
 | 6 | showSubtriangles | | |
 
-As the other maps' coords, parameter 1 is stored as -1 where the map was left as created; `reader/owner_slots.py` has no
-line for the class, reference 0 is it. In a color slot it draws the visible edges in edgesColor, sharp, and black
+As the other maps' coords, parameter 1 is stored as -1 where the map was left as created: `reader/owner_slots.py` has its
+line, reference 0 (maxdrop-0nh.31). In a color slot it draws the visible edges in edgesColor, sharp, and black
 between them (not committed: with alpha 0, a VRayLightMtl's own color shows there):
 
 | Fixture | Width type | Line on an edge inside a flat face | On an outer edge |
@@ -7491,8 +7491,34 @@ Not committed: the rounding goes through a VRayCompTex (operators 0 and 3), a Co
 and a VRayNormalMap's bump map unchanged; HiddenEdges on draws the triangles' diagonals too; a new map has width type 1.
 
 *In Blender*: the Bevel node, its Radius the thickness, on the Normal of the shader (Cycles only; EEVEE has none); for
-lines the Wireframe node, whose Size is a line's whole width, in world units or pixels, but which draws every triangle.
-Neither was rendered here.
+lines the Wireframe node, whose Size is a line's whole width, in world units or pixels, but which draws every triangle
+(not rendered, and not used).
+
+MaxDrop draws a VRayEdgesTex that is the map of a bump slot itself as a Bevel node, its Radius 1.6 times the thickness
+(maxdrop-0nh.31). Cycles weighs what lies near more than V-Ray does, so its normal turns late where V-Ray's turns evenly.
+The factor is fitted to the 31 samples of FixtureEdgesRound. The setup: a box of 200 x 200 x 50 mm, the camera without
+perspective straight above it, 256 pixels over the 40 mm up to the edge, box filter, 512 samples, the node's own samples
+as created (4), what feeds the shader's Normal as an emission of 0.5 + 0.5 n; the angle is that of the mean normal (atan2
+of its x and z), in Cycles of Blender 5.2. In degrees:
+
+| Radius / thickness | Largest difference | Mean of the 31 | Beyond the thickness (V-Ray 0) | 1.17 units from the edge (V-Ray 41.4) |
+|---|---|---|---|---|
+| 1 | 16.5 | 4.9 | 0.0 | 40.6 |
+| 1.55 | 6.5 | 1.8 | 1.1 | 42.0 |
+| **1.6** | 5.7 | 1.6 | 1.3 | 42.1 |
+| 1.7 | 4.1 | 1.3 | 2.0 | 42.2 |
+| 1.75 | 3.4 | 1.2 | 2.3 | 42.2 |
+
+A larger factor is closer on the 31 samples, but rounds past the thickness, where V-Ray's face is flat: 1.6 keeps that
+below 2 degrees with room to spare. The row of 1.6 is the imported material's too, the same for FixtureEdgesRoundPixels.
+EEVEE draws the same picture with the node and without it, sharp edges, in Blender 4.2, 4.5 and 5.2, and passes a normal
+map's or a Bump's normal through it unchanged; Cycles keeps that normal and rounds the edges over it.
+
+Approximated and counted, with a line that says the node works in Cycles only. A bump amount of 0 builds nothing and says
+nothing. A line more, the node still by the thickness: a map on the thickness, roundedCorners_mode other than 0,
+roundedCorners_raytraced or roundedCorners_sameObjectOnly other than 1 (Cycles' node looks at its own object only). Not
+converted, "no bitmap below" as before: a VRayEdgesTex in any other slot, below another map (the rounding goes through some
+of them in V-Ray, above), as a normal map's bump, in a scene that renders with Corona, with a thickness of 0 or less.
 
 Seen only in files not committed (116 local scenes hold a class; maps counted as objects of the file):
 
@@ -7504,7 +7530,9 @@ Seen only in files not committed (116 local scenes hold a class; maps counted as
 - VRayCompTex, 105 maps in 19 scenes: operator 0 in 41, 3 in 40, 9 in 12, 10 in 6, 5 in 4, 6 in 2; a multiplier of 1
   or none stored.
 - VRayEdgesTex, 86 maps in 25 scenes: width type 1 in 70, 0 in 16; thickness 0.002 to 2, 50 in one scene; radius (10)
-  stored as 0 in 49, as the thickness in the others that store it; a map on the thickness in none.
+  stored as 0 in 49, as the thickness in the others that store it; a map on the thickness in none. In five of the scenes,
+  read again with the rule, the 26 maps in a bump slot all give a Bevel node, and the rounding's three parameters (7, 8, 9)
+  are the fixture's in 29 of the 30 maps, roundedCorners_sameObjectOnly 0 in the other.
 
 ### Real-world scale, measured
 
@@ -7869,7 +7897,8 @@ Not shown by any fixture yet, so not stated above:
   file has no mode (24) but invert_normal 1; its modes 1 to 3 on a surface that reflects, environment_occlusion,
   thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's
   operators 7, 8, 11 and 12, and its alpha in other slots than the diffuse one; VRayEdgesTex' roundedCorners_mode 1
-  and 2, its rounding of angles other than 90 degrees and of an inner corner, and across two objects.
+  and 2, its rounding of angles other than 90 degrees and of an inner corner, and across two objects, and how its
+  thickness scales in a file of another unit than millimeters (taken as a length in the file's unit).
 - Of [real-world scale](#real-world-scale-measured): a U or V angle with it, a W angle on a Checker or a crop with it
   (both drawn by the rule), a Bitmap without it with unequal tiling
   and a W angle (its turn about the tile center is the Checker's and the CoronaBitmap's), a UVGen's planes other than

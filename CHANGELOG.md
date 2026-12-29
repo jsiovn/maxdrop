@@ -54,6 +54,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Maps: a VRayCompTex imports as nodes: its two maps added, subtracted, multiplied, divided, compared or laid one over the
   other, as V-Ray computes them. It was replaced by the first image below it, or left out. Its alpha is not converted:
   where that shows (subtract and difference, a VRayLightMtl) the report has a line.
+- Maps: a VRayEdgesTex in a bump slot rounds the edges of the shading, as in V-Ray, by a Bevel node. It was left out. The
+  node works in Cycles only and makes its renders slower; in EEVEE the edges stay sharp. A line in the report names each.
 - Report: the line that counts Noise, Cellular and Tiles as "drawn with Blender's own pattern" now says "drawn
   approximately", as it also counts a Gradient Ramp without its noise. So does the line of a CoronaLight's texture.
 - Particle Flow: the parts of a flow (its source, events, operators, groups, Particle Views) are counted by class in one
