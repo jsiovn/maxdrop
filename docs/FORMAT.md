@@ -7492,8 +7492,8 @@ A's color; a channel below 0 renders as 0 there, on a diffuse surface too. Its c
 - as a dome light's texture (maxdrop-0nh.40) it is the first bitmap below too, with a line: a World shows an image, not a
   graph. Two local scenes have one there, operator 3 of an image in spherical mapping and a white VRayColor, where that
   image is the whole color; what another color, operator or multiplier does to it is lost. Of several bitmaps below it is
-  the first in reference order. The environment slot, the overrides and a Skylight take no map but a Bitmap or a
-  VRayBitmap, so neither a VRayCompTex nor a VRayDirt.
+  the first in reference order. The environment slot, the overrides and a Skylight take an image only from a Bitmap or a
+  VRayBitmap itself, so none from below a VRayCompTex or a VRayDirt.
 
 The alpha is not converted: a line under operators 1 and 2 at the root of a slot (D is missing), and one on a VRayLightMtl
 whose texmap is a VRayCompTex of operator 0 to 6 (the alpha of 9 and 10 is 1).
