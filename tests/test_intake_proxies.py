@@ -571,16 +571,17 @@ class EarlierUnpack(Proxies):
         self.assertEqual((one.mode, one.folder), ("unpacked", os.path.join(top, "one (2)")))
 
     def test_1_4_0_without_its_older_vrmesh(self):
-        path = self.pack([("room.max", b"MAX"), ("a.jpg", b"A"), ("Old.vrmesh", OLDER)], name="older.zip")
-        names = naming("a.jpg", "Old.vrmesh")
-        for wanted in (["a.jpg", "old.vrmesh"], None):
+        """The folder holds the newer one of the pack's two."""
+        path = self.pack([("room.max", b"MAX"), ("a.vrmesh", VRMESH), ("Old.vrmesh", OLDER)], name="older.zip")
+        names = naming("a.vrmesh", "Old.vrmesh")
+        for wanted in (["a.vrmesh", "old.vrmesh"], None):
             with self.subTest(wanted=wanted):
                 out = tempfile.mkdtemp(dir=self.tmp)
                 old, new = os.path.join(out, "older"), os.path.join(out, "older (2)")
-                self.unpacked_by_1_4_0(path, old, "room.max", ["room.max", "a.jpg"], wanted)
+                self.unpacked_by_1_4_0(path, old, "room.max", ["room.max", "a.vrmesh"], wanted)
                 before = {p: read(p) for p in files_under(old)}
                 self.assertEqual(self.asked_twice(path, out, names), ("unpacked", new))
-                self.assertEqual(self.listing(new), sorted((archive.MARKER, "room.max", "a.jpg", "Old.vrmesh")))
+                self.assertEqual(self.listing(new), sorted((archive.MARKER, "room.max", "a.vrmesh", "Old.vrmesh")))
                 self.assertEqual(read(os.path.join(new, "Old.vrmesh")), OLDER)
                 self.assertEqual({p: read(p) for p in files_under(old)}, before)
                 self.assertEqual(self.asked_twice(path, out, names), ("reused", new))
