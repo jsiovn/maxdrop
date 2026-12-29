@@ -7714,8 +7714,9 @@ Not shown by any fixture yet, so not stated above:
   older](#primitives-of-files-in-the-3ds-max-2017-format-or-older); the fixture there is a save of 3ds Max 2020): a bool
   for a Cone's smooth, in one local file (MaxDrop reads it as the int, checked on made-up bytes), and which entries have
   the empty `0x0004` in files an older 3ds Max wrote (MaxDrop does not read the mark).
-- Other root container ids: `0x2014` (the 2012 format, corpus scene A) occurs in the corpus, and the 64-bit
-  chunk header (size 0, then a `u64`) in large ones.
+- Other root container ids, by the version a file says it was saved as (maxdrop-0nh.2): `0x2012` (12.00), `0x2014`
+  (14.00, corpus scene A), `0x2017` (15.00), `0x2019` (16.00), `0x2021` (18.00); `0x2011` in files of 3ds Max 2009,
+  `0x200E` and `0x2004` in files that state none. The 64-bit chunk header (size 0, then a `u64`) in large files.
 - Files of 3ds Max 2010 to 2012: none has been read (of 3ds Max 2009 and older 71 have:
   [Asset metadata](#asset-metadata), [Strings of older files](#strings-of-older-files)). Names in 8-bit text: no file
   has shown them. Taken from the 3ds Max SDK of those versions and checked only on synthetic chunks: the 8-bit names

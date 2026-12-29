@@ -258,7 +258,7 @@ footer p { margin: 0; }
             <li><strong>Editable Mesh và Editable Poly</strong>: đỉnh, mặt, material ID, kênh UV, nhóm làm mịn (smoothing group), và các instance thành lưới dùng chung.</li>
             <li><strong>Primitive</strong> (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tube, Torus) thành đúng lưới mà 3ds Max dựng từ tham số của chúng, kể cả Slice và bán cầu; ChamferBox và ChamferCyl cũng vậy, còn VRayPlane thành một hình vuông lớn.</li>
             <li><strong>Shape</strong> (Line, Editable Spline, Rectangle, Circle, Star, Helix, Donut…) thành curve, Text cũng vậy mà không cần font của nó, và <strong>Extrude</strong> trên shape thành lưới của nó: tường, sàn và trần vẽ dạng đường viền được nhập vào ở dạng khép kín.</li>
-            <li><strong>Đối tượng ghép (compound object)</strong>: ProBoolean thành lưới mà 3ds Max dựng lần cuối, Boolean thuộc lớp cũ thành modifier Boolean của Blender khi MaxDrop dựng được các toán hạng của nó.</li>
+            <li><strong>Đối tượng ghép (compound object)</strong>: ProBoolean thành lưới mà 3ds Max dựng lần cuối, Boolean kiểu cũ thành modifier Boolean của Blender khi MaxDrop dựng được các toán hạng của nó.</li>
             <li><strong>UVW Map</strong> (planar, box, cylindrical, spherical) áp vào kênh map của nó; <strong>TurboSmooth, MeshSmooth, Shell và Symmetry</strong> được giữ lại thành modifier của Blender.</li>
             <li><strong>Smooth, Edit Spline, Edit Mesh, Edit Poly, FFD và XForm</strong> được áp dụng như cách 3ds Max tính ngăn xếp modifier, đến modifier đầu tiên mà MaxDrop không áp dụng; <strong>Noise</strong> được tính gần đúng (đúng kích thước và tính chất của 3ds Max, nhưng không cùng các đốm); Skin và Morpher được cho đi qua ở tư thế nghỉ.</li>
             <li><strong>Vị trí, góc xoay, tỉ lệ và toàn bộ phân cấp</strong> của các đối tượng; group, helper Dummy và helper Point thành empty.</li>
@@ -279,7 +279,7 @@ footer p { margin: 0; }
             <li><strong>Một số thiết lập của đèn và camera</strong>: các exposure control khác (Linear, Automatic, Logarithmic), CoronaCam, các map LightMix của Corona, ảnh môi trường nằm sau một Color Correction hoặc ở kiểu chiếu màn hình (screen) (EEVEE vẽ đèn IES mà không có phân bố của nó).</li>
             <li><strong>Phần còn lại của proxy và displacement</strong>: tệp Alembic và việc phát hoạt ảnh của proxy; vector displacement, water level và các modifier displacement có map không phải là một ảnh.</li>
             <li><strong>Teapot</strong>: được nhập thành empty cho đến một phiên bản sau, cũng như các extended primitive ngoài ChamferBox và ChamferCyl (Capsule, OilTank…), Loft và Boolean kiểu mới.</li>
-            <li>Shape <strong>Section</strong>, curve và mặt <strong>NURBS</strong>.</li>
+            <li>Shape <strong>Section</strong>, curve và bề mặt <strong>NURBS</strong>.</li>
             <li><strong>Các map thủ tục khác</strong> (Speckle, Smoke…): đơn giản hóa thành ảnh bên dưới, hoặc kênh giữ màu đơn sắc.</li>
             <li><strong>Vật liệu khác</strong> (Arnold Standard Surface, Raytrace, Architectural, Corona Scanned và Slicer…): một vật liệu xám giữ nguyên tên.</li>
             <li><strong>Hoạt ảnh</strong>: đối tượng được nhập như ở khung hình 0.</li>

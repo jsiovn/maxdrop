@@ -347,8 +347,8 @@ Planned, in this order:
 1. **The rest of the modifier stack**, the next part, what downloaded scenes lose most often first: a UVW Map above a
    shape, which 3ds Max makes a mesh of, or above another modifier where it keeps the stored coordinates today; an Edit
    Mesh or Edit Poly above an Extrude where it is not applied today; Sweep and Lathe; the Edit Poly operations that
-   build new topology (clone, connect, inset, slice, detach, chamfer, extrude, bevel, bridge, collapse, a delete on
-   triangles, cut, weld and the others). Then Bend, Taper and Twist, and Physique at rest.
+   build new topology (clone, connect, inset, slice, detach, chamfer, extrude, bevel, bridge, collapse, cut, weld and
+   the others) and its delete of faces above an Editable Mesh. Then Bend, Taper and Twist, and Physique at rest.
 2. **The rest of daylight, Corona and the environment**: CoronaCam as a camera, and what is only a line in the report
    today: LightMix's multiple maps, a VRaySky or CoronaSky in one of the renderer's overrides or a Skylight, an
    environment image behind a Color Correction, a Bitmap in screen mapping as the environment, other maps there, the
