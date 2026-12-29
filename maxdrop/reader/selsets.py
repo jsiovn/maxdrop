@@ -5,7 +5,7 @@
 """The named selection sets of a file: each a name and its nodes.
 
     sets, reasons = read(scene)         # of a reader.scene.Scene
-    sets[0].name, sets[0].nodes         # nodes: object indices, in the order the set was given
+    sets[0].name, sets[0].nodes         # nodes: object indices, in the order the set was given, once each
     reasons                             # what could not be read, a text each
 
 One NamedSelSetList per file references the sets in order; a NodeNamedSelSet references its nodes by object index, not
@@ -23,8 +23,8 @@ MAX_NAME = 255  # characters
 _NAME = 0x0110
 
 
-class SelectionSet(collections.namedtuple("SelectionSet", "index name nodes")):
-    """One set: index its object index, name "" when the file has none, nodes the object indices of its nodes."""
+class SelectionSet(collections.namedtuple("SelectionSet", "name nodes")):
+    """One set: name "" when the file has none, nodes the object indices of its nodes."""
     __slots__ = ()
 
 
@@ -44,8 +44,8 @@ def read(scene):
     node_indices, sets = frozenset(scene.node_indices), []
     for i in list(listed)[:MAX_SETS]:
         try:
-            nodes = tuple(r for r in _references(scene, i) if r in node_indices)
-            sets.append(SelectionSet(i, _name(scene, i), nodes))
+            nodes = tuple(dict.fromkeys(r for r in _references(scene, i) if r in node_indices))
+            sets.append(SelectionSet(_name(scene, i), nodes))
         except chunks.ChunkError as exc:
             reasons.append("a set is not read: %s" % exc)
     return sets, reasons
@@ -70,5 +70,8 @@ def _name(scene, i):
         return ""
     if found.container:
         raise chunks.ChunkError("object %d: its name is no text" % i)
-    raw = found.view()[:4 * MAX_NAME]  # at most 4 bytes a character, in UTF-16 and in UTF-8
-    return found.strings.text(raw).split("\0", 1)[0][:MAX_NAME]
+    raw, end = found.view(), 4 * MAX_NAME  # at most 4 bytes a character, in UTF-16 and in UTF-8
+    for _ in range(3):  # not inside a character of UTF-8: the whole name would no longer decode as such
+        if end < len(raw) and raw[end] & 0xC0 == 0x80:
+            end -= 1
+    return found.strings.text(raw[:end]).split("\0", 1)[0][:MAX_NAME]

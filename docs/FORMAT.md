@@ -1011,8 +1011,9 @@ edges or faces are kept with their object and are not these; they are not read.
 
 MaxDrop makes a collection of each set (`maxdrop/build/collections.py`), its name in the custom property
 `maxdrop_selection_set`, below one named Selection Sets, excluded from the view layer: an object of a hidden layer
-would come back into the view layer through an included one. Renders with and without a set of every node are equal on
-Blender 4.2, 4.5 and 5.2 (maxdrop-0nh.32).
+would come back into the view layer through an included one, and an object of a frozen layer could be selected through
+it. Renders of compounds_helpers, layers_nested, layers_more and layers_flags with and without a set of every node are
+equal on Blender 4.2, 4.5 and 5.2, in Cycles and in Workbench (maxdrop-0nh.32; EEVEE was not compared).
 
 ## Hierarchy
 

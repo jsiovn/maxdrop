@@ -149,6 +149,14 @@ def check_selection_sets_flags():
         if held is not None:
             got = {k for k, v in shown[0].items() if v[0] and not v[5]}
             check("selection sets: %s: a member of a frozen layer cannot be selected" % name, got == held, str(got))
+        if name == "layers_nested":
+            lc = bpy.context.view_layer.layer_collection.children[name].children[parent.name]
+            lc.children[0].exclude = False
+            ticked = _shown()[0]
+            got = {k for k, v in ticked.items() if v != shown[0][k]}
+            check("selection sets: layers_nested: ticking the set alone brings back the members of a hidden layer and makes "
+                  "those of a frozen one selectable, as SUPPORT.md says", lc.exclude and got == out | held
+                  and all(ticked[k][0] and ticked[k][1] and ticked[k][5] for k in got), str(ticked))
         if name == "layers_flags":
             row = shown[0]["FixtureHidden"], shown[0]["FixtureNoRender"]
             check("selection sets: layers_flags: a hidden member stays hidden, one that does not render does not",

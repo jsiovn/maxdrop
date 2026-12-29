@@ -87,8 +87,9 @@ class Sets(Build):
         return self.add(node(C[cls], refs34(*sets), leaf(0x0100, struct.pack("<I", len(sets)))))
 
     def scene(self, codec=None):
+        """codec: of 8-bit names, "" for the Auto rule; None: the names are UTF-16."""
         return scene.Scene(node(0x2025, *self.objects), DIRECTORY,
-                           strings=None if codec is None else strings.Strings(False, codec))
+                           strings=None if codec is None else strings.Strings(False, codec or None))
 
     def read(self, codec=None):
         """([(name, nodes)], reasons)"""
@@ -123,6 +124,12 @@ class Bytes(unittest.TestCase):
         b.list(b.set("mixed", None, b.add(node(C_PRS)), n, 0))  # an empty slot, a controller, the RootNode
         self.assertEqual(b.read(), ([("mixed", (n,))], []))
 
+    def test_a_node_referenced_twice_is_one_member(self):
+        b = Sets()
+        n, other = b.place(), b.place()
+        b.list(b.set("twice", other, n, other))
+        self.assertEqual(b.read(), ([("twice", (other, n))], []))
+
     def test_an_empty_set(self):
         b = Sets()
         b.list(b.set("empty"))
@@ -143,6 +150,14 @@ class Bytes(unittest.TestCase):
         b = Sets()
         b.list(b.set("\u041b\u0430\u043c\u043f\u044b".encode("cp1251") + b"\0"))
         self.assertEqual(b.read("cp1251"), ([("\u041b\u0430\u043c\u043f\u044b", ())], []))
+
+    def test_a_long_name_is_not_cut_inside_a_character(self):
+        """The Auto rule reads 8-bit text as UTF-8 only when all of it is."""
+        for text in ("x" + "\u4e2d" * 400, "xx" + "\u4e2d" * 400, "x" + "\U0001f600" * 400, "\xe4" * 900):
+            with self.subTest(ascii(text[:3])):
+                b = Sets()
+                b.list(b.set(text.encode("utf-8")))
+                self.assertEqual(b.read(""), ([(text[:255], ())], []))
 
     def test_the_limit(self):
         b = Sets()

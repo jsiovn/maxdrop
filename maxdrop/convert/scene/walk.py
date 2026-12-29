@@ -322,15 +322,20 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         _class_name(scene, issue.controller) if issue.controller is not None else ""
         for issue in t.issues if issue.reason == controllers.UNKNOWN_CLASS)
     desc.layers = _layer_descriptions(scene, layers)
-    sets, reasons = selsets.read(scene)
-    desc.selection_sets = [
-        SelectionSetDescription(s.name or UNNAMED_SET, tuple(dict.fromkeys(i for i in s.nodes if i in names)))
-        for s in sets]
-    desc.issues.extend((SELECTION_SETS, x) for x in reasons)
+    _selection_sets(scene, desc)
     if proxy_files is not None:
         desc.proxies_missing = proxy_files.missing
         desc.issues.extend((None, x) for x in proxy_files.scene_lines())
     return desc
+
+
+def _selection_sets(scene, desc):
+    """The named selection sets into desc, their members among desc.nodes, with what could not be read of them."""
+    placed = {node.index for node in desc.nodes}
+    sets, reasons = selsets.read(scene)
+    desc.selection_sets = [SelectionSetDescription(s.name or UNNAMED_SET, tuple(i for i in s.nodes if i in placed))
+                           for s in sets]
+    desc.issues.extend((SELECTION_SETS, x) for x in reasons)
 
 
 class _Made(collections.namedtuple("_Made", "ran key converted issues shell seam above mirrors")):
