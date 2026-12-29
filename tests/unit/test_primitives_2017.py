@@ -198,7 +198,7 @@ class Built(unittest.TestCase):
 
     def test_the_meshes_equal_3ds_max(self):
         kinds = [BLOCKS[self.dump[n]["class"]][0] for n in self.built]
-        self.assertEqual((kinds.count(OLD), kinds.count(NEW)), (14, 2))
+        self.assertEqual((kinds.count(OLD), kinds.count(NEW)), (21, 2))
         problems = []
         for name in self.built:
             data, issues = prim.mesh(self.scene, self.objects[name])
@@ -288,10 +288,10 @@ class HandMade(unittest.TestCase):
                         self.assertAlmostEqual(p.values[key], value, places=5, msg=key)
 
     def test_a_parameter_a_controller_holds_is_refused(self):
-        """Any parameter of any of the seven classes: its default would build a wrong mesh without a line."""
-        seven = {name: class_id for class_id, (name, _spec) in prim._SPECS.items() if BLOCKS[name][0] == OLD}
-        self.assertEqual(len(seven), 7)
-        for cls, class_id in seven.items():
+        """Any parameter of any of the nine classes: its default would build a wrong mesh without a line."""
+        nine = {name: class_id for class_id, (name, _spec) in prim._SPECS.items() if BLOCKS[name][0] == OLD}
+        self.assertEqual(len(nine), 9)
+        for cls, class_id in nine.items():
             ids = [pid for pid, _k, _d, _m in prim._SPECS[class_id][1].values()]
             for held in ids:
                 with self.subTest(cls=cls, held=held):

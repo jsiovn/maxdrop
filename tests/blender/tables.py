@@ -119,7 +119,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
     # a box and a proxy of its file, channel 1 alone; the proxy of the older layout has those of proxies' file
     "proxy_layouts": {"FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"], None: ["UVMap"]},
-    "parametric_objects": ["UVMap"],  # a box and an extruded Text; its chamfer primitives are not read
+    # a box, an extruded Text, chamfer primitives (two with mapping off)
+    "parametric_objects": {"FixtureCBoxFlat": [], "FixtureCCylFlat": [], None: ["UVMap"]},
     "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
@@ -127,7 +128,9 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
     "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
     "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
-    "primitives_2017": {"FixtureBox17NoMap": []},  # else UVMap, as in primitives
+    # else UVMap, as in primitives
+    "primitives_2017": {"FixtureBox17NoMap": [], "FixtureCBox17Flat": [], "FixtureCBox17Smooth": [],
+                        "FixtureCCyl17Flat": [], "FixtureCCyl17Smooth": [], "FixtureCCyl17Slice": []},
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -252,7 +255,13 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                                    "FixtureCylinder17Slice": 37, "FixtureCone17": 20, "FixtureCone17Slice": 48,
                                    "FixtureTube17": 36, "FixtureTube17Slice": 40, "FixtureTorus17": 91,
                                    "FixtureTorus17Slice": 60, "FixturePlane17": 0, "FixtureGeoSphere17": 0,
-                                   None: 12}}  # its boxes without segments
+                                   "FixtureCBox17": 0, "FixtureCBox17Flat": 196, "FixtureCBox17Smooth": 0,
+                                   "FixtureCCyl17": 36, "FixtureCCyl17Flat": 147, "FixtureCCyl17Smooth": 0,
+                                   "FixtureCCyl17Slice": 200, None: 12},  # its boxes without segments
+               # as SHARP_EDGES_CHAMFERS there; its box
+               "parametric_objects": {"FixtureCBox": 0, "FixtureCBoxReal": 0, "FixtureCBoxFlat": 48,
+                                      "FixtureCBoxSharp": 0, "FixtureCCyl": 0, "FixtureCCylSlice": 28,
+                                      "FixtureCCylFlat": 63, "FixtureCCylSharp": 0, None: 12}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -263,6 +272,8 @@ CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
                "speed": "Speed", "rotation": "Rotation"}
 # a GeoSphere and a Sphere not smoothed: no smoothing group, every face flat
 FLAT_SHADED = {"FixtureGeoOcta", "FixtureSphere17"}
+# the chamfer primitives with Smooth off
+FLAT_SHADED.update({"FixtureCBoxFlat", "FixtureCCylFlat", "FixtureCBox17Flat", "FixtureCCyl17Flat", "FixtureCCyl17Slice"})
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
@@ -483,7 +494,8 @@ STOCK_SHADOWS = {"StdOmni", "StdOmniInst", "StdSpot", "StdTargetDirect", "StdSun
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
-                     ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10")}
+                     ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10"),
+                     ("0x1ad73f40", "0x48ea0f97"), ("0x7b9a546e", "0x21a446a1")}  # ChamferBox, ChamferCyl
 # closed meshes checked by their volume: tubes and tori have no inside point, a Slice's cut planes run through the
 # axis (beside the box center), a chopped hemisphere has a ring of flat faces; stack_epoly's FixtureEPScale leans (its
 # Edit Poly scales the top about the world origin: four +x sides face the box center, as in 3ds Max's mesh)
@@ -496,6 +508,7 @@ HOLLOW.update({"FixtureCap" + k for k in ("Tube", "TubeSlice", "TubeSliceTwo", "
 HOLLOW.update({"FixtureVoxProxy" + k for k in ("", "A", "B", "AInst", "Flip")})  # a box, a sphere and a pyramid
 HOLLOW.update({"Fixture" + k for k in ("Sphere17Slice", "Sphere17Squash", "Cylinder17Slice", "Cone17Slice", "Tube17",
                                        "Tube17Slice", "Torus17", "Torus17Slice")})  # primitives_2017
+HOLLOW.update({"FixtureCCylSlice", "FixtureCCyl17", "FixtureCCyl17Slice"})  # sliced ChamferCyls
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}

@@ -69,11 +69,23 @@ _SPECS = {
                                # Torus alone keeps the slice's end before its start
                                "slice": (7, "b", False, None), "slice_to": (8, "f", 0.0, None),
                                "slice_from": (9, "f", 0.0, None), "mapping": (10, "b", True, None)}),
+    # no minimum for these two: chamfer.py refuses a count too low
+    classids.CHAMFER_BOX: ("ChamferBox", {"length": (0, "f", 0.0, None), "width": (1, "f", 0.0, None),
+                                          "height": (2, "f", 0.0, None), "fillet": (3, "f", 0.01, None),
+                                          "length_segs": (4, "i", 1, None), "width_segs": (5, "i", 1, None),
+                                          "height_segs": (6, "i", 1, None), "fillet_segs": (7, "i", 3, None),
+                                          "mapping": (8, "b", True, None), "smooth": (9, "b", True, None)}),
+    classids.CHAMFER_CYL: ("ChamferCyl", {"radius": (0, "f", 0.0, None), "height": (1, "f", 0.0, None),
+                                          "fillet": (2, "f", 0.0, None), "height_segs": (3, "i", 1, None),
+                                          "fillet_segs": (4, "i", 1, None), "sides": (5, "i", 12, None),
+                                          "cap_segs": (6, "i", 1, None), "smooth": (7, "b", True, None),
+                                          "slice": (8, "b", False, None), "slice_from": (9, "f", 0.0, None),
+                                          "slice_to": (10, "f", 0.0, None), "mapping": (11, "b", True, None)}),
 }
 # the classes that keep an old ParamBlock in a file of the 3ds Max 2017 format or older, a parameter's index there its
 # id above; Plane and GeoSphere keep a ParamBlock2 in every format (docs/FORMAT.md)
 _OLD_BLOCK = {classids.BOX, classids.PYRAMID, classids.SPHERE, classids.CYLINDER, classids.CONE, classids.TUBE,
-              classids.TORUS}
+              classids.TORUS, classids.CHAMFER_BOX, classids.CHAMFER_CYL}
 
 
 class Params(collections.namedtuple("Params", "class_id name values real_world")):

@@ -131,7 +131,8 @@ UV_LAYERS = {
     # a box and a proxy of its file, channel 1 alone; the proxy of the older layout has those of proxies' file
     "proxy_layouts": collections.defaultdict(lambda: ["UVMap"], {
         "FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"]}),
-    "parametric_objects": ["UVMap"],  # a box and an extruded Text; its chamfer primitives are not read
+    # a box, an extruded Text, chamfer primitives (two with mapping off)
+    "parametric_objects": collections.defaultdict(lambda: ["UVMap"], {"FixtureCBoxFlat": [], "FixtureCCylFlat": []}),
     "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
@@ -139,7 +140,9 @@ UV_LAYERS = {
     "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
     "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
     "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
-    "primitives_2017": collections.defaultdict(lambda: ["UVMap"], {"FixtureBox17NoMap": []}),  # as in primitives
+    "primitives_2017": collections.defaultdict(lambda: ["UVMap"], {  # as in primitives; five chamfer primitives
+        "FixtureBox17NoMap": [], "FixtureCBox17Flat": [], "FixtureCBox17Smooth": [], "FixtureCCyl17Flat": [],
+        "FixtureCCyl17Smooth": [], "FixtureCCyl17Slice": []}),
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -225,7 +228,16 @@ SHARP_EDGES_PRIMITIVES.update({"FixtureBox17": 36, "FixtureBox17NoMap": 12, "Fix
                                "FixtureCone17Slice": 48, "FixtureTube17": 36, "FixtureTube17Slice": 40,
                                "FixtureTorus17": 91, "FixtureTorus17Slice": 60, "FixturePlane17": 0,
                                "FixtureGeoSphere17": 0, "FixtureSlab17": 12})
+# the chamfer primitives of primitives_2017 and parametric_objects, from their sidecars' triangles and groups: none on a
+# smoothed one but the outlines of a slice's cut planes and the axis between the two, every edge of one not smoothed
+SHARP_EDGES_PRIMITIVES.update({"FixtureCBox17": 0, "FixtureCBox17Flat": 196, "FixtureCBox17Smooth": 0,
+                               "FixtureCCyl17": 36, "FixtureCCyl17Flat": 147, "FixtureCCyl17Smooth": 0,
+                               "FixtureCCyl17Slice": 200})
+SHARP_EDGES_CHAMFERS = {"FixtureCBox": 0, "FixtureCBoxReal": 0, "FixtureCBoxFlat": 48, "FixtureCBoxSharp": 0,
+                        "FixtureCCyl": 0, "FixtureCCylSlice": 28, "FixtureCCylFlat": 63, "FixtureCCylSharp": 0}
 FLAT_MESHES = {"FixtureGeoOcta", "FixtureSphere17"}
+# the chamfer primitives with Smooth off, a slice's cut planes too
+FLAT_MESHES.update({"FixtureCBoxFlat", "FixtureCCylFlat", "FixtureCBox17Flat", "FixtureCCyl17Flat", "FixtureCCyl17Slice"})
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
@@ -234,22 +246,20 @@ PARTLY_FLAT.update({"FixtureCone17Slice": 16})  # primitives_2017: Smooth off, a
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
-                     ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10")}
+                     ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10"),
+                     ("0x1ad73f40", "0x48ea0f97"), ("0x7b9a546e", "0x21a446a1")}  # ChamferBox, ChamferCyl
 # placeholders the fixtures hold: lookat's Point helper
 PLACEHOLDERS = {"lookat": {"Point": 1},
                 "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
-                # parametric_objects: the primitives MaxDrop does not build yet
-                "parametric_objects": {"ChamferBox": 4, "ChamferCyl": 4},
                 # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
                 "compounds_helpers": {"Boolean": 6, "ProBoolean": 2, "VRayPlane": 2, "Point": 6},
                 "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
                                   "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
                                   "ShapeStandard": 1, "DisplayParticles": 1},  # every node of its Particle Flow
-                # primitives_2017: the animated Cylinder (UNREAD_PRIMITIVES), the classes not built yet
-                "primitives_2017": {"Cylinder": 1, "ChamferBox": 3, "ChamferCyl": 4}}
+                "primitives_2017": {"Cylinder": 1}}  # the animated one (UNREAD_PRIMITIVES)
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}

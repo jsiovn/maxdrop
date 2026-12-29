@@ -11,6 +11,9 @@ from .builder import _Builder
 from .flat import _box, _plane, _pyramid
 from .revolved import _cylinder, _cylinder_pie, _sphere, _sphere_rings, _torus, _tube
 from .geosphere import _geosphere, _solid
+from .chamfer import _chamfer_box, _chamfer_check, _chamfer_cyl, _chamfer_faces
+
+_CHAMFERS = (classids.CHAMFER_BOX, classids.CHAMFER_CYL)
 
 
 def _faces(p):
@@ -41,12 +44,15 @@ def _faces(p):
     if c == classids.TUBE:
         profile = 2 * (v["height_segs"] + v["cap_segs"])
         return v["sides"] * profile + (2 * profile if v["slice"] else 0)
+    if c in _CHAMFERS:
+        return _chamfer_faces(p)
     return v["segs"] * v["sides"] + (2 * v["sides"] if v["slice"] else 0)
 
 
 def build(p):
     """(MeshData of Params p, issues); PrimitiveError for what is not built."""
     issues = []
+    mapping = _chamfer_check(p, issues) if p.class_id in _CHAMFERS else p.mapping
     faces = _faces(p)
     if faces * 4 > MAX_CORNERS:  # four corners per face at most
         raise PrimitiveError("%s of %d faces refused (more than %d)" % (p.name, faces, MAX_CORNERS // 4))
@@ -54,7 +60,7 @@ def build(p):
     b = _Builder(numpy)
     with numpy.errstate(all="ignore"):  # sizes that overflow give points or UVs data() refuses
         _make(b, p, issues)
-        return b.data(p.mapping), issues
+        return b.data(mapping), issues
 
 
 def _make(b, p, issues):
@@ -80,6 +86,10 @@ def _make(b, p, issues):
         (_cylinder_pie if p.slice else _cylinder)(b, p, r1, r2)
     elif c == classids.TUBE:  # under a negative height the radii trade sides: the faces point out unflipped
         _tube(b, p)
+    elif c == classids.CHAMFER_BOX:
+        _chamfer_box(b, p)
+    elif c == classids.CHAMFER_CYL:
+        _chamfer_cyl(b, p)
     else:
         _torus(b, p)
 
