@@ -107,8 +107,7 @@ lights.EmitterDescription, one per light object): its mesh object's base mesh (t
 node's object; an Editable Mesh, Editable Poly, ProBoolean or primitive built here; a shape under an Extrude, extruded
 here) in object space with the light node's offset baked, keyed (EMITTER, light base, mesh base, offset), the light's
 nodes its users; its area (mesh_area, object space) sets the radiance in lm and W. The mesh object's modifiers that
-render
-above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
+render above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
 node.converted, with the light node's offset; build.emitters spreads the radiance over the mesh under them); the
 rest are an issue. A CoronaLight of cylinder shape without an IES file read is such a MESH too: the side of its cylinder
 (_cylinder), keyed (EMITTER, light base, light base, None) whatever its nodes' scales. A mesh light without such a
