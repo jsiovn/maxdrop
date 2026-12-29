@@ -7443,9 +7443,9 @@ same W on Blender 4.2 and 4.5 in Cycles. EEVEE draws another occlusion: seen fro
 inside with Inside, and ignores Only Local.
 
 Not converted, the VRayDirt peeled to its unoccluded side as before: modes 1 to 3, a radius of 0 or less, a falloff
-below 0 (a line each); a normal, bump or displacement input at any depth, and a VRayDirt that stores no radius (none
-V-Ray saved), without one. Its Output part is applied to the mix as a Falloff's is (not measured on a VRayDirt). As the
-World's map a VRayDirt is no image, so the background color stands in for it (maxdrop-0nh.40), a VRayCompTex too.
+below 0 (a line each); a normal, bump or displacement input at any depth, the World's map (the environment, one of
+V-Ray's overrides, a dome light's or a Skylight's texture: maxdrop-0nh.40) and a VRayDirt that stores no radius (none
+V-Ray saved), without one. Its Output part is applied to the mix as a Falloff's is (not measured on a VRayDirt).
 
 **VRayCompTex** `(0x20D9613E, 0x2AF82B3C)`, block 0, no other reference: 0 sourceA, 1 sourceB, 2 operator, 3 multiplier (in
 most local files not stored; not committed: a new map has 1). With the colors A and B and their alphas a and b:
@@ -7488,7 +7488,11 @@ A's color; a channel below 0 renders as 0 there, on a diffuse surface too. Its c
   instead of 0.70), Cycles does not;
 - a multiplier outside 0 to 1 is drawn at the nearer end, with a line, though V-Ray goes on past it;
 - another operator, a source that is not set and a scene that renders with Corona stay the first bitmap below, with a line,
-  a normal map's normal slot without one.
+  a normal map's normal slot without one;
+- as the World's map (maxdrop-0nh.40) it is the first bitmap below too, with a line: a World shows an image, not a graph.
+  Two local scenes have one on their dome light, operator 3 of an image in spherical mapping and a white VRayColor, where
+  that image is the whole color; what another color, operator or multiplier does to it is lost. Of several bitmaps below
+  it is the first in reference order.
 
 The alpha is not converted: a line under operators 1 and 2 at the root of a slot (D is missing), and one on a VRayLightMtl
 whose texmap is a VRayCompTex of operator 0 to 6 (the alpha of 9 and 10 is 1).
