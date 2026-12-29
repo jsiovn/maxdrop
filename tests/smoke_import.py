@@ -188,7 +188,7 @@ MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4 - 2, "displacement_vray_d
 FIXTURE_PLACEHOLDERS = {"stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
                         "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
-                        "compounds_helpers.max": 8,  # its compound objects
+                        "compounds_helpers.max": 6,  # its Booleans
                         "particle_flow.max": 13,  # the nodes of its Particle Flow
                         "primitives_2017.max": 1}  # an animated Cylinder
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone

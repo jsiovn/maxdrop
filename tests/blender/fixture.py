@@ -12,15 +12,15 @@ from mathutils import Vector
 
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
-    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED, LIVE_COUNTS,
-    MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLANE_NORMALS, PLAYED_PROXIES,
-    PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
+    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, COMPOUND_COUNTS, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED,
+    LIVE_COUNTS, MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLANE_NORMALS,
+    PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
     SHARP_EDGES_DEFAULT, UNREAD_PRIMITIVES, UNREAD_SHAPES, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs, described
 from .checks_objects import (
     check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_plane,
-    check_points, check_render, check_shapes_more, edited_shape,
+    check_points, check_pro_boolean, check_render, check_shapes_more, edited_shape,
 )
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
@@ -109,7 +109,8 @@ def run_fixture(path, modules):
             continue
         # built from its parameters
         primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES and o["name"] not in UNREAD_PRIMITIVES
-        if o["base_verts"] is None and not primitive and o["name"] not in PROXY_COUNTS:
+        unmeshed = {**PROXY_COUNTS, **COMPOUND_COUNTS}.get(o["name"])  # the oracle has no base mesh of these
+        if o["base_verts"] is None and not primitive and unmeshed is None:
             want = CLASS_NAMES.get(o["base_class_name"], o["base_class_name"])
             check(label + ": an empty of its class", ob.type == 'EMPTY' and ob.get("maxdrop_class") == want,
                   "%s %r" % (ob.type, ob.get("maxdrop_class")))
@@ -154,7 +155,7 @@ def run_fixture(path, modules):
                   (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
         else:
             check(label + ": vertex and face counts", (len(mesh.vertices), len(mesh.polygons)) ==
-                  LIVE_COUNTS.get(o["name"], PROXY_COUNTS.get(o["name"], (o["base_verts"], o["base_faces"]))),
+                  LIVE_COUNTS.get(o["name"], unmeshed or (o["base_verts"], o["base_faces"])),
                   "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))
         uv = [layer.name for layer in mesh.uv_layers]
         if listed:
@@ -223,6 +224,7 @@ def run_fixture(path, modules):
         check_modifier_pivot(obs, meters)
     if name == "compounds_helpers":
         check_points(path, desc, obs, nodes, meters)
+        check_pro_boolean(path)
     if name == "extrude":
         kinds = [ob.type for ob in obs]
         check("extrude: thirteen meshes, the switched-off Extrude a curve",

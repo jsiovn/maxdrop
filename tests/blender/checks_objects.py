@@ -674,6 +674,18 @@ def check_points(path, desc, obs, nodes, meters):
           and "Point" not in desc.placeholders, "%s %s" % (sorted(drawn), dict(desc.placeholders)))
 
 
+def check_pro_boolean(path):
+    """compounds_helpers: each face of FixtureProSubtract, whose Multi/Sub-Object 3ds Max made of its operands'
+    materials, has the material of its ID in the sidecar: 1 the first operand's, 2 the second's."""
+    with open(path[:-4] + ".mesh.jsonl", encoding="utf-8") as f:
+        faces = next(d["faces"] for d in map(json.loads, f) if d["name"] == "FixtureProSubtract")
+    ob = bpy.data.objects["FixtureProSubtract"]
+    slots = [sl.material and sl.material.name for sl in ob.material_slots]
+    got = [slots[p.material_index] for p in ob.data.polygons]
+    check("compounds_helpers/FixtureProSubtract: each face has the material of its ID",
+          got == [{1: "FixtureGrey", 2: "FixtureRed"}[f["mat"]] for f in faces], "%s %s" % (slots, got))
+
+
 def check_lookat(path, desc, obs, nodes, meters):
     """lookat: the Target objects are empties, not placeholders; by default nothing is constrained (the rotation is
     baked, checked with every world matrix above). With Keep Targets each node whose Look At a Track To can follow

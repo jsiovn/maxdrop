@@ -121,7 +121,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "proxy_layouts": {"FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"], None: ["UVMap"]},
     # a box, an extruded Text, chamfer primitives (two with mapping off)
     "parametric_objects": {"FixtureCBoxFlat": [], "FixtureCCylFlat": [], None: ["UVMap"]},
-    "compounds_helpers": ["UVMap"],  # a box; its VRayPlanes have none (check_plane); its compound objects are not read
+    # a box and the stored results of its ProBooleans; its VRayPlanes have none (check_plane); its Booleans are not read
+    "compounds_helpers": ["UVMap"],
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
     "vray_utility_maps": ["UVMap"],  # V-Ray current
@@ -261,7 +262,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # as SHARP_EDGES_CHAMFERS there; its box
                "parametric_objects": {"FixtureCBox": 0, "FixtureCBoxReal": 0, "FixtureCBoxFlat": 48,
                                       "FixtureCBoxSharp": 0, "FixtureCCyl": 0, "FixtureCCylSlice": 28,
-                                      "FixtureCCylFlat": 63, "FixtureCCylSharp": 0, None: 12}}
+                                      "FixtureCCylFlat": 63, "FixtureCCylSharp": 0, None: 12},
+               # its ProBooleans: the edges the sidecar's smoothing groups make sharp; its box
+               "compounds_helpers": {"FixtureProSubtract": 39, "FixtureProMixed": 42, None: 12}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
@@ -368,7 +371,7 @@ BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource", "FixtureTextExtrude"
 # parametric_objects' chamfer primitives
 BARE_MESHES.update({"FixtureCBox" + k for k in ("", "Real", "Flat", "Sharp")})
 BARE_MESHES.update({"FixtureCCyl" + k for k in ("", "Slice", "Flat", "Sharp")})
-BARE_MESHES.update({"FixtureVRayPlane", "FixtureVRayPlaneBare"})  # compounds_helpers
+BARE_MESHES.update({"FixtureVRayPlane", "FixtureVRayPlaneBare", "FixtureProMixed"})  # compounds_helpers
 # mesh lights (tools/fixtures/vray_mesh_light.ms, vray_dome.ms): the radiance in W/m2/sr by hand (docs/FORMAT.md,
 # "VRayLight": default units m 1500 / (683 pi); W m / (pi a), a double-sided one over 2 a; lm m / (683 pi a); a the
 # object-space mesh area), the world box of the emitter's mesh in file units from the scripts (the source's mesh at
@@ -513,6 +516,7 @@ HOLLOW.update({"FixtureVoxProxy" + k for k in ("", "A", "B", "AInst", "Flip")}) 
 HOLLOW.update({"Fixture" + k for k in ("Sphere17Slice", "Sphere17Squash", "Cylinder17Slice", "Cone17Slice", "Tube17",
                                        "Tube17Slice", "Torus17", "Torus17Slice")})  # primitives_2017
 HOLLOW.update({"FixtureCCylSlice", "FixtureCCyl17", "FixtureCCyl17Slice"})  # sliced ChamferCyls
+HOLLOW.update({"FixtureProSubtract", "FixtureProMixed"})  # boxes cut by and joined with others
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
@@ -594,6 +598,8 @@ PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVo
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
 PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
+# (vertices, faces) of the stored results of compounds_helpers' ProBooleans, from the sidecar as well
+COMPOUND_COUNTS = {"FixtureProSubtract": (26, 56), "FixtureProMixed": (28, 52)}
 # (vertices, faces, side in meters) of the squares compounds_helpers' VRayPlanes are built as (checks_objects.check_plane):
 # the oracle has no counts, and its box is that of their icons
 PLANE_COUNTS = {"FixtureVRayPlane": (4, 1, 100.0), "FixtureVRayPlaneBare": (4, 1, 100.0)}
