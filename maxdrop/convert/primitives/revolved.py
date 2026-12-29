@@ -272,12 +272,12 @@ def _cap_fans(cap_segs):
 
 def _cylinder_pie(b, p, r1, r2):
     """A Cylinder or Cone with Slice: the profile's rings (the bottom cap's inside out, the side's, the top cap's
-    outside in), sides + 1 points over the arc kept, each ring after a point on the axis (those spread evenly
-    from the bottom center to the top center, which centers the top fan). Faces: the bottom fan, then per pair of
-    rings the start's cut plane (two triangles, ID 4, group 2), the quads, the end's cut plane (ID 5, group 4),
-    then the top fan; IDs and groups of the rest as without Slice. U around as without Slice (0.75 at +X, the
-    seam's shift per face, and one of its own at each cut plane's rim), the cut planes U 0.5 on the axis and V up
-    it. Real-world map size: the side as without Slice, the caps too; the start's plane U from the axis, V up; the end's U back from its rim along the
+    outside in), sides + 1 points over the arc kept, each ring after a point on the axis (those spread evenly from the
+    bottom center to the top center, which centers the top fan). Faces: the bottom fan, then per pair of rings the
+    start's cut plane (two triangles, ID 4, group 2), the quads, the end's cut plane (ID 5, group 4), then the top fan;
+    IDs and groups of the rest as without Slice. U around as without Slice (0.75 at +X, the seam's shift per face, and
+    one of its own at each cut plane's rim), the cut planes U 0.5 on the axis and V up it. Real-world map size: the side
+    as without Slice, the caps too; the start's plane U from the axis, V up; the end's U back from its rim along the
     direction of the last side step's start (3ds Max's own), V up."""
     np = b.np
     h, nh, nc, ns = p.height, p.height_segs, p.cap_segs, p.sides
