@@ -17,7 +17,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   channel 998 has only one of its two parts").
 - Proxies: in a scene whose proxies have more than 10.5 million face corners, the V-Ray proxies past the limit come in as
   the preview V-Ray keeps in the `.vrmesh`: a simplified mesh with the material IDs, without UVs and smoothing. They were
-  empties. A line in the report names each such file. A Corona proxy past the limit stays an empty: its file has no
+  empties. A line in the report names each such file. A proxy that 1.4.0 built whole can be a preview now, when files of
+  the older layout before it take up the limit. A Corona proxy past the limit stays an empty: its file has no
   preview mesh. The new import option **Proxies** picks what proxies are made of: *Up to the Budget*, the default, is that
   limit; *Preview Meshes* builds every V-Ray proxy as its file's preview, light and fast, and a Corona proxy whole; *All*
   builds every proxy whole without a limit for the scene: a large one can need more memory than the computer has.
