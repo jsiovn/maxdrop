@@ -61,6 +61,7 @@ from .checks_tiles import check_builder_tiles, check_builder_tiles_inputs, check
 from .checks_two_sided import check_builder_two_sided
 from .checks_vray_maps import (
     check_builder_comp, check_builder_dirt, check_builder_edges, check_import_comp, check_import_dirt, check_import_edges,
+    check_world_vray_maps,
 )
 from .checks_world import (
     check_split_tree, check_world_background, check_world_map, check_world_map_dome, check_world_map_lost,
@@ -146,6 +147,7 @@ def main():
                                  ("builder dirt", check_builder_dirt), ("import dirt", check_import_dirt),
                                  ("builder comp", check_builder_comp), ("import comp", check_import_comp),
                                  ("builder edges", check_builder_edges), ("import edges", check_import_edges),
+                                 ("world vray maps", check_world_vray_maps),
                                  ("builder mask mean", check_builder_mask_mean),
                                  ("builder saturation", check_builder_saturation),
                                  ("world shown sky", check_world_shown_sky),

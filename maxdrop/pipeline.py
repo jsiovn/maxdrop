@@ -8,6 +8,7 @@
 # color or map, V-Ray's environment overrides, a Skylight and a VRaySky too.
 # Modified for MaxDrop, 2026-12-29 (jsiovn). The scene description gets the option Proxies. The named selection sets'
 # collections get their members.
+# Modified for MaxDrop, 2026-12-30 (jsiovn). The World's map is converted as one no surface is shaded with.
 
 """The import pipeline: a file read (in a worker thread from a window), its scene built in steps, and _Run,
 which drains them, reports and removes what a cancelled run made."""
@@ -74,8 +75,9 @@ def _material_slots(sc, desc, table, index, meters=None, renderer=None, displaci
 
 def _dome_texture(sc, source, table, index, renderer=None):
     """(convert.lights DomeTexture of the texture map of source, a WorldSource, or None, issues): the map converted as a
-    color input with a converter of its own (the materials' counters stay theirs), its file looked up by index (a share
-    of the import's convert.textures.TextureIndex: its counts are its own)."""
+    color input where no surface is shaded (a VRayDirt or VRayCompTex the image below it) with a converter of its own (the
+    materials' counters stay theirs), its file looked up by index (a share of the import's convert.textures.TextureIndex:
+    its counts are its own)."""
     from .convert import colors as convert_colors
     from .convert import lights as convert_lights
     from .convert import materials as convert_materials
@@ -84,7 +86,7 @@ def _dome_texture(sc, source, table, index, renderer=None):
     graph = reader_materials.MaterialGraph(sc)
     tex = convert_texmaps.TexmapConverter(graph, table, textures=index, swatches=convert_colors.of_scene(sc),
                                           renderer=renderer)
-    graph_ir = tex.convert(convert_materials.MapRef(source.texmap), convert_texmaps.COLOR, source.color)
+    graph_ir = tex.convert(convert_materials.MapRef(source.texmap), convert_texmaps.COLOR, source.color, shaded=False)
     return convert_lights.dome_texture(graph_ir, graph, source)
 
 

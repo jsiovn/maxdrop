@@ -26,7 +26,7 @@ from .ids import (
     VB_ACESCG, VB_AUTOMATIC, VB_COLOR_SPACE, VB_CROP_H, VB_CROP_MODE,
     VB_CROP_ON, VB_CROP_U, VB_CROP_V, VB_CROP_W, VB_FROM_MAX, VB_GAMMA, VB_INTENSITY, VB_INVERSE_GAMMA, VB_LINEAR,
     VB_MAP_TYPE, VB_MONO, VB_MULT, VB_RENDER_MULT, VB_RGB, VB_RGB_SPACE, VB_RGB_SPACE_BLOCK, VB_SOURCE, VB_SOURCE_ON,
-    VB_SRGB, VB_STANDARD, VERTEX_COLOR, VRAY_DIRT, VRAY_EDGES_TEX, WORLD_XYZ,
+    VB_SRGB, VB_STANDARD, VERTEX_COLOR, VRAY_COMP_TEX, VRAY_DIRT, VRAY_EDGES_TEX, WORLD_XYZ,
 )
 from .ir import (
     _has_decode, _Walk, Bevel, Bump, Constant, Crop, Decode, first_image, Image, Invert, Mapping, Mix, Multiply,
@@ -115,9 +115,11 @@ class TexmapConverter:
 
     def convert(self, ref, kind, value=None, shaded=True):
         """The TextureGraphIR of a materials.MapRef in an input of that kind whose own value is value; None when no
-        usable map drives it. shaded: False for a displacement, which moves the surface before it is shaded, as it is
-        here for a bump or a normal: no occlusion is known there, so a VRayDirt is peeled at any depth."""
-        shaded = (shaded and kind not in (NORMAL, BUMP)) or not self._holds(ref.index, VRAY_DIRT)  # else the same graph
+        usable map drives it. shaded: False where no surface is: for a displacement, which moves it before it is shaded,
+        as it is here for a bump or a normal, and for the World's map. No occlusion is known there, so a VRayDirt is
+        peeled at any depth, and a VRayCompTex in a color input (the World's: an image is all it can show)."""
+        peeled = (VRAY_DIRT, VRAY_COMP_TEX) if kind == COLOR else (VRAY_DIRT,)
+        shaded = (shaded and kind not in (NORMAL, BUMP)) or not self._holds(ref.index, *peeled)  # else the same graph
         key = (ref, kind, value, shaded)
         if key not in self._done:
             self.shaded = shaded
@@ -127,8 +129,8 @@ class TexmapConverter:
                 self.shaded = True
         return self._done[key]
 
-    def _holds(self, i, class_id):
-        """Whether map object i is of that class or has one of it below."""
+    def _holds(self, i, *class_ids):
+        """Whether map object i is of one of those classes or has one of them below."""
         seen, stack = set(), [i]
         while stack:
             i = stack.pop()
@@ -139,7 +141,7 @@ class TexmapConverter:
                 m = self.graph.get(i)
             except ChunkError:
                 continue
-            if ClassId(*m.class_id) == class_id:
+            if ClassId(*m.class_id) in class_ids:
                 return True
             stack.extend(m.children)
         return False

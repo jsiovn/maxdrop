@@ -10,8 +10,8 @@ from ...reader.classids import ClassId
 from .. import params
 from ..params import finite as _finite
 from .ids import (
-    BLEND_ADD, BUMP, BUMP_RGB, COMP_OPS, COMP_OVER, COMP_OVER_PREMULTIPLIED, CT_A, CT_B, CT_MULTIPLIER, CT_OPERATOR,
-    DATA, DIRT_AMBIENT, DIRT_INNER, NORMAL, VC_ALPHA, VD_DISTRIBUTION, VD_FALLOFF, VD_MODE, VD_OCCLUDED,
+    BLEND_ADD, BUMP, BUMP_RGB, COLOR, COMP_OPS, COMP_OVER, COMP_OVER_PREMULTIPLIED, CT_A, CT_B, CT_MULTIPLIER, CT_OPERATOR,
+    DATA, DIRT_AMBIENT, DIRT_INNER, NORMAL, STORED, VC_ALPHA, VD_DISTRIBUTION, VD_FALLOFF, VD_MODE, VD_OCCLUDED,
     VD_OCCLUDED_AMOUNT, VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_RADIUS, VD_RADIUS_AMOUNT, VD_RADIUS_MAP, VD_RADIUS_ON,
     VD_SAME_OBJECT, VD_UNOCCLUDED, VD_UNOCCLUDED_AMOUNT, VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON, VE_BLOCK, VE_MAP, VE_MAP_ON,
     VE_MODE, VE_RAYTRACED, VE_SAME_OBJECT, VE_THICKNESS,
@@ -72,8 +72,8 @@ def _dirt(conv, m, kind, walk, depth, chain):
     line, approximated, counted: another distribution is drawn as 1, a falloff as a hard end at dirt_reach. Mode 4 looks
     into the object, "consider same object only" at its own surface. Peeled to its unoccluded side (_vray_dirt), with a
     line: modes 1 to 3 (occlusion of reflections), a radius that is not above 0, a falloff below 0, a parameter that
-    is no number; without one: a normal, bump or displacement input (not measured, and no occlusion is known there:
-    TexmapConverter.convert's shaded; a normal map in a color input by its kind), a map without a radius
+    is no number; without one: a normal, bump or displacement input and the World's map (not measured, and no occlusion is
+    known there: TexmapConverter.convert's shaded; a normal map in a color input by its kind), a map without a radius
     (none V-Ray saves), a side whose map converts to nothing (_sub's line)."""
     def line(text):
         conv._issue(walk, m.index, "VRayDirt %r: %s" % (m.name, text))
@@ -164,9 +164,10 @@ def _comp_tex(conv, m, kind, walk, depth, chain):
     divides: not measured), or B over A by B's alpha (_comp_alpha), then A moved to that by the multiplier (not stored: 1).
     The map's own alpha is not converted. V-Ray shows the material's color through where it is below 1, so operators 1
     and 2, whose alpha is 0 for opaque sources, are approximated, counted and have a line at the root of a slot. In a
-    float input the mean comes after the operation (_wrapper_input). Peeled to its first image, with a line: another
-    operator, a source that is not set, a scene that renders with Corona (none measured); a normal map's normal slot
-    without one. A source that converts to nothing: the other one (_other_side)."""
+    float input the mean comes after the operation (_wrapper_input). Peeled to its first image, with a line: the World's
+    map (a color input where no surface is: TexmapConverter.convert's shaded), another operator, a source that is not
+    set, a scene that renders with Corona (none measured); a normal map's normal slot without one. A source that
+    converts to nothing: the other one (_other_side)."""
     def note(text, approximated=True):
         conv._issue(walk, m.index, "VRayCompTex %r: %s" % (m.name, text))
         if approximated:
@@ -177,7 +178,8 @@ def _comp_tex(conv, m, kind, walk, depth, chain):
         return conv._peel_to_image(m, kind, walk, depth, chain, "no bitmap below")
     op = m.param(CT_OPERATOR, 0)
     unset = next((name for pid, name in ((CT_A, "A"), (CT_B, "B")) if conv._on(m, pid, None) is None), None)
-    why = "not converted in a scene that renders with Corona" if conv.corona else \
+    why = "not converted in the World" if kind in (COLOR, STORED) and not conv.shaded else \
+        "not converted in a scene that renders with Corona" if conv.corona else \
         "operator %r not converted" % (op,) if op not in COMP_OPS and op not in (COMP_OVER, COMP_OVER_PREMULTIPLIED) \
         else "source %s not set" % unset if unset is not None else None
     if why is not None:

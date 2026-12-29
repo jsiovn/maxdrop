@@ -244,6 +244,17 @@ class MadeUp(Checks):
         self.assertIsInstance(graphs["roughness"].root.mask, tx.Occlusion)
         self.assertIsInstance(graphs["displacement"].root, tx.Image)
 
+    def test_the_worlds_map_is_its_unoccluded_side(self):
+        """No surface is shaded there: the image a color input makes of the Bitmap itself, or the color."""
+        for swatches in (colors.GAMMA_ON, colors.GAMMA_OFF):
+            tex = converter(dirt([2], p17=Ref(2)), _bitmap(2), swatches=swatches)
+            g = tex.convert(mat.MapRef(1), tx.COLOR, shaded=False)
+            self.assertIsInstance(g.root, tx.Image)
+            self.assertEqual(g.root, tex.convert(mat.MapRef(2), tx.COLOR).root)
+            self.assertEqual((g.issues, g.approximated), ((), True))
+            g = converter(dirt(), swatches=swatches).convert(mat.MapRef(1), tx.COLOR, shaded=False)
+            self.assertIsInstance(g.root, tx.Constant)
+
     def test_a_displacement_without_one_shares_its_nodes(self):
         tex = converter(_bitmap(2), _bw_mix(3, 2))
         g = tex.convert(mat.MapRef(3), tx.DATA)

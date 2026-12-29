@@ -188,14 +188,16 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   MASK_MIXES. Exact for distribution 1 and falloff 0, V-Ray's defaults (maxdrop-0nh.7, maxdrop-0nh.25: docs/FORMAT.md),
   else approximated, counted, an issue: another distribution is drawn as 1, a falloff n as a hard end at 1 / (1 + n) of
   the radius. Peeled to its unoccluded side (the map when on, else the color), counted as below: with an issue the modes
-  that occlude reflections and a radius or falloff that is not usable; without one a normal, bump or displacement input
-  (TexmapConverter.convert's shaded) and a VRayDirt that stores no radius. White in a scene that renders with Corona.
+  that occlude reflections and a radius or falloff that is not usable; without one a normal, bump or displacement input,
+  the World's map (TexmapConverter.convert's shaded) and a VRayDirt that stores no radius. White in a scene that renders
+  with Corona.
 - VRayCompTex -> source A joined to source B by its operator (maps_vray), as V-Ray holds them (MASK_MIXES), the mean after
   it in a float input: a Blend (add, minus, difference, multiply, divide, min, max), or B over A by B's alpha (a
   VRayColor's number, an ImageAlpha, approximated with an issue, else 1); then a Mix from A by its multiplier. Exact
   in its color (maxdrop-0nh.7, maxdrop-0nh.26), its alpha not carried: an issue at the root of a slot for minus and
-  difference, counted as approximated, and one on a VRayLightMtl. Another operator, a source that is not set or a scene
-  that renders with Corona: the first image below, counted as below, with an issue.
+  difference, counted as approximated, and one on a VRayLightMtl. Another operator, a source that is not set, a scene that
+  renders with Corona or the World's map (a color input that is not shaded): the first image below, counted as below, with
+  an issue.
 - VRayEdgesTex -> Bevel by its thickness in meters (maps_vray), only as the map of a bump input itself, whose amount does
   not scale it (0: no graph, nothing counted); approximated, counted, an issue (measured on edges of 90 degrees:
   maxdrop-0nh.7; the factor BEVEL_REACH of Blender's node: maxdrop-0nh.31). A map on the thickness and the rounding's

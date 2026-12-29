@@ -166,7 +166,7 @@ two flags a float32 step apart; the ten ramps of procedurals_more as imported an
 vray maps (checks_vray_maps.py): a VRayDirt's Ambient Occlusion node, its distance and switches, an image on its radius or
 its sides found or not; a VRayCompTex' difference, product and image over a color as nodes; a VRayEdgesTex' Bevel node
 alone, over a normal map and beside a Translucent BSDF; the ten VRayDirt, ten VRayCompTex and five VRayEdgesTex of
-vray_utility_maps as imported and as named in the report.
+vray_utility_maps as imported and as named in the report; a VRayDirt and a VRayCompTex of it as the World's map.
 displaced (checks_displaced.py): each node of the displacement fixtures that gets a Displace, its modifiers' order and
 levels, every vertex moved by the rule along its normal, the flat tops by the heights V-Ray and Corona gave; a build
 that fails after the textures, an image not found or not loaded, an import without UV maps or without materials.

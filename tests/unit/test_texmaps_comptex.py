@@ -138,6 +138,36 @@ class MadeUp(Checks):
                 self.assertIsNone(g)
                 self.assertEqual((tex.stats.issues, tex.stats.unsupported), ([(1, line)], {"VRayCompTex": 1}))
 
+    def test_the_worlds_map_is_its_first_image(self):
+        """No surface is shaded there (convert's shaded): the image a color input makes of the Bitmap itself, with a line,
+        also from below a VRayDirt; without an image no graph."""
+        line = "VRayCompTex 'c': not converted in the World"
+        dirt = FakeMap(4, tx.VRAY_DIRT, {0: 10.0, 17: Ref(2)}, [2], cls="VRayDirt", name="d")
+        for swatches in (colors.GAMMA_ON, colors.GAMMA_OFF):
+            for m in (comp(0), comp(9, 3, 2), comp(3, 4, 3), comp(7)):
+                with self.subTest(linear=swatches.linear, op=m.param(2, 0)):
+                    tex = tx.TexmapConverter(FakeGraph(m, _bitmap(2), vcolor(3, B), dirt), _table(), swatches=swatches)
+                    g = tex.convert(mat.MapRef(1), tx.COLOR, shaded=False)
+                    self.assertIsInstance(g.root, tx.Image)
+                    self.assertEqual(g.root, tex.convert(mat.MapRef(2), tx.COLOR).root)
+                    self.assertEqual((g.issues, g.approximated), ((line,), True))
+                    self.assertEqual((tex.stats.peeled, tex.stats.approximated), ({"VRayCompTex": 1}, {}))
+            tex = tx.TexmapConverter(FakeGraph(comp(0), vcolor(2, A), vcolor(3, B)), _table(), swatches=swatches)
+            self.assertIsNone(tex.convert(mat.MapRef(1), tx.COLOR, shaded=False))
+            self.assertEqual(tex.stats.issues, [(1, line)])
+
+    def test_a_displacement_keeps_the_operator(self):
+        """The nodes of the data slots; beside a VRayDirt nodes of its own, by the operator all the same."""
+        tex = tx.TexmapConverter(FakeGraph(comp(0), _bitmap(2), vcolor(3, B)), _table())
+        g = tex.convert(mat.MapRef(1), tx.DATA)
+        self.assertIsInstance(g.root, tx.Blend)
+        self.assertIs(tex.convert(mat.MapRef(1), tx.DATA, shaded=False), g)
+        dirt = FakeMap(2, tx.VRAY_DIRT, {0: 10.0}, [], cls="VRayDirt", name="d")
+        tex = tx.TexmapConverter(FakeGraph(comp(0, 2, 4), dirt, _bitmap(4)), _table())
+        g = tex.convert(mat.MapRef(1), tx.DATA, shaded=False)
+        self.assertIsInstance(g.root, tx.Blend)
+        self.assertEqual(g.issues, ())
+
     def test_a_normal_input_is_as_it_was(self):
         for kind, objects, index in ((tx.NORMAL, (), 1), (tx.NORMAL, (_vnormal(4, 1),), 4)):
             tex = tx.TexmapConverter(FakeGraph(comp(0), _bitmap(2), vcolor(3, B), *objects), _table())
