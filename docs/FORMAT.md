@@ -2386,7 +2386,9 @@ and for no switch at all), `size` as the empty's display size and `drawontop` as
 
 ## Particle Flow
 
-Placeholders in MaxDrop, one empty per node; it does not evaluate a flow. particle_flow has the standard flow: a source
+MaxDrop does not evaluate a flow and places nothing for its nodes: the import report counts them by class. They are known
+by the rule below (**What marks them**), asked of the object at the bottom of the node's stack; a node that has a child
+node (none seen) stays an empty, a placeholder, so the child keeps its place. particle_flow has the standard flow: a source
 with its Render operator and one event of six operators, 13 nodes in all. `particle_flow.params.jsonl` holds what 3ds Max
 answers about it.
 

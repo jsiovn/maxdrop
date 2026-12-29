@@ -52,6 +52,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   where that shows (subtract and difference, a VRayLightMtl) the report has a line.
 - Report: the line that counts Noise, Cellular and Tiles as "drawn with Blender's own pattern" now says "drawn
   approximately", as it also counts a Gradient Ramp without its noise. So does the line of a CoronaLight's texture.
+- Particle Flow: the parts of a flow (its source, events, operators, groups, Particle Views) are counted by class in one
+  line of the report. Each was an empty, hundreds of them in some scenes. The flow is still not evaluated: its particles
+  are not imported.
 
 ### Fixed
 
