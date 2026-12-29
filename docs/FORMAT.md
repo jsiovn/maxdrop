@@ -1459,14 +1459,14 @@ The parametric shapes are made by the reader the way 3ds Max makes them, fitted 
 
 ### Text, Helix, Star and Donut
 
-Read by `maxdrop/reader/shapes.py`, a Text's own chunk and its lines by `maxdrop/reader/shapes_text.py`. The fixture
-parametric_objects holds 2 to 4 of each, its `parametric_objects.params.jsonl` every parameter by index, its oracle
-3ds Max's own knots; `tests/unit/test_shapes.py` compares the reader with both, `tests/unit/test_shapes_text.py` holds
-the rules only scratch files show. The table gives the largest distance from the oracle's knots and vectors (file
-units, float32 text of the oracle: 5e-5 is its last digit).
-"Scratch" is a file of 3ds Max 2020 that is not committed, "local" one of the downloaded scenes (66 of the 67 that
-hold one of the six classes of the fixture read; seen only in files not committed). Superclass `0x40`, the rendering
-block at slot 0:
+Read by `maxdrop/reader/shapes.py` (maxdrop-0nh.27), a Text's own chunk and its lines by `maxdrop/reader/shapes_text.py`
+(maxdrop-0nh.18). The fixture parametric_objects (maxdrop-0nh.1) holds 2 to 4 of each, its
+`parametric_objects.params.jsonl` every parameter by index, its oracle 3ds Max's own knots; `tests/unit/test_shapes.py`
+compares the reader with both, `tests/unit/test_shapes_text.py` holds the rules only scratch files show. The table gives
+the largest distance from the oracle's knots and vectors (file units, float32 text of the oracle: 5e-5 is its last
+digit). "Scratch" is a file of 3ds Max 2020 that is not committed, "local" one of the downloaded scenes (66 of the 67
+that hold one of the six classes of the fixture read; seen only in files not committed). Superclass `0x40`, the
+rendering block at slot 0:
 
 | Class (ClassID) | Slot 1, old ParamBlock | Slot 2 | Knots stored | Largest distance |
 |---|---|---|---|---|
@@ -2099,12 +2099,12 @@ the two with their signs turned and step the one of To (From -60 To 300 is a who
   1)); smoothing by segment alternates without a last row apart; a fan around the tube's center at each end, the
   start's ID 2, the end's ID 3, group 8; real-world as the Tube's.
 
-Of 724 scratch slices MaxDrop's meshes of all 73 Spheres, 73 Tubes, 109 Toruses and 58 ChamferCyls are 3ds Max's. So are
-those of 375 of the 411 Cylinders and Cones; the other 36 differ in their UVs alone: on 23 the U of some faces is a
-whole turn off (where a rim lies a float's rounding from U 1, as From 90 To 450; at a cone's point), on 13, all with
-Real-World Map Size, the UVs at a cone's point or of a whole turn under a negative height are others. Plane's render
-scale and density act at render time only (built at the viewport size, a line in the report). Teapot is not built. A
-primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can ask for any number of segments.
+Of 724 scratch slices (maxdrop-0nh.38) MaxDrop's meshes of all 73 Spheres, 73 Tubes, 109 Toruses and 58 ChamferCyls are
+3ds Max's. So are those of 375 of the 411 Cylinders and Cones; the other 36 differ in their UVs alone: on 23 the U of
+some faces is a whole turn off (where a rim lies a float's rounding from U 1, as From 90 To 450; at a cone's point), on
+13, all with Real-World Map Size, the UVs at a cone's point or of a whole turn under a negative height are others.
+Plane's render scale and density act at render time only (built at the viewport size, a line in the report). Teapot is
+not built. A primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can ask for any number of segments.
 
 ### Primitives of files in the 3ds Max 2017 format or older
 
@@ -2113,13 +2113,13 @@ and Torus keep an old ParamBlock (class `(8, 0)`, superclass `0x8`, [Parameter b
 reference slot 0. MaxDrop reads it by index as it reads a ParamBlock2 by id; what the slot holds decides, never a version
 (`read_params` in `convert/primitives/specs.py`). An old ParamBlock on a Plane or a GeoSphere, which no file has shown, is
 "no parameter block (reference slot 0)", a placeholder. The save
-format decides, not the 3ds Max that wrote the file. The fixture primitives_2017 is one, saved as 2017 by 3ds Max 2020:
-15 objects of the seven classes, a Plane, a GeoSphere, three ChamferBoxes, four ChamferCyls and a Text, their
-parameters by id in `primitives_2017.params.jsonl` (`tests/unit/test_primitives_2017.py` compares the blocks with it),
-3ds Max's meshes in `primitives_2017.mesh.jsonl` (MaxDrop's of the 14 objects without a controller are the same: the
-same test; so are the seven [chamfer primitives](#chamferbox-and-chamfercyl)). Slot 0 in it, in the objects of the primitives
-fixture saved in the newer formats (maxdrop-0nh.2; as 2018 and 2019 not committed), and in local scenes (seen only in
-files not committed):
+format decides, not the 3ds Max that wrote the file. The fixture primitives_2017 (maxdrop-0nh.12) is one, saved as 2017
+by 3ds Max 2020: 15 objects of the seven classes, a Plane, a GeoSphere, three ChamferBoxes, four ChamferCyls and a Text,
+their parameters by id in `primitives_2017.params.jsonl` (`tests/unit/test_primitives_2017.py` compares the blocks with
+it), 3ds Max's meshes in `primitives_2017.mesh.jsonl` (MaxDrop's of the 14 objects without a controller are the same,
+maxdrop-0nh.13: the same test; so are the seven [chamfer primitives](#chamferbox-and-chamfercyl)). Slot 0 in it, in the
+objects of the primitives fixture saved in the newer formats (maxdrop-0nh.2; as 2018 and 2019 not committed), and in
+local scenes (seen only in files not committed):
 
 | Class | 3ds Max 2020 as 2017 | as 2018, 2019, 2020 | Local objects (scenes): the 2010 to 2016 formats, 2 files without a version |
 |---|---|---|---|
@@ -2172,12 +2172,12 @@ the block's `0x0005`:
 
 ### ChamferBox and ChamferCyl
 
-MaxDrop builds these two as 3ds Max does (`convert/primitives/chamfer.py`). The fixture parametric_objects holds 4 of
-each and the fixture chamfers 8 ChamferBoxes and 12 ChamferCyls (several segments, heights below 0, fillets at and past
-their limit, slices, two under a TurboSmooth), with their
-parameters by id (`<fixture>.params.jsonl`) and 3ds Max's meshes (`<fixture>.mesh.jsonl`: vertices,
-faces, material IDs, smoothing groups, UVs). Superclass `0x10`, one ParamBlock2 in reference slot 0, no mesh stored,
-Real-World Map Size in the object's `0x2150`:
+MaxDrop builds these two as 3ds Max does (`convert/primitives/chamfer.py`, maxdrop-0nh.19). The fixture
+parametric_objects (maxdrop-0nh.1) holds 4 of each and the fixture chamfers (maxdrop-0nh.38) 8 ChamferBoxes and 12
+ChamferCyls (several segments, heights below 0, fillets at and past their limit, slices, two under a TurboSmooth), with
+their parameters by id (`<fixture>.params.jsonl`) and 3ds Max's meshes (`<fixture>.mesh.jsonl`: vertices, faces,
+material IDs, smoothing groups, UVs). Superclass `0x10`, one ParamBlock2 in reference slot 0, no mesh stored, Real-World
+Map Size in the object's `0x2150`:
 
 | Class (ClassId) | Parameter id: parameter |
 |---|---|
@@ -2270,15 +2270,15 @@ around it:
 
 ## Compound objects
 
-MaxDrop builds a ProBoolean, as the result its file stores, and the older Boolean with Blender's Boolean modifier
-("In Blender" below); the newer Boolean is a placeholder. The fixture
-compounds_helpers holds five nodes of the older Boolean (and
-a sixth object of it as an operand, FixtureBoolNestedB), two ProBooleans and one newer Boolean, with 3ds Max's result
-meshes (`compounds_helpers.mesh.jsonl`) and, per operand, its name, operation and transform
-(`compounds_helpers.params.jsonl`): name and transform as the nodes had them before they were joined, the operation read
-back from the object, but for a ProBoolean, whose interface gives the last one only: there the numbers the script
-passed. A scratch script compared the rules below with the two sidecars: names and operations equal, transforms within
-3e-5. The local counts are of the 331 scenes of a census (seen only in files not committed). Superclass `0x10`:
+MaxDrop builds a ProBoolean, as the result its file stores (maxdrop-0nh.21), and the older Boolean with Blender's
+Boolean modifier ("In Blender" below); the newer Boolean is a placeholder. The fixture compounds_helpers (maxdrop-0nh.4)
+holds five nodes of the older Boolean (and a sixth object of it as an operand, FixtureBoolNestedB), two ProBooleans and
+one newer Boolean, with 3ds Max's result meshes (`compounds_helpers.mesh.jsonl`) and, per operand, its name, operation
+and transform (`compounds_helpers.params.jsonl`): name and transform as the nodes had them before they were joined, the
+operation read back from the object, but for a ProBoolean, whose interface gives the last one only: there the numbers
+the script passed. A scratch script compared the rules below with the two sidecars: names and operations equal,
+transforms within 3e-5. The local counts are of the 331 scenes of a census (seen only in files not committed).
+Superclass `0x10`:
 
 | Class (ClassId), its name in the file | Operands | Result mesh in the file | Local objects (scenes) |
 |---|---|---|---|
@@ -2317,17 +2317,18 @@ B picked, slots 1 and 3 are empty (3 of the 217 local objects that are a node's,
 - The 217 local nodes stand on 772 objects of the class, the others being operands: a Boolean is operand A of 442 and
   operand B of 164. Operand A's controller is the identity in all of them, and no operand's controller has a key.
 
-`maxdrop/reader/compounds.py` reads this class: the operation, the operands with their controllers and names, B's matrix
-and the flags' bit `0x4`. It does not read the cut's type, `0x03F2`, the other flags, `0x0140`, `0x0142` and `0x0144`.
-`maxdrop/convert/scene/booleans.py` makes of it the operation in Blender's words and the operands' meshes in the space
-of the outermost Boolean, its node's object offset applied; "B less A" is A taken from B. It gives a reason instead for
-what no fixture shows or MaxDrop has no mesh of: a cut, an operation a controller holds, no operand B, the operands
-shown, an operand A off the identity, a transform controller with more than one key or of a class not read, more than 8
-Booleans inside each other, more than 4096 operand objects in the scene, and an operand that is a shape, of a class
-without a mesh here, damaged, or under a modifier MaxDrop does not evaluate (above a Boolean that is an operand: any
-modifier). By these rules 25 of the 217 local nodes have a description. Of the others 112 have an Edit Mesh above an
-operand that is a Boolean and 9 another modifier on an operand that is not evaluated, 37 no operand B (34 of them on a
-Boolean that is an operand), 28 a shape as an operand, 6 more than 8 levels or a class without a mesh here.
+`maxdrop/reader/compounds.py` reads this class (maxdrop-0nh.29): the operation, the operands with their controllers and
+names, B's matrix and the flags' bit `0x4`. It does not read the cut's type, `0x03F2`, the other flags, `0x0140`,
+`0x0142` and `0x0144`. `maxdrop/convert/scene/booleans.py` makes of it the operation in Blender's words and the
+operands' meshes in the space of the outermost Boolean, its node's object offset applied; "B less A" is A taken from B.
+It gives a reason instead for what no fixture shows or MaxDrop has no mesh of: a cut, an operation a controller holds,
+no operand B, the operands shown, an operand A off the identity, a transform controller with more than one key or of a
+class not read, more than 8 Booleans inside each other, more than 4096 operand objects in the scene, and an operand that
+is a shape, of a class without a mesh here, damaged, or under a modifier MaxDrop does not evaluate (above a Boolean that
+is an operand: any modifier). By these rules 25 of the 217 local nodes have a description. Of the others 112 have an
+Edit Mesh above an operand that is a Boolean and 9 another modifier on an operand that is not evaluated, 37 no operand B
+(34 of them on a Boolean that is an operand), 28 a shape as an operand, 6 more than 8 levels or a class without a mesh
+here.
 
 ### ProBoolean
 
@@ -2371,15 +2372,15 @@ the object has a `0x00D2` container with the name (`0x0064`) and a `0x0136` cont
 
 ### In Blender
 
-A scratch script tried it first for all compounds of the fixture but FixtureBoolNested, the ProBooleans and the newer
-Boolean too: their operands, placed by these rules as Blender meshes with a chain of Boolean modifiers, give 3ds Max's
-solid in Blender 4.2.23 and 5.2.0 with every solver, each vertex of 3ds Max's result within 2e-4 of one of Blender's,
-the volumes within 6e-6 of their value. With three operands Blender may leave up to 4 vertices more.
+A scratch script tried it first (maxdrop-0nh.4) for all compounds of the fixture but FixtureBoolNested, the ProBooleans
+and the newer Boolean too: their operands, placed by these rules as Blender meshes with a chain of Boolean modifiers,
+give 3ds Max's solid in Blender 4.2.23 and 5.2.0 with every solver, each vertex of 3ds Max's result within 2e-4 of one
+of Blender's, the volumes within 6e-6 of their value. With three operands Blender may leave up to 4 vertices more.
 
-`maxdrop/build/booleans.py` builds the older Boolean this way: the node's object has the mesh of the operand it carries
-and one Boolean modifier per operation, the lowest of its stack; what acts on it is a mesh object of its own, a child of
-the node's object without a transform (the places are in the meshes), hidden from viewport and render. An operand that
-is a Boolean has modifiers and operand objects of its own.
+`maxdrop/build/booleans.py` builds the older Boolean this way (maxdrop-0nh.30): the node's object has the mesh of the
+operand it carries and one Boolean modifier per operation, the lowest of its stack; what acts on it is a mesh object of
+its own, a child of the node's object without a transform (the places are in the meshes), hidden from viewport and
+render. An operand that is a Boolean has modifiers and operand objects of its own.
 
 - **The bound**, checked for the five older Booleans of compounds_helpers on every run of the fixture tests
   (`tests/blender/checks_booleans.py`): each vertex of 3ds Max's result has one of the evaluated mesh within 5e-4 units,
@@ -2416,16 +2417,18 @@ Max's own stands beside it. Class `(0x10B0, 0)`, superclass `0x10`; no mesh is s
 
 ## VRayPlane and Point
 
-In MaxDrop (`convert/scene/helpers.py`) a VRayPlane is a finite square and a Point an empty drawn as its parameters say.
-compounds_helpers has two VRayPlanes and six Points, their parameters in `compounds_helpers.params.jsonl`; both classes
-keep one ParamBlock2 in reference slot 0, and the reader gives the sidecar's values by id.
+In MaxDrop (`convert/scene/helpers.py`, maxdrop-0nh.20) a VRayPlane is a finite square and a Point an empty drawn as its
+parameters say. compounds_helpers has two VRayPlanes and six Points, their parameters in
+`compounds_helpers.params.jsonl`; both classes keep one ParamBlock2 in reference slot 0, and the reader gives the
+sidecar's values by id.
 
 **VRayPlane** `(0x628140F6, 0x3BDB0E0C)`, superclass `0x10`, stores one parameter, 1 `IconText_on` (its icon's text),
 and no size. 3ds Max gives it a mesh without vertices; its bounding box is the icon's. V-Ray draws **the XY plane of its
-object (the node's transform with the object offset), without an end, seen from both sides**. Measured once, V-Ray 5.2
-under `3dsmaxbatch`, linear color mapping, gamma off, no GI, no image filter, 240 x 240 pixels, an orthographic camera
-looking down: the plane in the place of FixtureVRayPlane but at `[10, 20, 30]`, in a white two-sided VRayLightMtl, over
-two red boxes with their tops at 20 and 45. The control is an ordinary Plane of 2000 x 2000 in the same place:
+object (the node's transform with the object offset), without an end, seen from both sides**. Measured once
+(maxdrop-0nh.4), V-Ray 5.2 under `3dsmaxbatch`, linear color mapping, gamma off, no GI, no image filter, 240 x 240
+pixels, an orthographic camera looking down: the plane in the place of FixtureVRayPlane but at `[10, 20, 30]`, in a
+white two-sided VRayLightMtl, over two red boxes with their tops at 20 and 45. The control is an ordinary Plane of 2000
+x 2000 in the same place:
 
 | | z of the plane over world x and y |
 |---|---|
@@ -2453,11 +2456,11 @@ and for no switch at all), `size` as the empty's display size and `drawontop` as
 
 ## Particle Flow
 
-MaxDrop does not evaluate a flow and places nothing for its nodes: the import report counts them by class. They are known
-by the rule below (**What marks them**), asked of the object at the bottom of the node's stack; a node that has a child
-node (none seen) stays an empty, a placeholder, so the child keeps its place. particle_flow has the standard flow: a source
-with its Render operator and one event of six operators, 13 nodes in all. `particle_flow.params.jsonl` holds what 3ds Max
-answers about it.
+MaxDrop does not evaluate a flow and places nothing for its nodes: the import report counts them by class
+(maxdrop-0nh.28). They are known by the rule below (**What marks them**), asked of the object at the bottom of the
+node's stack; a node that has a child node (none seen) stays an empty, a placeholder, so the child keeps its place.
+particle_flow (maxdrop-0nh.5) has the standard flow: a source with its Render operator and one event of six operators,
+13 nodes in all. `particle_flow.params.jsonl` holds what 3ds Max answers about it.
 
 **Every part of a flow is a scene node** with an object of its own, at the top level and with flags `0x0960` = `0x800`:
 nothing but ParamBlock2s is owned by them. In the fixture all but the source sit at the origin.
@@ -5076,9 +5079,10 @@ A voxel is a `u32` count of channels, their 16-byte heads, their data in the sam
 | 12 | `u32` | flags, below |
 
 Flag `0x10` is compression: the data is a `u32` packed length and a zlib stream that unpacks to exactly size x count
-bytes. Without it, the data is the size x count bytes themselves with no length (*probe*). The low bits go with the kind
-of channel: `0x1` on 0, 4, 7 and 1000 + k, `0x2` on 1, 5 and 2000 + k, `0x4` on 3, 8 and 12, `0x8` on 6. `0x400` is on
-every channel listed below but 0, 1 and 6 of the preview voxel.
+bytes. Without it, the data is the size x count bytes themselves with no length, as all 16 channels of
+`proxy_old.vrmesh` ([the older layout](#the-older-vrmesh-layout)) have it. The low bits go with the kind of channel:
+`0x1` on 0, 4, 7 and 1000 + k, `0x2` on 1, 5 and 2000 + k, `0x4` on 3, 8 and 12, `0x8` on 6. `0x400` is on every channel
+listed below but 0, 1 and 6 of the preview voxel.
 
 The sum is modulo 2^32: the unpacked data as `u32` words, plus size, count, both ids and flags. Channel 12 of the
 fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts is not shown. A channel of no elements
@@ -7729,7 +7733,8 @@ Not shown by any fixture yet, so not stated above:
   not committed), `0x2000`, `0x2010` and `0x2020`. A Star with both radii 0 and fillets, where 3ds Max leaves its
   fillets' knots on +X. Of Helix, Star and Donut: their `0x7FC2`.
 - Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): whether the 0.005 of the fillet's limit follows the system
-  unit; how a ChamferBox came to be stored with a fillet past half its length (4 local ones).
+  unit; how a ChamferBox came to be stored with a fillet past half its length (4 local ones); a MeshSmooth above either.
+  Of the Slice of a Cylinder or Cone ([Primitives](#primitives)): the UVs of the 36 scratch ones that differ.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
   classes than Edit Spline, Edit Mesh, Edit Poly and Skin; how the gizmo controller combines with the context matrix
   on the classes no fixture shows it for (shown for UVW Map, Symmetry, the FFDs and XForm); a context without
@@ -7817,7 +7822,7 @@ Not shown by any fixture yet, so not stated above:
     in the low bits (1, 2, 4: the edge from corner 1, 2, 3 to the next is visible: `MeshData.hidden`, used by [The
     polygons a smoother subdivides](#the-polygons-a-smoother-subdivides); `0x40` not decoded);
   - other Editable Poly chunks (`0x0200`, `0x0210`, `0x0300`): not read; the selection chunks and bits are in
-    [A sub-object selection below](#a-sub-object-selection-below) (not read yet).
+    [A sub-object selection below](#a-sub-object-selection-below) (vertices and faces are read, edges not).
 - Controllers seen only in the corpus (scenes A and B, compared with their oracle; `reader/controllers/` relies on
   them):
   - a Bezier Float with its `0x2501` directly in the object, not in `0x7127` (under ScaleXYZ, list weights);
@@ -7891,8 +7896,9 @@ Not shown by any fixture yet, so not stated above:
   [Corona lights, measured](#corona-lights-measured).
 - Of proxies ([Proxies](#proxies)): of the older `.vrmesh` layout ([The older .vrmesh
   layout](#the-older-vrmesh-layout)) the box of the preview's record, and whether an older V-Ray wrote it otherwise than
-  in the 153 local files; the channels 997 and 1997 (3ds Max 2020 has no map channel -3, and V-Ray's mesh shows none).
-  A `.vrmesh` version other than `0x1000`; what channel flag `0x400` means, the word after a channel of no elements, how
+  in the 153 local files; how far a preview is what 3ds Max displays of its file; what V-Ray does with a material ID
+  below 0 or above 65535; the channels 997 and 1997 (3ds Max 2020 has no map channel -3, and V-Ray's mesh shows none). A
+  `.vrmesh` version other than `0x1000`; what channel flag `0x400` means, the word after a channel of no elements, how
   the last 1 to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3 (0, but an `i32` 1 on the sphere of
   `proxy_voxels.vrmesh`), the 0 and the 1 between the names of channel 8 and the two 0 of an object in channel 12, what
   the values of `anim_type` do and whether V-Ray moves a frame on by channel 7 or by the step from the frame before (the
@@ -7914,18 +7920,19 @@ Not shown by any fixture yet, so not stated above:
   node's object offset moves the light.
 - Of [compound objects](#compound-objects): the older Boolean's bit `0x2` of `0x0100`, `0x0140`, `0x0142` and `0x0144`,
   an operand A moved off the identity; of its build in Blender ("In Blender") the result's UVs, smoothing and faces,
-  coplanar, open or self-intersecting operands, a UVW Map above it, and the time Exact takes on operands of more than
-  1,440 faces; ProBoolean's `u32` per operand, `0x0140` to `0x0142`, the other bits of its
-  `0x0100`, its operations 3 to 6; the newer Boolean's operations other than union and subtraction, its options,
-  `0x012C` and `0x0140`; an animated operand; everything of a Loft (no file of 3ds Max's own to compare with).
-- Of [VRayPlane and Point](#vrayplane-and-point): a VRayPlane's UVs; how long a Point of a given `size` is drawn (its
-  bounding box in 3ds Max is a point's, 0.02 wide).
+  coplanar, open or self-intersecting operands, a UVW Map, Shell, Symmetry or smoother above it, and the time Exact
+  takes on operands of more than 1,440 faces; what 3ds Max makes of a ProBoolean's mesh under any modifier; ProBoolean's
+  `u32` per operand, `0x0140` to `0x0142`, the other bits of its `0x0100`, its operations 3 to 6; the newer Boolean's
+  operations other than union and subtraction, its options, `0x012C` and `0x0140`; an animated operand; everything of a
+  Loft (no file of 3ds Max's own to compare with).
+- Of [VRayPlane and Point](#vrayplane-and-point): a VRayPlane's UVs, and what V-Ray does with a displacement on its
+  material; how long a Point of a given `size` is drawn (its bounding box in 3ds Max is a point's, 0.02 wide).
 - Of [Particle Flow](#particle-flow): how a test names the event it sends particles to (no fixture holds a test; the 17
   local ones, Collision, mP Collision and Speed Test, name no node in their block); PF Source's block 6 parameter 5
   (empty in the fixture, the event in one local scene); PFEngine's `0x03E9`, ParticleGroup's `0x03E8` and `0x03E9`,
   Event's `0xC56F`, Particle View's `0x19C8`, `0x19D2`, `0x19DC` and `0x19F0`; the classes other plug-ins or other
   versions of 3ds Max than 2020 register (the local scenes, root ids `0x2011` to `0x2025`, show none outside the
-  family).
+  family); whether a chunk other than a reference or a block parameter (a NodeMonitor's) names a node of a flow.
 - Of [Tiles and the ramp's curves](#gradient-ramps-curves-tiles-speckle-smoke-splat-and-stucco): the noise of a Gradient
   Ramp, the factors of a Tiles' variance and the four 3D maps as formulas; Tiles' Random_Shift, Holes and
   Edge_Roughness, its Color_Variance, how far its Fade_Variance spreads at another value than 0.4, and an angle on its
@@ -7935,9 +7942,10 @@ Not shown by any fixture yet, so not stated above:
 - Of [V-Ray's utility maps](#vraydirt-vraycomptex-and-vrayedgestex-measured): what V-Ray 5.2 does with a VRayDirt whose
   file has no mode (24) but invert_normal 1; its modes 1 to 3 on a surface that reflects, environment_occlusion,
   thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's
-  operators 7, 8, 11 and 12, and its alpha in other slots than the diffuse one; VRayEdgesTex' roundedCorners_mode 1
-  and 2, its rounding of angles other than 90 degrees and of an inner corner, and across two objects, and how its
-  thickness scales in a file of another unit than millimeters (taken as a length in the file's unit).
+  operators 7, 8, 11 and 12, its alpha in other slots than the diffuse one, a divisor of 0, an image's alpha as source
+  B's and the map under Corona; the Output part of a VRayDirt; VRayEdgesTex' roundedCorners_mode 1 and 2, its rounding
+  of angles other than 90 degrees and of an inner corner, and across two objects, and how its thickness scales in a file
+  of another unit than millimeters (taken as a length in the file's unit).
 - Of [real-world scale](#real-world-scale-measured): a U or V angle with it, a W angle on a Checker or a crop with it
   (both drawn by the rule), a Bitmap without it with unequal tiling
   and a W angle (its turn about the tile center is the Checker's and the CoronaBitmap's), a UVGen's planes other than
