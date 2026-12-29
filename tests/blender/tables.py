@@ -121,7 +121,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "proxy_layouts": {"FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"], None: ["UVMap"]},
     # a box, an extruded Text, chamfer primitives (two with mapping off)
     "parametric_objects": {"FixtureCBoxFlat": [], "FixtureCCylFlat": [], None: ["UVMap"]},
-    "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
+    "compounds_helpers": ["UVMap"],  # a box; its VRayPlanes have none (check_plane); its compound objects are not read
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
     "vray_utility_maps": ["UVMap"],  # V-Ray current
@@ -368,6 +368,7 @@ BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource", "FixtureTextExtrude"
 # parametric_objects' chamfer primitives
 BARE_MESHES.update({"FixtureCBox" + k for k in ("", "Real", "Flat", "Sharp")})
 BARE_MESHES.update({"FixtureCCyl" + k for k in ("", "Slice", "Flat", "Sharp")})
+BARE_MESHES.update({"FixtureVRayPlane", "FixtureVRayPlaneBare"})  # compounds_helpers
 # mesh lights (tools/fixtures/vray_mesh_light.ms, vray_dome.ms): the radiance in W/m2/sr by hand (docs/FORMAT.md,
 # "VRayLight": default units m 1500 / (683 pi); W m / (pi a), a double-sided one over 2 a; lm m / (683 pi a); a the
 # object-space mesh area), the world box of the emitter's mesh in file units from the scripts (the source's mesh at
@@ -593,6 +594,9 @@ PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVo
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
 PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
+# (vertices, faces, side in meters) of the squares compounds_helpers' VRayPlanes are built as (checks_objects.check_plane):
+# the oracle has no counts, and its box is that of their icons
+PLANE_COUNTS = {"FixtureVRayPlane": (4, 1, 100.0), "FixtureVRayPlaneBare": (4, 1, 100.0)}
 # of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the file's first
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 # the proxies that show one file with one flip and scale: objects of their own in 3ds Max, one mesh here

@@ -18,7 +18,7 @@ from .nodes import _advance, _cancel_run, _state
 from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EDIT_SPLINE_REFUSED, EXTRUDE_BELOW_EDITS,
     EXTRUDE_EULER, EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE,
-    SCENE_EXPOSURE,
+    PLANE_COUNTS, SCENE_EXPOSURE,
 )
 
 
@@ -624,15 +624,65 @@ def check_modifier_pivot(obs, meters):
     check("modifier_pivot: the rotated pivot leaves the object in place", close(b, a, BBOX_TOLERANCE))
 
 
+def check_plane(label, ob, o, meters):
+    """A VRayPlane: a mesh object of its own, one flat square of PLANE_COUNTS' side without UVs in the XY plane of its
+    object (the oracle's object_transform), facing the object's +Z, seen from both sides."""
+    check(label + ": mesh object", ob.type == 'MESH' and "maxdrop_class" not in ob, ob.type)
+    if ob.type != 'MESH':
+        return
+    mesh, mw = ob.data, world_of(ob)
+    *counts, side = PLANE_COUNTS[o["name"]]
+    check(label + ": vertex and face counts, a mesh of its own", [len(mesh.vertices), len(mesh.polygons), mesh.users] ==
+          counts + [1], "%d, %d, %d users" % (len(mesh.vertices), len(mesh.polygons), mesh.users))
+    flat = mesh.attributes.get("sharp_face")
+    check(label + ": flat, no UV layer, the first slot", flat is not None and all(d.value for d in flat.data)
+          and not mesh.uv_layers and [p.material_index for p in mesh.polygons] == [0])
+    corners = [mw @ mesh.vertices[k].co for k in mesh.polygons[0].vertices]
+    sides = [(corners[k - 3] - corners[k]).length for k in range(4)] + [
+        (corners[k + 2] - corners[k]).length / math.sqrt(2.0) for k in range(2)]
+    check(label + ": a square of %g m" % side, all(abs(s - side) < 1e-4 * side for s in sides), str(sides))
+    rows = [Vector(o["object_transform"][3 * r:3 * r + 3]) for r in range(4)]
+    up = rows[0].cross(rows[1]).normalized()
+    away = [abs((c - rows[3] * meters).dot(up)) for c in corners]
+    check(label + ": in its object's XY plane", max(away) < 1e-4 * side, str(away))
+    normal = (corners[1] - corners[0]).cross(corners[2] - corners[1])
+    check(label + ": faces its object's +Z", normal.dot(rows[2]) > 0, str(normal))
+    check(label + ": no material hides its back", not any(
+        sl.material and sl.material.use_backface_culling for sl in ob.material_slots))
+
+
+def check_points(path, desc, obs, nodes, meters):
+    """compounds_helpers: each Point helper an empty drawn as the parameters 3ds Max gives (its sidecar) say, the other
+    empties plain axes, none of the Points a placeholder."""
+    with open(path[:-4] + ".params.jsonl", encoding="ascii") as f:
+        lines = [json.loads(line) for line in f]
+    params = {r["name"]: {p[1]: p[3] for p in r["params"]} for r in lines if r.get("class") == "Point"}
+    drawn = {}
+    for ob, o in zip(obs, nodes):
+        if ob.type != 'EMPTY':
+            continue
+        got = ob.empty_display_type, ob.empty_display_size, ob.show_in_front
+        label = "compounds_helpers/" + ob.name
+        if o["base_class_name"] != "Point":
+            check(label + ": plain axes", got[0] == 'PLAIN_AXES' and not got[2], str(got))
+            continue
+        p = drawn[ob.name] = params[o["name"]]
+        want = 'CUBE' if p["box"] else 'ARROWS' if p["axistripod"] else 'PLAIN_AXES'
+        check(label + ": drawn as its parameters say", got[0] == want and got[2] == bool(p["drawontop"])
+              and abs(got[1] - p["size"] * meters) < 1e-6 and ob["maxdrop_class"] == "Point", str(got))
+    check("compounds_helpers: six Points, no placeholders", len(drawn) == len(params) == 6
+          and "Point" not in desc.placeholders, "%s %s" % (sorted(drawn), dict(desc.placeholders)))
+
+
 def check_lookat(path, desc, obs, nodes, meters):
     """lookat: the Target objects are empties, not placeholders; by default nothing is constrained (the rotation is
     baked, checked with every world matrix above). With Keep Targets each node whose Look At a Track To can follow
     gets one, aimed at its target's object, and its evaluated world matrix is still 3ds Max's; a roll and the Y axis
     keep the baked rotation and the report names them."""
     targets = [ob.name for ob, o in zip(obs, nodes) if o["base_class_name"] == "Targetobject"]
-    # the target cameras are cameras, the target spot a light: the Point helper is the one placeholder
+    # the target cameras are cameras, the target spot a light, the Point helper an empty of its own
     check("lookat: the five targets are empties, no placeholders", len(targets) == 5 and all(
-        bpy.data.objects[t].type == 'EMPTY' for t in targets) and dict(desc.placeholders) == {"Point": 1},
+        bpy.data.objects[t].type == 'EMPTY' for t in targets) and dict(desc.placeholders) == {},
         str(dict(desc.placeholders)))
     check("lookat: no constraint without Keep Targets", not any(ob.constraints for ob in obs))
     empty_scene()

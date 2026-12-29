@@ -36,7 +36,8 @@ so world = parent world @ local again and the children inherit the shear. Blende
 without a parent, so a sheared top-level node gets one: the empty SHEAR_HELPER at the identity, one per build,
 made only when needed and listed in built.helpers. It is not baked into the mesh instead because most such nodes
 are empties (placeholders) and the object's own world matrix would stay off.
-An EMPTY node becomes a plain-axes empty with the custom property maxdrop_class; a CURVE node an object of its
+An EMPTY node becomes an empty with the custom property maxdrop_class, plain axes unless node.display (a Point's) says
+its type, size and "In Front"; a CURVE node an object of its
 Curve, with the slot of slots.curves (a rectangular section's hidden bevel object goes into collection, without a
 material: build.curves); a LIGHT node an object of its Light (build.lights, power times light_strength; a light
 with an IES profile its node tree, one Text per IES file in built.texts), with the light's object flags; a CAMERA
@@ -355,6 +356,8 @@ def build_steps(desc, collection, collections=None, view_layer=None, slots=None,
         if data is None:
             ob.empty_display_type = 'PLAIN_AXES'
             ob[CLASS_PROPERTY] = node.class_name
+            if node.display is not None:
+                ob.empty_display_type, ob.empty_display_size, ob.show_in_front = node.display
         parent = built.objects.get(node.parent) if node.parent is not None else None
         if parent is None and node.sheared:
             parent = _shear_helper(built, collection)

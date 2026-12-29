@@ -30,7 +30,7 @@ from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the 
 from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     UV_LAYERS, SHARP_EDGES_POLY_BOX, SHARP_EDGES_EDITABLE_MESH, SHARP_EDGES_TALL_BOX, SHARP_EDGES_OPEN_BOX,
     SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, SHARP_EDGES_CHAMFERS,
-    FLAT_MESHES, ONE_FILE_PROXIES, PARTLY_FLAT, PLAYED_PROXIES, PROXY_COUNTS,
+    FLAT_MESHES, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLAYED_PROXIES, PROXY_COUNTS,
     PRIMITIVE_CLASSES, PLACEHOLDERS, ISSUES, JOINED, LIGHT_CLASSES, UNBUILT_LIGHTS, EMITTERS, SHARP_EDGES_SMOOTHED,
     SHARP_EDGES_SEGMENTED_BOX, SHARP_EDGES_DEFORM, SHARP_EDGES_TWO_SEGMENT_BOX, SHARP_EDGES_EDITS,
     SHARP_EDGES_CONTEXTS, SHARP_EDGES_EMESH, CURVES_UNDER_EXTRUDE, BUILT_BELOW, SHARP_EDGES_BASES, SHARP_EDGES_FFD_B,
@@ -185,7 +185,7 @@ class Fixtures(unittest.TestCase):
                 if node.kind != conv.MESH or any(m != "UVW Map" for m in node.modifiers) or node.converted or \
                         (o["modifiers"] and not node.applied) or node.emitter is not None:
                     continue
-                if node.name in PLAYED_PROXIES:
+                if node.name in PLAYED_PROXIES or node.name in PLANE_COUNTS:
                     continue
                 if any(not m["enabled_in_views"] for m in o["modifiers"]):  # the oracle's box is the viewport's
                     continue  # test_modifier_switches.py
@@ -216,8 +216,8 @@ class Fixtures(unittest.TestCase):
                     and o["name"] not in CURVES_UNDER_EXTRUDE  # an Extrude on the shape
                 primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES and o["name"] not in UNREAD_PRIMITIVES
                 light = tuple(o["base_class_id"] or ()) in LIGHT_CLASSES and o["name"] not in UNBUILT_LIGHTS | EMITTERS
-                proxy = PROXY_COUNTS.get(o["name"])
-                kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or proxy is not None or \
+                unmeshed = PROXY_COUNTS.get(o["name"], PLANE_COUNTS.get(o["name"]))
+                kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or unmeshed is not None or \
                     o["name"] in EMITTERS else \
                     conv.CURVE if _shape(o) else conv.LIGHT if light else \
                     conv.CAMERA if o["camera"] is not None else conv.EMPTY
@@ -225,8 +225,9 @@ class Fixtures(unittest.TestCase):
                 self.assertEqual(node.emitter is not None, o["name"] in EMITTERS, "%s %s" % (name, node.name))
                 if node.kind == conv.MESH and node.emitter is None:
                     md = desc.meshes[node.mesh]
-                    if proxy is not None:
-                        self.assertEqual((len(md.positions), len(md.loop_starts)), proxy, "%s %s" % (name, node.name))
+                    if unmeshed is not None:
+                        self.assertEqual((len(md.positions), len(md.loop_starts)), unmeshed,
+                                         "%s %s" % (name, node.name))
                     elif o["name"] in BUILT_BELOW:
                         self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                          BUILT_BELOW[o["name"]], "%s %s" % (name, node.name))

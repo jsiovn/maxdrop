@@ -13,14 +13,14 @@ from mathutils import Vector
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED, LIVE_COUNTS,
-    MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES,
-    PROXY_COUNTS, SHARP_EDGES,
+    MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLANE_NORMALS, PLAYED_PROXIES,
+    PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
     SHARP_EDGES_DEFAULT, UNREAD_PRIMITIVES, UNREAD_SHAPES, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs, described
 from .checks_objects import (
-    check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_render,
-    check_shapes_more, edited_shape,
+    check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_plane,
+    check_points, check_render, check_shapes_more, edited_shape,
 )
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
@@ -104,11 +104,14 @@ def run_fixture(path, modules):
         if shape is not None:
             check_curve(label, ob, edited_shape(path, o), meters)
             continue
+        if o["name"] in PLANE_COUNTS:
+            check_plane(label, ob, o, meters)
+            continue
         # built from its parameters
         primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES and o["name"] not in UNREAD_PRIMITIVES
         if o["base_verts"] is None and not primitive and o["name"] not in PROXY_COUNTS:
             want = CLASS_NAMES.get(o["base_class_name"], o["base_class_name"])
-            check(label + ": placeholder empty", ob.type == 'EMPTY' and ob.get("maxdrop_class") == want,
+            check(label + ": an empty of its class", ob.type == 'EMPTY' and ob.get("maxdrop_class") == want,
                   "%s %r" % (ob.type, ob.get("maxdrop_class")))
             continue
         check(label + ": mesh object", ob.type == 'MESH', ob.type)
@@ -218,6 +221,8 @@ def run_fixture(path, modules):
         check("instances: four objects share one mesh, the copy has its own", users == [1, 4], str(users))
     if name == "modifier_pivot":
         check_modifier_pivot(obs, meters)
+    if name == "compounds_helpers":
+        check_points(path, desc, obs, nodes, meters)
     if name == "extrude":
         kinds = [ob.type for ob in obs]
         check("extrude: thirteen meshes, the switched-off Extrude a curve",

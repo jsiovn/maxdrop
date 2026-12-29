@@ -92,16 +92,17 @@ class NodeDescription:
     key into SceneDescription.emitters of a mesh light's or cylinder CoronaLight's MESH node (its mesh an emitter
     mesh), else None;
     displacements the convert.displace Facts of the displacement modifiers that count on a MESH node, whether they
-    become a Displace modifier (in converted then) or not: whose map each displaces by, with which numbers."""
+    become a Displace modifier (in converted then) or not: whose map each displaces by, with which numbers; display the
+    EmptyDisplay of a Point helper's EMPTY node, None on every other node."""
     __slots__ = ("index", "name", "parent", "matrix", "world", "kind", "mesh", "class_name", "mirrored",
                  "modifiers", "layer", "hidden", "frozen", "renderable", "group_head", "group_member", "sheared",
                  "curve", "applied", "converted", "look_at", "light", "camera", "cast_shadows", "receive_shadows",
-                 "emitter", "displacements")
+                 "emitter", "displacements", "display")
 
     def __init__(self, index, name, parent, matrix, world, kind, mesh, class_name, mirrored, modifiers, layer=None,
                  hidden=False, frozen=False, renderable=True, group_head=False, group_member=False, sheared=False,
                  curve=None, applied=(), converted=(), look_at=None, light=None, camera=None, cast_shadows=True,
-                 receive_shadows=True, emitter=None, displacements=()):
+                 receive_shadows=True, emitter=None, displacements=(), display=None):
         self.index, self.name, self.parent, self.matrix, self.world = index, name, parent, matrix, world
         self.kind, self.mesh, self.class_name, self.mirrored, self.modifiers = kind, mesh, class_name, mirrored, \
             modifiers
@@ -110,10 +111,15 @@ class NodeDescription:
         self.curve, self.applied, self.converted, self.look_at = curve, applied, converted, look_at
         self.light, self.camera = light, camera
         self.cast_shadows, self.receive_shadows, self.emitter = cast_shadows, receive_shadows, emitter
-        self.displacements = displacements
+        self.displacements, self.display = displacements, display
 
     def __repr__(self):
         return "NodeDescription(%d, %r, %s, parent=%r)" % (self.index, self.name, self.kind, self.parent)
+
+
+class EmptyDisplay(collections.namedtuple("EmptyDisplay", "shape size in_front")):
+    """How an empty is drawn: Blender's empty_display_type, its empty_display_size in meters and its show_in_front."""
+    __slots__ = ()
 
 
 class LookAtDescription(collections.namedtuple("LookAtDescription", "target track up target_z reason")):

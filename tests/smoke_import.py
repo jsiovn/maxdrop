@@ -38,7 +38,7 @@ images), material issues or, on
 Blender 4, Principled inputs that Blender lacks; and the modifiers not applied, as many as the oracle lists, in a
 fixture whose oracle lists some (modifier_pivot; the ones converted to Blender modifiers are not counted), the
 issues a fixture is made to raise (uvwmap, stack_convert, stack_shell, vray_lights) and the placeholders of classes
-not built yet (lookat's Point helper). lookat, saved with a Perspective viewport active, names its first camera as
+not built yet (compounds_helpers' Booleans). lookat, saved with a Perspective viewport active, names its first camera as
 the scene camera in the report's render line, not as an issue. Two scenes in one run: the text holds both reports;
 a file that was not imported is named after them.
 Prints `IMPORT PASSED` (exit 0) or `IMPORT FAILED` (exit 1).
@@ -172,6 +172,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "proxy_layouts.max": 0,  # its two files read: the older layout, 3ds Max's hidden map channels
                   "environment_wrapped.max": 2,  # its Color Corrections, in the slot and in the GI override
                   "stack_epoly_b.max": 0,  # stack_epoly_b: every Edit Poly applied
+                  "compounds_helpers.max": 2,  # the squares its VRayPlanes are built as
                   "primitives_2017.max": 1}  # its Cylinder with an animated height
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
@@ -183,11 +184,11 @@ DISPLACED = {"displacement_vray.max": (21, 20), "displacement_vray_dense.max": (
              "displacement_corona.max": (11, 10), "displacement_corona_dense.max": (1, 1)}
 MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4 - 2, "displacement_vray_dense.max": 1,
                        "displacement_corona.max": 10 - 2 - 2, "displacement_corona_dense.max": 1})
-# placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
-FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
+# placeholders of classes MaxDrop does not build yet: stack_rest's and stack_rest_b's bones
+FIXTURE_PLACEHOLDERS = {"stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
                         "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
-                        "compounds_helpers.max": 16,  # its compound objects, V-Ray planes and Points
+                        "compounds_helpers.max": 8,  # its compound objects
                         "particle_flow.max": 13,  # the nodes of its Particle Flow
                         "primitives_2017.max": 1}  # an animated Cylinder
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone

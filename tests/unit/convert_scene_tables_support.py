@@ -133,7 +133,7 @@ UV_LAYERS = {
         "FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"]}),
     # a box, an extruded Text, chamfer primitives (two with mapping off)
     "parametric_objects": collections.defaultdict(lambda: ["UVMap"], {"FixtureCBoxFlat": [], "FixtureCCylFlat": []}),
-    "compounds_helpers": ["UVMap"],  # a box; its other objects are not read
+    "compounds_helpers": {"FixtureBox": ["UVMap"]},  # its VRayPlanes: UVs not known; its compound objects are not read
     "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
     "procedurals_more": ["UVMap"],
     "vray_utility_maps": ["UVMap"],  # V-Ray current
@@ -248,14 +248,13 @@ PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
                      ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10"),
                      ("0x1ad73f40", "0x48ea0f97"), ("0x7b9a546e", "0x21a446a1")}  # ChamferBox, ChamferCyl
-# placeholders the fixtures hold: lookat's Point helper
-PLACEHOLDERS = {"lookat": {"Point": 1},
-                "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
+# placeholders the fixtures hold
+PLACEHOLDERS = {"stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
                 # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
-                "compounds_helpers": {"Boolean": 6, "ProBoolean": 2, "VRayPlane": 2, "Point": 6},
+                "compounds_helpers": {"Boolean": 6, "ProBoolean": 2},
                 "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
                                   "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
                                   "ShapeStandard": 1, "DisplayParticles": 1},  # every node of its Particle Flow
@@ -451,6 +450,8 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "environment_wrapped": ["light: %s is a Color Correction: not imported yet (environment -> World is later "
                                   "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")],
           "stack_epoly_b": [],
+          # its two VRayPlanes, over a scene smaller than the floor of their size
+          "compounds_helpers": ["plane: a VRayPlane has no end in 3ds Max: built as a square of 100 m"] * 2,
           "primitives_2017": ["primitive: parameter 1 is animated (a controller)"]}  # its animated Cylinder's height
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
@@ -565,6 +566,11 @@ PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVo
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
 PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
+# (vertices, faces) of the squares VRayPlanes are built as (convert/scene/helpers.py): the oracle has none, and its box is
+# that of their icons
+PLANE_COUNTS = {"FixtureVRayPlane": (4, 1), "FixtureVRayPlaneBare": (4, 1)}
+SHARP_EDGES_FLOORS.update({name: 0 for name in PLANE_COUNTS})
+FLAT_MESHES.update(PLANE_COUNTS)  # no smoothing group
 # the proxies of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the
 # file's first (tests/unit/test_proxies.py holds it to the sidecar)
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}

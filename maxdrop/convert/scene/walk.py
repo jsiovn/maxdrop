@@ -20,6 +20,7 @@ from .curves import sheared
 from .meshes import normal_edges
 from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
+from .helpers import _point, build_planes
 from .stack import (
     _above, _class_name, _converted, _described, _displacements, _evaluated, _extruded, _Extrusions, _layer,
     _layer_descriptions, _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped,
@@ -89,6 +90,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     corona_sky = lights.corona_sky(scene, env)
     unseen = {}  # camera base object index -> why it is not built
     camera_params = {}  # camera base object index -> its values (convert.cameras.read_params)
+    points = {}  # Point base object index -> its EmptyDisplay, or why its parameters cannot be read (_point)
+    planes = []  # the NodeDescriptions of the VRayPlanes, built once the rest of the scene is described
     mm = stored * 1000.0  # the thin lens is in the file's own unit
     for i in order:
         if check is not None:
@@ -96,6 +99,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         local, world = t.local(i), t.world(i)
         kind, key, class_name, modifiers, name, node, layer, base = EMPTY, None, "", (), "", None, None, None
         curve, applied, converted, light, camera, emitter, stack = None, (), (), None, None, None, None
+        display, is_plane = None, False
         if isinstance(found[i], ChunkError):  # a damaged node record or object stack: an empty, children placed
             desc.issues.append((i, "node: %s" % found[i]))
         else:
@@ -183,6 +187,11 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                 class_name = _class_name(scene, base)
                 camera = _camera(scene, t, desc, unseen, camera_params, base, i, name, meters, mm)
                 kind = CAMERA if camera is not None else EMPTY
+            elif base is not None and scene.is_a(base, classids.SC_HELPER, classids.POINT):
+                class_name = _class_name(scene, base)
+                display = _point(scene, desc, points, base, i, meters)
+            elif base is not None and scene.is_a(base, classids.SC_GEOMOBJECT, classids.VRAY_PLANE):
+                class_name, is_plane = _class_name(scene, base), True
             elif base is not None:
                 class_name = _class_name(scene, base)
                 base = _stand(proxy_files, base)
@@ -236,7 +245,8 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         if kind == EMPTY and not (base is not None and (scene.is_a(base, classids.SC_HELPER, classids.DUMMY) or
                                                         scene.is_a(base, classids.SC_GEOMOBJECT,
                                                                    classids.TARGET_OBJECT) or base in unlit
-                                                        or base in light_params or base in unseen)):
+                                                        or base in light_params or base in unseen
+                                                        or display is not None or is_plane)):
             desc.placeholders[class_name] += 1
         displacements = ()
         if convert_modifiers and stack is not None:
@@ -263,7 +273,10 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                                           determinant3(world) < 0, modifiers, layer, sheared=sheared(local),
                                           curve=curve, applied=applied, converted=converted,
                                           look_at=look_at_description(t.look_at(i)), light=light, camera=camera,
-                                          emitter=emitter, displacements=displacements, **flags))
+                                          emitter=emitter, displacements=displacements, display=display, **flags))
+        if is_plane:
+            planes.append(desc.nodes[-1])
+    build_planes(desc, t, planes, meters, check)
     desc.render, issues = cameras.render_settings(scene)
     desc.issues.extend((None, "render: %s" % x) for x in issues)
     names = {node.index: node.name or "object %d" % node.index for node in desc.nodes}

@@ -79,11 +79,18 @@ the offset when other meshes of the same base are the file's own. Without a prev
 .cgeo it is a placeholder with an issue. describe(..., proxy_mode=convert.proxies.PREVIEWS) takes the preview of every
 .vrmesh instead (an issue of the scene, with the number of files), ALL every file's own mesh without a budget.
 
+A VRayPlane, endless in V-Ray and without a size in the file, becomes a MESH of one quad in the XY plane of its object
+(helpers), keyed (PLANE, node index): a square centered under the box of every other mesh and curve and 10 times as wide
+as the larger side of it along the plane, within 100 m and 100 km (an issue names the side). It is made after the walk;
+the modifiers above it are not applied. One whose matrix gives no plane or whose corners do not fit single precision is a
+placeholder (an issue).
+
 A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a primitive built
-here, a proxy or a shape read here, when it has no object, or when the reader refuses its geometry or its record;
-placeholders counts them by the class name of the file's class directory ("" when there is none). A Dummy helper (a
-group head is one) and a Target (the node a target camera or light aims at) are EMPTYs too, but that is their
-conversion, not a placeholder. A group head keeps its members as children: that is how 3ds Max stores a group.
+here, a proxy, a VRayPlane, a Point or a shape read here, when it has no object, or when the reader refuses its geometry
+or its record; placeholders counts them by the class name of the file's class directory ("" when there is none). A Dummy
+helper (a group head is one), a Target (the node a target camera or light aims at) and a Point are EMPTYs too, but that is
+their conversion, not a placeholder; a Point's node.display says how its empty is drawn, and one whose parameters cannot
+be read is a placeholder (an issue). A group head keeps its members as children: that is how 3ds Max stores a group.
 
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its
@@ -218,7 +225,7 @@ from .descriptions import (
     MAX_DRAWN_KNOTS, MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE,
     SEAM_STAYS, SEAM_UNTESTED, _SPENT, _KNOTS_SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING,
     EXPOSURE_CONTROL,
-    ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK,
+    ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, EmptyDisplay, LookAtDescription, _TRACK,
     NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description, MeshDescription, SplineDescription, CurveDescription,
     LayerDescription, SceneDescription, blender_matrix, determinant3,
 )
@@ -243,4 +250,7 @@ from .rims import (
     _face_normals, lowered, rim_issues, _name_rim, _rim_mirrors, _name_seam, _large,
 )
 from .smoothed import _below, _cut, _polygons_part, _smoothed
+from .helpers import (
+    PLANE, PLANE_LINE, NO_PLANE, MIN_SIDE, MAX_SIDE, point_display, world_box, plane_square, build_planes,
+)
 from .walk import describe, read, _base_mesh

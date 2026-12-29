@@ -76,6 +76,8 @@ DUMMY = ClassId(0x00876234, 0)
 TARGET_OBJECT = ClassId(0x00001020, 0)  # the node a Look At controller aims at (a target camera's, light's)
 VRAY_PROXY = ClassId(0x6CF53873, 0x1FF85498)  # its mesh is in a .vrmesh (convert/proxies.py)
 CORONA_PROXY = ClassId(0x2B0264BC, 0x05EC07F5)  # its mesh is in a .cgeo (convert/proxies.py)
+VRAY_PLANE = ClassId(0x628140F6, 0x3BDB0E0C)  # endless: no mesh and no size in the file (convert/scene/helpers.py)
+POINT = ClassId(0x00002013, 0)  # a helper
 
 # Lights (convert/lights/).
 VRAY_LIGHT = ClassId(0x3C5575A1, 0x5FD602DF)
@@ -284,6 +286,8 @@ CLASSES = {
     (SC_GEOMOBJECT, TARGET_OBJECT): "Target",
     (SC_GEOMOBJECT, VRAY_PROXY): "VRayProxy",
     (SC_GEOMOBJECT, CORONA_PROXY): "CProxy",
+    (SC_GEOMOBJECT, VRAY_PLANE): "VRayPlane",
+    (SC_HELPER, POINT): "Point",
     (SC_GEOMOBJECT, BOX): "Box",
     (SC_GEOMOBJECT, SPHERE): "Sphere",
     (SC_GEOMOBJECT, CYLINDER): "Cylinder",
