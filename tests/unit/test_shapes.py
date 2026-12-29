@@ -35,7 +35,7 @@ _support = importlib.import_module(_TESTS + ".shapes_support")
 cfb, scene, shapes = _support.cfb, _support.scene, _support.shapes
 from maxdrop_unit_tests.shapes_support import (  # noqa: E402  (the package above)
     _children, _close, _knot, _old_block, _oracle, _parametric, _refs, _scene, _spline, _spline_shape, GOOD, leaf, node,
-    read_fixture)
+    read_fixture, RENDER)
 
 
 @unittest.skipUnless(FIXTURES, "no fixtures")
@@ -238,6 +238,12 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual((len(sh.splines), len(sh.issues)), (1, 1))
         self.assertIn("outline", sh.issues[0])
 
+    def test_an_ellipse_s_animated_outline_switch_is_named(self):
+        issues = []
+        params = shapes._Params({0: 20.0, 1: 10.0, 2: 3.0, 3: shapes.pblock.Animated(7)})
+        self.assertEqual(len(shapes._ellipse(params, issues)), 1)
+        self.assertEqual(issues, ["the outline is left out: its switch is animated (a controller)"])
+
     def test_arc_angles_clamped(self):
         """from and to are clamped to [0, 360] first: 400 -> 500 is a zero-length arc at 360, 0 -> 720 a full turn
         ending at 360, 0 -> -90 a zero-length arc at 0."""
@@ -313,8 +319,35 @@ class TestSynthetic(unittest.TestCase):
         """It has no such block: straight segments, whatever a slot 2 holds."""
         block = _old_block(10.0, 5.0, 20.0, 1.0, 0.0, 1)
         for refs in ((0, 1), (0, 1, -1), (0, 1, 2)):
-            sh = shapes.read_shape(_scene(block, _old_block(9, 1, 1), node(HELIX, _refs(*refs))), 3)
-            self.assertEqual((sh.steps, sh.optimize, sh.adaptive, sh.issues), (0, False, False, ()))
+            for interp in (_old_block(9, 1, 1), _old_block((1.0, 2.0, 3.0), None)):
+                sh = shapes.read_shape(_scene(block, interp, node(HELIX, _refs(*refs))), 3)
+                self.assertEqual((sh.steps, sh.optimize, sh.adaptive, sh.issues), (0, False, False, ()))
+
+    def test_a_rendering_value_a_controller_holds_is_named(self):
+        """The default is drawn in its place: a line, when the shape renders or the switch itself is held."""
+        def issues(**held):
+            values = dict(enumerate(RENDER))
+            values.update({int(k[1:]): v for k, v in held.items()})
+            objects = _old_block(10.0, 5.0), _old_block(6, 1, 0), node(DONUT, _refs(0, 1, 2))
+            return shapes.read_shape(_scene(*objects, render=_old_block(*values.values())), 3).issues
+        ending = " animated (a controller): the default is drawn"
+        self.assertEqual(issues(_6=1), ())
+        self.assertEqual(issues(_0=None), ())  # not rendered: nothing is drawn with it
+        self.assertEqual(issues(_6=1, _0=None, _12=None), ("rendering: thickness, width" + ending,))
+        self.assertEqual(issues(_6=None, _0=None), ("rendering: Enable In Renderer" + ending,))
+        sh = shapes.read_shape(_parametric(DONUT, (10.0, 5.0), (None, 1, 0)), 3)
+        self.assertEqual((sh.steps, sh.issues), (shapes.DEFAULT_STEPS, ("interpolation: steps" + ending,)))
+
+    def test_what_a_damaged_block_lost_is_named(self):
+        """An entry without an index: its parameter is drawn with the default, the block's own issue says so."""
+        cut = node(0x0002, leaf(0x0003, b"\0"), leaf(0x0100, b"\0\0\0\0"))
+        for slot in range(3):
+            blocks = [_old_block(*RENDER), _old_block(10.0, 5.0), _old_block(6, 1, 0)]
+            blocks[slot] = _old_block(*(RENDER, (10.0, 5.0), (6, 1, 0))[slot], more=(cut,))
+            with self.subTest(slot=slot):
+                sh = shapes.read_shape(_scene(*blocks[1:], node(DONUT, _refs(0, 1, 2)), render=blocks[0]), 3)
+                self.assertEqual(len(sh.issues), 1, sh.issues)
+                self.assertIn("without an index", sh.issues[0])
 
     def test_helix_direction_and_bias(self):
         """Direction 1 turns counterclockwise, any other value clockwise; the bias is held to -1 .. 1."""

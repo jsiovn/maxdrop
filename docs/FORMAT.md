@@ -1373,7 +1373,8 @@ FixtureSection: 30 beside a round angle of 15), 21 the auto-smooth threshold (ra
 
 A length, width or radius below 0, which only a script can set, is drawn as 0 (Circle, Arc, NGon, Rectangle and Ellipse
 at -10 on scratch; Helix, Star and Donut too). An animated parameter has no value in the old ParamBlock: the shape is a
-placeholder, "parameter 1 is animated (a controller)".
+placeholder, "parameter 1 is animated (a controller)". An entry of the rendering or the interpolation block a controller
+holds only shapes the bevel or the resolution: 3ds Max's default is drawn, with a line.
 
 A rectangular section, as 3ds Max renders it (`snapshotAsMesh renderMesh:true`, shapes_more and probes): the width
 lies across the curve in its plane, the length along the plane's normal (a line along X: Y +-width / 2, Z +-length /
@@ -1493,7 +1494,7 @@ primitives_2017), in every local file and in a scratch save as 2018.
 | `0x1005` | font name: `u32` byte count, UTF-16 with its NUL. Setting a font 3ds Max does not have left the default, Arial (scratch) |
 | `0x1015` | the string, the same way; an escape `\U+XXXX` stays as typed (FixtureTextLine) |
 | `0x1030` | one per distinct glyph, in the order of first use: `0x1000` `u32` glyph index of the font, `0x1010` `f32` advance width, `0x1020` a BezierShape (one `0x1010` per spline, as an Editable Spline's). Units: 1000 to the size. A blank has no spline |
-| `0x1035` | `u32` count, then 5 bytes per character: `u32` glyph index, `u8` whose low three bits are 3 at a CR, 5 at an LF, 0 elsewhere. An escape is one character (FixtureTextLine) |
+| `0x1035` | `u32` count, then 5 bytes per character: `u32` glyph index, `u8` whose low three bits are 3 at a CR, 5 at an LF, 0 elsewhere. An escape is one character (FixtureTextLine). So on all 852 newer Texts at hand (486 local, 366 of scratch and the fixture): another count or mark is drawn as it is listed, a line in the report |
 | `0x1050`, `0x1060` | empty: italic (alone on FixtureTextExtrude), underline on (both on FixtureTextLines) |
 | `0x1080` | `u32` alignment: 0 left, 1 center, 2 right, 3 justify (MAXScript's value less 1) |
 | `0x2150` | Real-World Map Size, [as Extrude's](#extrude): 1 on FixtureTextLine, 0 on FixtureTextExtrude, absent on the other two |
@@ -1517,11 +1518,11 @@ the splines are, per line and character in order:
   at 0, whatever the alignment. The vectors count where they reach past the knots: a slanted O (FixtureTextExtrude,
   0.06 off by its knots alone).
 
-A size below 0 gives what 0 gives: every glyph a point, kerning and leading still counted (scratch). A Text with
-an empty string and underline is one rectangle without a width (100 wide when justified, and so is a justified string of
-one LF: scratch); MaxDrop draws nothing for an empty string. A font whose name begins with @ (vertical, East Asian)
-follows the same rule: 32 Texts in four such fonts, with Chinese, Japanese and Korean characters, over the four
-alignments, plain and italic with underline, at most 7e-5 (scratch).
+A size below 0 gives what 0 gives: every glyph a point, kerning and leading still counted (scratch). A Text with an
+empty string and underline is one rectangle without a width (100 wide when justified, and so is a justified string of
+one LF: scratch); MaxDrop draws nothing for an empty string, and the rectangle of the LF without a width. A font whose
+name begins with @ (vertical, East Asian) follows the same rule: 32 Texts in four such fonts, with Chinese, Japanese
+and Korean characters, over the four alignments, plain and italic with underline, at most 7e-5 (scratch).
 
 No pair kerning of the font is applied ("AVAToWA", scratch). Checked on the fixture's 4 Texts and 162 of scratch (12
 strings over the four alignments, each plain, underlined, with kerning and leading, both; the same italic in three
@@ -1537,14 +1538,15 @@ layouts:
 | 255 (23) | older: `0x1000` font name and `0x1010` string, 8-bit text after its `u32` count, other characters as `\U+XXXX`; a glyph's `0x1000` is the character code, `0x10000000` + the code for an escape; CR and LF have a glyph too; no `0x1035`. Every character of every string has its glyph |
 | 65 (8) | the older one without any `0x1030`, on strings that are not empty: the outlines are not in the file, only a font could give them |
 
-The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. 3ds Max 2020 keeps this one
-when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one. MaxDrop places
-it by the rule above, a line in the report: its units are 1000 to the size too (23 characters that local files hold in
-one font in both layouts have the same advance and the same outline), CR and LF are taken as the newer layout marks
-them. That branch is checked on bytes built in a test alone: the fixture's glyphs rewritten into the older layout give
-the same knots (`tests/unit/test_shapes_text.py`). A Text without any `0x1030` whose string is not empty is a placeholder,
-"no outlines stored: only its font could draw them"; no font is looked up. Of 856 local Texts (41 scenes, two more than
-above read) the reader builds 790, 304 of them of the older layout, and refuses the 66 without outlines.
+The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. 3ds Max 2020 keeps this
+one when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one. MaxDrop
+places it by the rule above, a line in the report: its units are 1000 to the size too (23 characters that local files
+hold in one font in both layouts have the same advance and the same outline), CR and LF are taken as the newer layout
+marks them. That branch is checked on bytes built in a test alone: the fixture's glyphs rewritten into the older
+layout give the same knots (`tests/unit/test_shapes_text.py`). A Text without any `0x1030` whose string is not empty
+is a placeholder, "no outlines stored: only its font could draw them"; no font is looked up. Of 856 local Texts (41
+scenes, two more than above read) the reader builds 790, 304 of them of the older layout, and refuses the 66 without
+outlines.
 
 ## Extrude
 

@@ -92,6 +92,9 @@ class Render(collections.namedtuple("Render", "renderable viewport thickness sid
 
 
 DEFAULT_RENDER = Render(False, False, 1.0, 12, 0.0, False, 2.0, 6.0, 0.0)
+_RENDER_NAMES = {0: "thickness", 1: "sides", 2: "angle", 6: "Enable In Renderer", 11: "rectangular", 12: "width",
+                 13: "length", 14: "the rectangular section's angle"}  # what a rendered shape is drawn with
+_INTERPOLATION_NAMES = {0: "steps", 1: "optimize", 2: "adaptive"}
 
 
 class Shape(collections.namedtuple("Shape", "class_id splines steps optimize adaptive render issues")):
@@ -291,6 +294,8 @@ def _ellipse(params, issues):
     x, y = params.size(1) / 2.0, params.size(0) / 2.0
     unit = _circle(4, 1.0)
     splines = [Spline(_scaled(unit, x, y), True)]
+    if isinstance(params.get(3), pblock.Animated):
+        issues.append("the outline is left out: its switch is animated (a controller)")
     if params.flag(3):  # the outline: both semi-axes plus the thickness, each clamped at 0
         try:
             t = params.number(2)
@@ -519,12 +524,22 @@ def _block(scene, refs, slot, superclasses):
     return pblock.ParamBlock.from_chunk(scene.chunk(t))
 
 
+def _defaulted(block, names, what, issues):
+    """The issues of an old ParamBlock whose entries (names: {index: name}) keep a default when they hold no value:
+    its own, and the entries a controller holds."""
+    issues.extend("%s: %s" % (what, x) for x in block.issues)
+    held = [name for i, name in names.items() if block.controller(i) is not None]
+    if held:
+        issues.append("%s: %s animated (a controller): the default is drawn" % (what, ", ".join(held)))
+
+
 def _render(scene, refs, issues):
     block = _block(scene, refs, SLOT_RENDER, (classids.SC_PARAMETER_BLOCK,))
     if block is None:
         issues.append("no rendering block (reference slot 0): rendering settings left at 3ds Max's defaults")
         return DEFAULT_RENDER
     d, params = DEFAULT_RENDER, _Params(block)
+    _defaulted(block, _RENDER_NAMES if params.flag(6, d.renderable) else {6: _RENDER_NAMES[6]}, "rendering", issues)
 
     def number(i, default):  # a value that is no number keeps 3ds Max's default: it only shapes the bevel
         v = params.get(i)
@@ -548,17 +563,23 @@ def read_shape(scene, i):
         if entry.class_id in _STORED:
             splines, steps, optimize, adaptive = _stored(scene.chunk(i), issues)
         else:
-            params = _block(scene, refs, SLOT_PARAMS, (classids.SC_PARAMETER_BLOCK, classids.SC_PARAMETER_BLOCK2))
-            if params is None:
+            block = _block(scene, refs, SLOT_PARAMS, (classids.SC_PARAMETER_BLOCK, classids.SC_PARAMETER_BLOCK2))
+            if block is None:
                 raise ChunkError("no parameter block (reference slot 1)")
+            params = _values(block)
+            issues.extend(block.issues)
             if entry.class_id == classids.TEXT:
-                splines = _text(scene.chunk(i), _values(params), issues)
+                splines = _text(scene.chunk(i), params, issues)
             else:
-                splines = _PARAMETRIC[entry.class_id](_values(params), issues)
-            interp = _Params(_block(scene, refs, SLOT_INTERPOLATION, (classids.SC_PARAMETER_BLOCK,)))
-            steps, optimize, adaptive = interp.number(0, DEFAULT_STEPS), interp.flag(1, True), interp.flag(2)
-            if entry.class_id == classids.HELIX:  # it has no such block: straight segments
+                splines = _PARAMETRIC[entry.class_id](params, issues)
+            if entry.class_id == classids.HELIX:  # no interpolation block: straight segments
                 steps, optimize, adaptive = 0, False, False
+            else:
+                block = _block(scene, refs, SLOT_INTERPOLATION, (classids.SC_PARAMETER_BLOCK,))
+                if block is not None:
+                    _defaulted(block, _INTERPOLATION_NAMES, "interpolation", issues)
+                interp = _Params(block)
+                steps, optimize, adaptive = interp.number(0, DEFAULT_STEPS), interp.flag(1, True), interp.flag(2)
         render = _render(scene, refs, issues)
         steps = int(min(max(steps, 0), MAX_STEPS))
     except (MaxFileError, MemoryError, OverflowError) as exc:

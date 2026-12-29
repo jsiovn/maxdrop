@@ -44,6 +44,7 @@ _ITALIC, _UNDERLINE, _ALIGNMENT = 0x1050, 0x1060, 0x1080
 _KEY, _ADVANCE, _OUTLINE = 0x1000, 0x1010, 0x1020
 _ESCAPED = 0x10000000  # the older layout: added to the code of a character written as \U+XXXX
 _ESCAPE_SIZE = 8  # bytes of the longest character of an 8-bit string, an escape
+_ESCAPE = re.compile(r"\\U\+[0-9A-Fa-f]{4}")
 _OLD_CHARACTER = re.compile(rb"\\U\+([0-9A-Fa-f]{4})|[\x00-\xff]")
 _ENTRY = struct.Struct("<IB")
 _ENDS = {3: CR, 5: LF}  # the low three bits of a character's u8
@@ -71,7 +72,7 @@ def _string_size(chunk):
     return size
 
 
-def _new_characters(string, listed, stored):
+def _new_characters(string, listed, stored, issues):
     """[(glyph index, line end)] from the list; [] for an empty string, which has none."""
     if _string_size(string) < 2 or string.unpack("<H", 4) == (0,):
         return []
@@ -86,7 +87,15 @@ def _new_characters(string, listed, stored):
         raise ChunkError("more than %d characters" % MAX_CHARACTERS)
     if count * _ENTRY.size > listed.payload_size - 4:
         raise ChunkError("%d characters announced, %d bytes of them" % (count, listed.payload_size - 4))
-    return [(key, _ENDS.get(flags & 7)) for key, flags in _ENTRY.iter_unpack(listed.view()[4:4 + count * _ENTRY.size])]
+    entries = list(_ENTRY.iter_unpack(listed.view()[4:4 + count * _ENTRY.size]))
+    odd = {flags & 7 for _key, flags in entries} - {0, *_ENDS}
+    if odd:
+        issues.append("line-end mark %s is not known: drawn as characters" % ", ".join(map(str, sorted(odd))))
+    size = min(_string_size(string), 2 * (MAX_CHARACTERS * _ESCAPE_SIZE + 1))  # past it: more than are listed
+    text = _ESCAPE.sub("x", str(string.view()[4:4 + size // 2 * 2], "utf-16-le", "replace").split("\0", 1)[0])
+    if not len(text) <= count <= len(text) + sum(c > "\uffff" for c in text):  # such a one may be listed as two
+        issues.append("%d characters in the string, %d in its glyph list, which is drawn" % (len(text), count))
+    return [(key, _ENDS.get(flags & 7)) for key, flags in entries]
 
 
 def _old_characters(string, stored):
@@ -106,9 +115,6 @@ def _old_characters(string, stored):
 
 def _glyphs(records, wanted, issues):
     """{key: Glyph} of the glyphs in wanted, the first record of each."""
-    if len(records) > MAX_CHARACTERS:
-        raise ChunkError("more than %d glyphs" % MAX_CHARACTERS)
-
     def value(record, cid, fmt, what):
         c = record.first(cid)
         if c is None:
@@ -145,9 +151,11 @@ def _glyphs(records, wanted, issues):
 def read(chunk, issues):
     """The Text of a Text object's chunk; what was left out or is not compared goes to issues."""
     string, old_string = chunk.first(_STRING), chunk.first(_OLD_STRING)
+    if chunk.children.ids.tolist().count(_GLYPH) > MAX_CHARACTERS:
+        raise ChunkError("more than %d glyphs" % MAX_CHARACTERS)
     records = chunk.find_all(_GLYPH)
     if string is not None:
-        characters = _new_characters(string, chunk.first(_CHARACTERS), records)
+        characters = _new_characters(string, chunk.first(_CHARACTERS), records, issues)
     elif old_string is not None:
         characters = _old_characters(old_string, records)
         if characters:

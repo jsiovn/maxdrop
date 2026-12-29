@@ -73,7 +73,7 @@ def _read(*children, params=(10.0, 0.0, 0.0)):
 
 def _text(*pairs, glyphs=(_glyph(65),), more=(), params=(10.0, 0.0, 0.0)):
     """The Shape of a newer Text of these characters ((glyph index, flags) each)."""
-    return _read(_string("x"), *glyphs, _characters(*pairs), *more, params=params)
+    return _read(_string("x" * len(pairs)), *glyphs, _characters(*pairs), *more, params=params)
 
 
 def _boxes(sh):
@@ -143,6 +143,22 @@ class Placement(unittest.TestCase):
         _close(self, _boxes(sh)[2], (-5, -1, -10, -3), "line 2")
 
 
+    def test_an_unknown_line_end_mark_is_named(self):
+        sh = _text(A, (65, 6), (65, 249), A)
+        self.assertEqual(sh.issues, ("line-end mark 1, 6 is not known: drawn as characters",))
+        self.assertEqual(len(sh.splines), 4)
+
+    def test_a_glyph_list_of_another_length_than_the_string_is_named(self):
+        """What is listed is drawn. An escape is one character; one past U+FFFF may be listed as one or two."""
+        for string, listed, issues in (
+                ("ABC", 1, ("3 characters in the string, 1 in its glyph list, which is drawn",)),
+                ("A", 2, ("1 characters in the string, 2 in its glyph list, which is drawn",)),
+                ("A\\U+00c4B", 3, ()), ("A\U0001F600", 2, ()), ("A\U0001F600", 3, ())):
+            with self.subTest(string=ascii(string), listed=listed):
+                sh = _read(_string(string), _glyph(65), _characters(*[A] * listed))
+                self.assertEqual((len(sh.splines), sh.issues), (listed, issues))
+
+
 class OlderLayout(unittest.TestCase):
     """The fixtures' own glyphs, written as an older file has them, by the older layout's branch of the reader."""
 
@@ -172,13 +188,13 @@ class OlderLayout(unittest.TestCase):
             return shapes.read_shape(s, i), _read(*children, params=tuple(float(params.get(k)) for k in range(3)))
 
     def test_the_same_splines_as_the_newer_layout(self):
-        for name, splines in (("FixtureTextLine", 6), ("FixtureTextLines", 11), ("FixtureTextExtrude", 5),
-                              ("FixtureTextJustify", 11)):
+        for name, splines in (("FixtureTextLine", 9), ("FixtureTextLines", 12), ("FixtureTextExtrude", 5),
+                              ("FixtureTextJustify", 13)):
             with self.subTest(name=name):
                 newer, older = self.rewritten(name)
                 self.assertEqual(older.issues, ("an older Text layout: placed by the newer layout's rule, not compared "
                                                 "with 3ds Max",))
-                self.assertGreater(len(newer.splines), 2)
+                self.assertEqual(len(newer.splines), splines)
                 self.assertEqual(older.splines, newer.splines)
 
     def test_characters(self):
@@ -305,6 +321,18 @@ class Limits(unittest.TestCase):
             with self.assertRaises(shapes.ShapeError) as caught:
                 _read(*children)
             self.assertIn("more than %d characters" % shapes_text.MAX_CHARACTERS, str(caught.exception))
+
+    def test_more_glyphs_than_the_limit_are_refused_before_one_is_read(self):
+        find_all = shapes.chunks.Chunk.find_all
+
+        def guarded(chunk, cid):
+            self.assertNotEqual(cid, 0x1030, "the glyph records were made")
+            return find_all(chunk, cid)
+        with mock.patch.object(shapes_text, "MAX_CHARACTERS", 3), \
+                mock.patch.object(shapes.chunks.Chunk, "find_all", guarded), \
+                self.assertRaises(shapes.ShapeError) as caught:
+            _text(A, glyphs=(_glyph(65),) * 4)
+        self.assertIn("more than 3 glyphs", str(caught.exception))
 
 
 if __name__ == "__main__":

@@ -67,8 +67,9 @@ def _refs(*values):
     return leaf(0x2034, struct.pack("<%di" % len(values), *values))
 
 
-def _old_block(*values):
-    """An old ParamBlock: index k holds values[k] (a float, an int, a bool or a point3 tuple; None: a controller)."""
+def _old_block(*values, more=()):
+    """An old ParamBlock: index k holds values[k] (a float, an int, a bool or a point3 tuple; None: a controller);
+    more: entries of any bytes."""
     entries = []
     for k, v in enumerate(values):
         if v is None:
@@ -80,7 +81,7 @@ def _old_block(*values):
         else:
             value = leaf(0x0101, struct.pack("<i", int(v)))
         entries.append(node(0x0002, leaf(0x0003, struct.pack("<I", k)), value))
-    return node(0, leaf(0x0001, struct.pack("<I", len(values))), leaf(0x0005, b"\x02\x00"), *entries)
+    return node(0, leaf(0x0001, struct.pack("<I", len(values))), leaf(0x0005, b"\x02\x00"), *entries, *more)
 
 
 def _knot(kind, segment, point, in_vec, out_vec, flags=0):
@@ -101,7 +102,7 @@ def _spline_shape(cls, splines, steps=6, inner=6, optimize=1):
 RENDER = (1.0, 12, 0.0, 1.0, 12, 0.0, 0, 0, 0, 0, 1, 0, 2.0, 6.0)
 
 
-def _scene(*objects):
+def _scene(*objects, render=_old_block(*RENDER)):
     """Class indices: 0 ParamBlock, 1 SplineShape, 2 Line, 3 NGon, 4 Ellipse (here with an old block), 5 Rectangle,
     6 Arc, 7 Circle, 8 Text, 9 Helix, 10 Star, 11 Donut. Object 0 is a rendering block."""
     classes = classdir.ClassDirectory.parse(
@@ -110,7 +111,7 @@ def _scene(*objects):
         _entry(0x1996, 0, 0x40, "Arc") + _entry(0x1999, 0, 0x40, "Circle") +
         _entry(0x1993, 0, 0x40, "Text") + _entry(0x1994, 0, 0x40, "Helix") + _entry(0x1995, 0, 0x40, "Star") +
         _entry(0x1060, 0, 0x40, "Donut"))
-    return scene.Scene(node(0x2025, _old_block(*RENDER), *objects), classes)
+    return scene.Scene(node(0x2025, render, *objects), classes)
 
 
 def _parametric(cls, params, interp=(6, 1, 0), children=()):
