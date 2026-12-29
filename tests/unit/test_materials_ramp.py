@@ -13,6 +13,7 @@ import struct
 import sys
 import types
 import unittest
+from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
 if _TESTS not in sys.modules:
@@ -81,7 +82,7 @@ class Fixtures(unittest.TestCase):
                         self.assertEqual(graph.walk([ours[ramp]]), [ours[ramp], *m.children])
 
 
-RAMP, THIS, CTL, FLAG_SET, FLAG, COLOR, PERCENT, FLOAT, SUBTEX, BFLOAT, BCOLOR, MAP, OTHER = range(13)
+RAMP, THIS, CTL, FLAG_SET, FLAG, COLOR, PERCENT, FLOAT, SUBTEX, BFLOAT, BCOLOR, MAP, OTHER, FLIST = range(14)
 CLASSES = classdir.ClassDirectory([classdir.ClassEntry(k, classdir.ClassId(*cid), sc, "", -1, None) for k, (sc, cid) in
                                    enumerate((
                                        (classids.SC_TEXMAP, classids.GRADIENT_RAMP),
@@ -95,7 +96,8 @@ CLASSES = classdir.ClassDirectory([classdir.ClassEntry(k, classdir.ClassId(*cid)
                                        (classids.SC_REF_TARGET, classids.RAMP_SUBTEX),
                                        (classids.SC_CTRL_FLOAT, classids.BEZIER_FLOAT),
                                        (classids.SC_CTRL_POINT3, classids.BEZIER_COLOR),
-                                       (classids.SC_TEXMAP, (0x20, 0)), (classids.SC_REF_TARGET, (0x30, 0))))])
+                                       (classids.SC_TEXMAP, (0x20, 0)), (classids.SC_REF_TARGET, (0x30, 0)),
+                                       (classids.SC_CTRL_FLOAT, classids.FLOAT_LIST)))])
 # the objects of a made-up ramp: 0 to 5 the ramp's own, then 8 a flag, from FLAGS on; the last one is a plain map
 THIS_AT, CTL_AT, SET_AT, TYPE_AT, TYPE_CONTROLLER, FLAGS, PER_FLAG = 1, 2, 3, 4, 5, 6, 8
 
@@ -172,6 +174,42 @@ class MadeUp(unittest.TestCase):
         made = Made()
         made.objects[SET_AT][1] = []
         self.refused(made, "0 flags")
+
+    def test_a_controller_all_flags_share_is_read_once(self):
+        """A Float List without stored weights answers with a line per entry: its value is read, the line kept once
+        however many entries it has and flags lead to it; a flag that stands in the set many times is read once."""
+        count = 40
+        made = Made(count)
+        zero = len(made.objects)
+        made.objects += [[BFLOAT, [], (0.0,)], [FLIST, [zero] * 50, None]]
+        for k in range(count):
+            for data in (3, 5):  # position and interpolation
+                made.objects[FLAGS + PER_FLAG * k + data][1] = [zero + 1]
+        made.objects[SET_AT][1] += [FLAGS] * 60
+        s = made.scene()
+        read = materials.controllers.parameter_value
+        with mock.patch.object(materials.controllers, "parameter_value", side_effect=read) as value, \
+                mock.patch.object(s, "refs", side_effect=s.refs) as refs:
+            ramp = materials.gradient_ramp(s, 0)
+        self.assertEqual([(f.position, f.interpolation) for f in ramp.flags], [(0.0, 0)] * 100)
+        self.assertEqual(len(ramp.issues), 1, ramp.issues)
+        self.assertTrue(ramp.issues[0].startswith("flag 1's position at frame 0 (controller %d): " % (zero + 1)))
+        self.assertEqual(value.call_count, 1 + count + 1, "the type, a color a flag, the list")
+        reads = [c.args[0] for c in refs.call_args_list]
+        self.assertEqual({i: reads.count(i) for i in (SET_AT, FLAGS, FLAGS + 3, FLAGS + 7)},
+                         dict.fromkeys((SET_AT, FLAGS, FLAGS + 3, FLAGS + 7), 1))
+
+    def test_the_graph_decodes_a_ramp_once(self):
+        for made, refused in ((Made(), False), (Made(1), True)):
+            graph = materials.MaterialGraph(made.scene())
+            with mock.patch.object(materials, "gradient_ramp", side_effect=materials.gradient_ramp) as decode:
+                graph.get(0)
+                for _again in range(3):
+                    if refused:
+                        self.assertRaisesRegex(ChunkError, "at object 0: 1 flags", graph.ramp, 0)
+                    else:
+                        self.assertEqual(len(graph.ramp(0).flags), 3)
+            self.assertEqual(decode.call_count, 1)
 
     def test_a_map_held_twice_is_one_child(self):
         made = Made()
