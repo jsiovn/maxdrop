@@ -4,7 +4,7 @@
 
 """Checks of the nodes of V-Ray's utility maps: a VRayDirt's occlusion (bead maxdrop-0nh.25), a VRayCompTex' operators
 (bead maxdrop-0nh.26) and a VRayEdgesTex' rounded edges (bead maxdrop-0nh.31) on hand-made graphs and as
-vray_utility_maps is imported; the first two as the World's map (bead maxdrop-0nh.40). Nothing is rendered."""
+vray_utility_maps is imported; the first two as a dome light's texture (bead maxdrop-0nh.40). Nothing is rendered."""
 import os
 import shutil
 import tempfile
@@ -291,7 +291,7 @@ def check_import_edges():
 
 
 def check_world_vray_maps():
-    """pipeline._dome_texture on maps of vray_utility_maps as a World's: neither an occlusion nor an operator is drawn
+    """pipeline._dome_texture on maps of vray_utility_maps as a dome light's: neither an occlusion nor an operator is drawn
     there. A VRayDirt without a map is its unoccluded color, no image; a VRayCompTex of two colors has no image below."""
     from maxdrop import pipeline
     from maxdrop.convert import lights, texmaps
@@ -303,6 +303,6 @@ def check_world_vray_maps():
         for cid, name, line in ((texmaps.VRAY_DIRT, "FixtureDirt", lights.DOME_ROOT % ("Constant", "%s")),
                                 (texmaps.VRAY_COMP_TEX, "FixtureComp0", lights.DOME_NO_TEXTURE)):
             index = next(i for i in range(len(sc)) if sc.is_a(i, classids.SC_TEXMAP, cid) and graph.get(i).name == name)
-            source = lights.WorldSource(None, "", texmap=index)
+            source = lights.DomeDescription(None, "", texmap=index)
             got = pipeline._dome_texture(sc, source, None, None)
             check("world vray maps: %s" % name, got == (None, [line % source.instead]), str(got))

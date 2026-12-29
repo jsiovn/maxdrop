@@ -52,12 +52,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   types stay as they were, now with a line that names the type.
 - Maps: a VRayDirt imports as nodes: an Ambient Occlusion node at its radius mixes its two colors or maps, as V-Ray draws
   it in Cycles. It was replaced by its unoccluded side. A distribution other than 1 and a falloff are drawn
-  approximately, with a line in the report. EEVEE draws a weaker occlusion. As the environment or a dome light's texture
-  it still gives its unoccluded side's image.
+  approximately, with a line in the report. EEVEE draws a weaker occlusion. As a dome light's texture it still gives its
+  unoccluded side's image.
 - Maps: a VRayCompTex imports as nodes: its two maps added, subtracted, multiplied, divided, compared or laid one over the
   other, as V-Ray computes them. It was replaced by the first image below it, or left out. Its alpha is not converted:
-  where that shows (subtract and difference, a VRayLightMtl) the report has a line. As the environment or a dome light's
-  texture it still gives the first image below it, now with a line in the report.
+  where that shows (subtract and difference, a VRayLightMtl) the report has a line. As a dome light's texture it still
+  gives the first image below it, now with a line in the report.
 - Maps: a VRayEdgesTex in a bump slot rounds the edges of the shading, as in V-Ray, by a Bevel node. It was left out. The
   node works in Cycles only and makes its renders slower; in EEVEE the edges stay sharp. A line in the report names each.
 - Report: the line that counts Noise, Cellular and Tiles as "drawn with Blender's own pattern" now says "drawn

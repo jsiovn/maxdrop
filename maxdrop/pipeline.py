@@ -75,9 +75,10 @@ def _material_slots(sc, desc, table, index, meters=None, renderer=None, displaci
 
 def _dome_texture(sc, source, table, index, renderer=None):
     """(convert.lights DomeTexture of the texture map of source, a WorldSource, or None, issues): the map converted as a
-    color input where no surface is shaded (a VRayDirt or VRayCompTex the image below it) with a converter of its own (the
-    materials' counters stay theirs), its file looked up by index (a share of the import's convert.textures.TextureIndex:
-    its counts are its own)."""
+    color input where no surface is shaded (a VRayDirt or VRayCompTex the image below it; only a dome light's map can be
+    one, convert.environment lets no class but Bitmap and VRayBitmap through) with a converter of its own (the materials'
+    counters stay theirs), its file looked up by index (a share of the import's convert.textures.TextureIndex: its counts
+    are its own)."""
     from .convert import colors as convert_colors
     from .convert import lights as convert_lights
     from .convert import materials as convert_materials

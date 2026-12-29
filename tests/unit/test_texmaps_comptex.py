@@ -8,6 +8,7 @@ rule on made-up maps, no Blender.
     python -I -m unittest discover tests
 """
 import collections
+import importlib
 import json
 import os
 import sys
@@ -155,6 +156,20 @@ class MadeUp(Checks):
             tex = tx.TexmapConverter(FakeGraph(comp(0), vcolor(2, A), vcolor(3, B)), _table(), swatches=swatches)
             self.assertIsNone(tex.convert(mat.MapRef(1), tx.COLOR, shaded=False))
             self.assertEqual(tex.stats.issues, [(1, line)])
+
+    def test_on_a_dome(self):
+        """What the Bitmap itself gives as a dome light's texture, after the line."""
+        lights = importlib.import_module("maxdrop_convert_test.convert.lights")
+        textures = types.SimpleNamespace(find=lambda path, resolved: path)
+        graph = FakeGraph(comp(3), _bitmap(2), vcolor(3, B))
+        for swatches in (colors.GAMMA_ON, colors.GAMMA_OFF):
+            made = []
+            for i in (1, 2):
+                tex = tx.TexmapConverter(graph, _table(), textures=textures, swatches=swatches)
+                g = tex.convert(mat.MapRef(i), tx.COLOR, shaded=False)
+                dome, issues = lights.dome_texture(g, graph, lights.DomeDescription(1, "d"), swatches)
+                made.append(((dome.image, dome.turn, dome.amount, dome.shown), issues))
+            self.assertEqual(made[0], (made[1][0], ["VRayCompTex 'c': not converted in the World"] + made[1][1]))
 
     def test_a_displacement_keeps_the_operator(self):
         """The nodes of the data slots; beside a VRayDirt nodes of its own, by the operator all the same."""
