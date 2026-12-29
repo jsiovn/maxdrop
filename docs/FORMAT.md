@@ -7402,6 +7402,21 @@ colors, 11 and 12 nothing. No local scene holds one of these four.
 6, a mix by B's alpha for 9, that plus math nodes for 10, and one more mix from A by the multiplier. The alpha is not in
 them: D under 1 and 2, and the brightness in a light material, need nodes of their own or a line in the report.
 
+MaxDrop draws a VRayCompTex that way (maxdrop-0nh.26), on the values V-Ray holds (stored with the gamma off, under one Gamma
+node), nothing clamped, the mean taken after the operation in a float input. The ten imported fixtures as a flat emission
+in Cycles of Blender 5.2 give the table's colors within 0.00002, and so do the same operators as nodes over an image of
+A's color; a channel below 0 renders as 0 there, on a diffuse surface too. Its choices where nothing is measured:
+
+- a divisor of 0 leaves A, as Blender's Divide does;
+- b under 9 and 10: a VRayColor's own alpha, held within 0 to 1; a Bitmap's or VRayBitmap's image alpha, with a line; 1 for
+  any other map, so B alone;
+- a multiplier outside 0 to 1 is drawn at the nearer end, with a line, though V-Ray goes on past it;
+- another operator, a source that is not set and a scene that renders with Corona stay the first bitmap below, with a line,
+  a normal map's normal slot without one.
+
+The alpha is not converted: a line under operators 1 and 2 at the root of a slot (D is missing), and one on a VRayLightMtl
+whose texmap is a VRayCompTex.
+
 **VRayEdgesTex** `(0x275B64B5, 0x10D60363)`: reference 0 its coords (a UVGen), reference 1 its block, of block id **10**:
 
 | Id | Parameter | Id | Parameter |
