@@ -2339,9 +2339,9 @@ Max's own stands beside it. Class `(0x10B0, 0)`, superclass `0x10`; no mesh is s
 
 ## VRayPlane and Point
 
-Placeholders in MaxDrop. compounds_helpers has two VRayPlanes and six Points, their parameters in
-`compounds_helpers.params.jsonl`; both classes keep one ParamBlock2 in reference slot 0, and the reader gives the
-sidecar's values by id.
+In MaxDrop (`convert/scene/helpers.py`) a VRayPlane is a finite square and a Point an empty drawn as its parameters say.
+compounds_helpers has two VRayPlanes and six Points, their parameters in `compounds_helpers.params.jsonl`; both classes
+keep one ParamBlock2 in reference slot 0, and the reader gives the sidecar's values by id.
 
 **VRayPlane** `(0x628140F6, 0x3BDB0E0C)`, superclass `0x10`, stores one parameter, 1 `IconText_on` (its icon's text),
 and no size. 3ds Max gives it a mesh without vertices; its bounding box is the icon's. V-Ray draws **the XY plane of its
@@ -2360,10 +2360,19 @@ The two pictures are equal in every pixel. From below it is seen as well, and in
 lies below the camera. 33 local VRayPlanes (32 scenes; seen only in files not committed), all visible: 28 with the text
 on, 3 off, 2 without the parameter.
 
+The size of the square is MaxDrop's own rule, not V-Ray's: the file has none. The world box of every other mesh and curve
+is projected onto the two axes of the object's plane; the square is centered on the middle of the two ranges and ten
+times as wide as the larger one, at least 100 m and at most 100 km, in world meters whatever the node's scale; in a scene
+without another mesh or curve it is centered on the object's origin, 100 m wide. Of the 33 local ones 28 come out at
+100 m, the others between 159 m and 2.5 km. It is one quad with the first material ID, no smoothing group and no UVs.
+
 **Point** `(0x2013, 0)`, superclass `0x50`: 0 `size` (file units), 1 `centermarker`, 2 `axistripod`, 3 `cross`, 4 `box`,
 5 `constantscreensize`, 6 `drawontop`. By default the size is 20 and the cross alone is on; each fixture Point has one
 switch off its default. 56 local Points (18 scenes; seen only in files not committed) all have the block: 40 with the
-cross alone or with the box, 16 with the center marker alone; 16 of the 56 are hidden.
+cross alone or with the box, 16 with the center marker alone; 16 of the 56 are hidden. A Blender empty has one shape, so
+MaxDrop takes the box (Cube) before the axis tripod (Arrows) before anything else (Plain Axes, also for the center marker
+and for no switch at all), `size` as the empty's display size and `drawontop` as In Front; `centermarker`, `cross` and
+`constantscreensize` are not converted.
 
 ## Particle Flow
 

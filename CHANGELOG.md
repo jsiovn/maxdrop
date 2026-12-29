@@ -28,6 +28,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Shapes: a Helix, a Star and a Donut import as curves, with the knots 3ds Max gives them. Each was an empty.
 - Primitives: a ChamferBox and a ChamferCyl import as the meshes 3ds Max builds, with their mapping and smoothing, from a
   file of any format. Each was an empty; one with a fillet past 3ds Max's limit still is, and its line names the fillet.
+- V-Ray: a VRayPlane imports as a large square in its plane, with its material: ten times as wide as the rest of the
+  scene, at least 100 m. V-Ray's has no end; a line in the report names the side. It was an empty.
+- Helpers: a Point imports as an empty with its size, drawn as a cube, arrows or plain axes and in front of the scene as
+  the Point is, and is no longer counted as a placeholder.
 
 ### Fixed
 
