@@ -3,8 +3,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Objects that hold operands or have nothing to build, and named selection sets (docs/FORMAT.md, "Compound objects",
--- "VRayPlane and Point" and "Named selection sets"). MaxDrop reads none of them yet. The operands are Editable Poly boxes,
--- each with a material ID and a transform of its own, some with a scale or a pivot moved and turned.
+-- "VRayPlane and Point" and "Named selection sets"). MaxDrop reads all of them but the newer Boolean. The operands are
+-- Editable Poly boxes, each with a material ID and a transform of its own, some with a scale or a pivot moved and turned.
 -- - The older Boolean, which MAXScript names Boolean2: FixtureBoolUnion, FixtureBoolIntersect, FixtureBoolSubtract (A
 --   less B), FixtureBoolReverse (B less A). FixtureBoolNested: A less B, A under a Smooth, B a union of two boxes itself.
 -- - ProBoolean: FixtureProSubtract (A less B less C; A and B have a Standard material each) and FixtureProMixed (A joined

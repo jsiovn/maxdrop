@@ -129,6 +129,12 @@ class IssueKind(unittest.TestCase):
         self.assertEqual(first_open.issue_kind("uvw map: a UVW Map above Edit Mesh is not evaluated"),
                          "uvw map: a UVW Map above Edit Mesh is not evaluated")
         self.assertEqual(first_open.issue_kind("map 12: graph cut"), "map N: graph cut")
+        self.assertEqual(first_open.issue_kind("plane: a VRayPlane has no end in 3ds Max: built as a square of 159.5 m"),
+                         "plane: a VRayPlane has no end in Nds Max")
+        self.assertEqual(first_open.issue_kind("plane: not built: its two axes give no plane"),
+                         "plane: not built: its two axes give no plane")
+        self.assertEqual(first_open.issue_kind("point: its parameters cannot be read: no size"),
+                         "point: its parameters cannot be read")
         self.assertEqual(first_open.issue_kind("texture not loaded: wood.jpg (no image data)"),
                          "texture not loaded: <file> (no image data)")
 
