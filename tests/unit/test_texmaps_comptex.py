@@ -184,6 +184,14 @@ class MadeUp(Checks):
                 for i in order:
                     self.assertIsNotNone(tex.convert(mat.MapRef(i), tx.COLOR), order)
 
+    def test_a_source_b_that_is_no_map(self):
+        """An object that is not there or a material at B: source A alone, no exception."""
+        light = FakeMap(3, classids.VRAY_LIGHT_MTL, {}, [], cls="VRayLightMtl", superclass=classids.SC_MATERIAL)
+        for op in (0, 9, 10):
+            for objects in ((comp(op, 2, 99), vcolor(2, A)), (comp(op, 2, 3), vcolor(2, A), light)):
+                tex = tx.TexmapConverter(FakeGraph(*objects), _table(), swatches=colors.GAMMA_ON)
+                self.assertEqual(tex.convert(mat.MapRef(1), tx.COLOR).root, tx.Constant(A), op)
+
     def test_an_opaque_map_over_another_hides_it(self):
         """Another map at B has an alpha of 1: B alone, exact; so has a VRayColor that stores none."""
         for b in (_cbitmap(2), _bw_mix(2, 4)):
