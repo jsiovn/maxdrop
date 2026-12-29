@@ -4993,12 +4993,13 @@ with written files, no two faces sharing a vertex (maxdrop-0nh.15), committed me
 | `.cgeo`, named by two more proxies in other units | one file, plain and flipped, 349,525 triangles each | 14.4 s, 1.91 GB | 14.3 s, 1.97 GB |
 | the same | one of 699,050 triangles, its file wanted again by the last node | | 14.8 s, 1.99 GB |
 | `.vrmesh` | its own, flipped, and another file's, 349,525 triangles each | 12.8 s, 1.69 GB | 13.8 s, 1.69 GB |
-| `.vrmesh`, at three object offsets | its own at the second and third, 349,525 triangles each | 11.9 s, 1.74 GB | 12.9 s, 1.75 GB |
+| `.vrmesh`, at three object offsets | its own at the second and third, 349,525 triangles each | 13.2 s, 1.74 GB | 14.2 s, 1.75 GB |
 
-The last row is from maxdrop-0nh.37; before it that case came to 2.01 GB, with previews and without. At the second
-offset all points were made once more in double precision, only to check them, while the file's mesh and the first one
-made of it were held; they are checked in slices now. When a preview of 699,050 triangles of another file is made first,
-the peak is 1.82 GB. Wanted last, that preview has no room left beside the two others, and the peak stays at 1.74 GB.
+The last row is from maxdrop-0nh.37, its seconds those of Blender's whole run; before it that case came to 2.01 GB, with
+previews and without. At the second offset all points were made once more in double precision, only to check them, while
+the file's mesh and the first one made of it were held; they are checked in slices now. When a preview of 699,050
+triangles of another file is made first, the peak is 1.82 GB. Wanted last, that preview has no room left beside the two
+others, and the peak stays at 1.74 GB.
 
 Of 45 downloaded scenes with proxies 15 pass the budget of the whole meshes, with 100 files. The previews that stand in
 come to 0.03 to 0.64 million corners in 14 of them. The last one shows files at many object offsets and needs 2,099,988,
