@@ -66,6 +66,8 @@ CORONA_REINHARD = ClassId(0xE277C2BD, 0x271FF804)
 CORONA_FILMIC = ClassId(0x4E729964, 0x396F15E3)
 BASE_LAYER = ClassId(0x7E9858FE, 0x1DBA1DF0)
 LAYER_MANAGER = ClassId(0x0D7374FC, 0x51FF028E)
+NAMED_SEL_SET_LIST = ClassId(0x00008D52, 0)  # its references are the named selection sets (reader/selsets.py)
+NODE_NAMED_SEL_SET = ClassId(0x00008D51, 0)
 PARAM_BLOCK = ClassId(0x00000008, 0)
 PARAM_BLOCK2 = ClassId(0x00000082, 0)
 
@@ -299,6 +301,8 @@ CLASSES = {
     (SC_REF_TARGET, CORONA_FILMIC): "FilmicOperatorPlugin",
     (SC_LAYER, BASE_LAYER): "Base Layer",
     (SC_REF_TARGET, LAYER_MANAGER): "Layer Manager",
+    (SC_REF_MAKER, NAMED_SEL_SET_LIST): "NamedSelSetList",
+    (SC_REF_MAKER, NODE_NAMED_SEL_SET): "NodeNamedSelSet",
     (SC_PARAMETER_BLOCK, PARAM_BLOCK): "ParamBlock",
     (SC_PARAMETER_BLOCK2, PARAM_BLOCK2): "ParamBlock2",
     (SC_GEOMOBJECT, EDITABLE_MESH): "Editable Mesh",
