@@ -162,9 +162,9 @@ def join(scene, desc, slots, displacing, uvs=True):
     heights in meters, a space and its Users; a relative one without an object to measure is dropped. Returns (material
     issues [(object index, line)], node issues of desc, likewise), changing nothing before all of it is known. scene,
     desc: the reader's Scene and the SceneDescription made from it; displacing: what the converter was given; uvs False:
-    the import leaves the UV maps out. The IRs in MaterialIR.layers are not joined: a layer's displacement does not
-    count."""
-    from ..scene import meshes_of
+    the import leaves the UV maps out. A VRayPlane is no such object: its square has a size of MaxDrop's own and no UVs.
+    The IRs in MaterialIR.layers are not joined: a layer's displacement does not count."""
+    from ..scene import meshes_of, PLANE
     nodes = {n.index: n for n in desc.nodes}
     users, irs = collections.defaultdict(dict), {}
     for plan in list(slots.values()) + list(slots.curves.values()):
@@ -172,7 +172,7 @@ def join(scene, desc, slots, displacing, uvs=True):
             for u, ir in zip(plan.users, slot_irs):
                 if ir is not None and ir.displacement is not None:
                     irs[id(ir)] = ir
-                    if u in nodes and nodes[u].mesh in desc.meshes:
+                    if u in nodes and nodes[u].mesh in desc.meshes and nodes[u].mesh[0] != PLANE:
                         users[id(ir)][u] = nodes[u]
     if not irs:
         return [], []

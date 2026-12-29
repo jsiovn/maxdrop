@@ -5524,6 +5524,7 @@ it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureD
   Corona's levels: world space.
 - The box is that of the described mesh, which lies below the modifiers kept as Blender modifiers; the measured one is of
   the whole stack.
+- A VRayPlane counts as no object (maxdrop-0nh.39): the size of its square is MaxDrop's own, and it has no UVs.
 - With the heights go the number of objects, the longest move of any, the mean edge of the coarsest mesh (halved by each
   viewport level of a smoother kept as a modifier) and the smallest and largest scale of any axis, for the choice of the
   method.
