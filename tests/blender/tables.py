@@ -365,6 +365,9 @@ USER_WORLD = "UserWorld"  # the scene's World before each import (empty_scene)
 # meshes a fixture leaves without a material: the mesh lights' sources (vray_dome, vray_mesh_light) and the extruded
 # Text of parametric_objects
 BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource", "FixtureTextExtrude"}
+# parametric_objects' chamfer primitives
+BARE_MESHES.update({"FixtureCBox" + k for k in ("", "Real", "Flat", "Sharp")})
+BARE_MESHES.update({"FixtureCCyl" + k for k in ("", "Slice", "Flat", "Sharp")})
 # mesh lights (tools/fixtures/vray_mesh_light.ms, vray_dome.ms): the radiance in W/m2/sr by hand (docs/FORMAT.md,
 # "VRayLight": default units m 1500 / (683 pi); W m / (pi a), a double-sided one over 2 a; lm m / (683 pi a); a the
 # object-space mesh area), the world box of the emitter's mesh in file units from the scripts (the source's mesh at
