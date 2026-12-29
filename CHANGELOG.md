@@ -32,6 +32,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   scene, at least 100 m. V-Ray's has no end; a line in the report names the side. It was an empty.
 - Helpers: a Point imports as an empty with its size, drawn as a cube, arrows or plain axes and in front of the scene as
   the Point is, and is no longer counted as a placeholder.
+- Compound objects: a ProBoolean imports as the mesh 3ds Max last made of it, with its smoothing, materials and mapping.
+  It was an empty. One whose stored mesh does not hold at frame 0 still is, with a line in the report. Its operands are
+  not imported.
 
 ### Fixed
 

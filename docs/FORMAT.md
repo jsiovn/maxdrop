@@ -1299,7 +1299,8 @@ class; a damaged constraint block uses the defaults of what it cannot read (an i
 `maxdrop/reader/geometry.py` reads an Editable Mesh or Editable Poly base object into arrays;
 `tests/unit/test_geometry.py` checks every fixture's vertex and face counts against the oracle's `base_verts` and
 `base_faces`, and the smoothing groups, material IDs and map channels against the fixture scripts. Both classes keep
-their mesh in a `0x08FE` container. Counts are `u32`, indices `u32`, coordinates `f32`; material IDs are stored
+their mesh in a `0x08FE` container; a ProBoolean's stored result has an Editable Mesh's chunks in another one
+([ProBoolean](#proboolean)). Counts are `u32`, indices `u32`, coordinates `f32`; material IDs are stored
 zero-based (3ds Max shows ID 1 for 0), smoothing groups as a bit set (bit 0 = group 1).
 
 Editable Mesh `(0xE44F10B3, 0)` (editable_mesh: 8 vertices, 12 triangles):
@@ -2240,7 +2241,8 @@ around it:
 
 ## Compound objects
 
-MaxDrop builds none of these yet: placeholders. The fixture compounds_helpers holds five nodes of the older Boolean (and
+MaxDrop builds a ProBoolean, as the result its file stores; the two others are placeholders so far. The fixture
+compounds_helpers holds five nodes of the older Boolean (and
 a sixth object of it as an operand, FixtureBoolNestedB), two ProBooleans and one newer Boolean, with 3ds Max's result
 meshes (`compounds_helpers.mesh.jsonl`) and, per operand, its name, operation and transform
 (`compounds_helpers.params.jsonl`): name and transform as the nodes had them before they were joined, the operation read
@@ -2307,6 +2309,12 @@ Reference slots: 2k the operand k, 2k + 1 its transform controller.
   date.
 - `0x0100`: flags; bit `0x4` is off when the operands are shown in place of the result (scratch). `0x74010C` in
   FixtureProSubtract and all local objects, `0x74008C` in FixtureProMixed.
+- MaxDrop reads `0x0150` as an Editable Mesh's container when frame 0 is in the interval, both ends counted
+  (`read_pro_boolean`). Else, and without a result or an interval of 8 bytes, the node is a placeholder with the line
+  `compound: not built: the ProBoolean's stored result is not valid at frame 0`. Operands, operations, matrices and
+  flags are not read. The local objects: 173 built, the 5 with the empty interval placeholders, none refused as
+  damaged. No fixture has an invalid interval: `tests/unit/test_compounds.py` changes the eight bytes in memory. What a
+  Smooth, Edit Mesh or Edit Poly makes of such a mesh was not measured: they are not applied above one.
 
 ### The newer Boolean
 
@@ -2520,8 +2528,8 @@ a mesh light 1 m above the floor, its mesh a Plane 200 × 200 mm far away):
 
 So the radiance is: default m 1500 / (683 π), lm/m²/sr m / 683, W/m²/sr m, W m / (π a), lm m / (683 π a), with `a`
 doubled for a double-sided one in W and lm. MaxDrop makes the mesh object's base mesh (Editable Mesh, Editable Poly,
-a primitive it builds) in object space with the light node's offset, the light node a mesh object of it, and an
-Emission of that radiance × Light Strength (Cycles renders an Emission of strength S as S): one side through a Mix
+ProBoolean, a primitive it builds) in object space with the light node's offset, the light node a mesh object of it,
+and an Emission of that radiance × Light Strength (Cycles renders an Emission of strength S as S): one side through a Mix
 by Geometry Backfacing with a black Emission (flipped for 35), both sides when double-sided; invisible: camera and
 shadow off. The `calib_*` scenes of the calibration (W, default, lm, double-sided, flipped, seen by the camera)
 imported and rendered in Cycles (Blender 5.2, 512 samples, the floor a Diffuse BSDF of 1.0, Light Strength 1.43):
