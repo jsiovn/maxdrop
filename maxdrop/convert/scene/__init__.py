@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The scene description: every node of a .max file with its transform and mesh, in meters, ready for build/.
+"""The scene description: the nodes of a .max file with their transforms and meshes, in meters, ready for build/.
 
     desc = read(path)                   # the file's own system unit; read(path, meters=0.01) overrides it
     desc.nodes                          # NodeDescription per node, pre-order: a parent before its children
@@ -17,6 +17,7 @@
     desc.view_exposure                  # the stops the scene's view exposure takes, None to leave it
     desc.render                         # convert.cameras RenderSettings (render size), None when not stored
     desc.placeholders                   # Counter: class name -> nodes built as an empty
+    desc.particle_flow                  # Counter: class name -> nodes of a Particle Flow, not in desc.nodes
     desc.layers                         # LayerDescription per layer that holds a node, a parent before its children
     desc.unknown_controllers            # Counter: controller class name -> times met
     desc.issues                         # [(node object index, None for the whole scene or a scene-level label
@@ -95,6 +96,11 @@ refuses its geometry or its record; placeholders counts them by the class name o
 a Point are EMPTYs too, but that is their conversion, not a placeholder; a Point's node.display says how its empty is
 drawn, and one whose parameters cannot be read is a placeholder (an issue). A group head keeps its members as children:
 that is how 3ds Max stores a group.
+
+The nodes of a Particle Flow (reader.classids.is_particle_flow of the object at the bottom of the stack: its source,
+events, operators, engine, groups and views) are counted in particle_flow by class name and described nowhere else: no
+node, layer or issue comes of them. The flow is not evaluated, so there is nothing to place. One with a child node is
+an EMPTY placeholder, so the child keeps its place.
 
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its

@@ -233,12 +233,13 @@ class SceneDescription:
     view 3ds Max renders, or an issue says why), render the convert.cameras.RenderSettings (None when not stored),
     exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per
     file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
-    unknown_controllers and issues, proxies_missing the file name of each issue that says a proxy's file was not found
+    unknown_controllers and issues, particle_flow {class name: nodes} of the Particle Flow nodes that are in the file
+    and not in nodes, proxies_missing the file name of each issue that says a proxy's file was not found
     (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded, drawn_knots
     the knots counted against MAX_DRAWN_KNOTS."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
                  "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
-                 "exposure", "proxies_missing", "textures_missing", "drawn_knots")
+                 "exposure", "proxies_missing", "textures_missing", "drawn_knots", "particle_flow")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
@@ -246,6 +247,7 @@ class SceneDescription:
         self.camera_note, self.dome, self.world, self.emitters, self.exposure = None, None, None, {}, None
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
+        self.particle_flow = collections.Counter()
         self.issues = []
         self.proxies_missing, self.textures_missing, self.drawn_knots = [], [], 0
 

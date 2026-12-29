@@ -37,9 +37,10 @@ only things listed are on the material side: wrappers and maps approximated, map
 no images), material issues or, on
 Blender 4, Principled inputs that Blender lacks; and the modifiers not applied, as many as the oracle lists, in a
 fixture whose oracle lists some (modifier_pivot; the ones converted to Blender modifiers are not counted), the
-issues a fixture is made to raise (uvwmap, stack_convert, stack_shell, vray_lights) and the placeholders of classes
-not built yet (compounds_helpers' Booleans). lookat, saved with a Perspective viewport active, names its first camera as
-the scene camera in the report's render line, not as an issue. Two scenes in one run: the text holds both reports;
+issues a fixture is made to raise (uvwmap, stack_convert, stack_shell, vray_lights), the placeholders of classes
+not built yet (compounds_helpers' Booleans) and the nodes of a Particle Flow, not placed (particle_flow). lookat, saved
+with a Perspective viewport active, names its first camera as the scene camera in the report's render line, not as an
+issue. Two scenes in one run: the text holds both reports;
 a file that was not imported is named after them.
 Prints `IMPORT PASSED` (exit 0) or `IMPORT FAILED` (exit 1).
 """
@@ -94,7 +95,7 @@ CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3
 # the shape classes a fixture holds and MaxDrop does not read, none now: a placeholder, nothing on it applied
 UNREAD_SHAPES = set()
 # modifiers the current fixture's report must name as not applied (modifier_pivot: 2), issues it must list
-FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "unfound": 0, "lights_only": False}
+FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "unfound": 0, "not_placed": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
 # fixture is made to raise (ISSUES in tests/unit/convert_scene_tables_support.py)
 NOT_EVALUATED = {"FixtureUVWShrink",
@@ -189,8 +190,9 @@ FIXTURE_PLACEHOLDERS = {"stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
                         "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
                         "compounds_helpers.max": 6,  # its Booleans
-                        "particle_flow.max": 13,  # the nodes of its Particle Flow
                         "primitives_2017.max": 1}  # an animated Cylinder
+# nodes of a Particle Flow, counted in the report and not placed
+NOT_PLACED = {"particle_flow.max": 13}
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone
 UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
 # (placeholders, issues, "not found" lines) of a fixture imported from a pack without its proxy files (two_scenes):
@@ -307,7 +309,8 @@ def check_report(name, max_name, pack_name=None):
     if not argv:
         summaries = [(kind, m) for kind, m in REPORTS if m.startswith("Imported ")]
         modified, issues, held = FIXTURE["modifiers"], FIXTURE["issues"], FIXTURE["placeholders"]
-        clean = not modified and not issues and not held and summaries \
+        not_placed = FIXTURE["not_placed"]
+        clean = not modified and not issues and not held and not not_placed and summaries \
             and all(kind == 'INFO' and m.endswith("nothing left out.") for kind, m in summaries) \
             and "\nNothing was left out." in body
         missing = summaries and all(kind == 'WARNING' for kind, _m in summaries) and only_known_gaps(body) \
@@ -315,7 +318,8 @@ def check_report(name, max_name, pack_name=None):
                                      for _k, m in summaries)) \
             and (not issues or all(" %d issue%s." % (issues, "" if issues == 1 else "s") in m
                                    for _k, m in summaries)) \
-            and (not held or all("; %d placeholder%s" % (held, "" if held == 1 else "s") in m for _k, m in summaries))
+            and (not held or all("; %d placeholder%s" % (held, "" if held == 1 else "s") in m for _k, m in summaries)) \
+            and (not not_placed or all(" %d Particle Flow nodes not placed" % not_placed in m for _k, m in summaries))
         check("%s: the operator reported INFO, nothing left out (or only the known gaps of the fixtures)" % name,
               clean or missing, str(summaries))
         if max_name == "lookat.max":  # saved with a Perspective viewport active: a note, no issue
@@ -343,8 +347,9 @@ def only_known_gaps(body):
     (none in the fixtures), texture files not found (the fixtures carry no images), material issues and,
     on Blender 4, the Principled inputs it lacks (vray_basic is thin-walled: Thin Wall exists from Blender 5);
     modifiers only in a fixture whose oracle lists
-    them (modifier_pivot), and the issues and placeholders a fixture is made to have (FIXTURE_ISSUES,
-    FIXTURE_PLACEHOLDERS). Other placeholders, geometry errors and other issues are no known gap."""
+    them (modifier_pivot), and the issues, placeholders and Particle Flow nodes a fixture is made to have
+    (FIXTURE_ISSUES, FIXTURE_PLACEHOLDERS, NOT_PLACED). Other placeholders, geometry errors and other issues are no
+    known gap."""
     lines = body.split("\n")
     approximated, left_out = _block_heads(lines, "Approximated:"), _block_heads(lines, "Not converted:")
     known = ("  Map classes without a map below ", "  Material classes without a rule ",
@@ -360,6 +365,8 @@ def only_known_gaps(body):
         known += ("  Other issues: %d" % (FIXTURE["issues"] + FIXTURE["unfound"]),)
     if FIXTURE["placeholders"]:
         known += ("  Placeholders (empties) by class: ",)
+    if FIXTURE["not_placed"]:
+        known += ("  Particle Flow nodes not placed (a flow is not evaluated), by class: ",)
     return bool(approximated or left_out) and all(head.startswith(known) for head in left_out)
 
 
@@ -807,6 +814,7 @@ def run():
             FIXTURE["issues"] = 0 if argv else FIXTURE_ISSUES.get(os.path.basename(path), 0)
             FIXTURE["placeholders"] = 0 if argv else FIXTURE_PLACEHOLDERS.get(os.path.basename(path), 0)
             FIXTURE["unfound"] = 0 if argv else UNFOUND.get(os.path.basename(path), 0)
+            FIXTURE["not_placed"] = 0 if argv else NOT_PLACED.get(os.path.basename(path), 0)
             FIXTURE["lights_only"] = committed_fixture(path) and os.path.basename(path) in LIGHTS_ONLY
             if path.lower().endswith(ARCHIVES):
                 import_one(path, pack_name=os.path.basename(path))
@@ -817,6 +825,7 @@ def run():
             two_scenes(path, work, ops)
             selections(path, work)
         FIXTURE["modifiers"] = FIXTURE["issues"] = FIXTURE["placeholders"] = FIXTURE["unfound"] = 0
+        FIXTURE["not_placed"] = 0
         FIXTURE["lights_only"] = False
         if not argv:
             units_and_preflight(ops)

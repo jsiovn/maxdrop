@@ -24,8 +24,8 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the loader)
-    _described, _name, _oracle, _shading, _world_points, BBOX_TOLERANCE, conv, FIXTURES, MATRIX_TOLERANCE, numpy,
-    ROOT,
+    _described, _name, _oracle, _placed_oracle, _shading, _world_points, BBOX_TOLERANCE, conv, FIXTURES,
+    MATRIX_TOLERANCE, numpy, ROOT,
 )
 from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     UV_LAYERS, SHARP_EDGES_POLY_BOX, SHARP_EDGES_EDITABLE_MESH, SHARP_EDGES_TALL_BOX, SHARP_EDGES_OPEN_BOX,
@@ -141,7 +141,7 @@ class Fixtures(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.cases = [(_name(p), _described(p), _oracle(p)) for p in FIXTURES]
+        cls.cases = [(_name(p), _described(p), _placed_oracle(p)) for p in FIXTURES]
 
     def test_units_follow_the_file(self):
         meters = {name: desc.meters for name, desc, _o in self.cases}
@@ -152,12 +152,17 @@ class Fixtures(unittest.TestCase):
 
     def test_order_names_and_parents_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
-            position = {n["handle"]: n["index"] for n in oracle["nodes"]}
+            position = {n["handle"]: k for k, n in enumerate(oracle["nodes"])}
             ours = {node.index: k for k, node in enumerate(desc.nodes)}
             self.assertEqual([n.name for n in desc.nodes], [n["name"] for n in oracle["nodes"]], name)
             self.assertEqual([None if n.parent is None else ours[n.parent] for n in desc.nodes],
                              [None if n["parent"] is None else position[n["parent"]] for n in oracle["nodes"]],
                              name)
+
+    def test_a_node_not_described_is_counted(self):
+        """The nodes the oracles hold beside those the tests here pair with: as many as the description counts."""
+        for path, (name, desc, oracle) in zip(FIXTURES, self.cases):
+            self.assertEqual(sum(desc.particle_flow.values()), len(_oracle(path)["nodes"]) - len(oracle["nodes"]), name)
 
     def test_world_matrices_equal_the_oracle(self):
         for name, desc, oracle in self.cases:

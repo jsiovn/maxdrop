@@ -14,7 +14,6 @@ switched-off one) keeps the stored channel; damaged and hostile parameters.
 """
 import glob
 import importlib
-import json
 import os
 import sys
 import types
@@ -55,6 +54,7 @@ if _TESTS not in sys.modules:
     _tests = types.ModuleType(_TESTS)
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests.convert_scene_support import _placed_oracle  # noqa: E402 (after the loader)
 from maxdrop_unit_tests.stackeval_support import NOISE_REACH  # noqa: E402 (after the loader)
 
 # From tools/fixtures/uvwmap.ms: (type, U V W tile, U V W flip, cap, length width height, alignment, channel,
@@ -94,8 +94,7 @@ AT_REST = {"FixtureRestMorph": ("Morpher",), "FixtureRestBMorphClamped": ("Morph
 def _fixtures():
     out = []
     for path in sorted(glob.glob(os.path.join(FIXTURES, "*.max"))):
-        with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
-            oracle = json.load(f)
+        oracle = _placed_oracle(path)
         if any(n["eval_maps"] for n in oracle["nodes"]):
             out.append((path, oracle))
     return out

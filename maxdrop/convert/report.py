@@ -68,7 +68,7 @@ class Report:
                  "materials_built", "materials", "wrappers", "grey_materials", "undisplaced", "displacements", "maps_peeled", "maps_unsupported",
                  "maps_approximated",
                  "sockets_skipped", "blender", "textures_found", "textures_missing", "texture_search_stopped",
-                 "proxies_missing",
+                 "proxies_missing", "particle_flow",
                  "material_issues", "swatches", "world", "exposure", "exposure_source", "exposure_others")
 
     def __init__(self, source=""):
@@ -83,6 +83,7 @@ class Report:
         self.hidden = self.unrenderable = self.frozen = self.groups = self.dropped_uv_layers = 0
         self.unknown_controller_nodes = 0  # their issues, listed by class in unknown_controllers instead
         self.placeholders = collections.Counter()
+        self.particle_flow = collections.Counter()  # class name -> nodes of a Particle Flow, read and not placed
         self.unknown_controllers = collections.Counter()
         self.modifiers = collections.Counter()  # class name -> nodes whose stack holds it, ignored (not applied)
         self.modifiers_applied = collections.Counter()  # class name -> nodes, baked into the mesh
@@ -130,9 +131,10 @@ class Report:
     @property
     def left_out(self):
         """How many things were not converted: placeholders (a proxy whose file was not found is one, its issue adds
-        nothing), nodes with modifiers not applied, texture files not found, and the issues (_problems)."""
-        return (sum(self.placeholders.values()) + sum(self.modifiers.values()) + len(self.textures_missing)
-                + self._problems())
+        nothing), Particle Flow nodes not placed, nodes with modifiers not applied, texture files not found, and the
+        issues (_problems)."""
+        return (sum(self.placeholders.values()) + sum(self.particle_flow.values()) + sum(self.modifiers.values())
+                + len(self.textures_missing) + self._problems())
 
     def _problems(self):
         """UV channels without room, unknown controllers, geometry errors, other issues but those of proxy files not
@@ -153,6 +155,8 @@ class Report:
         parts = []
         if self.placeholders:
             parts.append(_plural(sum(self.placeholders.values()), "placeholder"))
+        if self.particle_flow:
+            parts.append(_plural(sum(self.particle_flow.values()), "Particle Flow node") + " not placed")
         if self.modifiers:
             parts.append(_plural(sum(self.modifiers.values()), "modifier") + " not applied")
         if self.textures_missing:
@@ -229,6 +233,9 @@ class Report:
         lines.append("Not converted:")
         if self.placeholders:
             lines.append("  Placeholders (empties) by class: " + _counts(self.placeholders))
+        if self.particle_flow:
+            lines.append("  Particle Flow nodes not placed (a flow is not evaluated), by class: "
+                         + _counts(self.particle_flow))
         if self.modifiers:
             lines.append("  Modifiers not applied (ignored: the object arrives as evaluated below it), nodes by "
                          "class: " + _counts(self.modifiers))
@@ -363,7 +370,8 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
     rep = Report(source)
     rep.unit = desc.unit.name if desc.unit is not None else None
     rep.meters = desc.meters
-    rep.nodes = len(desc.nodes)
+    rep.particle_flow.update(getattr(desc, "particle_flow", ()))
+    rep.nodes = len(desc.nodes) + sum(rep.particle_flow.values())  # those of the file
     rep.objects_built = len(desc.nodes) if objects_built is None else objects_built
     rep.meshes_built = len(desc.meshes) if meshes_built is None else meshes_built
     rep.curves_built = len(desc.curves) if curves_built is None else curves_built

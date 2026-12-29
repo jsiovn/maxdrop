@@ -12,7 +12,6 @@ render camera). The exposure fixture (tools/fixtures/exposure.ms): each camera's
 (docs/FORMAT.md, "Cameras", "Exposure factor"); hand-made values, blocks and chunks for the issues and damaged input.
 """
 import importlib
-import json
 import math
 import os
 import sys
@@ -38,6 +37,12 @@ try:
     conv = importlib.import_module(_PKG + ".convert.scene")
 except ImportError:
     conv = None
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests.convert_scene_support import _placed_oracle  # noqa: E402 (after the loader)
 
 C = cameras
 FOV_TOLERANCE = 0.05  # degrees
@@ -642,8 +647,7 @@ class SceneHook(unittest.TestCase):
 
 
 def _oracle(name):
-    with open(os.path.join(FIXTURES, name + ".oracle.json"), encoding="utf-8") as f:
-        return json.load(f)
+    return _placed_oracle(os.path.join(FIXTURES, name + ".max"))
 
 
 @unittest.skipIf(conv is None, "numpy missing")

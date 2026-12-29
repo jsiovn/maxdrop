@@ -129,6 +129,30 @@ class TestSynthetic(unittest.TestCase):
             "WARNING", "Imported room.max: 6 objects, 2 meshes; 2 placeholders, 3 modifiers not applied, 4 issues. "
                        "See the text MaxDrop Report."))
 
+    def test_particle_flow_nodes(self):
+        """Read, not placed and left out: a line after the placeholders, a part of the summary, in the nodes read."""
+        desc = synthetic()
+        desc.particle_flow = collections.Counter({"Event": 1, "Birth": 1, "ParticleGroup": 2, "": 1})
+        rep = report.gather(desc, source="room.max", objects_built=6, meshes_built=2, dropped_uv_layers=1)
+        self.assertEqual((rep.nodes, rep.objects_built, rep.left_out), (11, 6, self.rep.left_out + 5))
+        lines = rep.text().split("\n")
+        self.assertEqual(lines[2:4], ["Nodes read: 11", "Objects built: 6, meshes: 2"])
+        k = lines.index("Not converted:")
+        self.assertEqual(lines[k + 1:k + 3], [
+            "  Placeholders (empties) by class: (unnamed class) 1, VRayLight 1",
+            "  Particle Flow nodes not placed (a flow is not evaluated), by class: ParticleGroup 2, (unnamed class) 1, "
+            "Birth 1, Event 1"])
+        self.assertIn("; 2 placeholders, 5 Particle Flow nodes not placed, 3 modifiers not applied, ", rep.summary()[1])
+
+    def test_a_particle_flow_node_alone(self):
+        desc = conv.SceneDescription(1.0)
+        desc.particle_flow["Particle View"] += 1
+        rep = report.gather(desc, source="room.max")
+        self.assertEqual((rep.nodes, rep.objects_built, rep.left_out), (1, 0, 1))
+        self.assertEqual(rep.summary(), ("WARNING", "Imported room.max: 0 objects, 0 meshes; 1 Particle Flow node not "
+                                                    "placed. See the text MaxDrop Report."))
+        self.assertNotIn("Nothing was left out.", rep.text())
+
     def test_pack_block_comes_first(self):
         rep = report.gather(synthetic(), source="room.max", pack=Pack(), pack_name="room.zip")
         lines = rep.text().split("\n")

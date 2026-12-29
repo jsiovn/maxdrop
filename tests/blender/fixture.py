@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """run_fixture(): one fixture imported through the operator and compared with its oracle and with convert.scene."""
+import importlib.util
 import json
 import math
 import os
@@ -10,7 +11,7 @@ import os
 import bpy
 from mathutils import Vector
 
-from .core import check, close, empty_scene, max_rows, objects_of, world_of
+from .core import check, close, empty_scene, max_rows, objects_of, ROOT, world_of
 from .tables import (
     BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, COMPOUND_COUNTS, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED,
     LIVE_COUNTS, MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLANE_NORMALS,
@@ -30,12 +31,19 @@ from .checks_displaced import check_displaced, FIXTURES as DISPLACED
 from .checks_displacement_output import check_displacement_outputs
 from .checks_layers import check_layers_more, check_layers_nested, check_layers_render
 
+_spec = importlib.util.spec_from_file_location("maxdrop_test_placed", os.path.join(ROOT, "tests", "placed.py"))
+_placed = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_placed)
+
 
 def run_fixture(path, modules):
+    from maxdrop.reader import classids
     convert_scene, convert_report, _bo, _bc, build_report = modules
     name = os.path.splitext(os.path.basename(path))[0]
     with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
         oracle = json.load(f)
+    in_file = len(oracle["nodes"])
+    oracle["nodes"] = _placed.placed(oracle["nodes"], classids.is_particle_flow)
     empty_scene()
     desc = described(path)
     _same, plan = _irs(path)
@@ -61,6 +69,9 @@ def run_fixture(path, modules):
           and len(helpers) == mirrors and len(shears) == int(sheared) and len(sections) == sectioned,
           "%d objects, %d nodes, %d mirror empties, %d shear empties, %d sections" % (
               len(bpy.data.objects), len(nodes), len(helpers), len(shears), len(sections)))
+    flow = sum(desc.particle_flow.values())
+    check("%s: each node of the file placed or counted as a Particle Flow's" % name, len(nodes) + flow == in_file,
+          "%d placed, %d counted, %d in the file" % (len(nodes), flow, in_file))
     check("%s: nodes in oracle order" % name, [n.name for n in desc.nodes] == [n["name"] for n in nodes])
     obs = objects_of(desc)
     meshes = {ob.data.name: ob.data for ob in obs if ob.type == 'MESH'}
@@ -316,6 +327,11 @@ def run_fixture(path, modules):
                   modified, "" if modified == 1 else "s", ", %d issue%s" % (issues, "" if issues == 1 else "s")
                   if issues else "", build_report.TEXT_NAME)),
               line)
+    elif flow:
+        check("%s: report published, all %d nodes read, nothing left out but the %d Particle Flow nodes" % (
+            name, in_file, flow), level == "WARNING" and published and rep.nodes == in_file and rep.left_out == flow
+            and line.endswith("; %d Particle Flow nodes not placed. See the text %s." % (flow, build_report.TEXT_NAME)),
+              line)
     elif held:
         check("%s: report published, nothing left out but the %d placeholders and %d issues" % (name, held, issues),
               level == "WARNING" and published and rep.left_out == held + issues, line)
@@ -326,6 +342,9 @@ def run_fixture(path, modules):
         check("%s: report published, nothing left out" % name, level == "INFO" and published, line)
     print("COUNTS %s: objects=%d meshes=%d placeholders=%d issues=%d" % (
         name, len(bpy.data.objects), len(bpy.data.meshes), sum(desc.placeholders.values()), len(desc.issues)))
+    if name == "particle_flow":
+        check("particle_flow: the floor alone is an object", [ob.name for ob in bpy.data.objects] == ["FixtureFloor"],
+              str([ob.name for ob in bpy.data.objects]))
     check_render(name, oracle, obs, desc)
     if name in DISPLACED:
         check_displaced(name, desc, obs, meters)

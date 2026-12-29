@@ -11,7 +11,7 @@
 -- comes with (not used, 3ds Max's own text) are emptied. FixtureView is the node 3ds Max makes the first time its editor,
 -- Particle View, opens: the script opens it.
 -- FixtureFloor, a box with a Standard material, is there for the import smoke test, which expects a mesh and a material
--- from every fixture. MaxDrop does not evaluate a flow: its nodes are placeholders.
+-- from every fixture. MaxDrop does not evaluate a flow: its nodes are counted in the report, not placed.
 -- It also writes, beside the scene, particle_flow.params.jsonl, what 3ds Max answers about the flow:
 -- - per action list (the source and the event): "actions", its operators' names in order, and for the source "events",
 --   the names of the events it starts;

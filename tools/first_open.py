@@ -244,7 +244,8 @@ def report_counts(rep):
         "meshes": rep.meshes_built, "curves": rep.curves_built, "lights": rep.lights_built,
         "cameras": rep.cameras_built, "render_size": rep.render_size, "scene_camera": rep.scene_camera is not None,
         "materials_built": rep.materials_built, "materials_by_class": dict(rep.materials),
-        "placeholders": dict(rep.placeholders), "modifiers_applied": dict(rep.modifiers_applied),
+        "placeholders": dict(rep.placeholders), "particle_flow": dict(rep.particle_flow),
+        "modifiers_applied": dict(rep.modifiers_applied),
         "modifiers_converted": dict(rep.modifiers_converted), "modifiers_ignored": dict(rep.modifiers),
         "wrappers_peeled": dict(rep.wrappers), "maps_peeled": dict(rep.maps_peeled),
         "maps_unsupported": dict(rep.maps_unsupported), "maps_approximated": dict(rep.maps_approximated),
@@ -260,7 +261,8 @@ def file_census(path, cfb, classids, reader_scene, chunk_error):
     """What the file holds, read again with MaxDrop's reader (plain Python): its nodes, the nodes whose base object is
     a light (the Skylights among them) or a camera (by superclass) and their classes, and per modifier class the nodes
     whose stack holds it. A node whose record or stack cannot be read counts as a node only: the import names it as a
-    node issue."""
+    node issue. So does a node of a Particle Flow that has no child: the import counts it and does not place it, and
+    reports nothing of its modifiers."""
     census = {"nodes": 0, "light_nodes": 0, "skylight_nodes": 0, "camera_nodes": 0, "light_classes": [],
               "camera_classes": [], "modifier_nodes_by_class": {}}
     light_classes, camera_classes, modifier_nodes = set(), set(), census["modifier_nodes_by_class"]
@@ -277,6 +279,8 @@ def file_census(path, cfb, classids, reader_scene, chunk_error):
             if stack is None:
                 continue
             entry = sc.entry(stack.base) if stack.base is not None else None
+            if entry is not None and classids.is_particle_flow(entry.superclass, entry.class_id) and not sc.children(i):
+                continue
             if entry is not None and entry.superclass == classids.SC_LIGHT:
                 census["light_nodes"] += 1
                 census["skylight_nodes"] += entry.class_id == classids.SKYLIGHT
@@ -293,11 +297,12 @@ def file_census(path, cfb, classids, reader_scene, chunk_error):
 def accounting(rep, census, types, missing_files, emitters=0):
     """Whether the report (a convert.report.Report) accounts for what census says the file holds. types: {Blender
     object type: count} of the import; missing_files: loaded images whose file is not on disk; emitters: its mesh
-    lights (mesh_lights()). Each light or camera node must be a Blender light or camera, a mesh light, a dome light the
-    report names (named_domes()), a placeholder of its class or a "not built" issue, but a Skylight, which lights the
-    World, not as an object, and is left out here with its own such issues; each modifier class of a node counted as
-    applied, converted or not applied (a node may count once under each); every texture found and loaded. ({check: yes /
-    no}, {counter: value})."""
+    lights (mesh_lights()). Each node must be read, and be an object or a Particle Flow node the report counts as not
+    placed; each light or camera node must be a Blender light or camera, a mesh light, a dome light the report names
+    (named_domes()), a placeholder of its class or a "not built" issue, but a Skylight, which lights the World, not as an
+    object, and is left out here with its own such issues; each modifier class of a node counted as applied, converted or
+    not applied (a node may count once under each); every texture found and loaded. ({check: yes / no}, {counter:
+    value})."""
     not_built = {"light": 0, "camera": 0}
     for _label, reason in rep.issues:
         for what in not_built:
@@ -314,7 +319,7 @@ def accounting(rep, census, types, missing_files, emitters=0):
                 "camera_placeholders": placed["camera"], "cameras_not_built": not_built["camera"],
                 "textures_not_found": len(rep.textures_missing), "textures_not_loaded": not_loaded}
     checks = {
-        "nodes": census["nodes"] == rep.nodes == rep.objects_built,
+        "nodes": census["nodes"] == rep.nodes == rep.objects_built + sum(rep.particle_flow.values()),
         "lights": census["light_nodes"] - census["skylight_nodes"] ==
         types.get("LIGHT", 0) + emitters + domes + placed["light"] + not_built["light"] - sky_lines,
         "cameras": census["camera_nodes"] == types.get("CAMERA", 0) + placed["camera"] + not_built["camera"],

@@ -21,8 +21,8 @@ import maxdrop  # noqa: E402  (the path above comes first)
 
 
 def scene_nodes():
-    """The nodes of the file, as MaxDrop's reader walks them (the importer builds one object per node). None when
-    the reader cannot index the file."""
+    """The nodes of the file, as MaxDrop's reader walks them (the importer builds one object per node, none for
+    those of a Particle Flow). None when the reader cannot index the file."""
     from maxdrop.reader import cfb
     from maxdrop.reader import scene as reader_scene
     try:

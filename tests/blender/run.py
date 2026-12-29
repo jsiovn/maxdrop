@@ -173,6 +173,8 @@ displacement output (checks_displacement_output.py): the materials of every fixt
 Displacement are those of a table by hand (DISPLACED_MATERIALS: method, space, Scale, Midlevel, Height), moving by the
 heights V-Ray and Corona gave; the report's counts; an image that does not load, the limits of the method and the
 failures on descriptions made there.
+particle_flow: the floor is the one object, the 13 nodes of the flow are counted in the report (the oracle's nodes an
+import does not place are left out of every comparison: tests/placed.py).
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and

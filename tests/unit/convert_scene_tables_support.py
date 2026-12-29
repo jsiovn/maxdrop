@@ -256,9 +256,6 @@ PLACEHOLDERS = {"stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
                 # compounds_helpers: five of the older Boolean, one of the newer, both named Boolean in the file
                 "compounds_helpers": {"Boolean": 6},
-                "particle_flow": {"PF Source": 1, "PFEngine": 1, "ParticleGroup": 2, "Event": 1, "Particle View": 1,
-                                  "RenderParticles": 1, "Birth": 1, "Position Icon": 1, "Speed": 1, "Rotation": 1,
-                                  "ShapeStandard": 1, "DisplayParticles": 1},  # every node of its Particle Flow
                 "primitives_2017": {"Cylinder": 1}}  # the animated one (UNREAD_PRIMITIVES)
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins

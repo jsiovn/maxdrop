@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """What the tests of maxdrop/convert/scene/ share: numpy when present, the fixtures, the tolerances, the
-package loaded without Blender, patch_all and the oracle helpers."""
+package loaded without Blender, patch_all and the oracle helpers (_placed_oracle: to pair with a description)."""
 import glob
 import importlib
 import importlib.util
@@ -34,12 +34,16 @@ conv = importlib.import_module(_PKG + ".convert.scene")
 textures = importlib.import_module(_PKG + ".convert.textures")
 geometry = importlib.import_module(_PKG + ".reader.geometry")
 cfb = importlib.import_module(_PKG + ".reader.cfb")
+classids = importlib.import_module(_PKG + ".reader.classids")
 reader_scene = importlib.import_module(_PKG + ".reader.scene")
 shapes = importlib.import_module(_PKG + ".reader.shapes")
 _spec_patching = importlib.util.spec_from_file_location("maxdrop_test_patching",
                                                         os.path.join(ROOT, "tests", "patching.py"))
 patching = importlib.util.module_from_spec(_spec_patching)
 _spec_patching.loader.exec_module(patching)  # patch_all(): a split package's modules read their own names
+_spec_placed = importlib.util.spec_from_file_location("maxdrop_test_placed", os.path.join(ROOT, "tests", "placed.py"))
+_placed = importlib.util.module_from_spec(_spec_placed)
+_spec_placed.loader.exec_module(_placed)
 
 
 def _shading(node):
@@ -51,6 +55,13 @@ def _shading(node):
 def _oracle(path):
     with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
         return json.load(f)
+
+
+def _placed_oracle(path):
+    """The oracle of a fixture with the nodes an import places alone: those of its scene description, in its order."""
+    oracle = _oracle(path)
+    oracle["nodes"] = _placed.placed(oracle["nodes"], classids.is_particle_flow)
+    return oracle
 
 
 def _described(path):

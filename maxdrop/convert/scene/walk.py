@@ -52,22 +52,26 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     stored = unit.meters if unit is not None else meters  # what the file's own numbers are in
     proxy_files = proxies.Lookup(scene, files, assets, stored, proxy_mode) \
         if files is not None and assets is not None else None
-    order = scene.walk()
+    order = []  # the nodes described: all of the walk's but those of a Particle Flow (_not_placed)
     found = {}  # node -> (reader Node, Stack or None), or the ChunkError its record or object stack raised
     shape_of = {}  # base object index -> reader Shape, or the text of the reader's refusal (_shape)
     unbuilt = set()  # curve keys refused for their range (CurveError), named on their first node
     remaining = collections.Counter()  # base object (_stand) -> nodes still to build: its MeshData goes with the last
-    for i in order:
+    for i in scene.walk():
         if check is not None:
             check()
         try:
             node = scene.node(i)
             stack = scene.object_stack(node.object) if node.object is not None else None
+            if stack is not None and _not_placed(scene, i, stack.base):
+                desc.particle_flow[_class_name(scene, stack.base)] += 1
+                continue
             found[i] = (node, stack)
             if stack is not None and stack.base is not None:
                 remaining[_stand(proxy_files, stack.base)] += 1
         except ChunkError as exc:
             found[i] = exc
+        order.append(i)
     data_of = {}  # base object index -> its convert.stackeval Carrier, or None when there is no mesh (_base_mesh)
     runs = _Runs()  # the runs evaluated per base object, until its last node (_mapped_mesh)
     built = [0]  # face corners the primitives and extrusions made so far
@@ -342,6 +346,13 @@ def _on_base(scene, desc, runs, mapped, ranges, told, node, name, run, rest, off
     key = _described(desc, ran, node, name, offset, meters, _shading(conv), check, shell is not None, mirrors, above,
                      _below(conv), room)
     return _Made(ran, key, conv, issues, shell, seam, above, mirrors)
+
+
+def _not_placed(scene, i, base):
+    """Whether node i, base the object at the bottom of its stack, is a part of a Particle Flow that is only counted.
+    One with a child node is placed, or the child would lose its place."""
+    entry = scene.entry(base) if base is not None else None
+    return entry is not None and classids.is_particle_flow(entry.superclass, entry.class_id) and not scene.children(i)
 
 
 def _stand(proxy_files, base):

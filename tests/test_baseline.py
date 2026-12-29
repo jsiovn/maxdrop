@@ -24,8 +24,8 @@ if _PKG not in sys.modules:
     sys.modules[_PKG] = _pkg
 report = importlib.import_module(_PKG + ".convert.report")
 
-ZERO = {"curves": 0, "placeholders": 0, "modifiers_not_applied": 0, "textures_missing": 0, "approximated": 0,
-        "material_problems": 0, "issues": 0}
+ZERO = {"curves": 0, "placeholders": 0, "particle_flow_not_placed": 0, "modifiers_not_applied": 0,
+        "textures_missing": 0, "approximated": 0, "material_problems": 0, "issues": 0}
 
 
 class ReadLog(unittest.TestCase):
@@ -51,8 +51,8 @@ class ReadLog(unittest.TestCase):
                           "See the text MaxDrop Report.")
         self.assertEqual(found["import_report"], {
             "objects": 747, "meshes": 343, "curves": 0, "materials": 141, "placeholders": 323,
-            "modifiers_not_applied": 1, "textures_missing": 2, "approximated": 4, "material_problems": 3,
-            "issues": 5})
+            "particle_flow_not_placed": 0, "modifiers_not_applied": 1, "textures_missing": 2, "approximated": 4,
+            "material_problems": 3, "issues": 5})
         self.assertNotIn("secret", repr(found))
 
     def test_curves(self):
@@ -99,6 +99,7 @@ class ReadLog(unittest.TestCase):
             rep = report.Report("x: 9 objects, 9 meshes, nothing left out.max")
             rep.objects_built, rep.meshes_built, rep.curves_built, rep.materials_built = n, n, n, n
             rep.placeholders["Light"] = n
+            rep.particle_flow["Event"] = n
             rep.modifiers["Bend"] = n
             rep.textures_missing = ["t.png"] * n
             rep.wrappers["Blend"] = n
@@ -106,8 +107,9 @@ class ReadLog(unittest.TestCase):
             rep.issues = ["?"] * n
             found = self.read("MaxDrop: " + rep.summary()[1])
             self.assertEqual(found["import_report"], {
-                "objects": n, "meshes": n, "curves": n, "materials": n, "placeholders": n, "modifiers_not_applied": n,
-                "textures_missing": n, "approximated": n, "material_problems": n, "issues": n}, rep.summary()[1])
+                "objects": n, "meshes": n, "curves": n, "materials": n, "placeholders": n,
+                "particle_flow_not_placed": n, "modifiers_not_applied": n, "textures_missing": n, "approximated": n,
+                "material_problems": n, "issues": n}, rep.summary()[1])
         rep = report.Report("")
         found = self.read("MaxDrop: " + rep.summary()[1])
         self.assertEqual(found["import_report"], dict(ZERO, objects=0, meshes=0, materials=None))

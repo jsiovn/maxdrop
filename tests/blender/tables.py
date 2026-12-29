@@ -269,10 +269,7 @@ SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
                "BoneGeometry": "Bone",  # stack_rest: its bones
-               "Boolean2": "Boolean", "Boolean3": "Boolean",  # compounds_helpers: the older and the newer Boolean
-               # particle_flow
-               "PF_Source": "PF Source", "Particle_View": "Particle View", "Position_Icon": "Position Icon",
-               "speed": "Speed", "rotation": "Rotation"}
+               "Boolean2": "Boolean", "Boolean3": "Boolean"}  # compounds_helpers: the older and the newer Boolean
 # a GeoSphere and a Sphere not smoothed: no smoothing group, every face flat
 FLAT_SHADED = {"FixtureGeoOcta", "FixtureSphere17"}
 # the chamfer primitives with Smooth off
