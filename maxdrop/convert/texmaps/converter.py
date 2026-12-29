@@ -114,9 +114,9 @@ class TexmapConverter:
 
     def convert(self, ref, kind, value=None, shaded=True):
         """The TextureGraphIR of a materials.MapRef in an input of that kind whose own value is value; None when no
-        usable map drives it. shaded: False for a displacement, which moves the surface before it is shaded: no
-        occlusion is known there, so a VRayDirt is peeled."""
-        shaded = shaded or not self._holds(ref.index, VRAY_DIRT)  # all else is the same graph, its nodes shared
+        usable map drives it. shaded: False for a displacement, which moves the surface before it is shaded, as it is
+        here for a bump or a normal: no occlusion is known there, so a VRayDirt is peeled at any depth."""
+        shaded = (shaded and kind not in (NORMAL, BUMP)) or not self._holds(ref.index, VRAY_DIRT)  # else the same graph
         key = (ref, kind, value, shaded)
         if key not in self._done:
             self.shaded = shaded

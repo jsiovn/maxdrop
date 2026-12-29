@@ -7370,8 +7370,9 @@ same W on Blender 4.2 and 4.5 in Cycles. EEVEE draws another occlusion: seen fro
 inside with Inside, and ignores Only Local.
 
 Not converted, the VRayDirt peeled to its unoccluded side as before: modes 1 to 3, a radius of 0 or less, a falloff
-below 0 (a line each); a normal, bump or displacement input, and a VRayDirt that stores no radius (none V-Ray saved),
-without one. Its Output part is applied to the mix as a Falloff's is (not measured on a VRayDirt).
+below 0 (a line each); a normal, bump or displacement input at any depth, and a VRayDirt that stores no radius (none
+V-Ray saved), without one. Its Output part is applied to the mix as a Falloff's is (not measured on a VRayDirt). As the
+World's map a VRayDirt is no image, so the background color stands in for it (maxdrop-0nh.40), a VRayCompTex too.
 
 **VRayCompTex** `(0x20D9613E, 0x2AF82B3C)`, block 0, no other reference: 0 sourceA, 1 sourceB, 2 operator, 3 multiplier (in
 most local files not stored; not committed: a new map has 1). With the colors A and B and their alphas a and b:

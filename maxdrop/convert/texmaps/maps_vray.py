@@ -68,8 +68,9 @@ def _dirt(conv, m, kind, walk, depth, chain):
     line, approximated, counted: another distribution is drawn as 1, a falloff as a hard end at dirt_reach. Mode 4 looks
     into the object, "consider same object only" at its own surface. Peeled to its unoccluded side (_vray_dirt), with a
     line: modes 1 to 3 (occlusion of reflections), a radius that is not above 0, a falloff below 0, a parameter that
-    is no number; without one: a normal, bump or displacement input (not measured, and no occlusion is known there), a
-    map without a radius (none V-Ray saves), a side whose map converts to nothing (_sub's line)."""
+    is no number; without one: a normal, bump or displacement input (not measured, and no occlusion is known there:
+    TexmapConverter.convert's shaded; a normal map in a color input by its kind), a map without a radius
+    (none V-Ray saves), a side whose map converts to nothing (_sub's line)."""
     def line(text):
         conv._issue(walk, m.index, "VRayDirt %r: %s" % (m.name, text))
 
@@ -88,14 +89,16 @@ def _dirt(conv, m, kind, walk, depth, chain):
         return peel("mode %g not converted" % mode)
     if falloff < 0.0:
         return peel("falloff %g not converted" % falloff)
+    radius = _num(m, VD_RADIUS, 0.0)
+    if not radius > 0.0:
+        return peel("radius %g" % radius)
     nodes, lost = _sides(conv, m, ((VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON), (VD_OCCLUDED_MAP, VD_OCCLUDED_ON)), kind,
                          walk, depth, chain)
     if any(lost):
         return peel()
-    radius = _num(m, VD_RADIUS, 0.0) * conv.meters * dirt_reach(falloff)
-    distance = _dirt_distance(conv, m, radius, walk, depth, chain)
+    distance = _dirt_distance(conv, m, radius * conv.meters * dirt_reach(falloff), walk, depth, chain)
     if isinstance(distance, Constant) and not distance.value > 0.0:
-        return peel("radius %g" % (distance.value / conv.meters))
+        return peel("a radius of 0 by its map")
     if distribution != 1.0:
         line("distribution %g drawn as 1" % distribution)
     if falloff != 0.0:

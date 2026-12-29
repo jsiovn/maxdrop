@@ -215,9 +215,17 @@ class MadeUp(Checks):
             self.assertEqual(tx.first_image(g.root).name, "a.png")
             self.assertFalse(any(isinstance(n, tx.Occlusion) for n in tx.ir._nodes(g.root)))
             self.assertEqual((tex.stats.peeled, g.issues), (collections.Counter({"VRayDirt": 1}), ()))
-        tex = converter(dirt([2], p17=Ref(2)), _bitmap(2), _vnormal(3, 1))
-        g = tex.convert(mat.MapRef(3), tx.NORMAL)
-        self.assertIsInstance(g.root.input, tx.Image)
+        for kind in (tx.NORMAL, tx.COLOR):
+            tex = converter(dirt([2], p17=Ref(2)), _bitmap(2), _vnormal(3, 1))
+            g = tex.convert(mat.MapRef(3), kind)
+            self.assertIsInstance(g.root.input if kind == tx.NORMAL else g.root, tx.Image)
+        for kind in (tx.BUMP, tx.NORMAL):  # as the mask of a map there too, beside a data input that keeps its own
+            tex = converter(dirt([2], p17=Ref(2)), _bitmap(2), _bw_mix(3, 1))
+            self.assertTrue(any(isinstance(n, tx.Occlusion) for n in tx.ir._nodes(
+                tex.convert(mat.MapRef(3), tx.DATA).root)))
+            g = tex.convert(mat.MapRef(3), kind)
+            self.assertFalse(any(isinstance(n, tx.Occlusion) for n in tx.ir._nodes(g.root)))
+            self.assertEqual(tex.stats.peeled, collections.Counter({"VRayDirt": 1}))
 
     def test_a_displacement_stays_peeled(self):
         """The same map in a data input beside it keeps its occlusion, whichever is converted first."""
@@ -279,8 +287,12 @@ class MadeUp(Checks):
         self.assertIn("VRayDirt 'd': its map Noise 'n' converts to nothing", g.issues)
         self.assertEqual(tex.stats.approximated, collections.Counter({"VRayDirt": 1}))
         tex, g = self.graph(dirt([2], p9=Ref(2)), _vcolor(2, (0.0, 0.0, 0.0)))
-        self.assertEqual(g.issues, ("VRayDirt 'd': radius 0: drawn as its unoccluded side",))
+        self.assertEqual(g.issues, ("VRayDirt 'd': a radius of 0 by its map: drawn as its unoccluded side",))
         self.peeled(tex, g)
+        for below in (_bitmap(2), _noise(2)):
+            tex, g = self.graph(dirt([2], p0=-5.0, p9=Ref(2)), below)
+            self.assertEqual(g.issues, ("VRayDirt 'd': radius -5: drawn as its unoccluded side",))
+            self.peeled(tex, g)
 
     def test_its_output(self):
         m = dirt()
