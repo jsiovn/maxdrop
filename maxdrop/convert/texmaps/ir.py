@@ -187,6 +187,26 @@ class Gradient:
 
 
 @dataclasses.dataclass(frozen=True)
+class Tiles:
+    """A Tiles map's pattern, a float: 0 on a tile, 1 on the mortar (tiles_value), on the UV its Mapping places, wrapped
+    to the tile. count and gap per axis (u, v): the tiles of a UV tile, and half a joint's width in UV units; shift the
+    line shift, 0.5 a stack, 0 a running bond. A leaf: the Mix above it holds the tiles' side and the mortar's."""
+    mapping: Mapping = Mapping()
+    count: tuple = (4.0, 4.0)
+    gap: tuple = (0.005, 0.005)
+    shift: float = 0.5
+
+
+@dataclasses.dataclass(frozen=True)
+class TileTint:
+    """The tiles' side of a Tiles map with a fade variance: on each tile of input, its Tiles leaf, one value of its own
+    between low and high (a color or a float of the graph's kind)."""
+    input: object
+    low: object
+    high: object
+
+
+@dataclasses.dataclass(frozen=True)
 class ColorRamp:
     """A float input through a ramp of constants: stops, (position, value) pairs with the position ascending, each
     value a color or a float of the graph's kind, joined by straight lines and flat past the ends (Blender's Color
@@ -321,7 +341,7 @@ class _Walk:
 
 
 def _children(node):
-    if isinstance(node, (Invert, Decode, Bump, ColorCorrect, Adjust, Tint, Remap, Smoothstep, ColorRamp)):
+    if isinstance(node, (Invert, Decode, Bump, ColorCorrect, Adjust, Tint, Remap, Smoothstep, ColorRamp, TileTint)):
         return (node.input,)
     if isinstance(node, Mix):
         return tuple(n for n in (node.a, node.b, node.mask) if n is not None)

@@ -195,6 +195,7 @@ NOISE = ClassId(0x00000234, 0)
 CHECKER = ClassId(0x00000200, 0)  # the same pair as MULTI_SUB_MTL, under the texmap superclass
 CELLULAR = ClassId(0xC90017A5, 0x111940BB)
 GRADIENT = ClassId(0x00000270, 0)
+TILES = ClassId(0x64035FB9, 0x69664CDC)
 DENT = ClassId(0x00000218, 0)  # no rule: its coordinates only (owner_slots.py)
 COMPOSITE = ClassId(0x00000280, 0)
 RGB_MULTIPLY = ClassId(0x00000290, 0)
@@ -392,6 +393,7 @@ CLASSES = {
     (SC_TEXMAP, CHECKER): "Checker",
     (SC_TEXMAP, CELLULAR): "Cellular",
     (SC_TEXMAP, GRADIENT): "Gradient",
+    (SC_TEXMAP, TILES): "Tiles",
     (SC_TEXMAP, DENT): "Dent",
     (SC_TEXMAP, COMPOSITE): "Composite",
     (SC_TEXMAP, RGB_MULTIPLY): "RGB Multiply",

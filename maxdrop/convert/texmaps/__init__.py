@@ -87,7 +87,8 @@ stored values, shown decoded), Mix(a, b, factor, mask), Multiply,
 Blend (an arithmetic operation, optionally in a gamma space),
 ColorCorrect (with its rewiring), Composite (CompositeLayers bottom first: node, opacity, blend mode, mask), Facing
 (a Falloff's ratio), Checker (a Checker's 0 / 1 pattern on its placement), Gradient (a Gradient's linear or radial
-pattern on its placement), ColorRamp (a float through a ramp of constants), Noise and Cellular (a 3D map's
+pattern on its placement), Tiles (a Tiles map's 0 / 1 layout on its placement) and TileTint (one value per tile of
+it), ColorRamp (a float through a ramp of constants), Noise and Cellular (a 3D map's
 pattern on its Coordinates, lengths in meters, UV units on a map channel),
 Remap (a float through a polyline: a Falloff's mix curve), Smoothstep (a Mix's curve on its
 mask), Adjust (a wrapper's Output), Tint, NormalMap (an image, its strength, flips, the map channel of
@@ -154,6 +155,13 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   tiled it repeats per tile, with the gamma on it interpolates the linear colors (both measured: gradients,
   gradients_gamma).
   Gradient Ramp has no rule: its flags are outside any parameter block (docs/FORMAT.md).
+- Tiles -> Mix(tile side, mortar color) by a Tiles leaf on its UVGen's placement (maps_tiles: tiles_value, 3ds Max's
+  formula of the layout, which a Brick Texture draws at the numbers of tiles_brick), its numbers from its old
+  ParamBlock, not its preset; the tile side its color or its map; exact, not counted (measured: maxdrop-0nh.6). In a
+  bump input the Bump of the Mix of the heights, in a normal map's normal slot nothing (an issue). A fade variance is
+  a TileTint, approximated, counted; over a map on the tiles it is left out (an issue). A color variance, a random
+  shift, holes, rough edges, a row or column edit and a map on the mortar are left out, an issue each; numbers that
+  cannot be read leave the first image below.
 - Noise -> Mix(side 1, side 2) by a Noise leaf (maps_xyz) under its Output part, as a Falloff (also in a gamma-off
   scene: MASK_MIXES), approximated and counted in stats.approximated: Blender's Noise Texture on its Coordinates
   (its XYZGen's source, Object XYZ, World XYZ or a map channel, vertex color drawn on UV channel 1 as an issue;
@@ -225,7 +233,8 @@ from .ids import (
     STORED_RGB, _AS_STORED, SRGB, NON_COLOR, LINEAR, EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ, MAX_DEPTH,
     TILE_CENTER, UV_ORIGIN,
     MAX_NODES, SRGB_GAMMA, GAMMA_TOLERANCE, SRGB_TWICE, FALLOFF, VRAY_DIRT, VRAY_COLOR2BUMP, OUTPUT, RGB_TINT, MIX,
-    RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, GRADIENT, NORMAL_BUMP, CORONA_NORMAL, IMAGES,
+    RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, GRADIENT, TILES, NORMAL_BUMP,
+    CORONA_NORMAL, IMAGES,
     _NormalIds,
     NORMAL_MAPS,
     NORMAL_BUMP_METHOD, CORONA_ADD_GAMMA, CB_FILE, CB_CHANNEL, CB_SCALE, CB_OFFSET, CB_BLUR, CB_TILE_U, CB_TILE_V,
@@ -250,6 +259,8 @@ from .ids import (
     CL_VARIATION, CL_SIZE, CL_SPREAD, CL_LOW, CL_MID, CL_HIGH, CL_TYPE, CL_FRACTAL, CL_ITERATION, CL_ROUGHNESS,
     CIRCULAR, CHIPS, CELL_TYPES, GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1, GD_MAP2, GD_MAP3, GD_ON1, GD_ON2, GD_ON3,
     GD_POS, GD_TYPE, GD_NOISE, GRADIENT_LINEAR, GRADIENT_RADIAL, GRADIENT_TYPES,
+    TL_MORTAR, TL_TILE, TL_COUNT_U, TL_COUNT_V, TL_COLOR_VARIANCE, TL_GAP_V, TL_GAP_U, TL_SHIFT, TL_RANDOM_SHIFT,
+    TL_HOLES, TL_FADE, TL_ROUGHNESS, TL_ROW_EDIT, TL_COLUMN_EDIT, TL_MORTAR_MAP, TL_TILE_MAP, TILES_FLAWS,
     NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN,
     SCREEN, COLOR_DODGE, LINEAR_DODGE, SPOTLIGHT, SPOTLIGHT_BLEND, OVERLAY, SOFT_LIGHT, HARD_LIGHT, PIN_LIGHT, HARD_MIX,
     DIFFERENCE, EXCLUSION, HUE, SATURATION, COLOR_BLEND, VALUE, BLENDS, CC_REWIRE_MODE, CC_REWIRE, REWIRE_NONE,
@@ -260,7 +271,7 @@ from .ids import (
 from .ir import (
     Mapping, Crop, TexOutput, Image, Constant, Invert, Decode, Mix, Multiply, Blend, ColorCorrect, CompositeLayer,
     Composite, Facing, Checker, Gradient, ColorRamp, Coordinates, Noise, Cellular, Remap, Smoothstep, Adjust, Tint,
-    Bump, NormalMap,
+    Bump, NormalMap, Tiles, TileTint,
     TextureGraphIR, TexmapStats, _Walk, _children,
     _has_decode, tree_size, images, first_image, channels,
 )
@@ -283,6 +294,10 @@ from .maps_pattern import (
     BLACK, CHECKER_SQUARES, CHECKER_SOFT_MIN, CHECKER_SOFT_MAX, GRADIENT_GREY, GRADIENT_POS, GRADIENT_SPAN, _rotation,
     placed_uv, _pingpong, _square_wave, checker_value, checker_soft, gradient_value, _pattern_mapping,
     _checker, _gradient_pos, _gradient,
+)
+from .maps_tiles import (
+    TILES_COUNT_MAX, TILES_SPAN, TILES_THIN, TILES_FADE, TilesBrick, _periods, _in_joint, tiles_value, tiles_brick,
+    _tiles,
 )
 from .maps_xyz import (
     NOISE_SCALE, NOISE_GAIN, TURBULENCE_SCALE, TURBULENCE_GAIN, DEFAULT_SIZE, MIN_SIZE, MAX_DETAIL, THRESHOLD_SPAN,

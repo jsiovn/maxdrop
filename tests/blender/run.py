@@ -158,6 +158,8 @@ manual sun node, Hosek / Wilkie), one that gets no World.
 displace (checks_displace.py): build.displace on meshes and PNGs the check makes: a Displace moves each vertex by (value -
 mid level) x strength, through a named UV layer, a scale and an offset, a ramp's gamma and limits; the density
 modifier's faces, positions and UVs; a material's displacement method.
+tiles (checks_tiles.py): the Brick Texture of hand-made layouts, evaluated by Blender's formula against 3ds Max's; the
+six Tiles of procedurals_more as imported and as counted in the report.
 displaced (checks_displaced.py): each node of the displacement fixtures that gets a Displace, its modifiers' order and
 levels, every vertex moved by the rule along its normal, the flat tops by the heights V-Ray and Corona gave; a build
 that fails after the textures, an image not found or not loaded, an import without UV maps or without materials.

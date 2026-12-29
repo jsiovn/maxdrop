@@ -330,6 +330,10 @@ class _Tree(_Surface, _Textures, _MapNodes, _Displacement):
             return self.checker(n, depth)
         if isinstance(n, tx.Gradient):
             return self.gradient(n, depth)
+        if isinstance(n, tx.Tiles):
+            return self.tiles(n, depth)
+        if isinstance(n, tx.TileTint):
+            return self.tile_tint(n, depth)
         if isinstance(n, tx.ColorRamp):
             return self.color_ramp(n, depth)
         if isinstance(n, tx.Noise):

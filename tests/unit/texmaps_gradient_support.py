@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""What the Gradient tests share: the evaluator of a converted Gradient graph in plain Python, and a fixture's
-renderMap samples."""
+"""What the Gradient and Tiles tests share: the evaluator of a converted pattern's graph in plain Python, and a
+fixture's renderMap samples."""
 import json
 import os
 
@@ -29,12 +29,19 @@ def _curve(points, x):
 
 
 def evaluate(n, u, v):
-    """The RGB a texture graph of Constant, Gradient, Remap, Mix and ColorRamp nodes gives at UV (u, v): the
-    builder's nodes in plain Python (a float socket on a color input is its mean)."""
+    """The RGB a texture graph of Constant, Gradient, Checker, Tiles, Remap, Mix and ColorRamp nodes gives at UV (u, v):
+    the builder's nodes in plain Python (a float socket on a color input is its mean). A TileTint is the middle of its
+    ends: which tile gets which value is Blender's."""
     if isinstance(n, tx.Constant):
         return _rgb(n.value)
     if isinstance(n, tx.Gradient):
         return (tx.gradient_value(n, u, v),) * 3
+    if isinstance(n, tx.Checker):
+        return (tx.checker_value(n, u, v),) * 3
+    if isinstance(n, tx.Tiles):
+        return (tx.tiles_value(n, u, v),) * 3
+    if isinstance(n, tx.TileTint):
+        return _lerp(_rgb(n.low), _rgb(n.high), 0.5)
     if isinstance(n, (tx.Remap, tx.ColorRamp)):
         x = sum(evaluate(n.input, u, v)) / 3.0
         return _curve(n.points if isinstance(n, tx.Remap) else n.stops, x)
@@ -48,6 +55,13 @@ def samples(fixture):
     """{map name: its [u, v, r, g, b] samples} of tests/fixtures/<fixture>.maps.jsonl."""
     with open(os.path.join(FIXTURE_DIR, fixture + ".maps.jsonl"), encoding="utf-8") as fh:
         return {d["name"]: d["samples"] for d in map(json.loads, fh)}
+
+
+def line_samples(fixture):
+    """{map name: the [u, v, r, g, b] samples of all its lines} of the same file, for the maps that have lines."""
+    with open(os.path.join(FIXTURE_DIR, fixture + ".maps.jsonl"), encoding="utf-8") as fh:
+        return {d["name"]: [s for line in d["lines"] for s in line["samples"]] for d in map(json.loads, fh)
+                if "lines" in d}
 
 
 def deviation(graph, cells):

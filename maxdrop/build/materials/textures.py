@@ -7,8 +7,8 @@ import bpy
 
 from ...convert import texmaps as tx
 from .sockets import (
-    _EPS, _in, _out, clip_axes, CLIP_LABEL, COLOR, extension, FLOAT, mirror_scale, MISSING, per_axis, repeat_axes,
-    uv_layer_name, uv_transform,
+    _default, _EPS, _in, _out, clip_axes, CLIP_LABEL, COLOR, extension, FLOAT, mirror_scale, MISSING, per_axis,
+    repeat_axes, uv_layer_name, uv_transform,
 )
 
 
@@ -265,6 +265,43 @@ class _Textures:
         self.links.new(_out(dist, "Value"), _in(twice, "Value"))
         _in(twice, "Value_001").default_value = 2.0
         return _out(twice, "Value")
+
+    def tiles(self, n, depth):
+        """A Tiles leaf's pattern, a float socket: the Brick Texture's Fac, 0 on a brick and 1 on the mortar."""
+        return _out(self.brick(n, depth), "Fac")
+
+    def tile_tint(self, n, depth):
+        """The tiles' side of a fade variance, a color socket: the Color of its leaf's own Brick Texture, which gives
+        each brick a value of its own between Color1 and Color2 (on the mortar the Mix above shows its other side)."""
+        tex = self.brick(n.input, depth)
+        for identifier, value in (("Color1", n.low), ("Color2", n.high)):
+            _default(_in(tex, identifier), value)
+        return _out(tex, "Color")
+
+    def brick(self, n, depth):
+        """The Brick Texture of a Tiles leaf, one per leaf: the UV placed as a Bitmap's (uv_transform), wrapped to the
+        tile (Vector Math FRACTION: 3ds Max's pattern starts again in each, Blender's does not), scaled and one row up,
+        at the numbers of texmaps.tiles_brick. Every input the layout needs is set: the node's defaults are not ours.
+        Its map channel is 1 or more, as a Checker's."""
+        if id(n) in self.texture_nodes:
+            return self.texture_nodes[id(n)]
+        numbers = tx.tiles_brick(n)
+        placed = uv_transform(n.mapping) or ()
+        vector = self.uv(n.mapping.channel, depth + 3 + len(placed))
+        for k, p in enumerate(placed):
+            vector = self.placement(vector, p, depth + 2 + len(placed) - k)
+        frac = self.node("ShaderNodeVectorMath", depth + 2)
+        frac.operation = 'FRACTION'
+        self.links.new(vector, _in(frac, "Vector"))
+        vector = self.placement(_out(frac, "Vector"), ((0.0, numbers.height, 0.0), (0.0, 0.0, 0.0),
+                                                       numbers.scale + (1.0,)), depth + 1)
+        tex = self.texture_nodes[id(n)] = self.node("ShaderNodeTexBrick", depth)
+        tex.offset, tex.offset_frequency, tex.squash = numbers.offset, 2, 1.0
+        self.links.new(vector, _in(tex, "Vector"))
+        for identifier, value in (("Scale", 1.0), ("Mortar Size", numbers.mortar), ("Mortar Smooth", 0.0),
+                                  ("Bias", 0.0), ("Brick Width", numbers.width), ("Row Height", numbers.height)):
+            _in(tex, identifier).default_value = value
+        return tex
 
     def coordinates(self, coords, depth):
         """The source point of a 3D map's Coordinates, one node per material and source: Texture Coordinate > Object

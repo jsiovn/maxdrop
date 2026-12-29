@@ -53,6 +53,7 @@ CHECKER = classids.CHECKER
 NOISE = classids.NOISE
 CELLULAR = classids.CELLULAR
 GRADIENT = classids.GRADIENT
+TILES = classids.TILES
 NORMAL_BUMP = classids.NORMAL_BUMP
 CORONA_NORMAL = classids.CORONA_NORMAL
 IMAGES = (classids.BITMAP_TEX, classids.CORONA_BITMAP, classids.VRAY_BITMAP)  # map classes that are an image file
@@ -180,6 +181,14 @@ CELL_TYPES = {0: CIRCULAR, 1: CHIPS}
  GD_NOISE) = range(12)
 GRADIENT_LINEAR, GRADIENT_RADIAL = "linear", "radial"  # Gradient kinds
 GRADIENT_TYPES = {0: GRADIENT_LINEAR, 1: GRADIENT_RADIAL}
+# Tiles, the old ParamBlock at reference 1 (docs/FORMAT.md; 10 the random seed, 11 lock gap symmetry, 14 show texture
+# swatches, 17 to 20 what a row or column edit does and 21 the preset are not read)
+(TL_MORTAR, TL_TILE, TL_COUNT_U, TL_COUNT_V, TL_COLOR_VARIANCE, TL_GAP_V, TL_GAP_U, TL_SHIFT, TL_RANDOM_SHIFT,
+ TL_HOLES) = range(10)
+TL_FADE, TL_ROUGHNESS, TL_ROW_EDIT, TL_COLUMN_EDIT = 12, 13, 15, 16
+TL_MORTAR_MAP, TL_TILE_MAP = 2, 3  # its references
+TILES_FLAWS = ((TL_RANDOM_SHIFT, "random shift"), (TL_HOLES, "holes"), (TL_ROUGHNESS, "edge roughness"),
+               (TL_ROW_EDIT, "row edit"), (TL_COLUMN_EDIT, "column edit"))  # drawn without, a line each
 # Composite blend modes (blendMode, per layer); measured with renderMap: result = lerp(below, blend(below, layer),
 # opacity x mask). 7 linear burn, 15 soft light (Photoshop's), 17 pin light and 18 hard mix are not drawn: peeled
 (NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN, SCREEN,

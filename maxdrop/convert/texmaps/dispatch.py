@@ -6,7 +6,7 @@
 from ...reader import classids
 from .ids import (
     CELLULAR, CHECKER, COLOR, COLOR_CORRECTION, COMPOSITE, DATA, FALLOFF, GRADIENT, MIX, NOISE, OUTPUT, RGB_MULTIPLY,
-    RGB_TINT, VRAY_COLOR2BUMP, VRAY_DIRT,
+    RGB_TINT, TILES, VRAY_COLOR2BUMP, VRAY_DIRT,
 )
 from .maps import (
     _color2bump, _color_correction, _composite, _falloff, _mix, _output_map, _rgb_multiply, _rgb_tint, _vray_dirt,
@@ -14,13 +14,15 @@ from .maps import (
 from .maps_cellular import _cellular
 from .maps_color import _corona_color, _corona_mix, _vray_color
 from .maps_pattern import _checker, _gradient
+from .maps_tiles import _tiles
 from .maps_xyz import _noise
 
 
 _KEEP = {MIX: _mix, RGB_MULTIPLY: _rgb_multiply, COLOR_CORRECTION: _color_correction, COMPOSITE: _composite,
          classids.CORONA_COLOR: _corona_color, classids.CORONA_MIX: _corona_mix, classids.VRAY_COLOR: _vray_color,
          FALLOFF: _falloff, OUTPUT: _output_map, RGB_TINT: _rgb_tint, VRAY_COLOR2BUMP: _color2bump,
-         CHECKER: _checker, NOISE: _noise, CELLULAR: _cellular, GRADIENT: _gradient}
+         CHECKER: _checker, NOISE: _noise, CELLULAR: _cellular, GRADIENT: _gradient,
+         TILES: _tiles}
 _PEEL = {VRAY_DIRT: _vray_dirt}
 
 # MaterialIR input -> its kind (normal and bump: MapRefs of their own)

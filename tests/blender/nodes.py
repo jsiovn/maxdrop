@@ -277,8 +277,8 @@ def _fold(n, present):
     if isinstance(n, (tx.Adjust, tx.Tint)):  # made only when they change something: nodes
         v = _fold(n.input, present)
         return LOST if v is LOST else MAP
-    if isinstance(n, (tx.Facing, tx.Checker, tx.Gradient, tx.Noise, tx.Cellular)):  # a pattern of its own: no image
-        return MAP
+    if isinstance(n, (tx.Facing, tx.Checker, tx.Gradient, tx.Tiles, tx.TileTint, tx.Noise, tx.Cellular)):
+        return MAP  # a pattern of its own: no image
     if isinstance(n, (tx.Remap, tx.Smoothstep, tx.ColorRamp)):  # a float through a curve: a node over its input
         v = _fold(n.input, present)
         return LOST if v is LOST else MAP
