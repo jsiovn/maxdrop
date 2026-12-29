@@ -25,6 +25,10 @@ from maxdrop_unit_tests.texmaps_support import (  # noqa: E402 (after the loader
 )
 
 
+ONCE = ("CoronaBitmap 'FixtureCBase': drawn once: black outside the image, where the renderer may show the material's "
+        "own color")
+
+
 class CoronaMaps(Checks):
     """corona_maps.ms and corona_light.ms."""
 
@@ -56,7 +60,7 @@ class CoronaMaps(Checks):
         self.close(image.mapping.blur, 0.8)
         self.assertEqual((image.crop, image.output, image.alpha), (None, None, False))
         self.assertIsNone(image.gamma, "gamma off: its own decode, held (maxdrop-em3.165), the Decode shows it")
-        self.assertEqual((g.approximated, g.issues), (False, ()))
+        self.assertEqual((g.approximated, g.issues), (False, (ONCE,)))
 
     def test_glossiness_bitmap_with_gamma_1(self):
         g = self.f.irs["FixtureCoronaMaps"].textures["roughness"]
@@ -123,7 +127,7 @@ class CoronaMaps(Checks):
         self.assertEqual(g.issues, ())
         self.assertEqual(self.f.tex.stats.peeled, collections.Counter())
         self.assertEqual(self.f.tex.stats.unsupported, collections.Counter())
-        self.assertEqual(self.f.tex.stats.issues, [])
+        self.assertEqual([r for _i, r in self.f.tex.stats.issues], [ONCE], "FixtureCBase's, below another material")
 
     def test_light_maps(self):
         f = Fixture("corona_light")

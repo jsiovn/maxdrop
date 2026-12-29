@@ -38,6 +38,8 @@ except ImportError:
 SIDECAR = os.path.join(FIXTURE_DIR, "realworld_maps.measured.jsonl")
 LINES = 42
 LINE = "%s %r: real-world scale, its tiling in scene units not converted"
+ONCE = "%s %r: drawn once: black outside the image, where the renderer may show the material's own color"
+OUTSIDE = {"FixtureRWBoxOn": 120, "FixtureRWBoxOff": 200, "FixtureRWPolyOn": 200, "FixtureRWPolyOff": 200}
 SIZE_X, SIZE_Y = 200.0, 100.0  # of the boxes' tops
 XS, YS = [5.25 + 10.0 * i for i in range(20)], [94.75 - 10.0 * j for j in range(10)]  # the sidecar's points
 LETTERS = {(0, 0, 0): "K", (1, 0, 0): "R", (0, 1, 0): "G", (1, 1, 0): "Y", (0, 0, 1): "B", (1, 0, 1): "M",
@@ -70,13 +72,14 @@ def _axis(x, tile, mirror):
 
 
 def _letter(root, u, v, picture):
-    """The color V-Ray draws at UV (u, v) of a white surface with the converted map root on it, as a letter."""
+    """The color V-Ray draws at UV (u, v) of a surface with the converted map root on it, as a letter; None outside a
+    map that is drawn once."""
     if isinstance(root, tx.Mix):  # a Checker of black and white
         return "KW"[int(tx.checker_value(root.mask, u, v))]
     m = root.mapping
     x, y = (_axis(c, *how) for c, how in zip(tx.placed_uv(m, u, v), zip(m.tile, m.mirror)))
     if x is None or y is None:
-        return "W"
+        return None
     return picture[int((1.0 - y) * len(picture)) if y > 0.0 else -1][int(x * len(picture[0]))]
 
 
@@ -117,22 +120,32 @@ class Measured(unittest.TestCase):
     def test_the_colors_v_ray_draws(self):
         for line in self.lines:
             with self.subTest(line["name"], box=line["box"]):
-                got = ["".join(line["drawn"](x, y) for x in XS) for y in YS]
-                off = sum(a != b for ours, theirs in zip(got, line["rows"]) for a, b in zip(ours, theirs))
+                got = [[line["drawn"](x, y) for x in XS] for y in YS]
+                off = sum(a not in (b, None) for ours, theirs in zip(got, line["rows"]) for a, b in zip(ours, theirs))
                 self.assertEqual((off, [len(r) for r in line["rows"]]), (0, [len(XS)] * len(YS)), "points off, of 200")
+
+    def test_outside_a_map_drawn_once(self):
+        """V-Ray shows the material's own color there, white; MaxDrop's nodes black, which the line says."""
+        for line in self.lines:
+            with self.subTest(line["name"], box=line["box"]):
+                theirs = [b for y, row in zip(YS, line["rows"]) for x, b in zip(XS, row) if line["drawn"](x, y) is None]
+                self.assertEqual(theirs, ["W"] * (OUTSIDE[line["box"]] if line["name"] == "FixtureRWBitmapOnce" else 0))
+        root = self.f.irs["FixtureRWBitmapOnce"].textures["base_color"]
+        self.assertEqual(root.issues, (ONCE % ("Bitmap", "FixtureRWBitmapOnce"),))
 
     def test_where_the_colors_change(self):
         """Every half unit along the sidecar's two lines, 600 samples: finer than its points, on which a Checker's
         squares lie the same about the tile's center. A sample may fall on the edge of a turned cell."""
         for line in self.lines:
             with self.subTest(line["name"], box=line["box"]):
-                off = sum(line["drawn"](x, 12.75) != c for x, c in _halves(line["u"], SIZE_X))
-                off += sum(line["drawn"](17.25, y) != c for y, c in _halves(line["v"], SIZE_Y))
+                off = sum((line["drawn"](x, 12.75) or "W") != c for x, c in _halves(line["u"], SIZE_X))
+                off += sum((line["drawn"](17.25, y) or "W") != c for y, c in _halves(line["v"], SIZE_Y))
                 self.assertLessEqual(off, 1 if line["name"] == "FixtureRWCoronaPlain" else 0, "samples off, of 600")
 
-    def test_no_line(self):
-        self.assertEqual([r for _i, r in self.f.tex.stats.issues if "real-world" in r], [])
-        self.assertEqual([r for ir in self.f.irs.values() for g in ir.textures.values() for r in g.issues], [])
+    def test_no_other_line(self):
+        once = [ONCE % ("Bitmap", "FixtureRWBitmapOnce")]
+        self.assertEqual([r for _i, r in self.f.tex.stats.issues if "real-world" in r or "once" in r], once)
+        self.assertEqual([r for ir in self.f.irs.values() for g in ir.textures.values() for r in g.issues], once)
 
 
 def _halves(changes, size):
@@ -213,6 +226,30 @@ class Switch(Checks):
                 self.assertEqual(sorted(issues), sorted(others + [LINE % (cls.name, "m")]))
                 self.assertEqual((mapping.pivot, mapping.real_world), (tx.TILE_CENTER, True))
                 self.close(tx.placed_uv(mapping, 63.0, 21.0), tx.placed_uv(before, 63.0, 21.0))
+
+    def test_which_images_are_drawn_once(self):
+        """An image with an axis neither tiled nor mirrored that is all a base color draws: a line, also without the
+        switch. None for one that repeats, has no surface UVs (environment mapping) or drives another input."""
+        def lines(graph, slot="base_color", amount=1.0):
+            ir = mat.MaterialIR(0, "m", "test")
+            setattr(ir, slot, mat.Input((0.5,) * 3 if slot == "base_color" else 0.5, mat.MapRef(1, amount=amount)))
+            tex = tx.TexmapConverter(graph, _table())
+            issues = [r for r in tx.texture_graphs(ir, tex)[slot].issues if "once" in r]
+            self.assertEqual([r for _i, r in tex.stats.issues if "once" in r], issues, "the report's")
+            return issues
+
+        def bitmap(flags, cls=BITMAP, **uvgen):
+            graph = _scene(cls, real=False, **uvgen)
+            graph.scene.chunk(UVGEN_OBJECT).children[0] = FakeChunk(0x9002, struct.pack("<I", flags))
+            return graph
+        want = [ONCE % ("Bitmap", "m")]
+        self.assertEqual([lines(bitmap(flags)) for flags in (0, 1, 2, 6 - 2)], [want] * 4)
+        self.assertEqual([lines(bitmap(flags)) for flags in (3, 1 | 8, 2 | 4, 4 | 8)], [[]] * 4)
+        self.assertEqual(lines(bitmap(0), amount=0.5), want, "mixed with the color")
+        self.assertEqual(lines(bitmap(0, VRAY)), [ONCE % ("VRayBitmap", "m")])
+        self.assertEqual(lines(bitmap(0, kind=1)), [], "environment mapping")
+        self.assertEqual(lines(bitmap(0), "roughness"), [], "a number")
+        self.assertEqual(lines(FakeGraph(_cbitmap(1, p108=0))), [ONCE % ("CoronaBitmap", "map")])
 
     def test_a_vray_bitmap_of_an_environment_type_stays(self):
         mapping, issues = _converted(VRAY, params={tx.VB_MAP_TYPE: 2})

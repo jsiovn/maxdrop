@@ -59,6 +59,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   node works in Cycles only and makes its renders slower; in EEVEE the edges stay sharp. A line in the report names each.
 - Report: the line that counts Noise, Cellular and Tiles as "drawn with Blender's own pattern" now says "drawn
   approximately", as it also counts a Gradient Ramp without its noise. So does the line of a CoronaLight's texture.
+- Report: a line names each image that is a material's base color and is not tiled: it is drawn once and black outside,
+  as before, where the renderer may show the material's own color (V-Ray does).
 - Particle Flow: the parts of a flow (its source, events, operators, groups, Particle Views) are counted by class in one
   line of the report. Each was an empty, hundreds of them in some scenes. The flow is still not evaluated: its particles
   are not imported.

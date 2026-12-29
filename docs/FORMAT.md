@@ -7597,7 +7597,10 @@ its tiling says.
   the 0.5 of a map without the switch is gone: that one is (0.5, 0.5) + S R ((u, v) - (0.5, 0.5) - offset), as
   FixtureRWPlainBitmap, the same stored numbers with the switch off, shows. Tile off draws the image once, from the
   offset to the offset plus the size; with mirror the image at half its width, then its mirror image, share that size
-  (FixtureRWBitmapMirror: 10 to 50 and 50 to 90).
+  (FixtureRWBitmapMirror: 10 to 50 and 50 to 90). Outside an image drawn once V-Ray shows the VRayMtl's own diffuse
+  color, white here; MaxDrop draws black there, as before, and says so in the report (maxdrop-0nh.34): 120 of the 200
+  points on FixtureRWBoxOn, and on the other three boxes, whose tops lie outside the image, all of them. Under Corona
+  and in another slot it is not measured.
 - **The object's switch** changes the UVs alone, never how a map reads them: lengths in system units from the face's
   corner on a primitive. Under a planar UVW Map of 200 x 100 they stay divided by its size and only lose their 0.5. A
   map of 80 x 50 on UVs of 0 to 1 therefore shows one point of a tile over the whole face, and FixtureRWBitmapTiles,
