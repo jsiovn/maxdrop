@@ -2294,11 +2294,11 @@ and the flags' bit `0x4`. It does not read the cut's type, `0x03F2`, the other f
 of the outermost Boolean, its node's object offset applied; "B less A" is A taken from B. It gives a reason instead for
 what no fixture shows or MaxDrop has no mesh of: a cut, an operation a controller holds, no operand B, the operands
 shown, an operand A off the identity, a transform controller with more than one key or of a class not read, more than 8
-Booleans inside each other, and an operand that is a shape, of a class without a mesh here, damaged, or under a modifier
-MaxDrop does not evaluate (above a Boolean that is an operand: any modifier). By these rules 25 of the 217 local nodes
-have a description. Of the others 112 have an Edit Mesh above an operand that is a Boolean and 9 another modifier on an
-operand that is not evaluated, 37 no operand B (34 of them on a Boolean that is an operand), 28 a shape as an operand, 6
-more than 8 levels or a class without a mesh here.
+Booleans inside each other, more than 4096 operand objects in the scene, and an operand that is a shape, of a class
+without a mesh here, damaged, or under a modifier MaxDrop does not evaluate (above a Boolean that is an operand: any
+modifier). By these rules 25 of the 217 local nodes have a description. Of the others 112 have an Edit Mesh above an
+operand that is a Boolean and 9 another modifier on an operand that is not evaluated, 37 no operand B (34 of them on a
+Boolean that is an operand), 28 a shape as an operand, 6 more than 8 levels or a class without a mesh here.
 
 ### ProBoolean
 
@@ -2342,11 +2342,10 @@ the object has a `0x00D2` container with the name (`0x0064`) and a `0x0136` cont
 
 ### In Blender
 
-The operands of the compounds other than FixtureBoolNested, placed by these rules as Blender meshes with a chain of
-Boolean modifiers, give 3ds Max's solid in Blender 4.2.23 and 5.2.0 with every solver (a scratch script): each vertex of
-3ds Max's result has one of Blender's within 2e-4, the volumes agree within 6e-6 of their value. With three operands
-Blender may leave up to 4 vertices more. Not compared: faces, UVs, smoothing and materials; coplanar faces, open or
-self-intersecting operands.
+A scratch script tried it first for all compounds of the fixture but FixtureBoolNested, the ProBooleans and the newer
+Boolean too: their operands, placed by these rules as Blender meshes with a chain of Boolean modifiers, give 3ds Max's
+solid in Blender 4.2.23 and 5.2.0 with every solver, each vertex of 3ds Max's result within 2e-4 of one of Blender's,
+the volumes within 6e-6 of their value. With three operands Blender may leave up to 4 vertices more.
 
 `maxdrop/build/booleans.py` builds the older Boolean this way: the node's object has the mesh of the operand it carries
 and one Boolean modifier per operation, the lowest of its stack; what acts on it is a mesh object of its own, a child of
@@ -2355,9 +2354,10 @@ is a Boolean has modifiers and operand objects of its own.
 
 - **The bound**, checked for the five older Booleans of compounds_helpers on every run of the fixture tests
   (`tests/blender/checks_booleans.py`): each vertex of 3ds Max's result has one of the evaluated mesh within 5e-4 units,
-  the volume differs by less than 1e-4 of its value. Measured on Blender 4.2.23, 4.5.16 and 5.2.0: at most 6.5e-5 units
+  the volume differs by less than 1e-4 of its value. Measured on Blender 4.2.23, 4.5.16 and 5.2.0: at most 7e-5 units
   and 9e-6, FixtureBoolNested too, which has 2 vertices more than 3ds Max's. Hiding the operands, or moving and turning
-  the node, changes nothing.
+  the node, changes nothing; a render (a scratch script reading what Blender hands a render engine) gets the same solid,
+  and no operand object.
 - **The solver** is Exact, the only one all three versions have: Blender 4.2 has Fast and Exact, 4.5 Fast, Exact and
   Manifold, 5.2 Float, Exact and Manifold. On the fixture all of them stay in the bound. Of the 25 local nodes with a
   description, whose operands are closed meshes, Exact gives a closed solid for each on 5.2, and Float a mesh with open
@@ -2370,7 +2370,6 @@ is a Boolean has modifiers and operand objects of its own.
 - **Modifiers above it**: those that become Blender modifiers go above the Boolean modifiers and act on Blender's faces,
   not 3ds Max's. A UVW Map and the modifiers MaxDrop evaluates into a mesh have none to be evaluated on: they are not
   applied, a line in the report names them. None of the 25 has another one than UVW Map.
-- Not compared: UVs, smoothing, the faces themselves; coplanar, open or self-intersecting operands.
 
 ### Loft
 
@@ -7847,7 +7846,9 @@ Not shown by any fixture yet, so not stated above:
 - Of a CoronaLight, besides the item above: whether one of cylinder shape blocks the light of others, and whether the
   node's object offset moves the light.
 - Of [compound objects](#compound-objects): the older Boolean's bit `0x2` of `0x0100`, `0x0140`, `0x0142` and `0x0144`,
-  an operand A moved off the identity; ProBoolean's `u32` per operand, `0x0140` to `0x0142`, the other bits of its
+  an operand A moved off the identity; of its build in Blender ("In Blender") the result's UVs, smoothing and faces,
+  coplanar, open or self-intersecting operands, a UVW Map above it, and the time Exact takes on operands of more than
+  1,440 faces; ProBoolean's `u32` per operand, `0x0140` to `0x0142`, the other bits of its
   `0x0100`, its operations 3 to 6; the newer Boolean's operations other than union and subtraction, its options,
   `0x012C` and `0x0140`; an animated operand; everything of a Loft (no file of 3ds Max's own to compare with).
 - Of [VRayPlane and Point](#vrayplane-and-point): a VRayPlane's UVs; how long a Point of a given `size` is drawn (its

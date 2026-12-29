@@ -35,7 +35,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Compound objects: a ProBoolean imports as the mesh 3ds Max last made of it, with its smoothing, materials and mapping.
   It was an empty. One whose stored mesh does not hold at frame 0 still is, with a line in the report. Its operands are
   not imported. A V-Ray mesh light that picks a ProBoolean emits that mesh too.
-- Compound objects: a Boolean of the older class imports as Blender's Boolean modifier, its second operand a hidden
+- Compound objects: a Boolean of the older class imports as Blender's Boolean modifier, the other operand a hidden
   child object: the same solid as in 3ds Max, though its faces can differ. It was an empty. One MaxDrop cannot build
   still is, with a line in the report that says why: most often an operand has an Edit Mesh above a Boolean. The newer
   Boolean class is not read.
