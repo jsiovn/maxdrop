@@ -181,7 +181,9 @@ class Checker:
 class Gradient:
     """A Gradient map's pattern x, a float: on the UV its Mapping places, wrapped to the tile, v (GRADIENT_LINEAR) or
     twice the distance from the tile's center (GRADIENT_RADIAL; past 1 toward the corners) (gradient_value). A
-    leaf: the ColorRamp or the Remaps above it hold the three sides."""
+    leaf: the ColorRamp or the Remaps above it hold the three sides. A Gradient Ramp's position too: u
+    (GRADIENT_ACROSS), twice the larger distance from the center along an axis (GRADIENT_BOX), the angle about it in
+    turns, 0 straight up (GRADIENT_SPIRAL), or radial."""
     mapping: Mapping = Mapping()
     kind: str = GRADIENT_LINEAR
 
@@ -210,7 +212,7 @@ class TileTint:
 class ColorRamp:
     """A float input through a ramp of constants: stops, (position, value) pairs with the position ascending, each
     value a color or a float of the graph's kind, joined by straight lines and flat past the ends (Blender's Color
-    Ramp, linear). A Gradient's three colors."""
+    Ramp, linear). A Gradient's three colors, a Gradient Ramp's flags."""
     input: object
     stops: tuple
 
@@ -319,8 +321,8 @@ class TextureGraphIR:
 
 class TexmapStats:
     """peeled {class name: map objects peeled}, unsupported {class name: map objects without a usable map below},
-    approximated {class name: procedural map objects drawn with Blender's own pattern}, issues [(object index,
-    reason)]."""
+    approximated {class name: procedural map objects drawn approximately (with Blender's own pattern, or a Gradient
+    Ramp without its noise or a flag's map)}, issues [(object index, reason)]."""
     __slots__ = ("peeled", "unsupported", "approximated", "issues")
 
     def __init__(self):

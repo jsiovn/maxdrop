@@ -342,8 +342,8 @@ class TestMaterials(unittest.TestCase):
                                       "  Wrappers peeled to their sub-material, by class: Shell Material 1"])
         self.assertNotIn("Not converted:", lines)
 
-    def test_maps_drawn_with_blenders_pattern(self):
-        """Procedural maps drawn with Blender's own pattern: a third line of the Approximated block, counted in
+    def test_maps_drawn_approximately(self):
+        """Procedural maps drawn approximately: a third line of the Approximated block, counted in
         approximated; an empty counter adds no line (test_text)."""
         rep = report.gather(box(), source="box.max")
         report.add_materials(rep, 1, {"VRayMtl": 1}, tex_stats=stats(
@@ -353,8 +353,8 @@ class TestMaterials(unittest.TestCase):
         self.assertEqual(rep.summary(), ("WARNING", "Imported box.max: 1 object, 1 mesh, 1 material; "
                                                     "2 approximated. See the text MaxDrop Report."))
         self.assertEqual(rep.text().split("\n")[-2:], [
-            "Approximated:", "  Procedural maps drawn with Blender's own pattern, by class: Noise 2"])
-        self.assertFalse(any("Blender's own pattern" in line for line in self.rep.text().split("\n")))
+            "Approximated:", "  Procedural maps drawn approximately, by class: Noise 2"])
+        self.assertFalse(any("Procedural maps" in line for line in self.rep.text().split("\n")))
 
     def test_texmap_stats_start_empty(self):
         self.assertEqual(texmaps.TexmapStats().approximated, collections.Counter())

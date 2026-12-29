@@ -154,7 +154,13 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   converted (an issue), another type is drawn linear (an issue), in a normal map's normal slot nothing (an issue);
   tiled it repeats per tile, with the gamma on it interpolates the linear colors (both measured: gradients,
   gradients_gamma).
-  Gradient Ramp has no rule: its flags are outside any parameter block (docs/FORMAT.md).
+- Gradient Ramp -> ColorRamp of its flags (the reader's gradient_ramp) by the position its type gives, linear, radial,
+  box or spiral on its UVGen's placement (gradient_value) or normal (the facing ratio), through a Remap where an
+  interpolation is not linear (maps_ramp: ramp_weight), or with a map on a flag a chain of Mixes by Remaps, under its
+  Output part, in MASK_MIXES; exact, not counted (measured with the gamma off: maxdrop-0nh.6). A flag's map that
+  converts to nothing is its color, and a noise is left out: approximated, counted, an issue each. Another type, a ramp
+  the reader refuses, more than RAMP_MAX_FLAGS flags and two different ones at one position leave the first image below
+  (an issue each); in a normal map's normal slot nothing (an issue).
 - Tiles -> Mix(tile side, mortar color) by a Tiles leaf on its UVGen's placement (maps_tiles: tiles_value, 3ds Max's
   formula of the layout, which a Brick Texture draws at the numbers of tiles_brick), its numbers from its old
   ParamBlock, not its preset; the tile side its color or its map; exact, not counted (measured: maxdrop-0nh.6). In a
@@ -208,7 +214,8 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   images are missing (_leveled).
 
 Each map object counts at most once in stats.peeled, stats.unsupported or stats.approximated (a procedural map
-drawn with Blender's own pattern), each issue once in stats.issues. The file
+drawn with Blender's own pattern, a Gradient Ramp without its noise or a flag's map), each issue once in stats.issues.
+The file
 comes from anywhere: a reference cycle, a chain deeper than MAX_DEPTH, a reference to an object that is not a map or
 a damaged object end that branch (an issue), a shared map is converted once (no blow-up through repeated
 references), and unreadable Placement, Output or BitmapInfo chunks take the defaults. Those chunks are read by
@@ -233,7 +240,7 @@ from .ids import (
     STORED_RGB, _AS_STORED, SRGB, NON_COLOR, LINEAR, EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ, MAX_DEPTH,
     TILE_CENTER, UV_ORIGIN,
     MAX_NODES, SRGB_GAMMA, GAMMA_TOLERANCE, SRGB_TWICE, FALLOFF, VRAY_DIRT, VRAY_COLOR2BUMP, OUTPUT, RGB_TINT, MIX,
-    RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, GRADIENT, TILES, NORMAL_BUMP,
+    RGB_MULTIPLY, COLOR_CORRECTION, COMPOSITE, CHECKER, NOISE, CELLULAR, GRADIENT, TILES, GRADIENT_RAMP, NORMAL_BUMP,
     CORONA_NORMAL, IMAGES,
     _NormalIds,
     NORMAL_MAPS,
@@ -259,6 +266,8 @@ from .ids import (
     CL_VARIATION, CL_SIZE, CL_SPREAD, CL_LOW, CL_MID, CL_HIGH, CL_TYPE, CL_FRACTAL, CL_ITERATION, CL_ROUGHNESS,
     CIRCULAR, CHIPS, CELL_TYPES, GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1, GD_MAP2, GD_MAP3, GD_ON1, GD_ON2, GD_ON3,
     GD_POS, GD_TYPE, GD_NOISE, GRADIENT_LINEAR, GRADIENT_RADIAL, GRADIENT_TYPES,
+    RP_TYPE, RP_NOISE, GRADIENT_ACROSS, GRADIENT_BOX, GRADIENT_SPIRAL, RAMP_NORMAL, RAMP_TYPES, RAMP_CUSTOM, EASE_IN,
+    EASE_IN_OUT, EASE_OUT, RAMP_STRAIGHT, RAMP_SOLID,
     TL_MORTAR, TL_TILE, TL_COUNT_U, TL_COUNT_V, TL_COLOR_VARIANCE, TL_GAP_V, TL_GAP_U, TL_SHIFT, TL_RANDOM_SHIFT,
     TL_HOLES, TL_FADE, TL_ROUGHNESS, TL_ROW_EDIT, TL_COLUMN_EDIT, TL_MORTAR_MAP, TL_TILE_MAP, TILES_FLAWS,
     NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN,
@@ -295,6 +304,7 @@ from .maps_pattern import (
     placed_uv, _pingpong, _square_wave, checker_value, checker_soft, gradient_value, _pattern_mapping,
     _checker, _gradient_pos, _gradient,
 )
+from .maps_ramp import RAMP_MAX_FLAGS, RAMP_STEPS, ramp_weight, _segment, _ramp_flags, _ramp_side, _gradient_ramp
 from .maps_tiles import (
     TILES_COUNT_MAX, TILES_SPAN, TILES_THIN, TILES_FADE, TilesBrick, _periods, _in_joint, tiles_value, tiles_brick,
     _tiles,

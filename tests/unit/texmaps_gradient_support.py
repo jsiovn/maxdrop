@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""What the Gradient and Tiles tests share: the evaluator of a converted pattern's graph in plain Python, and a
-fixture's renderMap samples."""
+"""What the Gradient, Gradient Ramp and Tiles tests share: the evaluator of a converted pattern's graph in plain
+Python, and a fixture's renderMap samples."""
 import json
 import os
 
@@ -28,10 +28,10 @@ def _curve(points, x):
     return _rgb(points[-1][1])
 
 
-def evaluate(n, u, v):
+def evaluate(n, u, v, cosine=None):
     """The RGB a texture graph of Constant, Gradient, Checker, Tiles, Remap, Mix and ColorRamp nodes gives at UV (u, v):
     the builder's nodes in plain Python (a float socket on a color input is its mean). A TileTint is the middle of its
-    ends: which tile gets which value is Blender's."""
+    ends: which tile gets which value is Blender's. cosine: N . V there, for a graph with a perpendicular Facing."""
     if isinstance(n, tx.Constant):
         return _rgb(n.value)
     if isinstance(n, tx.Gradient):
@@ -42,12 +42,16 @@ def evaluate(n, u, v):
         return (tx.tiles_value(n, u, v),) * 3
     if isinstance(n, tx.TileTint):
         return _lerp(_rgb(n.low), _rgb(n.high), 0.5)
+    if isinstance(n, tx.Facing) and n.mode == tx.PERPENDICULAR:
+        return (1.0 - abs(cosine),) * 3
+    if isinstance(n, tx.Invert):
+        return tuple(1.0 - c for c in evaluate(n.input, u, v, cosine))
     if isinstance(n, (tx.Remap, tx.ColorRamp)):
-        x = sum(evaluate(n.input, u, v)) / 3.0
+        x = sum(evaluate(n.input, u, v, cosine)) / 3.0
         return _curve(n.points if isinstance(n, tx.Remap) else n.stops, x)
     if isinstance(n, tx.Mix):
-        f = n.factor if n.mask is None else sum(evaluate(n.mask, u, v)) / 3.0
-        return _lerp(evaluate(n.a, u, v), evaluate(n.b, u, v), f)
+        f = n.factor if n.mask is None else sum(evaluate(n.mask, u, v, cosine)) / 3.0
+        return _lerp(evaluate(n.a, u, v, cosine), evaluate(n.b, u, v, cosine), f)
     raise AssertionError("not evaluated: %r" % (n,))
 
 
@@ -62,6 +66,13 @@ def line_samples(fixture):
     with open(os.path.join(FIXTURE_DIR, fixture + ".maps.jsonl"), encoding="utf-8") as fh:
         return {d["name"]: [s for line in d["lines"] for s in line["samples"]] for d in map(json.loads, fh)
                 if "lines" in d}
+
+
+def sphere_samples(fixture):
+    """{map name: its [x, y, r, g, b] sphere samples} of the same file, for the maps that have them: a sphere seen
+    without perspective, x and y in radii from its center."""
+    with open(os.path.join(FIXTURE_DIR, fixture + ".maps.jsonl"), encoding="utf-8") as fh:
+        return {d["name"]: d["sphere"] for d in map(json.loads, fh) if "sphere" in d}
 
 
 def deviation(graph, cells):

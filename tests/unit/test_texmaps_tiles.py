@@ -111,9 +111,9 @@ class Samples(unittest.TestCase):
         """No Tiles left without a rule or peeled, one drawn with Blender's own tints; no line of a Tiles."""
         stats = self.fixture.tex.stats
         self.assertEqual(stats.unsupported, collections.Counter(
-            {"Gradient Ramp": 10, "Speckle": 2, "Smoke": 1, "Splat": 1, "Stucco": 1}))
+            {"Speckle": 2, "Smoke": 1, "Splat": 1, "Stucco": 1}))
         self.assertEqual(stats.peeled, collections.Counter())
-        self.assertEqual(stats.approximated, collections.Counter({"Tiles": 1}))
+        self.assertEqual(stats.approximated, collections.Counter({"Tiles": 1, "Gradient Ramp": 1}))
         self.assertEqual([r for _i, r in stats.issues if r.startswith("Tiles")], [])
 
     def test_brick_values(self):

@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """_Textures: normal and bump maps, UVs, image texture nodes, crops and repeats."""
+import math
+
 import bpy
 
 from ...convert import texmaps as tx
@@ -238,21 +240,24 @@ class _Textures:
     def gradient(self, n, depth):
         """A Gradient leaf's pattern x, a float socket (texmaps.gradient_value, drawn): the UV placed as a Bitmap's
         (uv_transform: a Mapping node, two when turned), wrapped to the tile (Vector Math FRACTION), then its Y
-        (linear) or twice the distance of (x, y, 0) from (0.5, 0.5, 0) (radial: Separate / Combine XYZ drop the z a U
-        or V angle gives, Vector Math DISTANCE, Math MULTIPLY). Its map channel is 1 or more, as a Checker's."""
+        (linear), its X (across) or twice the distance of (x, y, 0) from (0.5, 0.5, 0) (radial: Separate / Combine XYZ
+        drop the z a U or V angle gives, Vector Math DISTANCE, Math MULTIPLY); box and spiral: from_center. Its map
+        channel is 1 or more, as a Checker's."""
         placed = uv_transform(n.mapping) or (((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),)
-        radial = n.kind == tx.GRADIENT_RADIAL
-        top = depth + (2 if radial else -1)  # the leaf's last node in column depth
+        radial, centered = n.kind == tx.GRADIENT_RADIAL, n.kind in (tx.GRADIENT_BOX, tx.GRADIENT_SPIRAL)
+        top = depth + (3 if centered else 2 if radial else -1)  # the leaf's last node in column depth
         vector = self.uv(n.mapping.channel, top + 3 + len(placed))
         for k, p in enumerate(placed):
             vector = self.placement(vector, p, top + 2 + len(placed) - k)
         frac = self.node("ShaderNodeVectorMath", top + 2)
         frac.operation = 'FRACTION'
         self.links.new(vector, _in(frac, "Vector"))
+        if centered:
+            return self.from_center(_out(frac, "Vector"), n.kind == tx.GRADIENT_SPIRAL, depth)
         sep = self.node("ShaderNodeSeparateXYZ", top + 1)
         self.links.new(_out(frac, "Vector"), _in(sep, "Vector"))
         if not radial:
-            return _out(sep, "Y")
+            return _out(sep, "X" if n.kind == tx.GRADIENT_ACROSS else "Y")
         comb = self.node("ShaderNodeCombineXYZ", depth + 2)
         for axis in "XY":
             self.links.new(_out(sep, axis), _in(comb, axis))
@@ -265,6 +270,38 @@ class _Textures:
         self.links.new(_out(dist, "Value"), _in(twice, "Value"))
         _in(twice, "Value_001").default_value = 2.0
         return _out(twice, "Value")
+
+    def from_center(self, vector, spiral, depth):
+        """A Gradient Ramp's position from the wrapped UV less the tile's center (Vector Math SUBTRACT): spiral, its
+        angle in turns less a quarter (Math ARCTAN2, MULTIPLY_ADD), wrapped (FRACT); box, twice the larger of its
+        absolute x and y (Vector Math ABSOLUTE, Math MAXIMUM, MULTIPLY)."""
+        center = self.node("ShaderNodeVectorMath", depth + 4)
+        center.operation = 'SUBTRACT'
+        self.links.new(vector, _in(center, "Vector"))
+        _in(center, "Vector_001").default_value = (0.5, 0.5, 0.0)
+        vector = _out(center, "Vector")
+        if not spiral:
+            size = self.node("ShaderNodeVectorMath", depth + 3)
+            size.operation = 'ABSOLUTE'
+            self.links.new(vector, _in(size, "Vector"))
+            vector = _out(size, "Vector")
+        sep = self.node("ShaderNodeSeparateXYZ", depth + (3 if spiral else 2))
+        self.links.new(vector, _in(sep, "Vector"))
+        both = self.node("ShaderNodeMath", depth + (2 if spiral else 1))
+        both.operation = 'ARCTAN2' if spiral else 'MAXIMUM'
+        for axis, identifier in zip("YX", ("Value", "Value_001")):  # ARCTAN2: y, then x
+            self.links.new(_out(sep, axis), _in(both, identifier))
+        scaled = self.node("ShaderNodeMath", depth + (1 if spiral else 0))
+        scaled.operation = 'MULTIPLY_ADD' if spiral else 'MULTIPLY'
+        self.links.new(_out(both, "Value"), _in(scaled, "Value"))
+        _in(scaled, "Value_001").default_value = 1.0 / math.tau if spiral else 2.0
+        if not spiral:
+            return _out(scaled, "Value")
+        _in(scaled, "Value_002").default_value = -0.25
+        turn = self.node("ShaderNodeMath", depth)
+        turn.operation = 'FRACT'
+        self.links.new(_out(scaled, "Value"), _in(turn, "Value"))
+        return _out(turn, "Value")
 
     def tiles(self, n, depth):
         """A Tiles leaf's pattern, a float socket: the Brick Texture's Fac, 0 on a brick and 1 on the mortar."""

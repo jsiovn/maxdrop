@@ -136,7 +136,9 @@ and Vector Math nodes), Bright/Contrast, gain, Gamma (a Vector Math ABSOLUTE bef
 Geometry node's Normal . Incoming), Checker (its UV turned, then tiled, by one or two Mapping nodes, through
 Separate XYZ, FLOOR, ADD and WRAP: 0 or 1; soft, per axis two PINGPONGs and their difference, multiplied),
 Gradient (its placed UV through Vector Math FRACTION and Separate XYZ: its Y, or radial twice the DISTANCE of its x
-and y from the tile's center), ColorRamp (a Color Ramp, linear, one element per stop),
+and y from the tile's center; a Gradient Ramp's position also its X, or box and spiral from the UV less the center:
+twice the MAXIMUM of its ABSOLUTE x and y, the FRACT of its ARCTAN2 in turns), ColorRamp (a Color Ramp, linear, one
+element per stop),
 Tiles (its placed UV through Vector Math FRACTION and a Mapping node, a Brick Texture's Fac) and TileTint (the Color of
 the same Brick Texture),
 Noise (its source point, the object's or world coordinates or a UV map, through a Mapping node, a Noise Texture,

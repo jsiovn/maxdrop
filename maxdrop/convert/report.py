@@ -98,7 +98,7 @@ class Report:
         self.displacements = collections.Counter()  # MOVED, BUMPED or SKIPPED -> materials; the last two have a line each
         self.maps_peeled = collections.Counter()  # class name -> map objects peeled to the map below
         self.maps_unsupported = collections.Counter()  # class name -> map objects without a usable map below
-        self.maps_approximated = collections.Counter()  # class name -> map objects drawn with Blender's own pattern
+        self.maps_approximated = collections.Counter()  # class name -> map objects drawn approximately
         self.sockets_skipped = collections.Counter()  # Principled input name -> materials that needed it
         self.textures_found = []  # [(lookup rule name, files found)] in lookup order
         self.textures_missing, self.texture_search_stopped, self.material_issues = [], [], []
@@ -115,7 +115,7 @@ class Report:
     @property
     def approximated(self):
         """How many things were converted only in part: wrappers peeled to a sub-material, maps to the map below,
-        procedural maps drawn with Blender's own pattern."""
+        procedural maps drawn approximately."""
         return sum(self.wrappers.values()) + sum(self.maps_peeled.values()) + sum(self.maps_approximated.values())
 
     @property
@@ -219,8 +219,7 @@ class Report:
             if self.maps_peeled:
                 lines.append("  Maps peeled to the map below them, by class: " + _counts(self.maps_peeled))
             if self.maps_approximated:
-                lines.append("  Procedural maps drawn with Blender's own pattern, by class: "
-                             + _counts(self.maps_approximated))
+                lines.append("  Procedural maps drawn approximately, by class: " + _counts(self.maps_approximated))
         if not self.left_out:
             if not self.approximated:
                 lines.append("Nothing was left out.")

@@ -54,6 +54,7 @@ NOISE = classids.NOISE
 CELLULAR = classids.CELLULAR
 GRADIENT = classids.GRADIENT
 TILES = classids.TILES
+GRADIENT_RAMP = classids.GRADIENT_RAMP
 NORMAL_BUMP = classids.NORMAL_BUMP
 CORONA_NORMAL = classids.CORONA_NORMAL
 IMAGES = (classids.BITMAP_TEX, classids.CORONA_BITMAP, classids.VRAY_BITMAP)  # map classes that are an image file
@@ -179,8 +180,16 @@ CELL_TYPES = {0: CIRCULAR, 1: CHIPS}
 # coords and 20 output are not read: the coords and output are parts)
 (GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1, GD_MAP2, GD_MAP3, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE,
  GD_NOISE) = range(12)
-GRADIENT_LINEAR, GRADIENT_RADIAL = "linear", "radial"  # Gradient kinds
+GRADIENT_LINEAR, GRADIENT_RADIAL = "linear", "radial"  # Gradient kinds; a Gradient Ramp's: radial and the three below
 GRADIENT_TYPES = {0: GRADIENT_LINEAR, 1: GRADIENT_RADIAL}
+# Gradient Ramp, the old ParamBlock at reference 1 (docs/FORMAT.md): 0 its type, 1 the noise amount (2 to 8 the noise's
+# other parameters; 9, 4 in every file, and 10, the Source Map switch of type 5, are not read); its flags are the
+# reader's gradient_ramp. The types with samples: 1 Box, 4 Linear (along u), 6 Normal, 8 Radial, 9 Spiral
+RP_TYPE, RP_NOISE = 0, 1
+GRADIENT_ACROSS, GRADIENT_BOX, GRADIENT_SPIRAL, RAMP_NORMAL = "across", "box", "spiral", "normal"
+RAMP_TYPES = {1: GRADIENT_BOX, 4: GRADIENT_ACROSS, 6: RAMP_NORMAL, 8: GRADIENT_RADIAL, 9: GRADIENT_SPIRAL}
+RAMP_CUSTOM = 0  # the ramp's interpolation: each flag's own; any other is a flag's code plus 1, for all of them
+EASE_IN, EASE_IN_OUT, EASE_OUT, RAMP_STRAIGHT, RAMP_SOLID = range(5)  # a flag's interpolation codes
 # Tiles, the old ParamBlock at reference 1 (docs/FORMAT.md; 10 the random seed, 11 lock gap symmetry, 14 show texture
 # swatches, 17 to 20 what a row or column edit does and 21 the preset are not read)
 (TL_MORTAR, TL_TILE, TL_COUNT_U, TL_COUNT_V, TL_COLOR_VARIANCE, TL_GAP_V, TL_GAP_U, TL_SHIFT, TL_RANDOM_SHIFT,
@@ -214,5 +223,5 @@ XYZ_SOURCES = reader_materials.XYZ_SOURCES  # stored coordinate source -> EXPLIC
 
 # the maps computed on the values the renderer holds in a gamma-off scene: at a color root in STORED under a Decode
 # (_convert_node), and those not a wrapper of their own (_wrapper_input) in a mask the mean of it decoded
-MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT)
+MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT, GRADIENT_RAMP)
 DISPLAY_MIXES = MASK_MIXES + (COLOR_CORRECTION, OUTPUT, RGB_TINT)

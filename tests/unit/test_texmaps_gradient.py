@@ -199,7 +199,7 @@ class GammaOffGradient(Checks):
 class FixtureGradients(unittest.TestCase):
     """procedurals' two Gradients (gamma off): converted (never unsupported, peeled or approximated, no line), their
     graphs under the Decode evaluated on the 16 x 16 cells of their renderMap samples (stored values) within
-    2 / 255. Its three Gradient Ramps stay without a rule."""
+    2 / 255. Its three Gradient Ramps: test_texmaps_ramp.py."""
 
     def test_procedurals(self):
         samples = {k: v for k, v in fixture_samples("procedurals").items() if k.startswith("FixtureGradient")}
@@ -209,7 +209,7 @@ class FixtureGradients(unittest.TestCase):
             for counter in (f.tex.stats.unsupported, f.tex.stats.peeled, f.tex.stats.approximated):
                 self.assertNotIn("Gradient", counter)
             self.assertFalse([r for _i, r in f.tex.stats.issues if r.startswith("Gradient '")])
-            self.assertEqual(f.tex.stats.unsupported["Gradient Ramp"], 3, "Gradient Ramp has no rule (it left M6)")
+            self.assertEqual(f.tex.stats.unsupported, collections.Counter({"Dent": 1}), "a Gradient Ramp has its rule")
             want = {"FixtureGradientLinear": (tx.GRADIENT_LINEAR, 0.3),
                     "FixtureGradientRadial": (tx.GRADIENT_RADIAL, 0.6)}
             for name, (kind, pos) in want.items():

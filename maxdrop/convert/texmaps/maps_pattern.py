@@ -13,8 +13,8 @@ from ..params import finite as _finite
 from .ids import (
     BUMP, CHECKER,
     CK_COLOR1, CK_COLOR2, CK_MAP1, CK_MAP2, CK_ON1, CK_ON2, CK_SOFTEN, GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1,
-    GD_MAP2, GD_MAP3, GD_NOISE, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE, GRADIENT_LINEAR, GRADIENT_RADIAL,
-    GRADIENT_TYPES, NORMAL,
+    GD_MAP2, GD_MAP3, GD_NOISE, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE, GRADIENT_ACROSS, GRADIENT_BOX, GRADIENT_LINEAR,
+    GRADIENT_RADIAL, GRADIENT_SPIRAL, GRADIENT_TYPES, NORMAL,
 )
 from .ir import Checker, ColorRamp, Constant, Gradient, Mix, Remap
 from .maps import _other_side, _own_output, _sides, WHITE
@@ -90,11 +90,18 @@ def gradient_value(gradient, u, v):
     distance from (0.5, 0.5) (radial, past 1 toward the corners), as the builder's nodes give it. Measured on the
     procedurals fixture's samples (tiling 1): color 3 at x = 0, color 2 at color2Pos, color 1 at x = 1. The UV turns
     before it tiles, as every UVGen's (placed_uv), and repeats per tile (fract): measured on gradients' tiled linear
-    and radial Gradients (maxdrop-em3.169; a mirror or a clamp does not fit the linear one)."""
+    and radial Gradients (maxdrop-em3.169; a mirror or a clamp does not fit the linear one). A Gradient Ramp's
+    positions, measured on procedurals' and procedurals_more's samples (maxdrop-0nh.6): x (across), 2 max(|x - 0.5|,
+    |y - 0.5|) (box), fract(atan2(y - 0.5, x - 0.5) / 2 pi - 0.25) (spiral), and the radial one."""
     x, y = (c - math.floor(c) for c in placed_uv(gradient.mapping, u, v))
     if gradient.kind == GRADIENT_RADIAL:
         return 2.0 * math.hypot(x - 0.5, y - 0.5)
-    return y
+    if gradient.kind == GRADIENT_BOX:
+        return 2.0 * max(abs(x - 0.5), abs(y - 0.5))
+    if gradient.kind == GRADIENT_SPIRAL:
+        turn = math.atan2(y - 0.5, x - 0.5) / math.tau - 0.25
+        return turn - math.floor(turn)
+    return x if gradient.kind == GRADIENT_ACROSS else y
 
 
 def _pattern_mapping(conv, m, walk, cls):
