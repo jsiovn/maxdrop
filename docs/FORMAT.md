@@ -7341,7 +7341,37 @@ stores 11 as 1 with mode 0 loads with it off): the mode alone tells the inner oc
 
 *In Blender* the Ambient Occlusion node has the same terms: Distance the radius, Inside mode 4, Only Local the same
 object only, its two results a mix of the two colors. Cycles describes it as cosine weighted with a hard end at the
-distance, which is distribution 1 with falloff 0; it has nothing for the other two. Not rendered here.
+distance, which is distribution 1 with falloff 0; it has nothing for the other two.
+
+MaxDrop draws a VRayDirt that way (maxdrop-0nh.25): a mix of its two sides by 1 - AO. A falloff n is drawn as a hard end
+at 1 / (1 + n) of the radius: at the distance x from a wall a direction meets it at t = x / s, s its sine toward the
+wall, so the occlusion summed over x is radius x (the mean of s) / (n + 1), and that share of the radius keeps the sum.
+Another distribution is drawn as 1. Rendered as the fixtures were, in Cycles of Blender 5.2 with 64 samples, from the
+materials the import makes of vray_utility_maps: the same boxes, camera and strips, the Base Color as an emission. The
+values compared are the stored ones, before the closing Gamma node (which is off the sRGB curve by up to 0.009 more):
+
+| Fixture | Setup | Largest of the 48 values | Their mean |
+|---|---|---|---|
+| FixtureDirt, FixtureDirtWide | wall | 0.0006 | 0.0001 |
+| FixtureDirtInner | wall; outer edge | 0.0001; 0.0004 | 0.0000 |
+| FixtureDirtInvert | wall; outer edge | 0.0006; 0.0000 | 0.0001; 0.0000 |
+| FixtureDirtSame | wall of another object; of the same mesh | 0.0001; 0.0006 | 0.0000; 0.0001 |
+| FixtureDirtMaps | wall | 0.0002 | 0.0000 |
+| FixtureDirtUniform | wall | 0.043 | 0.009 |
+| FixtureDirtFalloff | wall | 0.051 | 0.006 |
+| FixtureDirtUniformFalloff | wall | 0.054 | 0.008 |
+| FixtureDirtGrazing | wall | 0.113 | 0.024 |
+
+By the two formulas, not rendered, the share W itself is off by this much (the mean of the sixteen strips, the worst
+one): falloff 0.5 to 2 with distribution 1 0.015 to 0.017, 0.08; falloff 5 0.011, 0.09; distribution 2 0.015, 0.04; 5
+0.042, 0.11; 10 0.062, 0.17; 50 0.099, 0.31 (V-Ray's falls off much sooner). The Ambient Occlusion node alone gives the
+same W on Blender 4.2 and 4.5 in Cycles. EEVEE draws another occlusion: seen from an angle W is 0.26 (5.2) to 0.38 (4.2,
+4.5) beside the wall, where 0.47 is right, and 0.07 at 0.35 radii for 0.28; it finds only what is in the picture, looks
+inside with Inside, and ignores Only Local.
+
+Not converted, the VRayDirt peeled to its unoccluded side as before: modes 1 to 3, a radius of 0 or less, a falloff
+below 0 (a line each); a normal, bump or displacement input, and a VRayDirt that stores no radius (none V-Ray saved),
+without one. Its Output part is applied to the mix as a Falloff's is (not measured on a VRayDirt).
 
 **VRayCompTex** `(0x20D9613E, 0x2AF82B3C)`, block 0, no other reference: 0 sourceA, 1 sourceB, 2 operator, 3 multiplier (in
 most local files not stored; not committed: a new map has 1). With the colors A and B and their alphas a and b:
