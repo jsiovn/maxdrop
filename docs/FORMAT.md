@@ -2273,7 +2273,7 @@ container of `0x03E8` (12 `f32`, rows 1 to 4, row 4 the translation) and `0x03F2
 ### The older Boolean
 
 Reference slots: 0 and 1 the operands A and B, 2 and 3 their transform controllers, 4 an old ParamBlock. With no operand
-B picked, slots 1 and 3 are empty (3 local objects).
+B picked, slots 1 and 3 are empty (3 of the 217 local objects that are a node's, 55 more that are operands).
 
 - ParamBlock index 0 is the operation, one less than MAXScript's `boolObj.getBoolOp`: 0 union, 1 intersection, 2 A less
   B, 3 B less A (FixtureBoolUnion, FixtureBoolIntersect, FixtureBoolSubtract, FixtureBoolReverse). 4 is the cut, whose
@@ -2284,6 +2284,20 @@ B picked, slots 1 and 3 are empty (3 local objects).
 - `0x0100`: flags. `0xC` as a script makes it; in scratch saves of one change each bit `0x4` is off and `0x2000` on when
   the operands are shown in place of the result, `0x4` off and `0x1000` on when the hidden operands are shown too, and
   `0x10` replaces `0x8` under another update mode. All local objects show the result (`0xC` or `0xE`).
+- The 217 local nodes stand on 772 objects of the class, the others being operands: a Boolean is operand A of 442 and
+  operand B of 164. Operand A's controller is the identity in all of them, and no operand's controller has a key.
+
+`maxdrop/reader/compounds.py` reads this class: the operation, the operands with their controllers and names, B's matrix
+and the flags' bit `0x4`. It does not read the cut's type, `0x03F2`, the other flags, `0x0140`, `0x0142` and `0x0144`.
+`maxdrop/convert/scene/booleans.py` makes of it the operation in Blender's words and the operands' meshes in the space
+of the outermost Boolean, its node's object offset applied; "B less A" is A taken from B. It gives a reason instead for
+what no fixture shows or MaxDrop has no mesh of: a cut, an operation a controller holds, no operand B, the operands
+shown, an operand A off the identity, a transform controller with more than one key or of a class not read, more than 8
+Booleans inside each other, and an operand that is a shape, of a class without a mesh here, damaged, or under a modifier
+MaxDrop does not evaluate (above a Boolean that is an operand: any modifier). By these rules 25 of the 217 local nodes
+have a description. Of the others 112 have an Edit Mesh above an operand that is a Boolean and 9 another modifier on an
+operand that is not evaluated, 37 no operand B (34 of them on a Boolean that is an operand), 28 a shape as an operand, 6
+more than 8 levels or a class without a mesh here.
 
 ### ProBoolean
 
