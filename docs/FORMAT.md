@@ -7092,8 +7092,8 @@ blur does (renderMap with `filter:false` does not blur); which point Object XYZ 
 ### Gradient Ramp's curves, Tiles, Speckle, Smoke, Splat and Stucco
 
 procedurals_more (3ds Max 2020, gamma off; maxdrop-0nh.6) has one box per map, 21 maps of six classes; MaxDrop has a
-rule for Gradient Ramp and Tiles. `procedurals_more.maps.jsonl` has a line per box from the saved file loaded again, laid out as
-procedurals': 16 x 16 samples for Gradient Ramp and Tiles, 64 x 64 with `grid`, `footprint` (extent 10) and `stats`
+rule for Gradient Ramp and Tiles. `procedurals_more.maps.jsonl` has a line per box from the saved file loaded again,
+laid out as procedurals': 16 x 16 samples for Gradient Ramp and Tiles, 64 x 64 with `grid`, `footprint` (extent 10) and `stats`
 for the other four. Two keys are new. A 2D map has `lines`, finer rows and columns of the same renderMap: `along` (`u`
 or `v`, the axis that runs), `at` (the other coordinate), `samples` (`[u, v, r, g, b]`); 64 along u at v 0.3125 for a
 ramp, 256 along u at v 0.0625 and 0.3125 and 256 along v at u 0.0625 for a Tiles. FixtureRampNormal has `sphere`: the
@@ -7140,13 +7140,13 @@ point, and the interpolation goes on from there (FixtureRampMap, a Checker in th
 hangs below the flag's `JSubtex`; the reader gives it as one of the ramp's sub-maps. The old ParamBlock's parameter 10
 is `Source_Map_On` (a one-change save, not committed).
 
-*What MaxDrop draws* (maxdrop-0nh.24, `maxdrop/convert/texmaps/maps_ramp.py`): the position as nodes on the UV the coords
-place (turned, tiled, then wrapped to the tile), for Normal 1 - the `Facing` of a Layer Weight node (|N . V|, V the
-ray's direction: what a perspective view and a back face give in 3ds Max is not measured), its coords unread; then a
+*What MaxDrop draws* (maxdrop-0nh.24, `maxdrop/convert/texmaps/maps_ramp.py`): the position as nodes on the UV the
+coords place (turned, tiled, then wrapped to the tile), for Normal 1 - the `Facing` of a Layer Weight node (|N . V|, V
+the ray's direction: what a perspective view and a back face give in 3ds Max is not measured), its coords unread; then a
 Color Ramp of the flags by position. Where a segment is not Linear, a Float Curve before the Color Ramp bends the
-position to p + (p' - p) w(t) between the flags at p and p'. With a map on a flag, Mix(Mix(side 1, side 2), side 3) and so
-on, each by a Float Curve of the position. With the gamma off on the stored values under a Gamma node, as a Gradient;
-with it on on the linear colors, which is measured on a Gradient, not on a ramp.
+position to p + (p' - p) w(t) between the flags at p and p'. With a map on a flag, Mix(Mix(side 1, side 2), side 3) and
+so on, each by a Float Curve of the position. With the gamma off on the stored values under a Gamma node, as a Gradient;
+with the gamma on, on the linear colors, which is measured on a Gradient, not on a ramp.
 
 Rendered in Blender 5.2 as built by the importer (Cycles, one quad per sample, Normal on a sphere without perspective; a
 scratch script, not committed), the largest difference from the fixtures' samples:
@@ -7161,15 +7161,15 @@ scratch script, not committed), the largest difference from the fixtures' sample
 | FixtureRampSolid | 0.73 / 255 | | |
 
 Blender reads a Float Curve from a table of 256 entries. Against the formulas at 4,096 points along u that shows in two
-places: an Ease Out is up to 2.5 / 255 off in the first 1 / 400 of the ramp, and a Solid flag's edge is a blend 1 / 256 of
-the ramp wide, just before the next flag.
+places: an Ease Out is up to 2.5 / 255 off in the first 1 / 400 of the ramp, and a Solid flag's edge is a blend 1 / 256
+of the ramp wide, just before the next flag.
 
 - Noise is left out: a line, counted approximated.
 - A flag's map that converts to nothing: the flag's color, a line, counted approximated.
 - Two flags at one position: one flag when they are the same (4 of 303 ramps in 75 local scenes have such a pair, at 0).
   Which of two different ones comes first is not measured (no local ramp has them).
-- Those two, another type than the five above, a ramp the reader refuses (none of the 303) and more than 32 flags, what a
-  Color Ramp holds (at most 23 locally), leave the first image below the map, with a line.
+- Two different flags at one position, another type than the five above, a ramp the reader refuses (none of the 303) and
+  more than 32 flags, what a Color Ramp holds (at most 23 locally), leave the first image below the map, with a line.
 
 **Tiles** `(0x64035FB9, 0x69664CDC)` (DLL `bricks.dlt`): references 0 coords (a UVGen), 1 an old ParamBlock, 2 the
 mortar's map (a one-change save, not committed), 3 the tiles' map. Its parameters have no names in the oracle. The
@@ -7770,7 +7770,8 @@ Not shown by any fixture yet, so not stated above:
   Ramp, the factors of a Tiles' variance and the four 3D maps as formulas; Tiles' Random_Shift, Holes and
   Edge_Roughness, its Color_Variance, how far its Fade_Variance spreads at another value than 0.4, and an angle on its
   coords with unequal tiling; the direction V of the ramp's Normal type in a perspective view and its back faces; the
-  ramp's parameter 9 (4 in every file) and what a Source Map does.
+  ramp's parameter 9 (4 in every file) and what a Source Map does; a ramp with the gamma on; which of two different
+  flags at one position comes first.
 - Of [V-Ray's utility maps](#vraydirt-vraycomptex-and-vrayedgestex-measured): what V-Ray 5.2 does with a VRayDirt whose
   file has no mode (24) but invert_normal 1; its modes 1 to 3 on a surface that reflects, environment_occlusion,
   thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's

@@ -40,10 +40,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   the tiles' color gives each tile a shade of its own, not the same one as in 3ds Max. What is not converted (a fade
   variance over a map, a color variance, a random shift, holes, rough edges, row and column edits, a map on the mortar)
   is a line in the report.
-- Maps: a Gradient Ramp imports as nodes: its flags' colors or maps by position, its interpolations (Linear, Ease In, Ease
-  In Out, Ease Out, Solid, Custom) and the types Linear, Radial, Box, Spiral and Normal, as 3ds Max draws them. It was
-  replaced by the first image below it, or left out. Its noise is not drawn, with a line in the report; the other types
-  stay as they were, now with a line that names the type.
+- Maps: a Gradient Ramp imports as nodes: its flags' colors or maps by position, its interpolations (Linear, Ease In,
+  Ease In Out, Ease Out, Solid, Custom) and the types Linear, Radial, Box, Spiral and Normal, as 3ds Max draws them. It
+  was replaced by the first image below it, or left out. Its noise is not drawn, with a line in the report; the other
+  types stay as they were, now with a line that names the type.
 - Report: the line that counts Noise, Cellular and Tiles as "drawn with Blender's own pattern" now says "drawn
   approximately", as it also counts a Gradient Ramp without its noise.
 

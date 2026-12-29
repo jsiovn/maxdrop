@@ -215,9 +215,8 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
 
 Each map object counts at most once in stats.peeled, stats.unsupported or stats.approximated (a procedural map
 drawn with Blender's own pattern, a Gradient Ramp without its noise or a flag's map), each issue once in stats.issues.
-The file
-comes from anywhere: a reference cycle, a chain deeper than MAX_DEPTH, a reference to an object that is not a map or
-a damaged object end that branch (an issue), a shared map is converted once (no blow-up through repeated
+The file comes from anywhere: a reference cycle, a chain deeper than MAX_DEPTH, a reference to an object that is not
+a map or a damaged object end that branch (an issue), a shared map is converted once (no blow-up through repeated
 references), and unreadable Placement, Output or BitmapInfo chunks take the defaults. Those chunks are read by
 reader/materials.py (placement, xyz_source, output_invert, bitmap_gamma, mix_curve); what they hold is judged here.
 No bpy, no mathutils.
