@@ -134,7 +134,7 @@ def check_builder_tiles_inputs():
 def check_import_tiles():
     """procedurals_more imported: each FixtureTiles* a Mix of the tiles' side and the mortar's color by the Fac of one
     Brick Texture, at docs/FORMAT.md's values for the four layouts; the tint of FixtureTilesVariance, the Checker on
-    FixtureTilesMap's tiles; the report counts one Tiles drawn with Blender's own pattern, none without a rule."""
+    FixtureTilesMap's tiles; the report counts one Tiles drawn approximately, none without a rule."""
     from maxdrop.convert.colors import srgb_to_linear
     empty_scene()
     linear = [srgb_to_linear(c / 255) for c in (200, 100, 50)]
@@ -170,8 +170,8 @@ def check_import_tiles():
         text = bpy.data.texts.get("MaxDrop Report")
         body = text.as_string() if text is not None else ""
         counts = [line.strip() for line in body.splitlines() if line.startswith((
-            "  Procedural maps drawn with Blender's own pattern", "  Map classes without a map below "))]
-        check("import tiles: the report's counts", len(counts) == 2 and counts[0].endswith("by class: Tiles 1")
+            "  Procedural maps drawn approximately", "  Map classes without a map below "))]
+        check("import tiles: the report's counts", len(counts) == 2 and "Tiles 1" in counts[0]
               and "Tiles" not in counts[1] and "Tiles '" not in body, counts)
     finally:
         empty_scene()

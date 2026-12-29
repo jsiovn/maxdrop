@@ -107,6 +107,10 @@ def _sample_vector(socket, uv):
             return Vector([x * f for x, f in zip(v, _input(n, "Vector_001").default_value)])
         if n.operation == 'FRACTION':
             return Vector([x - math.floor(x) for x in v])
+        if n.operation == 'SUBTRACT':
+            return v - Vector(_input(n, "Vector_001").default_value)
+        if n.operation == 'ABSOLUTE':
+            return Vector([abs(x) for x in v])
         if n.operation == 'DISTANCE':
             return (v - Vector(_input(n, "Vector_001").default_value)).length
     if n.bl_idname == "ShaderNodeMapping":
@@ -124,7 +128,8 @@ def _math(operation, a, b, c):
     return {'PINGPONG': lambda: _pingpong(a, b), 'FLOOR': lambda: math.floor(a),
             'WRAP': lambda: a - (b - c) * math.floor((a - c) / (b - c)), 'MULTIPLY_ADD': lambda: a * b + c,
             'COMPARE': lambda: float(abs(a - b) <= max(c, 1e-5)), 'MULTIPLY': lambda: a * b,
-            'ADD': lambda: a + b, 'SUBTRACT': lambda: a - b,
+            'ADD': lambda: a + b, 'SUBTRACT': lambda: a - b, 'MAXIMUM': lambda: max(a, b),
+            'ARCTAN2': lambda: math.atan2(a, b), 'FRACT': lambda: a - math.floor(a),
             }[operation]()
 
 

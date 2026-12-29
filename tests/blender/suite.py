@@ -51,6 +51,7 @@ from .checks_displace import check_displace
 from .checks_displaced import check_displacement_failures, check_displacement_textures
 from .checks_displacement_output import check_builder_displacement, check_displacement_report
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
+from .checks_ramp import check_builder_ramp, check_import_ramp
 from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
 from .checks_tiles import check_builder_tiles, check_builder_tiles_inputs, check_import_tiles
 from .checks_two_sided import check_builder_two_sided
@@ -132,6 +133,8 @@ def main():
                                  ("builder tiles", check_builder_tiles),
                                  ("builder tiles inputs", check_builder_tiles_inputs),
                                  ("import tiles", check_import_tiles),
+                                 ("builder ramp", check_builder_ramp),
+                                 ("import ramp", check_import_ramp),
                                  ("builder mask mean", check_builder_mask_mean),
                                  ("builder saturation", check_builder_saturation),
                                  ("world shown sky", check_world_shown_sky),
