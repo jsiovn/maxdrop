@@ -31,6 +31,7 @@ from .checks_realworld import check_realworld
 from .checks_displaced import check_displaced, FIXTURES as DISPLACED
 from .checks_displacement_output import check_displacement_outputs
 from .checks_layers import check_layers_more, check_layers_nested, check_layers_render
+from .checks_selection_sets import is_set
 
 _spec = importlib.util.spec_from_file_location("maxdrop_test_placed", os.path.join(ROOT, "tests", "placed.py"))
 _placed = importlib.util.module_from_spec(_spec)
@@ -91,7 +92,7 @@ def run_fixture(path, modules):
         got = max_rows(world_of(ob), meters)
         check(label + ": world matrix", close(got, o["transform"], MATRIX_TOLERANCE),
               "%s vs %s" % (["%.6g" % v for v in got], o["transform"]))
-        homes = [c.name for c in ob.users_collection]
+        homes = [c.name for c in ob.users_collection if not is_set(c)]
         check(label + ": in its layer's collection", homes == [o["layer"]], str(homes))
         flags = (ob.hide_viewport, ob.hide_get(view_layer=view_layer), ob.hide_render, ob.hide_select)
         want = (o["hidden"], o["hidden"], not o["renderable"], o["frozen"])
@@ -269,7 +270,7 @@ def run_fixture(path, modules):
     order = [la["name"] for la in oracle["layers"]]
 
     def tree(col):
-        return [(c.name, tree(c)) for c in col.children]
+        return [(c.name, tree(c)) for c in col.children if not is_set(c)]
 
     def layer_tree(parent):  # Layer Manager order: every fixture makes a parent layer before its children
         return [(la, layer_tree(la)) for la in order if la in kept and parent_of[la] == parent]

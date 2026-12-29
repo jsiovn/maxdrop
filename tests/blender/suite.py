@@ -53,6 +53,9 @@ from .checks_displaced import check_displacement_failures, check_displacement_te
 from .checks_displacement_output import check_builder_displacement, check_displacement_report
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
 from .checks_ramp import check_builder_ramp, check_builder_ramp_touching, check_import_ramp
+from .checks_selection_sets import (
+    check_selection_sets, check_selection_sets_cleanup, check_selection_sets_flags, check_selection_sets_names,
+)
 from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
 from .checks_tiles import check_builder_tiles, check_builder_tiles_inputs, check_import_tiles
 from .checks_two_sided import check_builder_two_sided
@@ -217,6 +220,10 @@ def main():
                                      os.path.join(ROOT, "tests", "fixtures", "vray_mesh_light.max"))),
                                  ("boolean materials", lambda: check_boolean_materials(modules)),
                                  ("boolean cleanup", check_boolean_cleanup),
+                                 ("selection sets", check_selection_sets),
+                                 ("selection sets flags", check_selection_sets_flags),
+                                 ("selection sets names", check_selection_sets_names),
+                                 ("selection sets cleanup", check_selection_sets_cleanup),
                                  ("displace", check_displace),
                                  ("displacement failures", check_displacement_failures),
                                  ("displacement textures", check_displacement_textures),

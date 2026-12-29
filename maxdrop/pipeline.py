@@ -6,7 +6,8 @@
 # the earlier changes.
 # Modified for MaxDrop, 2026-12-24 (jsiovn). The World is made from the environment's background
 # color or map, V-Ray's environment overrides, a Skylight and a VRaySky too.
-# Modified for MaxDrop, 2026-12-29 (jsiovn). The scene description gets the option Proxies.
+# Modified for MaxDrop, 2026-12-29 (jsiovn). The scene description gets the option Proxies. The named selection sets'
+# collections get their members.
 
 """The import pipeline: a file read (in a worker thread from a window), its scene built in steps, and _Run,
 which drains them, reports and removes what a cancelled run made."""
@@ -259,8 +260,7 @@ def _remove(cols, before):
     before the build}) that nothing uses, and every Text made since (an IES light's: a new Text has a fake user)."""
     for ob in list(cols.root.all_objects):
         bpy.data.objects.remove(ob)
-    for col in list(cols.layers.values()) + [cols.root]:
-        bpy.data.collections.remove(col)
+    cols.remove()
     for kind in _MADE:  # meshes and curves first: they free their materials, a removed material its images
         blocks = getattr(bpy.data, kind)
         for block in [b for b in blocks if b.as_pointer() not in before[kind] and not b.users]:
@@ -486,6 +486,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
         finally:
             spread.close()
         kept = build_objects.track_targets(desc, built) if opts.keep_targets else []
+        build_collections.link_sets(cols, built.objects)
         build_collections.finish(cols, view_layer)
         if desc.world is not None and earlier is None:
             world_issue = _make_world(scene, desc, builder, opts.light_strength, axis.to_3x3(), world)
@@ -683,8 +684,7 @@ class _Run:
         for cols in self._made:
             for ob in list(cols.root.all_objects):
                 bpy.data.objects.remove(ob)
-            for col in list(cols.layers.values()) + [cols.root]:
-                bpy.data.collections.remove(col)
+            cols.remove()
         self._made = []
         camera, values, world, exposure = self._render
         _restore_world(self.scene, world, self.world)  # before the removal: a World the run made then has no user

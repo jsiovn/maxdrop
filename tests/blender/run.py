@@ -179,6 +179,11 @@ heights V-Ray and Corona gave; the report's counts; an image that does not load,
 failures on descriptions made there.
 particle_flow: the floor is the one object, the 13 nodes of the flow are counted in the report (the oracle's nodes an
 import does not place are left out of every comparison: tests/placed.py).
+selection sets (checks_selection_sets.py): compounds_helpers' two named selection sets as collections of linked objects by
+their exact names, members and order, excluded from the view layer; every object shown, hidden and rendered as in the
+same import without the sets, there and on layers_nested, layers_more and layers_flags with a set of every node; names
+Blender makes unique or cuts; no collection left by a cancelled, undone or failed import. The collections of an object
+and the tree of the layers are compared without the sets' everywhere else.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and
