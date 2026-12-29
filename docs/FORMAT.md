@@ -2217,20 +2217,26 @@ around it:
   f): 3ds Max divides by another height there (FixtureCCyl17: 1.147 at z 19.5, h 22, f 2.5). In file units with
   Real-World Map Size, both without a division.
 - The "+ 4 f" and the last vertex at 1 are 3ds Max's own; FixtureCBox alone shows them (length 20, width 30, f 3, one
-  segment a side; exact to 7 digits), FixtureCBoxSharp has a fillet of 0. No fixture has a mapped box of several
-  segments without Real-World Map Size.
+  segment a side, three fillet segments; exact to 7 digits), FixtureCBoxSharp has a fillet of 0. Other rules fit it as
+  well, such as "+ (fillet segments + 1) f", or the whole last side stretched to 1.
 
 **What MaxDrop does not build**, each a line in the report:
 
-- A placeholder: a fillet past the limits above or below 0 (seen on 7 of the 111 local ChamferBoxes, on no ChamferCyl),
-  a segment count below 1, sides below 3, a length, width, radius or height of 0, one but the height below 0. 3ds Max
-  changes such a parameter before it builds; its mesh was not compared.
+- A placeholder: a fillet past the limits above (seen on 7 of the 111 local ChamferBoxes, at more than twice the limit;
+  on no ChamferCyl) or below 0, a segment count below 1, sides below 3, a length, width, radius or height of 0, one but
+  the height below 0, a ChamferBox of 0.01 file units or less on a side (its fillet's limit is 0 or below). What 3ds Max
+  makes of such a file was not looked at.
 - A placeholder: a Slice whose two angles are the same, or with a height below 0. No fixture shows one, and none of the
   147 local ChamferCyls has a Slice.
 - Without UVs ("primitive: mapping coordinates are not built"): a height below 0 with mapping on. The four fixture
   objects of such a height have mapping off. The mesh itself is compared.
-- Built, but not compared: Real-World Map Size on a ChamferCyl without Slice (24 of the 147). It follows the sliced one's
-  rule.
+- Built, but not compared:
+  - U on the side of a mapped ChamferBox without Real-World Map Size that has several segments along its length or width,
+    or a number of fillet segments other than 3 (32 of the 81 mapped local ones): FixtureCBox's rule. The two other rules
+    above differ from it by a few hundredths.
+  - Real-World Map Size on a ChamferCyl without Slice (24 of the 147): the sliced one's rule.
+  - A fillet at its limit, where a cap or the side has no size left. With Slice the V of the axis' vertices grows without
+    bound as h - 2 f nears 0; MaxDrop takes 0 where that is below a millionth of h.
 
 ## Compound objects
 
@@ -7496,8 +7502,8 @@ Not shown by any fixture yet, so not stated above:
   compare with); the upper bits of `0x1035`'s last byte (as a signed byte -8 in the fixture, 0 and -88 too in files
   not committed), `0x2000`, `0x2010` and `0x2020`. A Star with both radii 0 and fillets, where 3ds Max leaves its
   fillets' knots on +X. Of Helix, Star and Donut: their `0x7FC2`.
-- Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): the UVs under a negative height; a Slice of a whole turn or
-  under a negative height; whether the 0.005 of the fillet's limit follows the system unit.
+- Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): the UVs under a negative height and of a ChamferBox's side in
+  several segments; a Slice of a whole turn or under a negative height; a fillet at its limit; whether the 0.005 of the fillet's limit follows the system unit.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
   classes than Edit Spline, Edit Mesh, Edit Poly and Skin; how the gizmo controller combines with the context matrix
   on the classes no fixture shows it for (shown for UVW Map, Symmetry, the FFDs and XForm); a context without

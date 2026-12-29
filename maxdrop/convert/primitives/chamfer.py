@@ -19,22 +19,23 @@ _COUNTS = {"length_segs": 1, "width_segs": 1, "height_segs": 1, "fillet_segs": 1
 
 def _chamfer_check(p, issues):
     """Whether the mapping of p, a ChamferBox or ChamferCyl, is built (an issue where it is asked for and is not).
-    PrimitiveError for what no mesh of 3ds Max's shows: 3ds Max raises a count too low and cuts a fillet too large
-    where the parameters stand; one that is in a file is refused, not made to fit here."""
+    PrimitiveError for what no mesh of 3ds Max's shows. 3ds Max cuts a fillet too large when it is set; one a file holds
+    is refused, not cut here."""
     v = p.values
     for key, least in _COUNTS.items():
         if key in v and v[key] < least:
             raise PrimitiveError("%s %d is not built (less than %d)" % (key.replace("_", " "), v[key], least))
     for key in ("length", "width", "radius", "height", "fillet"):
-        size = v.get(key, 1.0)
-        if (size < 0.0 and key != "height") or (size == 0.0 and key != "fillet"):
-            raise PrimitiveError("%s %g is not built" % (key, size))
+        if key in v and ((v[key] < 0.0 and key != "height") or (v[key] == 0.0 and key != "fillet")):
+            raise PrimitiveError("%s %g is not built" % (key, v[key]))
     if p.class_id == classids.CHAMFER_BOX:
-        limit = min(p.length, p.width, abs(p.height)) / 2 - _BOX_MARGIN
+        half, key = min((abs(v[key]) / 2, key) for key in ("length", "width", "height"))
+        limit = half - _BOX_MARGIN
+        if limit < 1e-6 * half:
+            raise PrimitiveError("%s %g is not built (too thin for 3ds Max's fillet limit)" % (key, v[key]))
     else:
-        limit = min(p.radius, abs(p.height) / 2)
-    # a fillet at the limit is in the file in single precision
-    if p.fillet > limit and not math.isclose(p.fillet, limit, rel_tol=1e-6):
+        half = limit = min(p.radius, abs(p.height) / 2)
+    if p.fillet > limit + 1e-6 * half:  # one at the limit is in the file in single precision, as the sizes are
         raise PrimitiveError("fillet %g is not built (past 3ds Max's limit, %g)" % (p.fillet, limit))
     if v.get("slice"):
         turn = (p.slice_from - p.slice_to) % _TAU
@@ -98,28 +99,34 @@ def _between(b, group, ids, uv, rows, steps, corners=(0, 1, 2, 3)):
             np.stack([_stack(np, u[x], v[x]) for x in at], axis=-2).reshape(-1, n, 2))
 
 
+def _box_ring(np, p):
+    """The points of a ring of the profile around a ChamferBox, from the back left corner counterclockwise, the first
+    again at the end: the point of the cap's grid each lies out of (i along X, j from the back) and the way out (x, y).
+    At each upright edge a quarter circle, then the points inside a side."""
+    nx, ny = p.width_segs, p.length_segs
+    sin, cos = _quarter(np, p)
+    corner = np.ones(len(sin), dtype=np.int64)
+    parts = []
+    for ci, cj, ex, ey, si, sj, n in ((0, 0, -sin, cos, 0, 1, ny), (0, ny, -cos, -sin, 1, 0, nx),
+                                      (nx, ny, sin, -cos, 0, -1, ny), (nx, 0, cos, sin, -1, 0, nx)):
+        t = np.arange(1, n, dtype=np.int64)
+        parts += [(ci * corner, cj * corner, ex, ey),
+                  (ci + si * t, cj + sj * t, np.full(n - 1, float(-sj)), np.full(n - 1, float(-si)))]
+    return [np.append(np.concatenate(x), x[0][0]) for x in zip(*parts)]
+
+
 def _chamfer_box(b, p):
     """The top cap a grid from the back left corner, row by row to the front; around it the rings of the profile's
-    levels, from there counterclockwise: at each upright edge a quarter circle, then a side's segments; the bottom cap
-    a grid from the front right corner. A cap's corner and the quarter circle beside it make a fan. UV: caps and
-    fillets flat over the box's size (V mirrored below), the side's U along the chords of its ring."""
+    levels (_box_ring); the bottom cap a grid from the front right corner. A cap's corner and the quarter circle
+    beside it make a fan. UV: caps and fillets flat over the box's size (V mirrored below), the side's U along the
+    chords of its ring."""
     np = b.np
     w, ln, f = p.width, p.length, p.fillet
     nx, ny, nf, nh = p.width_segs, p.length_segs, p.fillet_segs, p.height_segs
     group = 1 if p.smooth else 0
-    (sin, cos), (out, z) = _quarter(np, p), _profile(np, p)
+    out, z = _profile(np, p)
     levels = len(z)
-    # the ring: the cap's point (i along X, j from the back) each of its points lies out of, and the way out
-    ones, i, j, dx, dy = np.ones(nf + 1, dtype=np.int64), [], [], [], []
-    for ci, cj, ex, ey, si, sj, n in ((0, 0, -sin, cos, 0, 1, ny), (0, ny, -cos, -sin, 1, 0, nx),
-                                      (nx, ny, sin, -cos, 0, -1, ny), (nx, 0, cos, sin, -1, 0, nx)):
-        t = np.arange(1, n, dtype=np.int64)  # the side after the corner, its ends the two corners' own
-        i += [ci * ones, ci + si * t]
-        j += [cj * ones, cj + sj * t]
-        dx += [ex, np.full(n - 1, float(-sj))]
-        dy += [ey, np.full(n - 1, float(-si))]
-    i, j, dx, dy = (np.concatenate(x) for x in (i, j, dx, dy))
-    i, j, dx, dy = (np.append(x, x[0]) for x in (i, j, dx, dy))  # closed
+    i, j, dx, dy = _box_ring(np, p)
     x0, y0 = w / 2 - f, ln / 2 - f  # the caps' corners
 
     def cap(i, j):
@@ -145,7 +152,7 @@ def _chamfer_box(b, p):
         return (x + w / 2) * su, (ln / 2 - y) * sv
 
     around = np.concatenate(((0.0,), np.hypot(np.diff(px[nf]), np.diff(py[nf])))).cumsum()
-    if not p.real_world:  # 3ds Max's own: it divides by four fillets more and ends the last step at 1
+    if not p.real_world:  # 3ds Max's own, seen on one box of one segment a side: over four fillets more, the end at 1
         around /= around[-1] + 4 * f
         around[-1] = 1.0
     side = around, _side_v(np, p, nf, levels)[:, None]

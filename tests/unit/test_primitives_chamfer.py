@@ -35,6 +35,7 @@ if _PKG not in sys.modules:
 cfb = importlib.import_module(_PKG + ".reader.cfb")
 classids = importlib.import_module(_PKG + ".reader.classids")
 geometry = importlib.import_module(_PKG + ".reader.geometry")
+pblock = importlib.import_module(_PKG + ".reader.pblock")
 scene = importlib.import_module(_PKG + ".reader.scene")
 polygons = importlib.import_module(_PKG + ".convert.polygons")
 prim = importlib.import_module(_PKG + ".convert.primitives")
@@ -241,6 +242,27 @@ class HandMade(unittest.TestCase):
                 ("ChamferBox", dict(BOX, fillet=-1.0), "^fillet -1 is not built$")):
             with self.subTest(cls=cls, sizes=sizes):
                 self._refused(line, cls, sizes)
+
+    def test_a_fillet_at_the_limit_of_a_thin_box_is_built(self):
+        """Its rounding is that of the size, much larger than the limit."""
+        height, fillet = (float(numpy.float32(x)) for x in (0.0102, 0.0001))
+        data, _issues = prim.build(_params("ChamferBox", BOX, height=height, fillet=fillet))
+        self.assertTrue(numpy.isfinite(data.positions).all())
+
+    def test_a_box_too_thin_for_a_limit_names_its_size(self):
+        """Half of 0.01 less 0.005 leaves no fillet, not even 0: what 3ds Max makes of it no fixture shows."""
+        for key, size in (("height", 0.008), ("height", -0.008), ("height", float(numpy.float32(0.01))),
+                          ("width", 0.004), ("length", 0.01)):
+            with self.subTest(key=key, size=size):
+                self._refused(r"^%s %g is not built \(too thin for 3ds Max's fillet limit\)$" % (key, size),
+                              "ChamferBox", BOX, **{key: size, "fillet": 0.0})
+
+    def test_a_parameter_a_controller_holds_is_refused(self):
+        """In a ParamBlock2; the old block: test_primitives_2017.py."""
+        for cls, class_id in CLASSES.items():
+            for pid, _k, _d, _m in prim._SPECS[class_id][1].values():
+                with self.assertRaisesRegex(prim.PrimitiveError, r"^parameter %d is animated" % pid):
+                    prim.params_of(class_id, Block({pid: pblock.Animated(7)}))
 
     def test_a_size_of_0_or_below_is_refused(self):
         for cls, sizes, keys in (("ChamferBox", BOX, ("length", "width")), ("ChamferCyl", CYL, ("radius",))):
