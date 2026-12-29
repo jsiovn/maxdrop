@@ -66,7 +66,7 @@ def texture_graphs(ir, tex):
             if g is not None:
                 out[name] = g
     if ir.displacement is not None:  # a height, as a data input reads the map: never a Bump's
-        g = tex.convert(ir.displacement.map, DATA)
+        g = tex.convert(ir.displacement.map, DATA, shaded=False)
         if g is not None:
             out["displacement"] = g
     return out

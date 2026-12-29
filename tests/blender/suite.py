@@ -55,6 +55,7 @@ from .checks_ramp import check_builder_ramp, check_builder_ramp_touching, check_
 from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
 from .checks_tiles import check_builder_tiles, check_builder_tiles_inputs, check_import_tiles
 from .checks_two_sided import check_builder_two_sided
+from .checks_vray_maps import check_builder_dirt, check_import_dirt
 from .checks_world import (
     check_split_tree, check_world_background, check_world_map, check_world_map_dome, check_world_map_lost,
     check_world_override_alone, check_world_overrides, check_world_skylight, check_world_skylight_map,
@@ -136,6 +137,7 @@ def main():
                                  ("builder ramp", check_builder_ramp),
                                  ("builder ramp touching", check_builder_ramp_touching),
                                  ("import ramp", check_import_ramp),
+                                 ("builder dirt", check_builder_dirt), ("import dirt", check_import_dirt),
                                  ("builder mask mean", check_builder_mask_mean),
                                  ("builder saturation", check_builder_saturation),
                                  ("world shown sky", check_world_shown_sky),

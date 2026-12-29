@@ -37,7 +37,7 @@ from .values import (
 )
 from .maps import _black_white, CORONA_RENDERER, WHITE
 from .maps_pattern import checker_soft
-from .dispatch import _KEEP, _PEEL
+from .dispatch import _KEEP
 
 
 class TexmapConverter:
@@ -55,7 +55,8 @@ class TexmapConverter:
         self.corona = renderer is not None and tuple(renderer) == CORONA_RENDERER
         self.stats = TexmapStats()
         self._counted, self._done, self._reported = set(), {}, set()
-        self._nodes, self._firsts = {}, {}  # keyed (object, kind, depth)
+        self._nodes, self._firsts = {}, {}  # keyed (object, kind, depth), _nodes with shaded too
+        self.shaded = True  # whether what is converted now is drawn where the surface is shaded (convert)
         self._walks = []  # the walks being filled, innermost last: where a controller's line goes
 
     def _heard(self, index, line):
@@ -111,12 +112,38 @@ class TexmapConverter:
             self._counted.add(m.index)
             counter[self._class_name(m)] += 1
 
-    def convert(self, ref, kind, value=None):
+    def convert(self, ref, kind, value=None, shaded=True):
         """The TextureGraphIR of a materials.MapRef in an input of that kind whose own value is value; None when no
-        usable map drives it."""
-        key = (ref, kind, value)
-        if key in self._done:
-            return self._done[key]
+        usable map drives it. shaded: False for a displacement, which moves the surface before it is shaded: no
+        occlusion is known there, so a VRayDirt is peeled."""
+        shaded = shaded or not self._holds(ref.index, VRAY_DIRT)  # all else is the same graph, its nodes shared
+        key = (ref, kind, value, shaded)
+        if key not in self._done:
+            self.shaded = shaded
+            try:
+                self._done[key] = self._converted(ref, kind, value)
+            finally:
+                self.shaded = True
+        return self._done[key]
+
+    def _holds(self, i, class_id):
+        """Whether map object i is of that class or has one of it below."""
+        seen, stack = set(), [i]
+        while stack:
+            i = stack.pop()
+            if i is None or i in seen or self.graph.superclass(i) != classids.SC_TEXMAP:
+                continue
+            seen.add(i)
+            try:
+                m = self.graph.get(i)
+            except ChunkError:
+                continue
+            if ClassId(*m.class_id) == class_id:
+                return True
+            stack.extend(m.children)
+        return False
+
+    def _converted(self, ref, kind, value):
         walk = _Walk()
         # a gamma-off color input mixed with its own value by an amount below 1: V-Ray mixes the stored values and the
         # display-referred scene shows the result decoded (maxdrop-6n0.6.18), as a Mix at a color root; a scale (a
@@ -142,7 +169,6 @@ class TexmapConverter:
                 root = self._slot(image, ref, kind, value, walk) if image is not None else None
             if root is not None:
                 out = TextureGraphIR(root, kind, walk.approximated, tuple(walk.issues))
-        self._done[key] = out
         return out
 
     def _slot(self, root, ref, kind, value, walk):
@@ -191,14 +217,15 @@ class TexmapConverter:
 
     def _node(self, i, kind, walk, depth, chain):
         """The node of map object i in an input of that kind, None when nothing usable is there. Converted once per
-        (object, kind, depth): the same map reached again shares the node, its issues and its approximation."""
+        (object, kind, depth, shaded): the same map reached again shares the node, its issues and its
+        approximation."""
         # The key leaves out the chain, so a map met first through a cycle keeps the branch the cycle cut, also where
         # it is reached again without one: order-dependent, and only in a scene that has a cycle. Keying on the chain
         # (or not caching a cut) would make a shared map cost one conversion per path to it, not one in all
         # (test_shared_maps_do_not_blow_up).
         if i is None:
             return None
-        key = (i, kind, depth)
+        key = (i, kind, depth, self.shaded)
         hit = self._nodes.get(key)
         if hit is None:
             sub = _Walk()
@@ -217,6 +244,8 @@ class TexmapConverter:
             return self._image(m, kind, walk)
         if key in NORMAL_MAPS:
             return self._normal(m, NORMAL_MAPS[key], kind, walk, depth, chain)
+        if key == VRAY_DIRT and self.corona:  # Corona 12 does not render it: white, its map on or off, exact, so not
+            return self._swatch(WHITE, kind)  # counted (maxdrop-6n0.6.23: a light material's texmap; other slots assumed)
         rule = _KEEP.get(key)
         if rule is not None:
             mixes = key in MASK_MIXES or (key == CHECKER and checker_soft(m))
@@ -227,15 +256,6 @@ class TexmapConverter:
                     return self._decoded_mask(node, walk, depth, chain)
                 return self._decoded(node, walk, depth, chain)
             return rule(self, m, kind, walk, depth, chain)
-        if key == VRAY_DIRT and self.corona:  # what Corona 12 renders, not a peel (_vray_dirt)
-            return self._swatch(WHITE, kind)
-        rule = _PEEL.get(key)
-        if rule is not None:
-            node = rule(self, m, kind, walk, depth, chain)
-            if node is not None:
-                walk.approximated = True
-                self._count(self.stats.peeled, m)
-            return node
         return self._peel_to_image(m, kind, walk, depth, chain, "no bitmap below")
 
     def _decoded(self, node, walk, depth, chain):

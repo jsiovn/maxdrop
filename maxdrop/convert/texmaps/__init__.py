@@ -77,17 +77,18 @@ in both modes: a Falloff of greys 40 / 220 at facing ratio 0.5 0.510, brightness
 color input mixes the input's own value as stored with its map in STORED, under one Decode (a VRayMtl
 self-illumination of 40 with a VRayColor 220 at 50 % 0.510; a Standard's Diffuse Level other than 1 on its diffuse
 map, a scale, keeps the decoded mix, while _leveled's diffuse at level 1 takes the stored one: neither measured with
-an amount; an amount of 0 is the value alone). Inside a mask such a mix (MASK_MIXES: a Mix, Composite, CoronaMix or Falloff, not
-black to white) is computed on the held values too, and the mask is the mean of it decoded (Decode mean; a Mix of greys
-40 / 220 at 50 % as a mask 0.510, shown 0.223).
+an amount; an amount of 0 is the value alone). Inside a mask such a mix (MASK_MIXES: a Mix, Composite, CoronaMix,
+Falloff or VRayDirt, not black to white) is computed on the held values too, and the mask is the mean of it decoded
+(Decode mean; a Mix of greys 40 / 220 at 50 % as a mask 0.510, shown 0.223).
 
 The graph's nodes (frozen dataclasses): Image (an image map: the file as the scene stores it, the one the texture lookup
 found, Mapping, Crop, TexOutput, color space, gamma, alpha), Constant, Invert, Decode (a gamma-off color mixed on
 stored values, shown decoded), Mix(a, b, factor, mask), Multiply,
 Blend (an arithmetic operation, optionally in a gamma space),
 ColorCorrect (with its rewiring), Composite (CompositeLayers bottom first: node, opacity, blend mode, mask), Facing
-(a Falloff's ratio), Checker (a Checker's 0 / 1 pattern on its placement), Gradient (a Gradient's linear or radial
-pattern on its placement), Tiles (a Tiles map's 0 / 1 layout on its placement) and TileTint (one value per tile of
+(a Falloff's ratio), Occlusion (the share of the directions blocked within a distance: a VRayDirt's), Checker (a
+Checker's 0 / 1 pattern on its placement), Gradient (a Gradient's linear or radial pattern on its placement), Tiles (a
+Tiles map's 0 / 1 layout on its placement) and TileTint (one value per tile of
 it), ColorRamp (a float through a ramp of constants), Noise and Cellular (a 3D map's
 pattern on its Coordinates, lengths in meters, UV units on a map channel),
 Remap (a float through a polyline: a Falloff's mix curve), Smoothstep (a Mix's curve on its
@@ -181,14 +182,20 @@ files, the map angle kept, a height map in a bump slot a Bump node instead of dr
   Voronoi Texture (circular: the squared F1 over spread, chips: 1 - the distance to the edge to the power 0.6 over
   spread), fractal as octaves. Its scale, powers and gains are measured (maxdrop-o53.3.10: CELL_SCALE,
   CIRCULAR_POWER, CIRCULAR_GAIN, CHIPS_POWER, CHIPS_GAIN), the pattern itself is Blender's.
-- Peeled to the first usable map below, an approximation counted by class: VRayDirt (the unoccluded map when on,
-  else the unoccluded color), VRayColor2Bump (its map). An Output or RGB Tint without a map (or with it off) is
-  drawn as over a white map, its own Output or tint applied; a VRayColor2Bump without a map (it has no switch) is
-  the constant (0.5, 0.5, 1); neither is counted (3ds Max 2020 renderMap and V-Ray 5.2 renders with the gamma off,
-  maxdrop-em3.76; V-Ray with the gamma on and Corona 12 render the same, maxdrop-em3.127; Corona renders an
-  Output's map with its switch off, which a scene saved with Corona as its renderer keeps). In a normal map's normal
-  slot that color as stored, drawn: V-Ray tilts the normal by the white as by a white map, (0.5, 0.5, 1) is flat
-  (maxdrop-em3.128).
+- VRayDirt -> Mix(unoccluded side, occluded side) by an Occlusion within its radius (maps_vray), a side its color, its
+  map or the two by the map's amount, the radius times the mean of its map by its amount; under its Output part, in
+  MASK_MIXES. Exact for distribution 1 and falloff 0, V-Ray's defaults (maxdrop-0nh.7, maxdrop-0nh.25: docs/FORMAT.md),
+  else approximated, counted, an issue: another distribution is drawn as 1, a falloff n as a hard end at 1 / (1 + n) of
+  the radius. Peeled to its unoccluded side (the map when on, else the color), counted as below: with an issue the modes
+  that occlude reflections and a radius or falloff that is not usable; without one a normal, bump or displacement input
+  (TexmapConverter.convert's shaded) and a VRayDirt that stores no radius. White in a scene that renders with Corona.
+- Peeled to the first usable map below, an approximation counted by class: VRayColor2Bump (its map). An Output or RGB
+  Tint without a map (or with it off) is drawn as over a white map, its own Output or tint applied; a VRayColor2Bump
+  without a map (it has no switch) is the constant (0.5, 0.5, 1); neither is counted (3ds Max 2020 renderMap and V-Ray
+  5.2 renders with the gamma off, maxdrop-em3.76; V-Ray with the gamma on and Corona 12 render the same,
+  maxdrop-em3.127; Corona renders an Output's map with its switch off, which a scene saved with Corona as its renderer
+  keeps). In a normal map's normal slot that color as stored, drawn: V-Ray tilts the normal by the white as by a white
+  map, (0.5, 0.5, 1) is flat (maxdrop-em3.128).
   Any other map class with maps below gives the first image below it (depth first, in reference order), counted the
   same way; one without is unsupported (counted, no graph).
 - Normal maps (VRayNormalMap, Normal Bump, CoronaNormal) in a normal or bump input -> NormalMap: the normal image
@@ -269,6 +276,9 @@ from .ids import (
     EASE_IN_OUT, EASE_OUT, RAMP_STRAIGHT, RAMP_SOLID,
     TL_MORTAR, TL_TILE, TL_COUNT_U, TL_COUNT_V, TL_COLOR_VARIANCE, TL_GAP_V, TL_GAP_U, TL_SHIFT, TL_RANDOM_SHIFT,
     TL_HOLES, TL_FADE, TL_ROUGHNESS, TL_ROW_EDIT, TL_COLUMN_EDIT, TL_MORTAR_MAP, TL_TILE_MAP, TILES_FLAWS,
+    VD_RADIUS, VD_DISTRIBUTION, VD_SAME_OBJECT, VD_FALLOFF, VD_RADIUS_MAP, VD_RADIUS_ON, VD_OCCLUDED, VD_UNOCCLUDED,
+    VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_OCCLUDED_AMOUNT, VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON, VD_UNOCCLUDED_AMOUNT,
+    VD_RADIUS_AMOUNT, VD_MODE, DIRT_AMBIENT, DIRT_INNER,
     NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN,
     SCREEN, COLOR_DODGE, LINEAR_DODGE, SPOTLIGHT, SPOTLIGHT_BLEND, OVERLAY, SOFT_LIGHT, HARD_LIGHT, PIN_LIGHT, HARD_MIX,
     DIFFERENCE, EXCLUSION, HUE, SATURATION, COLOR_BLEND, VALUE, BLENDS, CC_REWIRE_MODE, CC_REWIRE, REWIRE_NONE,
@@ -279,7 +289,7 @@ from .ids import (
 from .ir import (
     Mapping, Crop, TexOutput, Image, Constant, Invert, Decode, Mix, Multiply, Blend, ColorCorrect, CompositeLayer,
     Composite, Facing, Checker, Gradient, ColorRamp, Coordinates, Noise, Cellular, Remap, Smoothstep, Adjust, Tint,
-    Bump, NormalMap, Tiles, TileTint,
+    Bump, NormalMap, Tiles, TileTint, Occlusion,
     TextureGraphIR, TexmapStats, _Walk, _children,
     _has_decode, tree_size, images, first_image, channels,
 )
@@ -289,7 +299,8 @@ from .values import (
 )
 from .converter import TexmapConverter, _add_gamma, _bump_input, _peeled_image, _scaled
 from .maps import (
-    _falloff_peel, _bezier_y, curve_samples, _resampled, mix_factor, _mix_curve, _own_part, _own_output, _falloff,
+    _falloff_peel, _bezier_y, curve_samples, _resampled, mix_factor, _mix_curve, _own_part, _own_output, _weighed,
+    _falloff,
     _vray_dirt, WHITE, C2B_EMPTY, CORONA_RENDERER, _wrapped, _wrapper_input, _mask_mean, _output_map, _rgb_tint,
     _color2bump, _sides, _lost_weight, _other_side, mask_kind, _black_white, _mask, _mix, _rgb_multiply,
     _color_correction, _rewire, _composite,
@@ -317,5 +328,6 @@ from .maps_cellular import (
     CELL_ROUGHNESS, CELL_LACUNARITY, cellular_placement, cellular_power, cellular_ramp, _thresholds, _cellular_leaf,
     _cellular,
 )
-from .dispatch import _KEEP, _PEEL, SLOT_KINDS
+from .maps_vray import DIRT_PARAMS, dirt_reach, _unread, _dirt_distance, _dirt
+from .dispatch import _KEEP, SLOT_KINDS
 from .graphs import MEAN_ROW, _kept, _leveled, texture_graphs

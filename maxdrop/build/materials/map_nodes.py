@@ -369,6 +369,14 @@ class _MapNodes:
         m.inputs[1].default_value, m.inputs[2].default_value = -0.5, 0.5
         return m.outputs[0]
 
+    def occlusion(self, n, depth):
+        """An Occlusion leaf, a float socket: 1 - the AO of an Ambient Occlusion node (1 where nothing is met), its
+        Distance a constant or the leaf's nodes."""
+        ao = self.node("ShaderNodeAmbientOcclusion", depth + 1)
+        ao.inside, ao.only_local = n.inside, n.local
+        self.feed(_in(ao, "Distance"), self.graph(n.distance, FLOAT, depth + 2))
+        return self.invert(_out(ao, "AO"), FLOAT, depth)
+
     def remap(self, n, depth):
         """A float through a polyline (a float socket): a Float Curve whose points are VECTOR (straight between
         them), not clipped (3ds Max's curve can leave 0..1), flat past the ends; MISSING without its input."""

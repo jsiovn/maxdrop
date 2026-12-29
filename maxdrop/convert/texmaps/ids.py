@@ -158,6 +158,13 @@ FALLOFF_TYPES = {0: TOWARDS, 1: PERPENDICULAR, 2: FRESNEL}
 # (Blender bakes a Float Curve into a table of 256 entries anyway): a curve of many points gets fewer steps per
 # segment, then is resampled at even x, so a hostile curve costs neither time nor a huge node
 CURVE_STEPS, CURVE_IDENTITY, MAX_CURVE_SAMPLES = 32, 1e-6, 256
+# VRayDirt, block 0 (docs/FORMAT.md; 2 and 32 the subdivs, noise only, and 11 invert_normal, which V-Ray 5.2 ignores,
+# are not read). mode 0 ambient occlusion, 1 to 3 occlusion of reflections, 4 inner occlusion
+VD_RADIUS, VD_DISTRIBUTION, VD_SAME_OBJECT, VD_FALLOFF = 0, 1, 7, 8
+VD_RADIUS_MAP, VD_RADIUS_ON, VD_OCCLUDED, VD_UNOCCLUDED = 9, 10, 12, 13
+VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_OCCLUDED_AMOUNT = 14, 15, 16
+VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON, VD_UNOCCLUDED_AMOUNT, VD_RADIUS_AMOUNT, VD_MODE = 17, 18, 19, 20, 24
+DIRT_AMBIENT, DIRT_INNER = 0, 4
 # Mix, block 0: 1 lower, 2 upper (Use Curve's transition zone, 3ds Max's defaults 0.3 and 0.7)
 MIX_LOWER, MIX_UPPER = 1, 2
 # Checker, block 0: 0 soften, 1 / 2 color1 / 2, 3 / 4 map1 / 2, 5 / 6 their switches, 7 coords (its UVGen, a part)
@@ -223,5 +230,5 @@ XYZ_SOURCES = reader_materials.XYZ_SOURCES  # stored coordinate source -> EXPLIC
 
 # the maps computed on the values the renderer holds in a gamma-off scene: at a color root in STORED under a Decode
 # (_convert_node), and those not a wrapper of their own (_wrapper_input) in a mask the mean of it decoded
-MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT, GRADIENT_RAMP)
+MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT, GRADIENT_RAMP, VRAY_DIRT)
 DISPLAY_MIXES = MASK_MIXES + (COLOR_CORRECTION, OUTPUT, RGB_TINT)

@@ -169,6 +169,16 @@ class Facing:
 
 
 @dataclasses.dataclass(frozen=True)
+class Occlusion:
+    """A VRayDirt's occlusion W, a float: the cosine weighted share of the directions about the normal that meet a surface
+    within distance (a node: meters), 0 in the open, 1 closed in. inside: the directions into the object instead; local:
+    only the object's own surface counts. The Mix above it holds the two sides."""
+    distance: object
+    inside: bool = False
+    local: bool = False
+
+
+@dataclasses.dataclass(frozen=True)
 class Checker:
     """A Checker map's pattern, a float: 0 on the squares of its color 1, 1 on those of color 2, blended across the
     edges by soften (checker_value), on the UV its Mapping places (placed_uv: turned, then tiled); soften 0 when
@@ -321,8 +331,9 @@ class TextureGraphIR:
 
 class TexmapStats:
     """peeled {class name: map objects peeled}, unsupported {class name: map objects without a usable map below},
-    approximated {class name: procedural map objects drawn approximately (with Blender's own pattern, or a Gradient
-    Ramp without its noise or a flag's map)}, issues [(object index, reason)]."""
+    approximated {class name: procedural map objects drawn approximately (with Blender's own pattern, a Gradient
+    Ramp without its noise or a flag's map, a VRayDirt of another distribution or falloff than Blender's)}, issues
+    [(object index, reason)]."""
     __slots__ = ("peeled", "unsupported", "approximated", "issues")
 
     def __init__(self):
@@ -349,6 +360,8 @@ def _children(node):
         return tuple(n for n in (node.a, node.b, node.mask) if n is not None)
     if isinstance(node, (Multiply, Blend)):
         return (node.a, node.b)
+    if isinstance(node, Occlusion):
+        return (node.distance,)
     if isinstance(node, Composite):
         return tuple(n for layer in node.layers for n in (layer.node, layer.mask) if n is not None)
     if isinstance(node, NormalMap):
