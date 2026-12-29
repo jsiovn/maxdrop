@@ -61,6 +61,57 @@ def check_builder_ramp():
         empty_scene()
 
 
+def _curve_value(node, x):
+    node.mapping.initialize()
+    return node.mapping.evaluate(node.mapping.curves[0], x)
+
+
+def check_builder_ramp_touching():
+    """The rule on made-up flags in the place of FixtureRampMap's, all Ease Out, the middle two one float32 step apart:
+    the Float Curve before the Color Ramp, and the three of the Mix chain a flag's map makes, give the weights on both
+    sides of that step."""
+    from maxdrop.build import materials as build_materials
+    from maxdrop.convert import materials as cm
+    from maxdrop.convert import texmaps as tx
+    from maxdrop.reader import assets, cfb, classids, scene
+    from maxdrop.reader import materials as reader_materials
+    empty_scene()
+    with cfb.CompoundFile(os.path.join(ROOT, "tests", "fixtures", "procedurals_more.max")) as cf:
+        s = scene.Scene.from_file(cf)
+        graph, table = reader_materials.MaterialGraph(s), assets.AssetTable.from_file(cf)
+    index = next(i for i in range(len(s)) if s.is_a(i, classids.SC_TEXMAP, classids.GRADIENT_RAMP)
+                 and graph.get(i).name == "FixtureRampMap")
+    checker = graph.get(index).children[0]
+    after = 0.5 + 2.0 ** -24
+    places = (0.0, 0.5, after, 1.0)
+    ways = tuple(zip(places, places[1:]))
+
+    def weight(way, x):
+        start, end = way
+        return tx.ramp_weight(tx.EASE_OUT, min(max((x - start) / (end - start), 0.0), 1.0))
+
+    builder, xs = build_materials.MaterialBuilder(), (0.0, 0.1, 0.25, 0.49, 0.51, 0.6, 0.75, 0.9, 1.0)
+    try:
+        for held in (None, checker):
+            flags = tuple(reader_materials.RampFlag(c, p, 3, held if p == after else None)
+                          for c, p in zip((RED, GREEN, BLUE, RED), places))
+            graph.ramp = lambda _i, flags=flags: reader_materials.GradientRamp(tx.EASE_OUT + 1, flags, ())
+            ir = cm.MaterialIR(170, "Touching", "test", base_color=cm.Input((0.5, 0.5, 0.5), cm.MapRef(index)))
+            ir.textures = {"base_color": tx.TexmapConverter(graph, table).convert(cm.MapRef(index), tx.COLOR)}
+            nodes = builder.make(ir).node_tree.nodes
+            curves = [n for n in nodes if n.bl_idname == "ShaderNodeFloatCurve"]
+            if held is None:
+                want = [[a + (b - a) * weight((a, b), x) for x in xs for a, b in ways if a <= x and (x < b or b == 1.0)]]
+            else:
+                want = [[weight(way, x) for x in xs] for way in ways]
+            got = [[_curve_value(n, x) for x in xs] for n in curves]
+            check("builder ramp (two flags a float32 step apart, %s): %d Float Curves give the weights" % (
+                "a map on one" if held else "colors", len(want)), len(got) == len(want) and all(
+                    any(close(g, w, 0.01) for g in got) for w in want), got)
+    finally:
+        empty_scene()
+
+
 def _dangling(material):
     """The nodes of a material's tree that miss a link they need or lead nowhere, by name."""
     out = []

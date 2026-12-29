@@ -284,6 +284,8 @@ class Rule(Checks):
         _t, g = self.convert(*THREE, _flag(RED, 0.0, tx.EASE_IN))
         self.assertEqual(len(g.root.stops), 3)
         why = "Gradient Ramp 'gr': two different flags at one position not converted"
+        _t, g = self.convert(*THREE, _flag(BLUE, 1.0, tx.EASE_IN), interpolation=CUSTOM)
+        self.assertEqual(g.root.stops, ((0.0, RED), (0.4, GREEN), (1.0, BLUE)), "at the last position none is")
         for extra, interpolation in ((_flag(BLUE, 0.4), ALL_LINEAR), (_flag(GREEN, 0.4, tx.EASE_IN), CUSTOM)):
             tex, g = self.convert(*THREE, extra, interpolation=interpolation)
             self.assertIsNone(g)
@@ -312,6 +314,22 @@ class Rule(Checks):
                 self.assertEqual(tex.stats.peeled, collections.Counter({"Gradient Ramp": 1}))
         _t, g = self.convert(*many[:32])
         self.assertEqual(len(g.root.stops), 32)
+
+    def test_many_curved_flags_stay_within_the_curves_points(self):
+        """Every curve of 32 flags, and of 32 with one wide way, has at most MAX_CURVE_SAMPLES points, in order, and
+        still bends: within 2 / 255 of the weights."""
+        spread = tuple(k / 31 for k in range(32))
+        for positions in (spread, tuple(p / 10 for p in spread[:-1]) + (1.0,)):
+            for interpolation, code in ((ALL_EASE_IN, tx.EASE_IN), (ALL_EASE_IN_OUT, tx.EASE_IN_OUT),
+                                        (ALL_EASE_OUT, tx.EASE_OUT), (ALL_SOLID, tx.RAMP_SOLID)):
+                _t, g = self.convert(*(_flag((p,) * 3, p) for p in positions), interpolation=interpolation)
+                xs = [x for x, _y in g.root.input.points]
+                self.assertLessEqual(len(xs), tx.MAX_CURVE_SAMPLES)
+                self.assertEqual(xs, sorted(xs))
+                for a, b in zip(positions, positions[1:]):
+                    for t in (0.1, 0.5, 0.9):
+                        want = a + (b - a) * tx.ramp_weight(code, t)
+                        self.assertAlmostEqual(evaluate(g.root, a + (b - a) * t, 0.5)[0], want, delta=WORST)
 
     def test_noise(self):
         tex, g = self.convert(*THREE, p1=0.1)

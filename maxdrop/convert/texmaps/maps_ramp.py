@@ -9,10 +9,9 @@ old ParamBlock (docs/FORMAT.md; measured by maxdrop-0nh.6)."""
 import collections
 import math
 
-from ...reader import materials as reader_materials
 from .ids import (
-    ChunkError, EASE_IN, EASE_IN_OUT, EASE_OUT, NORMAL, RAMP_CUSTOM, RAMP_NORMAL, RAMP_SOLID, RAMP_STRAIGHT, RAMP_TYPES,
-    RP_NOISE, RP_TYPE,
+    ChunkError, EASE_IN, EASE_IN_OUT, EASE_OUT, MAX_CURVE_SAMPLES, NORMAL, RAMP_CUSTOM, RAMP_NORMAL, RAMP_SOLID,
+    RAMP_STRAIGHT, RAMP_TYPES, RP_NOISE, RP_TYPE,
 )
 from .ir import ColorRamp, Constant, Facing, Gradient, Invert, Mix, Remap
 from .maps import _own_output
@@ -22,8 +21,10 @@ from .maps_pattern import _pattern_mapping, GRADIENT_SPAN
 RAMP_MAX_FLAGS = 32  # the most elements Blender's Color Ramp takes (4.2 to 5.2)
 # An eased segment as a polyline: its steps, and the power that crowds them toward its start, where the weight's slope
 # is not finite (Ease Out) or changes fastest (Ease In). Within 0.8 / 255 of the weight; Blender bakes a Float Curve
-# into 256 entries over the ramp anyway
+# into 256 entries over the ramp anyway, so a short segment gets fewer: at most RAMP_FINEST over the whole ramp, which
+# keeps the curve of RAMP_MAX_FLAGS flags within MAX_CURVE_SAMPLES points
 RAMP_STEPS = {EASE_IN: (12, 1.5), EASE_IN_OUT: (18, 1.0), EASE_OUT: (12, 3.0)}
+RAMP_FINEST = MAX_CURVE_SAMPLES - 2 * RAMP_MAX_FLAGS
 _EASE_IN_POWER, _EASE_OUT_POWER = math.log(0.35) / math.log(0.5), math.log(0.65) / math.log(0.5)
 
 _Flag = collections.namedtuple("_Flag", "position color map code")  # code: the interpolation to the next flag
@@ -50,16 +51,19 @@ def _segment(flag, end):
     if flag.code == RAMP_SOLID:
         return ((start, 0.0), (end - min(GRADIENT_SPAN, width / 2.0), 0.0), (end, 1.0))
     steps, power = RAMP_STEPS.get(flag.code, (1, 1.0))
+    steps = max(1, min(steps, int(width * RAMP_FINEST)))
     ts = [(k / steps) ** power for k in range(steps)]
     return tuple((start + width * t, ramp_weight(flag.code, t)) for t in ts) + ((end, 1.0),)
 
 
 def _ramp_flags(ramp):
-    """The flags by position, each with the interpolation in force, one of several that are the same; None when two at
-    one position differ: which of them 3ds Max takes first is not measured."""
-    flags = []
+    """The flags by position, each with the interpolation in force (at the last position none is), one of several that
+    are the same; None when two at one position differ: which of them 3ds Max takes first is not measured."""
+    flags, last = [], max(f.position for f in ramp.flags)
     for f in sorted(ramp.flags, key=lambda f: f.position):
         code = f.interpolation if ramp.interpolation == RAMP_CUSTOM else ramp.interpolation - 1
+        if f.position == last:
+            code = RAMP_STRAIGHT
         flag = _Flag(f.position, f.color, f.map, code)
         if flags and flags[-1].position == flag.position:
             if flags[-1] != flag:
@@ -102,7 +106,7 @@ def _gradient_ramp(conv, m, kind, walk, depth, chain):
     if rtype not in RAMP_TYPES:
         return peel("type %s not converted" % ("%g" % rtype if rtype is not None else None))
     try:
-        ramp = reader_materials.gradient_ramp(conv.graph.scene, m.index)
+        ramp = conv.graph.ramp(m.index)
     except ChunkError as e:
         return peel(str(e))
     flags = _ramp_flags(ramp)
@@ -124,7 +128,7 @@ def _gradient_ramp(conv, m, kind, walk, depth, chain):
     sides = [_ramp_side(conv, m, f, kind, walk, depth, chain) for f in flags]
     ways = [_segment(f, after.position) for f, after in zip(flags, flags[1:])]
     if len(flags) > 1 and all(isinstance(side, Constant) for side in sides):
-        if any(f.code != RAMP_STRAIGHT for f in flags[:-1]):
+        if any(f.code != RAMP_STRAIGHT for f in flags):
             bent = [(x, f.position + (after.position - f.position) * w)
                     for f, after, way in zip(flags, flags[1:], ways) for x, w in way[:-1]]
             position = Remap(position, (*bent, (flags[-1].position,) * 2))

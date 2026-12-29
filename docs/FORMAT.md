@@ -7157,12 +7157,13 @@ scratch script, not committed), the largest difference from the fixtures' sample
 | FixtureRampRadial, FixtureRampTiled | 0.004 / 255 | FixtureRampBox, FixtureRampSpiral | 0.004 / 255 |
 | FixtureRampEaseIn | 0.34 / 255 | FixtureRampMap | 0.004 / 255 |
 | FixtureRampEaseInOut | 0.65 / 255 | FixtureRampNormal | 0.10 / 255 |
-| FixtureRampEaseOut | 0.44 / 255 | FixtureRampNoise (without its noise) | 33.0 / 255, mean 8.6 |
+| FixtureRampEaseOut | 0.44 / 255 | FixtureRampNoise (without its noise) | 33.0 / 255, mean 8.6 of `samples` and `lines` |
 | FixtureRampSolid | 0.73 / 255 | | |
 
-Blender reads a Float Curve from a table of 256 entries. Against the formulas at 4,096 points along u that shows in two
-places: an Ease Out is up to 2.5 / 255 off in the first 1 / 400 of the ramp, and a Solid flag's edge is a blend 1 / 256
-of the ramp wide, just before the next flag.
+Blender reads a Float Curve from a table of 256 entries. Against the formulas at 4,096 points along u the curves are
+within 1.1 / 255 but in two places: an Ease Out is up to 2.5 / 255 off in the first 1 / 400 of the ramp, and a Solid
+flag's edge is a blend 1 / 256 of the ramp wide, just before the next flag. A curve gets at most 256 points: a short way
+between two flags has fewer steps.
 
 - Noise is left out: a line, counted approximated.
 - A flag's map that converts to nothing: the flag's color, a line, counted approximated.

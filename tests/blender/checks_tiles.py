@@ -171,7 +171,7 @@ def check_import_tiles():
         body = text.as_string() if text is not None else ""
         counts = [line.strip() for line in body.splitlines() if line.startswith((
             "  Procedural maps drawn approximately", "  Map classes without a map below "))]
-        check("import tiles: the report's counts", len(counts) == 2 and "Tiles 1" in counts[0]
-              and "Tiles" not in counts[1] and "Tiles '" not in body, counts)
+        check("import tiles: the report's counts", len(counts) == 2 and counts[0].endswith(
+            "by class: Gradient Ramp 1, Tiles 1") and "Tiles" not in counts[1] and "Tiles '" not in body, counts)
     finally:
         empty_scene()

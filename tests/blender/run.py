@@ -162,7 +162,7 @@ tiles (checks_tiles.py): the Brick Texture of hand-made layouts, evaluated by Bl
 tint in float inputs, an image not found on the tiles; the six Tiles of procedurals_more as imported and as counted in
 the report.
 ramp (checks_ramp.py): a Gradient Ramp's positions as nodes against texmaps.gradient_value, 32 elements in a Color Ramp;
-the ten ramps of procedurals_more as imported and as named in the report.
+two flags a float32 step apart; the ten ramps of procedurals_more as imported and as named in the report.
 displaced (checks_displaced.py): each node of the displacement fixtures that gets a Displace, its modifiers' order and
 levels, every vertex moved by the rule along its normal, the flat tops by the heights V-Ray and Corona gave; a build
 that fails after the textures, an image not found or not loaded, an import without UV maps or without materials.
