@@ -79,6 +79,10 @@ CORONA_PROXY = ClassId(0x2B0264BC, 0x05EC07F5)  # its mesh is in a .cgeo (conver
 VRAY_PLANE = ClassId(0x628140F6, 0x3BDB0E0C)  # endless: no mesh and no size in the file (convert/scene/helpers.py)
 POINT = ClassId(0x00002013, 0)  # a helper
 PRO_BOOLEAN = ClassId(0x31CEA620, 0x2257F993)  # a compound object, its result stored (reader/geometry.py)
+PF_SOURCE = ClassId(0x50320C9A, 0)  # the source of a Particle Flow, the one class of it outside PARTICLE_FLOW_PARTS
+# The second part of the ClassID of every other Particle Flow class: an operator's or a test's, the engine's own
+# objects' (docs/FORMAT.md, "Particle Flow"). The first part alone does not tell a class.
+PARTICLE_FLOW_PARTS = (0x1EB34200, 0x1EB34300)
 
 # Lights (convert/lights/).
 VRAY_LIGHT = ClassId(0x3C5575A1, 0x5FD602DF)
@@ -302,6 +306,7 @@ CLASSES = {
     (SC_GEOMOBJECT, VRAY_PLANE): "VRayPlane",
     (SC_HELPER, POINT): "Point",
     (SC_GEOMOBJECT, PRO_BOOLEAN): "ProBoolean",
+    (SC_GEOMOBJECT, PF_SOURCE): "PF Source",
     (SC_GEOMOBJECT, BOX): "Box",
     (SC_GEOMOBJECT, SPHERE): "Sphere",
     (SC_GEOMOBJECT, CYLINDER): "Cylinder",
@@ -481,3 +486,12 @@ CLASSES = {
 def name_of(superclass, class_id):
     """The class name of a known (superclass, ClassId) pair, else None."""
     return CLASSES.get((superclass, ClassId(*class_id)))
+
+
+def is_particle_flow(superclass, class_id):
+    """Whether a node whose object (the one at the bottom of its stack) has this superclass and ClassID is a part of a
+    Particle Flow: a source, an event, an operator, a test, the engine, a particle group, the editor's view. Objects of
+    a flow that are no nodes have the family's ClassIDs too, under another superclass."""
+    if superclass not in (SC_GEOMOBJECT, SC_HELPER):
+        return False
+    return class_id[1] in PARTICLE_FLOW_PARTS or (superclass == SC_GEOMOBJECT and class_id == PF_SOURCE)
