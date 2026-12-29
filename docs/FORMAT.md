@@ -4997,8 +4997,8 @@ with written files, no two faces sharing a vertex (maxdrop-0nh.15), committed me
 
 The last row is from maxdrop-0nh.37; before it that case came to 2.01 GB, with previews and without. At the second
 offset all points were made once more in double precision, only to check them, while the file's mesh and the first one
-made of it were held; they are checked in slices now. When a preview of 699,050 triangles of another file is made first, the
-peak is 1.82 GB. Wanted last, that preview has no room left beside the two others, and the peak stays at 1.74 GB.
+made of it were held; they are checked in slices now. When a preview of 699,050 triangles of another file is made first,
+the peak is 1.82 GB. Wanted last, that preview has no room left beside the two others, and the peak stays at 1.74 GB.
 
 Of 45 downloaded scenes with proxies 15 pass the budget of the whole meshes, with 100 files. The previews that stand in
 come to 0.03 to 0.64 million corners in 14 of them. The last one shows files at many object offsets and needs 2,099,988,
