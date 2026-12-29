@@ -182,6 +182,24 @@ class Planes(unittest.TestCase):
                          [(n.index, "plane: a VRayPlane has no end in 3ds Max: built as a square of 100 m")
                           for n, _o in self.cases])
 
+    def test_the_modifiers_above_one_are_named_not_applied(self):
+        """The Smooth of the fixture's Boolean operand, put above both planes: no fixture has a plane with a modifier."""
+        cf = cfb.CompoundFile(FIXTURE)
+        self.addCleanup(cf.close)
+        sc = reader_scene.Scene.from_file(cf)
+        smooth = next(i for i in range(len(sc)) if sc.is_a(i, classids.SC_OSMODIFIER, classids.SMOOTH))
+        real = sc.object_stack
+
+        def stacked(i):
+            stack = real(i)
+            return stack._replace(modifiers=(smooth,)) if sc.is_a(
+                stack.base, classids.SC_GEOMOBJECT, classids.VRAY_PLANE) else stack
+        with mock.patch.object(sc, "object_stack", stacked):
+            desc = conv.describe(sc, 0.0254)
+        planes = [n for n in desc.nodes if n.class_name == "VRayPlane"]
+        self.assertEqual([(n.kind, list(n.modifiers), list(n.applied), list(n.converted)) for n in planes],
+                         [(conv.MESH, ["Smooth"], [], [])] * 2)
+
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class HandMadePlanes(unittest.TestCase):
