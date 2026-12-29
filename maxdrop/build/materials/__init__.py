@@ -137,6 +137,8 @@ Geometry node's Normal . Incoming), Checker (its UV turned, then tiled, by one o
 Separate XYZ, FLOOR, ADD and WRAP: 0 or 1; soft, per axis two PINGPONGs and their difference, multiplied),
 Gradient (its placed UV through Vector Math FRACTION and Separate XYZ: its Y, or radial twice the DISTANCE of its x
 and y from the tile's center), ColorRamp (a Color Ramp, linear, one element per stop),
+Tiles (its placed UV through Vector Math FRACTION and a Mapping node, a Brick Texture's Fac) and TileTint (the Color of
+the same Brick Texture),
 Noise (its source point, the object's or world coordinates or a UV map, through a Mapping node, a Noise Texture,
 a fold for turbulence, a Map Range), Cellular (its source point through a Mapping node, a Voronoi Texture, a
 MULTIPLY_ADD by its spread),
@@ -146,9 +148,9 @@ Output, as an image's), Tint (Separate Color, three scales, two adds), NormalMap
 Separate / Combine Color), Bump (Bump node). A texture file that was not found (or does not load) keeps its Image
 Texture node, without an image and not connected. The texture lookup (convert.textures) reports a file not found by
 name; the builder reports a file that does not load. The graph above the node carries on without it (a Mix gives its
-other side, a normal map without its image nothing) and an input left without a map keeps the IR's value. An empty
-image node renders black in EEVEE and magenta in Cycles, and in a normal or alpha input it would wreck the shading
-or hide the object.
+other side, but that of a Tiles whose tiles lost their image nothing, as a normal map without its image) and an input
+left without a map keeps the IR's value. An empty image node renders black in EEVEE and magenta in Cycles, and in a
+normal or alpha input it would wreck the shading or hide the object.
 
 Placement, the 3ds Max convention (StdUVGen: turned about the map's center, then scaled, offset in UV fractions,
 measured on a Checker and a Gradient Ramp): sample = S(tiling) R(u, v, w angles) (uv - 0.5 - offset) + 0.5, Mapping

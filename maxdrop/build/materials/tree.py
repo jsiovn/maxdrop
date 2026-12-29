@@ -315,6 +315,8 @@ class _Tree(_Surface, _Textures, _MapNodes, _Displacement):
         if isinstance(n, tx.Decode):
             return self.decode(n, space, depth)
         if isinstance(n, tx.Mix):
+            if isinstance(n.mask, tx.Tiles) and self.graph(n.a, space, depth + 1) is MISSING:
+                return MISSING  # the image of a Tiles' tiles: the color of its joints is not the surface's
             return self.mix(n, space, depth)
         if isinstance(n, tx.Multiply):
             return self.multiply(n, space, depth)

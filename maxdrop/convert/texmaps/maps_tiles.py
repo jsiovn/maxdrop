@@ -53,17 +53,17 @@ def tiles_brick(tiles):
     """The Brick Texture that draws a Tiles leaf on the placed UV's fraction (docs/FORMAT.md's table): scale, what (u,
     v) is multiplied by so that the one Mortar Size (half a joint, as the leaf's gap) fits both axes; Brick Width and
     Row Height, cut at TILES_SPAN; Mortar Size; Offset. v then goes up by the Row Height: Blender moves its even rows.
-    An axis without a mortar (or, along u, with one TILES_THIN of the other's) is stretched until the other's is too
-    thin to see on it."""
+    An axis without a mortar (or, along u, with one TILES_THIN of the other's) is stretched until the other's is a
+    hairline on it, but u to less than half a Brick Width: past that a cut one would bring joints of its own."""
     (hu, hv), (pu, pv) = tiles.gap, _periods(tiles.count, tiles.gap)
     if hu <= hv * TILES_THIN:
-        su, sv, mortar = TILES_SPAN / min(pu, 10.0), 1.0, hv
+        su, sv, mortar = TILES_SPAN / min(pu, 2.5), 1.0, hv
     else:
         su, sv, mortar = 1.0, min(hu / hv if hv > 0.0 else math.inf, TILES_SPAN / min(pv, 1.0)), hu
     width, moved = min(su * pu, TILES_SPAN), tiles.shift - 0.5
-    # a width cut short: a joint near the UV tile keeps its distance, a far one its share of the width (out of sight)
+    # a width cut short: the moved courses' joint keeps its place, or half a width away none is on the UV tile
     joint = (moved - round(moved)) * su * pu
-    offset = joint / width if abs(joint) <= width / 2.0 else moved
+    offset = joint / width if abs(joint) <= width / 2.0 else 0.5
     return TilesBrick((su, sv), width, min(sv * pv, TILES_SPAN), mortar, offset % 1.0)
 
 

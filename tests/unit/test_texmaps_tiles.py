@@ -138,7 +138,9 @@ class Brick(Checks):
         "fractions": ((2.3, 3.7), (0.03, 0.01), 0.9), "shift past 1": ((4.0, 4.0), (0.02, 0.01), 1.8),
         "no joints across": ((0.0, 5.0), (0.005, 0.005), 0.5),
         "one joint near the tile": ((0.0, 5.0), (0.005, 0.005), 0.498),
-        "one joint far away": ((0.0, 5.0), (0.005, 0.005), 0.2), "no courses": ((4.0, 0.0), (0.01, 0.005), 0.0),
+        "one joint far away": ((0.0, 5.0), (0.005, 0.005), 0.2),
+        "one joint far away, gap u next to 0": ((0.0, 5.0), (1e-6, 0.02), 0.45),
+        "no courses": ((4.0, 0.0), (0.01, 0.005), 0.0),
         "gap u 0": ((4.0, 5.0), (0.0, 0.02), 0.0), "gap v 0": ((4.0, 5.0), (0.02, 0.0), 0.0),
         "no gaps": ((4.0, 5.0), (0.0, 0.0), 0.0), "gap u next to 0": ((4.0, 5.0), (1e-7, 0.02), 0.1),
         "gap v next to 0": ((4.0, 5.0), (0.02, 1e-7), 0.1), "count u 0, gap u 0.0001": ((0.0, 5.0), (1e-6, 0.02), 0.1),
@@ -154,6 +156,8 @@ class Brick(Checks):
                 self.assertTrue(0.0 <= numbers.offset < 1.0)
                 uvs = [((i + 0.5) / 96 + 0.0013, (j + 0.5) / 96 + 0.0017)
                        for i in range(-10, 100) for j in range(-10, 100)]
+                # two courses, finely, past the hairline a stretched axis keeps at its first joint
+                uvs += [((i + 0.5) / 4000, v) for i in range(2, 4000) for v in (0.09, 0.31)]
                 self.assertEqual([p for p in uvs if _brick(numbers, *p) != tx.tiles_value(leaf, *p)], [])
 
     def test_any_readable_numbers_draw(self):
@@ -242,6 +246,14 @@ class Rule(Checks):
             "Tiles 'tl': planar object XYZ mapping, drawn with the UVs",
             "Tiles 'tl': tile off or mirror not converted: the pattern repeats",
             "Tiles 'tl': map channel 0 (vertex color) not imported: drawn on UV channel 1"))
+
+    def test_real_world_scale(self):
+        """Not measured on a Tiles: its size drawn as a tiling, with a line."""
+        tex = tx.TexmapConverter(FakeGraph(_tiles()), None)
+        tex._mapping = lambda uv, m, by_size: tx.Mapping(tiling=(2.0, 2.0), real_world=True)
+        g = tex.convert(mat.MapRef(1), tx.COLOR)
+        self.assertEqual(g.root.mask.mapping.tiling, (2.0, 2.0))
+        self.assertEqual(g.issues, ("Tiles 'tl': real-world scale, its tiling in scene units not converted",))
 
     def test_what_is_left_out(self):
         """A line each, once, the layout drawn without it, exact, not counted."""

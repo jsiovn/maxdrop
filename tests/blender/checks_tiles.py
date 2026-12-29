@@ -11,7 +11,7 @@ import bpy
 
 from .checks_placement import _sample_vector
 from .core import check, close, empty_scene, ROOT
-from .nodes import _from, _input, _principled
+from .nodes import _from, _input, _meaned, _principled
 
 RED, BLUE = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
 
@@ -65,7 +65,9 @@ def check_builder_tiles():
              ("tiled, offset, turned", tx.Tiles(turned, (3.0, 6.0), (0.01, 0.04), 0.2)),
              ("channel 2, no joints across", tx.Tiles(tx.Mapping(channel=2), (0.0, 5.0), (0.005, 0.005), 0.498)),
              ("gap u 0", tx.Tiles(tx.Mapping(), (4.0, 5.0), (0.0, 0.02), 0.0)),
-             ("gap v 0", tx.Tiles(tx.Mapping(), (4.0, 5.0), (0.02, 0.0), 0.0)))
+             ("gap v 0", tx.Tiles(tx.Mapping(), (4.0, 5.0), (0.02, 0.0), 0.0)),
+             ("wide joints", tx.Tiles(tx.Mapping(), (1.0, 0.5), (0.2, 0.3), 0.2)),
+             ("200 x 150", tx.Tiles(tx.Mapping(), (200.0, 150.0), (0.0005, 0.0004), 0.0)))
     uvs = [(-1.0 + (i + 0.5) / 16 + 0.0013, -1.0 + (j + 0.5) / 16 + 0.0017) for i in range(48) for j in range(48)]
     try:
         for k, (label, leaf) in enumerate(cases):
@@ -88,6 +90,43 @@ def check_builder_tiles():
                       link is not None and link.from_node == node and link.from_socket.identifier == "Color"
                       and close(list(_value(node, "Color1"))[:3], RED, 1e-6)
                       and close(list(_value(node, "Color2"))[:3], BLUE, 1e-6))
+    finally:
+        empty_scene()
+
+
+def check_builder_tiles_inputs():
+    """MaterialBuilder on hand-made IRs: a TileTint in a roughness and a bump input is the mean of the Brick Texture's
+    Color; a Tiles whose tiles lost their image leaves the inputs the material's own values, not the mortar's."""
+    from maxdrop.build import materials as build_materials
+    from maxdrop.convert import materials as cm
+    from maxdrop.convert import texmaps as tx
+    empty_scene()
+    leaf = tx.Tiles(tx.Mapping(), (4.0, 4.0), (0.02, 0.02), 0.5)
+    base, rough = cm.Input((0.5, 0.6, 0.7), cm.MapRef(1)), cm.Input(0.42, cm.MapRef(1))
+    try:
+        builder = build_materials.MaterialBuilder()
+        gray = tx.Mix(tx.TileTint(leaf, 0.3, 0.6), tx.Constant(0.1), 0.0, leaf)
+        ir = cm.MaterialIR(150, "TilesFloat", "test", base_color=base, roughness=rough)
+        ir.textures = {"roughness": tx.TextureGraphIR(gray, tx.DATA, True),
+                       "bump": tx.TextureGraphIR(tx.Bump(gray, 1.0), tx.BUMP, True)}
+        material = builder.make(ir)
+        tex, p = _bricks(material), _principled(material)
+        bump = _from(p.inputs["Normal"])
+        for label, socket in (("roughness", p.inputs["Roughness"]),
+                              ("bump", _input(bump, "Height") if bump is not None else None)):
+            mix = _from(socket) if socket is not None else None
+            ok = len(tex) == 1 and mix is not None and mix.bl_idname == "ShaderNodeMix"
+            check("builder tiles (%s): the mean of one Brick Texture's Color, mixed by its Fac" % label, ok
+                  and _meaned(_input(mix, "A_Float")) == tex[0] and _from(_input(mix, "Factor_Float")) == tex[0]
+                  and close([_value(mix, "B_Float")], [0.1], 1e-6), [len(tex), getattr(mix, "bl_idname", None)])
+        lost = tx.Image(1, "gone.png", "gone.png", "", None)
+        ir = cm.MaterialIR(151, "TilesLost", "test", base_color=base, roughness=rough)
+        ir.textures = {"base_color": tx.TextureGraphIR(tx.Mix(lost, tx.Constant(BLUE), 0.0, leaf), tx.COLOR),
+                       "roughness": tx.TextureGraphIR(tx.Mix(lost, tx.Constant(0.1), 0.0, leaf), tx.DATA)}
+        p = _principled(builder.make(ir))
+        got = list(p.inputs["Base Color"].default_value)[:3] + [p.inputs["Roughness"].default_value]
+        check("builder tiles (image not found): the material's own values", not p.inputs["Base Color"].is_linked
+              and not p.inputs["Roughness"].is_linked and close(got, [0.5, 0.6, 0.7, 0.42], 1e-6), got)
     finally:
         empty_scene()
 

@@ -7206,6 +7206,9 @@ Gradient Ramp's are measured to be; with an angle that order is not measured on 
 rendered as above, none of the 1,024 samples of Stack, Running, Third, Planks and Map is off by more than 2 / 255.
 
 - A gap u of at most 1 / 10,000 of gap v is drawn as none; a count over 100,000 as that.
+- Where Brick Width is cut to 100 (a count u near 0), Offset is the distance of the moved courses' joint over the cut
+  width, or 0.5, none on the UV tile, when that joint is more than half of it away. With hu = 0, su is then 40 and the
+  first joint a hairline of 1 / 40 of the courses' mortar.
 - A mortar as wide as its period, 2 h (N + h) >= 1, and N = 0 with a gap of 0: the mortar's color alone.
 - Fade_Variance is approximated: the node's `Color`, one value per brick between Color1 = c (1 - s) and Color2 =
   c (1 + s), c the stored color of the tiles, s = 0.443 Fade_Variance. At the fixture's 0.4 that is 0.823 to 1.177,

@@ -252,6 +252,8 @@ def _fold(n, present):
         return tuple(colors.srgb_to_linear(c) for c in (v if isinstance(v, tuple) else (v,) * 3))
     if isinstance(n, tx.Mix):
         a, b = _fold(n.a, present), _fold(n.b, present)
+        if a is LOST and isinstance(n.mask, tx.Tiles):  # the color of the joints is not the surface's
+            return LOST
         return (b if a is LOST else a) if LOST in (a, b) else MAP
     if isinstance(n, tx.Multiply):
         a, b = _fold(n.a, present), _fold(n.b, present)
