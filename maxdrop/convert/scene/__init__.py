@@ -21,6 +21,7 @@
     desc.booleans[node.index]           # BooleanDescription of a Boolean's node (its operands' meshes), or the reason
                                         #   there is none
     desc.layers                         # LayerDescription per layer that holds a node, a parent before its children
+    desc.selection_sets                 # SelectionSetDescription per named selection set: its name, its nodes' indices
     desc.unknown_controllers            # Counter: controller class name -> times met
     desc.issues                         # [(node object index, None for the whole scene or a scene-level label
                                         #   such as ENVIRONMENT, reason)] for the report
@@ -222,6 +223,9 @@ its own layer's when Rendering Control is By Layer (a layer that does not render
 the layers below it rendering). Blender has no per-object Receive Shadows, so a mesh or curve node with it off is
 an issue (NO_RECEIVE).
 
+Named selection sets: each keeps the nodes that are in desc.nodes, once each; a set without a name is called
+UNNAMED_SET, one without a node stays. What the reader cannot read of them is an issue, SELECTION_SETS its label.
+
 A local matrix with shear (a scale along a rotated axis) sets node.sheared: Blender's matrix_basis cannot hold
 it, so build/ puts the rest into matrix_parent_inverse. A base object's reader arrays (an extruded shape's too) are
 dropped once its last node is described. Once the primitives and extrusions made so far have MAX_BUILT_CORNERS face
@@ -242,10 +246,11 @@ from .descriptions import (
     MESH, CURVE, EMPTY, LIGHT, CAMERA, EMITTER, ADAPTIVE, UV_FIRST, UV_NAME, MAX_EDGE_MASKS, MAX_BUILT_CORNERS,
     MAX_DRAWN_KNOTS, MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE,
     SEAM_STAYS, SEAM_UNTESTED, _SPENT, _KNOTS_SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING,
-    EXPOSURE_CONTROL,
+    EXPOSURE_CONTROL, SELECTION_SETS, UNNAMED_SET,
     ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, EmptyDisplay, LookAtDescription, _TRACK,
     NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description, MeshDescription, SplineDescription, CurveDescription,
-    LayerDescription, SceneDescription, BooleanDescription, meshes_of, blender_matrix, determinant3,
+    LayerDescription, SelectionSetDescription, SceneDescription, BooleanDescription, meshes_of, blender_matrix,
+    determinant3,
 )
 from .meshes import (
     sharp_edges, open_edges, _open_loops, _merged_edges, rim_corners, _disjoint, mesh_area, valid_faces,

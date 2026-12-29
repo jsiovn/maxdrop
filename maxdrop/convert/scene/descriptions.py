@@ -54,6 +54,8 @@ NO_RECEIVE = "shadows: Receive Shadows is off: Blender has no such switch per ob
 ENVIRONMENT = "environment"  # the label of an issue of the scene's environment (no node holds it)
 TONE_MAPPING = "tone mapping"  # the same for Corona's tone mapping
 EXPOSURE_CONTROL = "exposure control"  # the same for the scene's exposure control
+SELECTION_SETS = "selection sets"  # the same for the named selection sets
+UNNAMED_SET = "Selection Set"  # the name of a selection set the file gives none
 
 ChunkError = chunks.ChunkError
 
@@ -226,6 +228,11 @@ class LayerDescription:
         return "LayerDescription(%d, %r, parent=%r)" % (self.index, self.name, self.parent)
 
 
+class SelectionSetDescription(collections.namedtuple("SelectionSetDescription", "name members")):
+    """One named selection set: members the object indices of its nodes, in the set's order."""
+    __slots__ = ()
+
+
 class BooleanDescription(collections.namedtuple("BooleanDescription", "operation carried acting lines",
                                                 defaults=((),))):
     """An older Boolean compound object as Blender's Boolean modifier takes it (convert.scene.booleans): operation, the
@@ -273,15 +280,17 @@ class SceneDescription:
     camera the scene camera's node index, camera_note why it is the first camera when that is no issue (None: the
     view 3ds Max renders, or an issue says why), render the convert.cameras.RenderSettings (None when not stored),
     exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per
-    file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
-    unknown_controllers and issues, particle_flow {class name: nodes} of the Particle Flow nodes that are in the file
-    and not in nodes, proxies_missing the file name of each issue that says a proxy's file was not found
-    (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded, drawn_knots
-    the knots counted against MAX_DRAWN_KNOTS, booleans {node index: its BooleanDescription, whose meshes are in meshes
-    too, or the text of why it has none} of the nodes whose base object is a Boolean."""
+    file unit, unit the reader's SystemUnit (None when the file does not say), layers, selection_sets
+    [SelectionSetDescription] in the file's order, placeholders, unknown_controllers and issues, particle_flow {class
+    name: nodes} of the Particle Flow nodes that are in the file and not in nodes, proxies_missing the file name of
+    each issue that says a proxy's file was not found (convert.proxies), textures_missing the image files of
+    displacement modifiers not found or not loaded, drawn_knots the knots counted against MAX_DRAWN_KNOTS, booleans
+    {node index: its BooleanDescription, whose meshes are in meshes too, or the text of why it has none} of the nodes
+    whose base object is a Boolean."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
-                 "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
-                 "exposure", "proxies_missing", "textures_missing", "drawn_knots", "particle_flow", "booleans")
+                 "unit", "layers", "selection_sets", "placeholders", "unknown_controllers", "issues", "dome", "world",
+                 "emitters", "exposure", "proxies_missing", "textures_missing", "drawn_knots", "particle_flow",
+                 "booleans")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
@@ -290,7 +299,7 @@ class SceneDescription:
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
         self.particle_flow = collections.Counter()
-        self.issues, self.booleans = [], {}
+        self.issues, self.booleans, self.selection_sets = [], {}, []
         self.proxies_missing, self.textures_missing, self.drawn_knots = [], [], 0
 
     @property

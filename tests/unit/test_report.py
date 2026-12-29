@@ -85,6 +85,17 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual(rep.unknown_controller_nodes, 1)
         self.assertEqual(rep.left_out, 2 + 3 + 1 + 1 + 1 + 1)
 
+    def test_selection_sets(self):
+        """One line among the counts at the head, with a set alone; neither the summary nor what was left out moves."""
+        desc = synthetic()
+        desc.selection_sets = [conv.SelectionSetDescription("Lamps", (6, 9)), conv.SelectionSetDescription("None", ())]
+        rep = report.gather(desc, source="room.max", objects_built=6, meshes_built=2, dropped_uv_layers=1)
+        lines = rep.text().split("\n")
+        at = lines.index("Selection sets: 2")
+        self.assertEqual(lines[at - 1], "Layers: 2 (1 hidden)")
+        self.assertEqual(lines[:at] + lines[at + 1:], self.rep.text().split("\n"))
+        self.assertEqual((rep.summary(), rep.left_out), (self.rep.summary(), self.rep.left_out))
+
     def test_text(self):
         self.assertEqual(self.rep.text().split("\n"), [
             "MaxDrop import report: room.max",

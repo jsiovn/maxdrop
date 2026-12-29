@@ -4,7 +4,7 @@
 
 """Tests of named selection sets, no Blender: maxdrop/reader/selsets.py against the sets 3ds Max gives of
 compounds_helpers (its params.jsonl) and on scenes built from bytes: references by slot, a wrong count, references that
-are no node, names, the limit, damage.
+are no node, names, the limit, damage; what the scene description keeps of them.
 
     python -I -m unittest discover tests
 """
@@ -24,6 +24,7 @@ if _TESTS not in sys.modules:
 from maxdrop_unit_tests.controllers_support import (  # noqa: E402 (after the loader)
     _CLASSES, _PKG, Build, C_NODE, C_PRS, cfb, class_entry, classdir, FIXTURES, leaf, node, refs34, ROOT, scene,
 )
+from maxdrop_unit_tests.convert_scene_support import conv, numpy  # noqa: E402 (after the loader)
 selsets = importlib.import_module(_PKG + ".reader.selsets")
 strings = importlib.import_module(_PKG + ".reader.strings")
 
@@ -93,6 +94,11 @@ class Sets(Build):
         """([(name, nodes)], reasons)"""
         sets, reasons = selsets.read(self.scene(codec))
         return [(s.name, s.nodes) for s in sets], reasons
+
+    def describe(self):
+        """([(name, members)] of the scene description, its issues, its nodes' indices)"""
+        desc = conv.describe(self.scene())
+        return [tuple(s) for s in desc.selection_sets], desc.issues, [n.index for n in desc.nodes]
 
 
 class Bytes(unittest.TestCase):
@@ -193,6 +199,35 @@ class Bytes(unittest.TestCase):
         self.assertEqual(b.read(), ([], []))
         b.list(b.set("b", cls="a set of another superclass"))
         self.assertEqual(b.read(), ([], []))
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
+class Description(unittest.TestCase):
+    """SceneDescription.selection_sets."""
+
+    def test_the_fixture(self):
+        desc = conv.read(FIXTURE)
+        names = {n.index: n.name for n in desc.nodes}
+        self.assertEqual([(s.name, [names[i] for i in s.members]) for s in desc.selection_sets], expected())
+        self.assertNotIn(conv.SELECTION_SETS, [where for where, _reason in desc.issues])
+
+    def test_members_that_are_placed_each_once(self):
+        b = Sets()
+        flow, n, other = b.place(base="Event"), b.place(), b.place()
+        b.list(b.set("mixed", other, flow, n, other), b.set("flow", flow), b.set(None, n), b.set("empty"))
+        self.assertEqual(b.describe(), ([("mixed", (other, n)), ("flow", ()), ("Selection Set", (n,)), ("empty", ())],
+                                        [], [n, other]))
+
+    def test_damage_is_an_issue(self):
+        b = Sets()
+        n = b.place()
+        b.list(b.set("bad", refs=refs34(9999)), b.set("good", n))
+        sets, issues, nodes = b.describe()
+        self.assertEqual((sets, nodes, [where for where, _reason in issues]),
+                         ([("good", (n,))], [n], [conv.SELECTION_SETS]))
+        b.objects[-1] = leaf(C["NamedSelSetList"], b"\1")
+        sets, issues, nodes = b.describe()
+        self.assertEqual((sets, nodes, [where for where, _reason in issues]), ([], [n], [conv.SELECTION_SETS]))
 
 
 if __name__ == "__main__":

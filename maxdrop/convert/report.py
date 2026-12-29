@@ -62,7 +62,7 @@ class Report:
     "color swatches"). materials_built is None when the import made no materials."""
     __slots__ = ("source", "unit", "meters", "nodes", "objects_built", "meshes_built", "curves_built",
                  "lights_built", "cameras_built", "scene_camera", "scene_camera_note", "render_size", "layers",
-                 "hidden_layers", "hidden", "unrenderable", "frozen", "groups", "placeholders", "unknown_controllers", "modifiers",
+                 "hidden_layers", "selection_sets", "hidden", "unrenderable", "frozen", "groups", "placeholders", "unknown_controllers", "modifiers",
                  "modifiers_applied", "modifiers_converted",
                  "dropped_uv_layers", "unknown_controller_nodes", "geometry_errors", "issues", "pack", "pack_name",
                  "materials_built", "materials", "wrappers", "grey_materials", "undisplaced", "displacements", "maps_peeled", "maps_unsupported",
@@ -74,7 +74,7 @@ class Report:
     def __init__(self, source=""):
         self.source, self.unit, self.meters = source, None, 1.0
         self.nodes = self.objects_built = self.meshes_built = self.layers = self.hidden_layers = 0
-        self.curves_built = self.lights_built = self.cameras_built = 0
+        self.curves_built = self.lights_built = self.cameras_built = self.selection_sets = 0
         self.scene_camera = self.render_size = None  # the scene camera's name; "W x H" or NO_RENDER_SIZE
         self.scene_camera_note = None  # why the scene camera is the first one, when that is no issue
         self.exposure = None  # the scene's view exposure (stops): the scene camera's, else Corona's (view_exposure)
@@ -196,6 +196,8 @@ class Report:
         if self.world:
             lines.append("World: " + self.world)
         lines.append("Layers: %d (%d hidden)" % (self.layers, self.hidden_layers))
+        if self.selection_sets:
+            lines.append("Selection sets: %d" % self.selection_sets)
         lines.append("Objects hidden: %d, not renderable: %d, frozen: %d" % (self.hidden, self.unrenderable,
                                                                              self.frozen))
         lines.append("Groups: %d" % self.groups)
@@ -387,6 +389,7 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
     rep.dropped_uv_layers = dropped_uv_layers
     rep.layers = len(desc.layers)
     rep.hidden_layers = sum(1 for la in desc.layers if la.hidden)
+    rep.selection_sets = len(desc.selection_sets)
     for node in desc.nodes:
         rep.hidden += node.hidden
         rep.unrenderable += not node.renderable

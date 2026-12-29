@@ -8,13 +8,14 @@ import functools
 import math
 
 from ...reader import assets as reader_assets
-from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, shapes, units
+from ...reader import cfb, classids, controllers, geometry, modifiers as reader_modifiers, selsets, shapes, units
 from ...reader import scene as reader_scene
 from .. import cameras, colors, coronasky, displace, environment, exposure, ies, lights, modifiers as rules, \
     primitives, proxies, skylight, stackeval, tonemap, vraysky
 from .descriptions import (
     _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, EXPOSURE_CONTROL, LIGHT,
-    look_at_description, MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, TONE_MAPPING,
+    look_at_description, MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, SELECTION_SETS,
+    SelectionSetDescription, TONE_MAPPING, UNNAMED_SET,
 )
 from .curves import sheared
 from .meshes import normal_edges
@@ -321,6 +322,11 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         _class_name(scene, issue.controller) if issue.controller is not None else ""
         for issue in t.issues if issue.reason == controllers.UNKNOWN_CLASS)
     desc.layers = _layer_descriptions(scene, layers)
+    sets, reasons = selsets.read(scene)
+    desc.selection_sets = [
+        SelectionSetDescription(s.name or UNNAMED_SET, tuple(dict.fromkeys(i for i in s.nodes if i in names)))
+        for s in sets]
+    desc.issues.extend((SELECTION_SETS, x) for x in reasons)
     if proxy_files is not None:
         desc.proxies_missing = proxy_files.missing
         desc.issues.extend((None, x) for x in proxy_files.scene_lines())
