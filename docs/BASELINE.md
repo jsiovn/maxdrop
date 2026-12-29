@@ -960,14 +960,15 @@ for 6.0 s.
 
 ### Fixtures against 3ds Max and V-Ray
 
-`tests/blender/run.py` passes on 5.2 (31,726 checks), and beside it, from the imported file:
+`tests/blender/run.py` passes on 4.2.23, 4.5.16 and 5.2 with the same counts, and beside it on 5.2, from the imported
+file:
 
 | Fixture | Rule | Result |
 |---|---|---|
 | primitives_2017 | the mesh against 3ds Max's: vertices, faces, mapping, material IDs, hard edges | 22 of 22 and the Text 0 differences; the animated Cylinder is an empty with its line |
 | parametric_objects | the same; the curves' knots | 8 ChamferBoxes and ChamferCyls, 3 Texts, 3 Helixes, 3 Stars, 2 Donuts: 0 differences, knots within 6.6e-5 units |
 | compounds_helpers | ProBoolean's mesh; Points, VRayPlane, sets | 0 differences; displays, sizes and members right |
-| the same, Boolean | within 5e-4 units, volume within 1e-4 | @BOOL@ |
+| the same, Boolean | within 5e-4 units, volume within 1e-4 | 5 of 5, moved and turned too: at worst 6.3e-5 units and 8.8e-6 on 5.2 and 4.5, 6.8e-5 and 8.3e-6 on 4.2 |
 | particle_flow | nodes not placed | only the floor is placed, the rest counted |
 | proxy_layouts | the mesh | 3 of 3 0 differences; with the budget at 1 corner two previews of 12 faces and two lines |
 | realworld_maps, Cycles | the color at 200 points a box | 7,680 of 8,400 right; the other 720, outside FixtureRWBitmapOnce, are black for white, a line |
