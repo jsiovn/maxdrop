@@ -2055,15 +2055,15 @@ extrusion](#on-a-primitive-or-an-extrusion)):
   (4 on the last of an odd count), 3 the same by segment. UV: U = side / sides, V = segment / segments; Real-World
   Map Size: U = (1 - segment / segments) · 2π · radius 1, V = side / sides · 2π · radius 2.
 
-**Slice and hemispheres** (probed on about 300 meshes of a headless 3ds Max 2020, then the primitives fixture's
-eleven nodes for them). Slice keeps the arc From - To (in 0 .. 360 degrees, 0 a whole turn) and builds it with as many
-steps as the full turn has segments or sides; a whole turn keeps its two cut planes (From 360 To 0:
-FixtureCylinderTurn). 3ds Max finds the arc in single precision (530 scratch slices, their angles one to ten turns
-apart, all as MaxDrop's): From is stepped by whole turns until it is at most one above To, and where the two are then
-the same the arc is a whole turn. Where rounding leaves them apart it is a sliver, a solid without width: From 315 To
--45 is a whole turn, a Cylinder's From -45 To 315 a sliver. Which pairs these are depends on the class: Cylinder, Cone
-and ChamferCyl take the two angles as they are, a Sphere adds a quarter turn to both first, a Tube and a Torus step - To
-until it is at most a turn above - From (From -60 To 300 is a whole turn but on these two). The parts:
+**Slice and hemispheres** (probed on about 300 meshes of a headless 3ds Max 2020, then the primitives fixture's eleven
+nodes for them). Slice keeps the arc From - To (in 0 .. 360 degrees, 0 a whole turn) and builds it with as many steps as
+the full turn has segments or sides; a whole turn keeps its two cut planes (From 360 To 0: FixtureCylinderTurn). 3ds Max
+finds the arc in single precision (584 scratch slices of angles whole turns or nearly whole turns apart, every one a
+whole turn or a sliver as MaxDrop's): From is stepped by whole turns until it is at most one above To, and where the two
+are then the same the arc is a whole turn. Where rounding leaves them apart it is a sliver, a solid without width: From
+315 To -45 is a whole turn, a Cylinder's From -45 To 315 a sliver. Which pairs these are depends on the class: Cylinder,
+Cone and ChamferCyl take the two angles as they are, a Sphere adds a quarter turn to both first, a Tube and a Torus take
+the two with their signs turned and step the one of To (From -60 To 300 is a whole turn but on these two). The parts:
 
 - **Sphere hemisphere**: the cut at polar angle (1 - hemisphere) · 180° (hemisphere at most 0.9999). Chopped, the
   rings keep their places every 360° / segments down to the cut, counted in single precision (k · Δ ≤ cut), then a
@@ -2083,13 +2083,14 @@ until it is at most a turn above - From (From -60 To 300 is a whole turn but on 
   from their corner of the face, the middle one from the midpoint across from the face's first corner), each split
   in segments as before; a fan from the equator to the center, ID 1, group 2. It stands on the pivot, Base To Pivot
   or not; the center takes U as a pole does, V 0.5.
-- **Cylinder, Cone Slice**: the profile's rings (bottom cap inside out, side, top cap outside in) from To (from
-  +X, counterclockwise), sides + 1 points each, every ring after a point on the axis, those spread evenly from the
-  bottom center to the top center. Per pair of rings: the start's plane (two triangles, ID 4, group 2), the quads,
-  the end's plane (ID 5, group 4); fans and IDs otherwise as without Slice. A negative height walks the arc back from
-  From instead of flipping the faces, and its U runs down (a face shifted down a turn while its larger U passes 1).
-  The planes' U 0.5 on the axis, V up it; real-world: the start's U from the axis, the end's back from its rim along
-  the direction of the last side step's start, both V up from the lowest point.
+- **Cylinder, Cone Slice**: the profile's rings (bottom cap inside out, side, top cap outside in) from To (from +X,
+  counterclockwise), sides + 1 points each, every ring after a point on the axis, those spread evenly from the bottom
+  center to the top center. Per pair of rings: the start's plane (two triangles, ID 4, group 2), the quads, the end's
+  plane (ID 5, group 4); fans and IDs otherwise as without Slice. A negative height walks the arc back from From instead
+  of flipping the faces, and its U runs down from the stepped From, not reduced to one turn (a face shifted down a turn
+  while its larger U passes 1). The planes' U 0.5 on the axis, at the rim shifted on its own, not with the face beside
+  it, V up it; real-world: the caps' extent takes in the center; the start's U from the axis, the end's back from its
+  rim along the direction of the last side step's start, both V up from the lowest point.
 - **Tube Slice**: sides + 1 columns of the profile from From (from +Y towards +X), V = column / (sides + 1); a fan
   around the profile's middle at each end, the start's ID 5, the end's ID 6, group 1 also unsmoothed; real-world U
   around the arc times the larger radius, the planes flat (U in from the outer radius at the start, out from the
@@ -2098,10 +2099,12 @@ until it is at most a turn above - From (From -60 To 300 is a whole turn but on 
   1)); smoothing by segment alternates without a last row apart; a fan around the tube's center at each end, the
   start's ID 2, the end's ID 3, group 8; real-world as the Tube's.
 
-A Slice whose end lands a float's rounding from U 1 (a Cylinder's From 400 To 40, an arc of 0.01°) can put the U of some
-faces a whole turn from 3ds Max's. Plane's render scale and density act at render time only (built at the viewport size,
-a line in the report). Teapot is not built. A primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can
-ask for any number of segments.
+Of 724 scratch slices MaxDrop's meshes of all 73 Spheres, 73 Tubes, 109 Toruses and 58 ChamferCyls are 3ds Max's. So are
+those of 375 of the 411 Cylinders and Cones; the other 36 differ in their UVs alone: on 23 the U of some faces is a
+whole turn off (where a rim lies a float's rounding from U 1, as From 90 To 450; at a cone's point), on 13, all with
+Real-World Map Size, the UVs at a cone's point or of a whole turn under a negative height are others. Plane's render
+scale and density act at render time only (built at the viewport size, a line in the report). Teapot is not built. A
+primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can ask for any number of segments.
 
 ### Primitives of files in the 3ds Max 2017 format or older
 
@@ -2208,7 +2211,7 @@ files not committed): 94 of 111 ChamferBoxes (21 scenes) and 140 of 147 ChamferC
 - **A ChamferBox of 0.01 file units or less** on a side has a limit of 0 or below, whatever its fillet, and the mesh
   takes that f: FixtureCBoxThin, 0.008 high with a fillet of 0, has f -0.001. Its outer faces lie 0.001 farther out on
   every side and its fillets fold inwards. 27 scratch boxes thin in length, width, height or all of them, down to
-  0.0005, follow the same rule, UVs included.
+  0.0005, follow the same rule: 26 within 1e-4, one U of 23.6533 is 1.3e-4 off.
 - ChamferCyl's fillet stops at the radius and half the height: 3ds Max stores the cut value, whichever of the three is
   set. At that limit a cap or the side has no size left, its vertices on top of one another (FixtureCCylRound,
   FixtureCCylHalf).

@@ -276,8 +276,8 @@ def _cylinder_pie(b, p, r1, r2):
     from the bottom center to the top center, which centers the top fan). Faces: the bottom fan, then per pair of
     rings the start's cut plane (two triangles, ID 4, group 2), the quads, the end's cut plane (ID 5, group 4),
     then the top fan; IDs and groups of the rest as without Slice. U around as without Slice (0.75 at +X, the
-    seam's shift per face), the cut planes U 0.5 on the axis and V up it. Real-world map size: the side and the
-    caps as without Slice; the start's plane U from the axis, V up; the end's U back from its rim along the
+    seam's shift per face, and one of its own at each cut plane's rim), the cut planes U 0.5 on the axis and V up
+    it. Real-world map size: the side as without Slice, the caps too; the start's plane U from the axis, V up; the end's U back from its rim along the
     direction of the last side step's start (3ds Max's own), V up."""
     np = b.np
     h, nh, nc, ns = p.height, p.height_segs, p.cap_segs, p.sides
@@ -285,7 +285,7 @@ def _cylinder_pie(b, p, r1, r2):
     start, arc = _pie(p)
     # under a negative height the arc is walked back from its end: the faces point out unflipped
     turn = -1.0 if h < 0 else 1.0
-    first = start if turn > 0 else math.fmod(start + arc, _TAU)
+    first = start if turn > 0 else start + arc
     step = turn * arc / ns
     phi = [first + j * step for j in range(ns + 1)]
     cos = np.array([math.cos(a) for a in phi], dtype=np.float64)
@@ -318,9 +318,9 @@ def _cylinder_pie(b, p, r1, r2):
             a = e = np.full(ns, 0.5)
         return (a * around, e * around) if rw else (a, e)
 
-    # real-world: each ring's points flat over the extent of its cap's rim (the arc kept), (rings, sides + 1)
-    bx0, by1 = (radii[nc - 1] * cos).min(), (radii[nc - 1] * sin).max()
-    tx0, ty0 = (radii[count - nc] * cos).min(), (radii[count - nc] * sin).min()
+    # real-world: a ring's points flat over its cap's extent (the arc kept, the center), (rings, sides + 1)
+    bx0, by1 = min(0.0, (radii[nc - 1] * cos).min()), max(0.0, (radii[nc - 1] * sin).max())
+    tx0, ty0 = min(0.0, (radii[count - nc] * cos).min()), min(0.0, (radii[count - nc] * sin).min())
     bottom_cap = (np.arange(count) < nc)[:, None]
     fx, fy = radii[:, None] * cos, radii[:, None] * sin
     fu, fv = np.where(bottom_cap, fx - bx0, fx - tx0), np.where(bottom_cap, by1 - fy, fy - ty0)
@@ -364,8 +364,9 @@ def _cylinder_pie(b, p, r1, r2):
         sa0, sa1 = (0.0, va[k] - low), (0.0, va[k + 1] - low)
         ea0, ea1 = (reach, va[k] - low), (reach, va[k + 1] - low)
     else:
-        s0, s1 = (a0[:, 0], v0), (a1[:, 0], v1)
-        t0, t1 = (e0[:, -1], v0), (e1[:, -1], v1)
+        rims = [_seam(np, u, 0.0)[0] for u in (u0[0], u0[0] + ns * step / _TAU)]
+        s0, t0 = ((np.where(radii[k] == 0.0, 0.5, u), v0) for u in rims)
+        s1, t1 = ((np.where(radii[k + 1] == 0.0, 0.5, u), v1) for u in rims)
         sa0 = ea0 = (0.5, va[k])
         sa1 = ea1 = (0.5, va[k + 1])
     pair = (slice(None), None)

@@ -233,6 +233,44 @@ class WholeTurn(unittest.TestCase):
                     across = numpy.ptp(data.positions[:, :2], axis=0).max()
                     self.assertEqual(across > 15.0, bool(want[k]), "%s %s" % (p.name, angles))
 
+    def _cylinder(self, angles, height=13.0, sides=5, real_world=False):
+        """{material ID: [(points, UVs) per polygon]} of a sliced Cylinder of radius 10."""
+        a, b = (math.radians(x) for x in angles)
+        spec = prim._SPECS[classids.CYLINDER][1]
+        values = dict(radius=10.0, height=height, height_segs=1, cap_segs=1, sides=sides, slice=1, slice_from=a,
+                      slice_to=b)
+        p, _issues = prim.params_of(classids.CYLINDER, Block({spec[key][0]: v for key, v in values.items()}))
+        data, _issues = prim.build(p._replace(real_world=real_world))
+        uv = data.maps[1].uvw[data.maps[1].indices, :2]
+        out = {}
+        for s, n, m in zip(data.loop_starts.tolist(), data.loop_totals.tolist(), data.material_ids.tolist()):
+            out.setdefault(m + 1, []).append((data.positions[data.loop_vertices[s:s + n]], uv[s:s + n]))
+        return out
+
+    def test_the_seam_of_a_sliced_cylinder(self):
+        """3ds Max's numbers (scratch objects): the U of each side face, and at a cut plane's rim, which is shifted by
+        itself; under a negative height a whole turn starts a turn up."""
+        for angles, height, side, plane in (
+                ((20, 380), 13.0, (-0.19444, 0.00556, 0.20556, 0.40556, 0.60556), 0.80556),
+                ((-720, 0), -13.0, (0.55, 0.35, 0.15, -0.05, 0.75), 0.75)):
+            with self.subTest(angles=angles):
+                faces = self._cylinder(angles, height)
+                low = [float(uv[:, 0].min()) for _points, uv in faces[3]]
+                numpy.testing.assert_allclose(low, side, atol=2e-5)
+                for cut in (4, 5):
+                    rim = [uv[k][0] for points, uv in faces[cut] for k, p in enumerate(points)
+                           if numpy.hypot(*p[:2]) > 1.0]
+                    numpy.testing.assert_allclose(rim, plane, atol=2e-5)
+
+    def test_a_real_world_cap_reaches_to_its_center(self):
+        """From 155 To 10: the arc lies above the axis, and the top cap's V starts at the axis (3ds Max's: 9.063078, 0
+        at the center)."""
+        faces = self._cylinder((155, 10), sides=6, real_world=True)
+        top = [uv[k] for points, uv in faces[1] for k, p in enumerate(points) if abs(p[2] - 13.0) < 1e-6
+               and numpy.hypot(*p[:2]) < 1e-6]
+        self.assertGreater(len(top), 0)
+        numpy.testing.assert_allclose(top, [[9.063078, 0.0]] * len(top), atol=2e-5)
+
     def test_the_cylinder_is_3ds_max_s(self):
         with cfb.CompoundFile(_path("chamfers", ".max")) as cf:
             sc = scene.Scene.from_file(cf)
