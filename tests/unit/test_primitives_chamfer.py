@@ -205,7 +205,7 @@ class HandMade(unittest.TestCase):
             prim.build(_params(cls, sizes, **values))
 
     def test_the_defaults_of_parameters_not_stored(self):
-        """MAXScript's help names them (3ds Max 2018)."""
+        """The fillet, counts and switches of MAXScript's help (3ds Max 2018); a size not stored stays 0, refused."""
         p = _params("ChamferBox", {})
         self.assertEqual(p.values, dict(length=0.0, width=0.0, height=0.0, fillet=0.01, length_segs=1, width_segs=1,
                                         height_segs=1, fillet_segs=3, mapping=True, smooth=True))

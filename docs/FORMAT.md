@@ -2232,8 +2232,8 @@ around it:
   objects of such a height have mapping off. The mesh itself is compared.
 - Built, but not compared:
   - U on the side of a mapped ChamferBox without Real-World Map Size that has several segments along its length or width,
-    or a number of fillet segments other than 3 (32 of the 81 mapped local ones): FixtureCBox's rule. The two other rules
-    above differ from it by a few hundredths.
+    or a number of fillet segments other than 3 (32 of the 81 mapped local ones): FixtureCBox's rule. On those 32 the two
+    other rules above differ from it by up to 0.05 and 0.1 of U.
   - Real-World Map Size on a ChamferCyl without Slice (24 of the 147): the sliced one's rule.
   - A fillet at its limit, where a cap or the side has no size left. With Slice the V of the axis' vertices grows without
     bound as h - 2 f nears 0; MaxDrop takes 0 where that is below a millionth of h.

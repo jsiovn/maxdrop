@@ -19,8 +19,8 @@ _COUNTS = {"length_segs": 1, "width_segs": 1, "height_segs": 1, "fillet_segs": 1
 
 def _chamfer_check(p, issues):
     """Whether the mapping of p, a ChamferBox or ChamferCyl, is built (an issue where it is asked for and is not).
-    PrimitiveError for what no mesh of 3ds Max's shows. 3ds Max cuts a fillet too large when it is set; one a file holds
-    is refused, not cut here."""
+    PrimitiveError for what no mesh of 3ds Max's shows. Its meshes have a fillet too large cut to the limit, but files
+    hold larger ones: refused, not cut here."""
     v = p.values
     for key, least in _COUNTS.items():
         if key in v and v[key] < least:
