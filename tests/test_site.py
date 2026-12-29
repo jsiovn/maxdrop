@@ -179,13 +179,16 @@ class Page(unittest.TestCase):
                        "phân bố của tệp IES trong Cycles", "exposure của VRayPhysicalCamera",
                        "Physical và VRayPhysicalCamera kèm độ sâu trường ảnh",
                        "<strong>Proxy</strong>: tệp <code>.vrmesh</code>", "<strong>Displacement</strong>",
-                       "<strong>Phần còn lại của proxy và displacement</strong>", "(Gradient Ramp, VRayDirt…)",
+                       "<strong>Phần còn lại của proxy và displacement</strong>", "(Speckle, Smoke…)",
+                       "ChamferBox và ChamferCyl", "<strong>Đối tượng ghép (compound object)</strong>",
+                       "Tiles, Gradient Ramp, VRayDirt và VRayCompTex",
                        "CoronaLight và CoronaSun", "<strong>Môi trường (environment)</strong> thành World",
                        "CoronaLight dạng cylinder thành lưới phát sáng", "exposure control Physical Camera",
                        "các map và tệp proxy nó dùng", "mọi đèn và của World"):
             self.assertIn(needle, vietnamese)
         for gone in ("đèn mesh và dome của V-Ray", "primitive bị cắt lát (slice) và bán cầu",
                      "Corona Volume and Slicer", "phân bố IES (thành một đèn spot rộng)", "(Gradient, VRayDirt…)",
+                     "(Gradient Ramp, VRayDirt…)", "<strong>Star, Text, Helix, Donut</strong>",
                      "Proxy, hạt (particle), tóc và xương", "khung hình của 3ds Max và độ sâu trường ảnh",
                      "đèn Corona, sky và Skylight", "<strong>Proxy và displacement</strong>",
                      "exposure control của cảnh", "giải nén cảnh cùng các map nó dùng"):
@@ -216,7 +219,9 @@ class Page(unittest.TestCase):
                 "an IES file's distribution in Cycles", "a VRayPhysicalCamera's exposure",
                 "Physical and VRayPhysicalCamera with their depth of field",
                 "<strong>Proxies</strong>: a V-Ray proxy's <code>.vrmesh</code>", "<strong>Displacement</strong>",
-                "<strong>The rest of proxies and displacement</strong>", "(Gradient Ramp, VRayDirt…)",
+                "<strong>The rest of proxies and displacement</strong>", "(Speckle, Smoke…)",
+                "ChamferBox and ChamferCyl", "<strong>Compound objects</strong>",
+                "Tiles, Gradient Ramp, VRayDirt and VRayCompTex",
                 "CoronaLight and CoronaSun", "<strong>Environment</strong> as the World",
                 "a cylinder CoronaLight as a glowing mesh", "Physical Camera exposure control",
                 "every light and the World"):
@@ -233,6 +238,7 @@ class Page(unittest.TestCase):
                      "Falloff and other procedural maps", "<strong>Lights and cameras</strong>, V-Ray lights included",
                      "sliced primitives and hemispheres", "V-Ray mesh and dome lights",
                      "IES distributions (a wide spot)", "(Gradient, VRayDirt…)", "Proxies, particles, hair and bones",
+                     "(Gradient Ramp, VRayDirt…)", "<strong>Star, Text, Helix, Donut</strong>",
                      "framing and their depth of field", "Corona lights, the sky and Skylight",
                      "<strong>Proxies and displacement</strong>", "the scene's exposure control",
                      "unpacks the scene with the maps it uses"):
