@@ -154,8 +154,8 @@ def check_selection_sets_flags():
             lc.children[0].exclude = False
             ticked = _shown()[0]
             got = {k for k, v in ticked.items() if v != shown[0][k]}
-            check("selection sets: layers_nested: ticking the set alone brings back the members of a hidden layer and makes "
-                  "those of a frozen one selectable, as SUPPORT.md says", lc.exclude and got == out | held
+            check("selection sets: layers_nested: ticking the set alone brings back the members of a hidden layer and "
+                  "makes those of a frozen one selectable, as SUPPORT.md says", lc.exclude and got == out | held
                   and all(ticked[k][0] and ticked[k][1] and ticked[k][5] for k in got), str(ticked))
         if name == "layers_flags":
             row = shown[0]["FixtureHidden"], shown[0]["FixtureNoRender"]

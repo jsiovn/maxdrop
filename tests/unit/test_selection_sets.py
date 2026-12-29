@@ -139,10 +139,11 @@ class Bytes(unittest.TestCase):
         b = Sets()
         long = "x" * 254 + "\u4e2d" * 40
         b.list(*(b.set(name) for name in (long, "L\xe4\u4e2d", None, "", "cut\0here", b"o\0d\0d", b"a\0\0\xd8b\0",
-                                          "\U0001f600" * 300)))
+                                          "\U0001f600" * 300, "\U00030000" * 300)))
         sets, reasons = b.read()
         self.assertEqual([name for name, _nodes in sets],
-                         [long[:255], "L\xe4\u4e2d", "", "", "cut", "od", "a\ufffdb", "\U0001f600" * 255])
+                         [long[:255], "L\xe4\u4e2d", "", "", "cut", "od", "a\ufffdb", "\U0001f600" * 255,
+                          "\U00030000" * 255])
         self.assertEqual(reasons, [])
 
     def test_names_of_an_older_file(self):

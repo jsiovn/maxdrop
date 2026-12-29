@@ -71,7 +71,8 @@ def _name(scene, i):
     if found.container:
         raise chunks.ChunkError("object %d: its name is no text" % i)
     raw, end = found.view(), 4 * MAX_NAME  # at most 4 bytes a character, in UTF-16 and in UTF-8
-    for _ in range(3):  # not inside a character of UTF-8: the whole name would no longer decode as such
-        if end < len(raw) and raw[end] & 0xC0 == 0x80:
-            end -= 1
+    if not found.strings.wide:
+        for _ in range(3):  # not inside a character of UTF-8: the whole name would no longer decode as such
+            if end < len(raw) and raw[end] & 0xC0 == 0x80:
+                end -= 1
     return found.strings.text(raw[:end]).split("\0", 1)[0][:MAX_NAME]
