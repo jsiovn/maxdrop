@@ -99,8 +99,9 @@ that is how 3ds Max stores a group.
 
 The nodes of a Particle Flow (reader.classids.is_particle_flow of the object at the bottom of the stack: its source,
 events, operators, engine, groups and views) are counted in particle_flow by class name and described nowhere else: no
-node, layer or issue comes of them. The flow is not evaluated, so there is nothing to place. One with a child node is
-an EMPTY placeholder, so the child keeps its place.
+node or layer comes of them, and an issue only of the transform of one that a described node is aimed at. The flow is not
+evaluated, so there is nothing to place. One with a child node, whatever the child is, is an EMPTY placeholder, so the
+child keeps its place.
 
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its

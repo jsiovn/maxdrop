@@ -25,7 +25,7 @@ from maxdrop_unit_tests.controllers_support import (  # noqa: E402 (after the lo
     _CLASSES, _PKG, Build, C_NODE, class_entry, classdir, classids, leaf, node, refs34, scene,
 )
 from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the loader)
-    _name, _oracle, conv, FIXTURES, numpy, ROOT,
+    _name, _oracle, _placed, conv, FIXTURES, numpy, ROOT,
 )
 report = importlib.import_module(_PKG + ".convert.report")
 
@@ -148,6 +148,19 @@ class Bytes(unittest.TestCase):
                          [(event, None, conv.EMPTY, "Event"), (child, event, conv.EMPTY, "Dummy")])
         self.assertEqual([[row[3] for row in n.world[:3]] for n in desc.nodes], [[10, 0, 0], [10, 5, 0]])
         self.assertEqual((dict(desc.placeholders), dict(desc.particle_flow)), ({"Event": 1}, {}))
+
+    def test_a_child_that_is_only_counted_keeps_its_parent_too(self):
+        """Any child counts, in the walk and in the oracle's nodes the harnesses pair with."""
+        b = Flow()
+        event = b.place("event", b.object("Event"))
+        b.place("force", b.object("Force"), parent=event)
+        desc = b.describe()
+        self.assertEqual([(n.index, n.kind) for n in desc.nodes], [(event, conv.EMPTY)])
+        self.assertEqual((dict(desc.placeholders), dict(desc.particle_flow)), ({"Event": 1}, {"Force": 1}))
+        rows = [{"handle": k, "parent": parent, "base_superclass": 0x50, "base_class_id": ["0x74f93b03", "0x1eb34300"]}
+                for k, parent in ((1, None), (2, 1), (3, None))] + [
+                    {"handle": 4, "parent": None, "base_superclass": None, "base_class_id": None}]
+        self.assertEqual([n["handle"] for n in _placed.placed(rows, classids.is_particle_flow)], [1, 4])
 
     def test_a_node_with_a_modifier_is_caught(self):
         """The object at the bottom of the stack counts, not the node's own; the modifier is reported nowhere."""

@@ -370,7 +370,7 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
     rep = Report(source)
     rep.unit = desc.unit.name if desc.unit is not None else None
     rep.meters = desc.meters
-    rep.particle_flow.update(getattr(desc, "particle_flow", ()))
+    rep.particle_flow.update(desc.particle_flow)
     rep.nodes = len(desc.nodes) + sum(rep.particle_flow.values())  # those of the file
     rep.objects_built = len(desc.nodes) if objects_built is None else objects_built
     rep.meshes_built = len(desc.meshes) if meshes_built is None else meshes_built
