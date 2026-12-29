@@ -55,8 +55,8 @@ from ..reader.errors import MaxFileError
 from . import params, textures
 
 # face corners (vrmesh.weight) of a scene's proxy meshes, each distinct one once: one mesh with three mapping channels
-# and no shared vertex, the heaviest they allow, peaks at 1.91 GB in Blender 5.2, 1.99 GB with the previews, 2.01 GB
-# with and without them where its file is at several object offsets (docs/FORMAT.md "Proxies")
+# and no shared vertex, the heaviest they allow, peaks at 1.91 GB in Blender 5.2, 1.99 GB with the previews; a .vrmesh
+# at several object offsets at 1.75 GB, 1.82 GB beside another file's preview (docs/FORMAT.md "Proxies")
 MAX_PROXY_CORNERS = 10 << 20
 MAX_PREVIEW_CORNERS = 2 << 20  # of the previews that stand in for the meshes past it, beside them
 
