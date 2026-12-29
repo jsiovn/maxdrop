@@ -101,7 +101,7 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.parity_support import (  # noqa: E402 (after the loader)
     _cid, _key, _oracle, _saved_value, assets, cfb, ChunkError, classdir, classids, graph_roots, materials, owner_slots,
-    Parity, pblock, scene, UNREACHED,
+    Parity, pblock, scene,
 )
 
 
@@ -128,12 +128,9 @@ class Fixtures(unittest.TestCase):
                     key = (tuple(m.class_id), m.name)
                     self.assertNotIn(key, by_key, "names are unique in the fixtures")
                     by_key[key] = i
-                unread = [_key(e) for e in oracle if e["name"] in UNREACHED.get(name, ())]
-                self.assertEqual(sorted([*by_key, *unread]), sorted(_key(e) for e in oracle))
+                self.assertEqual(sorted(by_key), sorted(_key(e) for e in oracle))
                 parity = Parity(self, g, oracle, by_key, s, assets.AssetTable.from_file(cf))
                 for e in oracle:
-                    if _key(e) in unread:
-                        continue
                     m = g.get(by_key[_key(e)])
                     where = "%s %s" % (name, e["name"])
                     self.assertEqual(m.superclass, e["superclass"], where)
@@ -149,7 +146,7 @@ class Fixtures(unittest.TestCase):
                     self.assertEqual(len(m.parts), len(e["parts"]), where)
                     children = {(tuple(g.get(c).class_id), g.get(c).name) for c in m.children}
                     for sub in e["subs"]:
-                        self.assertIn(_key(oracle[sub["target"]]), children | set(unread), where)
+                        self.assertIn(_key(oracle[sub["target"]]), children, where)
                 self.assertIn(name, FLOORS, "no FLOORS entry in tests/unit/test_materials.py")
                 self.assertGreaterEqual(parity.compared, FLOORS[name], name)
                 want = sum(len(b["controllers"]) for e in oracle for b in e["blocks"] + [

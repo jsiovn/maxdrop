@@ -22,13 +22,13 @@ if _TESTS not in sys.modules:
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.parity_support import (  # noqa: E402 (after the loader)
     _cid, _key, _oracle, cfb, classids, graph_roots, materials, pblock, REFERENCE_TARGET, ROOT, scene,
-    UNNAMED_COORDS, UNREACHED,
+    UNNAMED_COORDS,
 )
 
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
 # {(map class, its coords parameter): how many are compared}: exact, so that one that is no longer compared shows; a
 # new fixture that holds such a map changes its number
-COMPARED = {(classids.BITMAP_TEX, 14): 85, (classids.VRAY_BITMAP, 31): 15, (classids.CHECKER, 7): 88,
+COMPARED = {(classids.BITMAP_TEX, 14): 85, (classids.VRAY_BITMAP, 31): 15, (classids.CHECKER, 7): 89,
             (classids.GRADIENT, 19): 7, (classids.NOISE, 12): 17, (classids.CELLULAR, 21): 2, (classids.DENT, 9): 1,
             ((0x62C32B8A, 0), 7): 1}  # Speckle: the one whose index the file stores
 # {map class of UNNAMED_COORDS: how many the reader names no target for}, exact too: an owner_slots.py line for the
@@ -55,8 +55,6 @@ class CoordinatesParity(unittest.TestCase):
                 by_key = {(tuple(graph.get(i).class_id), graph.get(i).name): i
                           for i in graph.walk(graph_roots(s, whole))}
                 for e, b, p in listed:
-                    if e["name"] in UNREACHED.get(name, ()):
-                        continue
                     with self.subTest(fixture=name, map=e["name"], param=p["id"]):
                         self.assertEqual(p["type"], REFERENCE_TARGET)
                         self.assertIsInstance(p["value"], dict)

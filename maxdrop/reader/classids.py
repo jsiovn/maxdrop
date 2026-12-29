@@ -196,6 +196,16 @@ CHECKER = ClassId(0x00000200, 0)  # the same pair as MULTI_SUB_MTL, under the te
 CELLULAR = ClassId(0xC90017A5, 0x111940BB)
 GRADIENT = ClassId(0x00000270, 0)
 TILES = ClassId(0x64035FB9, 0x69664CDC)
+GRADIENT_RAMP = ClassId(0x1DEC5B86, 0x43383A51)
+# a Gradient Ramp's flags and interpolation type, objects of superclass SC_REF_TARGET (reader/materials.py)
+RAMP_THIS_DATA = ClassId(0x46D56AA8, 0x1A0703D4)
+RAMP_GRAD_CTL_DATA = ClassId(0x54396DB6, 0x09715D1D)
+RAMP_FLAG_SET_DATA = ClassId(0x15CA4601, 0x62E43DD1)
+RAMP_FLAG_CTL_DATA = ClassId(0x181D5EE1, 0x69B06262)
+RAMP_COLOR_DATA = ClassId(0x41BE1C7A, 0x6ED25117)
+RAMP_PERCENT_DATA = ClassId(0x611F0BCA, 0x78D42A43)
+RAMP_FLOAT_DATA = ClassId(0x55756B07, 0x16AD0D15)
+RAMP_SUBTEX = ClassId(0x6AE30B7D, 0x37903626)
 DENT = ClassId(0x00000218, 0)  # no rule: its coordinates only (owner_slots.py)
 COMPOSITE = ClassId(0x00000280, 0)
 RGB_MULTIPLY = ClassId(0x00000290, 0)
@@ -394,6 +404,15 @@ CLASSES = {
     (SC_TEXMAP, CELLULAR): "Cellular",
     (SC_TEXMAP, GRADIENT): "Gradient",
     (SC_TEXMAP, TILES): "Tiles",
+    (SC_TEXMAP, GRADIENT_RAMP): "Gradient Ramp",
+    (SC_REF_TARGET, RAMP_THIS_DATA): "This_Data",
+    (SC_REF_TARGET, RAMP_GRAD_CTL_DATA): "Gradient_GradCtlData",
+    (SC_REF_TARGET, RAMP_FLAG_SET_DATA): "JFlagSetData",
+    (SC_REF_TARGET, RAMP_FLAG_CTL_DATA): "JFlagCtlData",
+    (SC_REF_TARGET, RAMP_COLOR_DATA): "JColor3Data",
+    (SC_REF_TARGET, RAMP_PERCENT_DATA): "JPercentData",
+    (SC_REF_TARGET, RAMP_FLOAT_DATA): "JFloatData",
+    (SC_REF_TARGET, RAMP_SUBTEX): "JSubtex",
     (SC_TEXMAP, DENT): "Dent",
     (SC_TEXMAP, COMPOSITE): "Composite",
     (SC_TEXMAP, RGB_MULTIPLY): "RGB Multiply",

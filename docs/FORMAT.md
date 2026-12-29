@@ -6946,8 +6946,9 @@ and `gradients_gamma.maps.jsonl` as procedurals writes its samples, from the sav
   cell, 238 of 256 cells over 2 / 255: the noise moves each point along the ramp, by a pattern of its own.
 
 Gradient Ramp keeps its flags outside any parameter block, in JData objects of its own (all superclass `0x200`,
-DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out of M6: its layout is in the notes of
-the M10 probe maxdrop-0nh.1). Reference 3, `This_Data`
+DLL Digilib). `gradient_ramp` (`maxdrop/reader/materials.py`, maxdrop-0nh.23) reads them: the interpolation type and,
+per flag, color, position, interpolation and map, each value at frame 0; a ramp with fewer than 2 flags or more than
+256, or with a part missing, of another class or out of range is refused whole. Reference 3, `This_Data`
 `(0x46D56AA8, 0x1A0703D4)`, references at 0 a `Gradient_GradCtlData` `(0x54396DB6, 0x09715D1D)`, whose references
 are:
 
@@ -7135,9 +7136,9 @@ behind gives, are not measured.
 **Gradient Ramp: a noise and a map in a flag.** FixtureRampNoise (amount 0.25, size 1, regular) moves the position by a
 noise of its own: up to 0.130 of the ramp, 0.035 on the mean cell (four of the 256 cells are clipped at an end), 219
 cells over 2 / 255 from the ramp without it. No formula. A flag's map takes the place of the flag's color, point by
-point, and the interpolation goes on from there (FixtureRampMap, a Checker in the middle flag: 0.0041 / 255). The reader
-does not reach that map: it hangs below the flag's `JSubtex`. The old ParamBlock's parameter 10 is `Source_Map_On` (a
-one-change save, not committed).
+point, and the interpolation goes on from there (FixtureRampMap, a Checker in the middle flag: 0.0041 / 255). That map
+hangs below the flag's `JSubtex`; the reader gives it as one of the ramp's sub-maps. The old ParamBlock's parameter 10
+is `Source_Map_On` (a one-change save, not committed).
 
 **Tiles** `(0x64035FB9, 0x69664CDC)` (DLL `bricks.dlt`): references 0 coords (a UVGen), 1 an old ParamBlock, 2 the
 mortar's map (a one-change save, not committed), 3 the tiles' map. Its parameters have no names in the oracle. The

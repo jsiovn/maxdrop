@@ -40,6 +40,8 @@ Some parts keep settings in chunks of their own, read into values here (3ds Max 
                                         # mix curve), None without one
     standard_maps(scene, m)             # a Standard material's map channels (map, on, amount) from its Texmaps
                                         # object, as 3ds Max answers them; None without a readable one
+    gradient_ramp(scene, m.index)       # a Gradient Ramp's GradientRamp: its interpolation type and RampFlags (color,
+                                        # position, interpolation, map); a flag's map is one of the map's children
 
 An unreadable flags chunk gives 3ds Max's defaults (both axes tiled, nothing mirrored, not inverted); a Placement's
 axis, source and channel are None without their chunk, for convert to default, as an XYZGen's. No bpy.
@@ -48,7 +50,7 @@ import collections
 import math
 import struct
 
-from . import chunks, classids, pblock
+from . import chunks, classids, controllers, pblock
 from .errors import MaxFileError
 
 ChunkError = chunks.ChunkError
@@ -78,6 +80,13 @@ MAX_CURVE_POINTS = 1000  # a curve drawn by hand has a handful; the cap keeps a 
 # A Standard material's Texmaps object: u32 leaf, its on mask; f32 leaves at _STD_AMOUNT + channel; channel k's map at
 # its reference 2k + 1 (2k: the amount's controller)
 _STD_ON, _STD_AMOUNT, STD_CHANNELS = 0x5003, 0x5100, 32
+# A Gradient Ramp: the references read of the map, its This_Data, the Gradient_GradCtlData and each flag; how many codes
+# a ramp's interpolation (0 Custom, 1 Ease In, 2 Ease In Out, 3 Ease Out, 4 Linear, 5 Solid) and a flag's (one lower, no
+# Custom) have
+_RAMP_DATA, _RAMP_CTL, _RAMP_FLAGS, _RAMP_TYPE = 3, 0, 1, 3
+_FLAG_COLOR, _FLAG_POSITION, _FLAG_INTERPOLATION, _FLAG_MAP = 0, 1, 4, 5
+_RAMP_CODES, _FLAG_CODES = 6, 5
+MAX_RAMP_FLAGS = 256  # a ramp drawn by hand has a dozen; the cap keeps a hostile one from costing time
 
 
 class CurvePoint(collections.namedtuple("CurvePoint", "point in_handle out_handle flags")):
@@ -120,6 +129,20 @@ class StdMaps(collections.namedtuple("StdMaps", "maps enabled amounts")):
     def channel(self, k):
         """(map object index or None, switched on, amount) of channel k."""
         return self.maps.get(k), bool(self.enabled >> k & 1), self.amounts.get(k, 1.0)
+
+
+class RampFlag(collections.namedtuple("RampFlag", "color position interpolation map")):
+    """A flag of a Gradient Ramp: color (three floats, 0 to 1), position (a fraction of the ramp), its own interpolation
+    to the next flag by position (0 Ease In, 1 Ease In Out, 2 Ease Out, 3 Linear, 4 Solid) and the object index of the
+    map in place of its color, None without one."""
+    __slots__ = ()
+
+
+class GradientRamp(collections.namedtuple("GradientRamp", "interpolation flags issues")):
+    """interpolation: 0 Custom (each flag's own), 1 Ease In, 2 Ease In Out, 3 Ease Out, 4 Linear, 5 Solid (for every
+    flag); flags: the RampFlags in stored order, that of their creation, not of their position; issues: what reading an
+    animated value at frame 0 met, a line each."""
+    __slots__ = ()
 
 
 class MtlBase:
@@ -238,6 +261,11 @@ class MaterialGraph:
                     issues.append("references of object %d (slot %d) left out: %s" % (target, slot, e))
                     continue
                 children.extend(t for _s, t in sorted(held.items()) if self.superclass(t) in MTLBASE_SUPERCLASSES)
+        if entry.superclass == classids.SC_TEXMAP and entry.class_id == classids.GRADIENT_RAMP:
+            try:
+                children.extend(f.map for f in gradient_ramp(self.scene, i).flags if f.map is not None)
+            except ChunkError as e:
+                issues.append(str(e))
         seen = set()
         children = [c for c in children if not (c in seen or seen.add(c)) and c != i]
         m = MtlBase(i, entry.class_id, entry.superclass, _name(chunk), refs, blocks, legacy, parts, children, issues)
@@ -414,3 +442,71 @@ def mix_curve(scene, m):
             raise _curve_error(control, "points out of order")
         points.append(CurvePoint((x, y), (ix, iy), (ox, oy), flags))
     return tuple(points)
+
+
+def _ramp_object(scene, holder, slot, class_id):
+    """The object at reference slot of object holder; ChunkError when it is not one of that class."""
+    target = scene.refs(holder).get(slot)
+    if target is None or not scene.is_a(target, classids.SC_REF_TARGET, class_id):
+        raise ChunkError("no %s at reference %d of object %d" % (
+            classids.name_of(classids.SC_REF_TARGET, class_id), slot, holder))
+    return target
+
+
+def _ramp_value(scene, holder, slot, class_id, shape, what, issues):
+    """The value at frame 0, a shape (float, or tuple: a color), of the controller below the class_id object at
+    reference slot of object holder; what evaluating it met goes to issues."""
+    controller = scene.refs(_ramp_object(scene, holder, slot, class_id)).get(0)
+    if controller is None:
+        raise ChunkError("%s without a controller" % what)
+    value, met = controllers.parameter_value(scene, controller)
+    reasons = ["a value that is not finite" if x.reason == controllers.NON_FINITE else x.reason for x in met]
+    if not isinstance(value, shape):
+        raise ChunkError("%s not read from object %d: %s" % (what, controller, "; ".join(reasons) or "another type"))
+    issues.extend("%s at frame 0 (controller %d): %s" % (what, controller, r) for r in reasons)
+    return value
+
+
+def _ramp_code(value, codes, what):
+    """An interpolation, stored as a float, as an int; ChunkError for one that is no whole number below codes."""
+    if value not in range(codes):
+        raise ChunkError("%s is %g" % (what, value))
+    return int(value)
+
+
+def _ramp_flag(scene, index, k, issues):
+    """The RampFlag of the JFlagCtlData object index, the ramp's k-th."""
+    name = "flag %d's " % k
+    color = _ramp_value(scene, index, _FLAG_COLOR, classids.RAMP_COLOR_DATA, tuple, name + "color", issues)
+    position = _ramp_value(scene, index, _FLAG_POSITION, classids.RAMP_PERCENT_DATA, float, name + "position", issues)
+    if not 0.0 <= position <= 1.0:
+        raise ChunkError("%sposition is %g" % (name, position))
+    code = _ramp_code(_ramp_value(scene, index, _FLAG_INTERPOLATION, classids.RAMP_FLOAT_DATA, float,
+                                  name + "interpolation", issues), _FLAG_CODES, name + "interpolation")
+    held = scene.refs(_ramp_object(scene, index, _FLAG_MAP, classids.RAMP_SUBTEX)).get(0)
+    entry = scene.entry(held) if held is not None else None
+    if held is not None and (entry is None or entry.superclass != classids.SC_TEXMAP):
+        raise ChunkError("%smap, object %d, is not a map" % (name, held))
+    return RampFlag(color, position, code, held)
+
+
+def gradient_ramp(scene, index):
+    """The GradientRamp of the Gradient Ramp map at object index, from the objects its reference 3 leads to (no
+    parameter block: docs/FORMAT.md). ChunkError, naming the map's object, when it cannot be read whole: an object
+    missing or of another class on the way, a value its controller does not give, fewer than 2 flags or more than
+    MAX_RAMP_FLAGS, a position outside 0 to 1, an interpolation that is no code."""
+    issues = []
+    try:
+        ctl = _ramp_object(scene, _ramp_object(scene, index, _RAMP_DATA, classids.RAMP_THIS_DATA), _RAMP_CTL,
+                           classids.RAMP_GRAD_CTL_DATA)
+        code = _ramp_code(_ramp_value(scene, ctl, _RAMP_TYPE, classids.RAMP_FLOAT_DATA, float, "the interpolation type",
+                                      issues), _RAMP_CODES, "the interpolation type")
+        flag_set = _ramp_object(scene, ctl, _RAMP_FLAGS, classids.RAMP_FLAG_SET_DATA)
+        slots = sorted(scene.refs(flag_set))
+        if not 2 <= len(slots) <= MAX_RAMP_FLAGS:
+            raise ChunkError("%d flags, not 2 to %d" % (len(slots), MAX_RAMP_FLAGS))
+        flags = tuple(_ramp_flag(scene, _ramp_object(scene, flag_set, slot, classids.RAMP_FLAG_CTL_DATA), k, issues)
+                      for k, slot in enumerate(slots, 1))
+    except MaxFileError as e:
+        raise ChunkError("the gradient ramp at object %d: %s" % (index, e)) from e
+    return GradientRamp(code, flags, tuple(issues))

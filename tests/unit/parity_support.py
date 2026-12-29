@@ -97,8 +97,6 @@ def tone_operators(scene_, renderer):
     return out
 
 
-# {fixture: maps of its oracle the reader does not reach}: a Gradient Ramp flag's map, held below its JData objects
-UNREACHED = {"procedurals_more": {"FixtureRampFlagMap"}}
 # {(superclass, class) of a map without a line in reader/owner_slots.py: its coords parameter}: Speckle, Smoke, Splat,
 # Stucco, VRayEdgesTex. The reader names no target where the file stores -1; test_materials_coords.py counts how often
 UNNAMED_COORDS = {(classids.SC_TEXMAP, cid): pid for cid, pid in (
