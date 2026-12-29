@@ -35,6 +35,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Compound objects: a ProBoolean imports as the mesh 3ds Max last made of it, with its smoothing, materials and mapping.
   It was an empty. One whose stored mesh does not hold at frame 0 still is, with a line in the report. Its operands are
   not imported. A V-Ray mesh light that picks a ProBoolean emits that mesh too.
+- Maps: a Tiles imports as a Brick Texture with 3ds Max's layout: counts, gaps, line shift, the tiles' color or map and
+  the mortar's color, in a bump slot too. It was replaced by the first image below it, or left out. A fade variance on
+  the tiles' color gives each tile a shade of its own, not the same one as in 3ds Max. What is not converted (a color
+  variance, a random shift, holes, rough edges, row and column edits, a map on the mortar) is a line in the report.
 
 ### Fixed
 

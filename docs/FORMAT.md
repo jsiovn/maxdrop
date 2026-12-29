@@ -7090,8 +7090,8 @@ blur does (renderMap with `filter:false` does not blur); which point Object XYZ 
 
 ### Gradient Ramp's curves, Tiles, Speckle, Smoke, Splat and Stucco
 
-procedurals_more (3ds Max 2020, gamma off; maxdrop-0nh.6) has one box per map, 21 maps of six classes MaxDrop has no
-rule for. `procedurals_more.maps.jsonl` has a line per box from the saved file loaded again, laid out as
+procedurals_more (3ds Max 2020, gamma off; maxdrop-0nh.6) has one box per map, 21 maps of six classes; MaxDrop has a
+rule for Tiles alone. `procedurals_more.maps.jsonl` has a line per box from the saved file loaded again, laid out as
 procedurals': 16 x 16 samples for Gradient Ramp and Tiles, 64 x 64 with `grid`, `footprint` (extent 10) and `stats`
 for the other four. Two keys are new. A 2D map has `lines`, finer rows and columns of the same renderMap: `along` (`u`
 or `v`, the axis that runs), `at` (the other coordinate), `samples` (`[u, v, r, g, b]`); 64 along u at v 0.3125 for a
@@ -7199,6 +7199,20 @@ The values of the fixtures: Stack width and height 0.24876, mortar 0.02, offset 
 0.33223 and 0.04139 with sv = 0.25, 0.01, 0.7; Planks 100 (200 cut) and 0.1998, 0.005, 0.5. The node does not start
 again at a UV tile (its Vector needs the fraction of the placed UV), and its random tint between Color1 and Color2 is
 not 3ds Max's variance.
+
+*What MaxDrop draws* (maxdrop-0nh.22): that node, `Fac` as the mask between the tiles' side (their color, or their map
+at the point itself) and the mortar's color, on the UV the coords place, turned and then tiled as a Checker's and a
+Gradient Ramp's are measured to be; with an angle that order is not measured on a Tiles. As built by the importer and
+rendered as above, none of the 1,024 samples of Stack, Running, Third, Planks and Map is off by more than 2 / 255.
+
+- A gap u of at most 1 / 10,000 of gap v is drawn as none; a count over 100,000 as that.
+- A mortar as wide as its period, 2 h (N + h) >= 1, and N = 0 with a gap of 0: the mortar's color alone.
+- Fade_Variance is approximated: the node's `Color`, one value per brick between Color1 = c (1 - s) and Color2 =
+  c (1 + s), c the stored color of the tiles, s = 0.443 Fade_Variance. At the fixture's 0.4 that is 0.823 to 1.177,
+  around the 16 measured factors; that s grows in proportion to the fade is assumed, no other fade is measured. Which tile gets
+  which value is Blender's, and a tile the seam cuts has two. On tiles with a map the fade is left out.
+- Color_Variance, Random_Shift, Holes, Edge_Roughness, a row or column edit and the mortar's map are left out, with a
+  line in the report each.
 
 **Speckle, Smoke, Splat and Stucco**, all in DLL `procmap.dlt`, references 0 coords (an XYZGen, as Noise's), 1 block 0,
 2 map1, 3 map2:
@@ -7719,8 +7733,9 @@ Not shown by any fixture yet, so not stated above:
   family).
 - Of [Tiles and the ramp's curves](#gradient-ramps-curves-tiles-speckle-smoke-splat-and-stucco): the noise of a Gradient
   Ramp, the factors of a Tiles' variance and the four 3D maps as formulas; Tiles' Random_Shift, Holes and
-  Edge_Roughness; the direction V of the ramp's Normal type in a perspective view and its back faces; the ramp's
-  parameter 9 (4 in every file) and what a Source Map does.
+  Edge_Roughness, its Color_Variance, how far its Fade_Variance spreads at another value than 0.4, and an angle on its
+  coords with unequal tiling; the direction V of the ramp's Normal type in a perspective view and its back faces; the
+  ramp's parameter 9 (4 in every file) and what a Source Map does.
 - Of [V-Ray's utility maps](#vraydirt-vraycomptex-and-vrayedgestex-measured): what V-Ray 5.2 does with a VRayDirt whose
   file has no mode (24) but invert_normal 1; its modes 1 to 3 on a surface that reflects, environment_occlusion,
   thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's
