@@ -243,7 +243,7 @@ class Switch(Checks):
             graph.scene.chunk(UVGEN_OBJECT).children[0] = FakeChunk(0x9002, struct.pack("<I", flags))
             return graph
         want = [ONCE % ("Bitmap", "m")]
-        self.assertEqual([lines(bitmap(flags)) for flags in (0, 1, 2, 6 - 2)], [want] * 4)
+        self.assertEqual([lines(bitmap(flags)) for flags in (0, 1, 2, 4)], [want] * 4)
         self.assertEqual([lines(bitmap(flags)) for flags in (3, 1 | 8, 2 | 4, 4 | 8)], [[]] * 4)
         self.assertEqual(lines(bitmap(0), amount=0.5), want, "mixed with the color")
         self.assertEqual(lines(bitmap(0, VRAY)), [ONCE % ("VRayBitmap", "m")])

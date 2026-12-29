@@ -22,8 +22,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   preview mesh. The new import option **Proxies** picks what proxies are made of: *Up to the Budget*, the default, is that
   limit; *Preview Meshes* builds every V-Ray proxy as its file's preview, light and fast, and a Corona proxy whole; *All*
   builds every proxy whole without a limit for the scene: a large one can need more memory than the computer has.
-- Shapes: a Text imports as a curve, below an Extrude as a mesh, from the letter outlines the file stores, so its font
-  need not be installed. It was an empty. A Text stored the way files of about 3ds Max 2013 to 2015 do is placed by the
+- Shapes: a Text imports as a curve, right below an Extrude as a mesh, from the letter outlines the file stores, so its
+  font need not be installed. It was an empty. A Text stored the way files of about 3ds Max 2013 to 2015 do is placed by the
   same rule, with a line in the report; one that holds no outlines stays an empty, and its line says so.
 - Shapes: a Helix, a Star and a Donut import as curves, with the knots 3ds Max gives them. Each was an empty.
 - Primitives: a ChamferBox and a ChamferCyl import as the meshes 3ds Max builds, with their mapping and smoothing, from a
@@ -60,8 +60,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   node works in Cycles only and makes its renders slower; in EEVEE the edges stay sharp. A line in the report names each.
 - Report: the line that counts Noise, Cellular and Tiles as "drawn with Blender's own pattern" now says "drawn
   approximately", as it also counts a Gradient Ramp without its noise. So does the line of a CoronaLight's texture.
-- Report: a line names each image that is a material's base color and is not tiled: it is drawn once and black outside,
-  as before, where the renderer may show the material's own color (V-Ray does).
+- Report: a line names each image that alone is a material's base color and is not tiled: it is drawn once and black
+  outside, as before, where the renderer may show the material's own color (V-Ray does).
 - Particle Flow: the parts of a flow (its source, events, operators, groups, Particle Views) are counted by class in one
   line of the report. Each was an empty, hundreds of them in some scenes. The flow is still not evaluated: its particles
   are not imported.

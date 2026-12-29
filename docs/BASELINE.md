@@ -837,31 +837,37 @@ conditions. The census and the fixtures at `4ab8562`; scenes A, B and C, the pro
 which only adds a line to the report. The machine of 1.4.0's gate, Blender 5.2.0 where no version is named. The moves
 were written down before anything was measured.
 
-The answer is yes. What the owner should know:
+The answer is yes. Four results are not as they were written down, and the owner should know them. Why none is a no:
 
+- **9 proxy files that 1.4.0 built whole are a preview now**, without UVs and smoothing (315 proxies in 5 scenes): their
+  textures no longer lie as they did. This is a step back for them, not foreseen, and it follows from two rules that do
+  what they are meant to: files of the older layout are read, so they count toward the budget of 10.5 million face
+  corners, and later files of the scene pass it. Every such proxy is a mesh, as the gate asks, its file is named in the
+  report, and the import option Proxies: All builds it whole.
 - **344 of the 893 Extrudes that sat above an unread shape are still not applied.** The shape below is read now, but
-  most have an Edit Spline made on several splines at once between the two, the others an FFD or a Bend. They stop at
-  the curve below, with the line 1.4.0 has for that. 474 are applied, 75 are above shapes that are still not read.
-- **9 proxy files that 1.4.0 built whole are a preview now** (315 proxies in 5 scenes). Files of the older layout count
-  toward the budget of 10.5 million face corners since they are read, so later ones of the scene pass it. Each is named
-  in the report, and the import option Proxies: All builds them whole.
-- **An image that is not tiled is black outside itself**, as in 1.4.0, where V-Ray shows the material's own color. The
-  gate found it on FixtureRWBitmapOnce; a line in the report names each such base color now (101 maps in 28 scenes of
-  the census, counted over all materials of the files, used or not).
+  most have an Edit Spline made on several splines at once between the two, the others an FFD or a Bend. They were
+  empties and are curves, with the line 1.4.0 has for that: less than expected, nothing lost. 474 are applied, 75 are
+  above shapes that are still not read.
+- **An image that is not tiled is black outside itself**, as in 1.4.0, where V-Ray shows the material's own color: a
+  miss of a rule older than this version, put back to a line in the report, as the gate allows. The line names an
+  image that alone is a base color; below another map there is none. 101 maps in 28 scenes of the census get it, over
+  all materials of the files, used or not.
 - One V-Ray dirt map that was expected in scene C is on a material no face uses: neither version draws it.
 
 ### Scenes A, B and C, against 1.4.0
 
 - First open (`tools/first_open.py`) on 5.2.0, 4.5.16 and 4.2.23, scene C on 5.2.0: every answer as in 1.4.0 (A and B
   all yes on all three; C exposed no and scale no). The report's counts balance.
-- Lights, cameras, polygons, materials, images, textures found (138, 142) and missing (0): the same in all three.
+- Object by object (place, parent, mesh, UVs, material IDs, modifiers, collections; lights and cameras with their
+  values) nothing differs but the 416 nodes of B, with their 2 layers, and the 4 Stars of C. Six materials do: those of
+  the maps below. Textures found (138, 142, 70) and missing (0): the same.
 
 | | A | B | C |
 |---|---|---|---|
 | Objects (1.4.0) | 746 (746) | 1835 (2251): 416 Particle Flow nodes not placed | 2353 (2353) |
 | Placeholders (1.4.0) | 2 (2) | 0 (416) | 0 (4): 4 Stars are curves |
 | Maps built as nodes now | 2 VRayDirt, one approximated; 2 VRayCompTex | 1 Gradient Ramp | 1 Gradient Ramp without its noise |
-| Pixels that differ from 1.4.0's image by more than 2/255 | 0.003 % | none | 0.7 %: the outlines of the Stars, noise |
+| Pixels that differ from 1.4.0's image by more than 2/255 | 0.003 % | none | 0.7 %: the Stars, and the 2 objects with the Gradient Ramp |
 | Mean luminance; clipped (1.4.0) | 0.079; 0.2 % (the same) | 0.335; 0.06 % (the same) | 0.443; 8.9 % (the same) |
 
 - In A two CoronaTriplanar below the VRayCompTex are reached now and peeled, a line. No map with Real-World Map Size,
@@ -907,20 +913,24 @@ The packs of 1.4.0's gate, each opened by MaxDrop itself with the default option
   scene 2 its street trees and flower pots, and the joints of its brick walls (Tiles).
 
 The scene of the census with the most proxy corners past the budget (24.9 million in 28 files), with its maps:
-95.3 s and 4.59 GB (1.4.0: 88.2 s, 4.42 GB), 188 placeholders to 0. The one whose previews pass their own budget too
-(2,318 proxies): 16.6 s and 1.23 GB (15.8 s, 1.13 GB), 166 placeholders to 6.
+99.5 s and 4.59 GB (1.4.0: 92.3 s, 4.42 GB), 188 placeholders to 0. The one whose previews pass their own budget too
+(2,318 proxies): 18.2 s and 1.23 GB (17.4 s, 1.13 GB), 166 placeholders to 6.
 
 ### The census, against 1.4.0
 
 The reader and the conversion alone, no Blender: 335 files of downloaded packs, 331 distinct. All read to the end in
-both, no new limit met; the peak 2.02 GB (2.01 GB). The longest took 127 s (112 s) in one pass and 155 s (139 s) in another,
-the next 40 s (41 s).
+both, no new limit met; the peak 2.02 GB (2.01 GB).
+
+The pass took 3,677 s of reading, 1.4.0's on another day 2,565 s; its longest file 163 s, 1.4.0's 115 s. Other programs
+held up to 10 GB of the memory during the pass, so 14 of the files that had become slowest were read again, alone, both
+versions in turn: 445 s against 435 s together, the longest 110 s (109 s), the most slowed 30.0 s for 26.2 s and 6.9 s
+for 6.0 s.
 
 | | 1.4.0 | 1.5.0 |
 |---|---:|---:|
 | Placeholders | 29,911 in 177 scenes | 2,580 in 75 |
-| Objects of older files' primitives with "no parameter block" | 15,400 in 88 | 0; 7 Cylinders with an animated parameter, a line each |
-| Text | 914 in 40 | 114 in 8: 65 objects without stored outlines, a line each |
+| Objects of older files' primitives with "no parameter block" | 15,400 in 88 | 0; 7 Cylinders of 6 objects with an animated parameter, a line each |
+| Text | 914 in 40 | 114 in 8: 65 objects without stored outlines, a line each; 303 of the older layout in 24 scenes are built, a line each |
 | ChamferBox, ChamferCyl | 294, 629 | 0, 0 |
 | Helix, Star, Donut | 30, 34, 20 | 0, 0, 0 |
 | VRayPlane, Point | 33, 56 | 0 (33 meshes, a line each), 0 |
@@ -929,8 +939,8 @@ the next 40 s (41 s).
 | Particle Flow nodes placed | 1,897 in 19 | 0, counted |
 | VRayProxy as placeholders | 8,273 in 34 | 326 in 3: 324 name a file the pack lacks, 2 are past the previews' budget |
 | Modifiers applied; converted; left out | 100,169; 11,740; 113,986 | 103,668; 12,481; 109,766 |
-| Bitmaps with "no file" | 994 in 136 scenes | 734 in 66 |
-| Edit Poly "node data is not a container" | 77 | 0 |
+| Bitmaps with "no file" | 994 in 136 scenes | 734 in 66; 14 of them, in 9 scenes, are of maps 1.4.0 did not reach |
+| Edit Poly "node data is not a container" | 76 | 0 |
 | Textures found; missing | 20,182; 118 | 20,938; 120: the 2 are of a file without a file list |
 | Gradient Ramp not used | 225 | 0; 15 without their noise |
 | Tiles not used or peeled | 121 | 0; 96 approximated |
@@ -960,10 +970,10 @@ the next 40 s (41 s).
 | the same, Boolean | within 5e-4 units, volume within 1e-4 | @BOOL@ |
 | particle_flow | nodes not placed | only the floor is placed, the rest counted |
 | proxy_layouts | the mesh | 3 of 3 0 differences; with the budget at 1 corner two previews of 12 faces and two lines |
-| realworld_maps, Cycles | the color at 200 points a box | 7,680 of 7,680 right; the 720 outside FixtureRWBitmapOnce are black for white, a line |
+| realworld_maps, Cycles | the color at 200 points a box | 7,680 of 8,400 right; the other 720, outside FixtureRWBitmapOnce, are black for white, a line |
 | procedurals_more, Gradient Ramp, Cycles | 2/255 | 9 of 10 within 0.73/255; FixtureRampNoise 33/255 at worst, 8.6 on average: the noise is not converted, a line |
 | procedurals_more, Tiles, Cycles | 2/255 | 5 of 6 exact; FixtureTilesVariance's tiles have other random tones, by a factor of 0.79 to 1.17 |
-| vray_utility_maps, VRayDirt, Cycles | 0.01, or the line | 6 of 10 within 0.0006; by another falloff or distribution 0.043, 0.051, 0.054 and 0.113 at worst, a line each |
+| vray_utility_maps, VRayDirt, Cycles | 0.02 a strip; an approximate one 0.05 in the mean of a channel | 6 of 10 within 0.0006 a strip; by another falloff or distribution 0.018, 0.012, 0.015 and 0.047 in the mean (0.043, 0.051, 0.054 and 0.113 a strip), a line each |
 | vray_utility_maps, VRayCompTex, Cycles | 1/255 | 10 of 10 within 0.003/255 |
 | vray_utility_maps, VRayEdgesTex in a bump slot, Cycles | the angle of the normal | 5.7 degrees off at worst, 1.6 on average, 1.3 beyond the thickness: approximate |
 
