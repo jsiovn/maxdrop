@@ -995,8 +995,8 @@ oracle).
 
 ## Named selection sets
 
-MaxDrop does not read them yet. The fixture compounds_helpers has two that share a node, their members in
-`compounds_helpers.params.jsonl`; a scratch script reads the same names, members and order from the file:
+`maxdrop/reader/selsets.py` reads them. The fixture compounds_helpers has two that share a node, their members in
+`compounds_helpers.params.jsonl`; `tests/unit/test_selection_sets.py` checks the names, members and order against it:
 
 - one object of class NamedSelSetList `(0x8D52, 0)`, superclass `0x100` (every fixture has one, empty in the others):
   its references are the sets in order, `0x0100` (`u32`) their number.
@@ -1006,7 +1006,13 @@ MaxDrop does not read them yet. The fixture compounds_helpers has two that share
 
 Seen only in files not committed: 27 sets in 11 of 331 local scenes, none to 295 nodes each, all of these two classes; 4
 sets are empty (no `0x2034`). One set has `0x2035` in place of `0x2034`, with 9 references where `0x0100` says 129:
-members deleted since, probably.
+members deleted since, probably. So the references are the members, by slot, and `0x0100` is not read. Sets of vertices,
+edges or faces are kept with their object and are not these; they are not read.
+
+MaxDrop makes a collection of each set (`maxdrop/build/collections.py`), its name in the custom property
+`maxdrop_selection_set`, below one named Selection Sets, excluded from the view layer: an object of a hidden layer
+would come back into the view layer through an included one. Renders with and without a set of every node are equal on
+Blender 4.2, 4.5 and 5.2 (maxdrop-0nh.32).
 
 ## Hierarchy
 

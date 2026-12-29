@@ -61,6 +61,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Particle Flow: the parts of a flow (its source, events, operators, groups, Particle Views) are counted by class in one
   line of the report. Each was an empty, hundreds of them in some scenes. The flow is still not evaluated: its particles
   are not imported.
+- Selection sets: each named selection set imports as a collection of its objects below the collection *Selection Sets*.
+  The objects stay in their layers' collections too, and Selection Sets is excluded from the view layer, so nothing shows
+  or renders differently. The report counts them.
 
 ### Fixed
 
