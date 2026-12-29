@@ -21,6 +21,7 @@ PLANE_LINE = "plane: a VRayPlane has no end in 3ds Max: built as a square of %g 
 SIDE = 10.0  # of the larger range of the scene along the plane's axes
 MIN_SIDE, MAX_SIDE = 100.0, 100000.0  # meters
 NO_PLANE = "its two axes give no plane"
+ON_PLANE = "the object is a VRayPlane, which takes no modifiers here"  # of a displacement modifier
 
 
 def point_display(scene, base, meters):
@@ -56,28 +57,30 @@ def _point(scene, desc, points, base, node, meters):
 
 def world_box(desc, check=None):
     """(low, high), the world box in meters of the points of every MESH and CURVE node of desc (a curve's knots), None
-    without any. A node whose box is not finite is left out. The points of a node are read only when their own box,
-    turned with the node, reaches past what was found: instances of a large mesh mostly do not. check() between the
-    blocks of points."""
+    without any. A node whose box is not finite is left out. The points of a node are turned only when their own box,
+    turned with the node, reaches past what was found: instances of a large mesh mostly do not. check() before each node
+    and between the blocks of points."""
     import numpy
-    low, high, own = numpy.full(3, numpy.inf), numpy.full(3, -numpy.inf), {}
+    low, high = numpy.full(3, numpy.inf), numpy.full(3, -numpy.inf)
+    own = {}  # (kind, key) -> the points of a mesh or curve and their own box, None without points
     for node in desc.nodes:
-        if node.kind == MESH:
-            key, points = (MESH, node.mesh), desc.meshes[node.mesh].positions
-        elif node.kind == CURVE:
-            key = CURVE, node.curve
-            points = numpy.asarray([p for sp in desc.curves[node.curve].splines for p in sp.points],
-                                   dtype=numpy.float64).reshape(-1, 3)
-        else:
+        if check is not None:
+            check()
+        if node.kind not in (MESH, CURVE):
             continue
-        if not len(points):
+        key = node.kind, node.mesh if node.kind == MESH else node.curve
+        if key not in own:
+            points = desc.meshes[node.mesh].positions if node.kind == MESH else numpy.asarray(
+                [p for sp in desc.curves[node.curve].splines for p in sp.points], dtype=numpy.float64).reshape(-1, 3)
+            own[key] = (points, points.min(axis=0).astype(numpy.float64),
+                        points.max(axis=0).astype(numpy.float64)) if len(points) else None
+        if own[key] is None:
             continue
+        points, least, most = own[key]
         world = numpy.asarray(node.world, dtype=numpy.float64)
         turn, move = world[:3, :3], world[:3, 3]
-        if key not in own:
-            own[key] = points.min(axis=0).astype(numpy.float64), points.max(axis=0).astype(numpy.float64)
         with numpy.errstate(over="ignore", invalid="ignore"):  # not finite: left out below
-            ends = turn * own[key][0], turn * own[key][1]
+            ends = turn * least, turn * most
             near, far = numpy.minimum(*ends).sum(axis=1) + move, numpy.maximum(*ends).sum(axis=1) + move
             if not (numpy.isfinite(near).all() and numpy.isfinite(far).all()) or \
                     (near >= low).all() and (far <= high).all():

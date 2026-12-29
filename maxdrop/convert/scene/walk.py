@@ -20,7 +20,7 @@ from .curves import sheared
 from .meshes import normal_edges
 from .nodes import _camera, _curve, _light, _primitive
 from .emitters import _emitter
-from .helpers import _point, build_planes
+from .helpers import _point, build_planes, ON_PLANE
 from .stack import (
     _above, _class_name, _converted, _described, _displacements, _evaluated, _extruded, _Extrusions, _layer,
     _layer_descriptions, _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped,
@@ -251,7 +251,7 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         displacements = ()
         if convert_modifiers and stack is not None:
             where = displace.ON_CURVE if kind == CURVE else displace.ON_LIGHT if light is not None \
-                or emitter is not None else None if kind == MESH else displace.NO_MESH
+                or emitter is not None else None if kind == MESH else ON_PLANE if is_plane else displace.NO_MESH
             facts = _displacements(scene, stacks, node.object, stack, env.renderer if env is not None else None)
             desc.issues.extend((i, displace.NOT_APPLIED % (f.class_name, where or f.reason)) for f in facts
                                if where or f.reason)  # the others: displace.wire, which has their maps

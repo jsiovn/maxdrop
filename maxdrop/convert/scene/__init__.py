@@ -251,6 +251,6 @@ from .rims import (
 )
 from .smoothed import _below, _cut, _polygons_part, _smoothed
 from .helpers import (
-    PLANE, PLANE_LINE, NO_PLANE, MIN_SIDE, MAX_SIDE, point_display, world_box, plane_square, build_planes,
+    PLANE, PLANE_LINE, NO_PLANE, ON_PLANE, MIN_SIDE, MAX_SIDE, point_display, world_box, plane_square, build_planes,
 )
 from .walk import describe, read, _base_mesh

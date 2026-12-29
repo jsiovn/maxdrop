@@ -101,13 +101,40 @@ class WorldBox(unittest.TestCase):
         numpy.testing.assert_allclose(low, every.min(axis=0), atol=1e-12)
         numpy.testing.assert_allclose(high, every.max(axis=0), atol=1e-12)
 
-    def test_large_meshes_in_blocks(self):
+    def test_a_cancel_stops_it_in_a_large_mesh_and_between_nodes(self):
+        class Stop(Exception):
+            pass
+
+        def after(n):
+            left = [n]
+
+            def check():
+                left[0] -= 1
+                if left[0] < 0:
+                    raise Stop
+            return check
+        points = [[k, -k, 2 * k] for k in range(50)]
         with mock.patch.object(helpers.geometry, "CHECK_EVERY", 7):
-            asked = []
-            desc = scene_of({"a": [[k, -k, 2 * k] for k in range(50)]}, [node(0, conv.MESH, "a"),
-                                                                       node(1, conv.MESH, "a")])
-            self.assertEqual(helpers.world_box(desc, lambda: asked.append(1)), ([0.0, -49.0, 0.0], [49.0, 0.0, 98.0]))
-        self.assertEqual(len(asked), 8)  # once per block of the first node: the second one's box adds nothing
+            one = scene_of({"a": points}, [node(0, conv.MESH, "a")])
+            self.assertEqual(helpers.world_box(one, after(9)), ([0.0, -49.0, 0.0], [49.0, 0.0, 98.0]))
+            with self.assertRaises(Stop):  # in its seventh and last block but one
+                helpers.world_box(one, after(7))
+        still = scene_of({"a": points}, [node(k, conv.MESH, "a") for k in range(30)])  # 29 whose box adds nothing
+        with self.assertRaises(Stop):
+            helpers.world_box(still, after(20))
+
+    def test_a_curves_knots_are_read_once_for_its_instances(self):
+        reads = []
+
+        class Curve:
+            @property
+            def splines(self):
+                reads.append(1)
+                return [conv.SplineDescription([(0.0, 0.0, 0.0), (1.0, 2.0, 3.0)], [], [], False)]
+        desc = scene_of({}, [node(k, conv.CURVE, "c", ((1.0, 0, 0, float(k)),) + IDENTITY[1:]) for k in range(9)])
+        desc.curves = {"c": Curve()}
+        self.assertEqual(helpers.world_box(desc), ([0.0, 0.0, 0.0], [9.0, 2.0, 3.0]))
+        self.assertEqual(len(reads), 1)
 
     def test_the_knots_of_a_curve(self):
         desc = scene_of({}, [node(0, conv.CURVE, "c", ((2.0, 0, 0, 1.0),) + IDENTITY[1:])])
@@ -182,11 +209,41 @@ class Planes(unittest.TestCase):
                          [(n.index, "plane: a VRayPlane has no end in 3ds Max: built as a square of 100 m")
                           for n, _o in self.cases])
 
-    def test_the_modifiers_above_one_are_named_not_applied(self):
-        """The Smooth of the fixture's Boolean operand, put above both planes: no fixture has a plane with a modifier."""
+    def scene(self):
         cf = cfb.CompoundFile(FIXTURE)
         self.addCleanup(cf.close)
-        sc = reader_scene.Scene.from_file(cf)
+        return reader_scene.Scene.from_file(cf)
+
+    def test_its_material_on_its_one_slot(self):
+        """The material of FixtureProSubtract, given to the planes' nodes: the fixture's planes have none."""
+        mat = importlib.import_module(_PKG + ".convert.materials")
+        reader_materials = importlib.import_module(_PKG + ".reader.materials")
+        sc = self.scene()
+        desc = conv.describe(sc, 0.0254)
+        materials = mat.node_materials(sc, desc)
+        used = materials[next(n.index for n in desc.nodes if n.name == "FixtureProSubtract")]
+        planes = [n for n in desc.nodes if n.class_name == "VRayPlane"]
+        materials[planes[0].index] = used
+        slots = mat.assign(desc, materials, mat.MaterialConverter(reader_materials.MaterialGraph(sc)))
+        plan = slots[planes[0].mesh]
+        self.assertEqual((plan.users, plan.indices.tolist(), len(plan.slots)), ([planes[0].index], [0], 1))
+        self.assertIsNotNone(plan.slots[0][0])
+        self.assertEqual(slots[planes[1].mesh].slots, [])
+
+    def test_a_displacement_modifier_above_one(self):
+        walk = importlib.import_module(_PKG + ".convert.scene.walk")
+        fact = types.SimpleNamespace(class_name="VRayDisplacementMod", reason=None, relative=False)
+        with mock.patch.object(walk, "_displacements", lambda *a: [fact]):
+            desc = conv.describe(self.scene(), 0.0254)
+        for n in desc.nodes:
+            lines = [r for i, r in desc.issues if i == n.index and r.startswith("modifiers: VRayDisplacementMod")]
+            if n.class_name == "VRayPlane":
+                self.assertEqual((len(lines), n.displacements), (1, ()))
+                self.assertTrue(lines[0].endswith(helpers.ON_PLANE), lines)
+
+    def test_the_modifiers_above_one_are_named_not_applied(self):
+        """The Smooth of the fixture's Boolean operand, put above both planes: no fixture has a plane with a modifier."""
+        sc = self.scene()
         smooth = next(i for i in range(len(sc)) if sc.is_a(i, classids.SC_OSMODIFIER, classids.SMOOTH))
         real = sc.object_stack
 
