@@ -89,7 +89,7 @@ class FlatAndFolders(Base):
         st = os.stat(path)
         self.assertEqual(marker, {"archive": "pack.zip", "size": st.st_size, "mtime_ns": st.st_mtime_ns,
                                   "scene": "room.max", "files": 4, "format": 1, "wanted": None,
-                                  "proxies": ["cgeo", "vrmesh"]})
+                                  "proxies": ["cgeo", "vrmesh", "vrmesh:vray"]})
 
     def test_default_destination_is_the_archive_folder(self):
         path = self.pack([("room.max", b"MAX")])

@@ -18,6 +18,11 @@ from .policy import (
 )
 from .zips import _WIN_LINK_TAGS, _WIN_REPARSE_POINT
 
+# The word of a marker's "proxies" for the older .vrmesh layout, by its head. MaxDrop 1.4.0 left such a file out of its
+# folders, and its marker, without the word, does not say so.
+_OLDER_VRMESH = "vrmesh:vray"
+_PROXY_WORDS = PROXY_EXTENSIONS | {_OLDER_VRMESH}
+
 
 def _read_marker(folder):
     try:
@@ -43,28 +48,46 @@ def _strings(value):
     return {v for v in value if isinstance(v, str)} if isinstance(value, list) else set()
 
 
+def _lacks_vrmesh(folder, wanted):
+    """Whether wanted (name_key() names) holds a .vrmesh that is no file of folder."""
+    names = {n for n in wanted if extension(n) == "vrmesh"}
+    if not names:
+        return False
+    try:
+        with os.scandir(folder) as it:
+            return not names <= {name_key(item.name) for item in it if item.is_file(follow_symlinks=False)}
+    except OSError:
+        return True
+
+
 def _marker_matches(marker, ident, scene_name, wanted=None, max_path=None):
     """wanted: the name_key() set asked for now, None for every asset, or a references callable (asked about
     max_path, the folder's .max, only when the marker alone does not decide). A folder unpacked with a filter serves
     only a request it covers. One unpacked without a filter holds every file of the kinds its version wrote: the
     marker's "proxies" names the proxy kinds; without them (MaxDrop 1.3.0) it serves only a scene that names no
-    proxy file, or whose names cannot be read."""
+    proxy file, or whose names cannot be read. Either one, without the word for the older .vrmesh layout (MaxDrop
+    1.4.0), serves no scene that names a .vrmesh it does not hold, unless that was left out for want of disk space:
+    _offer decides then."""
     stored_scene = marker.get("scene") if marker is not None else None
     if isinstance(stored_scene, str):
         stored_scene = stored_scene.replace("\\", "/")  # an earlier version kept the \ of UnRAR's listing
     if not (marker is not None and marker.get("format") == MARKER_FORMAT and stored_scene == scene_name
             and all(marker.get(k) == v for k, v in ident.items())):
         return False
-    stored = marker.get("wanted")
-    if stored is None:
-        if PROXY_EXTENSIONS <= _strings(marker.get("proxies")):
-            return True
-        wanted = _wanted_at(wanted, max_path)
-        return wanted is None or not any(is_proxy(n) for n in wanted)
-    if not isinstance(stored, list):
+    stored, proxies = marker.get("wanted"), _strings(marker.get("proxies"))
+    if stored is None and _PROXY_WORDS <= proxies:
+        return True
+    if stored is not None and not isinstance(stored, list):
         return False
     wanted = _wanted_at(wanted, max_path)
-    return wanted is not None and wanted <= _strings(stored)
+    if wanted is None:
+        return stored is None
+    if stored is None:
+        covered = PROXY_EXTENSIONS <= proxies or not any(is_proxy(n) for n in wanted)
+    else:
+        covered = wanted <= _strings(stored)
+    return covered and (_OLDER_VRMESH in proxies or _left_for_space(marker)[0] > 0
+                        or not _lacks_vrmesh(os.path.dirname(max_path), wanted))
 
 
 def _left_for_space(marker):
@@ -85,7 +108,7 @@ def _has_space(folder, needs):
 def _write_marker(folder, ident, scene_name, files, wanted=None, no_space=None):
     """no_space: (needs, names) as _left_for_space gives them, None when nothing was left out for it."""
     data = dict(ident, format=MARKER_FORMAT, scene=scene_name, files=files,
-                wanted=None if wanted is None else sorted(wanted), proxies=sorted(PROXY_EXTENSIONS))
+                wanted=None if wanted is None else sorted(wanted), proxies=sorted(_PROXY_WORDS))
     if no_space is not None:
         data["no_space"] = {"needs": no_space[0], "files": no_space[1]}
     with open(os.path.join(folder, MARKER), "x", encoding="utf-8") as f:
