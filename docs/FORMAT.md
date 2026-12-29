@@ -1955,6 +1955,10 @@ TurboSmooth of one iteration, its sidecar as stack_smoothed's):
 - Box, Plane, Pyramid, Sphere (Slice, hemisphere), GeoSphere (hemisphere) and a Tube or Torus without Slice: 3ds Max
   joins nothing MaxDrop's polygons do not already hold (`hidden` None: the mesh and its key stay as without a
   smoother).
+- ChamferCyl with Slice: the spokes of the four fans of its cut planes are hidden, each fan is one polygon; the planes'
+  quads stay (FixtureCCylSlice, FixtureCCyl17, FixtureCCyl17Slice of the
+  [chamfer primitives](#chamferbox-and-chamfercyl)' sidecars). A ChamferCyl without Slice and a ChamferBox: nothing, a
+  cap's fan hides its spokes on one side only. No fixture has a smoother above one.
 - Extrude: every edge between two faces of one cap is hidden, morph or grid. A cap without a hole is one polygon:
   a grid cap's points inside it go, so it is the morph cap (FixtureCapExtGrid: 38 vertices and 72 triangles as
   FixtureCapExtMorph; also downwards, in several segments, two solids, Cap End off). A holed cap becomes a polygon
@@ -2094,7 +2098,7 @@ format decides, not the 3ds Max that wrote the file. The fixture primitives_2017
 15 objects of the seven classes, a Plane, a GeoSphere, three ChamferBoxes, four ChamferCyls and a Text, their
 parameters by id in `primitives_2017.params.jsonl` (`tests/unit/test_primitives_2017.py` compares the blocks with it),
 3ds Max's meshes in `primitives_2017.mesh.jsonl` (MaxDrop's of the 14 objects without a controller are the same: the
-same test). Slot 0 in it, in the objects of the primitives
+same test; so are the seven [chamfer primitives](#chamferbox-and-chamfercyl)). Slot 0 in it, in the objects of the primitives
 fixture saved in the newer formats (maxdrop-0nh.2; as 2018 and 2019 not committed), and in local scenes (seen only in
 files not committed):
 
@@ -2149,7 +2153,8 @@ the block's `0x0005`:
 
 ### ChamferBox and ChamferCyl
 
-MaxDrop does not build these two yet: a placeholder. The fixture parametric_objects holds 4 of each, with their
+MaxDrop builds these two as 3ds Max does (`convert/primitives/chamfer.py`). The fixture parametric_objects holds 4 of
+each, with their
 parameters by id (`parametric_objects.params.jsonl`) and 3ds Max's meshes (`parametric_objects.mesh.jsonl`: vertices,
 faces, material IDs, smoothing groups, UVs). Superclass `0x10`, one ParamBlock2 in reference slot 0, no mesh stored,
 Real-World Map Size in the object's `0x2150`:
@@ -2179,7 +2184,53 @@ files not committed): 94 of 111 ChamferBoxes (21 scenes) and 140 of 147 ChamferC
 - A fillet too large is cut (12 scratch objects): ChamferCyl's at the radius and half the height, ChamferBox's at
   half of each dimension less 0.005 file units.
 
-Not compared yet: the order of vertices and faces, material IDs, smoothing groups and UVs; the sidecar holds them.
+**The mesh**: MaxDrop's of the 15 objects (8 of parametric_objects, 7 of primitives_2017) have 3ds Max's vertices and
+triangles in its order, its material IDs, smoothing groups, UVs and hidden edges
+(`tests/unit/test_primitives_chamfer.py`). f is the fillet, h the height; top and bottom are those of the object, the
+top at the pivot under a negative height:
+
+- Both run from the top down: the top cap, the top fillet, the side, the bottom fillet, the bottom cap. Every face has
+  material ID 1. A quad's split runs from its upper corner to the lower one of the next step around.
+- ChamferBox, vertices: the top cap's grid by rows from the back (+Y) to the front, each from -X to +X; the rings of the
+  fillet and the side, each from the back left corner counterclockwise seen from above, a quarter circle around the
+  corner, then the side's segments; the bottom cap's grid by rows from the front to the back, each from +X to -X. A
+  cap's grid ends where the fillet begins, so a corner of it and the ring beside it make a fan of triangles. Smoothing
+  group 1 all over, 0 with Smooth off.
+- ChamferCyl, vertices: the top cap's center, its rings from the inside out, the fillet and the side, the bottom cap's
+  rings, its center; each ring from +X counterclockwise. Group 4, 0 with Smooth off.
+- With Slice each ring runs from slice to to slice from and has a vertex more, and each ring of the side is followed by
+  its vertex on the axis. The two cut planes come after the other faces, at each step the one at slice from before the
+  one at slice to: a fan from the side's top vertex on the axis over the outline of the top cap and fillet, the side's
+  quads, a fan from the side's lowest vertex on the axis. Groups 1 (the plane at slice to) and 2 (at slice from), 0
+  with Smooth off; material ID 1.
+
+**UVs** (channel 1, with mapping on). The faces of the caps and of both fillets are mapped flat, those of the side
+around it:
+
+| | Caps and fillets | Side |
+|---|---|---|
+| ChamferBox | U = x / width + 0.5; V = y / length + 0.5, at the bottom 0.5 - y / length | U = the way around the ring, along its chords from the back left corner, over (the ring's length + 4 f), the last vertex at 1; V = 1 at the top fillet to 0 at the bottom one |
+| ChamferCyl | U = x / (2 radius) + 0.5, V = y / (2 radius) + 0.5, the bottom not mirrored | U = the angle around / 360 degrees, from slice to with Slice; V as ChamferBox |
+| Real-World Map Size | the same without the division, from the corner of the outline (0 .. width, 0 .. 2 radius) | U = the way around the ring (ChamferCyl: the arc) with no division, V = the height above the bottom fillet |
+
+- A cut plane's U is the distance from the axis / radius, its V z / h, but on the side's vertices on the axis z / (h - 2
+  f): 3ds Max divides by another height there (FixtureCCyl17: 1.147 at z 19.5, h 22, f 2.5). In file units with
+  Real-World Map Size, both without a division.
+- The "+ 4 f" and the last vertex at 1 are 3ds Max's own; FixtureCBox alone shows them (length 20, width 30, f 3, one
+  segment a side; exact to 7 digits), FixtureCBoxSharp has a fillet of 0. No fixture has a mapped box of several
+  segments without Real-World Map Size.
+
+**What MaxDrop does not build**, each a line in the report:
+
+- A placeholder: a fillet past the limits above or below 0 (seen on 7 of the 111 local ChamferBoxes, on no ChamferCyl),
+  a segment count below 1, sides below 3, a length, width, radius or height of 0, one but the height below 0. 3ds Max
+  changes such a parameter before it builds; its mesh was not compared.
+- A placeholder: a Slice whose two angles are the same, or with a height below 0. No fixture shows one, and none of the
+  147 local ChamferCyls has a Slice.
+- Without UVs ("primitive: mapping coordinates are not built"): a height below 0 with mapping on. The four fixture
+  objects of such a height have mapping off. The mesh itself is compared.
+- Built, but not compared: Real-World Map Size on a ChamferCyl without Slice (24 of the 147). It follows the sliced one's
+  rule.
 
 ## Compound objects
 
@@ -7445,8 +7496,8 @@ Not shown by any fixture yet, so not stated above:
   compare with); the upper bits of `0x1035`'s last byte (as a signed byte -8 in the fixture, 0 and -88 too in files
   not committed), `0x2000`, `0x2010` and `0x2020`. A Star with both radii 0 and fillets, where 3ds Max leaves its
   fillets' knots on +X. Of Helix, Star and Donut: their `0x7FC2`.
-- Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): their meshes beyond the vertex positions; whether the
-  0.005 of the fillet's limit follows the system unit.
+- Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): the UVs under a negative height; a Slice of a whole turn or
+  under a negative height; whether the 0.005 of the fillet's limit follows the system unit.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
   classes than Edit Spline, Edit Mesh, Edit Poly and Skin; how the gizmo controller combines with the context matrix
   on the classes no fixture shows it for (shown for UVW Map, Symmetry, the FFDs and XForm); a context without

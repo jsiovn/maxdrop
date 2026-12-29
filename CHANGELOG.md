@@ -26,6 +26,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   need not be installed. It was an empty. A Text stored the way files of about 3ds Max 2013 to 2015 do is placed by the
   same rule, with a line in the report; one that holds no outlines stays an empty, and its line says so.
 - Shapes: a Helix, a Star and a Donut import as curves, with the knots 3ds Max gives them. Each was an empty.
+- Primitives: a ChamferBox and a ChamferCyl import as the meshes 3ds Max builds, with their mapping and smoothing, from a
+  file of any format. Each was an empty; one with a fillet past 3ds Max's limit still is, and its line names the fillet.
 
 ### Fixed
 
