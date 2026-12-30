@@ -389,6 +389,8 @@ def wire(scene, desc, assets=None, files=None, renderer=None, uvs=True):
     made, line = _dense(desc, made)
     desc.issues.extend(issues + line)  # nothing of desc is changed before this: an error above leaves it as it was
     for node, f, found, d in made:
+        for md in meshes_of(desc, node):  # a converted displacement reshapes the mesh: do not flatten it (maxdrop-0nh.43)
+            md.flatten_hard = False
         settings = (("direction", "NORMAL"), ("strength", found.strength), ("mid_level", found.mid_level))
         node.converted += (rules.ModifierDescription(f.index, rules.DISPLACE, f.name, f.class_name, f.show_viewport,
                                                      settings, None, None, None, d),)

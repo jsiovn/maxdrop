@@ -211,15 +211,15 @@ def mesh_steps(md, indices=None):
         md.material_indices if indices is None else indices, dtype=numpy.int32))
     yield
     mesh.update(calc_edges=True)
-    _attribute(mesh, "sharp_face", 'FACE').data.foreach_set("value", numpy.asarray(md.sharp_faces, dtype=bool))
     yield
     flags = yield from _edge_flag_steps(mesh, md.sharp_edges)
     _attribute(mesh, "sharp_edge", 'EDGE').data.foreach_set("value", flags)
     # Every edge sharp (a Box with one smoothing group per side): EEVEE draws it flat, but Cycles averages the corner
     # normals and rounds it. Shading every face flat gives the same EEVEE picture and the right Cycles one
     # (maxdrop-0nh.43). md.flatten_hard is False for a mesh a modifier or Boolean reads, so its result is unchanged.
-    if md.flatten_hard and len(flags) and flags.all():
-        _attribute(mesh, "sharp_face", 'FACE').data.foreach_set("value", numpy.ones(len(mesh.polygons), dtype=bool))
+    faces = numpy.ones(len(mesh.polygons), dtype=bool) if md.flatten_hard and len(flags) and flags.all() \
+        else numpy.asarray(md.sharp_faces, dtype=bool)
+    _attribute(mesh, "sharp_face", 'FACE').data.foreach_set("value", faces)
     dropped = 0
     for name, uv in md.uv_layers:
         if len(mesh.uv_layers) >= MAX_UV_LAYERS:

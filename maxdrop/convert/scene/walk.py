@@ -327,8 +327,9 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
         desc.proxies_missing = proxy_files.missing
         desc.issues.extend((None, x) for x in proxy_files.scene_lines())
     for node in desc.nodes:
-        # a converted modifier (SUBSURF, SOLIDIFY, MIRROR, DISPLACE) or a Boolean changes a mesh's evaluated shape:
-        # its faces are not flattened, so the modifier's result is unchanged (build.objects, maxdrop-0nh.43)
+        # a converted modifier (SUBSURF, SOLIDIFY, MIRROR) or a Boolean changes a mesh's evaluated shape: its faces are
+        # not flattened, so the modifier's result is unchanged (build.objects, maxdrop-0nh.43). A converted displacement
+        # is wired after this walk: displace.wire clears the flag for the meshes it reads.
         if node.converted or isinstance(desc.booleans.get(node.index), BooleanDescription):
             for md in meshes_of(desc, node):
                 md.flatten_hard = False

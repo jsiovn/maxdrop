@@ -117,6 +117,20 @@ class Wire(unittest.TestCase):
         self.assertEqual(dict(built), {"displacement_vray": 21, "displacement_vray_dense": 1,
                                        "displacement_corona": 11, "displacement_corona_dense": 1})
 
+    def test_a_built_displacement_leaves_its_mesh_unflattened(self):
+        """A mesh a DISPLACE reshapes has md.flatten_hard cleared, so build does not shade it flat and the modifier's
+        result is unchanged (maxdrop-0nh.43). wire() runs after the walk that sets the flag, so it clears it itself; a
+        mesh no converted modifier or Boolean reads stays flatten-eligible (the check is not vacuous)."""
+        desc, _files = _wired("displacement_vray")
+        displaced = [n for n in desc.nodes if any(m.kind == rules.DISPLACE for m in n.converted)]
+        self.assertTrue(displaced, "no built DISPLACE in the fixture")
+        for n in displaced:
+            with self.subTest(n.name):
+                self.assertTrue(all(not md.flatten_hard for md in conv.meshes_of(desc, n)))
+        eligible = [n for n in desc.nodes if not n.converted and n.index not in desc.booleans
+                    and n.mesh in desc.meshes and desc.meshes[n.mesh].flatten_hard]
+        self.assertTrue(eligible, "no flatten-eligible mesh left: the check would be vacuous")
+
     def test_what_is_left_out_of_one_that_is_built(self):
         for name, notes in (("displacement_vray", {"FixtureDVWater": displace.WATER_NOTE,
                                                    "FixtureDVUneven": displace.UNEVEN_NOTE,

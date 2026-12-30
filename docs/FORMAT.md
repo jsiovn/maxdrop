@@ -1364,10 +1364,14 @@ mesh is sharp (maxdrop-0nh.43). Measured on `box_poly_standard.max`'s `FixtureBo
 an orthographic view of the top, Cycles, Standard view, 0 bounces): left smooth the top ran from 0.2178 at the corners to
 0.3182 in the middle, a 31.6 % spread, on 4.2.23, 4.5.16 and 5.2 alike; shaded flat it is 0.3183 all over (0 %).
 
-A mesh a converted modifier (TurboSmooth, MeshSmooth, Shell, Symmetry, a displacement) or a Boolean reshapes keeps its
-shading (`md.flatten_hard` False), so the modifier's result is unchanged: the evaluated mesh is no longer all-sharp
-(domain CORNER) and Cycles draws it right as it stands, and a Boolean operand's own mesh (a hidden helper object, not
-rendered) is left as is. A census of the fixtures on 5.2 found the all-edges-sharp rule flattens exactly the meshes
+A mesh a converted modifier (TurboSmooth, MeshSmooth, Shell, Symmetry) or a Boolean reshapes keeps its shading
+(`md.flatten_hard` False), so the modifier's result is unchanged. For these the census confirms the picture is right
+without flattening too: the evaluated mesh is no longer all-sharp (domain CORNER) and Cycles draws it right as it stands,
+and a Boolean operand's own mesh (a hidden helper object, not rendered) is left as is. A converted displacement
+(VRayDisplacementMod or CoronaDisplacementMod, Blender's Displace) is wired after the scene walk, so `displace.wire`
+clears the flag for the meshes it reads: MaxDrop does not flatten a mesh a displacement reshapes, leaving the modifier's
+input as Blender would otherwise build it — a rule to keep the result unchanged, not a measured difference. A census of
+the fixtures on 5.2 found the all-edges-sharp rule flattens exactly the meshes
 Cycles rounds, and only those. Two visible meshes stay all-sharp under such a modifier (stack_convert's FixtureShell and
 FixtureSymmetryNoSlice): they keep 3ds Max's shading and Cycles still rounds them, which maxdrop-0nh.43 accepts to protect
 the modifier's output.
