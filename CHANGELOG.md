@@ -8,6 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
 ### Added
 
 - V-Ray proxies: a `.vrmesh` of the older V-Ray layout, common in downloaded scenes, is read as a newer one is, out of a
@@ -17,8 +19,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   channel 998 has only one of its two parts").
 - Proxies: in a scene whose proxies have more than 10.5 million face corners, the V-Ray proxies past the limit come in as
   the preview V-Ray keeps in the `.vrmesh`: a simplified mesh with the material IDs, without UVs and smoothing. They were
-  empties. A line in the report names each such file. A proxy that 1.4.0 built whole can be a preview now, when files of
-  the older layout before it take up the limit. A Corona proxy past the limit stays an empty: its file has no
+  empties. A line in the report names each such file. A Corona proxy past the limit stays an empty: its file has no
   preview mesh. The new import option **Proxies** picks what proxies are made of: *Up to the Budget*, the default, is that
   limit; *Preview Meshes* builds every V-Ray proxy as its file's preview, light and fast, and a Corona proxy whole; *All*
   builds every proxy whole without a limit for the scene: a large one can need more memory than the computer has.
@@ -37,8 +38,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   not imported. A V-Ray mesh light that picks a ProBoolean emits that mesh too.
 - Compound objects: a Boolean of the older class imports as Blender's Boolean modifier, the other operand a hidden
   child object: the same solid as in 3ds Max, though its faces can differ. It was an empty. One MaxDrop cannot build
-  still is, with a line in the report that says why: most often an operand has an Edit Mesh above a Boolean. The newer
-  Boolean class is not read.
+  still is, as are most of those in downloaded scenes, with a line in the report that says why: most often an operand
+  has an Edit Mesh above a Boolean. The newer Boolean class is not read.
 - Maps: a Tiles imports as a Brick Texture with 3ds Max's layout: counts, gaps, line shift, the tiles' color or map and
   the mortar's color, in a bump slot too. It was replaced by the first image below it, or left out. A fade variance on
   the tiles' color gives each tile a shade of its own, not the same one as in 3ds Max. What is not converted (a fade
@@ -68,6 +69,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Selection sets: each named selection set imports as a collection of its objects below the collection *Selection Sets*.
   The objects stay in their layers' collections too, and Selection Sets is excluded from the view layer, so nothing shows
   or renders differently. The report counts them.
+
+### Changed
+
+- Proxies: a V-Ray proxy that 1.4.0 built whole can come in as its file's preview now, a simplified mesh without UVs and
+  smoothing, so its textures do not lie as they did; a Corona proxy, which has no preview, as an empty. This happens
+  only in a scene whose proxies have more than 10.5 million face corners: files of the older layout are read now and
+  count toward that limit. The report names each such file, and the import option **Proxies**: *All* builds it whole.
 
 ### Fixed
 
