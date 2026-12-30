@@ -115,7 +115,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   3ds Max draws it, with 0, not as large as without the sign.
 - Shading: a hard-edged mesh (a Box with one smoothing group per side, as 3ds Max makes it) is shaded flat, so a Cycles
   render draws it flat as EEVEE already did. Cycles rounded such a box by averaging its corner normals, darkening its
-  corners. A mesh a modifier or Boolean reshapes keeps 3ds Max's shading.
+  corners. A mesh a modifier or Boolean reshapes keeps 3ds Max's shading. Every face is marked flat, not only the edges
+  sharp, so a Subdivision Surface or Bevel added by hand in Blender afterwards can shade the box differently than before
+  (not measured).
 
 ## [1.4.0] - 2026-12-26
 
