@@ -73,9 +73,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 ### Changed
 
 - Proxies: a V-Ray proxy that 1.4.0 built whole can come in as its file's preview now, a simplified mesh without UVs and
-  smoothing, so its textures do not lie as they did; a Corona proxy, which has no preview, as an empty. This happens
-  only in a scene whose proxies have more than 10.5 million face corners: files of the older layout are read now and
-  count toward that limit. The report names each such file, and the import option **Proxies**: *All* builds it whole.
+  smoothing, so its textures do not lie as they did; a Corona proxy, which has no preview, as an empty, and so can a
+  V-Ray proxy whose preview cannot be used. This happens only in a scene whose proxies have more than 10.5 million face
+  corners: files 1.4.0 could not read, most of them of the older layout, are read now and count toward that limit. The
+  report names each such file, and the import option **Proxies**: *All* builds it whole.
 
 ### Fixed
 

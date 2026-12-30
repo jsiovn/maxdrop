@@ -41,12 +41,12 @@ CoronaLight arrives as a glowing mesh, each within the limits of its row below.
 From 1.5.0 the Box, Pyramid, Sphere, Cylinder, Cone, Tube and Torus of a file in the 3ds Max 2017 format or older are
 built as those of a newer file are, and a ChamferBox and a ChamferCyl of either; a Text, a Helix, a Star and a Donut
 arrive as curves, a ProBoolean as the mesh its file stores, a Boolean of the older class as Blender's Boolean modifier
-where MaxDrop can build its operands, a VRayPlane as a large square and a Point as an empty drawn as in 3ds Max. A
+where MaxDrop can build its operands, a VRayPlane as a large square and a Point as an empty of its size. A
 `.vrmesh` of the older V-Ray layout is read, and a V-Ray proxy past the limit of a scene's proxy meshes arrives as its
 file's preview (the import option Proxies picks another way). Tiles, Gradient Ramp, VRayDirt, VRayCompTex and, in a bump
 slot, VRayEdgesTex are drawn as nodes, a map with Use Real-World Scale lies where V-Ray draws it, and a scene of 3ds Max
 2009 or older keeps its textures. Named selection sets become collections, and the parts of a Particle Flow are counted
-in the report, not placed, each within the limits of its row below.
+in the report, not placed. All of this holds within the limits of the rows below.
 
 How far to trust the list: MaxDrop's test files (`tests/fixtures/`, saved by 3ds Max 2020) are compared with what
 3ds Max itself reports for every node: world matrix, bounding box, vertex and face counts, parents, instances,
