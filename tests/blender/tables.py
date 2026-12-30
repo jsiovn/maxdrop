@@ -101,6 +101,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # dome light beside a background color, a VRaySky in use with its VRaySun
     "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
+    "sun_lists": ["UVMap"],  # a floor and two boxes; VRaySuns with an exclude or include list each
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
     # the .vrmesh, its source and its two proxies with mapping channels 1 to 3, two boxes under displacement modifiers
@@ -236,7 +237,7 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_wrapped": {"FixtureEnvWrapFloor": 0, None: 12},
                # boxes of 2 x 2 x 2 segments; the deletes open a corner, and a top polygon beside two box edges
                "stack_epoly_b": {"FixtureEPBBetween": 19, "FixtureEPBRecords": 21, None: 24},
-               "daylight_vray": {"FixtureDayFloor": 0, None: 12},
+               "daylight_vray": {"FixtureDayFloor": 0, None: 12}, "sun_lists": {"FixtureListFloor": 0, None: 12},
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
                # a box of groups 0 (one face), 1 and 6, and its proxies; the displaced boxes
                "proxies": {"FixtureDispVRay": 12, "FixtureDispCorona": 12, None: 9},
@@ -308,7 +309,7 @@ PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
 # the floors of the World fixtures (environment_color to daylight_vray, corona_environment)
 PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
     "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
-    "FixtureCrnDay", "FixtureEnvWrap")})
+    "FixtureCrnDay", "FixtureEnvWrap", "FixtureList")})  # sun_lists too
 PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displacement_vray, displacement_vray_dense
 PLANE_NORMALS.update({"FixtureVoxCut": 1.0})  # proxy_voxels: a plane
 PLANE_NORMALS.update({"FixtureDCMtlPlane": 1.0, "FixtureDCPlane": 1.0})  # displacement_corona, displacement_corona_dense
@@ -373,6 +374,8 @@ BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource", "FixtureTextExtrude"
 # parametric_objects' chamfer primitives
 BARE_MESHES.update({"FixtureCBox" + k for k in ("", "Real", "Flat", "Sharp")})
 BARE_MESHES.update({"FixtureCCyl" + k for k in ("", "Slice", "Flat", "Sharp")})
+# sun_lists'
+BARE_MESHES |= {"FixtureListFloor", "FixtureListPlate", "FixtureListPost"}
 # chamfers' (its Cylinder has a material)
 BARE_MESHES.update({"FixtureCBox" + k for k in ("Segs", "Five", "Down", "DownReal", "Limit", "Past", "Thin", "Turbo")})
 BARE_MESHES.update({"FixtureCCyl" + k for k in (
@@ -504,6 +507,16 @@ STOCK_NO_TRANSMISSION = {"FixtureCrnHidden"}  # not visible in refractions
 STOCK_SHADOWS = {"StdOmni", "StdOmniInst", "StdSpot", "StdTargetDirect", "StdSun", "PhPoint", "PhPointInst",
                  "PhSpot", "IesPower",
                  "FixtureSkySun", "FixtureDaySun"} | {name for name in STOCK_LIGHTS if name.startswith("FixtureCrn")}
+# sun_lists: suns of multiplier 1 at the zenith; the lists, by its script: (include, light, shadows, the objects that count)
+SUN_LISTS = {"FixtureSunPlain": None, "FixtureSunGone": None,
+             "FixtureSunShadow": (False, False, True, {"FixtureListPlate"}),
+             "FixtureSunLight": (False, True, False, {"FixtureListPlate"}),
+             "FixtureSunBoth": (False, True, True, {"FixtureListPlate", "FixtureListGroup", "FixtureListPost"}),
+             "FixtureSunOnly": (True, True, False, {"FixtureListGroup", "FixtureListPost"}),
+             "FixtureSunCast": (True, False, True, {"FixtureListFloor"}), "FixtureSunNone": (True, True, True, set())}
+STOCK_SUNS.update(dict.fromkeys(SUN_LISTS, (80.39, 66.54, 58.52)))
+STOCK_LIGHTS.update(dict.fromkeys(SUN_LISTS, ('SUN', 0.0, 0.0, 80.39 * 1500.0 / 683.0)))
+STOCK_SHADOWS |= set(SUN_LISTS)
 # hollow: a tube's inner side and a torus's inner half face the box center; closed, they enclose a positive volume
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),

@@ -112,6 +112,7 @@ UV_LAYERS = {
     # dome light beside a background color, a VRaySky in use with its VRaySun
     "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
+    "sun_lists": ["UVMap"],  # a floor and two boxes; VRaySuns with an exclude or include list each
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
     # the .vrmesh, its source and its two proxies with mapping channels 1 to 3, two boxes under displacement modifiers
@@ -542,7 +543,8 @@ SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 SHARP_EDGES_SMOOTHED_GRIDS = {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12}
 # the floors of the World fixtures (environment_color to daylight_vray, corona_environment): one polygon, no edge inside
 SHARP_EDGES_FLOORS = {p + "Floor": 0 for p in ("FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome",
-                                               "FixtureDay", "FixtureCrnDay", "FixtureEnvWrap")}
+                                               "FixtureDay", "FixtureCrnDay", "FixtureEnvWrap",
+                                               "FixtureList")}  # sun_lists too
 # proxies: a box of groups 0 (one face), 1 and 6
 SHARP_EDGES_PROXIES = {"FixtureProxySource": 9}
 # displacement_vray, displacement_vray_dense: their planes, one group

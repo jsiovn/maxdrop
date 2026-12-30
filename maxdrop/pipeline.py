@@ -9,6 +9,7 @@
 # Modified for MaxDrop, 2026-12-29 (jsiovn). The scene description gets the option Proxies. The named selection sets'
 # collections get their members.
 # Modified for MaxDrop, 2026-12-30 (jsiovn). The World's map is converted as one no surface is shaded with.
+# The exclude and include lists of the suns become light linking.
 
 """The import pipeline: a file read (in a worker thread from a window), its scene built in steps, and _Run,
 which drains them, reports and removes what a cancelled run made."""
@@ -20,7 +21,7 @@ import bpy
 from bpy_extras.io_utils import axis_conversion
 from mathutils import Matrix
 
-from . import prefs
+from . import compat, prefs
 from .options import PROXY_MODES, TEXT_CODECS
 from .packs import (
     _archive, _defect, _DEFECTS, _meters, _norm, _plural, _reason, _referenced_maps, _TARGETS, _UNREADABLE,
@@ -33,6 +34,8 @@ _MADE = ("meshes", "curves", "lights", "cameras", "materials", "worlds", "textur
 # The render settings build.cameras.set_render() changes, put back when a run is cancelled (with the scene camera and
 # scene.view_settings.exposure).
 _RENDER = ("resolution_x", "resolution_y", "resolution_percentage", "pixel_aspect_x", "pixel_aspect_y")
+EEVEE_LISTS = ("%d with an exclude or include list: Cycles follows it, EEVEE of Blender %s does not (it lights every "
+               "object, and every object shadows it)")
 # A modal run: seconds of work per timer event, the timer's interval, the steps of the progress shown in the cursor,
 # the share of a scene's progress its reading takes (scene B: 9 s of reading and describing, 7 s of building), how
 # long an Esc during an unpack waits for the unpacker to stop and remove its staging folder, and how long one during
@@ -447,6 +450,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
     from .build import cameras as build_cameras
     from .build import collections as build_collections
     from .build import emitters as build_emitters
+    from .build import light_links as build_light_links
     from .build import materials as build_materials
     from .build import modifiers as build_modifiers
     from .build import objects as build_objects
@@ -490,6 +494,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
             spread.close()
         kept = build_objects.track_targets(desc, built) if opts.keep_targets else []
         build_collections.link_sets(cols, built.objects)
+        listed = build_light_links.link(desc, built, cols)
         build_collections.finish(cols, view_layer)
         if desc.world is not None and earlier is None:
             world_issue = _make_world(scene, desc, builder, opts.light_strength, axis.to_3x3(), world)
@@ -517,6 +522,8 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
     if settings_skipped:
         rep.issues.append(("modifiers", "%d settings not on Blender %s, not set" % (settings_skipped,
                                                                                    bpy.app.version_string)))
+    if listed and not compat.eevee_light_linking():
+        rep.issues.append(("light linking", EEVEE_LISTS % (listed, bpy.app.version_string)))
     names = {node.index: node.name or "object %d" % node.index for node in desc.nodes}
     rep.issues.extend((names[i], "Keep Targets: no Track To, the rotation stays fixed: %s" % reason)
                       for i, reason in kept)

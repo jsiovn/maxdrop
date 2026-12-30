@@ -189,6 +189,9 @@ their exact names, members and order, excluded from the view layer; every object
 same import without the sets, there and on layers_nested, layers_more and layers_flags with a set of every node; names
 Blender makes unique or cuts; no collection left by a cancelled, undone or failed import. The collections of an object
 and the tree of the layers are compared without the sets' everywhere else.
+light links (checks_light_links.py): the exclude and include lists of sun_lists' VRaySuns as light linking, rendered
+against V-Ray's render of the file (Cycles, and EEVEE where it follows them), kept in a saved file; no collection left by
+a cancelled, undone or failed import.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and

@@ -21,10 +21,11 @@ from .ids import (
     _WEB_ROTATION, ChunkError, CLASS, CORONA, CORONA_SUN, CRN_MAP_LOST, CRN_MAP_NOTHING, CRN_MAP_PATTERN,
     CRN_MAP_PEELED, CRN_TEXMAP, DECAY_NONE, DEFAULTS, DIFFUSE_DISTRIBUTION, DIRECT, IES, ISOTROPIC, LightError,
     MESH_OBJECT, MISSING, OMNI, P_MESH_SOURCE, P_TEXMAP, PHOTOMETRIC, SKYLIGHT, SLOT_BLOCK, SLOT_MESH,
-    SPOT_DISTRIBUTION, STANDARD, SUN,
+    SPOT_DISTRIBUTION, STANDARD, SUN, SUN_LIST,
 )
 from .corona import _nodes
 from .families import light_class
+from .linking import light_links
 
 
 def _value(block, pid, issues, default=None, name=None):
@@ -116,9 +117,9 @@ def _listed(block, pid):
 def _read_blocks(scene, i, family, assets, ies_files=None):
     """The values of a photometric light, VRaySun, VRayIES, Skylight, CoronaLight or CoronaSun: its parameters by
     name, its file's name; a Skylight's and a CoronaLight's "map" the object index of its map, None without one; a
-    CoronaLight's "ies" whether it holds an IES file and uses it, its "texture" the function _texture for its meters
-    when its color is that map, else None; Corona's "listed" how many nodes the exclude list
-    holds."""
+    VRaySun's "links" the LightLinks of its exclude or include list, None without one, also when it cannot be read (an
+    issue); a CoronaLight's "ies" whether it holds an IES file and uses it, its "texture" the function _texture for its
+    meters when its color is that map, else None; Corona's "listed" how many nodes the exclude list holds."""
     spec, where = {PHOTOMETRIC: (_PHOTOMETRIC_PARAMS, _PHOTOMETRIC_FILE), SUN: (_SUN_PARAMS, None),
                    IES: (_IES_PARAMS, _IES_FILE), SKYLIGHT: (_SKYLIGHT_PARAMS, None),
                    CORONA: (_CORONA_PARAMS, _CORONA_FILE), CORONA_SUN: (_CORONA_SUN_PARAMS, None)}[family]
@@ -134,6 +135,12 @@ def _read_blocks(scene, i, family, assets, ies_files=None):
         issues.append("parameter block %d is missing: its defaults are used" % bid)
     if family == PHOTOMETRIC:
         values["shape"] = _PHOTOMETRIC[scene.entry(i).class_id]
+    if family == SUN:
+        try:
+            values["links"] = light_links(scene, i)
+        except ChunkError as exc:
+            values["links"] = None
+            issues.append(SUN_LIST % exc)
     if family in (SKYLIGHT, CORONA):
         ref = blocks[0].get(_SKYLIGHT_MAP if family == SKYLIGHT else _CORONA_MAP)
         values["map"] = ref.index if isinstance(ref, pblock.Reference) else None

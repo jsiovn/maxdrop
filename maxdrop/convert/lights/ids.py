@@ -227,6 +227,7 @@ SUN_DIRECT_SET = ("it is below the horizon (%g degrees) and its color mode is di
 SUN_NO_DIRECTION = "its node has no usable direction (a scale of 0): it shines as a sun at the zenith"
 SUN_NEAREST = "the sun was not measured in V-Ray with %s: it is taken with %s"
 SUN_OZONE = "its ozone %.3g is not imported: it has the light of ozone %g (more ozone dims it, most when it is low)"
+SUN_LIST = "its exclude or include list cannot be read (%s): it lights every object, and every object shadows it"
 SUN_LOW = ("the dimming by its turbidity was not measured this low (%g degrees high): it is dimmed as at %g degrees")
 CRN_NO_SHAPE = "shape %d is not a CoronaLight shape"
 CRN_UNKNOWN = "its %s %d is not known: %d is used"

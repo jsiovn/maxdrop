@@ -737,6 +737,8 @@ class TestFixtures(unittest.TestCase):
                  "FixtureSkySun.Target": 0x4800,  # environment_sky: its VRaySun's target
                  # corona_lights: an instance, the targets of a CoronaLight and the CoronaSun
                  "FixtureCrnInst": 0, "FixtureCrnTargeted.Target": 0x4800, "FixtureCrnSun.Target": 0x4800,
+                 "FixtureListGroup": 0x40,  # sun_lists: a group's head and its member
+                 "FixtureListPost": 0x900,
                  "FixtureDaySun.Target": 0x4800,  # daylight_vray: its VRaySun's target
                  "FixtureCrnDaySun.Target": 0x4800,  # corona_environment: its CoronaSun's target
                  "FixtureDVMtlInstB": 0,  # displacement_vray: an instance

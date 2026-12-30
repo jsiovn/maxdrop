@@ -73,7 +73,7 @@ FLOORS = {"vray_lights": 0, "vray_dome": 60, "lights_standard": 10, "lights_phot
           "environment_vray_color": 190,
           "environment_vray_map": 220,
           "environment_dome": 190,
-          "daylight_vray": 210,
+          "daylight_vray": 210, "sun_lists": 0,
           "corona_environment": 210,
           "exposure_control": 190,
           "proxies": 170,

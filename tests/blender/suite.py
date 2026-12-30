@@ -52,6 +52,7 @@ from .checks_displace import check_displace
 from .checks_displaced import check_displacement_failures, check_displacement_textures
 from .checks_displacement_output import check_builder_displacement, check_displacement_report
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
+from .checks_light_links import check_light_links, check_light_links_cleanup
 from .checks_ramp import check_builder_ramp, check_builder_ramp_touching, check_import_ramp
 from .checks_selection_sets import (
     check_selection_sets, check_selection_sets_cleanup, check_selection_sets_flags, check_selection_sets_names,
@@ -226,6 +227,8 @@ def main():
                                  ("selection sets flags", check_selection_sets_flags),
                                  ("selection sets names", check_selection_sets_names),
                                  ("selection sets cleanup", check_selection_sets_cleanup),
+                                 ("light links", check_light_links),
+                                 ("light links cleanup", check_light_links_cleanup),
                                  ("displace", check_displace),
                                  ("displacement failures", check_displacement_failures),
                                  ("displacement textures", check_displacement_textures),

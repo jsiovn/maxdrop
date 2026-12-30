@@ -69,6 +69,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Selection sets: each named selection set imports as a collection of its objects below the collection *Selection Sets*.
   The objects stay in their layers' collections too, and Selection Sets is excluded from the view layer, so nothing shows
   or renders differently. The report counts them.
+- V-Ray sun: its exclude or include list is followed. An object it leaves out is not lit by the sun, casts no shadow of it,
+  or both, as V-Ray renders it (Blender's light linking). A scene whose sky dome or backdrop blocks the sun, and is left
+  out of it for that reason, was black. In EEVEE from Blender 4.5; in 4.2 only Cycles follows it, with a line in the
+  report. The lists of other V-Ray, standard and photometric lights are not read yet.
 
 ### Changed
 

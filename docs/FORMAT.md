@@ -2810,7 +2810,8 @@ light MAXScript makes has its shadows off, the two scenes of the corpus have the
 **VRaySun** `(0x732C0383, 0x7D993776)`, block 0: 0 enabled, 1 turbidity, 2 intensity multiplier, 3 size multiplier, 5
 ozone, 9 invisible, 12 sky model, 14 / 19 affect diffuse / its contribution, 15 / 20 affect specular / its contribution,
 17 filter color, 18 color mode (0 filter, 1 direct, 2 override); no shadow switch in V-Ray 5.2 (16
-`cast_atmospheric_shadows` only). A targeted VRaySun is a Look At node. **VRayIES** `(0x2EAF2F07, 0x7EC44F31)`, block 0:
+`cast_atmospheric_shadows` only); its exclude or include list: [A sun's exclude list](#a-suns-exclude-list). A targeted
+VRaySun is a Look At node. **VRayIES** `(0x2EAF2F07, 0x7EC44F31)`, block 0:
 0 enabled, 1 IES file (an asset of type `Photometric`), 7 color temperature, 8 color, 9 color mode (1 temperature), 10
 power, 11 targeted, 14 / 30 affect diffuse / contribution, 15 / 31 affect specular / contribution, 17 / 18 / 19
 `rotation_X` / `_Y` / `_Z` (floats in degrees, not angles in radians: "VRayIES rotation, measured"), 32 intensity type
@@ -4136,7 +4137,48 @@ azimuth, within 0.06 %; the sky at 45 and 10 degrees with four times the pixels 
 another azimuth and with the light cache as secondary engine, within 0.11 %. Not measured: the sky at heights between
 the table's; other pairs of settings changed together than turbidity and height; the turbidity of the CIE skies; under
 a manual node the sky's own filter color, size multiplier, ozone, water vapour, ground albedo, blend angle, horizon
-offset and indirect illumination; a sun with an exclude list.
+offset and indirect illumination.
+
+### A sun's exclude list
+
+Fixture sun_lists: eight VRaySuns without a target, straight above a floor, a plate over it and a post in a group
+(`reader/nodelists.py`, `convert/lights/linking.py`, `build/light_links.py`; `tests/unit/test_light_links.py`,
+`tests/blender/checks_light_links.py`).
+
+**Stored** in the sun's own object, not in its parameter block: container `0x0200`, with `0x03E9` the number of nodes
+(`u32`), `0x03EC` flags (`u32`) and `0x03EA` the nodes' handles (`0x0A32` of a node), packed `u32`. Flags: `1` an include
+list (else exclude), `2` illumination, `4` shadow casting; `inclExclType` 1, 2, 3 is 2, 4, 6. A new sun has flags 6 and no
+node (`0x03EA` empty). A deleted node's handle stays (FixtureSunGone). Of 335 local scenes 73 hold a VRaySun: 27 of them a
+list, 8 one that names a node still there; every count is right.
+
+**What V-Ray 5.2 does** (sun_lists, one sun on at a time, white VRayMtl, GI off, the setup of "Daylight, measured"); 1 is
+80.389, 66.537, 58.516, the sun without a list, 0 is black:
+
+| Sun | List | Floor under the plate | Plate | Open floor | Post |
+|---|---|---|---|---|---|
+| FixtureSunPlain | none | 0 | 1 | 1 | 1 |
+| FixtureSunShadow | exclude the plate, shadow casting | 1 | 1 | 1 | 1 |
+| FixtureSunLight | exclude the plate, illumination | 0 | 0 | 1 | 1 |
+| FixtureSunBoth | exclude the plate and the group's head, both | 1 | 0 | 1 | 0 |
+| FixtureSunOnly | include the group's head, illumination | 0 | 0 | 0 | 1 |
+| FixtureSunCast | include the floor, shadow casting | 1 | 1 | 1 | 1 |
+| FixtureSunNone | include nothing, both | 0 | 0 | 0 | 0 |
+| FixtureSunGone | exclude a deleted node, both | 0 | 1 | 1 | 1 |
+
+- An excluded node gets no light of the sun, casts no shadow of it, or both; the two do not depend on each other. An
+  include list is the reverse: every node but the listed ones.
+- An include list without a node, or of deleted ones, is a list all the same: the sun lights nothing, no object shadows it.
+- A listed group's head stands for the nodes below it, those of nested groups too, whether the group is open or closed, and
+  a child of the head that is no member. A listed node that is no head does not stand for its children (rendered in
+  scenes that are not committed, as the same table with GI on and with a VRaySky).
+
+**In MaxDrop**: Blender's light linking, the receiver collection for illumination and the blocker collection for shadow
+casting, Exclude or Include on each object. Blender takes a collection without an object for no list, so an include list of
+nothing holds the light's own object. Rendered on 4.2.23, 4.5.16 and 5.2.0: Cycles gives the table on each, EEVEE on 4.5
+and 5.2; EEVEE of 4.2 ignores light linking (a line in the report).
+
+Not measured: a list's effect on the sun's part of a VRaySky's light, on caustics and in V-Ray's GPU engine; the lists of
+other lights (maxdrop-0nh.42).
 
 ### Blender's Sky Texture, measured
 
@@ -7878,7 +7920,7 @@ Not shown by any fixture yet, so not stated above:
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
 - Of the daylight ([Daylight, measured](#daylight-measured)): no fixture holds a VRaySun of sky models 0 to 3, in color
-  mode 1 or 2, without a target, or at or below the horizon (its rules are tested on made-up values), nor two suns
+  mode 1 or 2, or at or below the horizon (its rules are tested on made-up values), nor two suns
   under one VRaySky (the last one made was rendered, in scenes that are not committed); the sun under more ozone at
   other heights than 45 and 10 degrees, and under a turbidity with the sun below 5 degrees or outside 2 to 20; the sun
   of sky models 0 to 2 at other heights than 45 and 10 degrees (model 3's is used); a sun in color mode 1 below the

@@ -161,6 +161,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "corona_environment.max": 4,
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
                   "daylight_vray.max": 1,  # its VRaySky's sky model
+                  "sun_lists.max": int(bpy.app.version < (4, 3, 0)),  # its suns' lists, which EEVEE of 4.2 ignores
                   # the displacement modifiers not built, what is left out of the others, their lowered subdivision,
                   # two of them each on an object whose material displaces
                   "displacement_vray.max": 11, "displacement_corona.max": 12,
@@ -200,9 +201,11 @@ UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exis
 # has its own, proxies its displacement modifiers' two
 PROXYLESS = {"proxies.max": (3, 2, 3), "proxy_voxels.max": (10, 1, 5), "corona_proxy.max": (6, 0, 3)}
 PROXYLESS.update({"proxy_layouts.max": (2, 0, 2)})
-# fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
-# with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
-LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
+# fixtures of lights (without a mesh, or vray_dome's box and sun_lists' floor and boxes without a material): a light
+# must arrive instead of a mesh with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the
+# same verdict as no argument
+LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max",
+               "sun_lists.max"}
 
 
 def oracle_modifiers(path):
