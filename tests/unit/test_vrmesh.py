@@ -180,6 +180,12 @@ class Written(unittest.TestCase):
                          [[0, 0, 0]] * 3 + [list(v) for v in UVW] * 2)
         self.assertEqual(d.maps[2].uvw[d.maps[2].indices].tolist(), [[.5, .5, .5]] * 3 + [[0, 0, 0]] * 6)
 
+    def test_a_stream_that_is_not_at_its_start(self):
+        data = vrmesh([[(GEOMETRY, voxel(quad()))]])
+        f = io.BytesIO(data)
+        f.seek(0, os.SEEK_END)
+        self.assertEqual(vr.read_stream(f, len(data)).data.positions.tolist(), [list(v) for v in VERTS])
+
     def test_without_compression(self):
         a, b = (load(vrmesh([[(GEOMETRY, voxel(quad(packed=packed)))]])) for packed in (True, False))
         self.assertEqual((a.notes, b.notes), ([], []))

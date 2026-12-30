@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Pack folders on disk: the marker, the reservation, the destination search and the staging folders."""
+import itertools
 import json
 import os
 import shutil
@@ -336,7 +337,8 @@ def _is_link(path):
 
 def _find_copy(root, base):
     """A file named like the scene in root or up to _COPY_DEPTH folders below it, shallowest first; links are
-    not followed."""
+    not followed. None once a folder has more entries than are left of _COPY_VISIT_MAX: its listing is read no further,
+    and which entries it gave is the disk's order."""
     key = name_key(base)
     level, visited = [root], 0
     for _depth in range(_COPY_DEPTH + 1):
@@ -344,13 +346,13 @@ def _find_copy(root, base):
         for folder in level:
             try:
                 with os.scandir(folder) as it:
-                    items = sorted(it, key=lambda d: d.name)
+                    items = sorted(itertools.islice(it, _COPY_VISIT_MAX - visited + 1), key=lambda d: d.name)
             except OSError:
                 continue
+            visited += len(items)
+            if visited > _COPY_VISIT_MAX:
+                return None
             for item in items:
-                visited += 1
-                if visited > _COPY_VISIT_MAX:
-                    return None
                 try:
                     if item.is_file(follow_symlinks=False) and name_key(item.name) == key:
                         return item.path

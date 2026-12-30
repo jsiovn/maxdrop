@@ -16,6 +16,7 @@ import struct
 import sys
 import types
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURE_DIR = os.path.join(ROOT, "tests", "fixtures")
@@ -174,6 +175,19 @@ class DamagedTest(unittest.TestCase):
         t = AssetTable.parse(record(G1, "Bitmap", "first.png", "") + record(G1, "Bitmap", "second.png", ""), 3)
         self.assertEqual(t.get(G1).path, "first.png")
         self.assertIn("twice", t.issues[0])
+
+    def test_too_many_records_keep_the_first_ones(self):
+        three = [record(g, "Bitmap", "a.png", "") for g in (G1, G2, G3)]
+        repeated = record(G1, "Bitmap", "a.png", "")
+        with mock.patch.object(assets, "MAX_RECORDS", 2, create=True):
+            full = AssetTable.parse(b"".join(three[:2]), 3)
+            over = AssetTable.parse(b"".join(three), 3)
+            twice = AssetTable.parse(repeated * 50, 3)
+        self.assertEqual(([e.guid for e in full], full.issues), ([G1, G2], []))
+        self.assertEqual([e.guid for e in over], [G1, G2])
+        self.assertEqual(over.issues,
+                         ["asset record 2: past the limit of 2 records; the records after it are not read"])
+        self.assertEqual((len(twice), len(twice.issues)), (1, 2))  # the limit, and one id listed twice
 
     def test_wrong_layout_is_an_issue_not_an_exception(self):
         # a v2 stream read as v3: the third string swallows the next record's id

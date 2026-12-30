@@ -132,6 +132,7 @@ def _bytes(f, at, n, what):
 
 def _head(f, size):
     """(the size of the head, the offset of the voxel tables) of a file of either layout."""
+    f.seek(0)
     head = f.read(_HEAD.size)
     if head.startswith(MAGIC):
         layout = _HEAD

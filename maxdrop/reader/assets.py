@@ -22,10 +22,10 @@ A file without either stream (3ds Max 2009 and older, as far as seen) stores the
 itself (pblock.FilePath): entry() gives it as an AssetEntry without an id, and the table stays empty with stream None.
 docs/FORMAT.md has the layout.
 
-The file comes from anywhere: a stream over MAX_STREAM is not read, a string over MAX_STRING units or one that
-leaves the stream ends the table there (the records before it are kept), a repeated asset id keeps the first
-record; each is named in issues. The paths are data: nothing here opens them (convert/textures.py decides what may
-be looked up). No bpy.
+The file comes from anywhere: a stream over MAX_STREAM is not read, a string over MAX_STRING units, one that
+leaves the stream or a record past MAX_RECORDS ends the table there (the records before it are kept), a repeated
+asset id keeps the first record; each is named in issues. The paths are data: nothing here opens them
+(convert/textures.py decides what may be looked up). No bpy.
 """
 import collections
 import struct
@@ -36,6 +36,7 @@ from . import cfb, classids, pblock
 STREAMS = (("FileAssetMetaData3", 3), ("FileAssetMetaData2", 2))
 MAX_STREAM = 64 << 20
 MAX_STRING = 32767  # UTF-16 units: the longest path Windows takes
+MAX_RECORDS = 100000  # 20 times the files unpacked from one pack; a stream of MAX_STREAM can hold 2.4 million
 GUID_SIZE = 16
 BITMAP_FILE = 13  # Bitmap block 0, parameter "bitmap"
 CORONA_BITMAP_FILE = 101  # CoronaBitmap block 0, parameter "filename"
@@ -122,6 +123,8 @@ class AssetTable:
         entries, issues, pos = [], [], 0
         while pos < len(data):
             try:
+                if len(entries) == MAX_RECORDS:
+                    raise _Damaged("past the limit of %d records" % MAX_RECORDS)
                 if pos + GUID_SIZE > len(data):
                     raise _Damaged("asset id at %d leaves the stream" % pos)
                 guid = bytes(data[pos:pos + GUID_SIZE])

@@ -78,6 +78,51 @@ class Destination(Base):
         r = archive.unpack(path, dest_parent=self.out)
         self.assertEqual((r.mode, r.folder), ("unpacked", os.path.join(self.out, "pack (2)")))
 
+    def counted_listing(self):
+        """(a patch of os.scandir that lists the last names first, the names read through it)."""
+        real, read_names = os.scandir, []
+
+        class Listing:
+            def __init__(self, folder):
+                with real(folder) as it:
+                    self.items = sorted(it, key=lambda item: item.name, reverse=True)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def __iter__(self):
+                for item in self.items:
+                    read_names.append(item.name)
+                    yield item
+        return mock.patch.object(os, "scandir", Listing), read_names
+
+    def test_a_folder_of_too_many_entries_is_read_no_further_than_the_limit(self):
+        mine = os.path.join(self.out, "pack")
+        os.makedirs(mine)
+        for k in range(20):
+            write(os.path.join(mine, "a%02d.txt" % k))
+        write(os.path.join(mine, "room.max"))
+        listing, read_names = self.counted_listing()
+        with patching.patch_all(archive, "_COPY_VISIT_MAX", 5), listing:
+            # the copy is the first name read: a match in a part of a listing is none
+            self.assertIsNone(archive._find_copy(mine, "room.max"))
+        self.assertEqual(len(read_names), 6)
+
+    def test_the_limit_counts_every_folder(self):
+        mine = os.path.join(self.out, "pack")
+        for name in ("a", "b"):
+            os.makedirs(os.path.join(mine, name))
+            write(os.path.join(mine, name, "room.max"))
+        write(os.path.join(mine, "a", "map.jpg"))
+        for limit, found in ((3, None), (4, os.path.join(mine, "a", "room.max"))):
+            listing, read_names = self.counted_listing()
+            with self.subTest(limit=limit), patching.patch_all(archive, "_COPY_VISIT_MAX", limit), listing:
+                self.assertEqual(archive._find_copy(mine, "room.max"), found)
+                self.assertEqual(len(read_names), 4)
+
     def test_several_scenes_and_a_user_folder(self):
         path = self.pack([("one.max", b"1"), ("two.max", b"2")])
         mine = os.path.join(self.out, "pack")

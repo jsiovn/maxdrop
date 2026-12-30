@@ -69,7 +69,8 @@ from .folders import (
 )
 from .unpacking import (
     backend_for, _read_entries, _listed_by, _is_scene, PackListing, list_pack, UnpackResult, _rank, _unwritable_proxy,
-    _select, _ident, preview, _check_space, _all_out, _refuse_proxy, _drop_false_proxies, _check_staging, _refuse_unreadable, unpack,
+    _select, _ident, _ident_now, _refuse_changed, preview, _check_space, _all_out, _refuse_proxy, _drop_false_proxies,
+    _check_staging, _refuse_unreadable, unpack,
 )
 
 # .rar and .7z go through a program already on the computer (external.py), which registers itself here.

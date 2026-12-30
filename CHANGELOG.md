@@ -93,6 +93,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 - Textures: a scene saved by 3ds Max 2009 or older keeps its textures. Such a file has no list of its files, each map
   names its own; every Bitmap of it was "no file". The names are looked up as those of a newer scene are.
 - Import options: the **File** line names the 3ds Max version of a file saved where Windows writes a decimal comma.
+- Scene packs: an archive that changes while it is unpacked, as one still being downloaded does, is refused with a message
+  that says so, and nothing of it is kept. Its files could be mixed up, or the import ended in a Python error.
 - V-Ray proxies: a `.vrmesh` whose two material IDs per face differ shows its materials. MaxDrop read the first, 0 on
   most faces of such a file, so they got the first material of a Multi/Sub-Object; it now reads the second, as V-Ray
   does.

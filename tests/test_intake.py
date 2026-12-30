@@ -518,6 +518,81 @@ class Watch(Base):
         self.assertTrue(str(archive.Cancelled()))
 
 
+class ChangedArchive(Base):
+    """The archive changes once the unpack has begun, as a download still in progress does: nothing of it stays."""
+
+    def setUp(self):
+        super().setUp()
+        self.path = self.whole()
+
+    def whole(self):
+        return self.pack([("Pack/room.max", b"MAX"), ("Pack/wood.jpg", b"J")])
+
+    def change(self):
+        self.pack([("Pack/room.max", b"OTHER"), ("Pack/wood.jpg", b"OTHER")])
+
+    def listed_then(self, change):
+        """The archive changes right after its entries were listed."""
+        class Changing(archive.ZipBackend):
+            def names(self, path):
+                entries = super().names(path)
+                change()
+                return entries
+        return mock.patch.dict(archive._BACKENDS, {archive.KIND_ZIP: Changing()})
+
+    def assert_refused(self, reason="pack.zip changed while MaxDrop read it", scene=None, **kw):
+        with self.assertRaisesRegex(PackError, reason):
+            archive.unpack(self.path, scene, dest_parent=self.out, **kw)
+        self.assertEqual(os.listdir(self.out), [])
+
+    def test_between_the_listing_and_the_scene(self):
+        for references in (None, lambda _max_path: self.fail("asked about a scene of another archive")):
+            with self.subTest(references=references), self.listed_then(self.change):
+                self.whole()
+                self.assert_refused(references=references)
+
+    def test_an_entry_that_is_gone(self):
+        with self.listed_then(lambda: self.pack([("Pack/room.max", b"MAX")])):
+            self.assert_refused()
+
+    def test_between_the_scene_and_its_maps(self):
+        def references(_max_path):
+            self.change()
+            return ["wood.jpg"]
+        self.assert_refused(references=references)
+
+    def test_while_the_last_file_is_written(self):
+        def watch(written):
+            if written == 4:
+                with open(self.path, "ab") as f:
+                    f.write(b"more")
+        self.assert_refused(watch=watch)
+
+    def test_the_pack_folder_of_several_scenes_goes_too(self):
+        self.path = self.pack([("one.max", b"1"), ("two.max", b"2")])
+        with self.listed_then(lambda: self.pack([("one.max", b"1"), ("two.max", b"OTHER")])):
+            self.assert_refused(scene="two.max")
+
+    def test_an_archive_that_is_gone(self):
+        def references(_max_path):
+            os.remove(self.path)
+            return ["wood.jpg"]
+        self.assert_refused(r"pack\.zip could not be read \(", references=references)
+
+    def test_cancelled_stays_cancelled(self):
+        def watch(_written):
+            raise archive.Cancelled()
+        with self.listed_then(self.change), self.assertRaises(archive.Cancelled):
+            archive.unpack(self.path, dest_parent=self.out, watch=watch)
+
+    def test_the_next_import_unpacks_what_it_is_now(self):
+        with self.listed_then(self.change):
+            self.assert_refused()
+        r = archive.unpack(self.path, dest_parent=self.out)
+        self.assertEqual((r.mode, r.folder, read(r.max_path)), ("unpacked", os.path.join(self.out, "pack"), b"OTHER"))
+        self.assertEqual(archive.unpack(self.path, dest_parent=self.out).mode, "reused")
+
+
 class Unreadable(Base):
     def test_encrypted_entry(self):
         path = self.pack([("room.max", b"MAX"), ("secret.jpg", b"S")])

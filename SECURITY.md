@@ -72,8 +72,9 @@ are read by MaxDrop too; the parser inherited from io_scene_max is gone. What it
   checked for cycles; chunks nest at most 64 levels, controllers 32, texture-map graphs and material wrappers 8,
   and the code that recurses stays within these limits.
 - **Counts:** at most 65,536 directory entries, 4 million chunks per level, 1 million references per object,
-  1 million objects per scene, 64 million vertices and 128 million face corners per mesh, and a cap on the
-  generated geometry of primitives, extrusions and modifiers; a compressed stream inflates to at most 4 GiB.
+  1 million objects per scene, 100,000 records in its list of files, 64 million vertices and 128 million face
+  corners per mesh, and a cap on the generated geometry of primitives, extrusions and modifiers; a compressed stream
+  inflates to at most 4 GiB.
 - **Proxy and IES files** are read under limits of their own: the offsets and counts of a `.vrmesh` or `.cgeo` are
   checked before the data they describe is read, a compressed part is inflated no further than they allow (hair
   in a `.cgeo`, which is dropped: at most 256 MiB), at most 65,536 frames in a file, 10 x 2^20 face corners of proxy
