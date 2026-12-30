@@ -23,10 +23,10 @@ if _TESTS not in sys.modules:
 from maxdrop_unit_tests.controllers_support import (  # noqa: E402 (after the loader)
     _CLASSES, _PKG, Build, C_NODE, cfb, class_entry, classdir, leaf, node, refs34, ROOT, scene,
 )
-from maxdrop_unit_tests.convert_scene_support import conv  # noqa: E402 (after the loader)
+from maxdrop_unit_tests.convert_scene_support import conv, numpy  # noqa: E402 (after the loader)
 nodelists = importlib.import_module(_PKG + ".reader.nodelists")
 ChunkError = importlib.import_module(_PKG + ".reader.chunks").ChunkError
-linking = importlib.import_module(conv.__name__.rsplit(".", 1)[0] + ".lights.linking") if conv else None
+linking = importlib.import_module(_PKG + ".convert.lights.linking")
 
 FIXTURE = os.path.join(ROOT, "tests", "fixtures", "sun_lists.max")
 FLOOR, PLATE, HEAD, POST = "FixtureListFloor", "FixtureListPlate", "FixtureListGroup", "FixtureListPost"
@@ -56,7 +56,7 @@ class Fixture(unittest.TestCase):
             self.assertIsNone(nodelists.read(sc, sc.object_stack(sc.node(floor).object).base))
             del sc
 
-    @unittest.skipIf(conv is None, "numpy missing")
+    @unittest.skipIf(numpy is None, "numpy missing")
     def test_the_nodes_that_count(self):
         """A group's head stands for its member; an empty exclude list and one of a deleted node are no list."""
         desc = conv.read(FIXTURE)
@@ -81,7 +81,6 @@ def stored(flags, *handles, count=None):
                 leaf(0x03EC, struct.pack("<I", flags)), leaf(0x03EA, struct.pack("<%dI" % len(handles), *handles)))
 
 
-@unittest.skipIf(conv is None, "numpy missing")
 class Bytes(unittest.TestCase):
     """What the fixture does not hold."""
 

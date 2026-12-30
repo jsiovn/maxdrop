@@ -34,8 +34,8 @@ _MADE = ("meshes", "curves", "lights", "cameras", "materials", "worlds", "textur
 # The render settings build.cameras.set_render() changes, put back when a run is cancelled (with the scene camera and
 # scene.view_settings.exposure).
 _RENDER = ("resolution_x", "resolution_y", "resolution_percentage", "pixel_aspect_x", "pixel_aspect_y")
-EEVEE_LISTS = ("%d with an exclude or include list: Cycles follows it, EEVEE of Blender %s does not (it lights every "
-               "object, and every object shadows it)")
+EEVEE_LISTS = ("lights with an exclude or include list: %d. Cycles follows it, EEVEE of Blender %s does not (there they "
+               "light every object, and every object shadows them)")
 # A modal run: seconds of work per timer event, the timer's interval, the steps of the progress shown in the cursor,
 # the share of a scene's progress its reading takes (scene B: 9 s of reading and describing, 7 s of building), how
 # long an Esc during an unpack waits for the unpacker to stop and remove its staging folder, and how long one during

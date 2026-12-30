@@ -64,7 +64,7 @@ def check_light_links():
           str([c.name for c in cols]))
     body = bpy.data.texts["MaxDrop Report"].as_string()
     check("light links: the report names EEVEE where it ignores them",
-          ("light linking: 6 with an exclude or include list" in body) == (not compat.eevee_light_linking()),
+          ("light linking: lights with an exclude or include list: 6." in body) == (not compat.eevee_light_linking()),
           body[:900])
     scratch = tempfile.mkdtemp(prefix="maxdrop-light-links-")
     try:
