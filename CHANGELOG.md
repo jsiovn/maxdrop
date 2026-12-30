@@ -113,6 +113,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   as an Ellipse was. It was drawn with 0 in place of that value, without a line. An animated rendering or interpolation
   setting, and an Ellipse's animated outline switch, get a line. A shape with a radius or side below 0 is drawn as
   3ds Max draws it, with 0, not as large as without the sign.
+- Shading: a hard-edged mesh (a Box with one smoothing group per side, as 3ds Max makes it) is shaded flat, so a Cycles
+  render draws it flat as EEVEE already did. Cycles rounded such a box by averaging its corner normals, darkening its
+  corners. A mesh a modifier or Boolean reshapes keeps 3ds Max's shading.
 
 ## [1.4.0] - 2026-12-26
 

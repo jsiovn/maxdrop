@@ -103,7 +103,6 @@ def _check_render(scratch):
         tree.links.new(diffuse.outputs[0], tree.nodes.new("ShaderNodeOutputMaterial").inputs["Surface"])
         for mesh in bpy.data.meshes:
             mesh.materials.append(white)
-            mesh.polygons.foreach_set("use_smooth", [False] * len(mesh.polygons))  # smooth: maxdrop-0nh.43
         cams = []
         for k, spot in enumerate(SPOTS):
             data = bpy.data.cameras.new("Links%d" % k)

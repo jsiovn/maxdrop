@@ -160,10 +160,13 @@ class MeshDescription:
     (reader.modifiers Modifiers) evaluated into it; creases whether its sharp edges are to be creased (a converted
     smoother separates by smoothing groups); zeroed_uvs the U and V coordinates that were not numbers (inf, NaN),
     set to 0; lowered how many Mirrors right above its Shell go below it, seam_issue why the next one does not when
-    it may leave a rim on its plane (SEAM_STAYS, SEAM_UNTESTED or None: lowered())."""
+    it may leave a rim on its plane (SEAM_STAYS, SEAM_UNTESTED or None: lowered()); flatten_hard whether build/ shades
+    every face flat when every edge of the built mesh is sharp (a Box with one smoothing group per side: Cycles would
+    otherwise round its corner normals, maxdrop-0nh.43), cleared for a mesh a converted modifier or Boolean reads so
+    its evaluated shape is unchanged."""
     __slots__ = ("key", "name", "positions", "loop_vertices", "loop_starts", "loop_totals", "material_indices",
                  "sharp_faces", "sharp_edges", "uv_layers", "users", "dropped_faces", "applied", "creases",
-                 "zeroed_uvs", "lowered", "seam_issue")
+                 "zeroed_uvs", "lowered", "seam_issue", "flatten_hard")
 
     def __init__(self, key, name, positions, loop_vertices, loop_starts, loop_totals, material_indices,
                  sharp_faces, sharp_edges, uv_layers, dropped_faces=0, zeroed_uvs=0):
@@ -176,6 +179,7 @@ class MeshDescription:
         self.creases = False
         self.zeroed_uvs = zeroed_uvs
         self.lowered, self.seam_issue = 0, None
+        self.flatten_hard = True
 
     def __repr__(self):
         return "MeshDescription(%r, %d vertices, %d faces, %d UV layers)" % (

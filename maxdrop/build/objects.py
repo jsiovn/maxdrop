@@ -20,7 +20,10 @@
 
 Meshes are made with vertices.add / loops.add / polygons.add and foreach_set, then the edges are computed from the
 polygons. Flat faces and sharp edges go to the sharp_face and sharp_edge attributes, which Blender 4.1 and later
-use in place of auto smooth: the same result on 4.2, 4.5 and 5.2 without a modifier. Each UV layer is written
+use in place of auto smooth: the same result on 4.2, 4.5 and 5.2 without a modifier. A mesh whose every edge is
+sharp (a Box with one smoothing group per side) is shaded flat all over (every sharp_face), which EEVEE already
+draws and Cycles, left smooth, would round by averaging the corner normals (md.flatten_hard, maxdrop-0nh.43); a mesh a
+converted modifier or Boolean reads keeps its shading, so the modifier's result is unchanged. Each UV layer is written
 through its own layer, not the active one; Blender keeps at most MAX_UV_LAYERS, the channels past it are counted
 in dropped_uv_layers. Without slots, the faces keep 3ds Max's material IDs and get no material slot. With slots
 (convert.materials.assign: {mesh key: MeshSlots}), each face goes to its slot; a slot holds the same material for
@@ -212,6 +215,11 @@ def mesh_steps(md, indices=None):
     yield
     flags = yield from _edge_flag_steps(mesh, md.sharp_edges)
     _attribute(mesh, "sharp_edge", 'EDGE').data.foreach_set("value", flags)
+    # Every edge sharp (a Box with one smoothing group per side): EEVEE draws it flat, but Cycles averages the corner
+    # normals and rounds it. Shading every face flat gives the same EEVEE picture and the right Cycles one
+    # (maxdrop-0nh.43). md.flatten_hard is False for a mesh a modifier or Boolean reads, so its result is unchanged.
+    if md.flatten_hard and len(flags) and flags.all():
+        _attribute(mesh, "sharp_face", 'FACE').data.foreach_set("value", numpy.ones(len(mesh.polygons), dtype=bool))
     dropped = 0
     for name, uv in md.uv_layers:
         if len(mesh.uv_layers) >= MAX_UV_LAYERS:

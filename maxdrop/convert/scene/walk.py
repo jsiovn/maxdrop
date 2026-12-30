@@ -13,9 +13,9 @@ from ...reader import scene as reader_scene
 from .. import cameras, colors, coronasky, displace, environment, exposure, ies, lights, modifiers as rules, \
     primitives, proxies, skylight, stackeval, tonemap, vraysky
 from .descriptions import (
-    _raising, blender_matrix, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT, EXPOSURE_CONTROL, LIGHT,
-    look_at_description, MESH, MeshError, NO_RECEIVE, NodeDescription, SceneDescription, SELECTION_SETS,
-    SelectionSetDescription, TONE_MAPPING, UNNAMED_SET,
+    _raising, blender_matrix, BooleanDescription, CAMERA, ChunkError, CURVE, determinant3, EMPTY, ENVIRONMENT,
+    EXPOSURE_CONTROL, LIGHT, look_at_description, MESH, meshes_of, MeshError, NO_RECEIVE, NodeDescription,
+    SceneDescription, SELECTION_SETS, SelectionSetDescription, TONE_MAPPING, UNNAMED_SET,
 )
 from .curves import sheared
 from .meshes import normal_edges
@@ -326,6 +326,12 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
     if proxy_files is not None:
         desc.proxies_missing = proxy_files.missing
         desc.issues.extend((None, x) for x in proxy_files.scene_lines())
+    for node in desc.nodes:
+        # a converted modifier (SUBSURF, SOLIDIFY, MIRROR, DISPLACE) or a Boolean changes a mesh's evaluated shape:
+        # its faces are not flattened, so the modifier's result is unchanged (build.objects, maxdrop-0nh.43)
+        if node.converted or isinstance(desc.booleans.get(node.index), BooleanDescription):
+            for md in meshes_of(desc, node):
+                md.flatten_hard = False
     return desc
 
 

@@ -194,7 +194,9 @@ def run_fixture(path, modules):
         want = want.get(o["name"], want[None]) if isinstance(want, dict) else want
         check(label + ": sharp edges", count == want, str(count))
         flat = mesh.attributes.get("sharp_face")
-        if o["name"] in FLAT_SHADED:
+        # every edge sharp, with no modifier or Boolean reading the mesh: shaded flat on import (maxdrop-0nh.43)
+        hard_all = len(mesh.edges) > 0 and count == len(mesh.edges) and not node.converted and o["name"] not in BOOLEANS
+        if o["name"] in FLAT_SHADED or hard_all:
             check(label + ": every face flat", flat is not None and all(d.value for d in flat.data))
         elif o["name"] in PARTLY_FLAT:
             count = 0 if flat is None else sum(1 for d in flat.data if d.value)

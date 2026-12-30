@@ -1353,6 +1353,25 @@ The live faces keep the stored vertex indices, the dead vertex counted.
 
 Both classes also keep a sub-object level and a selection: [A sub-object selection below](#a-sub-object-selection-below).
 
+### Flat shading of hard-edged meshes
+
+A Box with one smoothing group per side (`0x10` above: `2, 4, 8, 16, 32, 64`) has every face in a group of its own, so
+MaxDrop marks every edge between two sides sharp and leaves every face smooth: no smoothing crosses an edge, and EEVEE
+draws the box flat. Cycles, handed a smooth face whose edges are all sharp, still averages the corner normals and rounds
+the box; a plain Blender cube set up the same way rounds too (`Mesh.normals_domain` is FACE in both, so it is how Blender
+hands the mesh to Cycles, not a MaxDrop fault). So `build/objects.py` shades every face flat when every edge of the built
+mesh is sharp (maxdrop-0nh.43). Measured on `box_poly_standard.max`'s `FixtureBox` (white diffuse, a sun straight above,
+an orthographic view of the top, Cycles, Standard view, 0 bounces): left smooth the top ran from 0.2178 at the corners to
+0.3182 in the middle, a 31.6 % spread, on 4.2.23, 4.5.16 and 5.2 alike; shaded flat it is 0.3183 all over (0 %).
+
+A mesh a converted modifier (TurboSmooth, MeshSmooth, Shell, Symmetry, a displacement) or a Boolean reshapes keeps its
+shading (`md.flatten_hard` False), so the modifier's result is unchanged: the evaluated mesh is no longer all-sharp
+(domain CORNER) and Cycles draws it right as it stands, and a Boolean operand's own mesh (a hidden helper object, not
+rendered) is left as is. A census of the fixtures on 5.2 found the all-edges-sharp rule flattens exactly the meshes
+Cycles rounds, and only those. Two visible meshes stay all-sharp under such a modifier (stack_convert's FixtureShell and
+FixtureSymmetryNoSlice): they keep 3ds Max's shading and Cycles still rounds them, which maxdrop-0nh.43 accepts to protect
+the modifier's output.
+
 ## Shapes
 
 `maxdrop/reader/shapes.py` reads them; `tests/unit/test_shapes.py` checks every shape node of every fixture against
