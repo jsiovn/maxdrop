@@ -212,8 +212,8 @@ modifiers](#modifiers-converted-to-blender-modifiers).
 stack_material (`tools/fixtures/stack_material.ms`): Editable Poly, Editable Mesh, primitive and Extrude boxes under a
 Material modifier, one Multi/Sub-Object material of 16 subs named `FixtureMatID01`..`FixtureMatID16` so a built face's
 material names the ID it took; cases for a face selection below, two Material modifiers stacked, a UVW Map above and
-below, switched off, a large ID, an animated ID, an instanced pair, the three converted smoothers above a Material
-(FixtureMatTurbo, FixtureMatShell, FixtureMatSym) and one below a TurboSmooth (FixtureMatUnderTurbo). Its sidecar
+below, switched off, a large ID, an animated ID, an instanced pair, a Material above each of the three converted smoothers
+(FixtureMatTurbo, FixtureMatShell, FixtureMatSym) and a Material below a TurboSmooth (FixtureMatUnderTurbo). Its sidecar
 `tests/fixtures/stack_material.eval.jsonl` holds per node the panel `materialID` (null when none or animated) and 3ds
 Max's evaluated mesh (`snapshotAsMesh`: vertices, triangles, smoothing groups and `getFaceMatID` per triangle, 1-based).
 

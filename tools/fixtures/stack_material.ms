@@ -132,7 +132,7 @@
 	if (not isController man.materialID.controller) do throw "stack_material: FixtureMatAnim is not animated"
 	append cases #(an, undefined)
 
-	-- instanced base and modifier, two nodes (two contexts)
+	-- instanced base and modifier, two nodes (one shared context)
 	local ia = polyBox "FixtureMatInstA" [80, 80, 0]
 	local ib = instance ia
 	ib.name = "FixtureMatInstB"
