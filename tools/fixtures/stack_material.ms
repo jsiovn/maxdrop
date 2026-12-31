@@ -20,10 +20,12 @@
 -- FixtureMatOff: Editable Poly, Material ID 2 switched off: the base IDs stay.
 -- FixtureMatBig: Editable Poly, Material ID 12 (a larger ID).
 -- FixtureMatAnim: Editable Poly, Material ID on a Bezier float controller (animated): MaxDrop refuses it.
--- FixtureMatInstA / FixtureMatInstB: two nodes of one instanced base and one instanced Material ID 2 (their contexts
---   differ): MaxDrop gives them one mesh.
+-- FixtureMatInstA / FixtureMatInstB: two nodes of one fully instanced object (one shared base and one shared Material
+--   ID 2, one context): MaxDrop gives them one mesh (instances are not split).
 -- FixtureMatTurbo / FixtureMatShell / FixtureMatSym: Editable Poly under a TurboSmooth / Shell / Symmetry, then a
---   Material ID 2 above the converted modifier (MaxDrop keeps these as Blender modifiers).
+--   Material ID 2 above the converted modifier (not applied: MaxDrop keeps these as Blender modifiers and reports it).
+-- FixtureMatUnderTurbo: Editable Poly, Material ID 2, then a TurboSmooth above it: the Material is applied to the base
+--   mesh and the TurboSmooth is kept as a Blender modifier (a converted modifier above an applied Material).
 -- It writes C:\maxdrop_fixtures\stack_material.eval.jsonl, the reference the oracle's eval_mesh summarises: per node
 -- the governing Material modifier's panel "materialID" (null when none/animated), and under "eval" the evaluated mesh
 -- in object space (snapshotAsMesh: vertices, triangles, smoothing groups, material IDs).
@@ -153,6 +155,12 @@
 	addModifier sy (Symmetry())
 	addMat sy 2
 	append cases #(sy, 2)
+
+	-- a converted modifier above an applied Material: Material ID 2, then a TurboSmooth
+	local ut = polyBox "FixtureMatUnderTurbo" [120, 120, 0]
+	addMat ut 2
+	addModifier ut (TurboSmooth iterations:1)
+	append cases #(ut, 2)
 
 	clearSelection()  -- in the Modify panel still: the Create panel would end the sub-object levels
 

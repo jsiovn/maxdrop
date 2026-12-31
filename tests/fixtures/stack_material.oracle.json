@@ -2155,7 +2155,7 @@
     {"class_id": ["0x00000200", "0x00000000"], "class_name": "Multimaterial", "index": 0, "name": "Multimaterial", "sub_count": 16}
   ],
   "max_version": [22000, 2020],
-  "node_count": 16,
+  "node_count": 17,
   "nodes": [
     {
       "base_class_id": ["0x1bf8338d", "0x192f6098"],
@@ -2887,6 +2887,45 @@
       "renderable": true,
       "shape": null,
       "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 120, 0]
+    },
+    {
+      "base_class_id": ["0x1bf8338d", "0x192f6098"],
+      "base_class_name": "Editable_Poly",
+      "base_faces": 6,
+      "base_superclass": 16,
+      "base_verts": 8,
+      "bbox_max": [130, 130, 20],
+      "bbox_min": [110, 110, 0],
+      "camera": null,
+      "cast_shadows": true,
+      "eval_faces": 48,
+      "eval_maps": null,
+      "eval_mesh": {
+        "map_channel_1": {"corners": null, "count": 54, "max": [1, 1, 0], "min": [0, 0, 0]},
+        "material_ids": [[2, 24, 24, 0]],
+        "smoothing": {"flat": 0, "hard_edges": 0, "regions": 1}
+      },
+      "eval_verts": 26,
+      "frozen": false,
+      "handle": 17,
+      "hidden": false,
+      "index": 16,
+      "instances": [17],
+      "layer": "0",
+      "light": null,
+      "material": 0,
+      "modifiers": [{"class_id": ["0x0d727b3e", "0x491d29a7"], "class_name": "TurboSmooth", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "TurboSmooth"}, {"class_id": ["0x000f8612", "0x00000000"], "class_name": "Materialmodifier", "context_bbox_max": [10, 10, 20], "context_bbox_min": [-10, -10, 0], "context_tm": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "enabled": true, "enabled_in_renders": true, "enabled_in_views": true, "name": "Material"}],
+      "name": "FixtureMatUnderTurbo",
+      "object_transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 120, 0],
+      "offset_pos": [0, 0, 0],
+      "offset_rot": [0, 0, 0, 1],
+      "offset_scale": [1, 1, 1],
+      "parent": null,
+      "receive_shadows": true,
+      "render_by_layer": false,
+      "renderable": true,
+      "shape": null,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 120, 120, 0]
     }
   ],
   "oracle_version": 15,

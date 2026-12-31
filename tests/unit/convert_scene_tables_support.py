@@ -496,9 +496,10 @@ SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne"
                         "FixtureOrder": 0, "FixtureTurboSymHalf": 0}
 # displacement_vray, displacement_corona: a TurboSmooth above a displacement modifier
 SHARP_EDGES_SMOOTHED.update({"FixtureDVTurbo": 0, "FixtureDVRelTurbo": 0, "FixtureDCTurbo": 0})
-# stack_material: a box below a TurboSmooth (Smooth Result), a Material above it unapplied (the Symmetry and Shell nodes
-# keep the box's groups: the default 12)
-SHARP_EDGES_SMOOTHED.update({"FixtureMatTurbo": 0})
+# stack_material: a box below a TurboSmooth (Smooth Result) clears the sharp edges -- FixtureMatTurbo has the Material
+# above the TurboSmooth (unapplied), FixtureMatUnderTurbo has it below (applied); the Symmetry and Shell nodes keep the
+# box's groups (the default 12)
+SHARP_EDGES_SMOOTHED.update({"FixtureMatTurbo": 0, "FixtureMatUnderTurbo": 0})
 # stack_deform: boxes of 4 x 4 x 4 segments, a group per side: every edge of the box, 12 x 4
 SHARP_EDGES_SEGMENTED_BOX = 48
 # stack_deform's Smooth nodes (raised tops): auto smooth the box's edges, prevent indirect two more, the bits none

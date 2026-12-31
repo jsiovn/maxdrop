@@ -198,9 +198,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes' Smooth acts on the selected faces alone, as
                # 3ds Max's (14 hard edges: between the selection's two sides and around it)
                "stack_select": {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14, None: 24},
-               # one-segment boxes, a group per side (the Material changes no edge); FixtureMatTurbo's TurboSmooth
-               # (Smooth Result) above the unapplied Material none
-               "stack_material": {"FixtureMatTurbo": 0, None: 12},
+               # one-segment boxes, a group per side (the Material changes no edge); a TurboSmooth (Smooth Result) none,
+               # whether the Material is above it unapplied (FixtureMatTurbo) or below it applied (FixtureMatUnderTurbo)
+               "stack_material": {"FixtureMatTurbo": 0, "FixtureMatUnderTurbo": 0, None: 12},
                # boxes of 2 x 2 x 2 segments, a group per side; its Edit Meshes applied: 3ds Max's hard edges (its
                # sidecar's) where an edit changes them
                "stack_emesh": {"FixtureEMVertDelete": 20, "FixtureEMVertDeleteMove": 21, "FixtureEMWeld": 23,

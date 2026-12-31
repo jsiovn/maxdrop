@@ -204,6 +204,16 @@ class Fixture(unittest.TestCase):
     def test_instances_share_one_mesh(self):
         self.assertEqual(self.by_name["FixtureMatInstA"].mesh, self.by_name["FixtureMatInstB"].mesh)
 
+    def test_material_applied_under_a_converted_modifier(self):
+        # the bead's headline: a Material below a TurboSmooth is applied to the base mesh (every face its ID), and the
+        # TurboSmooth above it is kept as a Blender modifier (a SUBSURF in converted), not dropped
+        node = self.by_name["FixtureMatUnderTurbo"]
+        self.assertIn("Material", node.applied)
+        self.assertTrue(any(c.kind == "SUBSURF" for c in node.converted), node.converted)
+        md = self.desc.meshes[node.mesh]
+        want = {m - 1 for m in self.records["FixtureMatUnderTurbo"]["eval"]["mat"]}  # 3ds Max's IDs, zero-based
+        self.assertEqual(set(md.material_indices.tolist()), want)  # the Material applied to every base face
+
     def test_animated_id_refused_base_ids_kept(self):
         node = self.by_name["FixtureMatAnim"]
         self.assertNotIn("Material", node.applied)
