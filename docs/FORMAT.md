@@ -3,8 +3,8 @@
 What MaxDrop's reader (`maxdrop/reader/`) relies on, written down only once a committed fixture shows it. Each fact
 names the fixture (`tests/fixtures/<name>.max`, whose 3ds Max oracle is `<name>.oracle.json`, see
 [ORACLE.md](ORACLE.md)); the tests named here keep the facts true. Every fixture was saved by 3ds Max 2020 (file
-version 22000), in its own format but saved_as_2017, saved_as_2018 and saved_as_2019 (formats 19000, 20000,
-21000). What only other files have shown is listed under [Open](#open), not here.
+version 22000), in its own format but saved_as_2017 and primitives_2017 (format 19000), saved_as_2018 and
+saved_as_2019 (20000, 21000). What only other files have shown is listed under [Open](#open), not here.
 
 ## Chunks
 
@@ -13,7 +13,7 @@ version 22000), in its own format but saved_as_2017, saved_as_2018 and saved_as_
   `DllDirectory`, `Config`, `ClassData`, `VideoPostQueue`) indexes to the bottom with this rule
   (`tests/unit/test_chunks.py`).
 - Strings are UTF-16LE without a terminator (node names: `0x0962`, below). A file of 3ds Max 2012 or older
-  writes the same chunks as 8-bit text: see [Strings of older files](#strings-of-older-files).
+  may write the same chunks as 8-bit text: see [Strings of older files](#strings-of-older-files).
 
 ## Class directory
 
@@ -194,7 +194,8 @@ a world-space modifier). Its references: `[-1, -1, a Map Scaler object]`. Neithe
 
 What MaxDrop evaluates of a stack (`convert/stackeval/`, `convert/scene/stack.py`) rests on the sections below, each
 with its fixtures and their sidecars `tests/fixtures/<fixture>.eval.jsonl` (3ds Max's evaluated mesh or knots per
-node, in object space): the deformers, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2) (stack_deform), [The FFD
+node, in object space): [The Material modifier](#the-material-modifier) (stack_material); the deformers, [Smooth and
+FFD 2x2x2](#smooth-and-ffd-2x2x2) (stack_deform), [The FFD
 family](#the-ffd-family) (stack_ffd, stack_ffd_b, stack_ffd_c) and [XForm](#xform) (stack_xform); the edit
 modifiers, [Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly) (stack_edits, stack_emesh,
 stack_epoly), under [another context matrix](#under-another-context-matrix) (stack_contexts) and [on other
@@ -205,6 +206,28 @@ rest](#attribute-holder-skin-morpher-and-physique-at-rest) (stack_rest, stack_re
 (stack_noise). UVW Map, Extrude and the modifiers MaxDrop keeps as Blender modifiers have chapters of their own:
 [UVW Map](#uvw-map), [Extrude](#extrude), [Modifiers converted to Blender
 modifiers](#modifiers-converted-to-blender-modifiers).
+
+### The Material modifier
+
+stack_material (`tools/fixtures/stack_material.ms`): Editable Poly, Editable Mesh, primitive and Extrude boxes under a
+Material modifier, one Multi/Sub-Object material of 16 subs named `FixtureMatID01`..`FixtureMatID16` so a built face's
+material names the ID it took; cases for a face selection below, two Material modifiers stacked, a UVW Map above and
+below, switched off, a large ID, an animated ID, an instanced pair, a Material above each of the three converted smoothers
+(FixtureMatTurbo, FixtureMatShell, FixtureMatSym) and a Material below a TurboSmooth (FixtureMatUnderTurbo). Its sidecar
+`tests/fixtures/stack_material.eval.jsonl` holds per node the panel `materialID` (null when none or animated) and 3ds
+Max's evaluated mesh (`snapshotAsMesh`: vertices, triangles, smoothing groups and `getFaceMatID` per triangle, 1-based).
+
+The Material modifier (ClassID `0x000F8612`, superclass `0x810`) keeps the old ParamBlock in reference slot 0; its
+parameter 0 is the material ID the panel shows, a 1-based integer (animated: parameter 0 reads back as not stored with
+a controller on it). `getFaceMatID` is 1-based and MaxDrop stores material IDs zero-based, so MaxDrop's ID is the
+panel value minus one (the fixture's IDs 1, 2 and 12 become 0, 1, 11), stored in a `uint16`. An out-of-range value is
+clamped, which the committed fixture does not exercise: a scratch probe saw 3ds Max clamp such an integer and never
+refuse it, so MaxDrop clamps too. The modifier gives every face below it that one ID, or, above a sub-object face
+selection passed up, the selected faces alone (the others keep theirs); `convert/stackeval/material.py` evaluates it,
+on any base the run reaches (a primitive and an Extrude included). A Material above a modifier converted to a Blender
+modifier (TurboSmooth, MeshSmooth, Shell, Symmetry) is not applied: 3ds Max writes the ID onto the mesh below the
+conversion, which MaxDrop does not do (the sub-material still loads). It adds no report line of its own; like any
+unapplied modifier it is counted in the report's "Modifiers not applied" class tally.
 
 ### Smooth and FFD 2x2x2
 
@@ -553,7 +576,7 @@ committed operation, in the order they were committed:
 |---|---|
 | `0x0230` | `u32` operation id (the table below) |
 | `0x0234` | `0x0600`: `0x0400` the selection it was applied to (a `0x2700` sized to the mesh as it stood; empty, 0 bytes, for a transform), one `0x0410` per parameter (`u32` parameter id, a 4-byte value), an optional `0x0440` (op 53 in stack_epoly, op 38 in a probe: `0x0500` one byte 1, `0x0510` one byte 0; not decoded), `0x0450` (`u32` 4) |
-| `0x0238` | optional: the operation's per-node data |
+| `0x0238` | optional: the operation's per-node data; empty (0 bytes) after a transform that moved nothing (stack_epoly_b, below) |
 
 Hiding is no operation: FixtureEPHide (two polygons hidden) and FixtureEPHideVert (a vertex) store no record, only
 the bits of `0x0228` and `0x0224`; 3ds Max hides the triangles of a hidden polygon. The selection actions (grow,
@@ -637,6 +660,28 @@ flags, the layout of a context's `0x2510` (identity on every node of stack_edits
 reader reads it as a context's matrix (Parameter blocks). In two local scenes (21 Edit Poly contexts) the
 operations are 53 (always with `0x0238`), 64, 34, 28, 38, 41 and 74; the corpus adds 11, 13, 16, 20, 22, 35, 43,
 44, 49, 50, 66 and 70.
+
+stack_epoly_b (`tools/fixtures/stack_epoly_b.ms`, run in 3dsmaxbatch): transforms begun and finished without a move,
+through the calls the SDK gives the move tool (`TransformStart`, `TransformFinish`) and `Commit`. The sidecar has
+stack_epoly's keys. What the file holds:
+
+- Such a transform is a record 53 like any other (parameters 14 and 71, the empty `0x0400`), its `0x0238` a leaf of 0
+  bytes: no count, no offsets, no name. It changes nothing: alone (FixtureEPBNothing) the evaluated mesh is the
+  incoming one, and before a move (FixtureEPBThenMove, on an Editable Mesh FixtureEPBTriMesh) or between two deletes
+  and a move (FixtureEPBBetween) the mesh is that of the other records. 3ds Max gives the same meshes once the file is
+  loaded again.
+- Not committed before the next operation, it leaves its empty `0x0238` in that operation's own record: 11, 70, 69 and
+  30 of FixtureEPBRecords, which act as they do without one. A probe (not in the fixtures): a real move not committed
+  before a delete, a material ID or a flip leaves its offsets there too, and 3ds Max does not move the vertices.
+- Probes (not in the fixtures): a move by `[0, 0, 0]`, a rotation by 0, a move with nothing selected and one taken back
+  by its opposite store their offsets in full, zeros too; `SetOperation #Transform` and `Commit` alone give a record 53
+  without `0x0238`.
+- Seen only in files not committed (22 local scenes saved by 3ds Max 2013 to 2020, 508 records, an instance's counted
+  per object): every `0x0238` that is a leaf is empty and a transform's, its parameters 14 and 71 both 0. One of the
+  scenes also has 28 records 53 without `0x0238`.
+
+MaxDrop leaves a transform with an empty `0x0238` out of the operations it replays, and refuses one without `0x0238`
+(no fixture holds it) and node data that is a leaf with bytes in it (none seen).
 
 #### Under another context matrix
 
@@ -971,6 +1016,28 @@ in `0x2034`: slot 0 is layer `0`, then the others in the order the fixture scrip
 oracle's `layers` (`test_scene.py` checks names, order, flags and parent of every fixture's layers against the
 oracle).
 
+## Named selection sets
+
+`maxdrop/reader/selsets.py` reads them. The fixture compounds_helpers has two that share a node, their members in
+`compounds_helpers.params.jsonl`; `tests/unit/test_selection_sets.py` checks the names, members and order against it:
+
+- one object of class NamedSelSetList `(0x8D52, 0)`, superclass `0x100` (every fixture has one, empty in the others):
+  its references are the sets in order, `0x0100` (`u32`) their number.
+- a set is an object of class NodeNamedSelSet `(0x8D51, 0)`, superclass `0x100`: its references (`0x2034`) are the
+  nodes, by **object index**, not by handle, in the order the set was given; `0x0100` (`u32`) is their number, `0x0110`
+  the set's name (UTF-16LE). A node may be in several sets (FixturePointTop).
+
+Seen only in files not committed: 27 sets in 11 of 331 local scenes, none to 295 nodes each, all of these two classes; 4
+sets are empty (no `0x2034`). One set has `0x2035` in place of `0x2034`, with 9 references where `0x0100` says 129:
+members deleted since, probably. So the references are the members, by slot, and `0x0100` is not read. Sets of vertices,
+edges or faces are kept with their object and are not these; they are not read.
+
+MaxDrop makes a collection of each set (`maxdrop/build/collections.py`), its name in the custom property
+`maxdrop_selection_set`, below one named Selection Sets, excluded from the view layer: an object of a hidden layer
+would come back into the view layer through an included one, and an object of a frozen layer could be selected through
+it. Renders of compounds_helpers, layers_nested, layers_more and layers_flags with and without a set of every node are
+equal on Blender 4.2, 4.5 and 5.2, in Cycles and in Workbench (maxdrop-0nh.32; EEVEE was not compared).
+
 ## Hierarchy
 
 - Parents are object indices, so nodes with the same name stay apart: in hierarchy one `FixtureTwin` is a
@@ -1262,7 +1329,8 @@ class; a damaged constraint block uses the defaults of what it cannot read (an i
 `maxdrop/reader/geometry.py` reads an Editable Mesh or Editable Poly base object into arrays;
 `tests/unit/test_geometry.py` checks every fixture's vertex and face counts against the oracle's `base_verts` and
 `base_faces`, and the smoothing groups, material IDs and map channels against the fixture scripts. Both classes keep
-their mesh in a `0x08FE` container. Counts are `u32`, indices `u32`, coordinates `f32`; material IDs are stored
+their mesh in a `0x08FE` container; a ProBoolean's stored result has an Editable Mesh's chunks in another one
+([ProBoolean](#proboolean)). Counts are `u32`, indices `u32`, coordinates `f32`; material IDs are stored
 zero-based (3ds Max shows ID 1 for 0), smoothing groups as a bit set (bit 0 = group 1).
 
 Editable Mesh `(0xE44F10B3, 0)` (editable_mesh: 8 vertices, 12 triangles):
@@ -1308,6 +1376,29 @@ The live faces keep the stored vertex indices, the dead vertex counted.
 
 Both classes also keep a sub-object level and a selection: [A sub-object selection below](#a-sub-object-selection-below).
 
+### Flat shading of hard-edged meshes
+
+A Box with one smoothing group per side (`0x10` above: `2, 4, 8, 16, 32, 64`) has every face in a group of its own, so
+MaxDrop marks every edge between two sides sharp and leaves every face smooth: no smoothing crosses an edge, and EEVEE
+draws the box flat. Cycles, handed a smooth face whose edges are all sharp, still averages the corner normals and rounds
+the box; a plain Blender cube set up the same way rounds too (`Mesh.normals_domain` is FACE in both, so it is how Blender
+hands the mesh to Cycles, not a MaxDrop fault). So `build/objects.py` shades every face flat when every edge of the built
+mesh is sharp (maxdrop-0nh.43). Measured on `box_poly_standard.max`'s `FixtureBox` (white diffuse, a sun straight above,
+an orthographic view of the top, Cycles, Standard view, 0 bounces): left smooth the top ran from 0.2178 at the corners to
+0.3182 in the middle, a 31.6 % spread, on 4.2.23, 4.5.16 and 5.2 alike; shaded flat it is 0.3183 all over (0 %).
+
+A mesh a converted modifier (TurboSmooth, MeshSmooth, Shell, Symmetry) or a Boolean reshapes keeps its shading
+(`md.flatten_hard` False), so the modifier's result is unchanged. For these the census confirms the picture is right
+without flattening too: the evaluated mesh is no longer all-sharp (domain CORNER) and Cycles draws it right as it stands,
+and a Boolean operand's own mesh (a hidden helper object, not rendered) is left as is. A converted displacement
+(VRayDisplacementMod or CoronaDisplacementMod, Blender's Displace) is wired after the scene walk, so `displace.wire`
+clears the flag for the meshes it reads: MaxDrop does not flatten a mesh a displacement reshapes, leaving the modifier's
+input as Blender would otherwise build it — a rule to keep the result unchanged, not a measured difference. A census of
+the fixtures on 5.2 found the all-edges-sharp rule flattens exactly the meshes
+Cycles rounds, and only those. Two visible meshes stay all-sharp under such a modifier (stack_convert's FixtureShell and
+FixtureSymmetryNoSlice): they keep 3ds Max's shading and Cycles still rounds them, which maxdrop-0nh.43 accepts to protect
+the modifier's output.
+
 ## Shapes
 
 `maxdrop/reader/shapes.py` reads them; `tests/unit/test_shapes.py` checks every shape node of every fixture against
@@ -1333,6 +1424,12 @@ values in a scratch file of 3ds Max 2020 and in FixtureLine: 0 thickness (the di
 3 to 5 the same for the viewport, 6 Enable In Renderer, 7 generate mapping coordinates, 8 Enable In Viewport, 9 use
 viewport settings, 11 rectangular, 12 width, 13 length, 14 the rectangular angle (degrees; shapes_more's
 FixtureSection: 30 beside a round angle of 15), 21 the auto-smooth threshold (radians).
+
+A length, width or radius below 0, which only a script can set, is drawn as 0 (Circle, Arc, NGon, Rectangle and Ellipse
+at -10 on scratch; Helix, Star and Donut too). An animated parameter has no value in the old ParamBlock: the shape is a
+placeholder, "parameter 1 is animated (a controller)". An entry of the rendering or the interpolation block a controller
+holds only shapes the bevel or the resolution: 3ds Max's default is drawn, with a line. The shapes drawn from a few
+values, a Text's letters too, may have 2^20 knots in one scene: the next one is a placeholder with a line.
 
 A rectangular section, as 3ds Max renders it (`snapshotAsMesh renderMesh:true`, shapes_more and probes): the width
 lies across the curve in its plane, the length along the plane's normal (a line along X: Y +-width / 2, Z +-length /
@@ -1405,6 +1502,106 @@ The parametric shapes are made by the reader the way 3ds Max makes them, fitted 
   previous and the next corner (the one before corner 0 first), both vectors along their side, that distance x
   `veccalc(90 degrees)` long, whatever the corner's angle; not clamped (FixtureNGonCorner, FixtureNGonCornerIn,
   FixtureNGonCornerRound, FixtureNGonCornerBig: 4 sides with 30, the knots cross).
+
+### Text, Helix, Star and Donut
+
+Read by `maxdrop/reader/shapes.py` (maxdrop-0nh.27), a Text's own chunk and its lines by `maxdrop/reader/shapes_text.py`
+(maxdrop-0nh.18). The fixture parametric_objects (maxdrop-0nh.1) holds 2 to 4 of each, its
+`parametric_objects.params.jsonl` every parameter by index, its oracle 3ds Max's own knots; `tests/unit/test_shapes.py`
+compares the reader with both, `tests/unit/test_shapes_text.py` holds the rules only scratch files show. The table gives
+the largest distance from the oracle's knots and vectors (file units, float32 text of the oracle: 5e-5 is its last
+digit). "Scratch" is a file of 3ds Max 2020 that is not committed, "local" one of the downloaded scenes (66 of the 67
+that hold one of the six classes of the fixture read; seen only in files not committed). Superclass `0x40`, the
+rendering block at slot 0:
+
+| Class (ClassID) | Slot 1, old ParamBlock | Slot 2 | Knots stored | Largest distance |
+|---|---|---|---|---|
+| Text `(0x1993, 0)` | 0 size, 1 kerning, 2 leading (float) | interpolation | one outline per distinct glyph | 6e-5 |
+| Helix `(0x1994, 0)` | 0 radius 1, 1 radius 2, 2 height, 3 turns, 4 bias (float), 5 direction (int: 1 counterclockwise) | none: no steps, optimize, adaptive | no | 6e-5 |
+| Star `(0x1995, 0)` | 0 radius 1, 1 radius 2, 2 points (int), 3 distort (degrees), 4 fillet 1, 5 fillet 2 | interpolation | no | 7e-5 |
+| Donut `(0x1060, 0)` | 0 radius 1, 1 radius 2 | interpolation | no | 3e-5 |
+
+The rendering block has 28 entries in the fixture, 23 in the 3ds Max 2017 format (FixtureText17 of the fixture
+primitives_2017), in every local file and in a scratch save as 2018.
+
+- **Donut**: the Circle's knots with radius 1, then with radius 2, both counterclockwise and closed, also when
+  radius 2 is the larger one (FixtureDonutSwap).
+- **Helix**: one open spline of straight segments, n = the whole part of 40 x turns, at least 1, the product in
+  float32: 1.15 turns are 46 segments (every fortieth of a turn up to 3 turns and 16 other counts from 0 to 1000 on
+  scratch); knot i at f = i / n: angle 360 degrees x turns x f (backwards with direction 0), radius
+  linear from radius 1 to radius 2, z = height x f^e for a bias below 0 and height x (1 - (1 - f)^e) above, e = 1 + 9
+  x |bias|. The vectors lie at a third of the way to the neighbour.
+  Turns below 0 are drawn as 0, a bias past -1 or 1 as that, a direction other than 1 clockwise (scratch).
+- **Star**: a closed spline of 2 x points corners, corner i at i x 180 / points degrees: the even ones at radius 2,
+  turned by distort, the odd ones at radius 1. Without fillets one knot per corner, its vectors at the knot. A corner
+  with a fillet (fillet 1 at radius 1, fillet 2 at radius 2) is two Bezier knots at the fillet's length from it, the
+  vectors along the same lines, 0.5517862 x the fillet long, not clamped. The first knot's line: at a radius 1
+  corner towards the radius 2 corner before it as it lies without distort, at a radius 2 corner towards the radius 1
+  corner before it with distort counted; the second knot is the first one's mirror image in the corner's own radius,
+  so with distort it is off the edge. With distort and tight fillets (170 degrees, scratch) the distance is 2e-4.
+  When only one fillet is 0, or below it, its corners stay one knot (scratch). Points below 3 are drawn as 3, above 100
+  as 100, whatever is stored, a distort of 400 as 180 (scratch).
+
+**Text** keeps, in its own chunk:
+
+| Chunk | Content |
+|---|---|
+| `0x1005` | font name: `u32` byte count, UTF-16 with its NUL. Setting a font 3ds Max does not have left the default, Arial (scratch) |
+| `0x1015` | the string, the same way; an escape `\U+XXXX` stays as typed (FixtureTextLine) |
+| `0x1030` | one per distinct glyph, in the order of first use: `0x1000` `u32` glyph index of the font, `0x1010` `f32` advance width, `0x1020` a BezierShape (one `0x1010` per spline, as an Editable Spline's). Units: 1000 to the size. A blank has no spline |
+| `0x1035` | `u32` count, then 5 bytes per character: `u32` glyph index, `u8` whose low three bits are 3 at a CR, 5 at an LF, 0 elsewhere. An escape is one character (FixtureTextLine). So on all 852 newer Texts at hand (486 local, 366 of scratch and the fixture): another count or mark is drawn as it is listed, a line in the report |
+| `0x1050`, `0x1060` | empty: italic (alone on FixtureTextExtrude), underline on (both on FixtureTextLines) |
+| `0x1080` | `u32` alignment: 0 left, 1 center, 2 right, 3 justify (MAXScript's value less 1) |
+| `0x2150` | Real-World Map Size, [as Extrude's](#extrude): 1 on FixtureTextLine, 0 on FixtureTextExtrude, absent on the other two |
+
+An empty string has no `0x1030` and no `0x1035` (scratch). The outlines need no font installed. With s = size / 1000
+the splines are, per line and character in order:
+
+- a CR ends a line, an LF does not and draws nothing: LF alone keeps the line going, CR LF starts a new one
+  (FixtureTextJustify). Neither moves the pen, and an LF is no gap of a justified line. Line k's baseline is at y =
+  -k x (size + leading); the first is at 0;
+- the glyph's knots and vectors times s; italic adds 0.3 x y to x (the stored outline is upright);
+- the pen moves by advance x s + kerning after each character, the last of a line too; the sum is the line's width.
+  Lines start at 0 (left), half (center) or all (right) of what they lack to the widest line; justify starts at 0 and
+  spreads what is lacking over the gaps between the line's characters, blanks and letters alike, the last line too
+  (FixtureTextJustify; center: FixtureTextExtrude, right: FixtureTextLines);
+- with underline a closed rectangle follows each line's glyphs, an empty line's too (FixtureTextLines): x over the
+  line's width, y from 0.05 to 0.1 x size below its baseline. On a justified Text it is as wide as the widest line, also
+  under a line of one character or none; under a last line without a character (the string ends with a line end) it lies
+  below the first line's baseline, however many lines there are (both scratch);
+- at last everything moves along X so that the middle of the extent of all knots and vectors, underlines included, is
+  at 0, whatever the alignment. The vectors count where they reach past the knots: a slanted O (FixtureTextExtrude,
+  0.06 off by its knots alone).
+
+A size below 0 gives what 0 gives: every glyph a point, kerning and leading still counted (scratch). A Text with an
+empty string and underline is one rectangle without a width (100 wide when justified, and so is a justified string of
+one LF: scratch); MaxDrop draws nothing for an empty string, and the rectangle of the LF without a width. A font whose
+name begins with @ (vertical, East Asian) follows the same rule: 32 Texts in four such fonts, with Chinese, Japanese
+and Korean characters, over the four alignments, plain and italic with underline, at most 7e-5 (scratch).
+
+No pair kerning of the font is applied ("AVAToWA", scratch). Checked on the fixture's 4 Texts and 162 of scratch (12
+strings over the four alignments, each plain, underlined, with kerning and leading, both; the same italic in three
+fonts; an italic one under every interpolation setting; other sizes and fonts): 6e-5 at most, but for a size of -20 set
+by script, which 3ds Max collapses to a point.
+
+Local files hold 806 Texts in 39 scenes: 421 left, 384 centered, 1 justified, 2 italic, 4 underlined. Three
+layouts:
+
+| Texts (scenes) | Layout |
+|---|---|
+| 486 (12) | the one above |
+| 255 (23) | older: `0x1000` font name and `0x1010` string, 8-bit text after its `u32` count, other characters as `\U+XXXX`; a glyph's `0x1000` is the character code, `0x10000000` + the code for an escape; CR and LF have a glyph too; no `0x1035`. Every character of every string has its glyph |
+| 65 (8) | the older one without any `0x1030`, on strings that are not empty: the outlines are not in the file, only a font could give them |
+
+The older layout occurs in files last saved by 3ds Max 2013 to 2015, this one from 2014 on. 3ds Max 2020 keeps this one
+when it saves as 2017 (FixtureText17), 2018 or 2019 (scratch), so no file made here shows the older one.
+MaxDrop places it by the rule above, a line in the report: its units are 1000 to the size too (23 characters that
+local files hold in one font in both layouts have the same advance and the same outline), CR and LF are taken as the
+newer layout marks them. That branch is checked on bytes built in a test alone: the fixture's glyphs rewritten into
+the older layout give the same knots (`tests/unit/test_shapes_text.py`). A Text without any `0x1030` whose string is
+not empty is a placeholder, "no outlines stored: only its font could draw them"; no font is looked up. Of 856 local
+Texts (41 scenes, two more than above read) the reader builds 790, 304 of them of the older layout, and refuses the 66
+without outlines.
 
 ## Extrude
 
@@ -1812,6 +2009,12 @@ TurboSmooth of one iteration, its sidecar as stack_smoothed's):
 - Box, Plane, Pyramid, Sphere (Slice, hemisphere), GeoSphere (hemisphere) and a Tube or Torus without Slice: 3ds Max
   joins nothing MaxDrop's polygons do not already hold (`hidden` None: the mesh and its key stay as without a
   smoother).
+- ChamferCyl with Slice: the spokes of the four fans of its cut planes are hidden, each fan is one polygon; the planes'
+  quads stay (FixtureCCylSlice, FixtureCCyl17, FixtureCCyl17Slice of the
+  [chamfer primitives](#chamferbox-and-chamfercyl)' sidecars). A ChamferCyl without Slice and a ChamferBox: nothing, a
+  cap's fan hides its spokes on one side only. FixtureCBoxTurbo and FixtureCCylTurbo (a Slice) have a TurboSmooth of one
+  iteration: 3ds Max's polygons, their mapping and its smoothed counts (`chamfers.eval.jsonl`). No fixture has a
+  MeshSmooth above one.
 - Extrude: every edge between two faces of one cap is hidden, morph or grid. A cap without a hole is one polygon:
   a grid cap's points inside it go, so it is the morph cap (FixtureCapExtGrid: 38 vertices and 72 triangles as
   FixtureCapExtMorph; also downwards, in several segments, two solids, Cap End off). A holed cap becomes a polygon
@@ -1831,7 +2034,8 @@ them.
 
 ## Primitives
 
-The standard primitives, superclass `0x10`, keep one ParamBlock2 in reference slot 0 and no mesh: 3ds Max builds
+The standard primitives, superclass `0x10`, keep one ParamBlock2 in reference slot 0 (in files of the 3ds Max 2018
+format or newer; [older ones](#primitives-of-files-in-the-3ds-max-2017-format-or-older)) and no mesh: 3ds Max builds
 the mesh from the parameters each time (`convert/primitives/`; ids read on scratch scenes of 3ds Max 2020 with
 every parameter set apart, the meshes compared vertex for vertex with `o.baseObject.mesh` on about 80 of them, then
 the primitives fixture and its `primitives.mesh.jsonl`). Lengths in file units, angles in radians:
@@ -1849,7 +2053,7 @@ the primitives fixture and its `primitives.mesh.jsonl`). Lengths in file units, 
 | Torus `(0x20, 0)` | 0 radius 1, 1 radius 2, 2 rotation, 3 twist, 4 segments, 5 sides, 6 smooth (0 none, 1 groups alternating by side, 2 all, 3 alternating by segment), 7 slice, **8 slice to, 9 slice from** (the other way round from the rest), 10 mapping |
 
 Real-World Map Size is not in the block: `0x2150{0x0100 u32 1, 0x0110{0x0120 the class (classA, classB,
-superclass, 4), 0x0130 u32 flag}}` in the object's chunk; there is no `0x2150` while mapping is off. Read by
+superclass, 4), 0x0130 u32 flag}}` in the object's chunk; there may be no `0x2150` while mapping is off. Read by
 `maxdrop/reader/realworld.py`, as on Extrude and UVW Map.
 
 What 3ds Max builds (the TriMesh; MaxDrop merges two triangles that share an edge hidden in both, each with only that
@@ -1897,9 +2101,15 @@ extrusion](#on-a-primitive-or-an-extrusion)):
   (4 on the last of an odd count), 3 the same by segment. UV: U = side / sides, V = segment / segments; Real-World
   Map Size: U = (1 - segment / segments) · 2π · radius 1, V = side / sides · 2π · radius 2.
 
-**Slice and hemispheres** (probed on about 300 meshes of a headless 3ds Max 2020, then the primitives fixture's
-eleven nodes for them). Slice keeps the arc From - To (in 0 .. 360 degrees, 0 a whole turn) and builds it with as many
-steps as the full turn has segments or sides:
+**Slice and hemispheres** (probed on about 300 meshes of a headless 3ds Max 2020, then the primitives fixture's eleven
+nodes for them). Slice keeps the arc From - To (in 0 .. 360 degrees, 0 a whole turn) and builds it with as many steps as
+the full turn has segments or sides; a whole turn keeps its two cut planes (From 360 To 0: FixtureCylinderTurn). 3ds Max
+finds the arc in single precision (584 scratch slices of angles whole turns or nearly whole turns apart, every one a
+whole turn or a sliver as MaxDrop's): From is stepped by whole turns until it is at most one above To, and where the two
+are then the same the arc is a whole turn. Where rounding leaves them apart it is a sliver, a solid without width: From
+315 To -45 is a whole turn, a Cylinder's From -45 To 315 a sliver. Which pairs these are depends on the class: Cylinder,
+Cone and ChamferCyl take the two angles as they are, a Sphere adds a quarter turn to both first, a Tube and a Torus take
+the two with their signs turned and step the one of To (From -60 To 300 is a whole turn but on these two). The parts:
 
 - **Sphere hemisphere**: the cut at polar angle (1 - hemisphere) · 180° (hemisphere at most 0.9999). Chopped, the
   rings keep their places every 360° / segments down to the cut, counted in single precision (k · Δ ≤ cut), then a
@@ -1919,13 +2129,14 @@ steps as the full turn has segments or sides:
   from their corner of the face, the middle one from the midpoint across from the face's first corner), each split
   in segments as before; a fan from the equator to the center, ID 1, group 2. It stands on the pivot, Base To Pivot
   or not; the center takes U as a pole does, V 0.5.
-- **Cylinder, Cone Slice**: the profile's rings (bottom cap inside out, side, top cap outside in) from To (from
-  +X, counterclockwise), sides + 1 points each, every ring after a point on the axis, those spread evenly from the
-  bottom center to the top center. Per pair of rings: the start's plane (two triangles, ID 4, group 2), the quads,
-  the end's plane (ID 5, group 4); fans and IDs otherwise as without Slice. A negative height walks the arc back from
-  From instead of flipping the faces, and its U runs down (a face shifted down a turn while its larger U passes 1).
-  The planes' U 0.5 on the axis, V up it; real-world: the start's U from the axis, the end's back from its rim along
-  the direction of the last side step's start, both V up from the lowest point.
+- **Cylinder, Cone Slice**: the profile's rings (bottom cap inside out, side, top cap outside in) from To (from +X,
+  counterclockwise), sides + 1 points each, every ring after a point on the axis, those spread evenly from the bottom
+  center to the top center. Per pair of rings: the start's plane (two triangles, ID 4, group 2), the quads, the end's
+  plane (ID 5, group 4); fans and IDs otherwise as without Slice. A negative height walks the arc back from From instead
+  of flipping the faces, and its U runs down from the stepped From, not reduced to one turn (a face shifted down a turn
+  while its larger U passes 1). The planes' U 0.5 on the axis, at the rim shifted on its own, not with the face beside
+  it, V up it; real-world: the caps' extent takes in the center; the start's U from the axis, the end's back from its
+  rim along the direction of the last side step's start, both V up from the lowest point.
 - **Tube Slice**: sides + 1 columns of the profile from From (from +Y towards +X), V = column / (sides + 1); a fan
   around the profile's middle at each end, the start's ID 5, the end's ID 6, group 1 also unsmoothed; real-world U
   around the arc times the larger radius, the planes flat (U in from the outer radius at the start, out from the
@@ -1934,10 +2145,427 @@ steps as the full turn has segments or sides:
   1)); smoothing by segment alternates without a last row apart; a fan around the tube's center at each end, the
   start's ID 2, the end's ID 3, group 8; real-world as the Tube's.
 
-A Slice whose end lands a float's rounding from U 1 (From 0 To 360, an arc of 0.01°) can give one face's U a whole
-turn from 3ds Max's. Plane's render scale and density act at render time only (built at the viewport size, a line in
-the report). Teapot is not built. A primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can ask for
-any number of segments.
+Of 724 scratch slices (maxdrop-0nh.38) MaxDrop's meshes of all 73 Spheres, 73 Tubes, 109 Toruses and 58 ChamferCyls are
+3ds Max's. So are those of 375 of the 411 Cylinders and Cones; the other 36 differ in their UVs alone: on 23 the U of
+some faces is a whole turn off (where a rim lies a float's rounding from U 1, as From 90 To 450; at a cone's point), on
+13, all with Real-World Map Size, the UVs at a cone's point or of a whole turn under a negative height are others.
+Plane's render scale and density act at render time only (built at the viewport size, a line in the report). Teapot is
+not built. A primitive past 2^21 face corners (`MAX_CORNERS`) is refused: a file can ask for any number of segments.
+
+### Primitives of files in the 3ds Max 2017 format or older
+
+Every file saved by 3ds Max 2018 or older that was looked at is one. There Box, Pyramid, Sphere, Cylinder, Cone, Tube
+and Torus keep an old ParamBlock (class `(8, 0)`, superclass `0x8`, [Parameter blocks](#parameter-blocks)) in
+reference slot 0. MaxDrop reads it by index as it reads a ParamBlock2 by id; what the slot holds decides, never a version
+(`read_params` in `convert/primitives/specs.py`). An old ParamBlock on a Plane or a GeoSphere, which no file has shown, is
+"no parameter block (reference slot 0)", a placeholder. The save
+format decides, not the 3ds Max that wrote the file. The fixture primitives_2017 (maxdrop-0nh.12) is one, saved as 2017
+by 3ds Max 2020: 15 objects of the seven classes, a Plane, a GeoSphere, three ChamferBoxes, four ChamferCyls and a Text,
+their parameters by id in `primitives_2017.params.jsonl` (`tests/unit/test_primitives_2017.py` compares the blocks with
+it), 3ds Max's meshes in `primitives_2017.mesh.jsonl` (MaxDrop's of the 14 objects without a controller are the same,
+maxdrop-0nh.13: the same test; so are the seven [chamfer primitives](#chamferbox-and-chamfercyl)). Slot 0 in it, in the
+objects of the primitives fixture saved in the newer formats (maxdrop-0nh.2; as 2018 and 2019 not committed), and in
+local scenes (seen only in files not committed):
+
+| Class | 3ds Max 2020 as 2017 | as 2018, 2019, 2020 | Local objects (scenes): the 2010 to 2016 formats, 2 files without a version |
+|---|---|---|---|
+| Box | old ParamBlock | ParamBlock2 | 1,940 (62) old |
+| Sphere | old ParamBlock | ParamBlock2 | 1,899 (46) old |
+| Cylinder | old ParamBlock | ParamBlock2 | 1,834 (58) old |
+| Tube | old ParamBlock | ParamBlock2 | 87 (10) old |
+| Torus | old ParamBlock | ParamBlock2 | 62 (9) old |
+| Cone | old ParamBlock | ParamBlock2 | 6 (4) old |
+| Pyramid | old ParamBlock | ParamBlock2 | none |
+| Plane, GeoSphere | ParamBlock2 | ParamBlock2 | 286 (49) and 3 (2), all ParamBlock2 |
+
+The 14 local scenes in the 2018 and 2020 formats that hold one of the six classes, all written by 3ds Max 2020, have a
+ParamBlock2 on all their 1,286 objects of them. No local file is in the 2017 format, none in the 2018 format was
+written by 3ds Max 2018.
+
+**The old index is the ParamBlock2's id** of the table under [Primitives](#primitives), for all seven classes, with
+the same units (lengths in file units, angles in radians, hemisphere 0 .. 1) and Torus's slice to (8) before its slice
+from (9). primitives_2017's 15 blocks hold the values of the ParamBlock2s 3ds Max 2020 has in memory under the same
+numbers (146 compared, 0 different; no two parameters of one type are equal in every object of a class, so a swapped
+pair would show), and so did 22 scratch objects with every parameter set apart (each switch on alone
+in one of them), saved as 2017 and as 2020. 3ds Max 2020 loads its 2017 file with the parameters and meshes it saved
+(scratch). Type of each index (0 float, 1 int, 4 bool) in the fixture, the same in the local files but where noted, and
+the block's `0x0005`:
+
+| Class | `0x0001` | `0x0005` | float | int | bool |
+|---|---|---|---|---|---|
+| Box | 7 | 1 | 0 to 2 | 3 to 6 | |
+| Pyramid | 7 | 0 | 0 to 2 | 3 to 6 | |
+| Sphere | 10 | 3 | 0, 3, 8, 9 | 1, 4 to 7 | 2 |
+| Cylinder | 10 | 3 | 0, 1, 7, 8 | 2 to 4, 6, 9 | 5 |
+| Cone | 11 | 2 | 0 to 2, 8, 9 | 3 to 7, 10 | (6 in the 3 Cones of one local file, root container `0x2004`) |
+| Tube | 11 | 1 | 0 to 2, 8, 9 | 3 to 5, 7, 10 | 6 |
+| Torus | 11 | 3 | 0 to 3, 8, 9 | 4 to 7, 10 | |
+
+- Every index is stored, in order. The empty `0x0004` stands on the entries whose ParamBlock2 definition is animatable
+  (flag `0x1`; 23 blocks compared): all but generate mapping coords, and Sphere's 4, 5 and 7 (primitives_2017).
+- A parameter a controller holds has no value there but a reference of the block (FixtureCylinder17Anim's height, a
+  Bezier Float at the block's slot 0; 6 local Cylinders, radius and sides). MaxDrop asks for one before it takes an index
+  without a value for one not stored: a placeholder with the line "primitive: parameter 1 is animated (a controller)", as
+  for a ParamBlock2. An entry without a value or a controller it can read (a damaged file) is one too: "parameter 1 has
+  no value".
+- Real-World Map Size is in the object's own `0x2150`, as above. With mapping off 823 of the 899 local objects with an
+  old block have no `0x2150` and 76 one whose flag is 0, as FixtureBox17NoMap has; newer files have both as well
+  (FixtureBoxNoMap has none, 14 objects of the scratch save as 2020 a flag of 0).
+- The modifiers that `maxdrop/convert/` reads from a ParamBlock2 hold one in these files too, in all 11,215 modifier
+  objects of the 104 such scenes read: TurboSmooth, MeshSmooth, Shell, Symmetry, Smooth, Edit Poly, the FFDs (one
+  FFD(cyl) only) and VRayDisplacementMod. No such scene holds a CoronaDisplacementMod.
+- Not looked at: Teapot (in no local scene).
+
+### ChamferBox and ChamferCyl
+
+MaxDrop builds these two as 3ds Max does (`convert/primitives/chamfer.py`, maxdrop-0nh.19). The fixture
+parametric_objects (maxdrop-0nh.1) holds 4 of each and the fixture chamfers (maxdrop-0nh.38) 8 ChamferBoxes and 12
+ChamferCyls (several segments, heights below 0, fillets at and past their limit, slices, two under a TurboSmooth), with
+their parameters by id (`<fixture>.params.jsonl`) and 3ds Max's meshes (`<fixture>.mesh.jsonl`: vertices, faces,
+material IDs, smoothing groups, UVs). Superclass `0x10`, one ParamBlock2 in reference slot 0, no mesh stored, Real-World
+Map Size in the object's `0x2150`:
+
+| Class (ClassId) | Parameter id: parameter |
+|---|---|
+| ChamferBox `(0x1AD73F40, 0x48EA0F97)` | 0 length (Y), 1 width (X), 2 height, 3 fillet, 4 length segments, 5 width segments, 6 height segments, 7 fillet segments, 8 mapping, 9 smooth |
+| ChamferCyl `(0x7B9A546E, 0x21A446A1)` | 0 radius, 1 height, 2 fillet, 3 height segments, 4 fillet segments, 5 sides, 6 cap segments, 7 smooth, 8 slice, 9 slice from, 10 slice to (radians), 11 mapping |
+
+In the 3ds Max 2017 format slot 0 is an old ParamBlock whose index is the id above, with the same values (three and four
+objects of the fixture primitives_2017: 78 values compared, 0 different, no pair of switches equal in all of them; saved
+as 2018 and 2019 a ParamBlock2, scratch). Its types
+and `0x0005`: ChamferBox 0 to 3 float, 4 to 9 int, `0x0005` 1; ChamferCyl 0 to 2, 9 and 10 float, 3 to 8 and 11 int,
+`0x0005` 0; the empty `0x0004` on all but ChamferBox's 8 and 9 and ChamferCyl's 11. Local files (seen only in
+files not committed): 94 of 111 ChamferBoxes (21 scenes) and 140 of 147 ChamferCyls (14 scenes) have the old block.
+
+**Vertex positions** follow from the parameters; a scratch calculation gives the fixture's within 1e-5, both ways
+(every vertex of 3ds Max has one of the rule's and the reverse):
+
+- ChamferBox: the box less the fillet on every side, its flat faces divided by the segments, and around it quarter
+  circles of the fillet's radius in fillet-segments equal angles, on the edges from top to side and, at every level,
+  around the four upright edges. A fillet of 0 keeps all these vertices, on top of one another (FixtureCBoxSharp).
+- ChamferCyl: the same quarter circle between the caps and the side, turned around Z over the sides; a slice runs
+  from slice to counterclockwise to slice from over the sides, with a vertex on the axis at the caps and at every
+  height segment's level (FixtureCCylSlice).
+- A height below 0 mirrors the object in Z.
+- **A ChamferBox's fillet too large is cut** in the mesh: f = min(fillet, half the smallest of length, width and height,
+  less 0.005 file units), the parameter left as it is (FixtureCBoxLimit: a fillet of half the width; FixtureCBoxPast: 5
+  at a height of 4). How a file comes to hold one: 3ds Max 2020 lowers the stored fillet to half of length or width when
+  one of these is set, but not when the height is, so a height made smaller afterwards leaves it past the limit. 7 of
+  the 111 local ChamferBoxes hold one, at 2.4 to 5.4 times the limit: 3 past their height's; 4 past their length's,
+  which 3ds Max 2020 did not make here. 3ds Max gives a file patched to a fillet past half the length or width the mesh
+  of the same rule (scratch).
+- **A ChamferBox of 0.01 file units or less** on a side has a limit of 0 or below, whatever its fillet, and the mesh
+  takes that f: FixtureCBoxThin, 0.008 high with a fillet of 0, has f -0.001. Its outer faces lie 0.001 farther out on
+  every side and its fillets fold inwards. 27 scratch boxes thin in length, width, height or all of them, down to
+  0.0005, follow the same rule: 26 within 1e-4, one U of 23.6533 is 1.3e-4 off.
+- ChamferCyl's fillet stops at the radius and half the height: 3ds Max stores the cut value, whichever of the three is
+  set. At that limit a cap or the side has no size left, its vertices on top of one another (FixtureCCylRound,
+  FixtureCCylHalf).
+
+**The mesh**: MaxDrop's of the 35 objects (8 of parametric_objects, 20 of chamfers, 7 of primitives_2017) have 3ds Max's
+vertices and triangles in its order, its material IDs, smoothing groups, UVs and hidden edges
+(`tests/unit/test_primitives_chamfer.py`); so have those of 84 ChamferBoxes and 122 ChamferCyls of scratch files (within
+1e-4), 150 of them with parameters drawn at random. The two under a TurboSmooth have 3ds Max's polygons below it and its
+smoothed counts (`chamfers.eval.jsonl`). f is the fillet of the mesh, h the height; top and bottom are those of the
+object, the top at the pivot under a negative height:
+
+- Both run from the top down: the top cap, the top fillet, the side, the bottom fillet, the bottom cap. Every face has
+  material ID 1. A quad's split runs from its upper corner to the lower one of the next step around.
+- ChamferBox, vertices: the top cap's grid by rows from the back (+Y) to the front, each from -X to +X; the rings of the
+  fillet and the side, each from the back left corner counterclockwise seen from above, a quarter circle around the
+  corner, then the side's segments; the bottom cap's grid by rows from the front to the back, each from +X to -X. A
+  cap's grid ends where the fillet begins, so a corner of it and the ring beside it make a fan of triangles. Smoothing
+  group 1 all over, 0 with Smooth off.
+- ChamferCyl, vertices: the top cap's center, its rings from the inside out, the fillet and the side, the bottom cap's
+  rings, its center; each ring from +X counterclockwise. Group 4, 0 with Smooth off. With one fillet segment and Smooth
+  on the caps have group 4, both fillets 8 and the side 16: hard edges between them (FixtureCCylOne; 74 of the 147 local
+  ones). A ChamferBox has no such case.
+- With Slice each ring runs from slice to to slice from and has a vertex more, and each ring of the side is followed by
+  its vertex on the axis. The two cut planes come after the other faces, at each step the one at slice from before the
+  one at slice to: a fan from the side's top vertex on the axis over the outline of the top cap and fillet, the side's
+  quads, a fan from the side's lowest vertex on the axis. Groups 1 (the plane at slice to) and 2 (at slice from), 0
+  with Smooth off; material ID 1. The arc is a Cylinder's ("Slice and hemispheres" above); a whole turn keeps both cut
+  planes (FixtureCCylWhole, FixtureCCylTurn).
+
+**UVs** (channel 1, with mapping on). The faces of the caps and of both fillets are mapped flat, those of the side
+around it:
+
+| | Caps and fillets | Side |
+|---|---|---|
+| ChamferBox | U = x / width + 0.5; V = y / length + 0.5, at the bottom 0.5 - y / length | U = the way around the ring, along its chords from the back left corner, over (the ring's length + 4 f), the last vertex at 1; V = 1 at the top fillet to 0 at the bottom one |
+| ChamferCyl | U = x / (2 radius) + 0.5, V = y / (2 radius) + 0.5, the bottom not mirrored | U = the angle around / 360 degrees, from slice to with Slice; V as ChamferBox |
+| Real-World Map Size | the same without the division, from the corner of the outline (0 .. width, 0 .. 2 radius) | U = the way around the ring (ChamferCyl: the arc) with no division, V = the height above the bottom fillet |
+
+- A cut plane's U is the distance from the axis / radius, its V z / h, but on the side's vertices on the axis z / (h - 2
+  f): 3ds Max divides by another height there (FixtureCCyl17: 1.147 at z 19.5, h 22, f 2.5). In file units with
+  Real-World Map Size, both without a division. z is the height above the object's bottom and h its size, also under a
+  height below 0, where every other UV is that of the same height above 0 too (FixtureCCylSliceDown,
+  FixtureCCylSliceDownReal).
+- Where a slice's side has no height left (h = 2 f) 3ds Max's V on the axis is infinite (FixtureCCylHalfSlice, `null` in
+  its sidecar); MaxDrop takes 0 where h - 2 f is below a millionth of h.
+- The "+ 4 f" and the last vertex at 1 are 3ds Max's own, whatever the segments (FixtureCBoxSegs 3 x 2 with 2 fillet
+  segments, FixtureCBoxFive 1 x 2 with 5). Under a limit below 0 (FixtureCBoxThin) f is negative there too, and the
+  chords of the ring's corners, which run backward, count as negative.
+
+**What MaxDrop does not build**, each a placeholder with a line in the report:
+
+- A segment count below 1, sides below 3, a fillet below 0, a length, width, radius or height of 0, one but the height
+  below 0. 3ds Max 2020 made a ChamferBox of height 0 in a scratch file, by the rule of a thin one; no fixture shows it.
+- A ChamferCyl's fillet past its limit, which 3ds Max never stores (none of the 147 local ones). In a file patched to
+  hold one 3ds Max cut it to the limit (3 scratch objects).
+
+## Compound objects
+
+MaxDrop builds a ProBoolean, as the result its file stores (maxdrop-0nh.21), and the older Boolean with Blender's
+Boolean modifier ("In Blender" below); the newer Boolean is a placeholder. The fixture compounds_helpers (maxdrop-0nh.4)
+holds five nodes of the older Boolean (and a sixth object of it as an operand, FixtureBoolNestedB), two ProBooleans and
+one newer Boolean, with 3ds Max's result meshes (`compounds_helpers.mesh.jsonl`) and, per operand, its name, operation
+and transform (`compounds_helpers.params.jsonl`): name and transform as the nodes had them before they were joined, the
+operation read back from the object, but for a ProBoolean, whose interface gives the last one only: there the numbers
+the script passed. A scratch script compared the rules below with the two sidecars: names and operations equal,
+transforms within 3e-5. The local counts are of the 331 scenes of a census (seen only in files not committed).
+Superclass `0x10`:
+
+| Class (ClassId), its name in the file | Operands | Result mesh in the file | Local objects (scenes) |
+|---|---|---|---|
+| Boolean, MAXScript's Boolean2 `(0x51DB4F2F, 0x1C596B1A)` | two | no | 217 (13) |
+| ProBoolean `(0x31CEA620, 0x2257F993)` | two or more | **yes** | 178 (13) |
+| Boolean, MAXScript's Boolean3 `(0x7BC209AF, 0x01BBAC5F)` | one or more | no | 2 (1) |
+
+The class directory names the first and the third alike: only the ClassID tells them apart. `boolObj` in 3ds Max 2020's
+MAXScript still makes the first.
+
+"No" was searched for: no vertex that only the result has (a corner of the cut) is anywhere in the file's objects, while
+all of the two ProBooleans' are.
+
+An operand is an object, with its modifiers (a derived object, as below a node) and possibly a compound object itself
+(FixtureBoolNested: a Smooth on A, a Boolean as B), and no longer a node. **Its transform** into the compound's object
+space is a stored matrix, then the operand's transform controller at frame 0: a point goes through the matrix first. The
+matrix takes in the operand node's object offset (its pivot) and is about the identity without one. It is the identity
+too for the operand whose node became the compound (the older Boolean's and ProBoolean's A), since the compound keeps
+that node's offset; FixtureBoolNew was a node of its own, and its first operand's matrix has the offset. The matrix is a
+container of `0x03E8` (12 `f32`, rows 1 to 4, row 4 the translation) and `0x03F2` (a `u32`, not read).
+
+### The older Boolean
+
+Reference slots: 0 and 1 the operands A and B, 2 and 3 their transform controllers, 4 an old ParamBlock. With no operand
+B picked, slots 1 and 3 are empty (3 of the 217 local objects that are a node's, 55 more that are operands).
+
+- ParamBlock index 0 is the operation, one less than MAXScript's `boolObj.getBoolOp`: 0 union, 1 intersection, 2 A less
+  B, 3 B less A (FixtureBoolUnion, FixtureBoolIntersect, FixtureBoolSubtract, FixtureBoolReverse). 4 is the cut, whose
+  type is index 1 (one less than MAXScript's `getBoolCutType`; seen in scratch files only). Local objects: 133 of 0 (2
+  scenes), 2 of 1, 81 of 2 (10 scenes), 1 of 3, none of 4.
+- `0x0130` holds B's matrix. A has none (its controller alone is the identity in all six).
+- `0x0110` and `0x0120`: the operands' names.
+- `0x0100`: flags. `0xC` as a script makes it; in scratch saves of one change each bit `0x4` is off and `0x2000` on when
+  the operands are shown in place of the result, `0x4` off and `0x1000` on when the hidden operands are shown too, and
+  `0x10` replaces `0x8` under another update mode. All local objects show the result (`0xC` or `0xE`).
+- The 217 local nodes stand on 772 objects of the class, the others being operands: a Boolean is operand A of 442 and
+  operand B of 164. Operand A's controller is the identity in all of them, and no operand's controller has a key.
+
+`maxdrop/reader/compounds.py` reads this class (maxdrop-0nh.29): the operation, the operands with their controllers and
+names, B's matrix and the flags' bit `0x4`. It does not read the cut's type, `0x03F2`, the other flags, `0x0140`,
+`0x0142` and `0x0144`. `maxdrop/convert/scene/booleans.py` makes of it the operation in Blender's words and the
+operands' meshes in the space of the outermost Boolean, its node's object offset applied; "B less A" is A taken from B.
+It gives a reason instead for what no fixture shows or MaxDrop has no mesh of: a cut, an operation a controller holds,
+no operand B, the operands shown, an operand A off the identity, a transform controller with more than one key or of a
+class not read, more than 8 Booleans inside each other, more than 4096 operand objects in the scene, and an operand that
+is a shape, of a class without a mesh here, damaged, or under a modifier MaxDrop does not evaluate (above a Boolean that
+is an operand: any modifier). By these rules 25 of the 217 local nodes have a description. Of the others 112 have an
+Edit Mesh above an operand that is a Boolean and 9 another modifier on an operand that is not evaluated, 37 no operand B
+(34 of them on a Boolean that is an operand), 28 a shape as an operand, 6 more than 8 levels or a class without a mesh
+here.
+
+### ProBoolean
+
+Reference slots: 2k the operand k, 2k + 1 its transform controller.
+
+- `0x0160` = the number of operands n. The chunk ids then run on from `0x0161`: n names, n `u32`, n matrices. The
+  meaning of the `u32` is not known: 10000, 10001 and 30000 in FixtureProSubtract, whose operands have the material FixtureGrey,
+  FixtureRed and none, 10000 three times in FixtureProMixed, whose operands have none; 10000 for every operand of the
+  local objects but one (10000, 10001).
+- `0x0122`: n `i32`, the operation that joins operand k to what stands before it; the first is 0. 0 union, 1
+  intersection, 2 subtraction (FixtureProSubtract: 0, 2, 2; FixtureProMixed: 0, 0, 1); 3 to 6 occur in scratch files
+  only (MAXScript's `getBoolOp`, the same numbers). Every local object subtracts only: 160 with two operands, the others
+  with three to nine.
+- `0x0150` is **the result as 3ds Max last evaluated it**. It takes the place of an Editable Mesh's `0x08FE`
+  ([Geometry](#geometry)) and holds the same chunks (`0x0914`, `0x0912`, the map channels), with no `0x08FE` inside: its
+  vertices, faces, smoothing groups, material IDs and UVs are the sidecar's, in the same order (5e-6, the sidecar's
+  rounding). The IDs refer to the node's material, a Multi/Sub-Object 3ds Max makes of the operands' materials
+  (FixtureProSubtract: IDs 1 and 2); operands without a material leave ID 1 on every face, whatever their own IDs were
+  (FixtureProMixed).
+- `0x0130` = 2 x `i32`, the interval in ticks the result is valid for: `(0, 0)` in the fixture, forever in 99 local
+  objects, `(0, 0)` in 74. An object saved before it was ever evaluated has the empty interval `(-2^31, -2^31)` and a
+  mesh without vertices (scratch); 5 local objects have that interval and a mesh with vertices, which may be out of
+  date.
+- `0x0100`: flags; bit `0x4` is off when the operands are shown in place of the result (scratch). `0x74010C` in
+  FixtureProSubtract and all local objects, `0x74008C` in FixtureProMixed.
+- MaxDrop reads `0x0150` as an Editable Mesh's container when frame 0 is in the interval, both ends counted
+  (`read_pro_boolean`). Else, and without a result or an interval of 8 bytes, the node is a placeholder with the line
+  `compound: not built: the ProBoolean's stored result is not valid at frame 0`. Operands, operations, matrices and
+  flags are not read. The local objects (counted by node): 173 built, the 5 with the empty interval placeholders, none
+  refused as damaged. The 5 are instances of 2 objects, so the report has 2 lines, each on its object's first node, as
+  for any mesh. No fixture has an invalid interval: `tests/unit/test_compounds.py` changes the eight bytes in memory.
+  What the modifiers above make of such a mesh was not measured: a Smooth, Edit Mesh or Edit Poly is not applied, a
+  TurboSmooth or MeshSmooth joins its triangles across their hidden edges as an Editable Mesh's.
+
+### The newer Boolean
+
+Reference slot 0 is a ParamBlock2: id 4 the operands, 5 the operation of each (0 union, 2 subtraction in FixtureBoolNew;
+the first operand's is not used), 6 its option (0 none), 7 the operands' transform controllers. By the order of the
+interface's enumeration 1 is intersection (not shown by the fixture; one local object has it). Per operand, in order,
+the object has a `0x00D2` container with the name (`0x0064`) and a `0x0136` container with the matrix (`0x0082`).
+
+### In Blender
+
+A scratch script tried it first (maxdrop-0nh.4) for all compounds of the fixture but FixtureBoolNested, the ProBooleans
+and the newer Boolean too: their operands, placed by these rules as Blender meshes with a chain of Boolean modifiers,
+give 3ds Max's solid in Blender 4.2.23 and 5.2.0 with every solver, each vertex of 3ds Max's result within 2e-4 of one
+of Blender's, the volumes within 6e-6 of their value. With three operands Blender may leave up to 4 vertices more.
+
+`maxdrop/build/booleans.py` builds the older Boolean this way (maxdrop-0nh.30): the node's object has the mesh of the
+operand it carries and one Boolean modifier per operation, the lowest of its stack; what acts on it is a mesh object of
+its own, a child of the node's object without a transform (the places are in the meshes), hidden from viewport and
+render. An operand that is a Boolean has modifiers and operand objects of its own.
+
+- **The bound**, checked for the five older Booleans of compounds_helpers on every run of the fixture tests
+  (`tests/blender/checks_booleans.py`): each vertex of 3ds Max's result has one of the evaluated mesh within 5e-4 units,
+  the volume differs by less than 1e-4 of its value. Measured on Blender 4.2.23, 4.5.16 and 5.2.0: at most 7e-5 units
+  and 9e-6, FixtureBoolNested too, which has 2 vertices more than 3ds Max's. Hiding the operands, or moving and turning
+  the node, changes nothing; a render (a scratch script reading what Blender hands a render engine) gets the same solid,
+  and no operand object.
+- **The solver** is Exact, the only one all three versions have: Blender 4.2 has Fast and Exact, 4.5 Fast, Exact and
+  Manifold, 5.2 Float, Exact and Manifold. On the fixture all of them stay in the bound. Of the 25 local nodes with a
+  description, whose operands are closed meshes, Exact gives a closed solid for each on 5.2, and Float a mesh with open
+  edges for 19 (two operands taken off one after the other).
+- **Materials**: a face keeps the material of the operand it comes from. On the fixture, with a material per ID put on
+  the nodes, the area of the faces of each ID is 3ds Max's within 1e-4 on the three versions. The modifier numbers a
+  face by its slot in the mesh it comes from, so all meshes of one Boolean get the same slots; on Blender 5.2 it does
+  not see a material that a slot links to the object, so nodes of one Boolean object with other materials get meshes of
+  their own.
+- **Modifiers above it**: those that become Blender modifiers go above the Boolean modifiers and act on Blender's faces,
+  not 3ds Max's. A UVW Map and the modifiers MaxDrop evaluates into a mesh have none to be evaluated on: they are not
+  applied, a line in the report names them. None of the 25 has another one than UVW Map.
+
+### Loft
+
+Seen only in files not committed: 183 objects in 10 local scenes, read with the reader. MAXScript cannot make one
+(`Loft` is not creatable, and an object made through the SDK's .NET wrapper takes no path or shape), so nothing of 3ds
+Max's own stands beside it. Class `(0x10B0, 0)`, superclass `0x10`; no mesh is stored in any of them:
+
+- slots 0 to 7 the deformation curves (class Deform Curve), 8 the path, 9 and up the shapes, each a shape object with
+  its modifiers: one shape in 155 objects, two in 10, four in 18.
+- `0x08FF` = the number of the path and the shapes. `0x097E` = the number of places on the path, and as many `0x0988`:
+  `0x03F2` in it looks like the place as a fraction of the path (0.07, 0.1, 0.5, 0.9, 0.93 in one Loft), `0x03E8` holds
+  the number of the shape there (`0x03F2`, 1 = slot 9) and a matrix (`0x03ED`). `0x0974`: the path's matrix.
+- `0x0A82` = 2 x `u32`, probably the steps of shape and path (0 to 60); 35 more ids with switches and numbers, not
+  known.
+
+## VRayPlane and Point
+
+In MaxDrop (`convert/scene/helpers.py`, maxdrop-0nh.20) a VRayPlane is a finite square and a Point an empty drawn as its
+parameters say. compounds_helpers has two VRayPlanes and six Points, their parameters in
+`compounds_helpers.params.jsonl`; both classes keep one ParamBlock2 in reference slot 0, and the reader gives the
+sidecar's values by id.
+
+**VRayPlane** `(0x628140F6, 0x3BDB0E0C)`, superclass `0x10`, stores one parameter, 1 `IconText_on` (its icon's text),
+and no size. 3ds Max gives it a mesh without vertices; its bounding box is the icon's. V-Ray draws **the XY plane of its
+object (the node's transform with the object offset), without an end, seen from both sides**. Measured once
+(maxdrop-0nh.4), V-Ray 5.2 under `3dsmaxbatch`, linear color mapping, gamma off, no GI, no image filter, 240 x 240
+pixels, an orthographic camera looking down: the plane in the place of FixtureVRayPlane but at `[10, 20, 30]`, in a
+white two-sided VRayLightMtl, over two red boxes with their tops at 20 and 45. The control is an ordinary Plane of 2000
+x 2000 in the same place:
+
+| | z of the plane over world x and y |
+|---|---|
+| measured, where the plane comes out of the boxes: the control and the VRayPlane | -1.337 x - 0.479 y + 66.82 |
+| the object's XY plane | -1.332 x - 0.477 y + 66.84 |
+| the node's XY plane | -0.285 x - 0.364 y + 40.13 |
+
+The two pictures are equal in every pixel. From below it is seen as well, and in a view 1,732 wide it covers all that
+lies below the camera. 33 local VRayPlanes (32 scenes; seen only in files not committed), all visible: 28 with the text
+on, 3 off, 2 without the parameter.
+
+The size of the square is MaxDrop's own rule, not V-Ray's: the file has none. The world box of every other mesh and curve
+is projected onto the two axes of the object's plane; the square is centered on the middle of the two ranges and ten
+times as wide as the larger one, at least 100 m and at most 100 km, in world meters whatever the node's scale; in a scene
+without another mesh or curve it is centered on the object's origin, 100 m wide. Of the 33 local ones 28 come out at
+100 m, the others between 159 m and 2.5 km. It is one quad with the first material ID, no smoothing group and no UVs.
+
+**Point** `(0x2013, 0)`, superclass `0x50`: 0 `size` (file units), 1 `centermarker`, 2 `axistripod`, 3 `cross`, 4 `box`,
+5 `constantscreensize`, 6 `drawontop`. By default the size is 20 and the cross alone is on; each fixture Point has one
+switch off its default. 56 local Points (18 scenes; seen only in files not committed) all have the block: 40 with the
+cross alone or with the box, 16 with the center marker alone; 16 of the 56 are hidden. A Blender empty has one shape, so
+MaxDrop takes the box (Cube) before the axis tripod (Arrows) before anything else (Plain Axes, also for the center marker
+and for no switch at all), `size` as the empty's display size and `drawontop` as In Front; `centermarker`, `cross` and
+`constantscreensize` are not converted.
+
+## Particle Flow
+
+MaxDrop does not evaluate a flow and places nothing for its nodes: the import report counts them by class
+(maxdrop-0nh.28). They are known by the rule below (**What marks them**), asked of the object at the bottom of the
+node's stack; a node that has a child node (none seen) stays an empty, a placeholder, so the child keeps its place.
+particle_flow (maxdrop-0nh.5) has the standard flow: a source with its Render operator and one event of six operators,
+13 nodes in all. `particle_flow.params.jsonl` holds what 3ds Max answers about it.
+
+**Every part of a flow is a scene node** with an object of its own, at the top level and with flags `0x0960` = `0x800`:
+nothing but ParamBlock2s is owned by them. In the fixture all but the source sit at the origin.
+
+| Object | ClassID | Superclass | Plug-in file |
+|---|---|---|---|
+| PF Source | `(0x50320C9A, 0)` | `0x10` | `particleshell.dlo` |
+| PFEngine | `(0x74F93B01, 0x1EB34300)` | `0x50` | `particleengine.dlo` |
+| ParticleGroup | `(0x74F93B02, 0x1EB34300)` | `0x10` | `particleengine.dlo` |
+| Event | `(0x74F93B03, 0x1EB34300)` | `0x50` | `particleengine.dlo` |
+| Particle View | `(0x74F93B07, 0x1EB34300)` | `0x50` | `particleview.dlo` |
+| DisplayParticles, RenderParticles | `(0x74F93B02, 0x1EB34200)`, `(0x74F93B03, 0x1EB34200)` | `0x50` | `particleactions.dlo` |
+| Birth, Position Icon, Speed | `(0x74F93B06, 0x1EB34200)`, `(0x74F93B07, 0x1EB34200)`, `(0x74F93B08, 0x1EB34200)` | `0x50` | `particleactions.dlo` |
+| Rotation, ShapeStandard | `(0x74F93B09, 0x1EB34200)`, `(0x74F93B0B, 0x1EB34200)` | `0x50` | `particleactions.dlo` |
+
+**What marks them** is the second part of the ClassID: `0x1EB34200` for an operator or a test, `0x1EB34300` for the
+engine's own objects. The first part alone does not tell a class (`0x74F93B02`, `0x74F93B03` and `0x74F93B07` occur under
+both). PF Source is outside the family. Asked by its own class list, with these plug-ins loaded, 3ds Max 2020 with V-Ray,
+Corona and Arnold registers 95 node classes (superclass `0x50` or `0x10`) in the family, 90 under `0x1EB34200` and 5 under
+`0x1EB34300`, and none that is not Particle Flow's. No fixture but particle_flow holds the family or one of these plug-in
+files. The plug-in file is the weaker mark: Arnold's operator (Arnold Shape, `(0x84F93B17, 0x1EB34200)`) comes from
+`arnoldinstanceshape.dlu`, and the files `particle*.dlo` also hold three node classes that are no part of a flow: the
+helpers Particle Paint `(0x7D011C8F, 0x1F7F1891)` and mP World `(0x5EA08F70, 0x42DF8B7A)` (MassFX's world; the operator of
+that name is in the family) and Particle Paint Cursor `(0x65C82335, 0x4FF26420)`. Objects that are not nodes (superclass
+`0x200`) use `0x1EB34300` too, so the superclass counts.
+
+**Who refers to whom**, by node (the lists in the order of the sidecar's):
+
+- PF Source: ParamBlock2s in slots 0 to 7. Block 3 parameter 0 lists its own operators (the Render operator), block 4
+  parameter 0 the events it starts.
+- Event: ParamBlock2s in slots 0 to 2. Block 0 parameter 1 lists its operators in order.
+- An operator: one ParamBlock2 in slot 0. The fixture's name no node.
+- PFEngine, one per source: slot 0 the source, then the particle groups (`0x03E8` = their number), then per group the
+  source or event it belongs to.
+- ParticleGroup, one for the source's own list and one per event the source starts: slot 0 the source, slot 1 the source
+  or event, then the operators of that list and, for an event, the source's. 3ds Max names the node itself,
+  `<source>-><source or event>`, and does so again when it loads the file (a copy of the fixture saved with other names).
+- Particle View, the node of the editor, made when it first opens: one ParamBlock2 in slot 0; in the fixture parameter 9
+  names the source, parameter 10 the source, the event and all operators.
+
+**The particles' mesh** belongs to the event's ParticleGroup, not to the source, and the file does not store it. 3ds Max
+gives (`snapshotAsMesh`, 24 particles born from frame 0 to 30, half of them shown in a viewport, a pyramid each):
+
+| Frame | Particles | PF Source | The source's group | The event's group |
+|---|---|---|---|---|
+| 0 | 1 | 0 | 0 | 4 vertices, 4 faces |
+| 15 | 6 | 0 | 0 | 24, 24 |
+| 30 | 12 | 0 | 0 | 48, 48 |
+
+So an import of this file loses 4 vertices at frame 0 (the oracle's count); the summary properties do not count them.
+
+Seen only in files not committed: 1,897 nodes in 19 of 331 local scenes, 24 classes, each in the family or a PF Source
+and each from a `particle*.dlo`. Only 1 of the 19 holds a source that starts an event, and so a group that can hold
+particles. In 2 more the source starts none: its one group is its own, without an operator. The other 16 hold events,
+operators or Particle Views without a source: one has 198 Particle Views, each naming two Events in parameter 9. None is
+hidden, grouped, a parent or a child, and nothing but Particle Flow's own objects refers to one; 3 have a material (a
+source, two groups), one a modifier (a Particle View), and in two scenes a Force and a Spin are each instanced on two
+nodes. Of the operators only 6 of the 21 Force objects name nodes that are not Particle Flow's (space warps, block
+parameters 3 and 6). Flags `0x0960`: `0x800` on 826, `0x800800` on 696, `0x801000` on 304, `0x1000` on 71.
 
 ## VRayLight
 
@@ -2020,8 +2648,8 @@ a mesh light 1 m above the floor, its mesh a Plane 200 × 200 mm far away):
 
 So the radiance is: default m 1500 / (683 π), lm/m²/sr m / 683, W/m²/sr m, W m / (π a), lm m / (683 π a), with `a`
 doubled for a double-sided one in W and lm. MaxDrop makes the mesh object's base mesh (Editable Mesh, Editable Poly,
-a primitive it builds) in object space with the light node's offset, the light node a mesh object of it, and an
-Emission of that radiance × Light Strength (Cycles renders an Emission of strength S as S): one side through a Mix
+ProBoolean, a primitive it builds) in object space with the light node's offset, the light node a mesh object of it,
+and an Emission of that radiance × Light Strength (Cycles renders an Emission of strength S as S): one side through a Mix
 by Geometry Backfacing with a black Emission (flipped for 35), both sides when double-sided; invisible: camera and
 shadow off. The `calib_*` scenes of the calibration (W, default, lm, double-sided, flipped, seen by the camera)
 imported and rendered in Cycles (Blender 5.2, 512 samples, the floor a Diffuse BSDF of 1.0, Light Strength 1.43):
@@ -2228,7 +2856,8 @@ light MAXScript makes has its shadows off, the two scenes of the corpus have the
 **VRaySun** `(0x732C0383, 0x7D993776)`, block 0: 0 enabled, 1 turbidity, 2 intensity multiplier, 3 size multiplier, 5
 ozone, 9 invisible, 12 sky model, 14 / 19 affect diffuse / its contribution, 15 / 20 affect specular / its contribution,
 17 filter color, 18 color mode (0 filter, 1 direct, 2 override); no shadow switch in V-Ray 5.2 (16
-`cast_atmospheric_shadows` only). A targeted VRaySun is a Look At node. **VRayIES** `(0x2EAF2F07, 0x7EC44F31)`, block 0:
+`cast_atmospheric_shadows` only); its exclude or include list: [A sun's exclude list](#a-suns-exclude-list). A targeted
+VRaySun is a Look At node. **VRayIES** `(0x2EAF2F07, 0x7EC44F31)`, block 0:
 0 enabled, 1 IES file (an asset of type `Photometric`), 7 color temperature, 8 color, 9 color mode (1 temperature), 10
 power, 11 targeted, 14 / 30 affect diffuse / contribution, 15 / 31 affect specular / contribution, 17 / 18 / 19
 `rotation_X` / `_Y` / `_Z` (floats in degrees, not angles in radians: "VRayIES rotation, measured"), 32 intensity type
@@ -3165,9 +3794,45 @@ The checks: fixture_dome.png lights the floor 0.5006, 0.5000, 0.4997 with brute 
 engines (brute force and light cache), 0.4965, 0.4966, 0.4980 with the irradiance map, and 0.4999, 0.5000, 0.4999 with
 four times the pixels and the subdivisions; the background (51, 102, 153) 0.2, 0.4, 0.6 with that sampling and with the
 light cache. Not measured: a Bitmap's V offset, mirror and real-world scale in the environment; the secondary matte
-override where it does something; a rough reflection; a map in the environment other than an image and a
-[VRaySky](#daylight-measured) (one in the GI override, x 3, lights the floor as in the slot: the multiplier is ignored
-there too).
+override where it does something; a rough reflection; a map in the environment other than an image, one behind a [Color
+Correction](#a-map-behind-a-color-correction-in-the-environment-measured) and a [VRaySky](#daylight-measured) (one in
+the GI override, x 3, lights the floor as in the slot: the multiplier is ignored there too).
+
+### A map behind a Color Correction in the environment, measured
+
+environment_wrapped: [environment_vray_map](#environment-measured)'s scene with a Color Correction over the Bitmap of
+fixture_dome.png (spherical environment mapping, U offset 0.15) in the slot, hue shift 40, saturation -40, brightness
+10, and another one in V-Ray's GI override, hue shift -60, saturation -80, brightness -10. V-Ray 5.2, gamma off, the
+cameras of the section above; the background is taken 20 degrees above the horizon, the floor is white
+(`tools/fixtures/environment_wrapped.ms`, its sidecar). The control, both Bitmaps under Color Corrections at their
+defaults, gives the numbers of the Bitmaps alone to the last digit.
+
+| | without, or at defaults | with the fixture's |
+|---|---|---|
+| background toward +X | (0, 0, 1) | (0.7, 0.3, 0.9) |
+| background toward -X | (1, 0, 0) | (0.9, 0.7, 0.3) |
+| background toward -Y | (0, 1, 0) | (0.3, 0.9, 0.7) |
+| floor, the GI override on | 0.5000, 0.5001, 0.4999 | 0.5458, 0.5458, 0.5458 |
+| floor, the GI override off | 0.5000, 0.5001, 0.4999 | 0.7456, 0.7463, 0.7459 |
+
+V-Ray corrects the image in each direction by the rule of a Color Correction in a material (the HSL hue and saturation,
+then the brightness added), for the camera and for the light, and an override's own correction serves its rays. The
+floor is the mean of the corrected image over the sky: the image's texels interpolated, then corrected, give 0.7451,
+0.7458, 0.7454 and 0.5453 in Python, within 0.0006. The correction of the mean color, 0.5 grey, would give 0.6 and 0.4:
+a World has to correct the Environment Texture's color, not the light's. Nothing is clamped at 1: the image's white is
+1.1 in the slot, and a white of 1 would give the floor about 0.72.
+
+*MaxDrop today* leaves such a map out with a line: the background color stands in for the slot's, an override's color
+times its multiplier for the override's.
+
+Seen only in files not committed, at the root of the environment map in use (the slot unless said): a Color Correction
+in 24 scenes, over a Bitmap in screen mapping in 21 of them, over a VRayBitmap in spherical mapping in 2, over a
+VRaySky in 1; a Bitmap in screen mapping without one in 3; CoronaColorCorrect in 2, over a CoronaSky and over a Color
+Correction of a VRaySky; one each of VRayColor, Gradient Ramp, a Mix of a VRaySky and a Bitmap, a VRayCompTex of a
+VRayBitmap and a VRayColor. In V-Ray's overrides, counted one by one: RGB Tint in 3, two over a VRaySky and one over a
+VRayBitmap, a Mix in 3 (two of a VRaySky and a Bitmap, one of two VRayBitmaps), an Output over a VRayBitmap and a Color
+Correction over a Mix in 1 each. Reading through a Color Correction alone would bring in 2 of its 24 scenes: 21 images
+behind one are in screen mapping.
 
 ### The World MaxDrop makes
 
@@ -3518,7 +4183,48 @@ azimuth, within 0.06 %; the sky at 45 and 10 degrees with four times the pixels 
 another azimuth and with the light cache as secondary engine, within 0.11 %. Not measured: the sky at heights between
 the table's; other pairs of settings changed together than turbidity and height; the turbidity of the CIE skies; under
 a manual node the sky's own filter color, size multiplier, ozone, water vapour, ground albedo, blend angle, horizon
-offset and indirect illumination; a sun with an exclude list.
+offset and indirect illumination.
+
+### A sun's exclude list
+
+Fixture sun_lists: eight VRaySuns without a target, straight above a floor, a plate over it and a post in a group
+(`reader/nodelists.py`, `convert/lights/linking.py`, `build/light_links.py`; `tests/unit/test_light_links.py`,
+`tests/blender/checks_light_links.py`).
+
+**Stored** in the sun's own object, not in its parameter block: container `0x0200`, with `0x03E9` the number of nodes
+(`u32`), `0x03EC` flags (`u32`) and `0x03EA` the nodes' handles (`0x0A32` of a node), packed `u32`. Flags: `1` an include
+list (else exclude), `2` illumination, `4` shadow casting; `inclExclType` 1, 2, 3 is 2, 4, 6. A new sun has flags 6 and no
+node (`0x03EA` empty). A deleted node's handle stays (FixtureSunGone). Of 335 local scenes 73 hold a VRaySun: 27 of them a
+list, 8 one that names a node still there; every count is right.
+
+**What V-Ray 5.2 does** (sun_lists, one sun on at a time, white VRayMtl, GI off, the setup of "Daylight, measured"); 1 is
+80.389, 66.537, 58.516, the sun without a list, 0 is black:
+
+| Sun | List | Floor under the plate | Plate | Open floor | Post |
+|---|---|---|---|---|---|
+| FixtureSunPlain | none | 0 | 1 | 1 | 1 |
+| FixtureSunShadow | exclude the plate, shadow casting | 1 | 1 | 1 | 1 |
+| FixtureSunLight | exclude the plate, illumination | 0 | 0 | 1 | 1 |
+| FixtureSunBoth | exclude the plate and the group's head, both | 1 | 0 | 1 | 0 |
+| FixtureSunOnly | include the group's head, illumination | 0 | 0 | 0 | 1 |
+| FixtureSunCast | include the floor, shadow casting | 1 | 1 | 1 | 1 |
+| FixtureSunNone | include nothing, both | 0 | 0 | 0 | 0 |
+| FixtureSunGone | exclude a deleted node, both | 0 | 1 | 1 | 1 |
+
+- An excluded node gets no light of the sun, casts no shadow of it, or both; the two do not depend on each other. An
+  include list is the reverse: every node but the listed ones.
+- An include list without a node, or of deleted ones, is a list all the same: the sun lights nothing, no object shadows it.
+- A listed group's head stands for the nodes below it, those of nested groups too, whether the group is open or closed, and
+  a child of the head that is no member. A listed node that is no head does not stand for its children (rendered in
+  scenes that are not committed, as the same table with GI on and with a VRaySky).
+
+**In MaxDrop**: Blender's light linking, the receiver collection for illumination and the blocker collection for shadow
+casting, Exclude or Include on each object. Blender takes a collection without an object for no list, so an include list of
+nothing holds the light's own object. Rendered on 4.2.23, 4.5.16 and 5.2.0: Cycles gives the table on each, EEVEE on 4.5
+and 5.2; EEVEE of 4.2 ignores light linking (a line in the report).
+
+Not measured: a list's effect on the sun's part of a VRaySky's light, on caustics and in V-Ray's GPU engine; the lists of
+other lights (maxdrop-0nh.42).
 
 ### Blender's Sky Texture, measured
 
@@ -4344,8 +5050,9 @@ Filmic's curves.
 Two geometry classes whose mesh is in a file beside the scene. `proxies` shows both nodes and one `.vrmesh`
 (`proxies.vrmesh`); `proxy_voxels` shows ten VRayProxy nodes and three more files: `proxy_voxels.vrmesh` (three meshes
 in a single file), `proxy_frames.vrmesh` (a growing box, frames 0 and 1) and `proxy_cut.vrmesh` (one mesh in two
-voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`. What only scratch files showed is
-marked *probe*. MaxDrop makes a mesh of both.
+voxels); `corona_proxy` shows six Corona proxies and their file, `corona_proxy.cgeo`; `proxy_layouts` shows two VRayProxy
+nodes, of a file in the older layout and of one with hidden map channels: `proxy_old.vrmesh`, `proxy_hidden.vrmesh`.
+What only scratch files showed is marked *probe*. MaxDrop makes a mesh of both classes.
 
 | Class | Block 0 |
 |---|---|
@@ -4386,6 +5093,43 @@ normals count with the map vertices: three channels, no shared vertex and a norm
 they did not. With them the heaviest such mesh has 2.62 million triangles (1.62 GB), and one of 3,495,000 triangles
 with two channels fits (1.68 GB; maxdrop-r9a.24).
 
+A mesh past that budget is made of the preview its `.vrmesh` holds ([below](#the-vrmesh-file)), with the same flip,
+scale, offset and modifiers; one line per file says so. That holds for a further mesh of a file that is there (another
+object offset, other modifiers) too. The previews have a budget of their own, 2 x 2^20 face corners (699,050 triangles),
+counted the same way, each distinct mesh once: they take nothing from the whole meshes, and little may be left of the
+first budget when one is needed. A file whose preview is missing, damaged or past that budget leaves an empty, its line
+gives both reasons; a `.cgeo` has points for the viewport, no preview mesh, and leaves an empty. Measured on Blender 5.2
+with written files, no two faces sharing a vertex (maxdrop-0nh.15), committed memory:
+
+| Whole mesh, 3,495,000 triangles, three mapping channels | Previews | Without them | With them |
+|---|---|---|---|
+| `.cgeo`, named by two more proxies in other units | one file, plain and flipped, 349,525 triangles each | 14.4 s, 1.91 GB | 14.3 s, 1.97 GB |
+| the same | one of 699,050 triangles, its file wanted again by the last node | | 14.8 s, 1.99 GB |
+| `.vrmesh` | its own, flipped, and another file's, 349,525 triangles each | 12.8 s, 1.69 GB | 13.8 s, 1.69 GB |
+| `.vrmesh`, at three object offsets | its own at the second and third, 349,525 triangles each | 13.2 s, 1.74 GB | 14.2 s, 1.75 GB |
+
+The last row is from maxdrop-0nh.37, its seconds those of Blender's whole run; before it that case came to 2.01 GB, with
+previews and without. At the second offset all points were made once more in double precision, only to check them, while
+the file's mesh and the first one made of it were held; they are checked in slices now. When a preview of 699,050
+triangles of another file is made first, the peak is 1.82 GB. Wanted last, that preview has no room left beside the two
+others, and the peak stays at 1.74 GB.
+
+Of 45 downloaded scenes with proxies 15 pass the budget of the whole meshes, with 100 files. The previews that stand in
+come to 0.03 to 0.64 million corners in 14 of them. The last one shows files at many object offsets and needs 2,099,988,
+2,836 more than there are: 2 of its 2,318 proxies stay empties, where 173 were. All 455 `.vrmesh` files of the 45 scenes
+have a preview that is read, of 10,000 triangles at most; 383 of them hold a larger mesh, and 288 of those previews have
+9,900 or more (maxdrop-0nh.15).
+
+All this is the import option *Proxies: Up to the Budget*, the default. With *Preview Meshes* every `.vrmesh` gives
+its preview, counted against the first budget, the only one then: one line says of how many files, and a preview past it
+leaves an empty. A `.cgeo`, and a `.vrmesh` whose preview is missing or damaged (a line), is built whole within the same
+budget. With *All* every proxy is its file's own mesh and nothing is counted: what is left are the limits of the readers
+for one file (64 million vertices, 128 million face corners) and those of a scene pack's unpack; the memory is the
+scene's. Previews that reach the budget, 3,495,000 triangles with material IDs, no shared vertex and no mapping channel,
+stay far within 2 GB (Blender 5.2, written files, committed memory; maxdrop-0nh.16): one preview 7.7 s and 1.11 GB, four
+of 873,750 triangles from three files 5.9 s and 0.95 GB, one shown at four object offsets and flipped, of which only the
+first fits, 7.4 s and 1.18 GB.
+
 What MaxDrop follows of a Corona proxy: the file, looked up the same way and read whatever its name ends in, but `.abc`,
 and forceFileUnits. The mesh is scaled from the file's unit to the scene's as [Units](#the-cgeo-file) says. The proxies
 of one file and unit are one mesh. Every face gets one smoothing group and the file's normals make the sharp edges: an
@@ -4398,7 +5142,7 @@ unknown kind are a line per file. Parameters 1 to 8, 10, 12 and 13 are not follo
 
 ### The .vrmesh file
 
-Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the four fixture files and of seven
+Version `0x1000`, as V-Ray 5.2 writes it from 3ds Max. Little-endian. Every byte of the five fixture files and of seven
 probe exports has its place in this layout; the values whose meaning is not known are under [Open](#open).
 
 | Offset | Type | Meaning |
@@ -4423,9 +5167,10 @@ A voxel is a `u32` count of channels, their 16-byte heads, their data in the sam
 | 12 | `u32` | flags, below |
 
 Flag `0x10` is compression: the data is a `u32` packed length and a zlib stream that unpacks to exactly size x count
-bytes. Without it, the data is the size x count bytes themselves with no length (*probe*). The low bits go with the kind
-of channel: `0x1` on 0, 4, 7 and 1000 + k, `0x2` on 1, 5 and 2000 + k, `0x4` on 3, 8 and 12, `0x8` on 6. `0x400` is on
-every channel listed below but 0, 1 and 6 of the preview voxel.
+bytes. Without it, the data is the size x count bytes themselves with no length, as all 16 channels of
+`proxy_old.vrmesh` ([the older layout](#the-older-vrmesh-layout)) have it. The low bits go with the kind of channel:
+`0x1` on 0, 4, 7 and 1000 + k, `0x2` on 1, 5 and 2000 + k, `0x4` on 3, 8 and 12, `0x8` on 6. `0x400` is on every channel
+listed below but 0, 1 and 6 of the preview voxel.
 
 The sum is modulo 2^32: the unpacked data as `u32` words, plus size, count, both ids and flags. Channel 12 of the
 fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts is not shown. A channel of no elements
@@ -4437,7 +5182,7 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
 | 1 | 3 `i32` | faces: vertex indices from 0 |
 | 3 | 20 bytes | first 3 `f32`: the node's wire color |
 | 4, 5 | 3 `f32`, 3 `i32` | normals, and the faces' indices into them |
-| 6 | `u32`, `u16`, `u16`, `i32` | per face: smoothing groups, visible edges (bits 1, 2, 4 for its edges 1 to 3), material ID from 0, the same ID again |
+| 6 | `u32`, `u16`, `u16`, `i32` | per face: smoothing groups, visible edges (bits 1, 2, 4 for its edges 1 to 3), material ID from 0, the ID again (the one V-Ray takes, below) |
 | 7 | 3 `f32` | in an animated export, the velocity of each vertex: its move in a frame, in units of length |
 | 1000 + k, 2000 + k | 3 `f32`, 3 `i32` | mapping channel k: its vertices, and the faces' indices into them (0: vertex color) |
 | 8, 12 | strings and counts | of the preview voxel: names of channels and materials; the objects (below) |
@@ -4446,9 +5191,12 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   into voxels. `tests/fixtures/proxies.mesh.jsonl` holds the source mesh: the decoded file equals it face by face
   (positions, channels 1 and 3, smoothing groups, visible edges, material IDs), 8 vertices and 12 faces.
 - A material ID is one less than 3ds Max's, as elsewhere in the `.max` format.
-- The preview voxel holds faces unwelded, three vertices each, and not always all of them: 66 of the 68 in
-  `proxy_voxels.vrmesh`, 14 of the 48 in `proxy_cut.vrmesh`; their smoothing groups are 0. A reader takes the voxels
-  with flag 1 only.
+- The preview voxel holds a simplified mesh of the frame, not a part of its faces: 66 triangles for the 68 of
+  `proxy_voxels.vrmesh`, of which 64 are faces of the mesh, 14 for the 48 of `proxy_cut.vrmesh`, of which 2 are. In the
+  fixture files every one of its corners is a vertex of the mesh and the boxes of both are the same; the four files of
+  12 triangles have all of them in it. Its faces are unwelded, three vertices each. Channel 6 has smoothing groups 0, the
+  first material ID 0 and the material ID in the second; there is no mapping channel. A reader of the mesh takes the
+  voxels with flag 1 only.
 - `tests/fixtures/proxy_voxels.mesh.jsonl` holds 3ds Max's own mesh of each node of `proxy_voxels`; the three decoded
   files equal it face by face, in its order of vertices and faces (maxdrop-r9a.4):
 
@@ -4469,6 +5217,17 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   each object in voxels of its own (`proxy_voxels.vrmesh`: one each).
 - A voxel has the mapping channels its mesh has: the pyramid of `proxy_voxels.vrmesh` has none, the sphere only
   channel 1. In 3ds Max's mesh such a voxel's faces have `(0, 0, 0)` at every corner in a channel that another voxel has.
+- 3ds Max's two hidden map channels, -1 (vertex illumination) and -2 (vertex alpha), are stored by the same rule: 1000 +
+  k and 2000 + k give 999 with 1999 and 998 with 1998. `proxy_hidden.vrmesh` is V-Ray's export of a box with both
+  (`proxy_layouts`), and V-Ray's mesh of it has them again, corner by corner; channel 8 does not name them. MaxDrop
+  leaves out every 1000 + k and 2000 + k with k from 990 up (3ds Max's channels end at 99) and reads the rest. Six local
+  files have such channels: 999 in two, 998 in two, 997 and 998 in two. With them left out all six equal V-Ray's mesh in
+  vertices, faces and the mapping channels from 0 up (seen only in files not committed; 997: [Open](#open)).
+- Of the two material IDs of channel 6, V-Ray takes the second, the `i32`: `proxies.vrmesh` with the first at 0 and the
+  second at 0 to 11 shows the IDs 1 to 12 (*probe*). The fixtures' are equal. In 8 of 304 local files of version
+  `0x1000`, all without channel 3, they are not, and V-Ray's IDs are the second on every face (seen only in files not
+  committed). MaxDrop reads the second. The mesh it makes has 16 bits for an ID: a face whose ID is below 0 or above
+  65535 gets the first material, with a line (what V-Ray does with one is not measured).
 - Channel 7 is a forward difference: the move over the next 8 ticks, scaled to a frame, at 25, 30 and 60 frames per
   second (*probe*). In `proxy_frames.vrmesh` a width that grows by 2 a frame and a height that grows by 10 give 1 and 10.
 - Channel 8: a `u32` count and as many names of mapping channels (`vray_max_channel_0`...), `u32` 0, `u32` 1, a `u32`
@@ -4484,15 +5243,68 @@ fixtures has 71 to 167 bytes, the 1 to 3 left over all 0: how such a rest counts
   numbers of tables, voxels and channels a limit, and several records may name one voxel.
 
 What MaxDrop reads of it (`maxdrop/reader/vrmesh.py`): the geometry voxels of one frame, their channels 0, 1, 6, 1000 +
-k and 2000 + k; not the preview, the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and
-channels 3, 8 and 12. Another version than 0x1000 is refused, and so is a file that does not start with `vrmesh` and a
-NUL, or one past 65,536 frames, 65,536 voxels in a frame, 256 channels in a voxel, 131,072 in a frame, 2^26 vertices or
+k and 2000 + k (k below 990); not the normals (4, 5: the smoothing groups carry the shading), the velocity (7) and
+channels 3, 8 and 12. The preview is read only for a proxy past the scene's budget, or for every one with the option
+*Proxies: Preview Meshes* ([above](#proxies)), instead of the geometry and under the same limits and checks: channels 0
+and 1 and the material IDs of 6, so its triangles are flat,
+all their edges visible, without mapping channels. The end of the file ends the voxel tables as a `u32` 0 does. Another
+version than 0x1000
+is refused, and so is a file that starts as neither layout does ("not a .vrmesh file of a layout MaxDrop reads"), or
+one past 65,536 frames, 65,536 voxels in a frame, 256 channels in a voxel, 131,072 in a frame, 2^26 vertices or
 2^27 face corners in the frame, the last two also counted over its mapping channels together. A caller's lower limit
 holds for the vertices and for the face corners, and three times over for the map vertices and the map corners of all
 channels together. All of that, each offset and each count is checked on the heads, before a channel is unpacked; a
 declared size over 1,032 times the packed one (more than deflate can give) is refused too, and unpacking stops one byte
 past the declared size. Two records that name one voxel, or voxels that overlap, are refused. A sum that does not hold
 is a line in the report, the mesh is read.
+
+### The older .vrmesh layout
+
+A file that starts with `vray` instead of `vrmesh` and a NUL. V-Ray 5.2 reads it like the newer one, MaxDrop too,
+with the same limits and checks. Four bytes are a weak sign (a text can start with them): the offset behind them has to
+lie in the file, or the file is refused, in a scene and in a scene pack. `proxy_layouts` shows a
+VRayProxy of one, `proxy_old.vrmesh`. That file is derived: `tools/fixtures/old_vrmesh.py` rewrites `proxies.vrmesh`, for
+nothing here writes the layout as downloaded files have it. V-Ray's own mesh of it (`FixtureLayoutOld` in
+`proxy_layouts.mesh.jsonl`) equals the one of `proxies.vrmesh` (`FixtureProxy` in `proxies.mesh.jsonl`): 8 vertices, 12
+faces, 0 differences.
+
+| | Version `0x1000` | The older layout |
+|---|---|---|
+| Head | `vrmesh` and a NUL, `u32` version, `u64` offset of the voxel tables: 19 bytes | `vray`, `u64` offset of the voxel table: 12 bytes, no version |
+| First voxel | at 19 | at 12 |
+| Voxel table | one per frame, then a `u32` 0 | one, which ends the file: no `u32` 0 after it |
+| Channel flags | the low bits, `0x10` where compressed, `0x400` | the low bits alone |
+| Channel data | mostly zlib streams | as it is |
+| Preview voxel | channels 0, 1, 6, 8, 12 | channels 0 and 1 |
+
+Records, channel heads, the order of a voxel's parts, the sums, the meaning of the channels and the order in which
+3ds Max joins the voxels are those of [The .vrmesh file](#the-vrmesh-file).
+
+Seen only in files not committed (maxdrop-0nh.3): 153 local files of 27 scenes, every byte of each in its place in this
+layout, all of this one variant.
+
+- One table, one preview voxel at its end, 1 to 154 geometry voxels (one in 53 files; 2,122 in all), which follow each
+  other from byte 12 to the table without a gap.
+- A geometry voxel has the channels 0, 1, 6, 3, its mapping channels in pairs, 4, 5, in this order. Mapping channel 1 in
+  2,119 of them, 0 in 332, 2 to 5 in 2 to 23 of them, none in 3. No velocity (7), no names (8, 12).
+- V-Ray 5.2's whole mesh of each file, in an empty scene, against the decode: 153 files, 25,562,778 vertices, 26,318,107
+  faces, 92,372,064 map corners, 0 differences (vertices, faces, smoothing groups, visible edges, material IDs, map
+  corners). In three files map coordinates are not a number, in V-Ray's mesh too (1,721,104 corners); of these files its
+  mesh has one map vertex more than the file, and a 0 where one of them has -0 (24 corners).
+- The visible edges' word of channel 6 has bits above 4 in 81 files (16 in 10 of them, 64 in 69, 4096 in 6). V-Ray's
+  visible edges are bits 1, 2 and 4 alone.
+- Three of the 18,016 sums do not hold, one each in three files; V-Ray shows the files all the same.
+- The bounding box in the preview's record is that of the geometry voxels in 18 files, in the other 135 one of another
+  place, often of another size too. A geometry voxel's is exactly that of its vertices.
+
+V-Ray 5.2 also reads a `vray` file with what the newer layout has: compressed channels, the flag `0x400`, the five
+channels of its preview, a `u32` 0 after the last table or none, two tables for two frames (scratch files made from the
+fixtures: *probe*). A reader needs no more than the other head: flags and tables say the rest, the end of the file ends
+the tables like a 0. MaxDrop reads all of these (tests/unit/test_vrmesh.py writes such files).
+
+What writes it: nothing in V-Ray 5.2 starts such a file. `vrayMeshExport` has no argument for it (it takes an unknown
+one without a word), `ply2vrmesh` no option. `ply2vrmesh -append` onto a file that starts with `vray` keeps that head,
+but adds compressed channels, the flag `0x400`, a `u32` 0 at the end and its own command line (all *probe*).
 
 ### The .cgeo file
 
@@ -4804,6 +5616,7 @@ it to the measured heights within 0.05 mm on every `FixtureDVMtl*` and `FixtureD
   Corona's levels: world space.
 - The box is that of the described mesh, which lies below the modifiers kept as Blender modifiers; the measured one is of
   the whole stack.
+- A VRayPlane counts as no object (maxdrop-0nh.39): the size of its square is MaxDrop's own, and it has no UVs.
 - With the heights go the number of objects, the longest move of any, the mean edge of the coarsest mesh (halved by each
   viewport level of a smoother kept as a modifier) and the smallest and largest scale of any axis, for the choice of the
   method.
@@ -5320,6 +6133,7 @@ picker and Material Editor switches off).
 
 - `3ds Max Version` 22 is 3ds Max 2020 (the oracle's `max_version`); the release year is the major version + 1998
   from version 10 (3ds Max 2008) on. Corpus scene A: `17.00` saved as `14.00`, scene B: `22.00` saved as `20.00`.
+  Local files also have a decimal comma (`11,0`, `16,00`), read the same.
 - `\x05SummaryInformation` holds the thumbnail (property 17), the dates, the last author (8) and property 34,
   both the user name, and a revision. The reader takes nothing from it.
 - The user and computer name (Render Data, the author fields), the names and the paths are never returned by the
@@ -5367,8 +6181,8 @@ transient, `0x100` P_NO_REF, `0x200` P_OWNERS_REF), `u32` unknown, then:
 | 1 int, 4 bool, 12 time, 13 radio button, 19 index | `i32` | every fixture |
 | 2 color, 3 point3, 10 hsv | 3 x `f32` (colors 0..1) | every fixture |
 | 22 point4, 23 float color with alpha | 4 x `f32` | standard_physical (Physical Material colors) |
-| 8 string | `u32` byte count, UTF-16LE with a terminating NUL; count `0xFFFFFFFF` = none | vray_wrappers `names`; Standard's `shaderByName` is stored as none (3ds Max reports it from the shader) |
-| 9 file name | `i32`: -1 none, -2 the asset follows as the next sibling `0x000F{0x0002: 16-byte asset id}` | vray_maps (the Bitmap's `fileName` is transient; its file is the bitmap's asset) |
+| 8 string | `u32` byte count, UTF-16LE with a terminating NUL (8-bit in a `0x000E` entry); count `0xFFFFFFFF` = none | vray_wrappers `names`; Standard's `shaderByName` is stored as none (3ds Max reports it from the shader) |
+| 9 file name | `i32`: -1 none, -2 the asset follows as the next sibling `0x000F{0x0002: 16-byte asset id}`; above 0 the byte count of a path in its place ([Asset metadata](#asset-metadata)) | vray_maps (the Bitmap's `fileName` is transient; its file is the bitmap's asset) |
 | 16 bitmap | `u8` (1: set), the data follows as the next sibling `0x0003{0x1201, 0x1260{0x0002: asset id}}` | vray_maps, standard_physical (Bitmap parameter 13) |
 | 20 matrix3 | 12 x `f32`, rows 1 to 4 (row 4 = translation), then a `u32`: the Matrix3 flags (7 = identity), as a modifier context's `0x2510`; read as four rows of four without the flags | stack_edits (Edit Poly parameter 13, the identity) |
 | 14 material, 15 map, 17 node, 18 reference target, 21 ParamBlock2 | with P_OWNERS_REF or P_NO_REF an `i32` object index (-1: none); otherwise no value | below |
@@ -5386,7 +6200,8 @@ Reference parameters, checked against the oracle's targets on every fixture:
   of the fixtures (Checkers 82 of 85, Bitmaps 42 of 55, Gradients 5 of 7, Noises 15 of 17), the owner's slot 0 in the
   others, the object 3ds Max reports (maxdrop-zuw.3, corona_lights' two Checkers): `owner_slots.py` keeps slot 0 for it,
   and a parameter a valid `0x0013` does not list takes that slot under the rule below. Dent's `coords` (9, procedurals)
-  is the same: stored -1, the oracle's target is an XYZGen, which the map holds at slot 0 (maxdrop-zuw.4.1).
+  is the same: stored -1, the oracle's target is an XYZGen, which the map holds at slot 0 (maxdrop-zuw.4.1). So is
+  VRayEdgesTex' (1), in its block 10, which has no `0x0013` at all (maxdrop-0nh.31).
   `tests/unit/test_materials_coords.py` compares every one with the oracle's target (maxdrop-zuw.4.25).
   A file saved in the 3ds Max 2012 format (format 14000, corpus scene A) has no `0x0013` in any block, and some
   stored indices are -1 although 3ds Max reports the map set (Color Correction `map`, Mix `map1` / `map2` /
@@ -5447,9 +6262,11 @@ Transient parameters are mostly not stored (VRayMtl: 25 of the 80 parameters of 
 (VRayMtl's alias 56 in block 5, VRayBlendMtl `blend_0`...): the parity test does not compare transient
 parameters. A block may store no entry at all (Standard's dynamics block, 4).
 
-The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 1, 2, 3 or 6; 1 on every
+The old ParamBlock (class `(8, 0)`): `0x0001` `u32` count, `0x0005` `u16` (unknown: 0 to 3, 5, 6, 14 or 102 in the fixtures; 0 on a Pyramid's, a
+ChamferCyl's and the interpolation block of most shapes, 1 on every
 Noise, Taper and Twist block of stack_basic and stack_noise), then per
-parameter a `0x0002` container: `0x0003` `u32` index, an empty `0x0004` on some (unknown), and the value chunk
+parameter a `0x0002` container: `0x0003` `u32` index, an empty `0x0004` on some (on a primitive's: the animatable
+ones, primitives_2017), and the value chunk
 `0x0100` + ParamType: `0x0100` float, `0x0101` int, `0x0104` bool (fixtures: the Bitmap's Placement and Output,
 the Standard material's sampler), `0x0103` point3 (3 `f32`: stack_noise's Noise strength, [Noise](#noise));
 `0x0102` color follows the SDK's ParamType, no fixture has it.
@@ -5628,7 +6445,7 @@ The maps of texmap_rules (block 0 each; `convert/texmaps/`):
 
 Checker (maxdrop-o53.1.4, calibrated by maxdrop-o53.3.9) is a Mix of its two sides (map k when set and on, else color k)
 by a pattern leaf: 0.5 + 0.5 Sx Sy, S the square wave of each axis (+1 where floor(2x), floor(2y) is even) through a box
-filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then tiled (`checker_uv`,
+filter soften of a tile wide, (x, y) the UV its UVGen places, turned about the tile center and then tiled (`placed_uv`,
 every UVGen's order: a Bitmap's, a VRayBitmap's and a Gradient's since maxdrop-o53.3.12). Measured on the procedurals
 samples ("The procedural maps", below): 2 squares per tile and axis, color 2 on the square at the placed origin, the
 order of tiling and angle, soften 0.3 at tiling 1; the offset's place (subtracted before the tiling) on the gradients
@@ -5837,7 +6654,7 @@ CoronaLegacyMtl, CoronaBitmap and CoronaNormal.
 | CoronaRaySwitchMtl `(0x6816116A, 0xABE651DE)` | 1600 giMtl, 1601 reflectMtl, 1602 refractMtl, 1603 directMtl, 1610-1613 their switches; Corona 12 renders nothing to the camera (alpha 0) for a directMtl empty or switched off, whatever giMtl holds (maxdrop-6n0.6.4) |
 | CoronaSelectMtl `(0xC74E9F94, 0xC319F213)` | 311 mtlCount, 312 materials (table), 313 selected (zero-based: its default is 0) |
 | CoronaLightMtl `(0x53B7717A, 0x500D5093)` | 110 intensity, 111 texmap, 112 texmapOn, 113 color, 150 opacityTexmap, 151 opacityTexmapOn, 168 twosidedEmission |
-| CoronaBitmap `(0xABBA5784, 0x65484244)` | 101 filename (asset), 103 uvwChannel, 105 uvwScale, 106 uvwOffset (point3), 107 filteringBlur, 108 / 109 tilingU / V (0 none, 1 repeat, 2 mirror), 114 realWorldScale, 117 monoChannelOutput, 118 rgbChannelOutput (1 alpha as gray), 119 clippingOn, 120 clippingMode (0 crop, 1 place), 121-124 clipping u, v, width, height, 125 gamma (-1 automatic), 129 wAngle (radians), 130 uAngle (the U offset times 2 pi, kept in step by Corona); its Output part at slot 1 |
+| CoronaBitmap `(0xABBA5784, 0x65484244)` | 101 filename (asset), 103 uvwChannel, 105 uvwScale, 106 uvwOffset (point3), 107 filteringBlur, 108 / 109 tilingU / V (0 none, 1 repeat, 2 mirror), 114 realWorldScale ([on](#real-world-scale-measured), 105 is a size), 117 monoChannelOutput, 118 rgbChannelOutput (1 alpha as gray), 119 clippingOn, 120 clippingMode (0 crop, 1 place), 121-124 clipping u, v, width, height, 125 gamma (-1 automatic), 129 wAngle (radians), 130 uAngle (the U offset times 2 pi, kept in step by Corona); its Output part at slot 1 |
 | CoronaColor `(0x68426DCA, 0x372362D4)` | 50 method (0 color, 1 HDR color, 2 temperature, 3 hex), 51 temperature (K), 52 color, 56 alpha, 57 multiplier, 58 colorHdr, 59 hexColor |
 | CoronaMix `(0x6847286F, 0x3FFFAAB4)` | 200 mixOperation (0 add, 1 subtract, 2 multiply, 3 divide, 4 minimum, 5 maximum, 6 mix, 7 gamma, 8 difference, 9 screen, 10 overlay, 11 color dodge, 12 color burn, 13 linear burn, 14 linear light, 15 soft light, 16 hard light, 17 vivid light, 18 pin light, 19 hard mix, 20 exclusion: Corona's Mix Operation list), 201 mixAmount, 202 / 203 multiplierTop / Bottom, 204 / 205 offsetTop / Bottom, 206 / 207 texmapTop / Bottom, 208 / 209 colorTop / Bottom, 210 texmapMix, 211 / 212 / 213 switches of the mix, top and bottom maps, 214 mixInSRgb |
 
@@ -6222,7 +7039,7 @@ script write the same bytes. A 3D map (Dent) is sampled on renderMap's plane, no
 |---|---|---|
 | Checker `(0x200, 0)` (a map: Multi/Sub-Object has the same ClassID among the materials) | 0 coords (a Placement, UVGen `(0x100, 0)`), 1 block 0, 2 map1, 3 map2 | 0 soften, 1 color1, 2 color2, 3 map1, 4 map2 (owner slots 2 and 3, the fixture's `0x0013`), 5 map1Enabled, 6 map2Enabled, 7 coords |
 | Gradient `(0x270, 0)` | 0 coords, 1 block 0, 2-4 map1-3, 5 output | 0-2 color1-3, 3-5 map1-3, 6-8 their switches, 9 color2Pos (a fraction), 10 gradientType (0 linear, 1 radial), 11 noiseAmount, 12 noiseType, 13 noiseSize, 14 noisePhase, 15 noiseLevels, 16-18 the noise thresholds low, high, smoothing, 19 coords, 20 output (`0x0013`: {3: 2, 4: 3, 5: 4, 20: 5}) |
-| Gradient Ramp `(0x1DEC5B86, 0x43383A51)` | 0 coords, 1 an old ParamBlock (not a ParamBlock2), 2 output, 3 its flags (`This_Data`, below) | the old ParamBlock, 11 parameters without names in the oracle: 0 Gradient_Type (an int), 1 noise amount, 2 size, 3 phase, 4 Noise_Type (an int), 5 levels, 6-8 thresholds low, high, smoothing, 9 an int (4 as created, not read), 10 not read |
+| Gradient Ramp `(0x1DEC5B86, 0x43383A51)` | 0 coords, 1 an old ParamBlock (not a ParamBlock2), 2 output, 3 its flags (`This_Data`, below) | the old ParamBlock, 11 parameters without names in the oracle: 0 Gradient_Type (an int), 1 noise amount, 2 size, 3 phase, 4 Noise_Type (an int), 5 levels, 6-8 thresholds low, high, smoothing, 9 an int (4 as created, not read), 10 Source_Map_On, not read |
 | Dent `(0x218, 0)` (a 3D map: XYZGen coords) | 0 coords, 1 block 0 | 0 / 1 map1 / map2, 2 / 3 color1 / color2, 4 / 5 their switches, 6 size, 7 strength, 8 iterations, 9 coords |
 
 Dent is the map class procedurals leaves without a rule on purpose: a legacy 3D map outside M6, for the check that
@@ -6247,8 +7064,10 @@ FixtureProcedurals):
   coords are that UVGen class: maxdrop-o53.3.12 places them S R as well (`placed_uv`, the builder's `uv_transform`: two
   Mapping nodes when an angle is set, the turn about (0.5, 0.5) + offset, then the tiling). No committed Bitmap has
   unequal tiling with an angle and a render to check it against (vray_maps' bitmaps have both, no render): the order is
-  the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, keeps R S (one node; its
-  order with unequal tiling and an angle not measured).
+  the Checker's and Gradient Ramp's, not measured on a Bitmap. A CoronaBitmap, not a UVGen, kept R S
+  until maxdrop-0nh.17. Measured since (maxdrop-0nh.8,
+  [Real-world scale](#real-world-scale-measured)): S R on a Bitmap with real-world scale, and on a CoronaBitmap with
+  it and without, which MaxDrop now places so.
 - Soften: on the stored colors, FixtureCheckerSoft is color 1 + (color 2 - color 1) p, p = 0.5 + 0.5 Sx Sy, S(a) =
   (T(a + s) - T(a - s)) / (2 s), T(a) = |2 fract((a - 1) / 2) - 1| (Blender's PINGPONG at scale 1), a = 2x or 2y, s
   the soften: a box filter soften of a tile wide across each edge, the two axes multiplied (at a corner the cell
@@ -6279,7 +7098,7 @@ and `gradients_gamma.maps.jsonl` as procedurals writes its samples, from the sav
 - FixtureGradientTiledLinear (U / V tiling 2, offset (0.37, 0.13)) and FixtureGradientTiledRadial (tiling 2, offset
   (-0.12, 0.38); the offsets keep every cell center 0.05 from a seam under each candidate below) are within 0.004 /
   255 on every cell of (x, y) = (0.5, 0.5) + S ((u, v) - (0.5, 0.5) - offset), wrapped to the tile (fract): the offset
-  subtracted before the tiling, as `checker_uv` places it. The other candidates (the offset added, or added or
+  subtracted before the tiling, as `placed_uv` places it. The other candidates (the offset added, or added or
   subtracted after the tiling; a mirror or a clamp in place of fract) are 151.9 / 255 off or more on the linear one;
   on the radial one, symmetric about the tile center, a mirror fits as well.
 - FixtureGradientGammaFlat, three 128 swatches, reads 0.501961 on every cell, the internal value of a 128 swatch
@@ -6292,8 +7111,9 @@ and `gradients_gamma.maps.jsonl` as procedurals writes its samples, from the sav
   cell, 238 of 256 cells over 2 / 255: the noise moves each point along the ramp, by a pattern of its own.
 
 Gradient Ramp keeps its flags outside any parameter block, in JData objects of its own (all superclass `0x200`,
-DLL Digilib): a reader decode is needed (maxdrop-o53.3.4 leaves Gradient Ramp out of M6: its layout is in the notes of
-the M10 probe maxdrop-0nh.1). Reference 3, `This_Data`
+DLL Digilib). `gradient_ramp` (`maxdrop/reader/materials.py`, maxdrop-0nh.23) reads them: the interpolation type and,
+per flag, color, position, interpolation and map, each value at frame 0; a ramp with fewer than 2 flags or more than
+256, or with a part missing, of another class or out of range is refused whole. Reference 3, `This_Data`
 `(0x46D56AA8, 0x1A0703D4)`, references at 0 a `Gradient_GradCtlData` `(0x54396DB6, 0x09715D1D)`, whose references
 are:
 
@@ -6434,6 +7254,476 @@ Open: leaf `0x0010`; the order in which an angle on several axes rotates (the fi
 blur does (renderMap with `filter:false` does not blur); which point Object XYZ and World XYZ take on a mesh
 (object or world space, measured by renders, not by renderMap).
 
+### Gradient Ramp's curves, Tiles, Speckle, Smoke, Splat and Stucco
+
+procedurals_more (3ds Max 2020, gamma off; maxdrop-0nh.6) has one box per map, 21 maps of six classes; MaxDrop has a
+rule for Gradient Ramp and Tiles. `procedurals_more.maps.jsonl` has a line per box from the saved file loaded again,
+laid out as procedurals': 16 x 16 samples for Gradient Ramp and Tiles, 64 x 64 with `grid`, `footprint` (extent 10) and `stats`
+for the other four. Two keys are new. A 2D map has `lines`, finer rows and columns of the same renderMap: `along` (`u`
+or `v`, the axis that runs), `at` (the other coordinate), `samples` (`[u, v, r, g, b]`); 64 along u at v 0.3125 for a
+ramp, 256 along u at v 0.0625 and 0.3125 and 256 along v at u 0.0625 for a Tiles. FixtureRampNormal has `sphere`: the
+Scanline renderer's 32 x 32 image of a sphere the script makes after the load, seen along -z without perspective,
+self-illuminated by the map, `[x, y, r, g, b]` per pixel, x and y in radii from the sphere's center, up to 0.95.
+Everything below holds on the stored values (0 to 1), and an error is the largest over every sample named.
+
+A Gradient Ramp's flags, their order (of creation, not of position) and the codes of the interpolations (a flag's are
+one lower than the ramp's: Ease In is 0 on a flag, 1 on the ramp) are in [The procedural
+maps](#the-procedural-maps-checker-gradient-gradient-ramp-and-dent).
+
+**Gradient Ramp: the interpolations.** Between two neighboring flags of colors A and B, t = 0 at the first and 1 at
+the second, the color is A + (B - A) w(t), w by the first flag's interpolation (the last flag's has no segment):
+
+| Interpolation | w(t) | Fixture | Error, 64 samples along u |
+|---|---|---|---|
+| Ease In | t^(ln 0.35 / ln 0.5) = t^1.5146 | FixtureRampEaseIn | 0.0042 / 255 |
+| Ease In Out | -8.1 t^3 + 4.5 t^2 + 0.6 t up to t = 1/3; 5.4 (t - 0.5)^3 + 0.45 (t - 0.5) + 0.5 up to 2/3; then 1 - w(1 - t) | FixtureRampEaseInOut | 0.0042 / 255 |
+| Ease Out | t^(ln 0.65 / ln 0.5) = t^0.6215 | FixtureRampEaseOut | 0.0040 / 255 |
+| Linear | t | FixtureRampBox, FixtureRampSpiral, FixtureRampMap | 0.0041 / 255 |
+| Solid | 0 | FixtureRampSolid | 0.0001 / 255 |
+| Custom | each flag's own | FixtureRampCustom (Ease In Out, Linear) | 0.0042 / 255 |
+
+The 16 x 16 samples give the same (at most 0.0039 / 255): 0.004 / 255 is one step of the 16 bits renderMap keeps. Ease
+In Out is the uniform Catmull-Rom spline through 0, 0.4, 0.6 and 1 at t = 0, 1/3, 2/3 and 1, its end points doubled.
+
+**Gradient Ramp: the types.** The position along the ramp, from the placed UV:
+
+| Type | Position | Fixture | Error |
+|---|---|---|---|
+| 1 Box | 2 max(\|u - 0.5\|, \|v - 0.5\|) | FixtureRampBox | 0.0040 / 255 |
+| 8 Radial | min(2 sqrt((u - 0.5)^2 + (v - 0.5)^2), 1) | procedurals' FixtureRampRadial | 0.0039 / 255 |
+| 9 Spiral | fract(atan2(v - 0.5, u - 0.5) / 2 pi - 0.25): 0 straight up, rising counter-clockwise | FixtureRampSpiral | 0.0039 / 255 |
+| 6 Normal | N . V, the cosine of the angle between the normal and the view: 1 facing, 0.40 the lowest measured | FixtureRampNormal, its `sphere` | 0.106 / 255 over 256 pixels |
+
+renderMap has no surface: what `samples` and `lines` give for Normal is not the map. The sphere was seen without
+perspective and from its front only: whether V is the ray's or the camera's direction, and what a face seen from
+behind gives, are not measured.
+
+**Gradient Ramp: a noise and a map in a flag.** FixtureRampNoise (amount 0.25, size 1, regular) moves the position by a
+noise of its own: up to 0.130 of the ramp, 0.035 on the mean cell (four of the 256 cells are clipped at an end), 219
+cells over 2 / 255 from the ramp without it. No formula. A flag's map takes the place of the flag's color, point by
+point, and the interpolation goes on from there (FixtureRampMap, a Checker in the middle flag: 0.0041 / 255). That map
+hangs below the flag's `JSubtex`; the reader gives it as one of the ramp's sub-maps. The old ParamBlock's parameter 10
+is `Source_Map_On` (a one-change save, not committed).
+
+*What MaxDrop draws* (maxdrop-0nh.24, `maxdrop/convert/texmaps/maps_ramp.py`): the position as nodes on the UV the
+coords place (turned, tiled, then wrapped to the tile), for Normal 1 - the `Facing` of a Layer Weight node (|N . V|, V
+the ray's direction: what a perspective view and a back face give in 3ds Max is not measured), its coords unread; then a
+Color Ramp of the flags by position. Where a segment is not Linear, a Float Curve before the Color Ramp bends the
+position to p + (p' - p) w(t) between the flags at p and p'. With a map on a flag, Mix(Mix(side 1, side 2), side 3) and
+so on, each by a Float Curve of the position. With the gamma off on the stored values under a Gamma node, as a Gradient;
+with the gamma on, on the linear colors, which is measured on a Gradient, not on a ramp.
+
+Rendered in Blender 5.2 as built by the importer (Cycles, one quad per sample, Normal on a sphere without perspective; a
+scratch script, not committed), the largest difference from the fixtures' samples:
+
+| Ramp | Error | Ramp | Error |
+|---|---|---|---|
+| FixtureRampLinear (Ease In, Solid) | 0.70 / 255 | FixtureRampCustom | 0.65 / 255 |
+| FixtureRampRadial, FixtureRampTiled | 0.004 / 255 | FixtureRampBox, FixtureRampSpiral | 0.004 / 255 |
+| FixtureRampEaseIn | 0.34 / 255 | FixtureRampMap | 0.004 / 255 |
+| FixtureRampEaseInOut | 0.65 / 255 | FixtureRampNormal | 0.10 / 255 |
+| FixtureRampEaseOut | 0.44 / 255 | FixtureRampNoise (without its noise) | 33.0 / 255, mean 8.6 of `samples` and `lines` |
+| FixtureRampSolid | 0.73 / 255 | | |
+
+Blender reads a Float Curve from a table of 256 entries. Against the formulas at 4,096 points along u the curves are
+within 1.1 / 255 but in two places: an Ease Out is up to 2.5 / 255 off in the first 1 / 400 of the ramp, and a Solid
+flag's edge is a blend 1 / 256 of the ramp wide, just before the next flag. The more flags share the table, the further
+off: with 9 of them, black and white in turn, an Ease Out is up to 5.2 / 255 off right after a flag, an Ease In 0.4 and
+an Ease In Out 0.8; with 32 they are up to 18, 9.4 and 3.0 / 255 off, 1.2 / 255 or less at the mean point.
+
+- Noise is left out: a line, counted approximated.
+- A flag's map that converts to nothing: the flag's color, a line, counted approximated.
+- Two flags at one position: one flag when they are the same (4 of the 303 ramps the reader was run on, in 75 local
+  scenes, a count of its own beside the one below, have such a pair, at 0).
+  Which of two different ones comes first is not measured (no local ramp has them).
+- Two different flags at one position, another type than the five above, a ramp the reader refuses (none of the 303) and
+  more than 32 flags, what a Color Ramp holds (at most 23 locally), leave the first image below the map, with a line.
+
+**Tiles** `(0x64035FB9, 0x69664CDC)` (DLL `bricks.dlt`): references 0 coords (a UVGen), 1 an old ParamBlock, 2 the
+mortar's map (a one-change save, not committed), 3 the tiles' map. Its parameters have no names in the oracle. The
+fixture's own values tell 0 to 3, 5 to 7, 10, 12 and 21; the others are from one-change saves that are not committed:
+
+| Index | Parameter | Index | Parameter |
+|---|---|---|---|
+| 0 | Mortar_Color | 11 | Lock_Gap_Symmetry (nothing to do with the picture) |
+| 1 | Brick_Color | 12 | Fade_Variance |
+| 2 | Horizontal_Count | 13 | Edge_Roughness |
+| 3 | Vertical_Count | 14 | Show_Texture_Swatches |
+| 4 | Color_Variance | 15, 16 | Use_Row_Edit, Use_Column_Edit |
+| 5 | Vertical_Gap: along v, between courses | 17, 18 | Change_Row, Change_Column |
+| 6 | Horizontal_Gap: along u, between the tiles of a course | 19, 20 | Per_Column, Per_Row |
+| 7 | Line_Shift | 21 | Tile_Type, the preset: 0 Custom |
+| 8 | Random_Shift | | |
+| 9 | Holes | | |
+| 10 | Random_Seed | | |
+
+The picture follows the stored numbers, not the preset: eight presets given the same numbers draw the same (renderMap,
+not committed). Per axis, with N the count and h = gap / 100 in UV: the period is P = 1 / (N + h), and a tile
+fills [k P + h, (k + 1) P - h], so the mortar is 2 h wide and centered on each k P. Courses run along u and are
+counted from v = 0; every odd one is moved along +u by (0.5 - Line_Shift) P. A shift of 0.5 is thus a stack, 0 a
+running bond. Within an error of 0.0001 / 255 on all 256 + 768 samples of each:
+
+| Fixture | Type | Line_Shift | Count u x v | Gaps u, v |
+|---|---|---|---|---|
+| FixtureTilesStack | 5 | 0.5 | 4 x 4 | 2, 2 |
+| FixtureTilesRunning | 1 | 0 | 4 x 4 | 0.5, 0.5 |
+| FixtureTilesThird | 4 | 0.2 | 3 x 6 | 1, 4 |
+| FixtureTilesPlanks | 0 | 0 | 0 x 5 | 0.5, 0.5 |
+| FixtureTilesMap | 5 | 0.5 | 4 x 4 | 2, 2; a Checker as the tiles' map, sampled at the point itself |
+
+The same formula holds for a count or a gap of 0 (renderMaps of 512 x 512, black and white, not committed: every pixel
+of 11 maps, line shifts 0, 0.2 and 0.5): N = 0 on either axis or both has P = 1 / h, one tile longer than the UV tile,
+its mortar at the start of the courses the line shift does not move; h = 0 has no mortar on that axis, both 0 none at
+all. Only N = 0 with a gap of 0 on the same axis has no P: the map is all mortar.
+
+The pattern starts again in every tile of the placed UV (renderMap of a tiling, not committed): 1 / P is not a whole
+number, so there is a cut course and a cut tile at the seam. FixtureTilesVariance (fade variance 0.4): each tile has one
+gray, the tile's color times a factor of its own from the seed, 0.833 to 1.177 over the 16; a tile the seam cuts has it
+on both sides; the mortar keeps its color. No formula for the factors.
+
+*Blender's Brick Texture draws these layouts.* Rendered in Blender 5.2 (Cycles, a plane, one ray per sample point; a
+scratch script, not committed), none of the 1,024 samples of each of the four plain fixtures is off by more than
+2 / 255, and none of the 262,144 pixels of ten of the renderMaps above is on the wrong side. With hu and hv, Pu and Pv
+as above:
+
+| Input | Value |
+|---|---|
+| Vector | (su u, sv (v + Pv), 0), one row up, as Blender moves its even rows; the scales make the mortar as wide on both axes: su = 1, sv = hu / hv (1 for equal gaps). With hv = 0: sv = 100 / Pv, a mortar too thin to see; with hu = 0: su = 100 / Pu, sv = 1 |
+| Color1 and Color2, Mortar | both the tile's color, the mortar's |
+| Scale, Mortar Smooth, Bias, squash | 1, 0, 0, 1 |
+| Brick Width, Row Height | su Pu, sv Pv, each at most 100, the most the measured ones had (the v moved up by the height used) |
+| Mortar Size | su hu, or sv hv with hu = 0 (Blender's too is half the joint) |
+| Offset, frequency | (Line_Shift - 0.5) mod 1, 2 |
+
+The values of the fixtures: Stack width and height 0.24876, mortar 0.02, offset 0; Running 0.24969, 0.005, 0.5; Third
+0.33223 and 0.04139 with sv = 0.25, 0.01, 0.7; Planks 100 (200 cut) and 0.1998, 0.005, 0.5. The node does not start
+again at a UV tile (its Vector needs the fraction of the placed UV), and its random tint between Color1 and Color2 is
+not 3ds Max's variance.
+
+*What MaxDrop draws* (maxdrop-0nh.22): that node, `Fac` as the mask between the tiles' side (their color, or their map
+at the point itself) and the mortar's color, on the UV the coords place, turned and then tiled as a Checker's and a
+Gradient Ramp's are measured to be; with an angle that order is not measured on a Tiles. As built by the importer and
+rendered as above, none of the 1,024 samples of Stack, Running, Third, Planks and Map is off by more than 2 / 255.
+
+- A gap u of at most 1 / 10,000 of gap v is drawn as none; a count over 100,000 as that.
+- Where Brick Width is cut to 100 (a count u near 0), Offset is the distance of the moved courses' joint over the cut
+  width, or 0.5, none on the UV tile, when that joint is more than half of it away. With hu = 0, su is then 40 and the
+  first joint a hairline of 1 / 40 of the courses' mortar.
+- A mortar as wide as its period, 2 h (N + h) >= 1, and N = 0 with a gap of 0: the mortar's color alone.
+- Fade_Variance is approximated: the node's `Color`, one value per brick between Color1 = c (1 - s) and Color2 =
+  c (1 + s), c the stored color of the tiles, s = 0.443 Fade_Variance. At the fixture's 0.4 that is 0.823 to 1.177,
+  around the 16 measured factors; that s grows in proportion to the fade is assumed, no other fade is measured. Which tile gets
+  which value is Blender's, and a tile the seam cuts has two. On tiles with a map the fade is left out.
+- Color_Variance, Random_Shift, Holes, Edge_Roughness, a row or column edit and the mortar's map are left out, with a
+  line in the report each.
+
+**Speckle, Smoke, Splat and Stucco**, all in DLL `procmap.dlt`, references 0 coords (an XYZGen, as Noise's), 1 block 0,
+2 map1, 3 map2:
+
+| Class (ClassID) | Block 0 |
+|---|---|
+| Speckle `(0x62C32B8A, 0)` | 0 size, 1 / 2 color1 / color2, 3 / 4 map1 / map2, 5 / 6 their switches, 7 coords |
+| Smoke `(0x0A845E7C, 0)` | 0 size, 1 iterations, 2 exponent, 3 phase, 4 / 5 color1 / color2, 6 / 7 map1 / map2, 8 / 9 their switches, 10 coords |
+| Splat `(0x090B04F9, 0)` | 0 size, 1 iterations, 2 threshold, 3 / 4 color1 / color2, 5 / 6 map1 / map2, 7 / 8 their switches, 9 coords |
+| Stucco `(0x09312FBE, 0)` | 0 size, 1 thickness, 2 threshold, 3 / 4 color1 / color2, 5 / 6 map1 / map2, 7 / 8 their switches, 9 coords |
+
+The coords parameter is stored as -1 where the map was left as created: `reader/owner_slots.py` has no line for these
+classes, so the reader names no target there; reference 0 is it. The statistics (color 1 black, color 2 white):
+
+| Map | mean | std | feature length | feature length / size | samples at color 1 / color 2 |
+|---|---|---|---|---|---|
+| FixtureSpeckle (size 30) | 0.945 | 0.0853 | 0.826 | 0.028 | 0 / 55 % |
+| FixtureSmoke (size 2.5) | 0.142 | 0.0866 | 0.548 | 0.22 | 2 samples / 0 (at most 0.478) |
+| FixtureSplat (size 5) | 0.0281 | 0.148 | 0.201 | 0.040 | 94 % / 1.5 % |
+| FixtureStucco (size 2.5) | 0.0560 | 0.150 | 0.634 | 0.25 | 78 % / 0 (at most 0.910) |
+
+A Speckle evaluates at p / size, p scaled by its XYZGen's tiling (offset and angle not measured), and blends color 1 to
+color 2 by one gray: FixtureSpeckleTiled (size 20, tiling 2, other colors) at cell (i, j) is FixtureSpeckle's cell (3 i
++ 1, 3 j + 1) in its own colors within 0.0063 / 255 (441 cells). None has a formula here: a noise with a threshold
+fitted to the statistics, as Noise's and Cellular's were, would be an approximation.
+
+Seen only in files not committed (139 local scenes hold a class; maps counted as objects of the file):
+
+- Gradient Ramp, 304 maps in 75 scenes: Linear 255, Radial 29, Normal 13, Spiral 6, Box 1; interpolation Linear 278,
+  Solid 14, Custom 9 (each flag Linear), Ease In Out 2, Ease Out 1; 37 maps in 12 scenes with noise (amounts 0.03 to
+  0.25), 3 maps with a map in a flag; two to more than eight flags.
+- Tiles, 135 maps in 32 scenes: line shift 0.5 in most, 0 and 0.2; equal gaps in 111 maps, unequal in 15, one 0
+  in 9; a variance in 109 (mostly a fade of 0.05); a map on the tiles in 44, on the mortar in 1; a random
+  shift, a row or column edit in none; a count of 0 in 15.
+- Speckle, 99 maps in 53 scenes: size 0.001 to 0.254 (0.1 or 0.101 in 61), 2 in one scene; black and white in most; a
+  map in slot 1 in 3. Its features are 0.028 of the size, so at 0.1 a few thousandths of a file unit.
+- Smoke, 32 maps in 19 scenes; Splat 7 in 5; Stucco 6 in 4. All of them, and every Speckle, on Object XYZ.
+
+### VRayDirt, VRayCompTex and VRayEdgesTex, measured
+
+vray_utility_maps (3ds Max 2020, V-Ray 5.2 current, millimeters, gamma off; maxdrop-0nh.7) has one box per map: ten
+VRayDirt, ten VRayCompTex, five VRayEdgesTex. `vray_utility_maps.measured.jsonl` holds what V-Ray renders with them, from
+the saved file loaded again; tools/fixtures/vray_utility_maps.ms says what each key means. The setup: `3dsmaxbatch`,
+linear color mapping, gamma 1, clamp off, no GI, no lights, image filter off, bucket sampler with 16 rays a pixel and
+no adaptive ones, the maps' own subdivs (32) with the early termination off and the noise pattern locked, so two runs
+give the same bytes. A camera without perspective looks straight down on boxes made after the load. The control comes
+first: FixtureDirt on a flat floor is its unoccluded color, 0.784314, 0.392157, 0.196078.
+
+**VRayDirt** `(0x2F567899, 0x090D5EA4)`, block 0, its Output part in reference 1. The parameters measured here:
+
+| Id | Parameter | Id | Parameter |
+|---|---|---|---|
+| 0 | radius (world units) | 24 | mode: 0 ambient occlusion, 1 to 3 of reflections, 4 inner occlusion |
+| 1 | distribution | 7 | consider_same_object_only |
+| 8 | falloff | 11 | invert_normal (transient: not in a file V-Ray 5.2 saves) |
+| 12, 13 | occluded_color, unoccluded_color | 14, 15, 16 | the occluded color's map, its switch, its amount in percent |
+| 9, 10, 20 | the radius' map, its switch, its amount | 17, 18, 19 | the unoccluded color's map, its switch, its amount |
+| 2, 32 | subdivs, subdivs_as_samples (noise only) | | |
+
+The color is unoccluded + (occluded - unoccluded) W, W the mean over the directions w of the half sphere about the
+normal of (1 - t / radius)^falloff, t the distance to what the ray w meets, 0 where it meets nothing within the radius.
+A direction at the angle a from the normal is taken with a density proportional to cos(a)^distribution per solid angle,
+for a negative distribution to (1 - cos(a))^|distribution|. So distribution 1 with falloff 0, the defaults, is the cosine
+weighted share of the directions that are blocked within the radius. On a floor at the distance x from a high wall that
+share is (acos(q) - q sqrt(1 - q^2)) / pi with q = x / radius: 1/2 at the wall, 0 from the radius on.
+
+Sixteen strips parallel to the wall, 0.02 radii wide, at 0.05, 0.15 ... 1.55 radii; the largest error over the 48 values
+of a line, the formula integrated numerically and averaged over the strip's width:
+
+| Fixture | What differs | Error |
+|---|---|---|
+| FixtureDirt, FixtureDirtWide | radius 100, 400: the same values at the same share of the radius | 0.052 / 255 |
+| FixtureDirtUniform | distribution 0 | 0.072 / 255 |
+| FixtureDirtFalloff | falloff 1.5 | 0.009 / 255 |
+| FixtureDirtUniformFalloff | distribution 0, falloff 0.5 | 0.017 / 255 |
+| FixtureDirtGrazing | distribution -5 | 0.035 / 255 |
+| FixtureDirtInner | mode 4: a wall is not seen; on the top of a box, toward its outer edge, the wall's curve | 0.051 / 255 |
+| FixtureDirtInvert | invert normal, set before the save, which drops it: as FixtureDirt at the wall, nothing at an outer edge | 0.052 / 255 |
+| FixtureDirtSame | same object only: a wall of another object is not seen, one of the same mesh is | 0.052 / 255 |
+| FixtureDirtMaps | a map takes its color's place by its amount (50: half the color, half the map); a map of 0.5 on the radius at 50 makes it 0.75 of itself | 0.063 / 255 |
+
+From renders that are not committed: distributions 0.1, 2, 4, 5, 50 and -1 and falloffs 0.5, 1, 2 and 10 fit the same
+formula (at most 0.1 / 255); the radius' map counts by the mean of its three channels, and one of 2 doubles the radius;
+mode 4 sees through a thin object: a floor half a radius thick is occluded to 3/4 everywhere, which is the same
+formula; modes 1 to 3 leave the floor and its wall unoccluded seen from straight above; double_sided changes nothing at a
+wall or an edge. invert_normal does nothing in V-Ray 5.2, set by a script or read from a file (a made-up one that
+stores 11 as 1 with mode 0 loads with it off): the mode alone tells the inner occlusion.
+
+*In Blender* the Ambient Occlusion node has the same terms: Distance the radius, Inside mode 4, Only Local the same
+object only, its two results a mix of the two colors. Cycles describes it as cosine weighted with a hard end at the
+distance, which is distribution 1 with falloff 0; it has nothing for the other two.
+
+MaxDrop draws a VRayDirt that way (maxdrop-0nh.25): a mix of its two sides by 1 - AO. A falloff n is drawn as a hard end
+at 1 / (1 + n) of the radius: at the distance x from a wall a direction meets it at t = x / s, s its sine toward the
+wall, so the occlusion summed over x is radius x (the mean of s) / (n + 1), and that share of the radius keeps the sum.
+Another distribution is drawn as 1. Rendered as the fixtures were, in Cycles of Blender 5.2 with 64 samples, from the
+materials the import makes of vray_utility_maps: the same boxes, camera and strips, the Base Color as an emission. The
+values compared are the stored ones, before the closing Gamma node (which is off the sRGB curve by up to 0.009 more):
+
+| Fixture | Setup | Largest of the 48 values | Their mean |
+|---|---|---|---|
+| FixtureDirt, FixtureDirtWide | wall | 0.0006 | 0.0001 |
+| FixtureDirtInner | wall; outer edge | 0.0001; 0.0004 | 0.0000 |
+| FixtureDirtInvert | wall; outer edge | 0.0006; 0.0000 | 0.0001; 0.0000 |
+| FixtureDirtSame | wall of another object; of the same mesh | 0.0001; 0.0006 | 0.0000; 0.0001 |
+| FixtureDirtMaps | wall | 0.0002 | 0.0000 |
+| FixtureDirtUniform | wall | 0.043 | 0.009 |
+| FixtureDirtFalloff | wall | 0.051 | 0.006 |
+| FixtureDirtUniformFalloff | wall | 0.054 | 0.008 |
+| FixtureDirtGrazing | wall | 0.113 | 0.024 |
+
+By the two formulas, not rendered, the share W itself is off by this much (the mean of the sixteen strips, the worst
+one): falloff 0.5 to 2 with distribution 1 0.015 to 0.017, 0.08; falloff 5 0.011, 0.09; distribution 2 0.015, 0.04; 5
+0.042, 0.11; 10 0.062, 0.17; 50 0.099, 0.31 (V-Ray's falls off much sooner). The Ambient Occlusion node alone gives the
+same W on Blender 4.2 and 4.5 in Cycles. EEVEE draws another occlusion: seen from an angle W is 0.26 (5.2) to 0.38 (4.2,
+4.5) beside the wall, where 0.47 is right, and 0.07 at 0.35 radii for 0.28; it finds only what is in the picture, looks
+inside with Inside, and ignores Only Local.
+
+Not converted, the VRayDirt peeled to its unoccluded side as before: modes 1 to 3, a radius of 0 or less, a falloff
+below 0 (a line each); a normal, bump or displacement input at any depth, a dome light's texture (maxdrop-0nh.40) and a
+VRayDirt that stores no radius (none V-Ray saved), without one. Its Output part is applied to the mix as a Falloff's is
+(not measured on a VRayDirt).
+
+**VRayCompTex** `(0x20D9613E, 0x2AF82B3C)`, block 0, no other reference: 0 sourceA, 1 sourceB, 2 operator, 3 multiplier (in
+most local files not stored; not committed: a new map has 1). With the colors A and B and their alphas a and b:
+
+| Operator | Color | Alpha |
+|---|---|---|
+| 0 | A + B | a + b |
+| 1 | A - B | a - b |
+| 2 | \|A - B\| | \|a - b\| |
+| 3 | A B | a b |
+| 4 | A / B | a / b |
+| 5 | min(A, B) | min(a, b) |
+| 6 | max(A, B) | max(a, b) |
+| 9 | A (1 - b) + B b: B over A, B's color straight | 1 |
+| 10 | A (1 - b) + B: B over A, B's color premultiplied | 1 |
+
+Nothing is clamped in the map itself. The multiplier m moves from A to that result, color and alpha: A + m (result - A)
+(FixtureCompHalf, 0.5; a multiplier of 2 goes on past it, not committed). Two materials show what the alpha does: a
+VRayLightMtl of color C gives color x alpha + C (1 - alpha), unclamped, so a sum of two opaque maps comes out twice as
+bright (alpha 2) and their difference black (alpha 0); a VRayMtl's diffuse color D gives color + D (1 - alpha), the
+color, the alpha and the sum each held to 0 to 1. These two lines and the table hold on every number of the ten
+fixtures within 0.0007 / 255. With opaque maps operators 0, 3 to 6, 9 and 10 leave nothing of D, and 9 and 10 are B
+alone; 1 and 2 have alpha 0 then, so all of D is added to them. Not committed: an empty source counts as black with
+alpha 0 (operators 0, 9 and 10 give the other source, 3 and 5 nothing); operators 7 and 8 gave white for one pair of
+colors, 11 and 12 nothing. No local scene holds one of these four.
+
+*In Blender*: the Mix node's Add, Subtract, Difference, Multiply, Divide, Darken and Lighten with a factor of 1 for 0 to
+6, a mix by B's alpha for 9, that plus math nodes for 10, and one more mix from A by the multiplier. The alpha is not in
+them: D under 1 and 2, and the brightness in a light material, need nodes of their own or a line in the report.
+
+MaxDrop draws a VRayCompTex that way (maxdrop-0nh.26), on the values V-Ray holds (stored with the gamma off, under one Gamma
+node), nothing clamped, the mean taken after the operation in a float input. The ten imported fixtures as a flat emission
+in Cycles of Blender 5.2 give the table's colors within 0.00002, and so do the same operators as nodes over an image of
+A's color; a channel below 0 renders as 0 there, on a diffuse surface too. Its choices where nothing is measured:
+
+- a divisor of 0 leaves A, as Blender's Divide does;
+- b under 9 and 10: a VRayColor's own alpha, held within 0 to 1; a Bitmap's or VRayBitmap's image alpha, with a line; 1 for
+  any other map, so B alone. The alpha comes from the Image Texture node that draws the color: EEVEE gives an sRGB
+  image's color already times its alpha from a node whose Alpha is not used (an alpha of 0.5 under operator 9: 0.55
+  instead of 0.70), Cycles does not;
+- a multiplier outside 0 to 1 is drawn at the nearer end, with a line, though V-Ray goes on past it;
+- another operator, a source that is not set and a scene that renders with Corona stay the first bitmap below, with a line,
+  a normal map's normal slot without one;
+- as a dome light's texture (maxdrop-0nh.40) it is the first bitmap below too, with a line: a World shows an image, not a
+  graph. Two local scenes have one there, operator 3 of an image in spherical mapping and a white VRayColor, where that
+  image is the whole color; what another color, operator or multiplier does to it is lost. Of several bitmaps below it is
+  the first in reference order. The environment slot, the overrides and a Skylight take an image only from a Bitmap or a
+  VRayBitmap itself, so none from below a VRayCompTex or a VRayDirt.
+
+The alpha is not converted: a line under operators 1 and 2 at the root of a slot (D is missing), and one on a VRayLightMtl
+whose texmap is a VRayCompTex of operator 0 to 6 (the alpha of 9 and 10 is 1).
+
+**VRayEdgesTex** `(0x275B64B5, 0x10D60363)`: reference 0 its coords (a UVGen), reference 1 its block, of block id **10**:
+
+| Id | Parameter | Id | Parameter |
+|---|---|---|---|
+| 0 | thickness | 7 | roundedCorners_raytraced |
+| 1 | coords | 8 | roundedCorners_sameObjectOnly |
+| 2 | HiddenEdges | 9 | roundedCorners_mode |
+| 3 | pixelWidth | 10 | roundedCorners_radius (transient: a script reads the thickness there, the file stores 0) |
+| 4 | widthType: 0 world units, 1 pixels | 11, 12, 13 | the thickness' map, its switch, its amount in percent |
+| 5 | edgesColor | | |
+| 6 | showSubtriangles | | |
+
+As the other maps' coords, parameter 1 is stored as -1 where the map was left as created: `reader/owner_slots.py` has its
+line, reference 0 (maxdrop-0nh.31). In a color slot it draws the visible edges in edgesColor, sharp, and black
+between them (not committed: with alpha 0, a VRayLightMtl's own color shows there):
+
+| Fixture | Width type | Line on an edge inside a flat face | On an outer edge |
+|---|---|---|---|
+| FixtureEdgesWorld | 0, thickness 8 (pixel width 3) | 16.0 units at two image sizes: twice the thickness | half |
+| FixtureEdgesPixels | 1, pixel width 6 (thickness 5) | 6.00 pixels at two image sizes: the pixel width | half |
+| FixtureEdgesMap | 0, thickness 8, a map of 0.5 on it | 8.0 units | half |
+
+In a bump slot it rounds the edges of the shading instead: the normal turns from the thickness on, measured from the
+edge, to halfway between the two faces at the edge. On a box (90 degrees) with thickness 20 the turn is close to linear, 45
+degrees x (1 - distance / thickness) within 1.4 degrees, 41.4 degrees at 1.17 units from the edge, 0 beyond 20
+(FixtureEdgesRound). The width type and the pixel width do nothing there: FixtureEdgesRoundPixels, type 1 with pixel
+width 3, gives the same numbers, and so does the bump amount (30 and 100; not committed: 1 too, and 0 switches it off).
+Not committed: the rounding goes through a VRayCompTex (operators 0 and 3), a Composite's first layer, a Mix' first map
+and a VRayNormalMap's bump map unchanged; HiddenEdges on draws the triangles' diagonals too; a new map has width type 1.
+
+*In Blender*: the Bevel node, its Radius fitted below, on the Normal of the shader (Cycles only; EEVEE has none); for
+lines the Wireframe node, whose Size is a line's whole width, in world units or pixels, but which draws every triangle
+(not rendered, and not used).
+
+MaxDrop draws a VRayEdgesTex that is the map of a bump slot itself as a Bevel node, its Radius 1.6 times the thickness
+(maxdrop-0nh.31). Cycles weighs what lies near more than V-Ray does, so its normal turns late where V-Ray's turns evenly.
+The factor is fitted to the 31 samples of FixtureEdgesRound. The setup: a box of 200 x 200 x 50 mm, the camera without
+perspective straight above it, 256 pixels over the 40 mm up to the edge, box filter, 512 samples, the node's own samples
+as created (4), what feeds the shader's Normal as an emission of 0.5 + 0.5 n; the angle is that of the mean normal (atan2
+of its x and z), in Cycles of Blender 5.2. In degrees:
+
+| Radius / thickness | Largest difference | Mean of the 31 | Beyond the thickness (V-Ray 0) | 1.17 units from the edge (V-Ray 41.4) |
+|---|---|---|---|---|
+| 1 | 16.5 | 4.9 | 0.0 | 40.6 |
+| 1.55 | 6.5 | 1.8 | 1.1 | 42.0 |
+| **1.6** | 5.7 | 1.6 | 1.3 | 42.1 |
+| 1.7 | 4.1 | 1.3 | 2.0 | 42.2 |
+| 1.75 | 3.4 | 1.2 | 2.3 | 42.2 |
+
+A larger factor is closer on the 31 samples, but rounds past the thickness, where V-Ray's face is flat: 1.6 keeps that
+below 2 degrees with room to spare. The row of 1.6 is the imported material's too, the same for FixtureEdgesRoundPixels.
+EEVEE draws the same picture with the node and without it, sharp edges, in Blender 4.2, 4.5 and 5.2, and passes a normal
+map's or a Bump's normal through it unchanged; Cycles keeps that normal and rounds the edges over it.
+
+Approximated and counted, with a line that says the node works in Cycles only. A bump amount of 0 builds nothing and says
+nothing. A line more, the node still by the thickness: a map on the thickness, roundedCorners_mode other than 0,
+roundedCorners_raytraced or roundedCorners_sameObjectOnly other than 1 (Cycles' node looks at its own object only). Not
+converted, as before, the first bitmap on its thickness or, without one, "no bitmap below": a VRayEdgesTex in any other
+slot, below another map (the rounding goes through some of them in V-Ray, above), as a normal map's bump, in a scene that
+renders with Corona, with a thickness of 0 or less.
+
+Seen only in files not committed (116 local scenes hold a class; maps counted as objects of the file):
+
+- VRayDirt, 411 maps in 104 scenes: radius below 10 mm in 133, 10 to 200 mm in 188, above in 90; distribution 1 in
+  289, 0 in 113; falloff 0 in 350, 1.5 in 21, 0.5 in 13; mode 0 in 290, 4 in 65, not stored in the 56 of older
+  files; same object only in 16; the occluded color the lighter one in many (a mask of the corners); a map on the
+  unoccluded color in 161, on the occluded one in 76, on the radius in 37. invert_normal is stored in 406, 1 in two of
+  them, both with mode 0.
+- VRayCompTex, 105 maps in 19 scenes: operator 0 in 41, 3 in 40, 9 in 12, 10 in 6, 5 in 4, 6 in 2; a multiplier of 1
+  or none stored.
+- VRayEdgesTex, 86 maps in 25 scenes: width type 1 in 70, 0 in 16; thickness 0.002 to 2, 50 in one scene; radius (10)
+  stored as 0 in 49, as the thickness in the others that store it; a map on the thickness in none. In five of the scenes,
+  read again with the rule, the 26 maps in a bump slot all give a Bevel node, and the rounding's three parameters (7, 8, 9)
+  are the fixture's in 29 of the 30 maps, roundedCorners_sameObjectOnly 0 in the other.
+
+### Real-world scale, measured
+
+realworld_maps (3ds Max 2020, V-Ray 5.2 current, millimeters, gamma off): twelve maps on the tops of four boxes of 200
+x 100, a Box with Real-World Map Size on and off, and an Editable Poly under a planar UVW Map with it on and off. Its
+sidecar (`tools/fixtures/realworld_maps.ms`) has the colors V-Ray draws at 200 points per map and box. The rule below,
+on the UVs MaxDrop makes and the values the file stores, gives every one of them (42 lines of 200; 26 lines are of one
+color, a map's tile far larger than the UVs: the others tell the order, the turn and the size). The control, a Checker
+without the switch and with tiling 2.5 x 2, changes color at x = 20, 60, 100, 140 and 180 and at y = 25, 50 and 75, as
+its tiling says.
+
+- **What the file holds.** The UVGen of a Checker, Bitmap or VRayBitmap (`0x9002` bit 27 set) stores the inverse of the
+  size in U and V tiling (80 x 50: 0.0125 and 0.02) and the offset as a length (10, 7), both in system units (not
+  committed: 3ds Max shows the size as 1 / tiling, and switching the flag changes neither number). A CoronaBitmap (114
+  on) stores the size itself in uvwScale (105: 80, 50) and the offset as a length in uvwOffset (106); the UVGen it also
+  has holds the inverse, the offset and the angle as a Bitmap's.
+- **The rule.** With (tu, tv) the stored tiling, a CoronaBitmap's the inverse of its uvwScale: (x, y) = S(tu, tv) R(W)
+  ((u, v) - offset). The offset is taken off first, the W angle turns about the UV origin and the tiling comes last;
+  the 0.5 of a map without the switch is gone: that one is (0.5, 0.5) + S R ((u, v) - (0.5, 0.5) - offset), as
+  FixtureRWPlainBitmap, the same stored numbers with the switch off, shows. Tile off draws the image once, from the
+  offset to the offset plus the size; with mirror the image at half its width, then its mirror image, share that size
+  (FixtureRWBitmapMirror: 10 to 50 and 50 to 90). Outside an image drawn once V-Ray shows the VRayMtl's own diffuse
+  color, white here; MaxDrop draws black there, as before, and says so in the report (maxdrop-0nh.34): 120 of the 200
+  points on FixtureRWBoxOn, and on the other three boxes, whose tops lie outside the image, all of them. Under Corona
+  and in another slot it is not measured.
+- **The object's switch** changes the UVs alone, never how a map reads them: lengths in system units from the face's
+  corner on a primitive. Under a planar UVW Map of 200 x 100 they stay divided by its size and only lose their 0.5. A
+  map of 80 x 50 on UVs of 0 to 1 therefore shows one point of a tile over the whole face, and FixtureRWBitmapTiles,
+  the switch on with tiling 2.5 x 2, tiles such UVs from their origin.
+- **A CoronaBitmap's order** is measured with it: turned first, then tiled (S R), with the switch on
+  (FixtureRWCoronaTurned) and off (FixtureRWCoronaPlain, 2.5 x 2 with W 30: 0 of 200 points wrong per box; tiled first,
+  what MaxDrop drew before maxdrop-0nh.17, 71).
+  So is a Bitmap's with the switch on (FixtureRWBitmapTurned), and the offset's place before
+  the turn.
+
+| Map | Stored | Color changes along y = 12.75 on FixtureRWBoxOn, to half a unit |
+|---|---|---|
+| FixtureRWChecker | 0.0125, 0.02; offset 10, 7 | 10, 50, 90, 130, 170 |
+| FixtureRWBitmap; FixtureRWCorona | the same; 80, 50 | 10, 30, 50, 70, ... 190 |
+| FixtureRWBitmapOnce | the same, U tile off | 10, 30, 50, 70, then nothing from 90 |
+
+Not committed: the same picture in a scene in inches (a size of 80 inches on a box of 200 inches), and under Corona 12
+for the Bitmap, the VRayBitmap and the CoronaBitmaps, turned or not (the points off the rule, at most 9 of 200, all
+within 1.5 units of a cell border).
+
+*MaxDrop* places a Bitmap, a VRayBitmap, a Checker and a CoronaBitmap with the switch on by this rule (maxdrop-0nh.17:
+`placed_uv` and the builder's `uv_transform`, about `Mapping.pivot`, 0 with the switch and 0.5 without);
+`tests/unit/test_texmaps_realworld.py` holds it against every point of the sidecar, and every half unit along its two
+lines (one sample of 600 off, on the edge of a turned cell of FixtureRWCoronaPlain). What the rule is not measured for
+is tiled about the tile center, with a line in the report: the switch with a U or V angle, in the plane VW or WU, in
+environment mapping, on object or world XYZ or the vertex colors, on a Gradient, and a CoronaBitmap whose size is not
+stored, not a finite number or 0 (below 1e-30). A material's displacement slot is placed as its other slots, so that the
+relief stays on the picture (the slot itself is not measured); a displacement modifier refuses such a map.
+
+Seen only in files not committed (43 local scenes; maps counted as objects of the file): 708 maps with the switch on,
+626 Bitmaps, 53 VRayBitmaps of the older name VRayHDRI, 11 CoronaBitmaps, 7 VRayBitmaps, 5 Tiles, 3 CoronaMixes, 2
+Checkers and a Gradient. 560 store tiling 1 x 1, 121 less, 27 more; 4 have an offset, 16 an angle, 2 a tile off or
+mirrored. Nearly all are on meshes whose UVs run from 0 to 1 or so, not on real-world UVs. The 11 CoronaBitmaps store
+uvwScale and UVGen as the fixture's do (105 of 150 beside 0.006667, 25.4 beside 0.03937).
+
 ## Asset metadata
 
 - The files a scene names are listed in the stream `FileAssetMetaData3` (every fixture; empty, 0 bytes, when the
@@ -6448,6 +7738,22 @@ blur does (renderMap with `filter:false` does not blur); which point Object XYZ 
 - A Bitmap's file is the asset id in its parameter 13 (`bitmap`, type 16, block 0, see the ParamBlock2 value
   types above); its `fileName` (16) is transient and not stored. The id's record holds the file name 3ds Max
   reports as `fileName` (oracle) for every Bitmap of vray_maps and standard_physical.
+- A file without such a stream keeps the paths in the parameters. No fixture shows it (no program at hand writes one;
+  `tests/unit/test_assets_in_block.py` builds the bytes); seen in 71 local files, 68 of 3ds Max 2009 (`11,0` in 64, `11.0` in 4, root
+  container `0x2011`) and three that state no version (`0x200E` twice, `0x2004`), with 296 Bitmaps in 70 of them, all
+  of one form:
+  - a Bitmap's parameter 13 is set, and the `0x0003` after it holds `0x1201`, `0x1230` and `0x1240` where newer files
+    have `0x1201` and `0x1260`: `0x1230` is the path, UTF-16LE without a NUL as the file's names are (288 bare file
+    names, 8 absolute paths), `0x1240` the name of the file type. In 11 a `0x1250` with the same three follows, its path
+    the same;
+  - its parameter 16 is stored and repeats the path in 8-bit text (288 of 296, each time equal; none in the 8 with an
+    absolute path). The reader takes `0x1230`;
+  - a parameter of type file name holds the path in place of the asset: an `i32` byte count, then the text, 8-bit with a
+    NUL (VRayHDRI, today's VRayBitmap, parameter 0: 3 maps; the V-Ray renderer's own files, not read). No light with a
+    web file and no proxy is in these files; theirs would be read by the same rule.
+
+  A renderer's file parameters hold text in files with a stream too (UTF-16 in `0x100E` entries): there the reader
+  takes assets only.
 
 ## Strings of older files
 
@@ -6465,10 +7771,16 @@ blur does (renderMap with `filter:false` does not blur); which point Object XYZ 
   names (`0x2042`) vote: an 8-bit name ends with its only NUL, an ASCII name in UTF-16 has a 0 second byte and an
   even size, any other name (not ASCII, one letter) abstains. Below 15 the file is 8-bit unless the names say
   UTF-16; without a version, UTF-16 unless they say 8-bit.
+- The strings inside ParamBlock2 entries follow the entry's id, not the names: 8-bit with a NUL in a `0x000E` entry
+  (997 of 997, types 8 and 9, in the 71 files without asset metadata and in files in the 2012 format, corpus scene A
+  among them), UTF-16LE with a NUL in a `0x100E` entry (5,648 of 5,648: the fixtures, the corpus and local files).
+- The 71 local files of 3ds Max 2009 and older ([Asset metadata](#asset-metadata)) have UTF-16 names, by the vote; one
+  records an 8-bit code page (1250), the others none. A file with 8-bit names has not been seen.
 - An 8-bit string is cut at its first NUL and decoded with the code page the summary records (property 1 of
   DocumentSummaryInformation, else SummaryInformation) when it is a Windows ANSI code page, else as UTF-8 when it
   is valid UTF-8, else as cp1252; the import option Text Encoding overrides it. The layer name and the ParamBlock2
-  string values follow the same rule in an 8-bit file.
+  string values follow the same rule in an 8-bit file, and so do the strings of `0x000E` entries in any file (without
+  the code page and the option when the file says it is of 3ds Max 2013 or later).
 
 ## Open
 
@@ -6484,24 +7796,37 @@ Not shown by any fixture yet, so not stated above:
   (167 of 168 records, the same file name as the stored path, which is a bare file name there; empty for the one
   stored as an absolute path).
 - Parameter blocks seen only elsewhere (`pblock.py` relies on them):
-  - entries in `0x000E` instead of `0x100E`, same layout, in corpus scene A (saved as 3ds Max 2012); scenes A and
+  - entries in `0x000E` instead of `0x100E`, same layout but for their 8-bit strings, in corpus scene A (saved as 3ds Max 2012); scenes A and
     B walk without an issue: 726 and 560 materials and maps, 33,543 and 41,274 stored parameters;
   - not known: the fourth `u32` of an entry, the third `u16` of a `0x0013` record,
-    `0x0005` and `0x0004` of the old ParamBlock, and the value layout of the types no file has shown (the reader
+    `0x0005` of the old ParamBlock and its `0x0004` on other blocks than a primitive's, and the value layout of the types no file has shown (the reader
     keeps them as raw bytes).
-- Other root container ids: `0x2014` (the 2012 format, corpus scene A) occurs in the corpus, and the 64-bit
-  chunk header (size 0, then a `u64`) in large ones.
-- Files of 3ds Max 2012 and older: no such file has been read. Taken from the 3ds Max SDK of those versions and
-  checked only on synthetic chunks: the 8-bit strings and their NUL, the ParamBlock2 string as a byte count then
-  8-bit text, the code page the summary records (the machine's ANSI code page is assumed), the layer name in the
+- Of the primitives' old ParamBlock ([Primitives of files in the 3ds Max 2017 format or
+  older](#primitives-of-files-in-the-3ds-max-2017-format-or-older); the fixture there is a save of 3ds Max 2020): a bool
+  for a Cone's smooth, in one local file (MaxDrop reads it as the int, checked on made-up bytes), and which entries have
+  the empty `0x0004` in files an older 3ds Max wrote (MaxDrop does not read the mark).
+- Other root container ids, by the version a file says it was saved as (maxdrop-0nh.2): `0x2012` (12.00), `0x2014`
+  (14.00, corpus scene A), `0x2017` (15.00), `0x2019` (16.00), `0x2021` (18.00); `0x2011` in files of 3ds Max 2009,
+  `0x200E` and `0x2004` in files that state none. The 64-bit chunk header (size 0, then a `u64`) in large files.
+- Files of 3ds Max 2010 to 2012: none has been read (of 3ds Max 2009 and older 71 have:
+  [Asset metadata](#asset-metadata), [Strings of older files](#strings-of-older-files)). Names in 8-bit text: no file
+  has shown them. Taken from the 3ds Max SDK of those versions and checked only on synthetic chunks: the 8-bit names
+  and their NUL, the code page the summary records (the machine's ANSI code page is assumed), the layer name in the
   same code page. Their FileAssetMetaData strings are still read as UTF-16, and an older `ClassDirectory` stream
   as `ClassDirectory3`.
 - Of shapes ([Shapes](#shapes)): a rectangular section on a
   curve that is not flat in XY (Blender's twist and 3ds Max's may differ: an issue), the section angle's sign on
   other directions than +X, a rectangular section of width or length 0 (not drawn, an issue), the angle of a round
   section (not drawn); the `f32` and the last `u32` of a knot, `0x2904`, `0x1070` of the
-  BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes (Star, Text, Helix, Donut,
-  Section, NURBS curves...), which stay placeholders.
+  BezierShape and `0x2150` (on some Editable Splines and Lines); the other shape classes, which stay placeholders:
+  Section, NURBS curves...
+- Of Text: the older layout's line ends, widths and placement (no file made here has it, so nothing of 3ds Max's to
+  compare with); the upper bits of `0x1035`'s last byte (as a signed byte -8 in the fixture, 0 and -88 too in files
+  not committed), `0x2000`, `0x2010` and `0x2020`. A Star with both radii 0 and fillets, where 3ds Max leaves its
+  fillets' knots on +X. Of Helix, Star and Donut: their `0x7FC2`.
+- Of [ChamferBox and ChamferCyl](#chamferbox-and-chamfercyl): whether the 0.005 of the fillet's limit follows the system
+  unit; how a ChamferBox came to be stored with a fillet past half its length (4 local ones); a MeshSmooth above either.
+  Of the Slice of a Cylinder or Cone ([Primitives](#primitives)): the UVs of the 36 scratch ones that differ.
 - Of a modifier stack ([Modifiers](#modifiers)): `0x204B`, `0x2501`, `0x2502`, `0x2513`, and `0x2512` of other
   classes than Edit Spline, Edit Mesh, Edit Poly and Skin; how the gizmo controller combines with the context matrix
   on the classes no fixture shows it for (shown for UVW Map, Symmetry, the FFDs and XForm); a context without
@@ -6589,7 +7914,7 @@ Not shown by any fixture yet, so not stated above:
     in the low bits (1, 2, 4: the edge from corner 1, 2, 3 to the next is visible: `MeshData.hidden`, used by [The
     polygons a smoother subdivides](#the-polygons-a-smoother-subdivides); `0x40` not decoded);
   - other Editable Poly chunks (`0x0200`, `0x0210`, `0x0300`): not read; the selection chunks and bits are in
-    [A sub-object selection below](#a-sub-object-selection-below) (not read yet).
+    [A sub-object selection below](#a-sub-object-selection-below) (vertices and faces are read, edges not).
 - Controllers seen only in the corpus (scenes A and B, compared with their oracle; `reader/controllers/` relies on
   them):
   - a Bezier Float with its `0x2501` directly in the object, not in `0x7127` (under ScaleXYZ, list weights);
@@ -6641,7 +7966,7 @@ Not shown by any fixture yet, so not stated above:
   while 3ds Max shows `%TEMP%` names the file's bytes also hold (where they are stored is not traced), and 378 (a
   string), none read where 3ds Max shows an empty string.
 - Of the daylight ([Daylight, measured](#daylight-measured)): no fixture holds a VRaySun of sky models 0 to 3, in color
-  mode 1 or 2, without a target, or at or below the horizon (its rules are tested on made-up values), nor two suns
+  mode 1 or 2, or at or below the horizon (its rules are tested on made-up values), nor two suns
   under one VRaySky (the last one made was rendered, in scenes that are not committed); the sun under more ozone at
   other heights than 45 and 10 degrees, and under a turbidity with the sun below 5 degrees or outside 2 to 20; the sun
   of sky models 0 to 2 at other heights than 45 and 10 degrees (model 3's is used); a sun in color mode 1 below the
@@ -6661,10 +7986,12 @@ Not shown by any fixture yet, so not stated above:
   several CoronaSuns before it stores the name; the size of a CoronaSun's disc, and the realistic sun under a turbidity
   outside 1.7 to 5 or, at other heights than 45 degrees, other than 2.5; what else no render measured: the end of
   [Corona lights, measured](#corona-lights-measured).
-- Of proxies ([Proxies](#proxies)): the older `.vrmesh` layout, which starts with `vray` in place of `vrmesh`: 64 of the
-  66 files of two downloaded scenes, all of which V-Ray 5.2 opens; MaxDrop refuses it (maxdrop-r9a.24). A `.vrmesh`
-  version other than `0x1000`; what channel flag `0x400` means, the word after a channel of no elements, how the last 1
-  to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3 (0, but an `i32` 1 on the sphere of
+- Of proxies ([Proxies](#proxies)): of the older `.vrmesh` layout ([The older .vrmesh
+  layout](#the-older-vrmesh-layout)) the box of the preview's record, and whether an older V-Ray wrote it otherwise than
+  in the 153 local files; how far a preview is what 3ds Max displays of its file; what V-Ray does with a material ID
+  below 0 or above 65535; the channels 997 and 1997 (3ds Max 2020 has no map channel -3, and V-Ray's mesh shows none). A
+  `.vrmesh` version other than `0x1000`; what channel flag `0x400` means, the word after a channel of no elements, how
+  the last 1 to 3 bytes of a channel enter its sum, the last 8 bytes of channel 3 (0, but an `i32` 1 on the sphere of
   `proxy_voxels.vrmesh`), the 0 and the 1 between the names of channel 8 and the two 0 of an object in channel 12, what
   the values of `anim_type` do and whether V-Ray moves a frame on by channel 7 or by the step from the frame before (the
   fixture's box grows evenly: both give the same), the channels of a point cloud (10, 100, 200, 300 and 3000 upwards)
@@ -6683,3 +8010,40 @@ Not shown by any fixture yet, so not stated above:
   head.
 - Of a CoronaLight, besides the item above: whether one of cylinder shape blocks the light of others, and whether the
   node's object offset moves the light.
+- Of [compound objects](#compound-objects): the older Boolean's bit `0x2` of `0x0100`, `0x0140`, `0x0142` and `0x0144`,
+  an operand A moved off the identity; of its build in Blender ("In Blender") the result's UVs, smoothing and faces,
+  coplanar, open or self-intersecting operands, a UVW Map, Shell, Symmetry or smoother above it, and the time Exact
+  takes on operands of more than 1,440 faces; what 3ds Max makes of a ProBoolean's mesh under any modifier; ProBoolean's
+  `u32` per operand, `0x0140` to `0x0142`, the other bits of its `0x0100`, its operations 3 to 6; the newer Boolean's
+  operations other than union and subtraction, its options, `0x012C` and `0x0140`; an animated operand; everything of a
+  Loft (no file of 3ds Max's own to compare with).
+- Of [VRayPlane and Point](#vrayplane-and-point): a VRayPlane's UVs, and what V-Ray does with a displacement on its
+  material; how long a Point of a given `size` is drawn (its bounding box in 3ds Max is a point's, 0.02 wide).
+- Of [Particle Flow](#particle-flow): how a test names the event it sends particles to (no fixture holds a test; the 17
+  local ones, Collision, mP Collision and Speed Test, name no node in their block); PF Source's block 6 parameter 5
+  (empty in the fixture, the event in one local scene); PFEngine's `0x03E9`, ParticleGroup's `0x03E8` and `0x03E9`,
+  Event's `0xC56F`, Particle View's `0x19C8`, `0x19D2`, `0x19DC` and `0x19F0`; the classes other plug-ins or other
+  versions of 3ds Max than 2020 register (the local scenes, root ids `0x2011` to `0x2025`, show none outside the
+  family); whether a chunk other than a reference or a block parameter (a NodeMonitor's) names a node of a flow.
+- Of [Tiles and the ramp's curves](#gradient-ramps-curves-tiles-speckle-smoke-splat-and-stucco): the noise of a Gradient
+  Ramp, the factors of a Tiles' variance and the four 3D maps as formulas; Tiles' Random_Shift, Holes and
+  Edge_Roughness, its Color_Variance, how far its Fade_Variance spreads at another value than 0.4, and an angle on its
+  coords with unequal tiling; the direction V of the ramp's Normal type in a perspective view and its back faces; the
+  ramp's parameter 9 (4 in every file) and what a Source Map does; a ramp with the gamma on; which of two different
+  flags at one position comes first.
+- Of [V-Ray's utility maps](#vraydirt-vraycomptex-and-vrayedgestex-measured): what V-Ray 5.2 does with a VRayDirt whose
+  file has no mode (24) but invert_normal 1; its modes 1 to 3 on a surface that reflects, environment_occlusion,
+  thin_mode, the streaks, ignore_for_gi; whether a VRayDirt in another slot than a light material's differs; VRayCompTex's
+  operators 7, 8, 11 and 12, its alpha in other slots than the diffuse one, a divisor of 0, an image's alpha as source
+  B's and the map under Corona; the Output part of a VRayDirt; VRayEdgesTex' roundedCorners_mode 1 and 2, its rounding
+  of angles other than 90 degrees and of an inner corner, and across two objects, and how its thickness scales in a file
+  of another unit than millimeters (taken as a length in the file's unit).
+- Of [real-world scale](#real-world-scale-measured): a U or V angle with it, a W angle on a Checker or a crop with it
+  (both drawn by the rule), a Bitmap without it with unequal tiling
+  and a W angle (its turn about the tile center is the Checker's and the CoronaBitmap's), a UVGen's planes other than
+  UV, and the procedural maps other than Checker (Tiles and Gradient are seen with it in local files); a map with it in
+  the environment, on a dome light or in a displacement slot (a material's: drawn by the rule all the same).
+- Of [a map behind a Color Correction in the environment](#a-map-behind-a-color-correction-in-the-environment-measured):
+  a Bitmap in screen environment mapping, what 24 local scenes have in the slot, 21 of them behind a Color Correction; a
+  Color Correction there with the gamma on, over a VRaySky, or with advanced lightness; RGB Tint, Output, Mix and
+  CoronaColorCorrect there.

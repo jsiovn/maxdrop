@@ -31,7 +31,7 @@ from maxdrop_tests.intake_support import (  # noqa: E402 (after the loader)
     archive, Base, files_under, PackError, patch_entry, read, ROOT, write,
 )
 from maxdrop_tests.unit.cgeo_support import block, cgeo, MESH, mesh  # noqa: E402
-from maxdrop_tests.unit.vrmesh_support import GEOMETRY, mesh_channels, voxel, vrmesh  # noqa: E402
+from maxdrop_tests.unit.vrmesh_support import GEOMETRY, mesh_channels, older, voxel, vrmesh  # noqa: E402
 
 try:
     import numpy
@@ -40,8 +40,10 @@ except ImportError:  # optional here: CI installs it, Blender ships it
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 TRIANGLE = [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)]
-NOT_VRMESH = "not a .vrmesh file of the layout V-Ray 5.2 writes"
+NOT_VRMESH = "not a .vrmesh file of a layout MaxDrop reads"
+UNREADABLE = "not a .vrmesh file MaxDrop can read: "
 VRMESH = vrmesh([[(GEOMETRY, voxel(mesh_channels(*TRIANGLE)))]])
+OLDER = older([[(GEOMETRY, voxel(mesh_channels(*TRIANGLE, packed=False)))]])
 CGEO = cgeo([block(MESH, mesh(*TRIANGLE))])
 LONG = VRMESH + random.Random(1).randbytes(20000)  # zipfile hands out what precedes the damage: it reads 4 KiB at once
 ALL_OUT = "every proxy file left out: with them the scene is over "
@@ -157,9 +159,47 @@ class FirstBytes(Proxies):
         self.assertGreaterEqual(len(found), 5)
         for name in found:
             self.assertIsNone(archive.proxy_fault(os.path.join(FIXTURES, name)), name)
-        package = archive.__name__.split(".")[0]
-        self.assertEqual(archive._VRMESH_MAGIC, importlib.import_module(package + ".reader.vrmesh").MAGIC)
-        self.assertEqual(archive._CGEO_HEAD_MAX, importlib.import_module(package + ".reader.cgeo").MAX_HEAD)
+        reader = self.reader("vrmesh")
+        self.assertEqual((archive._VRMESH_MAGIC, archive._VRMESH_OLD_MAGIC), (reader.MAGIC, reader.OLD_MAGIC))
+        self.assertEqual(archive._CGEO_HEAD_MAX, self.reader("cgeo").MAX_HEAD)
+
+    @staticmethod
+    def reader(name):
+        return importlib.import_module("%s.reader.%s" % (archive.__name__.split(".")[0], name))
+
+    def test_a_vrmesh_that_is_none_is_refused_in_the_readers_words(self):
+        reader, size = self.reader("vrmesh"), len(OLDER)
+        outside = [OLDER[:4] + struct.pack("<Q", at) + OLDER[12:] for at in (0, 11, size - 3, size, 1 << 40)]
+        for data in [b"", b"vra", b"Ogawa" + bytes(50), CGEO, b"vray", OLDER[:11],
+                     b"vray settings, one a line"] + outside:
+            with self.subTest(data[:12]):
+                fault = self.fault(data, "a.vrmesh")
+                with self.assertRaises(reader.VrmeshError) as refused:
+                    reader.read(os.path.join(self.tmp, "a.vrmesh"))
+                self.assertEqual(fault, ("" if data[:4] != b"vray" else UNREADABLE) + str(refused.exception))
+
+    @unittest.skipIf(numpy is None, "numpy missing")
+    def test_a_vrmesh_the_reader_reads_is_no_fault(self):
+        for data in (VRMESH, VRMESH[:-4], OLDER, OLDER + bytes(4)):  # with and without a closing 0
+            self.assertIsNone(self.fault(data, "a.vrmesh"))
+            self.reader("vrmesh").read(os.path.join(self.tmp, "a.vrmesh"))
+        for data in (VRMESH[:30], OLDER[:-1]):  # past the head it is the reader's to refuse
+            self.assertIsNone(self.fault(data, "a.vrmesh"))
+
+    def test_the_older_layout_in_a_pack_and_a_text_that_starts_like_it(self):
+        path = self.pack([("room.max", b"MAX"), ("old.vrmesh", OLDER), ("text.vrmesh", b"vray settings, one a line")])
+        r = self.unpack(path, "old.vrmesh", "text.vrmesh")
+        self.assert_holds(r, "old.vrmesh")
+        (name, fault), = r.refused
+        self.assertEqual(name, "text.vrmesh")
+        self.assertRegex(fault, "^" + UNREADABLE + r"its voxel tables are at \d+, outside the file's 25 bytes$")
+
+    def test_a_farther_copy_of_a_damaged_older_one(self):
+        """The reason ends the sentence "the copy nearer the scene is ..."."""
+        path = self.pack([("s/room.max", b"MAX"), ("s/a.vrmesh", b"vray"), ("far/A.vrmesh", OLDER)])
+        fault = "not a .vrmesh file MaxDrop can read: the file ends inside its head"
+        self.assertEqual(self.unpack(path, "a.vrmesh").refused, [
+            ("s/a.vrmesh", fault), ("far/A.vrmesh", "not tried: the copy nearer the scene is " + fault)])
 
     def test_a_link_in_its_place_ends_the_unpack(self):
         outside = os.path.join(self.tmp, "outside.txt")
@@ -432,12 +472,23 @@ class EarlierUnpack(Proxies):
         super().setUp()
         self.path = self.pack([("room.max", b"MAX"), ("a.jpg", b"A"), ("a.vrmesh", VRMESH)])
 
-    def unpacked_by_1_3_0(self, path, folder, scene, files, wanted):
+    def unpacked_by_1_3_0(self, path, folder, scene, files, wanted, **fields):
         """The folder MaxDrop 1.3.0 left: no proxy file, a marker that says nothing of them."""
         os.makedirs(folder)
         for name in files:
             write(os.path.join(folder, name), b"MAX")
-        self.write_marker(path, folder, scene, len(files), wanted=wanted)
+        self.write_marker(path, folder, scene, len(files), wanted=wanted, **fields)
+
+    def unpacked_by_1_4_0(self, path, folder, scene, files, wanted, **fields):
+        """The folder MaxDrop 1.4.0 left: a .vrmesh of the older layout is not in it, and no word of that."""
+        self.unpacked_by_1_3_0(path, folder, scene, files, wanted, proxies=["cgeo", "vrmesh"], **fields)
+
+    def asked_twice(self, path, out, references):
+        """(mode, folder) of unpack(), after preview() said the same."""
+        seen = archive.preview(path, "room.max", False, out, references=references)
+        r = archive.unpack(path, dest_parent=out, references=references)
+        self.assertEqual(seen, (r.mode, r.max_path))
+        return r.mode, r.folder
 
     def write_marker(self, path, folder, scene, files, **fields):
         data = dict(archive._ident(path, os.stat(path)), format=1, scene=scene, files=files, **fields)
@@ -518,6 +569,81 @@ class EarlierUnpack(Proxies):
         self.assertEqual((two.folder, self.listing(self.out)), (os.path.join(top, "two"), ["two"]))
         one = archive.unpack(path, "one.max", dest_parent=self.out, references=naming("a.vrmesh"))
         self.assertEqual((one.mode, one.folder), ("unpacked", os.path.join(top, "one (2)")))
+
+    def test_1_4_0_without_its_older_vrmesh(self):
+        """The folder holds the newer one of the pack's two."""
+        path = self.pack([("room.max", b"MAX"), ("a.vrmesh", VRMESH), ("Old.vrmesh", OLDER)], name="older.zip")
+        names = naming("a.vrmesh", "Old.vrmesh")
+        for wanted in (["a.vrmesh", "old.vrmesh"], None):
+            with self.subTest(wanted=wanted):
+                out = tempfile.mkdtemp(dir=self.tmp)
+                old, new = os.path.join(out, "older"), os.path.join(out, "older (2)")
+                self.unpacked_by_1_4_0(path, old, "room.max", ["room.max", "a.vrmesh"], wanted)
+                before = {p: read(p) for p in files_under(old)}
+                self.assertEqual(self.asked_twice(path, out, names), ("unpacked", new))
+                self.assertEqual(self.listing(new), sorted((archive.MARKER, "room.max", "a.vrmesh", "Old.vrmesh")))
+                self.assertEqual(read(os.path.join(new, "Old.vrmesh")), OLDER)
+                self.assertEqual({p: read(p) for p in files_under(old)}, before)
+                self.assertEqual(self.asked_twice(path, out, names), ("reused", new))
+                self.assertEqual(self.listing(out), ["older", "older (2)"])
+
+    def test_1_4_0_with_every_vrmesh(self):
+        for wanted in (["a.jpg", "a.vrmesh", "b.cgeo"], None):
+            with self.subTest(wanted=wanted):
+                out = tempfile.mkdtemp(dir=self.tmp)
+                old = os.path.join(out, "pack")
+                self.unpacked_by_1_4_0(self.path, old, "room.max", ["room.max", "a.jpg", "A.vrmesh"], wanted)
+                for names in (("a.jpg", "a.vrmesh"), ("a.jpg", "a.vrmesh", "b.cgeo"), ("a.jpg",)):
+                    self.assertEqual(self.asked_twice(self.path, out, naming(*names)), ("reused", old), names)
+                if wanted is None:
+                    self.assertEqual(self.asked_twice(self.path, out, lambda _max_path: None), ("reused", old))
+
+    def test_1_4_0_is_unpacked_once_more_only(self):
+        """Not for a file that is none, nor for one the pack does not hold."""
+        path = self.pack([("room.max", b"MAX"), ("bad.vrmesh", b"not one")], name="bad.zip")
+        for name in ("bad.vrmesh", "absent.vrmesh"):
+            with self.subTest(name):
+                out = tempfile.mkdtemp(dir=self.tmp)
+                self.unpacked_by_1_4_0(path, os.path.join(out, "bad"), "room.max", ["room.max"], [name])
+                new = os.path.join(out, "bad (2)")
+                self.assertEqual(self.asked_twice(path, out, naming(name)), ("unpacked", new))
+                self.assertEqual(self.asked_twice(path, out, naming(name)), ("reused", new))
+
+    def test_1_4_0_left_out_for_space(self):
+        """The disk had no room for the proxies: the folder serves until it has, as one of this version does."""
+        path = self.pack([("room.max", b"MAX"), ("p/old.vrmesh", OLDER)], name="short.zip")
+        old = os.path.join(self.out, "short")
+        self.unpacked_by_1_4_0(path, old, "room.max", ["room.max"], ["old.vrmesh"],
+                               no_space={"needs": 1000, "files": ["p/old.vrmesh"]})
+        for free, expected in ((999, ("reused", old)), (1 << 40, ("unpacked", os.path.join(self.out, "short (2)")))):
+            usage = types.SimpleNamespace(free=free)
+            with self.subTest(free=free), mock.patch.object(archive.shutil, "disk_usage", lambda _folder, u=usage: u):
+                self.assertEqual(self.asked_twice(path, self.out, naming("old.vrmesh")), expected)
+        self.assertEqual(self.listing(expected[1]), sorted((archive.MARKER, "room.max", "old.vrmesh")))
+
+    def test_1_4_0_a_pack_of_several_scenes(self):
+        path = self.pack([("one.max", b"1"), ("two.max", b"2"), ("old.vrmesh", OLDER)], name="two.zip")
+        top = os.path.join(self.out, "two")
+        self.unpacked_by_1_4_0(path, top, None, [], None)
+        self.unpacked_by_1_4_0(path, os.path.join(top, "one"), "one.max", ["one.max"], ["old.vrmesh"])
+        for mode in ("unpacked", "reused"):
+            one = archive.unpack(path, "one.max", dest_parent=self.out, references=naming("old.vrmesh"))
+            self.assertEqual((one.mode, one.folder), (mode, os.path.join(top, "one (2)")))
+        self.assertEqual((self.listing(self.out), self.listing(top)),
+                         (["two"], sorted((archive.MARKER, "one", "one (2)"))))
+
+    def test_a_marker_without_the_older_layout(self):
+        folder = os.path.join(self.out, "pack")
+        os.mkdir(folder)
+        max_path, ident = os.path.join(folder, "room.max"), archive._ident(self.path, os.stat(self.path))
+        kinds = ["cgeo", "vrmesh"]
+        for wanted in (None, ["a.vrmesh"]):
+            for proxies, serves in ((kinds, False), (kinds + [3, ["vrmesh:vray"]], False), (None, False),
+                                    ("vrmesh:vray", False), (kinds + ["vrmesh:vray"], True)):
+                with self.subTest(wanted=wanted, proxies=proxies):
+                    self.write_marker(self.path, folder, "room.max", 1, wanted=wanted, proxies=proxies)
+                    self.assertEqual(archive._marker_matches(archive._read_marker(folder), ident, "room.max",
+                                                             naming("a.vrmesh"), max_path), serves)
 
 
 @unittest.skipIf(numpy is None, "numpy missing")

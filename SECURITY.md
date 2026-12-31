@@ -72,12 +72,15 @@ are read by MaxDrop too; the parser inherited from io_scene_max is gone. What it
   checked for cycles; chunks nest at most 64 levels, controllers 32, texture-map graphs and material wrappers 8,
   and the code that recurses stays within these limits.
 - **Counts:** at most 65,536 directory entries, 4 million chunks per level, 1 million references per object,
-  1 million objects per scene, 64 million vertices and 128 million face corners per mesh, and a cap on the
-  generated geometry of primitives, extrusions and modifiers; a compressed stream inflates to at most 4 GiB.
+  1 million objects per scene, 100,000 records in its list of files, 64 million vertices and 128 million face
+  corners per mesh, and a cap on the generated geometry of primitives, extrusions and modifiers; a compressed stream
+  inflates to at most 4 GiB.
 - **Proxy and IES files** are read under limits of their own: the offsets and counts of a `.vrmesh` or `.cgeo` are
   checked before the data they describe is read, a compressed part is inflated no further than they allow (hair
-  in a `.cgeo`, which is dropped: at most 256 MiB), at most 65,536 frames in a file and 10 x 2^20 face corners of proxy
-  meshes in a scene; an IES file of more than 4 MiB is refused.
+  in a `.cgeo`, which is dropped: at most 256 MiB), at most 65,536 frames in a file, 10 x 2^20 face corners of proxy
+  meshes in a scene and 2 x 2^20 more of the previews that stand in for the meshes past them; an IES file of more than
+  4 MiB is refused. Those two limits of a scene's proxies are the default: the import option *Proxies: All* lifts them
+  on the user's word, and each file then has the limits of one mesh alone (above).
 - **One kind of error:** anything malformed in the `.max` that stops its reading raises MaxFileError, and the import
   ends in "Not imported" with its message; a memory or recursion failure that slips past these checks is reported the
   same way. A proxy or IES file that cannot be read costs its own object or light beam and a line in the report; the
@@ -87,9 +90,10 @@ The `.max` reader is fuzzed: the plain test suite runs a fixed slice of mutated 
 every change, and this version was run against 100,000 mutations of each `.max` fixture new in it (bits flipped, files
 cut, chunk sizes and counts set to extremes, directory entries, FAT entries and sectors bent), each required to read,
 be refused, or fail only in the material conversion the import already guards, within 5 seconds, with no worker process
-going past 1 GB. The fixtures there were before 1.0.0 had as many each, at that time; those added from 1.0.1 to 1.3.0
-are in the fixed slice alone. Fuzzing finds defects; it does not prove there are none. A hostile file can still make
-Blender use a lot of memory or take long within those caps, and a defect can still stop the import with a Python error.
+going past 1 GB. The fixtures there were before 1.0.0 and those new in 1.4.0 had as many each, at that time; those
+added from 1.0.1 to 1.3.0 are in the fixed slice alone. Fuzzing finds defects; it does not prove there are none. A
+hostile file can still make Blender use a lot of memory or take long within those caps, and a defect can still stop the
+import with a Python error.
 Memory safety is Python's, so the realistic risk is a hang or a crash of that Blender session, not code execution:
 treat files from unknown sources with the usual care and save your work before importing.
 

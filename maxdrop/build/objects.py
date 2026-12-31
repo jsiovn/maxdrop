@@ -20,7 +20,10 @@
 
 Meshes are made with vertices.add / loops.add / polygons.add and foreach_set, then the edges are computed from the
 polygons. Flat faces and sharp edges go to the sharp_face and sharp_edge attributes, which Blender 4.1 and later
-use in place of auto smooth: the same result on 4.2, 4.5 and 5.2 without a modifier. Each UV layer is written
+use in place of auto smooth: the same result on 4.2, 4.5 and 5.2 without a modifier. A mesh whose every edge is
+sharp (a Box with one smoothing group per side) is shaded flat all over (every sharp_face), which EEVEE already
+draws and Cycles, left smooth, would round by averaging the corner normals (md.flatten_hard, maxdrop-0nh.43); a mesh a
+converted modifier or Boolean reads keeps its shading, so the modifier's result is unchanged. Each UV layer is written
 through its own layer, not the active one; Blender keeps at most MAX_UV_LAYERS, the channels past it are counted
 in dropped_uv_layers. Without slots, the faces keep 3ds Max's material IDs and get no material slot. With slots
 (convert.materials.assign: {mesh key: MeshSlots}), each face goes to its slot; a slot holds the same material for
@@ -36,7 +39,8 @@ so world = parent world @ local again and the children inherit the shear. Blende
 without a parent, so a sheared top-level node gets one: the empty SHEAR_HELPER at the identity, one per build,
 made only when needed and listed in built.helpers. It is not baked into the mesh instead because most such nodes
 are empties (placeholders) and the object's own world matrix would stay off.
-An EMPTY node becomes a plain-axes empty with the custom property maxdrop_class; a CURVE node an object of its
+An EMPTY node becomes an empty with the custom property maxdrop_class, plain axes unless node.display (a Point's) says
+its type, size and "In Front"; a CURVE node an object of its
 Curve, with the slot of slots.curves (a rectangular section's hidden bevel object goes into collection, without a
 material: build.curves); a LIGHT node an object of its Light (build.lights, power times light_strength; a light
 with an IES profile its node tree, one Text per IES file in built.texts), with the light's object flags; a CAMERA
@@ -84,9 +88,9 @@ SELF_TARGET = "it is aimed at itself"
 class Built:
     """objects {node index: Object}, meshes {mesh key: Mesh}, curves {curve key: Curve}, lights {light key:
     Light}, cameras {camera key: Camera}, dropped_uv_layers
-    (channels Blender had no room for), helpers (objects that are no node: the shear helper), materials {Max
-    material object index: Material}, emitters {emitter key: its Emission Material}, texts {(IES file name, text):
-    Text} (build.lights: one per file)."""
+    (channels Blender had no room for), helpers (objects that are no node: the shear helper, then the operands of
+    Booleans, which build.booleans adds), materials {Max material object index: Material}, emitters {emitter key: its
+    Emission Material}, texts {(IES file name, text): Text} (build.lights: one per file)."""
     __slots__ = ("objects", "meshes", "curves", "lights", "cameras", "dropped_uv_layers", "helpers", "materials",
                  "emitters", "texts")
 
@@ -116,13 +120,14 @@ def _keep_shear(ob, local):
 
 
 def _shear_helper(built, collection):
-    if not built.helpers:
+    helper = next((ob for ob in built.helpers if ob[HELPER_PROPERTY] == "shear"), None)
+    if helper is None:
         helper = bpy.data.objects.new(SHEAR_HELPER, None)
         helper.empty_display_type = 'PLAIN_AXES'
         helper[HELPER_PROPERTY] = "shear"
         collection.objects.link(helper)
         built.helpers.append(helper)
-    return built.helpers[0]
+    return helper
 
 
 def _attribute(mesh, name, domain):
@@ -206,10 +211,15 @@ def mesh_steps(md, indices=None):
         md.material_indices if indices is None else indices, dtype=numpy.int32))
     yield
     mesh.update(calc_edges=True)
-    _attribute(mesh, "sharp_face", 'FACE').data.foreach_set("value", numpy.asarray(md.sharp_faces, dtype=bool))
     yield
     flags = yield from _edge_flag_steps(mesh, md.sharp_edges)
     _attribute(mesh, "sharp_edge", 'EDGE').data.foreach_set("value", flags)
+    # Every edge sharp (a Box with one smoothing group per side): EEVEE draws it flat, but Cycles averages the corner
+    # normals and rounds it. Shading every face flat gives the same EEVEE picture and the right Cycles one
+    # (maxdrop-0nh.43). md.flatten_hard is False for a mesh a modifier or Boolean reads, so its result is unchanged.
+    faces = numpy.ones(len(mesh.polygons), dtype=bool) if md.flatten_hard and len(flags) and flags.all() \
+        else numpy.asarray(md.sharp_faces, dtype=bool)
+    _attribute(mesh, "sharp_face", 'FACE').data.foreach_set("value", faces)
     dropped = 0
     for name, uv in md.uv_layers:
         if len(mesh.uv_layers) >= MAX_UV_LAYERS:
@@ -355,6 +365,8 @@ def build_steps(desc, collection, collections=None, view_layer=None, slots=None,
         if data is None:
             ob.empty_display_type = 'PLAIN_AXES'
             ob[CLASS_PROPERTY] = node.class_name
+            if node.display is not None:
+                ob.empty_display_type, ob.empty_display_size, ob.show_in_front = node.display
         parent = built.objects.get(node.parent) if node.parent is not None else None
         if parent is None and node.sheared:
             parent = _shear_helper(built, collection)
@@ -401,7 +413,7 @@ def track_targets(desc, built):
         ob, target = built.objects.get(node.index), built.objects.get(look.target)
         if ob is None:
             continue
-        if target is None or target is ob:  # a guard: no file reaches it (every node is built, a self-aim is damaged)
+        if target is None or target is ob:  # a Particle Flow node is not built; a self-aim is damaged
             kept.append((node.index, NO_TARGET if target is None else SELF_TARGET))
             continue
         if look.track is None:

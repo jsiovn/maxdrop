@@ -130,7 +130,8 @@ watts at 683 lm/W: 4 pi I / 683 for a point or spot light of on-axis intensity I
   model's times the filter color, 2 the sky model's mean times the filter color, 1 the filter color alone (1500 lx per
   unit at every height). 0 W at and below the horizon but in mode 1 (an issue). Turbidity dims the sun of the sky
   models 0 to 3; a turbidity outside 2 to 20, and one below 5 degrees, were not measured: the nearest that was, an
-  issue. Their ozone is not imported (measured at two heights only), an issue.
+  issue. Their ozone is not imported (measured at two heights only), an issue. Its exclude or include list ->
+  LightDescription.links (linking.py).
 - VRayIES: its power in lm (V-Ray's flux with the intensity overridden, in either unit; without the override V-Ray
   scales the IES file's candelas by power over its rated lumens: with the file found (read_params' ies_files, a
   convert.ies.Lookup) the lumens are power x the file's flux / its rated lumens (convert.ies, as V-Ray reads the
@@ -235,7 +236,7 @@ from .ids import (
     CRN_IES_SHAPE, FACE_FLAT, FACE_SIDE, CRN_SPREAD, CRN_MAP, CRN_MAP_COLOR, CRN_MAP_KEPT, CRN_MAP_ISSUE,
     CRN_MAP_LOST, CRN_MAP_NOTHING,
     CRN_MAP_POINT, CRN_MAP_PEELED, CRN_MAP_PATTERN, CRN_MAP_ONE, CRN_MAP_CYLINDER,
-    SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST, SUN_OZONE, SUN_LOW,
+    SUN_SET, SUN_DIRECT_SET, SUN_NO_DIRECTION, SUN_NEAREST, SUN_OZONE, SUN_LOW, SUN_LIST,
 )
 from .description import EmitterDescription, LightDescription, _nonnegative
 from .corona import (
@@ -250,6 +251,7 @@ from .families import (
     _product, web_lookup, IES_LOOKUP, ies_lookup, directional_spread, is_sun, is_corona_sun, follows_height,
 )
 from .sun import air_mass, sun_height, by_height, sun_irradiance, vray_sun, strength_and_color
+from .linking import LightLinks, light_links
 from .reading import (
     CoronaSky, corona_sky, _value, read_params, _blocks, _asset, _file_name, _read_blocks, _u16, _read_standard,
 )

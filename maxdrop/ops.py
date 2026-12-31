@@ -94,6 +94,7 @@
 # and the registration.
 # Modified for MaxDrop, 2026-12-25 (jsiovn). The Scene Pack panel counts a pack's proxy files (.vrmesh, .cgeo) on a
 # line of their own.
+# Modified for MaxDrop, 2026-12-29 (jsiovn). The option Proxies: preview meshes, whole meshes up to the budget, or all.
 
 
 __author__ = "Sebastian Sille <nrgsille@gmail.com>"
@@ -118,7 +119,7 @@ from bpy.props import (
 
 from . import prefs
 from .compat import poll_file_object_drop
-from .options import ImportOptions, LIGHT_STRENGTH, MODIFIERS, TEXT_ENCODINGS, UNITS
+from .options import ImportOptions, LIGHT_STRENGTH, MODIFIERS, PROXIES, TEXT_ENCODINGS, UNITS
 from .packs import (
     _archive, _base, _CACHE_MAX, _cached, _choose, _drawn_preview, _key, _norm, _ON_DISK, _packs, _paths, _plural,
     _preflight_of, _preview, _remember_preflight, _scene_list, _scene_search, _SHOWN_FILES, _target, _target_of,
@@ -185,6 +186,12 @@ class IMPORT_SCENE_OT_maxdrop(bpy.types.Operator, ImportHelper):
         description="What becomes of the 3ds Max modifiers Blender has an equivalent for",
         items=MODIFIERS,
         default='KEEP',
+    )
+    proxies: EnumProperty(
+        name="Proxies",
+        description="What the mesh of a V-Ray or Corona proxy is made of",
+        items=PROXIES,
+        default='BUDGET',
     )
     light_strength: FloatProperty(
         name="Light Strength",
@@ -573,6 +580,7 @@ def import_include(layout, operator):
         layrow.label(text="", icon='OUTLINER_OB_IMAGE' if operator.use_image_search else 'IMAGE_DATA')
         layout.column().prop(operator, "object_filter")
         layout.prop(operator, "modifiers")
+        layout.prop(operator, "proxies")
         layout.prop(operator, "light_strength")
         layout.prop(operator, "text_encoding")
 

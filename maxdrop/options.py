@@ -4,6 +4,7 @@
 
 # Modified for MaxDrop, 2026-11-25 (jsiovn). Moved here unchanged from ops.py, whose notes above its code record
 # the earlier changes.
+# Modified for MaxDrop, 2026-12-29 (jsiovn). The option Proxies: what the mesh of a proxy is made of.
 
 """The import options: the choices of the operator's enums and ImportOptions, what a run reads of them."""
 
@@ -29,6 +30,18 @@ MODIFIERS = (
      "TurboSmooth and MeshSmooth become Subdivision Surface, Shell Solidify, Symmetry Mirror", 0),
     ('IGNORE', "Ignore", "The objects arrive without these modifiers (each counted in the import report)", 1),
 )
+# Saved in presets by identifier, like UNITS.
+PROXIES = (
+    ('PREVIEW', "Preview Meshes",
+     "Each V-Ray proxy as the simplified preview its file holds: light and fast. A Corona proxy file has none and is "
+     "built whole", 0),
+    ('BUDGET', "Up to the Budget",
+     "Whole meshes until the scene's proxies reach 10.5 million face corners (about 2 GB of memory), previews past "
+     "that", 1),
+    ('ALL', "All",
+     "Every proxy whole, whatever it takes: a large scene can need more memory than the computer has", 2),
+)
+PROXY_MODES = {'PREVIEW': "previews", 'BUDGET': "budget", 'ALL': "all"}  # the modes of convert.proxies
 # Saved in presets by identifier, like UNITS. The codecs are reader.strings.CHOICES.
 TEXT_ENCODINGS = (
     ('AUTO', "Auto", "The code page the file records, else UTF-8, else Western (1252)", 0),
@@ -51,8 +64,9 @@ UNIT_METERS = {'MILLIMETERS': 0.001, 'CENTIMETERS': 0.01, 'METERS': 1.0, 'INCHES
 class ImportOptions:
     """The operator's settings an import reads, copied: a modal run outlives the operator that started it."""
     __slots__ = ("units", "scale_objects", "use_image_search", "object_filter", "modifiers", "light_strength",
-                 "keep_targets", "axis_forward", "axis_up", "text_encoding")
-    DEFAULTS = {"text_encoding": 'AUTO'}  # an option added after scripts and tests that build ImportOptions
+                 "keep_targets", "axis_forward", "axis_up", "text_encoding", "proxies")
+    # options added after scripts and tests that build ImportOptions
+    DEFAULTS = {"text_encoding": 'AUTO', "proxies": 'BUDGET'}
 
     def __init__(self, **values):
         for name in self.__slots__:

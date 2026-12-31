@@ -828,6 +828,161 @@ Corona's boxes are the worst case: Corona keeps them closed and every Blender en
 swollen ornaments show dark seams where parts meet; on the two looked at closely V-Ray's render has them at the same
 places.
 
+## Version 1.5.0: the gate
+
+Primitives of older files, shapes, compounds, helpers, proxies of the older layout with previews, V-Ray's utility maps,
+ramps and tiles, real-world scale, Particle Flow and selection sets, measured on 2026-12-30 on the 1.5.0 release
+candidate, its manifest still 1.4.0 (the release bumps it), beside 1.4.0 (its tag) measured again under the same
+conditions. The census and the fixtures at `4ab8562`; scenes A, B and C, the proxy scenes and the budgets at `99c0e14`,
+which only adds a line to the report. The machine of 1.4.0's gate, Blender 5.2.0 where no version is named. The moves
+were written down before anything was measured.
+
+The answer is yes. Four results are not as they were written down, and the owner should know them. Why none is a no:
+
+- **9 proxy files that 1.4.0 built whole are a preview now**, without UVs and smoothing (315 proxies in 5 scenes): their
+  textures no longer lie as they did. This is a step back for them, not foreseen: files of the older layout are read, so
+  they count toward the budget of 10.5 million face corners, and later files of the scene pass it. The gate's condition,
+  every proxy past the budget a mesh or a preview, holds. Counted proxy by proxy; 7,951 others that were empties are a
+  mesh or a preview. Each such file is named in the report, and the import option Proxies: All builds it whole.
+- **344 of the 893 Extrudes that sat above an unread shape are still not applied.** The shape below is read now, but
+  most have an Edit Spline made on several splines at once between the two, the others an FFD or a Bend. They were
+  empties and are curves, with the line 1.4.0 has for that: less than expected, nothing lost. 474 are applied, 75 are
+  above shapes that are still not read.
+- **An image that is not tiled is black outside itself**, as in 1.4.0, where V-Ray shows the material's own color: a
+  miss of a rule older than this version, put back to a line in the report, as the gate allows. The line names an
+  image that alone is a base color; below another map there is none. 101 maps in 28 scenes of the census get it, over
+  all materials of the files, used or not.
+- One V-Ray dirt map that was expected in scene C is on a material no face uses: neither version draws it.
+
+### Scenes A, B and C, against 1.4.0
+
+- First open (`tools/first_open.py`) on 5.2.0, 4.5.16 and 4.2.23, scene C on 5.2.0: every answer as in 1.4.0 (A and B
+  all yes on all three; C exposed no and scale no). The report's counts balance.
+- Object by object (place, parent, mesh, UVs, material IDs, modifiers, collections; lights and cameras with their
+  values) nothing differs but the 416 nodes of B, with their 2 layers, and the 4 Stars of C. Six materials do: those of
+  the maps below. Textures found (138, 142, 70) and missing (0): the same.
+
+| | A | B | C |
+|---|---|---|---|
+| Objects (1.4.0) | 746 (746) | 1835 (2251): 416 Particle Flow nodes not placed | 2353 (2353) |
+| Placeholders (1.4.0) | 2 (2) | 0 (416) | 0 (4): 4 Stars are curves |
+| Maps built as nodes now | 2 VRayDirt, one approximated; 2 VRayCompTex | 1 Gradient Ramp | 1 Gradient Ramp without its noise |
+| Pixels that differ from 1.4.0's image by more than 2/255 | 0.003 % | none | 0.7 %: the Stars, and the 2 objects with the Gradient Ramp |
+| Mean luminance; clipped (1.4.0) | 0.079; 0.2 % (the same) | 0.335; 0.06 % (the same) | 0.443; 8.9 % (the same) |
+
+- In A two CoronaTriplanar below the VRayCompTex are reached now and peeled, a line. No map with Real-World Map Size,
+  Tiles or a VRayEdgesTex moves in the three.
+- Material parity (the M2 gate's tool): scene A 214 of 214, scene B 220 of 220, the fixtures 393 of 393 (325 of 325).
+  The flags of a Gradient Ramp are not compared there: 3ds Max reports none.
+
+`tools/baseline.py`, three runs each (scene C one), the slowest given, in brackets 1.4.0 measured in turn with it. No
+other Blender or 3ds Max ran, 24.6 to 24.9 GB of memory were free:
+
+| | Budget | 1.5.0 (1.4.0) |
+|---|---:|---:|
+| Scene A wall time | 30 s | 17.3 s (17.3 s) |
+| Scene A import time (operator) | | 16.0 s (16.0 s) |
+| Scene A peak memory | 2 GB | 1.50 GB (1.50 GB) |
+| Scene B wall time | 102 s | 21.8 s (22.3 s) |
+| Scene B import time (operator) | | 19.9 s (21.0 s) |
+| Scene B peak memory | 6 GB | 1.43 GB (1.42 GB) |
+| Scene C wall time | | 27.5 s (27.5 s) |
+| Scene C import time (operator) | | 26.0 s (26.0 s) |
+| Scene C peak memory | | 2.37 GB (2.36 GB) |
+
+### Two scenes with proxies, against 1.4.0
+
+The packs of 1.4.0's gate, each opened by MaxDrop itself with the default options:
+
+| | Proxy scene 1 | Proxy scene 2 |
+|---|---:|---:|
+| `.vrmesh` files; read (1.4.0) | 17; 17 (1) | 49; 49 (1) |
+| VRayProxy nodes; built, all from the file itself (1.4.0) | 2292; 2292 (27) | 204; 204 (4) |
+| Objects | 3068 (3068) | 5580 (5580) |
+| Placeholders | 3 (2274) | 0 (328) |
+| Polygons shown | 394,027,923 (4,068,670) | 23,515,019 (9,935,152) |
+| Polygons of the meshes, each counted once | 3,173,195 (635,686) | 5,567,078 (3,670,284) |
+| Wall time | 11.2 s (6.6 s) | 29.4 s (25.4 s) |
+| Peak memory | 0.86 GB (0.41 GB) | 1.57 GB (1.29 GB) |
+
+- The peak is 0.45 and 0.28 GB above 1.4.0's; the budgets promise at most 2 GB. No traceback, no hang.
+- The two files 1.4.0 read keep their vertices and faces (66,681 and 80,460; 860,438 and 1,131,796).
+- The other placeholders gone are ChamferBoxes (6 and 6), Boxes (95) and Cylinders (27). One proxy file of scene 2 has a
+  wrong checksum, a line.
+- The images beside 1.4.0's: scene 1 has its trees' leaves, shrubs, flower beds and reeds, where bare trunks stood;
+  scene 2 its street trees and flower pots, and the joints of its brick walls (Tiles).
+
+The scene of the census with the most proxy corners past the budget (24.9 million in 28 files), with its maps:
+99.5 s and 4.59 GB (1.4.0: 92.3 s, 4.42 GB), 188 placeholders to 0. The one whose previews pass their own budget too
+(2,318 proxies): 18.2 s and 1.23 GB (17.4 s, 1.13 GB), 166 placeholders to 6.
+
+### The census, against 1.4.0
+
+The reader and the conversion alone, no Blender: 335 files of downloaded packs, 331 distinct. All read to the end in
+both, no new limit met; the peak 2.02 GB (2.01 GB).
+
+The pass took 3,677 s of reading, 1.4.0's on another day 2,565 s; its longest file 163 s, 1.4.0's 115 s. Other programs
+held up to 10 GB of the memory during the pass, so 14 of the files that had become slowest were read again, alone, both
+versions in turn: 445 s against 435 s together, the longest 110 s (109 s), the most slowed 30.0 s for 26.2 s and 6.9 s
+for 6.0 s.
+
+| | 1.4.0 | 1.5.0 |
+|---|---:|---:|
+| Placeholders | 29,911 in 177 scenes | 2,580 in 75 |
+| Objects of older files' primitives with "no parameter block" | 15,400 in 88 | 0; 7 Cylinders of 6 objects with an animated parameter, a line each |
+| Text | 914 in 40 | 114 in 8: 65 objects without stored outlines, a line each; 303 of the older layout in 24 scenes are built, a line each |
+| ChamferBox, ChamferCyl | 294, 629 | 0, 0 |
+| Helix, Star, Donut | 30, 34, 20 | 0, 0, 0 |
+| VRayPlane, Point | 33, 56 | 0 (33 meshes, a line each), 0 |
+| ProBoolean | 178 in 13 | 5 in 2: their stored mesh does not hold at frame 0 |
+| Boolean, both classes | 219 | 194; 25 built in 4 scenes |
+| Particle Flow nodes placed | 1,897 in 19 | 0, counted |
+| VRayProxy as placeholders | 8,273 in 34 | 326 in 3: 324 name a file the pack lacks, 2 are past the previews' budget |
+| Modifiers applied; converted; left out | 100,169; 11,740; 113,986 | 103,668; 12,481; 109,766 |
+| Bitmaps with "no file" | 994 in 136 scenes | 734 in 66; 14 of them, in 9 scenes, are of maps 1.4.0 did not reach |
+| Edit Poly "node data is not a container" | 76 | 0 |
+| Textures found; missing | 20,182; 118 | 20,938; 120: the 2 are of a file without a file list |
+| Gradient Ramp not used | 225 | 0; 15 without their noise |
+| Tiles not used or peeled | 121 | 0; 96 approximated |
+| VRayDirt peeled | 315 | 5; 147 approximated |
+| VRayCompTex peeled or not used | 50 | 8; 11 approximated |
+| VRayEdgesTex not used | 48 | 16; 36 approximated |
+| Maps with the line on real-world scale | 616 | 8 |
+| Named selection sets described | 0 | 27 in 11 scenes |
+
+- Of the 25,593 VRayProxy nodes 21,617 are the file's mesh and 3,624, in 15 scenes, its preview. No file is refused for
+  its layout or a hidden channel. The 26 CProxy nodes that name a `.vrmesh` stay empties.
+- The Booleans not built, by reason: 112 an Edit Mesh above an operand, 37 no operand B, 28 an operand that is a shape,
+  9 another modifier, 6 more than 8 inside each other or an operand's class, 2 the newer Boolean class.
+- Lights, cameras and controllers: unchanged. No kind of line that no change of this version explains.
+- Two scenes whose dome light has a VRayCompTex over its image, imported in Blender: an Environment Texture with that
+  image in the World of both, as in 1.4.0.
+
+### Fixtures against 3ds Max and V-Ray
+
+`tests/blender/run.py` passes on 4.2.23, 4.5.16 and 5.2 with the same counts, and beside it on 5.2, from the imported
+file:
+
+| Fixture | Rule | Result |
+|---|---|---|
+| primitives_2017 | the mesh against 3ds Max's: vertices, faces, mapping, material IDs, hard edges | 22 of 22 and the Text 0 differences; the animated Cylinder is an empty with its line |
+| parametric_objects | the same; the curves' knots | 8 ChamferBoxes and ChamferCyls, 3 Texts, 3 Helixes, 3 Stars, 2 Donuts: 0 differences, knots within 6.6e-5 units |
+| compounds_helpers | ProBoolean's mesh; Points, VRayPlane, sets | 0 differences; displays, sizes and members right |
+| the same, Boolean | within 5e-4 units, volume within 1e-4 | 5 of 5, moved and turned too: at worst 6.3e-5 units and 8.8e-6 on 5.2 and 4.5, 6.8e-5 and 8.3e-6 on 4.2 |
+| particle_flow | nodes not placed | only the floor is placed, the rest counted |
+| proxy_layouts | the mesh | 3 of 3 0 differences; with the budget at 1 corner two previews of 12 faces and two lines |
+| realworld_maps, Cycles | the color at 200 points a box | 7,680 of 8,400 right; the other 720, outside FixtureRWBitmapOnce, are black for white, a line |
+| procedurals_more, Gradient Ramp, Cycles | 2/255 | 9 of 10 within 0.73/255; FixtureRampNoise 33/255 at worst, 8.6 on average: the noise is not converted, a line |
+| procedurals_more, Tiles, Cycles | 2/255 | 5 of 6 exact; FixtureTilesVariance's tiles have other random tones, by a factor of 0.79 to 1.17 |
+| vray_utility_maps, VRayDirt, Cycles | 0.02 a strip; an approximate one 0.05 in the mean of a channel | 6 of 10 within 0.0006 a strip; by another falloff or distribution 0.018, 0.012, 0.015 and 0.047 in the mean (0.043, 0.051, 0.054 and 0.113 a strip), a line each |
+| vray_utility_maps, VRayCompTex, Cycles | 1/255 | 10 of 10 within 0.003/255 |
+| vray_utility_maps, VRayEdgesTex in a bump slot, Cycles | the angle of the normal | 5.7 degrees off at worst, 1.6 on average, 1.3 beyond the thickness: approximate |
+
+Approximate, or not measured, each with its fallback in [SUPPORT.md](SUPPORT.md): the noise of a Gradient Ramp, a Tiles'
+random tones, a VRayDirt's distribution other than 1 and falloff other than 0, a VRayEdgesTex, a proxy's preview, a
+VRayPlane's side, a Boolean's faces (its solid is compared), the older layout of a Text, real-world scale with a U or V
+angle, cropped or in another plane, the color outside an image under Corona or in another slot.
+
 ## Reproduce
 
 ```powershell
@@ -838,7 +993,8 @@ python tools\baseline.py --blender "<blender.exe>" --profile "<scratch>\profile"
 Keep `--out` outside the repository: the JSON holds counts only, but Blender's console log written next to it
 (`<out>.log`) names objects and texture files of the scene. Besides the measurements and `counts`, the JSON's
 `import_report` holds the counts of the operator's `Imported ...` line (objects, meshes, curves, materials,
-placeholders, modifiers not applied, textures missing, approximated, material problems, issues). The skipped and
+placeholders, Particle Flow nodes not placed, modifiers not applied, textures missing, approximated, material
+problems, issues). The skipped and
 failed nodes of the 0.0.1 table came from lines the inherited engine printed; the tool no longer reads them.
 
 The first open:

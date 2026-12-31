@@ -129,6 +129,12 @@ class IssueKind(unittest.TestCase):
         self.assertEqual(first_open.issue_kind("uvw map: a UVW Map above Edit Mesh is not evaluated"),
                          "uvw map: a UVW Map above Edit Mesh is not evaluated")
         self.assertEqual(first_open.issue_kind("map 12: graph cut"), "map N: graph cut")
+        self.assertEqual(first_open.issue_kind("plane: a VRayPlane has no end in 3ds Max: built as a square of 159.5 m"),
+                         "plane: a VRayPlane has no end in Nds Max")
+        self.assertEqual(first_open.issue_kind("plane: not built: its two axes give no plane"),
+                         "plane: not built: its two axes give no plane")
+        self.assertEqual(first_open.issue_kind("point: its parameters cannot be read: no size"),
+                         "point: its parameters cannot be read")
         self.assertEqual(first_open.issue_kind("texture not loaded: wood.jpg (no image data)"),
                          "texture not loaded: <file> (no image data)")
 
@@ -246,7 +252,8 @@ class Verdict(unittest.TestCase):
 def report(**fields):
     """A stand-in for convert.report.Report with the fields accounting() reads."""
     rep = types.SimpleNamespace(nodes=10, objects_built=10, issues=[], material_issues=[], textures_missing=[], world="",
-                                placeholders=collections.Counter(), modifiers=collections.Counter(),
+                                placeholders=collections.Counter(), particle_flow=collections.Counter(),
+                                modifiers=collections.Counter(),
                                 modifiers_applied=collections.Counter(), modifiers_converted=collections.Counter())
     for name, value in fields.items():
         setattr(rep, name, value)
@@ -327,6 +334,15 @@ class Accounting(unittest.TestCase):
         self.assertFalse(self.checks(report(objects_built=9, **MODIFIERS))["nodes"])
         self.assertFalse(self.checks(report(**MODIFIERS), census=dict(CENSUS, nodes=11))["nodes"])
 
+    def test_a_particle_flow_node_is_counted_not_built(self):
+        flow = collections.Counter({"Event": 1, "Birth": 2})
+        self.assertTrue(self.checks(report(objects_built=7, particle_flow=flow, **MODIFIERS))["nodes"])
+        self.assertFalse(self.checks(report(objects_built=6, particle_flow=flow, **MODIFIERS))["nodes"])
+        self.assertFalse(self.checks(report(objects_built=7, **MODIFIERS))["nodes"])
+        self.assertFalse(self.checks(report(particle_flow=flow, **MODIFIERS))["nodes"])
+        rep = report(nodes=7, objects_built=7, **MODIFIERS)  # left out of the nodes read too
+        self.assertFalse(self.checks(rep)["nodes"])
+
     def test_textures_not_found_or_not_loaded_fail(self):
         self.assertFalse(self.checks(report(textures_missing=["a.jpg"], **MODIFIERS))["textures"])
         rep = report(material_issues=[("wood", "texture not loaded: a.jpg (no image data)")], **MODIFIERS)
@@ -352,10 +368,12 @@ class ReportCounts(unittest.TestCase):
         rep = convert_report.Report("room.max")
         rep.wrappers.update({"Shell Material": 1})
         rep.maps_approximated.update({"Noise": 2})
+        rep.particle_flow.update({"Event": 2})
         rep.issues = [("Box", "transform: not read"), ("Ball", "transform: not read"), ("Cone", "camera: dropped")]
         counts = first_open.report_counts(rep)
         self.assertEqual((counts["maps_approximated"], counts["wrappers_peeled"], counts["approximated"]),
                          ({"Noise": 2}, {"Shell Material": 1}, 3))
+        self.assertEqual(counts["particle_flow"], {"Event": 2})
         self.assertEqual(counts["issue_kinds"], {"transform: not read": 2, "camera: dropped": 1})
         self.assertEqual(json.loads(json.dumps(counts)), counts)
 
@@ -430,6 +448,34 @@ class FileCensus(unittest.TestCase):
             built = sum(1 for n in desc.nodes if n.class_name == "VRayProxy" and n.kind == convert_scene.MESH)
             self.assertEqual(built + rep.placeholders["VRayProxy"],
                              sum(1 for n in desc.nodes if n.class_name == "VRayProxy"), name)
+
+    def test_particle_flow(self):
+        """The whole accounting of the fixture with a Particle Flow: every node of the file, one object."""
+        census, desc = self.census("particle_flow.max")
+        rep = convert_report.gather(desc)
+        checks, _counters = first_open.accounting(rep, census, {}, 0)
+        self.assertEqual([k for k, held in checks.items() if not held], [])
+        self.assertEqual((census["nodes"], rep.nodes, rep.objects_built), (14, 14, 1))
+
+    def test_modifiers_of_a_particle_flow_node(self):
+        """The modifier on a node not placed is in no counter of the report, so the census leaves it out; that of one
+        placed for its child is in both. The flow's nodes are given a modifier in memory."""
+        path = os.path.join(FIXTURES, "particle_flow.max")
+        real_stack, real_children = reader_scene.Scene.object_stack, reader_scene.Scene.children
+        for child in (False, True):
+            def object_stack(sc, i):
+                stack = real_stack(sc, i)
+                entry = sc.entry(stack.base)
+                return stack._replace(modifiers=(stack.base,)) if entry.name == "Particle View" else stack
+
+            def children(sc, i=None, child=child):
+                view = i is not None and sc.node(i).name == "FixtureView"
+                return (i,) if child and view else real_children(sc, i)
+            with mock.patch.object(reader_scene.Scene, "object_stack", object_stack), \
+                    mock.patch.object(reader_scene.Scene, "children", children):
+                census = first_open.file_census(path, cfb, classids, reader_scene, chunks.ChunkError)
+            self.assertEqual((census["nodes"], census["modifier_nodes_by_class"]),
+                             (14, {"Particle View": 1} if child else {}))
 
     def test_cameras(self):
         census, desc = self.census("cameras.max")

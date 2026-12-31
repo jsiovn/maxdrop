@@ -264,7 +264,7 @@ class FakeTexmaps:
     def __init__(self, root):
         self.root = root
 
-    def convert(self, ref, kind, value=None):
+    def convert(self, ref, kind, value=None, shaded=True):
         return None if self.root is None else texmaps.TextureGraphIR(self.root, kind, False, ())
 
 

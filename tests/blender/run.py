@@ -88,8 +88,13 @@ Each fixture's import report is published (build.report) and must say nothing wa
 operator published for vray_wrappers lists its peeled wrapper by class (its VRayBlendMtl's coats are layers, its
 VRay2SidedMtl lets light through).
 proxy_voxels: the VRayProxy objects of one file share its mesh, flip and scale make another one; each face on the
-material of its ID in 3ds Max's mesh, the instance with its own material. proxies in a .zip with its .vrmesh damaged:
-imported, the proxies empties, the report says why.
+material of its ID in 3ds Max's mesh, the instance with its own material. Imported again with each choice of the option
+Proxies (an enum of three, Up to the Budget its default): with All and Up to the Budget the default import's faces and
+report lines on proxies, with Preview Meshes the same objects with the faces of their files' previews and one such line
+more, with the number of files.
+corona_proxy: the CoronaProxy objects of one .cgeo and unit share its mesh, the two of a forced unit have their own;
+sharp edges where the file's normals differ across an edge.
+proxies in a .zip with its .vrmesh damaged: imported, the proxies empties, the report says why.
 layers_nested: the objects below a hidden parent layer (one and two levels down) are out of the view layer, the one below a frozen parent layer cannot
 be selected, as the oracle's inherited layer flags say; only the flagged layers' own collections carry a flag.
 A hand-made
@@ -158,13 +163,35 @@ manual sun node, Hosek / Wilkie), one that gets no World.
 displace (checks_displace.py): build.displace on meshes and PNGs the check makes: a Displace moves each vertex by (value -
 mid level) x strength, through a named UV layer, a scale and an offset, a ramp's gamma and limits; the density
 modifier's faces, positions and UVs; a material's displacement method.
+tiles (checks_tiles.py): the Brick Texture of hand-made layouts, evaluated by Blender's formula against 3ds Max's; a
+tint in float inputs, an image not found on the tiles; the six Tiles of procedurals_more as imported and as counted in
+the report.
+ramp (checks_ramp.py): a Gradient Ramp's positions as nodes against texmaps.gradient_value, 32 elements in a Color Ramp;
+two flags a float32 step apart; the ten ramps of procedurals_more as imported and as named in the report.
+vray maps (checks_vray_maps.py): a VRayDirt's Ambient Occlusion node, its distance and switches, an image on its radius or
+its sides found or not; a VRayCompTex' difference, product and image over a color as nodes; a VRayEdgesTex' Bevel node
+alone, over a normal map and beside a Translucent BSDF; the ten VRayDirt, ten VRayCompTex and five VRayEdgesTex of
+vray_utility_maps as imported and as named in the report; a VRayDirt and a VRayCompTex of it on a dome light.
 displaced (checks_displaced.py): each node of the displacement fixtures that gets a Displace, its modifiers' order and
 levels, every vertex moved by the rule along its normal, the flat tops by the heights V-Ray and Corona gave; a build
 that fails after the textures, an image not found or not loaded, an import without UV maps or without materials.
+booleans (checks_booleans.py): the evaluated mesh of each older Boolean of compounds_helpers against 3ds Max's result in
+the sidecar (5e-4 units, 1e-4 of the volume), its hidden operand objects, moved with it, shown; another operation out of
+that bound; the faces' materials by their area per ID; the operands gone after a cancelled, undone or failed import.
 displacement output (checks_displacement_output.py): the materials of every fixture whose Material Output has a
 Displacement are those of a table by hand (DISPLACED_MATERIALS: method, space, Scale, Midlevel, Height), moving by the
 heights V-Ray and Corona gave; the report's counts; an image that does not load, the limits of the method and the
 failures on descriptions made there.
+particle_flow: the floor is the one object, the 13 nodes of the flow are counted in the report (the oracle's nodes an
+import does not place are left out of every comparison: tests/placed.py).
+selection sets (checks_selection_sets.py): compounds_helpers' two named selection sets as collections of linked objects by
+their exact names, members and order, excluded from the view layer; every object shown, hidden and rendered as in the
+same import without the sets, there and on layers_nested, layers_more and layers_flags with a set of every node; names
+Blender makes unique or cuts; no collection left by a cancelled, undone or failed import. The collections of an object
+and the tree of the layers are compared without the sets' everywhere else.
+light links (checks_light_links.py): the exclude and include lists of sun_lists' VRaySuns as light linking, rendered
+against V-Ray's render of the file (Cycles, and EEVEE where it follows them), kept in a saved file; no collection left by
+a cancelled, undone or failed import.
 The performance budget of one big mesh (tests/blender/bench.py) runs last, without file arguments.
 Prints `FIXTURES PASSED` (exit 0) or `FIXTURES FAILED` (exit 1).
 corona exposure (checks_corona_exposure.py): the exposure of Corona's tone mapping as the scene's view exposure, with and

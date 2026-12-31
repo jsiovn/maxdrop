@@ -20,17 +20,19 @@ import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
-# 3ds Max lists the environment map among the summary's materials: lights_standard's VRaySky
+# 3ds Max lists the environment map among the summary's materials (lights_standard's VRaySky), and a material below another
 SUMMARY_MAPS = {"lights_standard.max": 1,
                 "environment.max": 1,  # its Bitmap; V-Ray's GI environment map is not counted
                 "environment_sky.max": 1,  # its VRaySky
                 "corona_lights.max": 1,  # its CoronaSky; the Checkers of a light and the renderer are not counted
                 "environment_vray_map.max": 1,  # its Bitmap
                 "daylight_vray.max": 1,  # its VRaySky
-                "corona_environment.max": 1}  # its CoronaSky
+                "environment_wrapped.max": 1,  # its Color Correction
+                "corona_environment.max": 1,  # its CoronaSky
+                "compounds_helpers.max": 1}  # an operand's material, now below a ProBoolean's Multi/Sub-Object
 # vertices the summary counts and the oracle does not: a Corona proxy whose file is missing (8 vertices, no face, and
-# no mesh for snapshotAsMesh)
-SUMMARY_VERTICES = {"proxies.max": 8}
+# no mesh for snapshotAsMesh); fewer: the mesh of a Particle Flow's particles
+SUMMARY_VERTICES = {"proxies.max": 8, "particle_flow.max": -4}
 # the renderer a fixture was saved with, when it is not the Scanline Renderer
 RENDERERS = {"environment.max": "V-Ray 5, update 2.1",
              "environment_owner.max": "V-Ray 5, update 2.1",
@@ -47,7 +49,10 @@ RENDERERS = {"environment.max": "V-Ray 5, update 2.1",
              "corona_proxy.max": "Corona 12",
              "displacement_corona.max": "Corona 12",
              "displacement_corona_dense.max": "Corona 12",
-             "exposure_vray.max": "V-Ray 5, update 2.1"}
+             "exposure_vray.max": "V-Ray 5, update 2.1",
+             "vray_utility_maps.max": "V-Ray 5, update 2.1",
+             "realworld_maps.max": "V-Ray 5, update 2.1",
+             "environment_wrapped.max": "V-Ray 5, update 2.1"}
 
 
 _PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
@@ -229,6 +234,7 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual(metadata.release("10.00"), 2008)
         self.assertEqual(metadata.release("22.00"), 2020)
         self.assertEqual(metadata.release("28.00"), 2026)
+        self.assertEqual(metadata.release("11,0"), 2009)  # written where Windows has a decimal comma
         self.assertIsNone(metadata.release("9.00"))
         self.assertIsNone(metadata.release("abc"))
         self.assertIsNone(metadata.release(None))

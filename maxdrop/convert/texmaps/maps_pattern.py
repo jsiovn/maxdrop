@@ -11,9 +11,10 @@ import math
 from ...reader import classids
 from ..params import finite as _finite
 from .ids import (
-    BUMP, CK_COLOR1, CK_COLOR2, CK_MAP1, CK_MAP2, CK_ON1, CK_ON2, CK_SOFTEN, GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1,
-    GD_MAP2, GD_MAP3, GD_NOISE, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE, GRADIENT_LINEAR, GRADIENT_RADIAL,
-    GRADIENT_TYPES, NORMAL,
+    BUMP, CHECKER,
+    CK_COLOR1, CK_COLOR2, CK_MAP1, CK_MAP2, CK_ON1, CK_ON2, CK_SOFTEN, GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1,
+    GD_MAP2, GD_MAP3, GD_NOISE, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE, GRADIENT_ACROSS, GRADIENT_BOX, GRADIENT_LINEAR,
+    GRADIENT_RADIAL, GRADIENT_SPIRAL, GRADIENT_TYPES, NORMAL,
 )
 from .ir import Checker, ColorRamp, Constant, Gradient, Mix, Remap
 from .maps import _other_side, _own_output, _sides, WHITE
@@ -40,25 +41,16 @@ def _rotation(angle):
 
 
 def placed_uv(mapping, u, v):
-    """The (x, y) a Mapping's tiling, offset and angles place UV (u, v) at, as the builder's uv_transform: a UVGen's
-    (turned_first) turned about the tile center, then tiled (checker_uv); else tiled first, (0.5, 0.5) + R S ((u, v)
-    - (0.5 + offset)) (a CoronaBitmap's)."""
-    if mapping.turned_first:
-        return checker_uv(mapping, u, v)
-    p = (mapping.tiling[0] * (u - 0.5 - mapping.offset[0]), mapping.tiling[1] * (v - 0.5 - mapping.offset[1]), 0.0)
-    r = _rotation(mapping.angle)
-    return tuple(0.5 + sum(r[i][k] * p[k] for k in range(3)) for i in range(2))
-
-
-def checker_uv(mapping, u, v):
-    """The (x, y) a UVGen places UV (u, v) at: turned about the tile center, then tiled, (0.5, 0.5) + S R ((u, v) -
-    (0.5 + offset)), the order procedurals' FixtureCheckerTiled (U 2, V 3, W 30) and FixtureRampTiled (a Gradient
-    Ramp on the same UVGen class) show (measured); a Bitmap's and a Gradient's take it too (maxdrop-o53.3.12). The
-    offset subtracted before the tiling, as gradients' two tiled Gradients show (maxdrop-em3.169, measured without an
-    angle); the offset's place relative to the turn and the U / V angles are not measured."""
-    r = _rotation(mapping.angle)
-    p = (u - 0.5 - mapping.offset[0], v - 0.5 - mapping.offset[1], 0.0)
-    return tuple(0.5 + mapping.tiling[i] * sum(r[i][k] * p[k] for k in range(3)) for i in range(2))
+    """The (x, y) a Mapping's offset, angles and tiling place UV (u, v) at, as the builder's uv_transform: with p its
+    pivot on both axes, p + S R ((u, v) - p - offset), turned about the pivot, then tiled. About the tile's center:
+    the order procedurals' FixtureCheckerTiled (U 2, V 3, W 30) and FixtureRampTiled (a Gradient Ramp on the same UVGen
+    class) show, a CoronaBitmap's too, its offset taken off before the turn (maxdrop-0nh.8); a Bitmap's and a Gradient's
+    are assumed to be the same (maxdrop-o53.3.12), whose offset is measured without an angle (maxdrop-em3.169). About
+    the UV origin (real-world scale), S R ((u, v) - offset): measured on a Bitmap, a VRayBitmap and a CoronaBitmap, on
+    a Checker without an angle (maxdrop-0nh.8). The U and V angles are not measured."""
+    p, r = mapping.pivot, _rotation(mapping.angle)
+    d = (u - p - mapping.offset[0], v - p - mapping.offset[1], 0.0)
+    return tuple(p + mapping.tiling[i] * sum(r[i][k] * d[k] for k in range(3)) for i in range(2))
 
 
 def _pingpong(a):
@@ -78,11 +70,11 @@ def _square_wave(a, soften):
 
 def checker_value(checker, u, v):
     """The pattern of a Checker leaf at UV (u, v), 0.0 on color 1's squares and 1.0 on color 2's: 0.5 + 0.5 Sx Sy, S
-    each axis's square wave on the squares (2 x, 2 y of checker_uv) through a box filter soften of a tile wide, the
+    each axis's square wave on the squares (2 x, 2 y of placed_uv) through a box filter soften of a tile wide, the
     filter of the product of the axes. Measured: color 2 on the square at the origin, soften 0.3 at tiling 1
     (FixtureCheckerSoft within 0.004 / 255 on the stored values); not measured: another soften (past 0.5 the ramps of
     two edges meet) and a soften at another tiling (drawn soften of a placed tile)."""
-    x, y = checker_uv(checker.mapping, u, v)
+    x, y = placed_uv(checker.mapping, u, v)
     s = checker.soften
     return min(1.0, max(0.0, 0.5 + 0.5 * _square_wave(CHECKER_SQUARES * x, s) * _square_wave(CHECKER_SQUARES * y, s)))
 
@@ -97,19 +89,27 @@ def gradient_value(gradient, u, v):
     """The pattern x of a Gradient leaf at UV (u, v), on the placed UV wrapped to the tile: y (linear), or twice the
     distance from (0.5, 0.5) (radial, past 1 toward the corners), as the builder's nodes give it. Measured on the
     procedurals fixture's samples (tiling 1): color 3 at x = 0, color 2 at color2Pos, color 1 at x = 1. The UV turns
-    before it tiles, as every UVGen's (checker_uv), and repeats per tile (fract): measured on gradients' tiled linear
-    and radial Gradients (maxdrop-em3.169; a mirror or a clamp does not fit the linear one)."""
+    before it tiles, as every UVGen's (placed_uv), and repeats per tile (fract): measured on gradients' tiled linear
+    and radial Gradients (maxdrop-em3.169; a mirror or a clamp does not fit the linear one). A Gradient Ramp's
+    positions, measured on procedurals' and procedurals_more's samples (maxdrop-0nh.6): x (across), 2 max(|x - 0.5|,
+    |y - 0.5|) (box), fract(atan2(y - 0.5, x - 0.5) / 2 pi - 0.25) (spiral), and the radial one."""
     x, y = (c - math.floor(c) for c in placed_uv(gradient.mapping, u, v))
     if gradient.kind == GRADIENT_RADIAL:
         return 2.0 * math.hypot(x - 0.5, y - 0.5)
-    return y
+    if gradient.kind == GRADIENT_BOX:
+        return 2.0 * max(abs(x - 0.5), abs(y - 0.5))
+    if gradient.kind == GRADIENT_SPIRAL:
+        turn = math.atan2(y - 0.5, x - 0.5) / math.tau - 0.25
+        return turn - math.floor(turn)
+    return x if gradient.kind == GRADIENT_ACROSS else y
 
 
 def _pattern_mapping(conv, m, walk, cls):
     """A pattern map's UVGen as a Mapping (a Bitmap's rules); what the pattern cannot draw is an issue: tile off and
-    mirror (the pattern repeats), map channel 0 (UV channel 1), environment, planar XYZ and real-world scale."""
+    mirror (the pattern repeats), map channel 0 (UV channel 1), environment, planar XYZ and, on another pattern than
+    the Checker, real-world scale (measured on no other)."""
     uv = next((p for _s, p in sorted(m.parts.items()) if p.superclass == classids.SC_UVGEN), None)
-    mapping = conv._mapping(uv, m)
+    mapping = conv._mapping(uv, m, by_size=m.class_id == CHECKER)
     conv._placement_issues(m, walk, cls, mapping)
     if not all(mapping.tile) or any(mapping.mirror):
         conv._issue(walk, m.index, "%s %r: tile off or mirror not converted: the pattern repeats" % (cls, m.name))

@@ -107,6 +107,10 @@ def _sample_vector(socket, uv):
             return Vector([x * f for x, f in zip(v, _input(n, "Vector_001").default_value)])
         if n.operation == 'FRACTION':
             return Vector([x - math.floor(x) for x in v])
+        if n.operation == 'SUBTRACT':
+            return v - Vector(_input(n, "Vector_001").default_value)
+        if n.operation == 'ABSOLUTE':
+            return Vector([abs(x) for x in v])
         if n.operation == 'DISTANCE':
             return (v - Vector(_input(n, "Vector_001").default_value)).length
     if n.bl_idname == "ShaderNodeMapping":
@@ -124,7 +128,8 @@ def _math(operation, a, b, c):
     return {'PINGPONG': lambda: _pingpong(a, b), 'FLOOR': lambda: math.floor(a),
             'WRAP': lambda: a - (b - c) * math.floor((a - c) / (b - c)), 'MULTIPLY_ADD': lambda: a * b + c,
             'COMPARE': lambda: float(abs(a - b) <= max(c, 1e-5)), 'MULTIPLY': lambda: a * b,
-            'ADD': lambda: a + b, 'SUBTRACT': lambda: a - b,
+            'ADD': lambda: a + b, 'SUBTRACT': lambda: a - b, 'MAXIMUM': lambda: max(a, b),
+            'ARCTAN2': lambda: math.atan2(a, b), 'FRACT': lambda: a - math.floor(a),
             }[operation]()
 
 
@@ -234,22 +239,19 @@ def check_builder_mirror():
                                                                                     _clip_axes_of(tex)))
 
         bad = []
-        for label, mapping, want in (("UVGen", tx.Mapping(tiling=(2.0, 3.0), offset=(0.1, -0.2),
-                                                          angle=(0.0, 0.0, math.radians(30.0))), tx.checker_uv),
-                                     ("CoronaBitmap", tx.Mapping(tiling=(2.0, 3.0), offset=(0.1, -0.2),
-                                                                 angle=(0.0, 0.0, math.radians(30.0)),
-                                                                 turned_first=False), tx.placed_uv)):
+        for label, pivot in (("about the tile's center", tx.TILE_CENTER), ("about the UV origin", tx.UV_ORIGIN)):
+            mapping = tx.Mapping(tiling=(2.0, 3.0), offset=(0.1, -0.2), angle=(0.0, 0.0, math.radians(30.0)),
+                                 pivot=pivot)
             tex = tex_of("Turned " + label, mapping)
             for i in range(8):
                 for j in range(8):
                     uv = ((i + 0.5) / 8, (j + 0.5) / 8)
                     got = _sample_image(tex, uv)
-                    x, y = (c - math.floor(c) for c in want(mapping, *uv))
+                    x, y = (c - math.floor(c) for c in tx.placed_uv(mapping, *uv))
                     if got is None or max(abs(got[0] - x), abs(got[1] - y)) > 1e-5:
                         bad.append((label, uv, got, (x, y)))
-        check("builder placement (maxdrop-o53.3.12): a Bitmap's image (U 2, V 3, W 30, offset) read where its UVGen "
-              "places it, turned about the tile center, then tiled (checker_uv); a CoronaBitmap's tiled first",
-              not bad, str(bad[:4]))
+        check("builder placement (maxdrop-o53.3.12, maxdrop-0nh.17): an image (U 2, V 3, W 30, offset) read where "
+              "placed_uv places it, turned about its pivot, then tiled", not bad, str(bad[:4]))
 
         tex = tex_of("TileBoth", tx.Mapping())
         check("builder mirror: tile both, no placement: no vector, image REPEAT",
@@ -406,9 +408,9 @@ def check_builder_clipped_normal():
 def check_builder_checker():
     """MaterialBuilder on hand-made IRs (beads maxdrop-o53.1.4, maxdrop-o53.3.9): a Checker leaf is Math nodes on
     the placed UV that the node evaluator reads as texmaps.checker_value on a 12 x 12 grid of UVs (tiling 2 x 3;
-    tiled, offset and turned, turned before it is tiled; on UV channel 2), 0 or 1 and both; soft (0.3 tiled and
-    turned, 0.8 whose ramps meet) blended between; the Mix between the two colors by it; in a bump input the Bump's
-    height."""
+    tiled, offset and turned, turned before it is tiled; about the UV origin; on UV channel 2), 0 or 1 and both; soft
+    (0.3 tiled and turned, 0.8 whose ramps meet) blended between; the Mix between the two colors by it; in a bump
+    input the Bump's height."""
     from maxdrop.build import materials as build_materials
     from maxdrop.build.materials.sockets import uv_layer_name
     from maxdrop.convert import materials as cm
@@ -435,6 +437,9 @@ def check_builder_checker():
                  ("tiled, offset and turned", tx.Mapping(tiling=(1.5, 1.0), offset=(0.1, -0.2),
                                                          angle=(0.0, 0.0, math.radians(30.0))), 0.0),
                  ("turned, then tiled 2 x 3", turned, 0.0),
+                 ("turned about the UV origin, real-world scale", tx.Mapping(
+                     tiling=(2.5, 2.0), offset=(0.1, -0.2), angle=(0.0, 0.0, math.radians(30.0)), real_world=True,
+                     pivot=tx.UV_ORIGIN), 0.0),
                  ("UV channel 2", tx.Mapping(channel=2), 0.0),
                  ("soft 0.3, tiled and turned", turned, 0.3),
                  ("soft 0.8", tx.Mapping(), 0.8))

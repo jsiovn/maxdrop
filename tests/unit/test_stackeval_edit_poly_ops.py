@@ -5,7 +5,8 @@
 """Tests of maxdrop/convert/stackeval/edit_poly.py beside test_stackeval_edit_poly.py: the records stack_epoly proves
 (transforms, set material, set smoothing, flip, delete, an extrude and a material on an empty selection, hiding)
 against 3ds Max's own meshes (tests/fixtures/stack_epoly.eval.jsonl: the modifier's polygons under "poly", its
-triangles under "eval", map channel 1 under "maps"); each record's guards on synthetic per-node data. No Blender.
+triangles under "eval", map channel 1 under "maps"), and stack_epoly_b's, among transforms that moved nothing; each
+record's guards on synthetic per-node data. No Blender.
 
     python -I -m unittest discover tests
 """
@@ -21,14 +22,16 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.stackeval_support import (  # noqa: E402 (after the loader)
-    conv, edit_mesh, edit_poly, edit_poly_data, edit_poly_modifier, edits_poly_nodes, EPOLY, EPOLY_SIDECAR, geometry,
-    mesh, numpy, poly_operation, sidecar, stackeval, u32,
+    conv, edit_mesh, edit_poly, edit_poly_data, edit_poly_modifier, edits_poly_nodes, EPOLY, EPOLY_B,
+    EPOLY_B_SIDECAR, EPOLY_SIDECAR, geometry, mesh, numpy, poly_operation, sidecar, stackeval, u32,
 )
 
 NODES = ["FixtureEPTwoMoves", "FixtureEPEdgeMove", "FixtureEPFaceMove", "FixtureEPRotate", "FixtureEPScale",
          "FixtureEPEmptyExtrude", "FixtureEPEmptyMat", "FixtureEPMatID", "FixtureEPSmooth", "FixtureEPClearSmooth",
          "FixtureEPFlip", "FixtureEPHide", "FixtureEPHideVert", "FixtureEPDelete", "FixtureEPDeleteMove",
          "FixtureEPDeleteKeep", "FixtureEPMatMove"]
+NODES_B = ["FixtureEPBNothing", "FixtureEPBThenMove", "FixtureEPBBetween", "FixtureEPBRecords"]  # on an Editable Poly
+TRIMESH_B = "FixtureEPBTriMesh"
 # vertices against 3ds Max's: equal but where the sidecar's 7 significant digits round them (FixtureEPRotate's turned
 # coordinates of 10 to 20: 4.6e-6 file units, as the probe of maxdrop-8gz.5.5 measured)
 TOLERANCE = {"FixtureEPRotate": 5e-6}
@@ -38,17 +41,20 @@ VERTEX_TOLERANCE = 1e-6
 @unittest.skipIf(numpy is None, "numpy missing")
 @unittest.skipUnless(os.path.exists(EPOLY) and os.path.exists(EPOLY_SIDECAR), "no stack_epoly")
 class StackEPoly(unittest.TestCase):
+    path, sidecar_path, nodes = EPOLY, EPOLY_SIDECAR, NODES
 
     @classmethod
     def setUpClass(cls):
-        cls.side = sidecar(EPOLY_SIDECAR)
+        cls.side = sidecar(cls.sidecar_path)
         cls.out = {}
-        for name, m, data in edits_poly_nodes(EPOLY):
+        for name, m, data in edits_poly_nodes(cls.path):
+            if name == TRIMESH_B:
+                continue
             c = stackeval.of_base(data, stackeval.EDITABLE_POLY)
             cls.out[name] = (c, edit_poly.evaluate(None, m, c))
 
     def test_the_nodes(self):
-        self.assertEqual(sorted(self.out), sorted(NODES))
+        self.assertEqual(sorted(self.out), sorted(self.nodes))
 
     def test_every_node_is_applied_on_3ds_max_s_polygons(self):
         for name, (c, (out, notes)) in self.out.items():
@@ -85,8 +91,9 @@ class StackEPoly(unittest.TestCase):
             self.assertLessEqual(float(numpy.abs(ch.uvw - numpy.asarray(uv["verts"])).max()), 1e-6, name)
 
     def test_the_base_is_left_as_it_was(self):
-        for name, m, data in edits_poly_nodes(EPOLY):
-            if name in ("FixtureEPFlip", "FixtureEPDeleteMove", "FixtureEPMatID", "FixtureEPSmooth"):
+        for name, m, data in edits_poly_nodes(self.path):
+            if name in ("FixtureEPFlip", "FixtureEPDeleteMove", "FixtureEPMatID", "FixtureEPSmooth",
+                        "FixtureEPBBetween", "FixtureEPBRecords"):
                 before = [a.copy() for a in (data.positions, data.loop_vertices, data.smoothing_groups,
                                              data.material_ids, data.maps[1].indices)]
                 edit_poly.evaluate(None, m, stackeval.of_base(data, stackeval.EDITABLE_POLY))
@@ -95,9 +102,30 @@ class StackEPoly(unittest.TestCase):
                 self.assertTrue(all((a == b).all() for a, b in zip(before, after)), name)
 
     def test_the_scene_description(self):
-        nodes = {n.name: n for n in conv.read(EPOLY).nodes if n.name in NODES}
-        for name in NODES:
+        nodes = {n.name: n for n in conv.read(self.path).nodes if n.name in self.nodes}
+        for name in self.nodes:
             self.assertEqual((nodes[name].applied, nodes[name].modifiers), (("Edit Poly",), ()), name)
+
+
+@unittest.skipUnless(os.path.exists(EPOLY_B) and os.path.exists(EPOLY_B_SIDECAR), "no stack_epoly_b")
+class StackEPolyB(StackEPoly):
+    """Transforms that moved nothing, alone and among the other records: every check of StackEPoly on their nodes."""
+    path, sidecar_path, nodes = EPOLY_B, EPOLY_B_SIDECAR, NODES_B
+
+    def test_nothing_moved(self):
+        side = self.side["FixtureEPBNothing"]
+        self.assertEqual(side["eval"], side["probed"])
+        c, (out, _) = self.out["FixtureEPBNothing"]
+        self.assertIs(out.data, c.data)
+
+    def test_one_move_on_an_editable_mesh(self):
+        """The transform that moved nothing is no second one: more than one there is refused."""
+        ((m, data),) = [(m, data) for name, m, data in edits_poly_nodes(EPOLY_B) if name == TRIMESH_B]
+        out, _ = edit_poly.evaluate(None, m, stackeval.of_base(data, stackeval.EDITABLE_MESH))
+        want = numpy.asarray(self.side[TRIMESH_B]["eval"]["verts"])
+        self.assertEqual(out.data.positions.shape, want.shape)
+        self.assertLessEqual(float(numpy.abs(out.data.positions - want).max()), VERTEX_TOLERANCE)
+        self.assertGreater(float(numpy.abs(out.data.positions - data.positions).max()), 1.0)
 
 
 QUAD = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1)]

@@ -9,6 +9,9 @@ from ...reader import chunks
 
 
 MESH, CURVE, EMPTY, LIGHT, CAMERA = "MESH", "CURVE", "EMPTY", "LIGHT", "CAMERA"
+# the key of an operand's mesh: (BOOLEAN, the outermost Boolean object's index, its node's offset, material and shading,
+# n), n 0 for the one the node carries
+BOOLEAN = "boolean"
 # an emitter mesh's key: (EMITTER, light base, mesh base object index, the light node's offset); a cylinder
 # CoronaLight's: (EMITTER, light base, light base, None)
 EMITTER = "emitter"
@@ -21,6 +24,10 @@ MAX_EDGE_MASKS = 64  # distinct smoothing-group masks paired on one non-manifold
 # MB (an adaptive Extrude several seconds, also when it is refused: ExtrudeError.spent counts it). Checked before
 # each is made, so the last one made can pass it by up to its own cap.
 MAX_BUILT_CORNERS = 1 << 24
+# Knots of the shapes of one scene that are drawn from a few values (a Helix's turns, a Text's repeated letters), each
+# counted when it is read, edited and described: some 500 bytes and 5 microseconds a time. One shape has its own cap
+# (reader.shapes.MAX_KNOTS); checked before each step as MAX_BUILT_CORNERS is
+MAX_DRAWN_KNOTS = 1 << 20
 # Face corners of a mesh with its copies under the Mirrors below a Shell, counted for the rim's corners (each Mirror
 # doubles them): past it the corners are not counted (a line in the report)
 MAX_MIRRORED_CORNERS = 1 << 22
@@ -40,12 +47,15 @@ SEAM_STAYS = ("the rim of the Shell below it along the mirror plane differs from
 SEAM_UNTESTED = ("whether the rim of the Shell below it lies on the mirror plane is not tested (with its copies the "
                  "mesh would pass %d face corners): where it does, it differs from 3ds Max's" % MAX_MIRRORED_CORNERS)
 _SPENT = "the primitives and extrusions before it reach %d face corners, the budget for one scene"
+_KNOTS_SPENT = "the shapes before it reach %d knots, the budget for one scene"
 SHEAR_TOLERANCE = 1e-5  # |cos| between two rows of a local matrix
 OFFSET = "its object is offset from its pivot: the camera looks from the pivot, 3ds Max from the object"
 NO_RECEIVE = "shadows: Receive Shadows is off: Blender has no such switch per object, it receives shadows"
 ENVIRONMENT = "environment"  # the label of an issue of the scene's environment (no node holds it)
 TONE_MAPPING = "tone mapping"  # the same for Corona's tone mapping
 EXPOSURE_CONTROL = "exposure control"  # the same for the scene's exposure control
+SELECTION_SETS = "selection sets"  # the same for the named selection sets
+UNNAMED_SET = "Selection Set"  # the name of a selection set the file gives none
 
 ChunkError = chunks.ChunkError
 
@@ -87,16 +97,17 @@ class NodeDescription:
     key into SceneDescription.emitters of a mesh light's or cylinder CoronaLight's MESH node (its mesh an emitter
     mesh), else None;
     displacements the convert.displace Facts of the displacement modifiers that count on a MESH node, whether they
-    become a Displace modifier (in converted then) or not: whose map each displaces by, with which numbers."""
+    become a Displace modifier (in converted then) or not: whose map each displaces by, with which numbers; display the
+    EmptyDisplay of a Point helper's EMPTY node, None on every other node."""
     __slots__ = ("index", "name", "parent", "matrix", "world", "kind", "mesh", "class_name", "mirrored",
                  "modifiers", "layer", "hidden", "frozen", "renderable", "group_head", "group_member", "sheared",
                  "curve", "applied", "converted", "look_at", "light", "camera", "cast_shadows", "receive_shadows",
-                 "emitter", "displacements")
+                 "emitter", "displacements", "display")
 
     def __init__(self, index, name, parent, matrix, world, kind, mesh, class_name, mirrored, modifiers, layer=None,
                  hidden=False, frozen=False, renderable=True, group_head=False, group_member=False, sheared=False,
                  curve=None, applied=(), converted=(), look_at=None, light=None, camera=None, cast_shadows=True,
-                 receive_shadows=True, emitter=None, displacements=()):
+                 receive_shadows=True, emitter=None, displacements=(), display=None):
         self.index, self.name, self.parent, self.matrix, self.world = index, name, parent, matrix, world
         self.kind, self.mesh, self.class_name, self.mirrored, self.modifiers = kind, mesh, class_name, mirrored, \
             modifiers
@@ -105,10 +116,15 @@ class NodeDescription:
         self.curve, self.applied, self.converted, self.look_at = curve, applied, converted, look_at
         self.light, self.camera = light, camera
         self.cast_shadows, self.receive_shadows, self.emitter = cast_shadows, receive_shadows, emitter
-        self.displacements = displacements
+        self.displacements, self.display = displacements, display
 
     def __repr__(self):
         return "NodeDescription(%d, %r, %s, parent=%r)" % (self.index, self.name, self.kind, self.parent)
+
+
+class EmptyDisplay(collections.namedtuple("EmptyDisplay", "shape size in_front")):
+    """How an empty is drawn: Blender's empty_display_type, its empty_display_size in meters and its show_in_front."""
+    __slots__ = ()
 
 
 class LookAtDescription(collections.namedtuple("LookAtDescription", "target track up target_z reason")):
@@ -144,10 +160,13 @@ class MeshDescription:
     (reader.modifiers Modifiers) evaluated into it; creases whether its sharp edges are to be creased (a converted
     smoother separates by smoothing groups); zeroed_uvs the U and V coordinates that were not numbers (inf, NaN),
     set to 0; lowered how many Mirrors right above its Shell go below it, seam_issue why the next one does not when
-    it may leave a rim on its plane (SEAM_STAYS, SEAM_UNTESTED or None: lowered())."""
+    it may leave a rim on its plane (SEAM_STAYS, SEAM_UNTESTED or None: lowered()); flatten_hard whether build/ shades
+    every face flat when every edge of the built mesh is sharp (a Box with one smoothing group per side: Cycles would
+    otherwise round its corner normals, maxdrop-0nh.43), cleared for a mesh a converted modifier or Boolean reads so
+    its evaluated shape is unchanged."""
     __slots__ = ("key", "name", "positions", "loop_vertices", "loop_starts", "loop_totals", "material_indices",
                  "sharp_faces", "sharp_edges", "uv_layers", "users", "dropped_faces", "applied", "creases",
-                 "zeroed_uvs", "lowered", "seam_issue")
+                 "zeroed_uvs", "lowered", "seam_issue", "flatten_hard")
 
     def __init__(self, key, name, positions, loop_vertices, loop_starts, loop_totals, material_indices,
                  sharp_faces, sharp_edges, uv_layers, dropped_faces=0, zeroed_uvs=0):
@@ -160,6 +179,7 @@ class MeshDescription:
         self.creases = False
         self.zeroed_uvs = zeroed_uvs
         self.lowered, self.seam_issue = 0, None
+        self.flatten_hard = True
 
     def __repr__(self):
         return "MeshDescription(%r, %d vertices, %d faces, %d UV layers)" % (
@@ -212,6 +232,49 @@ class LayerDescription:
         return "LayerDescription(%d, %r, parent=%r)" % (self.index, self.name, self.parent)
 
 
+class SelectionSetDescription(collections.namedtuple("SelectionSetDescription", "name members")):
+    """One named selection set: members the object indices of its nodes, in the set's order."""
+    __slots__ = ()
+
+
+class BooleanDescription(collections.namedtuple("BooleanDescription", "operation carried acting lines",
+                                                defaults=((),))):
+    """An older Boolean compound object as Blender's Boolean modifier takes it (convert.scene.booleans): operation, the
+    modifier's word for what acting does to carried (UNION, INTERSECT or DIFFERENCE); carried and acting, each the
+    MeshDescription of an operand in the space of the outermost Boolean's object, its offset baked, or the
+    BooleanDescription of an operand that is such an object itself; lines, what the report has to say of the operands'
+    meshes (on the outermost one)."""
+    __slots__ = ()
+
+    def modifiers(self):
+        """(the MeshDescription of the object, [(operation, what acts on it)] in the order of its modifiers): the
+        operations of an operand that is carried come before the one it is an operand of."""
+        out, d = [], self
+        while isinstance(d, BooleanDescription):
+            out.append((d.operation, d.acting))
+            d = d.carried
+        return d, out[::-1]
+
+    def operations(self):
+        """The number of its operations, its operands' too: each is a Boolean modifier with an operand object."""
+        return 1 + sum(x.operations() for x in (self.carried, self.acting) if isinstance(x, BooleanDescription))
+
+    def meshes(self):
+        """The MeshDescriptions of the operands, the object's own first."""
+        md, modifiers = self.modifiers()
+        out = [md]
+        for _operation, acting in modifiers:
+            out.extend(acting.meshes() if isinstance(acting, BooleanDescription) else [acting])
+        return list(dict.fromkeys(out))
+
+
+def meshes_of(desc, node):
+    """The MeshDescriptions whose faces NodeDescription node's object shows below its converted modifiers: its own, and
+    of a Boolean its operands' too."""
+    d = desc.booleans.get(node.index)
+    return d.meshes() if isinstance(d, BooleanDescription) else [desc.meshes[node.mesh]]
+
+
 class SceneDescription:
     """nodes in walk order, meshes {key: MeshDescription}, curves {key: CurveDescription}, lights {key:
     convert.lights.LightDescription} and cameras {key: convert.cameras.CameraDescription} in order of first use,
@@ -221,12 +284,17 @@ class SceneDescription:
     camera the scene camera's node index, camera_note why it is the first camera when that is no issue (None: the
     view 3ds Max renders, or an issue says why), render the convert.cameras.RenderSettings (None when not stored),
     exposure Corona's convert.tonemap.Exposure (None without one; view_exposure says what the scene gets), meters per
-    file unit, unit the reader's SystemUnit (None when the file does not say), layers, placeholders,
-    unknown_controllers and issues, proxies_missing the file name of each issue that says a proxy's file was not found
-    (convert.proxies), textures_missing the image files of displacement modifiers not found or not loaded."""
+    file unit, unit the reader's SystemUnit (None when the file does not say), layers, selection_sets
+    [SelectionSetDescription] in the file's order, placeholders, unknown_controllers and issues, particle_flow {class
+    name: nodes} of the Particle Flow nodes that are in the file and not in nodes, proxies_missing the file name of
+    each issue that says a proxy's file was not found (convert.proxies), textures_missing the image files of
+    displacement modifiers not found or not loaded, drawn_knots the knots counted against MAX_DRAWN_KNOTS, booleans
+    {node index: its BooleanDescription, whose meshes are in meshes too, or the text of why it has none} of the nodes
+    whose base object is a Boolean."""
     __slots__ = ("nodes", "meshes", "curves", "lights", "cameras", "camera", "camera_note", "render", "meters",
-                 "unit", "layers", "placeholders", "unknown_controllers", "issues", "dome", "world", "emitters",
-                 "exposure", "proxies_missing", "textures_missing")
+                 "unit", "layers", "selection_sets", "placeholders", "unknown_controllers", "issues", "dome", "world",
+                 "emitters", "exposure", "proxies_missing", "textures_missing", "drawn_knots", "particle_flow",
+                 "booleans")
 
     def __init__(self, meters, unit=None):
         self.nodes, self.meshes, self.meters, self.unit, self.layers = [], {}, meters, unit, []
@@ -234,8 +302,9 @@ class SceneDescription:
         self.camera_note, self.dome, self.world, self.emitters, self.exposure = None, None, None, {}, None
         self.placeholders = collections.Counter()
         self.unknown_controllers = collections.Counter()
-        self.issues = []
-        self.proxies_missing, self.textures_missing = [], []
+        self.particle_flow = collections.Counter()
+        self.issues, self.booleans, self.selection_sets = [], {}, []
+        self.proxies_missing, self.textures_missing, self.drawn_knots = [], [], 0
 
     @property
     def camera_exposure(self):

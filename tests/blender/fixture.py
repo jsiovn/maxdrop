@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """run_fixture(): one fixture imported through the operator and compared with its oracle and with convert.scene."""
+import importlib.util
 import json
 import math
 import os
@@ -10,31 +11,42 @@ import os
 import bpy
 from mathutils import Vector
 
-from .core import check, close, empty_scene, max_rows, objects_of, world_of
+from .core import check, close, empty_scene, max_rows, objects_of, ROOT, world_of
 from .tables import (
-    BARE_MESHES, BBOX_TOLERANCE, CLASS_NAMES, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT, JOINED, LIVE_COUNTS,
-    MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_NORMALS, PLAYED_PROXIES, PRIMITIVE_CLASSES,
-    PROXY_COUNTS, SHARP_EDGES,
-    SHARP_EDGES_DEFAULT, USER_WORLD, UV_LAYERS,
+    BARE_MESHES, BBOX_TOLERANCE, BOOLEANS, CLASS_NAMES, COMPOUND_COUNTS, FACING_IN, FLAT_SHADED, HOLLOW, INSIDE_OUT,
+    JOINED, LIVE_COUNTS, MATRIX_TOLERANCE, NOISE_REACH, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLANE_NORMALS,
+    PLAYED_PROXIES, PRIMITIVE_CLASSES, PROXY_COUNTS, SHARP_EDGES,
+    SHARP_EDGES_DEFAULT, UNREAD_PRIMITIVES, UNREAD_SHAPES, USER_WORLD, UV_LAYERS,
 )
 from .nodes import _irs, described
+from .checks_booleans import check_booleans
 from .checks_objects import (
-    check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_render,
-    check_shapes_more, edited_shape,
+    check_camera, check_converted, check_curve, check_extruded, check_lookat, check_material_modifier,
+    check_modifier_pivot, check_plane, check_points, check_pro_boolean, check_render, check_shapes_more, edited_shape,
 )
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
 from .checks_proxies import check_corona_proxies, check_proxies
+from .checks_realworld import check_realworld
 from .checks_displaced import check_displaced, FIXTURES as DISPLACED
 from .checks_displacement_output import check_displacement_outputs
 from .checks_layers import check_layers_more, check_layers_nested, check_layers_render
+from .checks_light_links import is_list
+from .checks_selection_sets import is_set
+
+_spec = importlib.util.spec_from_file_location("maxdrop_test_placed", os.path.join(ROOT, "tests", "placed.py"))
+_placed = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_placed)
 
 
 def run_fixture(path, modules):
+    from maxdrop.reader import classids
     convert_scene, convert_report, _bo, _bc, build_report = modules
     name = os.path.splitext(os.path.basename(path))[0]
     with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
         oracle = json.load(f)
+    in_file = len(oracle["nodes"])
+    oracle["nodes"] = _placed.placed(oracle["nodes"], classids.is_particle_flow)
     empty_scene()
     desc = described(path)
     _same, plan = _irs(path)
@@ -55,11 +67,18 @@ def run_fixture(path, modules):
     sheared = any(n.sheared and n.parent is None for n in desc.nodes)  # controllers: FixtureScaleAxis
     sections = [ob for ob in bpy.data.objects if ob.get("maxdrop_helper") == "section"]
     sectioned = sum(1 for cd in desc.curves.values() if cd.section is not None)
-    check("%s: one object per node, one empty per mirror object, one for top-level sheared nodes, one per section"
-          % name, len(desc.nodes) == len(nodes) == len(bpy.data.objects) - len(helpers) - len(shears) - len(sections)
-          and len(helpers) == mirrors and len(shears) == int(sheared) and len(sections) == sectioned,
-          "%d objects, %d nodes, %d mirror empties, %d shear empties, %d sections" % (
-              len(bpy.data.objects), len(nodes), len(helpers), len(shears), len(sections)))
+    operands = [ob for ob in bpy.data.objects if ob.get("maxdrop_helper") == "operand"]
+    acting = sum(len(BOOLEANS[n.name]) for n in desc.nodes if name == "compounds_helpers" and n.name in BOOLEANS)
+    others = len(helpers) + len(shears) + len(sections) + len(operands)
+    check("%s: one object per node, one empty per mirror object, one for top-level sheared nodes, one per section, one "
+          "per operand of a Boolean" % name, len(desc.nodes) == len(nodes) == len(bpy.data.objects) - others
+          and len(helpers) == mirrors and len(shears) == int(sheared) and len(sections) == sectioned
+          and len(operands) == acting,
+          "%d objects, %d nodes, %d mirror empties, %d shear empties, %d sections, %d operands" % (
+              len(bpy.data.objects), len(nodes), len(helpers), len(shears), len(sections), len(operands)))
+    flow = sum(desc.particle_flow.values())
+    check("%s: each node of the file placed or counted as a Particle Flow's" % name, len(nodes) + flow == in_file,
+          "%d placed, %d counted, %d in the file" % (len(nodes), flow, in_file))
     check("%s: nodes in oracle order" % name, [n.name for n in desc.nodes] == [n["name"] for n in nodes])
     obs = objects_of(desc)
     meshes = {ob.data.name: ob.data for ob in obs if ob.type == 'MESH'}
@@ -74,7 +93,7 @@ def run_fixture(path, modules):
         got = max_rows(world_of(ob), meters)
         check(label + ": world matrix", close(got, o["transform"], MATRIX_TOLERANCE),
               "%s vs %s" % (["%.6g" % v for v in got], o["transform"]))
-        homes = [c.name for c in ob.users_collection]
+        homes = [c.name for c in ob.users_collection if not is_set(c) and not is_list(c)]
         check(label + ": in its layer's collection", homes == [o["layer"]], str(homes))
         flags = (ob.hide_viewport, ob.hide_get(view_layer=view_layer), ob.hide_render, ob.hide_select)
         want = (o["hidden"], o["hidden"], not o["renderable"], o["frozen"])
@@ -94,30 +113,39 @@ def run_fixture(path, modules):
         if o["camera"] is not None:
             check_camera(label, ob, node, desc, o)
             continue
-        if o["shape"] is not None and node.kind == convert_scene.MESH:
+        shape = None if tuple(o["base_class_id"] or ()) in UNREAD_SHAPES else o["shape"]
+        if shape is not None and node.kind == convert_scene.MESH:
             check_extruded(label, ob, node, o, meters, plan)
             if node.converted:
                 check_converted(label, ob, node, o, meters, desc)
             continue
-        if o["shape"] is not None:
+        if shape is not None:
             check_curve(label, ob, edited_shape(path, o), meters)
             continue
-        primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES  # built from its parameters
-        if o["base_verts"] is None and not primitive and o["name"] not in PROXY_COUNTS:
+        if o["name"] in PLANE_COUNTS:
+            check_plane(label, ob, o, meters)
+            continue
+        # built from its parameters
+        primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES and o["name"] not in UNREAD_PRIMITIVES
+        unmeshed = {**PROXY_COUNTS, **COMPOUND_COUNTS}.get(o["name"])  # the oracle has no base mesh of these
+        if o["base_verts"] is None and not primitive and unmeshed is None:
             want = CLASS_NAMES.get(o["base_class_name"], o["base_class_name"])
-            check(label + ": placeholder empty", ob.type == 'EMPTY' and ob.get("maxdrop_class") == want,
+            check(label + ": an empty of its class", ob.type == 'EMPTY' and ob.get("maxdrop_class") == want,
                   "%s %r" % (ob.type, ob.get("maxdrop_class")))
             continue
         check(label + ": mesh object", ob.type == 'MESH', ob.type)
         if ob.type != 'MESH':
             continue
-        check_converted(label, ob, node, o, meters, desc)
+        if o["name"] not in BOOLEANS:  # check_booleans
+            check_converted(label, ob, node, o, meters, desc)
         mesh = ob.data
         mw = world_of(ob)
         world = [mw @ v.co for v in mesh.vertices]
         lo = [min(p[k] for p in world) / meters for k in range(3)]
         hi = [max(p[k] for p in world) / meters for k in range(3)]
-        if not o["modifiers"] and o["name"] not in PLAYED_PROXIES:
+        if o["name"] in BOOLEANS:
+            pass  # the oracle's box is the result's: check_booleans
+        elif not o["modifiers"] and o["name"] not in PLAYED_PROXIES:
             # the oracle's box is after the modifiers, the base mesh is built
             check(label + ": world bounding box", close(lo, o["bbox_min"], BBOX_TOLERANCE)
                   and close(hi, o["bbox_max"], BBOX_TOLERANCE),
@@ -148,7 +176,7 @@ def run_fixture(path, modules):
                   (o["eval_verts"], o["eval_faces"]), "%d, %d" % (len(mesh.vertices), triangles))
         else:
             check(label + ": vertex and face counts", (len(mesh.vertices), len(mesh.polygons)) ==
-                  LIVE_COUNTS.get(o["name"], PROXY_COUNTS.get(o["name"], (o["base_verts"], o["base_faces"]))),
+                  LIVE_COUNTS.get(o["name"], unmeshed or (o["base_verts"], o["base_faces"])),
                   "%d, %d" % (len(mesh.vertices), len(mesh.polygons)))
         uv = [layer.name for layer in mesh.uv_layers]
         if listed:
@@ -166,7 +194,9 @@ def run_fixture(path, modules):
         want = want.get(o["name"], want[None]) if isinstance(want, dict) else want
         check(label + ": sharp edges", count == want, str(count))
         flat = mesh.attributes.get("sharp_face")
-        if o["name"] in FLAT_SHADED:
+        # every edge sharp, with no modifier or Boolean reading the mesh: shaded flat on import (maxdrop-0nh.43)
+        hard_all = len(mesh.edges) > 0 and count == len(mesh.edges) and not node.converted and o["name"] not in BOOLEANS
+        if o["name"] in FLAT_SHADED or hard_all:
             check(label + ": every face flat", flat is not None and all(d.value for d in flat.data))
         elif o["name"] in PARTLY_FLAT:
             count = 0 if flat is None else sum(1 for d in flat.data if d.value)
@@ -215,6 +245,12 @@ def run_fixture(path, modules):
         check("instances: four objects share one mesh, the copy has its own", users == [1, 4], str(users))
     if name == "modifier_pivot":
         check_modifier_pivot(obs, meters)
+    if name == "stack_material":
+        check_material_modifier(path)
+    if name == "compounds_helpers":
+        check_points(path, desc, obs, nodes, meters)
+        check_pro_boolean(path)
+        check_booleans(path, desc, obs, meters)
     if name == "extrude":
         kinds = [ob.type for ob in obs]
         check("extrude: thirteen meshes, the switched-off Extrude a curve",
@@ -239,7 +275,7 @@ def run_fixture(path, modules):
     order = [la["name"] for la in oracle["layers"]]
 
     def tree(col):
-        return [(c.name, tree(c)) for c in col.children]
+        return [(c.name, tree(c)) for c in col.children if not is_set(c)]
 
     def layer_tree(parent):  # Layer Manager order: every fixture makes a parent layer before its children
         return [(la, layer_tree(la)) for la in order if la in kept and parent_of[la] == parent]
@@ -306,6 +342,11 @@ def run_fixture(path, modules):
                   modified, "" if modified == 1 else "s", ", %d issue%s" % (issues, "" if issues == 1 else "s")
                   if issues else "", build_report.TEXT_NAME)),
               line)
+    elif flow:
+        check("%s: report published, all %d nodes read, nothing left out but the %d Particle Flow nodes" % (
+            name, in_file, flow), level == "WARNING" and published and rep.nodes == in_file and rep.left_out == flow
+            and line.endswith("; %d Particle Flow nodes not placed. See the text %s." % (flow, build_report.TEXT_NAME)),
+              line)
     elif held:
         check("%s: report published, nothing left out but the %d placeholders and %d issues" % (name, held, issues),
               level == "WARNING" and published and rep.left_out == held + issues, line)
@@ -316,6 +357,9 @@ def run_fixture(path, modules):
         check("%s: report published, nothing left out" % name, level == "INFO" and published, line)
     print("COUNTS %s: objects=%d meshes=%d placeholders=%d issues=%d" % (
         name, len(bpy.data.objects), len(bpy.data.meshes), sum(desc.placeholders.values()), len(desc.issues)))
+    if name == "particle_flow":
+        check("particle_flow: the floor alone is an object", [ob.name for ob in bpy.data.objects] == ["FixtureFloor"],
+              str([ob.name for ob in bpy.data.objects]))
     check_render(name, oracle, obs, desc)
     if name in DISPLACED:
         check_displaced(name, desc, obs, meters)
@@ -341,6 +385,8 @@ def run_fixture(path, modules):
         check_proxies(path)
     if name == "corona_proxy":
         check_corona_proxies(path)
+    if name == "realworld_maps":
+        check_realworld(plan)
     if name == "vray_mesh_light":
         lit = sorted(ob.name for ob in obs if ob.type == 'MESH' and ob.name.startswith("FixtureEmitter")
                      and ob.name != "FixtureEmitterSource")

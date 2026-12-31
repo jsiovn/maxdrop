@@ -90,6 +90,9 @@ UV_LAYERS = {
                                                                "FixtureBaseEMeshExtrudeVerts": [],
                                                                "FixtureBaseEMeshExtrudeDelete": [],
                                                                "FixtureBaseEMeshExtrudeMatID": []}),
+    # boxes, an Editable Mesh, a primitive and an extrusion; the Material modifier keeps the stored channel. Its
+    # Rectangle under an Extrude makes no mapping (Generate Mapping Coords off); the others have channel 1
+    "stack_material": collections.defaultdict(lambda: ["UVMap"], {"FixtureMatExtrude": []}),
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
@@ -112,6 +115,7 @@ UV_LAYERS = {
     # dome light beside a background color, a VRaySky in use with its VRaySun
     "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
+    "sun_lists": ["UVMap"],  # a floor and two boxes; VRaySuns with an exclude or include list each
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
     # the .vrmesh, its source and its two proxies with mapping channels 1 to 3, two boxes under displacement modifiers
@@ -128,6 +132,25 @@ UV_LAYERS = {
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
+    # a box and a proxy of its file, channel 1 alone; the proxy of the older layout has those of proxies' file
+    "proxy_layouts": collections.defaultdict(lambda: ["UVMap"], {
+        "FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"]}),
+    # a box, an extruded Text, chamfer primitives (two with mapping off)
+    "parametric_objects": collections.defaultdict(lambda: ["UVMap"], {"FixtureCBoxFlat": [], "FixtureCCylFlat": []}),
+    # a box, the stored results of its two ProBooleans and the boxes of its older Booleans' operands; its VRayPlanes:
+    # UVs not known
+    "compounds_helpers": {"Fixture" + k: ["UVMap"] for k in (
+        "Box", "ProSubtract", "ProMixed", "BoolUnion", "BoolIntersect", "BoolSubtract", "BoolReverse", "BoolNested")},
+    "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
+    "procedurals_more": ["UVMap"],
+    "vray_utility_maps": ["UVMap"],  # V-Ray current
+    "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
+    "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
+    "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
+    "primitives_2017": collections.defaultdict(lambda: ["UVMap"], {  # as in primitives; five chamfer primitives
+        "FixtureBox17NoMap": [], "FixtureCBox17Flat": [], "FixtureCBox17Smooth": [], "FixtureCCyl17Flat": [],
+        "FixtureCCyl17Smooth": [], "FixtureCCyl17Slice": []}),
+    "chamfers": ["UVMap"],  # chamfer primitives, two under a TurboSmooth, and a Cylinder
 }
 SHARP_EDGES_POLY_BOX = 12  # one smoothing group per side: every edge of the box
 SHARP_EDGES_EDITABLE_MESH = 8  # group 1 on top and bottom, 2 on the sides: the rims of top and bottom
@@ -172,7 +195,12 @@ SHARP_EDGES_EXTRUDE = {"FixtureExtRect": 4 * 2 + 8, "FixtureExtL": 6 + 12, "Fixt
                        # stack_smoothed_caps: below a TurboSmooth (Smooth Result): none
                        "FixtureCapExtMorph": 0, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 0,
                        "FixtureCapExtGridHole": 0, "FixtureCapExtCircle": 0, "FixtureCapExtDown": 0,
-                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0}
+                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0,
+                       # parametric_objects: the letters A, I and O, as many as 3ds Max has (hard_edges of its sidecar)
+                       "FixtureTextExtrude": 135,
+                       # stack_material: a Rectangle extruded to a closed box, a group per side, the Material above it
+                       # applied (its ID changes no edge)
+                       "FixtureMatExtrude": 12}
 # uvwmap: boxes of 3 x 2 x 2 segments, a group per side: 28 edges; the cylinder's two rims; the sphere is smooth
 SHARP_EDGES_UVWMAP = {"FixtureUVWCyl": 32, "FixtureUVWSphere": 0, "FixtureUVWSharedB": SHARP_EDGES_POLY_BOX,
                       # uvwmap_oblique: smooth spheres, the rims of a 10-sided cylinder
@@ -203,21 +231,49 @@ SHARP_EDGES_PRIMITIVES = {"FixtureBox": 36, "FixtureBoxDown": 12, "FixtureBoxNoM
                           "FixtureSphereSliceHemi": 29, "FixtureGeoHemi": 30, "FixtureGeoHemiTetra": 6,
                           "FixtureCylinderSlice": 30, "FixtureCylinderSliceDown": 19, "FixtureConeSlice": 26,
                           "FixtureTubeSlice": 36, "FixtureTorusSlice": 60}
-FLAT_MESHES = {"FixtureGeoOcta"}
+# primitives_2017, from its sidecar's triangles and groups (FixtureSphere17 and FixtureCone17Slice: Smooth off); its
+# box, an Editable Poly
+SHARP_EDGES_PRIMITIVES.update({"FixtureBox17": 36, "FixtureBox17NoMap": 12, "FixturePyramid17": 26,
+                               "FixtureSphere17": 143, "FixtureSphere17Slice": 29, "FixtureSphere17Squash": 10,
+                               "FixtureCylinder17": 22, "FixtureCylinder17Slice": 37, "FixtureCone17": 20,
+                               "FixtureCone17Slice": 48, "FixtureTube17": 36, "FixtureTube17Slice": 40,
+                               "FixtureTorus17": 91, "FixtureTorus17Slice": 60, "FixturePlane17": 0,
+                               "FixtureGeoSphere17": 0, "FixtureSlab17": 12})
+# the chamfer primitives of primitives_2017 and parametric_objects, from their sidecars' triangles and groups: none on a
+# smoothed one but the outlines of a slice's cut planes and the axis between the two, every edge of one not smoothed
+SHARP_EDGES_PRIMITIVES.update({"FixtureCBox17": 0, "FixtureCBox17Flat": 196, "FixtureCBox17Smooth": 0,
+                               "FixtureCCyl17": 36, "FixtureCCyl17Flat": 147, "FixtureCCyl17Smooth": 0,
+                               "FixtureCCyl17Slice": 200})
+SHARP_EDGES_CHAMFERS = {"FixtureCBox": 0, "FixtureCBoxReal": 0, "FixtureCBoxFlat": 48, "FixtureCBoxSharp": 0,
+                        "FixtureCCyl": 0, "FixtureCCylSlice": 28, "FixtureCCylFlat": 63, "FixtureCCylSharp": 0}
+# chamfers, from its sidecar's triangles and groups, all Smooth: also the rims of a side and its fillets where these have
+# one segment (FixtureCCylOne, FixtureCCylSliceDownReal); below a TurboSmooth (Smooth Result) none; a Cylinder's slice
+SHARP_EDGES_CHAMFERS.update({"FixtureCBox" + k: 0 for k in (
+    "Segs", "Five", "Down", "DownReal", "Limit", "Past", "Thin", "Turbo")})
+SHARP_EDGES_CHAMFERS.update({"FixtureCCyl" + k: 0 for k in ("Down", "DownReal", "Real", "Round", "Half", "Turbo")})
+SHARP_EDGES_CHAMFERS.update({"FixtureCCylOne": 24, "FixtureCCylSliceDown": 24, "FixtureCCylSliceDownReal": 41,
+                             "FixtureCCylWhole": 17, "FixtureCCylTurn": 20, "FixtureCCylHalfSlice": 20,
+                             "FixtureCylinderTurn": 24})
+FLAT_MESHES = {"FixtureGeoOcta", "FixtureSphere17"}
+# the chamfer primitives with Smooth off, a slice's cut planes too
+FLAT_MESHES.update({"FixtureCBoxFlat", "FixtureCCylFlat", "FixtureCBox17Flat", "FixtureCCyl17Flat", "FixtureCCyl17Slice"})
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
 PARTLY_FLAT.update({"FixtureEPClearSmooth": 2})  # stack_epoly: its two polygons whose group was cleared
+PARTLY_FLAT.update({"FixtureCone17Slice": 16})  # primitives_2017: Smooth off, all but its two cut planes
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
-                     ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10")}
-# placeholders the fixtures hold: lookat's Point helper
-PLACEHOLDERS = {"lookat": {"Point": 1},
-                "stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
+                     ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10"),
+                     ("0x1ad73f40", "0x48ea0f97"), ("0x7b9a546e", "0x21a446a1")}  # ChamferBox, ChamferCyl
+# placeholders the fixtures hold
+PLACEHOLDERS = {"stack_rest": {"Bone": 2},  # stack_rest: the bones of its Skins
                 "stack_rest_b": {"Bone": 5},  # stack_rest_b: the bones of its Skins
                 "proxies": {"CProxy": 1},  # its file does not exist
-                "proxy_voxels": {"VRayProxy": 2}}  # a file that does not exist and an Alembic one
+                "proxy_voxels": {"VRayProxy": 2},  # a file that does not exist and an Alembic one
+                "compounds_helpers": {"Boolean": 1},  # compounds_helpers: the newer Boolean class
+                "primitives_2017": {"Cylinder": 1}}  # the animated one (UNREAD_PRIMITIVES)
 NO_DECAY = "light: no decay: Blender's light falls off with the square of the distance; as bright as in 3ds Max at 1 m"
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -288,6 +344,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is applied under its turned and moved context,
           # and so are the UVW Maps above the meshes; the Edit Spline pair's stays a curve
           "stack_contexts": ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
+          # stack_material: FixtureMatAnim's animated ID is refused (one line). A Material above a converted TurboSmooth,
+          # Shell or Symmetry is not applied either, but it needs no line of its own: it is counted in the report's
+          # "Modifiers not applied" class tally like any unapplied modifier (the bead keeps that, no per-node line).
+          "stack_material": ["modifiers: Material not applied: its material ID is animated (a controller)"],
           # stack_bases: its Smooths are applied but FixtureBaseSmoothMeshIndirect's (prevent indirect smoothing on a
           # triangle mesh is open), its Edit Meshes on an Editable Poly and its Edit Polys on an Editable Mesh or an
           # Editable Poly with a dead vertex too, and the Edit Meshes on an extrusion's side faces; those on a Box (3ds
@@ -405,7 +465,14 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           "proxy_voxels": ["proxy: 'fixture_missing.abc' not read: an Alembic file",
                            "proxy: 'fixture_missing.vrmesh' not found"] + [
                                "proxy: 'proxy_frames.vrmesh' is animated (2 frames): its first frame is built, its "
-                               "playback is not followed"]}
+                               "playback is not followed"],
+          "environment_wrapped": ["light: %s is a Color Correction: not imported yet (environment -> World is later "
+                                  "work)" % m for m in ("the environment map", "the map of V-Ray's GI override")],
+          "stack_epoly_b": [],
+          # FixtureBoolNew; its two VRayPlanes, over a scene smaller than the floor of their size
+          "compounds_helpers": ["boolean: not built: the newer Boolean class is not read"] +
+                               ["plane: a VRayPlane has no end in 3ds Max: built as a square of 100 m"] * 2,
+          "primitives_2017": ["primitive: parameter 1 is animated (a controller)"]}  # its animated Cylinder's height
 # the oracle's base_class_id of the lights MaxDrop builds: VRayLight, VRaySun, VRayIES, CoronaLight, CoronaSun, the
 # standard and the photometric lights
 LIGHT_CLASSES = {("0x423045e5", "0x294c5879"), ("0x7c3a3c80", "0x09cf576f"),
@@ -427,6 +494,10 @@ SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne"
                         "FixtureOrder": 0, "FixtureTurboSymHalf": 0}
 # displacement_vray, displacement_corona: a TurboSmooth above a displacement modifier
 SHARP_EDGES_SMOOTHED.update({"FixtureDVTurbo": 0, "FixtureDVRelTurbo": 0, "FixtureDCTurbo": 0})
+# stack_material: a box below a TurboSmooth (Smooth Result) clears the sharp edges -- FixtureMatTurbo has the Material
+# above the TurboSmooth (unapplied), FixtureMatUnderTurbo has it below (applied); the Symmetry and Shell nodes keep the
+# box's groups (the default 12)
+SHARP_EDGES_SMOOTHED.update({"FixtureMatTurbo": 0, "FixtureMatUnderTurbo": 0})
 # stack_deform: boxes of 4 x 4 x 4 segments, a group per side: every edge of the box, 12 x 4
 SHARP_EDGES_SEGMENTED_BOX = 48
 # stack_deform's Smooth nodes (raised tops): auto smooth the box's edges, prevent indirect two more, the bits none
@@ -477,6 +548,8 @@ SHARP_EDGES_SELECT = {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoo
 # edges more, the three deletes leave an open corner (six open edges, three box edges gone)
 SHARP_EDGES_EPOLY = {"FixtureEPClearSmooth": 27, "FixtureEPDelete": 21, "FixtureEPDeleteMove": 21,
                      "FixtureEPDeleteKeep": 21}
+# stack_epoly_b: a corner opened by a delete (as stack_epoly's); FixtureEPBBetween's second delete opens two box edges
+SHARP_EDGES_EPOLY_B = {"FixtureEPBBetween": 19, "FixtureEPBRecords": 21}
 # stack_rest: FixtureRestSkin's TurboSmooth (Smooth Result) is converted above the Skin passed and smooths every edge
 SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 # stack_smoothed: grids of one group, smoothed; separate by smoothing groups the edges between the joined groups (the
@@ -484,7 +557,8 @@ SHARP_EDGES_REST = {"FixtureRestSkin": 0}
 SHARP_EDGES_SMOOTHED_GRIDS = {"FixtureSmGroups": 3, "FixtureSmSmooth": 7, "FixtureSmShellOnly": 12}
 # the floors of the World fixtures (environment_color to daylight_vray, corona_environment): one polygon, no edge inside
 SHARP_EDGES_FLOORS = {p + "Floor": 0 for p in ("FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome",
-                                               "FixtureDay", "FixtureCrnDay")}
+                                               "FixtureDay", "FixtureCrnDay", "FixtureEnvWrap",
+                                               "FixtureList")}  # sun_lists too
 # proxies: a box of groups 0 (one face), 1 and 6
 SHARP_EDGES_PROXIES = {"FixtureProxySource": 9}
 # displacement_vray, displacement_vray_dense: their planes, one group
@@ -508,11 +582,28 @@ SHARP_EDGES_PROXIES.update({"FixtureVoxProxy": 9 + 12, "FixtureVoxProxyFlip": 9 
 PARTLY_FLAT.update({"FixtureVoxProxy": 1 + 8, "FixtureVoxProxyFlip": 1 + 8})
 # corona_proxy: the edges its file's normals make sharp (tests/unit/test_proxies_corona.py: which)
 SHARP_EDGES_PROXIES.update({"FixtureGeoProxy": 9, "FixtureGeoInches": 9, "FixtureGeoMillimeters": 9})
+# proxy_layouts: its box, and that of its two proxies, has the groups of proxies' one
+SHARP_EDGES_PROXIES.update({"FixtureLayoutSource": 9, "FixtureLayoutOld": 9, "FixtureLayoutHidden": 9})
+PARTLY_FLAT.update({"FixtureLayoutSource": 1, "FixtureLayoutOld": 1, "FixtureLayoutHidden": 1})
 # (vertices, faces) of each proxy with a file, from the sidecars: the oracle has none (base_verts null)
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
+PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
+# (vertices, faces) of the ProBooleans' stored results (compounds_helpers), from the sidecar too, and the edges its
+# smoothing groups make sharp
+COMPOUND_COUNTS = {"FixtureProSubtract": (26, 56), "FixtureProMixed": (28, 52)}
+SHARP_EDGES_PROXIES.update({"FixtureProSubtract": 39, "FixtureProMixed": 42})
+# its older Booleans: each node carries a box and its operand objects are boxes; their result is Blender's
+BOOLEANS = {"FixtureBool" + k for k in ("Union", "Intersect", "Subtract", "Reverse", "Nested")}
+COMPOUND_COUNTS.update({name: (8, 6) for name in BOOLEANS})
+SHARP_EDGES_PROXIES.update({name: 12 for name in BOOLEANS})
+# (vertices, faces) of the squares VRayPlanes are built as (convert/scene/helpers.py): the oracle has none, and its box is
+# that of their icons
+PLANE_COUNTS = {"FixtureVRayPlane": (4, 1), "FixtureVRayPlaneBare": (4, 1)}
+SHARP_EDGES_FLOORS.update({name: 0 for name in PLANE_COUNTS})
+FLAT_MESHES.update(PLANE_COUNTS)  # no smoothing group
 # the proxies of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the
 # file's first (tests/unit/test_proxies.py holds it to the sidecar)
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
@@ -520,3 +611,14 @@ PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 ONE_FILE_PROXIES = [{"FixtureVoxProxy", "FixtureVoxProxyA", "FixtureVoxProxyB", "FixtureVoxProxyAInst"},
                     {"FixtureVoxFrames", "FixtureVoxFramesAnim"},
                     {"FixtureGeoProxy", "FixtureGeoAnim", "FixtureGeoPair", "FixtureGeoPairInst"}]
+# the oracle's base_class_id of the shape classes a fixture holds and MaxDrop does not read: none now. The oracle holds
+# their splines; a node of one is a placeholder, also under an Extrude
+UNREAD_SHAPES = set()
+# the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's Cylinder whose height a
+# controller holds. It stays one: the old ParamBlock has no value there, and animated parameters are not evaluated
+UNREAD_PRIMITIVES = {"FixtureCylinder17Anim"}
+
+
+def _shape(o):
+    """The oracle's shape of node o, None for a class of UNREAD_SHAPES: MaxDrop has none for it."""
+    return None if tuple(o["base_class_id"] or ()) in UNREAD_SHAPES else o["shape"]

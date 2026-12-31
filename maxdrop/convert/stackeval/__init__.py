@@ -56,7 +56,7 @@ No bpy; numpy is imported by the rules when a mesh is evaluated.
 import collections
 
 from ...reader import classids
-from . import edit_mesh, edit_poly, edit_spline, ffd, ffd_spline, noise, rest, smooth, xform
+from . import edit_mesh, edit_poly, edit_spline, ffd, ffd_spline, material, noise, rest, smooth, xform
 from .base import (  # noqa: F401  (the package's names)
     Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, FACE, of_base, of_mesh, order_of, POLYGONS, PRIMITIVE, Refused,
     selected, Selected, SUB_OBJECT, TRIANGLES, TRIANGULATED, Unknown, VERTEX,
@@ -95,6 +95,7 @@ def key_part(modifier):
 
 REGISTRY = {
     (classids.SC_OSMODIFIER, classids.SMOOTH): Entry(smooth.evaluate),
+    (classids.SC_OSMODIFIER, classids.MATERIAL_MODIFIER): Entry(material.evaluate, key=material.key),
     (classids.SC_OSMODIFIER, classids.EDIT_MESH): Entry(edit_mesh.evaluate, moves=True),
     (classids.SC_OSMODIFIER, classids.EDIT_POLY): Entry(edit_poly.evaluate, moves=True),
     (classids.SC_OSMODIFIER, classids.FFD_2X2X2): Entry(ffd.evaluate, moves=True),

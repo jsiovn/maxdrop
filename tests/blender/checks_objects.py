@@ -16,8 +16,9 @@ from mathutils.geometry import interpolate_bezier
 from .core import check, close, empty_scene, max_rows, objects_of, world_of
 from .nodes import _advance, _cancel_run, _state
 from .tables import (
-    BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EDIT_SPLINE_REFUSED, EXTRUDE_BELOW_EDITS, EXTRUDE_EULER,
-    EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE, SCENE_EXPOSURE,
+    BARE_MESHES, BBOX_TOLERANCE, CAMERA_DOF, CAMERA_SENSORS, CAMERA_SHIFTS, EDIT_SPLINE_REFUSED, EXTRUDE_BELOW_EDITS,
+    EXTRUDE_EULER, EXTRUDE_SHARP_EDGES, EXTRUDE_UV_LAYERS, FOV_TOLERANCE, KEPT_EXPOSURE, KEPT_SIZE, MATRIX_TOLERANCE,
+    PLANE_COUNTS, SCENE_EXPOSURE,
 )
 
 
@@ -207,7 +208,7 @@ def check_extruded(label, ob, node, o, meters, plan):
     check(label + ": sharp edges", count == EXTRUDE_SHARP_EDGES[name], str(count))
     indices = [p.material_index for p in mesh.polygons]
     check(label + ": each face on its material's slot", indices == plan[node.mesh].indices.tolist(), str(indices))
-    check(label + ": a material", any(sl.material for sl in ob.material_slots))
+    check(label + ": a material", any(sl.material for sl in ob.material_slots) == (name not in BARE_MESHES))
 
 
 # 3ds Max leaves the seam of FixtureOrder's shelled boxes unwelded (32 vertices before the TurboSmooth, 100 after);
@@ -465,7 +466,7 @@ def check_curve(label, ob, shape, meters):
     check(label + ": splines, points and cyclic flags", got == [(len(w["knots"]), w["closed"], 'BEZIER') for w in want],
           str(got))
     check(label + ": 3D", cu.dimensions == '3D', cu.dimensions)
-    steps = 12 if shape["adaptive"] else shape["steps"] + 1
+    steps = 12 if shape["adaptive"] else (shape["steps"] or 0) + 1  # null: a Helix has none
     check(label + ": resolution from the steps", cu.resolution_u == steps and
           all(sp.resolution_u == steps for sp in cu.splines), "%d vs %d" % (cu.resolution_u, steps))
     if shape["renderable"] and shape["rectangular"]:
@@ -623,15 +624,108 @@ def check_modifier_pivot(obs, meters):
     check("modifier_pivot: the rotated pivot leaves the object in place", close(b, a, BBOX_TOLERANCE))
 
 
+def check_plane(label, ob, o, meters):
+    """A VRayPlane: a mesh object of its own, one flat square of PLANE_COUNTS' side without UVs in the XY plane of its
+    object (the oracle's object_transform), facing the object's +Z, seen from both sides."""
+    check(label + ": mesh object", ob.type == 'MESH' and "maxdrop_class" not in ob, ob.type)
+    if ob.type != 'MESH':
+        return
+    mesh, mw = ob.data, world_of(ob)
+    *counts, side = PLANE_COUNTS[o["name"]]
+    check(label + ": vertex and face counts, a mesh of its own", [len(mesh.vertices), len(mesh.polygons), mesh.users] ==
+          counts + [1], "%d, %d, %d users" % (len(mesh.vertices), len(mesh.polygons), mesh.users))
+    flat = mesh.attributes.get("sharp_face")
+    check(label + ": flat, no UV layer, the first slot", flat is not None and all(d.value for d in flat.data)
+          and not mesh.uv_layers and [p.material_index for p in mesh.polygons] == [0])
+    corners = [mw @ mesh.vertices[k].co for k in mesh.polygons[0].vertices]
+    sides = [(corners[k - 3] - corners[k]).length for k in range(4)] + [
+        (corners[k + 2] - corners[k]).length / math.sqrt(2.0) for k in range(2)]
+    check(label + ": a square of %g m" % side, all(abs(s - side) < 1e-4 * side for s in sides), str(sides))
+    rows = [Vector(o["object_transform"][3 * r:3 * r + 3]) for r in range(4)]
+    up = rows[0].cross(rows[1]).normalized()
+    away = [abs((c - rows[3] * meters).dot(up)) for c in corners]
+    check(label + ": in its object's XY plane", max(away) < 1e-4 * side, str(away))
+    normal = (corners[1] - corners[0]).cross(corners[2] - corners[1])
+    check(label + ": faces its object's +Z", normal.dot(rows[2]) > 0, str(normal))
+    check(label + ": no material hides its back", not any(
+        sl.material and sl.material.use_backface_culling for sl in ob.material_slots))
+
+
+def check_points(path, desc, obs, nodes, meters):
+    """compounds_helpers: each Point helper an empty drawn as the parameters 3ds Max gives (its sidecar) say, the other
+    empties plain axes, none of the Points a placeholder."""
+    with open(path[:-4] + ".params.jsonl", encoding="ascii") as f:
+        lines = [json.loads(line) for line in f]
+    params = {r["name"]: {p[1]: p[3] for p in r["params"]} for r in lines if r.get("class") == "Point"}
+    drawn = {}
+    for ob, o in zip(obs, nodes):
+        if ob.type != 'EMPTY':
+            continue
+        got = ob.empty_display_type, ob.empty_display_size, ob.show_in_front
+        label = "compounds_helpers/" + ob.name
+        if o["base_class_name"] != "Point":
+            check(label + ": plain axes", got[0] == 'PLAIN_AXES' and not got[2], str(got))
+            continue
+        p = drawn[ob.name] = params[o["name"]]
+        want = 'CUBE' if p["box"] else 'ARROWS' if p["axistripod"] else 'PLAIN_AXES'
+        check(label + ": drawn as its parameters say", got[0] == want and got[2] == bool(p["drawontop"])
+              and abs(got[1] - p["size"] * meters) < 1e-6 and ob["maxdrop_class"] == "Point", str(got))
+    check("compounds_helpers: six Points, no placeholders", len(drawn) == len(params) == 6
+          and "Point" not in desc.placeholders, "%s %s" % (sorted(drawn), dict(desc.placeholders)))
+
+
+def check_pro_boolean(path):
+    """compounds_helpers: each face of FixtureProSubtract, whose Multi/Sub-Object 3ds Max made of its operands'
+    materials, has the material of its ID in the sidecar: 1 the first operand's, 2 the second's."""
+    with open(path[:-4] + ".mesh.jsonl", encoding="utf-8") as f:
+        faces = next(d["faces"] for d in map(json.loads, f) if d["name"] == "FixtureProSubtract")
+    ob = bpy.data.objects["FixtureProSubtract"]
+    slots = [sl.material and sl.material.name for sl in ob.material_slots]
+    got = [slots[p.material_index] for p in ob.data.polygons]
+    check("compounds_helpers/FixtureProSubtract: each face has the material of its ID",
+          got == [{1: "FixtureGrey", 2: "FixtureRed"}[f["mat"]] for f in faces], "%s %s" % (slots, got))
+
+
+# stack_material: the nodes whose whole stack MaxDrop evaluates, so their built per-face material IDs are 3ds Max's
+# (FixtureMatUnderTurbo applies the Material below a TurboSmooth, checked apart: its built mesh is the base box)
+MATERIAL_EVALUATED = ("FixtureMatPoly", "FixtureMatMesh", "FixtureMatPrim", "FixtureMatExtrude", "FixtureMatSel",
+                      "FixtureMatTwo", "FixtureMatUVWAbove", "FixtureMatUVWBelow", "FixtureMatOff", "FixtureMatBig",
+                      "FixtureMatInstA", "FixtureMatInstB")
+
+
+def check_material_modifier(path):
+    """stack_material: each built face resolves, through its object's (compacted) material slots, to the sub-material
+    its 3ds Max ID names (FixtureMatIDNN) -- so the Material modifier's one ID per face reaches Blender on the right
+    sub, not a wrong one. The wanted names come from the sidecar's own per-triangle IDs (3ds Max's, not MaxDrop's
+    slots), triangle-weighted (len(verts) - 2) to a MaxDrop polygon's triangles. FixtureMatUnderTurbo's Material is
+    applied below a TurboSmooth, so its built mesh is the base box: only the set of sub-materials can equal the
+    subdivided sidecar's."""
+    with open(path[:-4] + ".eval.jsonl", encoding="utf-8") as f:
+        records = {d["name"]: d for d in map(json.loads, f)}
+    for name in MATERIAL_EVALUATED:
+        ob = bpy.data.objects[name]
+        got = collections.Counter()
+        for p in ob.data.polygons:
+            got[ob.material_slots[p.material_index].material.name] += len(p.vertices) - 2
+        want = collections.Counter("FixtureMatID%02d" % m for m in records[name]["eval"]["mat"])
+        check("stack_material/%s: faces on the sub-materials of 3ds Max's IDs" % name, got == want,
+              "%s vs %s" % (dict(got), dict(want)))
+    ob = bpy.data.objects["FixtureMatUnderTurbo"]
+    got = {ob.material_slots[p.material_index].material.name for p in ob.data.polygons}
+    want = {"FixtureMatID%02d" % m for m in records["FixtureMatUnderTurbo"]["eval"]["mat"]}
+    check("stack_material/FixtureMatUnderTurbo: the Material's sub-material below a TurboSmooth reaches Blender",
+          got == want, "%s vs %s" % (sorted(got), sorted(want)))
+
+
 def check_lookat(path, desc, obs, nodes, meters):
     """lookat: the Target objects are empties, not placeholders; by default nothing is constrained (the rotation is
     baked, checked with every world matrix above). With Keep Targets each node whose Look At a Track To can follow
     gets one, aimed at its target's object, and its evaluated world matrix is still 3ds Max's; a roll and the Y axis
     keep the baked rotation and the report names them."""
     targets = [ob.name for ob, o in zip(obs, nodes) if o["base_class_name"] == "Targetobject"]
-    # the target cameras are cameras, the target spot a light: the Point helper is the one placeholder
+    # the target cameras are cameras, the target spot a light, the Point helper an empty of its own
     check("lookat: the five targets are empties, no placeholders", len(targets) == 5 and all(
-        bpy.data.objects[t].type == 'EMPTY' for t in targets) and dict(desc.placeholders) == {"Point": 1},
+        bpy.data.objects[t].type == 'EMPTY' for t in targets) and dict(desc.placeholders) == {},
         str(dict(desc.placeholders)))
     check("lookat: no constraint without Keep Targets", not any(ob.constraints for ob in obs))
     empty_scene()
@@ -665,8 +759,8 @@ def check_lookat(path, desc, obs, nodes, meters):
     check("lookat Keep Targets: the report names the two kept fixed", named == ["FixtureCamRoll", "FixtureLookerY"],
           str(named))
     # a look-at whose target was not built, or that aims at itself, keeps its rotation and is named with the reason.
-    # No .max reaches either guard (every node is built; a self-aim is damaged by reader.controllers, look_at None):
-    # hand-built descriptions
+    # No fixture reaches either guard (only a Particle Flow node is not built, and none is aimed at; a self-aim is
+    # damaged by reader.controllers, look_at None): hand-built descriptions
     from types import SimpleNamespace
     from maxdrop.build import objects as build_objects
     from maxdrop.convert.scene import LookAtDescription

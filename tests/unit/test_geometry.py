@@ -520,6 +520,9 @@ class FixtureTest(unittest.TestCase):
                         self.assertEqual(int(m.loop_totals.sum()), len(m.loop_vertices))
                         for channel in m.maps.values():
                             self.assertEqual(len(channel.indices), len(m.loop_vertices))
+                    elif entry["base_class_name"] == "ProBoolean":  # no base mesh in the oracle: test_compounds.py
+                        self.assertEqual((len(m.positions), len(m.loop_starts)),
+                                         (entry["eval_verts"], entry["eval_faces"]))
                     else:
                         self.assertIsNone(m)
 
@@ -675,6 +678,8 @@ class SubObjectTest(unittest.TestCase):
                     if m is None:
                         continue
                     where = "%s %s" % (os.path.basename(path), n.name)
+                    if sc.entry(base).class_id == classids.PRO_BOOLEAN:  # its result has none: test_compounds.py
+                        continue
                     if sc.entry(base).class_id == classids.EDITABLE_POLY:
                         polys += 1
                         self.assertIs(geometry._poly_soft(sc, base), False, where)
@@ -752,8 +757,8 @@ class SubObjectTest(unittest.TestCase):
 
     def test_every_other_fixture_at_object_level(self):
         for path in FIXTURES:
-            if os.path.basename(path) in ("stack_select.max", "stack_soft.max"):
-                continue
+            if os.path.basename(path) in ("stack_select.max", "stack_soft.max", "stack_material.max"):
+                continue  # stack_material: FixtureMatSel's base keeps a face selection for the Material above it
             for entry, m in _meshes(path):
                 if m is not None:
                     self.assertEqual((m.subobject.level, m.subobject.error), (geometry.OBJECT, None),

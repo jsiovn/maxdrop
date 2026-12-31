@@ -10,8 +10,10 @@ peak memory, the unique-based rules and invalid faces, no Blender.
 import math
 import os
 import sys
+import tracemalloc
 import types
 import unittest
+from unittest import mock
 
 _TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules, alone or under discover
 if _TESTS not in sys.modules:
@@ -238,7 +240,6 @@ class RimCornersPeak(unittest.TestCase):
         # rim_corners calls _open_loops, so the peak is at least its own; past it, at_vertex (24 bytes per boundary
         # vertex) and one chunk's temporaries reach about 1.02 x at this size: 1.25 leaves room for numpy versions,
         # the old body was 3.5 to 4.7 x
-        import tracemalloc
         for mesh in (_rim_strip(200000), _rim_soup(200000)):
             lv, starts, totals = mesh[1:]
             tracemalloc.start()
@@ -328,7 +329,8 @@ class SameAsUnique(unittest.TestCase):
 
 @unittest.skipIf(numpy is None, "numpy missing")
 class Positions(unittest.TestCase):
-    """_positions gives what the plain expression gives, or refuses what it finds past single precision."""
+    """_positions gives what the plain expression gives, or refuses what it finds past single precision;
+    _positions_fit asks the same of a mesh and keeps nothing."""
 
     def test_as_the_plain_expression(self):
         rng, largest = numpy.random.default_rng(3), float(numpy.finfo(numpy.float32).max)
@@ -348,13 +350,68 @@ class Positions(unittest.TestCase):
                         want = (p if matrix is None else p @ matrix[:3, :3] + matrix[3, :3]) * meters
                         good = (numpy.abs(want) < conv.lights.MAX_FLOAT).all()
                     data = types.SimpleNamespace(positions=points)
-                    if good:
-                        self.assertEqual(conv._positions(data, matrix, meters).tolist(), want.tolist())
-                    else:
-                        refused += 1
-                        self.assertRaises(conv.MeshError, conv._positions, data, matrix, meters)
+                    for step in (geometry.CHECK_EVERY, 7, 19):  # one slice, three, and a last one of one row
+                        with mock.patch.object(geometry, "CHECK_EVERY", step):
+                            if good:
+                                self.assertEqual(conv._positions(data, matrix, meters).tolist(), want.tolist())
+                            else:
+                                refused += 1
+                                self.assertRaises(conv.MeshError, conv._positions, data, matrix, meters)
             self.assertEqual(points.tobytes(), before)  # the reader's array
-        self.assertGreater(refused, 18)
+        self.assertGreater(refused, 3 * 18)
+
+    def fits(self, points, offset, meters):
+        """(what _positions_fit answers, its issues) for points on node 5."""
+        desc = types.SimpleNamespace(issues=[])
+        data = types.SimpleNamespace(positions=points)
+        return conv._positions_fit(desc, data, offset, meters, 5, "geometry: not built"), desc.issues
+
+    def test_the_check_refuses_with_the_line(self):
+        some = numpy.random.default_rng(3).normal(size=(20, 3)).astype(numpy.float32)
+        line = "geometry: not built: its points do not fit single precision (Blender's meshes hold no larger value)"
+        with mock.patch.object(geometry, "CHECK_EVERY", 7):
+            for offset in (None, numpy.diag((1e10, 1e10, 1e10, 1.0))):
+                self.assertEqual(self.fits(some, offset, 0.001), (True, []))
+                for row, value in ((19, 3e38), (0, float("nan")), (10, -float("inf"))):
+                    with self.subTest(offset=offset is not None, row=row, value=value):
+                        points = some.copy()
+                        points[row, 2] = value
+                        self.assertEqual(self.fits(points, offset, 10.0), (False, [(5, line)]))
+
+    def test_the_check_and_the_mesh_agree_at_the_limit(self):
+        """A mesh the check lets through is never refused when it is made, which would end the import: 8 points in two
+        slices, the last point's largest coordinate on the largest float32 or a few doubles beside it."""
+        rng, answers = numpy.random.default_rng(4), []
+        with mock.patch.object(geometry, "CHECK_EVERY", 7):
+            for _case in range(300):
+                points = rng.normal(size=(8, 3)).astype(numpy.float32)
+                points[7] *= 100
+                offset = numpy.eye(4)
+                offset[:3, :3] = rng.normal(size=(3, 3))
+                data = types.SimpleNamespace(positions=points)
+                largest = numpy.abs(conv._positions(data, offset, 1.0)).max()
+                meters = conv.lights.MAX_FLOAT / largest * (1 + int(rng.integers(-2, 3)) * 2.0 ** -52)
+                try:
+                    conv._positions(data, offset, meters)
+                    made = True
+                except conv.MeshError:
+                    made = False
+                self.assertEqual(self.fits(points, offset, meters)[0], made)
+                answers.append(made)
+        self.assertEqual(set(answers), {True, False})
+
+    def test_the_check_makes_nothing_of_the_meshs_size(self):
+        n = 8 * geometry.CHECK_EVERY
+        points = numpy.random.default_rng(5).normal(size=(n, 3)).astype(numpy.float32)
+        offset = numpy.diag((2.0, 3.0, 4.0, 1.0))
+        self.fits(points[:9], offset, 0.001)  # what a first call loads is not the check's
+        tracemalloc.start()
+        try:
+            self.assertEqual(self.fits(points, offset, 0.001), (True, []))
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 24 * n / 2)  # 24 bytes a point in double precision
 
 
 @unittest.skipIf(numpy is None, "numpy missing")

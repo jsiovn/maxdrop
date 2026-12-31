@@ -315,6 +315,8 @@ class _Tree(_Surface, _Textures, _MapNodes, _Displacement):
         if isinstance(n, tx.Decode):
             return self.decode(n, space, depth)
         if isinstance(n, tx.Mix):
+            if isinstance(n.mask, (tx.Tiles, tx.Occlusion)) and self.graph(n.a, space, depth + 1) is MISSING:
+                return MISSING  # the image of a Tiles' tiles or a VRayDirt's open side: the other is not the surface's
             return self.mix(n, space, depth)
         if isinstance(n, tx.Multiply):
             return self.multiply(n, space, depth)
@@ -326,10 +328,16 @@ class _Tree(_Surface, _Textures, _MapNodes, _Displacement):
             return self.composite(n, space, depth)
         if isinstance(n, tx.Facing):
             return self.facing(n, depth)
+        if isinstance(n, tx.Occlusion):
+            return self.occlusion(n, depth)
         if isinstance(n, tx.Checker):
             return self.checker(n, depth)
         if isinstance(n, tx.Gradient):
             return self.gradient(n, depth)
+        if isinstance(n, tx.Tiles):
+            return self.tiles(n, depth)
+        if isinstance(n, tx.TileTint):
+            return self.tile_tint(n, depth)
         if isinstance(n, tx.ColorRamp):
             return self.color_ramp(n, depth)
         if isinstance(n, tx.Noise):

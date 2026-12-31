@@ -85,6 +85,17 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual(rep.unknown_controller_nodes, 1)
         self.assertEqual(rep.left_out, 2 + 3 + 1 + 1 + 1 + 1)
 
+    def test_selection_sets(self):
+        """One line among the counts at the head, with a set alone; neither the summary nor what was left out moves."""
+        desc = synthetic()
+        desc.selection_sets = [conv.SelectionSetDescription("Lamps", (6, 9)), conv.SelectionSetDescription("None", ())]
+        rep = report.gather(desc, source="room.max", objects_built=6, meshes_built=2, dropped_uv_layers=1)
+        lines = rep.text().split("\n")
+        at = lines.index("Selection sets: 2")
+        self.assertEqual(lines[at - 1], "Layers: 2 (1 hidden)")
+        self.assertEqual(lines[:at] + lines[at + 1:], self.rep.text().split("\n"))
+        self.assertEqual((rep.summary(), rep.left_out), (self.rep.summary(), self.rep.left_out))
+
     def test_text(self):
         self.assertEqual(self.rep.text().split("\n"), [
             "MaxDrop import report: room.max",
@@ -128,6 +139,30 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual(self.rep.summary(), (
             "WARNING", "Imported room.max: 6 objects, 2 meshes; 2 placeholders, 3 modifiers not applied, 4 issues. "
                        "See the text MaxDrop Report."))
+
+    def test_particle_flow_nodes(self):
+        """Read, not placed and left out: a line after the placeholders, a part of the summary, in the nodes read."""
+        desc = synthetic()
+        desc.particle_flow = collections.Counter({"Event": 1, "Birth": 1, "ParticleGroup": 2, "": 1})
+        rep = report.gather(desc, source="room.max", objects_built=6, meshes_built=2, dropped_uv_layers=1)
+        self.assertEqual((rep.nodes, rep.objects_built, rep.left_out), (11, 6, self.rep.left_out + 5))
+        lines = rep.text().split("\n")
+        self.assertEqual(lines[2:4], ["Nodes read: 11", "Objects built: 6, meshes: 2"])
+        k = lines.index("Not converted:")
+        self.assertEqual(lines[k + 1:k + 3], [
+            "  Placeholders (empties) by class: (unnamed class) 1, VRayLight 1",
+            "  Particle Flow nodes not placed (a flow is not evaluated), by class: ParticleGroup 2, (unnamed class) 1, "
+            "Birth 1, Event 1"])
+        self.assertIn("; 2 placeholders, 5 Particle Flow nodes not placed, 3 modifiers not applied, ", rep.summary()[1])
+
+    def test_a_particle_flow_node_alone(self):
+        desc = conv.SceneDescription(1.0)
+        desc.particle_flow["Particle View"] += 1
+        rep = report.gather(desc, source="room.max")
+        self.assertEqual((rep.nodes, rep.objects_built, rep.left_out), (1, 0, 1))
+        self.assertEqual(rep.summary(), ("WARNING", "Imported room.max: 0 objects, 0 meshes; 1 Particle Flow node not "
+                                                    "placed. See the text MaxDrop Report."))
+        self.assertNotIn("Nothing was left out.", rep.text())
 
     def test_pack_block_comes_first(self):
         rep = report.gather(synthetic(), source="room.max", pack=Pack(), pack_name="room.zip")
@@ -342,8 +377,8 @@ class TestMaterials(unittest.TestCase):
                                       "  Wrappers peeled to their sub-material, by class: Shell Material 1"])
         self.assertNotIn("Not converted:", lines)
 
-    def test_maps_drawn_with_blenders_pattern(self):
-        """Procedural maps drawn with Blender's own pattern: a third line of the Approximated block, counted in
+    def test_maps_drawn_approximately(self):
+        """Procedural maps drawn approximately: a third line of the Approximated block, counted in
         approximated; an empty counter adds no line (test_text)."""
         rep = report.gather(box(), source="box.max")
         report.add_materials(rep, 1, {"VRayMtl": 1}, tex_stats=stats(
@@ -353,8 +388,8 @@ class TestMaterials(unittest.TestCase):
         self.assertEqual(rep.summary(), ("WARNING", "Imported box.max: 1 object, 1 mesh, 1 material; "
                                                     "2 approximated. See the text MaxDrop Report."))
         self.assertEqual(rep.text().split("\n")[-2:], [
-            "Approximated:", "  Procedural maps drawn with Blender's own pattern, by class: Noise 2"])
-        self.assertFalse(any("Blender's own pattern" in line for line in self.rep.text().split("\n")))
+            "Approximated:", "  Procedural maps drawn approximately, by class: Noise 2"])
+        self.assertFalse(any("Procedural maps" in line for line in self.rep.text().split("\n")))
 
     def test_texmap_stats_start_empty(self):
         self.assertEqual(texmaps.TexmapStats().approximated, collections.Counter())

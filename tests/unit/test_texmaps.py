@@ -131,7 +131,8 @@ class TexmapRules(Checks):
         self.image(fo.a, "peel_diffuse.png", tx.NON_COLOR)
         self.close(fo.b.value, tuple(c / 255 for c in (10, 20, 30)))
         spec = self.held(t["specular"].root)  # VRayDirt, at 80 %: the slot's amount on the held values
-        self.image(spec.b, "peel_reflect.png", tx.NON_COLOR)
+        self.image(spec.b.a, "peel_reflect.png", tx.NON_COLOR)  # its unoccluded map, to black by its occlusion
+        self.assertEqual((spec.b.b, spec.b.mask), (tx.Constant((0.0, 0.0, 0.0)), tx.Occlusion(tx.Constant(0.01))))
         self.close(spec.factor, 0.8)
         self.assertIsInstance(t["roughness"].root, tx.Invert)  # Output, a glossiness map
         self.image(t["roughness"].root.input, "peel_gloss.png", tx.NON_COLOR)
@@ -139,13 +140,12 @@ class TexmapRules(Checks):
         self.close(t["bump"].root.strength, 0.4)
         self.image(t["bump"].root.input, "peel_height.png", tx.NON_COLOR)
         self.image(t["alpha"].root, "peel_opacity.png", tx.NON_COLOR)  # RGB Tint, its identity
-        for name in ("specular", "bump"):
-            self.assertTrue(t[name].approximated, name)
-        for name in ("base_color", "roughness", "alpha", "metallic", "emission_color"):
+        self.assertTrue(t["bump"].approximated)
+        for name in ("base_color", "specular", "roughness", "alpha", "metallic", "emission_color"):
             self.assertFalse(t[name].approximated, name)
 
     def test_peels_are_counted_once_per_map(self):
-        self.assertEqual(self.f.tex.stats.peeled, collections.Counter({"VRayDirt": 1, "VRayColor2Bump": 1}))
+        self.assertEqual(self.f.tex.stats.peeled, collections.Counter({"VRayColor2Bump": 1}))
         self.assertEqual(self.f.tex.stats.unsupported, collections.Counter())
 
     def test_falloff_without_a_map_is_its_colors(self):
@@ -620,9 +620,9 @@ class Guards(Checks):
         tex, g = _image(*_placed(uv=uv))
         self.assertEqual(g.root.mapping.tile, (False, False))
         self.assertEqual(g.root.mapping.mirror, (False, True))
-        self.assertTrue(g.root.mapping.real_world)
+        self.assertEqual((g.root.mapping.real_world, g.root.mapping.pivot), (True, tx.UV_ORIGIN))
         self.assertEqual(g.root.mapping.channel, 4)
-        self.assertTrue(any("real-world" in r for r in g.issues))
+        self.assertEqual(g.issues, (), "real-world scale is placed (test_texmaps_realworld.py)")
 
     def test_gamma(self):
         cases = ((_info(1.8, 5), 1.8, tx.LINEAR), (_info(2.2, 5), 2.2, tx.SRGB), (_info(1.0, 20), None, tx.SRGB),

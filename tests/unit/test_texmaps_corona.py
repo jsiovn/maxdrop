@@ -25,6 +25,10 @@ from maxdrop_unit_tests.texmaps_support import (  # noqa: E402 (after the loader
 )
 
 
+ONCE = ("CoronaBitmap 'FixtureCBase': drawn once: black outside the image, where the renderer may show the material's "
+        "own color")
+
+
 class CoronaMaps(Checks):
     """corona_maps.ms and corona_light.ms."""
 
@@ -56,7 +60,7 @@ class CoronaMaps(Checks):
         self.close(image.mapping.blur, 0.8)
         self.assertEqual((image.crop, image.output, image.alpha), (None, None, False))
         self.assertIsNone(image.gamma, "gamma off: its own decode, held (maxdrop-em3.165), the Decode shows it")
-        self.assertEqual((g.approximated, g.issues), (False, ()))
+        self.assertEqual((g.approximated, g.issues), (False, (ONCE,)))
 
     def test_glossiness_bitmap_with_gamma_1(self):
         g = self.f.irs["FixtureCoronaMaps"].textures["roughness"]
@@ -123,7 +127,7 @@ class CoronaMaps(Checks):
         self.assertEqual(g.issues, ())
         self.assertEqual(self.f.tex.stats.peeled, collections.Counter())
         self.assertEqual(self.f.tex.stats.unsupported, collections.Counter())
-        self.assertEqual(self.f.tex.stats.issues, [])
+        self.assertEqual([r for _i, r in self.f.tex.stats.issues], [ONCE], "FixtureCBase's, below another material")
 
     def test_light_maps(self):
         f = Fixture("corona_light")
@@ -545,8 +549,7 @@ class CoronaSynthetic(Checks):
 
     def test_corona_bitmap_defaults_gamma_and_real_world(self):
         g = _tex(_cbitmap(1)).convert(mat.MapRef(1), tx.COLOR)
-        # not a UVGen: tiled first (maxdrop-o53.3.12; that order with unequal tiling and an angle is not measured)
-        self.assertEqual(g.root.mapping, tx.Mapping(turned_first=False))
+        self.assertEqual(g.root.mapping, tx.Mapping(), "placed as a Bitmap: turned, then tiled (maxdrop-0nh.8)")
         self.assertIsNone(g.root.gamma)
         tex = _tex(_cbitmap(1, p125=2.2, p114=1, p108=7, p103=-3))
         g = tex.convert(mat.MapRef(1), tx.COLOR)
@@ -554,7 +557,10 @@ class CoronaSynthetic(Checks):
         self.assertEqual(g.root.colorspace, tx.SRGB)
         self.assertTrue(g.root.mapping.real_world)
         self.assertEqual((g.root.mapping.tile, g.root.mapping.channel), ((True, True), 1), "bad values: defaults")
-        self.assertIn("real-world", g.issues[0])
+        self.assertIn("real-world", g.issues[0], "no size stored")
+        g = _tex(_cbitmap(1, p114=1, p105=(80.0, 50.0, 1.0))).convert(mat.MapRef(1), tx.COLOR)
+        self.assertEqual((g.root.mapping, g.issues), (tx.Mapping(tiling=(1 / 80, 1 / 50), real_world=True,
+                                                                 pivot=tx.UV_ORIGIN), ()))
 
     def test_float_files_under_automatic_gamma_are_linear(self):
         table = assets.AssetTable([assets.AssetEntry(G1, "Bitmap", "maps\\sky.HDR", "")])

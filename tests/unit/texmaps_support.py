@@ -207,6 +207,9 @@ class FakeGraph:
         o = self.objects.get(i)
         return None if o is None else o.superclass
 
+    def ramp(self, i):
+        return reader_materials.gradient_ramp(self.scene, i)
+
 
 def _bitmap(index, guid=G1):
     return FakeMap(index, classids.BITMAP_TEX, {13: pblock.Asset(guid)}, cls="Bitmap")

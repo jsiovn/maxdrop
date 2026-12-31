@@ -133,27 +133,34 @@ Multiply, Blend (Gamma nodes around a Mix node of its operation or Vector Math n
 Invert, the mean or Separate / Combine Color, then Hue/Saturation/Value for the hue, the saturation in HSL (Math
 and Vector Math nodes), Bright/Contrast, gain, Gamma (a Vector Math ABSOLUTE before it with magnitude)), Composite
 (per layer its blend at factor 1, then a Mix by opacity x mask), Facing (Layer Weight Facing, Fresnel, or the
-Geometry node's Normal . Incoming), Checker (its UV turned, then tiled, by one or two Mapping nodes, through
-Separate XYZ, FLOOR, ADD and WRAP: 0 or 1; soft, per axis two PINGPONGs and their difference, multiplied),
-Gradient (its placed UV through Vector Math FRACTION and Separate XYZ: its Y, or radial twice the DISTANCE of its x
-and y from the tile's center), ColorRamp (a Color Ramp, linear, one element per stop),
+Geometry node's Normal . Incoming), Occlusion (1 less the AO of an Ambient Occlusion node), Checker (its UV turned, then
+tiled, by one or two Mapping nodes, through Separate XYZ, FLOOR, ADD and WRAP: 0 or 1; soft, per axis two PINGPONGs and
+their difference, multiplied), Gradient (its placed UV through Vector Math FRACTION and Separate XYZ: its Y, or radial
+twice the DISTANCE of its x
+and y from the tile's center; a Gradient Ramp's position also its X, or box and spiral from the UV less the center:
+twice the MAXIMUM of its ABSOLUTE x and y, the FRACT of its ARCTAN2 in turns), ColorRamp (a Color Ramp, linear, one
+element per stop),
+Tiles (its placed UV through Vector Math FRACTION and a Mapping node, a Brick Texture's Fac) and TileTint (the Color of
+the same Brick Texture),
 Noise (its source point, the object's or world coordinates or a UV map, through a Mapping node, a Noise Texture,
 a fold for turbulence, a Map Range), Cellular (its source point through a Mapping node, a Voronoi Texture, a
 MULTIPLY_ADD by its spread),
 Remap (Float Curve, its points straight between them, not clipped; the Mix it
 drives does not clamp its factor), Smoothstep (Map Range SMOOTHSTEP, or a step: 1 - LESS_THAN), Adjust (a map's
 Output, as an image's), Tint (Separate Color, three scales, two adds), NormalMap (Normal Map node, flips through
-Separate / Combine Color), Bump (Bump node). A texture file that was not found (or does not load) keeps its Image
+Separate / Combine Color), Bump (Bump node), Bevel (Bevel node, its Radius BEVEL_REACH times the leaf's, over the normal
+map's result; Cycles only, EEVEE takes its Normal input as it is: 4.2, 4.5, 5.2).
+A texture file that was not found (or does not load) keeps its Image
 Texture node, without an image and not connected. The texture lookup (convert.textures) reports a file not found by
 name; the builder reports a file that does not load. The graph above the node carries on without it (a Mix gives its
-other side, a normal map without its image nothing) and an input left without a map keeps the IR's value. An empty
-image node renders black in EEVEE and magenta in Cycles, and in a normal or alpha input it would wreck the shading
-or hide the object.
+other side, but that of a Tiles whose tiles lost their image nothing, nor that of a VRayDirt whose unoccluded side did,
+as a normal map without its image) and an input left without a map keeps the IR's value. An empty image node renders
+black in EEVEE and magenta in Cycles, and in a normal or alpha input it would wreck the shading or hide the object.
 
 Placement, the 3ds Max convention (StdUVGen: turned about the map's center, then scaled, offset in UV fractions,
 measured on a Checker and a Gradient Ramp): sample = S(tiling) R(u, v, w angles) (uv - 0.5 - offset) + 0.5, Mapping
-nodes (POINT): uv_transform(), two when an angle is set (a single one turns after it scales); a CoronaBitmap's
-tiled first, R S, one node (not measured with unequal tiling and an angle). Per axis
+nodes (POINT): uv_transform(), two when an angle is set (a single one turns after it scales); a CoronaBitmap's the
+same (measured). With real-world scale about the UV origin, S R (uv - offset) (Mapping.pivot). Per axis
 the map mirrors (mirror on, which tiles too: it wins over tile), tiles or clips (repeat_axes()). A mirrored axis
 shows two copies per tile, the second one mirrored: the sample, on the image's axis after the turn, is doubled (a
 Vector Math MULTIPLY: mirror_scale()) and ping-ponged with period 2 (3ds Max 2020, measured: Bitmap and CoronaBitmap,

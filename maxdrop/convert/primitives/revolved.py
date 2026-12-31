@@ -5,18 +5,38 @@
 """The primitives turned around an axis: Sphere, Cylinder (and its pie slice), Tube and Torus."""
 import math
 
-from .specs import _SEAM, _TAU
+from ...reader import classids
+from .specs import _SEAM, _TAU, _f32
 from .builder import _corners, _stack
+
+
+def _arc(a, b):
+    """a - b in radians in 0 .. 2 pi, a whole turn where they are the same: 3ds Max's way, a stepped by whole turns in
+    single precision. Angles a turn apart can thus leave a sliver: From -45 To 315 degrees does, From 315 To -45 not."""
+    turn = _f32(_TAU)
+    if max(abs(a), abs(b)) > 64 * turn:  # a file's only: not stepped down turn by turn
+        a, b = math.fmod(a, turn), math.fmod(b, turn)
+    a, b = _f32(a), _f32(b)
+    while a < b:
+        a = _f32(a + turn)
+    while a > _f32(b + turn):
+        a = _f32(a - turn)
+    return turn if a == b else _f32(a - b)
 
 
 def _pie(p):
     """(start, arc) of a primitive's Slice, radians: the part kept runs arc from start counterclockwise (start the
-    slice's To angle, arc From - To in 0 .. 2 pi, 0 a whole turn); (0, 2 pi) without Slice."""
+    slice's To angle, arc From - To in 0 .. 2 pi, 0 a whole turn); (0, 2 pi) without Slice. 3ds Max turns a Sphere by a
+    quarter first and measures a Tube and a Torus the other way round, which rounds otherwise."""
     if not p.slice:
         return 0.0, _TAU
-    arc = math.fmod(p.slice_from - p.slice_to, _TAU)
-    if arc <= 0.0:
-        arc += _TAU
+    if p.class_id == classids.SPHERE:
+        quarter = _f32(_TAU / 4)
+        arc = _arc(p.slice_from + quarter, p.slice_to + quarter)
+    elif p.class_id in (classids.TUBE, classids.TORUS):
+        arc = _arc(-p.slice_to, -p.slice_from)
+    else:
+        arc = _arc(p.slice_from, p.slice_to)
     return math.fmod(p.slice_to, _TAU), arc
 
 
@@ -252,12 +272,12 @@ def _cap_fans(cap_segs):
 
 def _cylinder_pie(b, p, r1, r2):
     """A Cylinder or Cone with Slice: the profile's rings (the bottom cap's inside out, the side's, the top cap's
-    outside in), sides + 1 points over the arc kept, each ring after a point on the axis (those spread evenly
-    from the bottom center to the top center, which centers the top fan). Faces: the bottom fan, then per pair of
-    rings the start's cut plane (two triangles, ID 4, group 2), the quads, the end's cut plane (ID 5, group 4),
-    then the top fan; IDs and groups of the rest as without Slice. U around as without Slice (0.75 at +X, the
-    seam's shift per face), the cut planes U 0.5 on the axis and V up it. Real-world map size: the side and the
-    caps as without Slice; the start's plane U from the axis, V up; the end's U back from its rim along the
+    outside in), sides + 1 points over the arc kept, each ring after a point on the axis (those spread evenly from the
+    bottom center to the top center, which centers the top fan). Faces: the bottom fan, then per pair of rings the
+    start's cut plane (two triangles, ID 4, group 2), the quads, the end's cut plane (ID 5, group 4), then the top fan;
+    IDs and groups of the rest as without Slice. U around as without Slice (0.75 at +X, the seam's shift per face, and
+    one of its own at each cut plane's rim), the cut planes U 0.5 on the axis and V up it. Real-world map size: the side
+    as without Slice, the caps too; the start's plane U from the axis, V up; the end's U back from its rim along the
     direction of the last side step's start (3ds Max's own), V up."""
     np = b.np
     h, nh, nc, ns = p.height, p.height_segs, p.cap_segs, p.sides
@@ -265,7 +285,7 @@ def _cylinder_pie(b, p, r1, r2):
     start, arc = _pie(p)
     # under a negative height the arc is walked back from its end: the faces point out unflipped
     turn = -1.0 if h < 0 else 1.0
-    first = start if turn > 0 else math.fmod(start + arc, _TAU)
+    first = start if turn > 0 else start + arc
     step = turn * arc / ns
     phi = [first + j * step for j in range(ns + 1)]
     cos = np.array([math.cos(a) for a in phi], dtype=np.float64)
@@ -298,9 +318,9 @@ def _cylinder_pie(b, p, r1, r2):
             a = e = np.full(ns, 0.5)
         return (a * around, e * around) if rw else (a, e)
 
-    # real-world: each ring's points flat over the extent of its cap's rim (the arc kept), (rings, sides + 1)
-    bx0, by1 = (radii[nc - 1] * cos).min(), (radii[nc - 1] * sin).max()
-    tx0, ty0 = (radii[count - nc] * cos).min(), (radii[count - nc] * sin).min()
+    # real-world: a ring's points flat over its cap's extent (the arc kept, the center), (rings, sides + 1)
+    bx0, by1 = min(0.0, (radii[nc - 1] * cos).min()), max(0.0, (radii[nc - 1] * sin).max())
+    tx0, ty0 = min(0.0, (radii[count - nc] * cos).min()), min(0.0, (radii[count - nc] * sin).min())
     bottom_cap = (np.arange(count) < nc)[:, None]
     fx, fy = radii[:, None] * cos, radii[:, None] * sin
     fu, fv = np.where(bottom_cap, fx - bx0, fx - tx0), np.where(bottom_cap, by1 - fy, fy - ty0)
@@ -344,8 +364,9 @@ def _cylinder_pie(b, p, r1, r2):
         sa0, sa1 = (0.0, va[k] - low), (0.0, va[k + 1] - low)
         ea0, ea1 = (reach, va[k] - low), (reach, va[k + 1] - low)
     else:
-        s0, s1 = (a0[:, 0], v0), (a1[:, 0], v1)
-        t0, t1 = (e0[:, -1], v0), (e1[:, -1], v1)
+        rims = [_seam(np, u, 0.0)[0] for u in (u0[0], u0[0] + ns * step / _TAU)]
+        s0, t0 = ((np.where(radii[k] == 0.0, 0.5, u), v0) for u in rims)
+        s1, t1 = ((np.where(radii[k + 1] == 0.0, 0.5, u), v1) for u in rims)
         sa0 = ea0 = (0.5, va[k])
         sa1 = ea1 = (0.5, va[k + 1])
     pair = (slice(None), None)

@@ -306,21 +306,28 @@ def _reversed_loops(loop_starts, loop_totals):
     return 2 * starts[face] + totals[face] - 1 - numpy.arange(int(totals.sum()))
 
 
-def _positions(data, offset, meters):
+def _positions(data, offset, meters, keep=True):
     """The float64 positions (V, 3) of reader MeshData data, the offset (a reader matrix, or None) applied, then
     meters; MeshError when one is not a number Blender's single precision holds (inf, NaN, past the largest
-    float32)."""
+    float32). keep False: only that check; it gives None and makes nothing of the mesh's size. Both work in the same
+    slices of geometry.CHECK_EVERY rows: a matrix product's last bits may depend on their number, and a mesh made of
+    the very data the check let through must not be refused (_positions_fit)."""
     import numpy
-    with numpy.errstate(over="ignore", invalid="ignore"):  # inf and NaN are refused below
-        p = numpy.array(data.positions, dtype=numpy.float64)  # a copy, changed in place: large meshes
-        if offset is not None:
-            m = numpy.asarray(offset, dtype=numpy.float64)
-            p = p @ m[:3, :3]
-            p += m[3, :3]
-        p *= meters
-    if p.size and not (-lights.MAX_FLOAT < p.min() and p.max() < lights.MAX_FLOAT):  # False for NaN too
-        raise MeshError("its points do not fit single precision (Blender's meshes hold no larger value)")
-    return p
+    points = numpy.asarray(data.positions)
+    placed = numpy.empty(points.shape, dtype=numpy.float64) if keep else None
+    m = None if offset is None else numpy.asarray(offset, dtype=numpy.float64)
+    for a in range(0, len(points), geometry.CHECK_EVERY):
+        with numpy.errstate(over="ignore", invalid="ignore"):  # inf and NaN are refused below
+            p = numpy.array(points[a:a + geometry.CHECK_EVERY], dtype=numpy.float64)  # a copy, changed in place
+            if m is not None:
+                p = p @ m[:3, :3]
+                p += m[3, :3]
+            p *= meters
+        if not (-lights.MAX_FLOAT < p.min() and p.max() < lights.MAX_FLOAT):  # False for NaN too
+            raise MeshError("its points do not fit single precision (Blender's meshes hold no larger value)")
+        if keep:
+            placed[a:a + geometry.CHECK_EVERY] = p
+    return placed
 
 
 def mesh_description(key, name, data, offset, meters, check=None, more_sharp=None):

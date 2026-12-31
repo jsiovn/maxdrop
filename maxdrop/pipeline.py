@@ -6,6 +6,10 @@
 # the earlier changes.
 # Modified for MaxDrop, 2026-12-24 (jsiovn). The World is made from the environment's background
 # color or map, V-Ray's environment overrides, a Skylight and a VRaySky too.
+# Modified for MaxDrop, 2026-12-29 (jsiovn). The scene description gets the option Proxies. The named selection sets'
+# collections get their members.
+# Modified for MaxDrop, 2026-12-30 (jsiovn). The World's map is converted as one no surface is shaded with.
+# The exclude and include lists of the suns become light linking.
 
 """The import pipeline: a file read (in a worker thread from a window), its scene built in steps, and _Run,
 which drains them, reports and removes what a cancelled run made."""
@@ -17,8 +21,8 @@ import bpy
 from bpy_extras.io_utils import axis_conversion
 from mathutils import Matrix
 
-from . import prefs
-from .options import TEXT_CODECS
+from . import compat, prefs
+from .options import PROXY_MODES, TEXT_CODECS
 from .packs import (
     _archive, _defect, _DEFECTS, _meters, _norm, _plural, _reason, _referenced_maps, _TARGETS, _UNREADABLE,
 )
@@ -30,6 +34,8 @@ _MADE = ("meshes", "curves", "lights", "cameras", "materials", "worlds", "textur
 # The render settings build.cameras.set_render() changes, put back when a run is cancelled (with the scene camera and
 # scene.view_settings.exposure).
 _RENDER = ("resolution_x", "resolution_y", "resolution_percentage", "pixel_aspect_x", "pixel_aspect_y")
+EEVEE_LISTS = ("lights with an exclude or include list: %d. Cycles follows it, EEVEE of Blender %s does not (there they "
+               "light every object, and every object shadows them)")
 # A modal run: seconds of work per timer event, the timer's interval, the steps of the progress shown in the cursor,
 # the share of a scene's progress its reading takes (scene B: 9 s of reading and describing, 7 s of building), how
 # long an Esc during an unpack waits for the unpacker to stop and remove its staging folder, and how long one during
@@ -72,8 +78,10 @@ def _material_slots(sc, desc, table, index, meters=None, renderer=None, displaci
 
 def _dome_texture(sc, source, table, index, renderer=None):
     """(convert.lights DomeTexture of the texture map of source, a WorldSource, or None, issues): the map converted as a
-    color input with a converter of its own (the materials' counters stay theirs), its file looked up by index (a share
-    of the import's convert.textures.TextureIndex: its counts are its own)."""
+    color input where no surface is shaded (a VRayDirt or VRayCompTex the image below it; only a dome light's map can be
+    one, convert.environment lets no class but Bitmap and VRayBitmap through) with a converter of its own (the materials'
+    counters stay theirs), its file looked up by index (a share of the import's convert.textures.TextureIndex: its counts
+    are its own)."""
     from .convert import colors as convert_colors
     from .convert import lights as convert_lights
     from .convert import materials as convert_materials
@@ -82,7 +90,7 @@ def _dome_texture(sc, source, table, index, renderer=None):
     graph = reader_materials.MaterialGraph(sc)
     tex = convert_texmaps.TexmapConverter(graph, table, textures=index, swatches=convert_colors.of_scene(sc),
                                           renderer=renderer)
-    graph_ir = tex.convert(convert_materials.MapRef(source.texmap), convert_texmaps.COLOR, source.color)
+    graph_ir = tex.convert(convert_materials.MapRef(source.texmap), convert_texmaps.COLOR, source.color, shaded=False)
     return convert_lights.dome_texture(graph_ir, graph, source)
 
 
@@ -258,8 +266,7 @@ def _remove(cols, before):
     before the build}) that nothing uses, and every Text made since (an IES light's: a new Text has a fake user)."""
     for ob in list(cols.root.all_objects):
         bpy.data.objects.remove(ob)
-    for col in list(cols.layers.values()) + [cols.root]:
-        bpy.data.collections.remove(col)
+    cols.remove()
     for kind in _MADE:  # meshes and curves first: they free their materials, a removed material its images
         blocks = getattr(bpy.data, kind)
         for block in [b for b in blocks if b.as_pointer() not in before[kind] and not b.users]:
@@ -383,7 +390,7 @@ def _read_file(max_path, opts, dirs, cancel):
         read.walk = files.report
         desc = convert_scene.describe(sc, meters, unit, convert_modifiers=opts.modifiers == 'KEEP',
                                       assets=table, views=cameras.saved_views(cf), cancel=cancel,
-                                      files=files.share())
+                                      files=files.share(), proxy_mode=PROXY_MODES[opts.proxies])
         read.slots, read.counts, read.failed = None, None, []
         _world_textures(sc, desc, table, files, renderer, name)
         _displacements(sc, desc, table, files, renderer, name, 'UV' in opts.object_filter)
@@ -443,6 +450,7 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
     from .build import cameras as build_cameras
     from .build import collections as build_collections
     from .build import emitters as build_emitters
+    from .build import light_links as build_light_links
     from .build import materials as build_materials
     from .build import modifiers as build_modifiers
     from .build import objects as build_objects
@@ -485,6 +493,8 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
         finally:
             spread.close()
         kept = build_objects.track_targets(desc, built) if opts.keep_targets else []
+        build_collections.link_sets(cols, built.objects)
+        listed = build_light_links.link(desc, built, cols)
         build_collections.finish(cols, view_layer)
         if desc.world is not None and earlier is None:
             world_issue = _make_world(scene, desc, builder, opts.light_strength, axis.to_3x3(), world)
@@ -512,6 +522,8 @@ def _scene_steps(opts, scene, view_layer, max_path, pack=None, pack_name="", dir
     if settings_skipped:
         rep.issues.append(("modifiers", "%d settings not on Blender %s, not set" % (settings_skipped,
                                                                                    bpy.app.version_string)))
+    if listed and not compat.eevee_light_linking():
+        rep.issues.append(("light linking", EEVEE_LISTS % (listed, bpy.app.version_string)))
     names = {node.index: node.name or "object %d" % node.index for node in desc.nodes}
     rep.issues.extend((names[i], "Keep Targets: no Track To, the rotation stays fixed: %s" % reason)
                       for i, reason in kept)
@@ -682,8 +694,7 @@ class _Run:
         for cols in self._made:
             for ob in list(cols.root.all_objects):
                 bpy.data.objects.remove(ob)
-            for col in list(cols.layers.values()) + [cols.root]:
-                bpy.data.collections.remove(col)
+            cols.remove()
         self._made = []
         camera, values, world, exposure = self._render
         _restore_world(self.scene, world, self.world)  # before the removal: a World the run made then has no user

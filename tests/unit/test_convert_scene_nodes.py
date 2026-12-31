@@ -20,6 +20,7 @@ if _TESTS not in sys.modules:
     _tests = types.ModuleType(_TESTS)
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
+shapes_support = importlib.import_module(_TESTS + ".shapes_support")
 from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the loader)
     _PKG, _quad_strip, cfb, conv, geometry, numpy, patching, reader_scene, ROOT, shapes,
 )
@@ -261,7 +262,7 @@ class Curves(unittest.TestCase):
 
     def test_refused_curve_key_is_named_once(self):
         """Two nodes sharing a curve key that does not fit: both EMPTY, one issue (on the first), described once."""
-        desc = types.SimpleNamespace(curves={}, issues=[])
+        desc = conv.SceneDescription(1.0)
         shape_of, unbuilt = {7: self._ngon(1e308, 6)}, set()
         with patching.patch_all(conv, "curve_description", wraps=conv.curve_description) as described:
             got = [conv._curve(None, desc, shape_of, unbuilt, 7, node, "n", conv.controllers.IDENTITY, 1.0)
@@ -299,6 +300,53 @@ class Curves(unittest.TestCase):
         self.assertEqual(sum(desc.placeholders.values()) - sum(fresh.placeholders.values()), users)
         refused = [reason for _i, reason in desc.issues if reason == "shape: not built: its points do not fit"]
         self.assertEqual(len(refused), len(fresh.curves))
+
+    @unittest.skipIf(numpy is None, "numpy missing")  # shapes.max has a box: its mesh is read with numpy
+    def test_a_scene_wide_budget_of_knots(self):
+        """Past MAX_DRAWN_KNOTS a shape drawn from a few values is a placeholder with an issue; one whose knots the
+        file stores is still a curve."""
+        path = os.path.join(ROOT, "tests", "fixtures", "shapes.max")
+        fresh = conv.read(path)
+        with patching.patch_all(conv, "MAX_DRAWN_KNOTS", 1):
+            desc = conv.read(path)
+        with cfb.CompoundFile(path) as cf:
+            sc = reader_scene.Scene.from_file(cf)
+            stored = {key for key in fresh.curves if shapes.is_stored(sc.entry(key[0]).class_id)}
+        self.assertTrue(0 < len(stored) < len(fresh.curves))
+        self.assertEqual(set(desc.curves), stored)
+        spent = [r for _i, r in desc.issues if r == "shape: not built: " + conv._KNOTS_SPENT % 1]
+        self.assertEqual(len(spent), len(fresh.curves) - len(stored))
+        self.assertGreater(fresh.drawn_knots, 0)
+
+    def test_helices_that_share_one_block_stop_at_the_budget(self):
+        """27 bytes make each one: read (81 knots) and described (81 again) they count, at every offset too."""
+        block = shapes_support._old_block(10.0, 5.0, 20.0, 2.0, 0.0, 1)
+        helix = shapes_support.node(9, shapes_support._refs(0, 1))
+        sc = shapes_support._scene(block, *[helix] * 6)
+        desc, shape_of, unbuilt = conv.SceneDescription(1.0), {}, set()
+
+        def curve(base, node, x=0.0):
+            offset = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (x, 0, 0, 1)) if x else conv.controllers.IDENTITY
+            return conv._curve(sc, desc, shape_of, unbuilt, base, node, "n", offset, 1.0)[0]
+
+        with patching.patch_all(conv, "MAX_DRAWN_KNOTS", 81 * 5):
+            got = [curve(2, 20), curve(2, 21), curve(2, 22, 7.0), curve(3, 23), curve(2, 24, 8.0), curve(4, 25)]
+        self.assertEqual(got, [conv.CURVE] * 4 + [conv.EMPTY] * 2)
+        self.assertEqual(desc.drawn_knots, 81 * 5)
+        reason = "shape: not built: " + conv._KNOTS_SPENT % (81 * 5)
+        self.assertEqual(desc.issues, [(24, reason), (25, reason)])
+
+    def test_an_edited_shape_counts_against_the_budget(self):
+        """Each stack of Edit Splines keeps a copy of the knots: past the budget the next one is not applied."""
+        sc = shapes_support._parametric(7, (10.0,))
+        stackeval = importlib.import_module(_PKG + ".convert.stackeval")
+        desc, runs, shape_of = conv.SceneDescription(1.0), conv._Runs(), {}
+        with patching.patch_all(conv, "MAX_DRAWN_KNOTS", 8), \
+                mock.patch.object(stackeval, "key_part", lambda m: m.index), \
+                mock.patch.object(stackeval, "shape_entry", lambda m: lambda scene, mod, sh: (sh, ())):
+            edits = [conv._shaped(sc, desc, shape_of, runs, 3, (types.SimpleNamespace(index=i),), 9) for i in (1, 2)]
+        self.assertEqual([(len(e.done), e.stop) for e in edits], [(1, None), (0, 0)])
+        self.assertEqual(desc.issues, [(9, "modifiers: ParamBlock not applied: " + conv._KNOTS_SPENT % 8)])
 
     @unittest.skipIf(numpy is None, "numpy missing")  # shapes.max has a box: its mesh is read with numpy
     def test_refused_shape_is_a_placeholder_with_an_issue(self):

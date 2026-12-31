@@ -299,10 +299,12 @@ class Passed(unittest.TestCase):
 
     def test_edit_poly_records(self):
         """stack_select's Edit Polys pass a selection up above transforms alone: one that replays another record (a
-        delete, a flip, a material) passes up what is not shown."""
+        delete, a flip, a material) passes up what is not shown. A transform that moved nothing (an empty 0x0238,
+        stack_epoly_b) is no record."""
         level = FakeScene({12: own(1, 0x0100, "<I")})
         before = carrier(self.DATA, order=stackeval.POLYGONS, kind=stackeval.EDITABLE_POLY)
         for ops, passes in (((poly_operation(53, offsets=[(0.0, 0.0, 0.0)] * 4),), True),
+                            ((poly_operation(53, data=False) + leaf(0x0238, b""),), True),
                             ((poly_operation(70, ((58, u32(1)),), data=False, selection=(2, 0)),), False),
                             ((poly_operation(53, offsets=[(0.0, 0.0, 0.0)] * 4),
                               poly_operation(30, (), data=False, selection=(2, 1))), False)):

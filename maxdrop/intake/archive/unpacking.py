@@ -10,9 +10,9 @@ import tempfile
 from typing import Dict, List, Tuple
 
 from .policy import (
-    _Budget, _BY_HAND, _OverLimit, _RACE_RETRIES, _size_text, _skip_key, ASSET_EXTENSIONS, DAMAGED, DEFAULT_LIMITS,
-    Entry, extension, is_proxy, kind, name_key, PackError, password_message, proxy_fault, refused_reason, RESERVATION,
-    SCENE_EXTENSION, STAGING_PREFIX,
+    _Budget, _BY_HAND, _OverLimit, _RACE_RETRIES, _size_text, _skip_key, ASSET_EXTENSIONS, Cancelled, DAMAGED,
+    DEFAULT_LIMITS, Entry, extension, is_proxy, kind, name_key, PackError, password_message, proxy_fault,
+    refused_reason, RESERVATION, SCENE_EXTENSION, STAGING_PREFIX,
 )
 from .zips import _BACKENDS
 from .folders import (
@@ -179,6 +179,20 @@ def _ident(path, st):
     return {"archive": os.path.basename(path), "size": st.st_size, "mtime_ns": st.st_mtime_ns}
 
 
+def _ident_now(path):
+    try:
+        return _ident(path, os.stat(path))
+    except OSError as e:
+        raise PackError("%s could not be read (%s)." % (os.path.basename(path), e)) from None
+
+
+def _refuse_changed(path, ident):
+    """PackError when the archive is no longer the one ident was taken of."""
+    if _ident_now(path) != ident:
+        raise PackError("%s changed while MaxDrop read it. Nothing was unpacked: import it again once it is complete."
+                        % os.path.basename(path))
+
+
 def preview(path, scene, several, dest_parent=None, references=None):
     """(mode, .max path) of what unpack() of the scene (its archive path; several: the pack holds more than one)
     would do now, as UnpackResult names it: "unpacked" into the first free folder, "reused" (an earlier unpack) or
@@ -295,6 +309,7 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
         raise ValueError("pass wanted or references, not both")
     path = os.path.abspath(path)
     _k, backend = backend_for(path)
+    ident = _ident_now(path)  # before the listing: a change from here on is noticed (extract)
     entries = _read_entries(backend, path, limits)
     scenes = [e for e in entries if _is_scene(e)]
     if not scenes:
@@ -308,11 +323,6 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
         if chosen is None:
             raise PackError("%s holds no scene %s." % (os.path.basename(path), scene))
     dest_parent = os.path.abspath(dest_parent or os.path.dirname(path))
-    try:
-        st = os.stat(path)
-    except OSError as e:
-        raise PackError("%s could not be read (%s)." % (os.path.basename(path), e)) from None
-    ident = _ident(path, st)
 
     # Nothing is written for a reused or in-place result: it names the program that listed the pack.
     result = UnpackResult(max_path="", folder="", mode="unpacked", backend=_listed_by(backend, entries))
@@ -406,16 +416,24 @@ def unpack(path, scene=None, dest_parent=None, limits=DEFAULT_LIMITS, wanted=Non
 
         def extract(part):
             """Write part, its proxy files last and apart: a program has one exit code for all it is asked for. Returns
-            part without the proxy files whose data is damaged."""
+            part without the proxy files whose data is damaged. PackError when the archive has changed since it was
+            listed, also where that made the writing fail."""
             # A backend that tries several programs may write the scene with one and its maps with another.
             proxies = [p for p in part if is_proxy(p[1])]
             others = [p for p in part if not is_proxy(p[1])]
             wrote, damaged = [], []
-            if others:
-                wrote.append(backend.extract(path, others, staging, budget) or backend.name)
-            if proxies:
-                by, damaged = backend.extract_proxies(path, proxies, staging, budget, labels + wrote)
-                wrote += by
+            try:
+                if others:
+                    wrote.append(backend.extract(path, others, staging, budget) or backend.name)
+                if proxies:
+                    by, damaged = backend.extract_proxies(path, proxies, staging, budget, labels + wrote)
+                    wrote += by
+            except Cancelled:
+                raise
+            except Exception:
+                _refuse_changed(path, ident)
+                raise
+            _refuse_changed(path, ident)
             labels.extend(label for label in dict.fromkeys(wrote) if label not in labels)
             for e, target in damaged:
                 _refuse_proxy(result, e, target, DAMAGED)

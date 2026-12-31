@@ -5,7 +5,7 @@
 """Labels, limits and blend tables of the node trees; UV, image and socket helpers."""
 import os
 
-from mathutils import Euler, Matrix, Vector
+from mathutils import Euler, Vector
 
 from ...convert import scene as convert_scene
 from ...convert import texmaps as tx
@@ -36,7 +36,7 @@ COLOR, FLOAT = "color", "float"
 BLEND_OPS = {tx.BLEND_ADD: 'ADD', tx.BLEND_SUBTRACT: 'SUBTRACT', tx.BLEND_DIVIDE: 'DIVIDE', tx.BLEND_MIN: 'DARKEN',
              tx.BLEND_MAX: 'LIGHTEN', tx.BLEND_DIFFERENCE: 'DIFFERENCE', tx.BLEND_SCREEN: 'SCREEN',
              tx.BLEND_OVERLAY: 'OVERLAY', tx.BLEND_HARD_LIGHT: 'OVERLAY', tx.BLEND_LINEAR_BURN: 'ADD',
-             tx.BLEND_LINEAR_LIGHT: 'LINEAR_LIGHT'}
+             tx.BLEND_LINEAR_LIGHT: 'LINEAR_LIGHT', tx.BLEND_MINUS: 'SUBTRACT', tx.BLEND_MULTIPLY: 'MULTIPLY'}
 # never below 0 on the layers' magnitudes: no closing ABSOLUTE
 NON_NEGATIVE_BLENDS = (tx.BLEND_ADD, tx.BLEND_SUBTRACT, tx.BLEND_DIFFERENCE, tx.BLEND_LINEAR_BURN, tx.BLEND_BURN)
 # Composite blend mode -> the Mix node's blend type drawn at factor 1 (texmaps: AVERAGE, SPOTLIGHT, SPOTLIGHT_BLEND
@@ -52,20 +52,19 @@ MISSING = object()  # what a graph gives where its image is missing
 
 def uv_transform(mapping, k=1.0, shift=0.0):
     """The (location, rotation, scale) of each POINT Mapping node, in order, that places a texmaps.Mapping (texmaps
-    placed_uv), times k, x plus shift (a Checker's squares); None for the identity. A UVGen's (turned_first) turns
-    about the tile center + offset, then tiles, (0.5, 0.5) + S R (uv - 0.5 - offset): with an angle two nodes (a
-    single one turns after it scales), the turn, then the tiling; tiled first (a CoronaBitmap's), R S, one node."""
+    placed_uv), times k, x plus shift (a Checker's squares); None for the identity. It turns about its pivot + offset,
+    then tiles, pivot + S R (uv - pivot - offset): with an angle two nodes (a single one turns after it scales), the
+    turn, then the tiling."""
     tiling, offset, angle = tuple(mapping.tiling), tuple(mapping.offset), tuple(mapping.angle)
     if (k, shift) == (1.0, 0.0) and tiling == (1.0, 1.0) and offset == (0.0, 0.0) and angle == (0.0, 0.0, 0.0):
         return None
-    center = Vector((0.5 + offset[0], 0.5 + offset[1], 0.0))
+    pivot = mapping.pivot
+    center = Vector((pivot + offset[0], pivot + offset[1], 0.0))
     scale = (k * tiling[0], k * tiling[1], k)
-    origin = Vector((0.5 * k + shift, 0.5 * k, 0.0))
-    rotation = Euler(angle, 'XYZ').to_matrix()
-    if not mapping.turned_first:
-        return ((tuple(origin - rotation @ Matrix.Diagonal(scale) @ center), angle, scale),)
+    origin = Vector((pivot * k + shift, pivot * k, 0.0))
     if not any(angle):
         return ((tuple(origin - Vector([s * c for s, c in zip(scale, center)])), angle, scale),)
+    rotation = Euler(angle, 'XYZ').to_matrix()
     return ((tuple(-(rotation @ center)), angle, (1.0, 1.0, 1.0)), (tuple(origin), (0.0, 0.0, 0.0), scale))
 
 

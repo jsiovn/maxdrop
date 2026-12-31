@@ -16,27 +16,29 @@ from ..params import finite as _finite
 from .ids import (
     _IMAGE_FILES, BM_APPLY, BM_CLIP_H, BM_CLIP_U, BM_CLIP_V, BM_CLIP_W, BM_CROP_PLACE, BM_FILE, BM_MONO, BM_RGB, BUMP,
     CB_BLUR, CB_CHANNEL, CB_CLIP_H, CB_CLIP_MODE, CB_CLIP_ON, CB_CLIP_U, CB_CLIP_V, CB_CLIP_W, CB_GAMMA, CB_MIRROR,
-    CB_MONO, CB_NO_TILE, CB_OFFSET, CB_REAL_WORLD, CB_RGB, CB_SCALE, CB_TILE_U, CB_TILE_V, CB_W_ANGLE, CHECKER,
-    ChunkError,
+    CB_MONO, CB_NO_TILE, CB_OFFSET, CB_REAL_WORLD, CB_RGB, CB_SCALE, CB_SIZE_MIN, CB_TILE_U, CB_TILE_V, CB_W_ANGLE,
+    CHECKER, ChunkError,
     COLOR, CORONA_ADD_GAMMA, CORONA_NORMAL, DEFAULT_METERS, DISPLAY_MIXES, EXPLICIT, FLOAT_IMAGES, FLOATS, IMAGES,
     MASK, MASK_MIXES, MAX_DEPTH, MAX_MULTIPLIER, MAX_NODES, NON_COLOR, NORMAL, NORMAL_BUMP, NORMAL_BUMP_METHOD,
     NORMAL_MAPS, OBJECT_XYZ,
-    OUT_AMOUNT, OUT_LEVEL, OUT_OFFSET, SRGB_GAMMA, STORED, STORED_RGB, UV_BLUR, UV_U_ANGLE, UV_U_OFFSET, UV_U_TILING,
-    UV_V_ANGLE, UV_V_OFFSET, UV_V_TILING, UV_W_ANGLE, VB_ACESCG, VB_AUTOMATIC, VB_COLOR_SPACE, VB_CROP_H, VB_CROP_MODE,
+    OUT_AMOUNT, OUT_LEVEL, OUT_OFFSET, SRGB_GAMMA, STORED, STORED_RGB, TILE_CENTER, UV_BLUR, UV_ORIGIN, UV_U_ANGLE,
+    UV_U_OFFSET, UV_U_TILING, UV_V_ANGLE, UV_V_OFFSET, UV_V_TILING, UV_W_ANGLE,
+    VB_ACESCG, VB_AUTOMATIC, VB_COLOR_SPACE, VB_CROP_H, VB_CROP_MODE,
     VB_CROP_ON, VB_CROP_U, VB_CROP_V, VB_CROP_W, VB_FROM_MAX, VB_GAMMA, VB_INTENSITY, VB_INVERSE_GAMMA, VB_LINEAR,
     VB_MAP_TYPE, VB_MONO, VB_MULT, VB_RENDER_MULT, VB_RGB, VB_RGB_SPACE, VB_RGB_SPACE_BLOCK, VB_SOURCE, VB_SOURCE_ON,
-    VB_SRGB, VB_STANDARD, VERTEX_COLOR, VRAY_DIRT, WORLD_XYZ,
+    VB_SRGB, VB_STANDARD, VERTEX_COLOR, VRAY_COMP_TEX, VRAY_DIRT, VRAY_EDGES_TEX, WORLD_XYZ,
 )
 from .ir import (
-    _has_decode, _Walk, Bump, Constant, Crop, Decode, first_image, Image, Invert, Mapping, Mix, Multiply, NormalMap,
-    TexmapStats, TexOutput, TextureGraphIR, tree_size,
+    _has_decode, _Walk, Bevel, Bump, Constant, Crop, Decode, first_image, Image, Invert, Mapping, Mix, Multiply,
+    NormalMap, TexmapStats, TexOutput, TextureGraphIR, tree_size,
 )
 from .values import (
     _auto_gamma, _constant_value, _flag, _num, _ref, _shown, _stored_mask, _stored_value, _vec, base_kind, colorspace,
 )
 from .maps import _black_white, CORONA_RENDERER, WHITE
 from .maps_pattern import checker_soft
-from .dispatch import _KEEP, _PEEL
+from .maps_vray import _map
+from .dispatch import _KEEP
 
 
 class TexmapConverter:
@@ -54,7 +56,8 @@ class TexmapConverter:
         self.corona = renderer is not None and tuple(renderer) == CORONA_RENDERER
         self.stats = TexmapStats()
         self._counted, self._done, self._reported = set(), {}, set()
-        self._nodes, self._firsts = {}, {}  # keyed (object, kind, depth)
+        self._nodes, self._firsts = {}, {}  # keyed (object, kind, depth), _nodes with shaded too
+        self.shaded = True  # whether what is converted now is drawn where the surface is shaded (convert)
         self._walks = []  # the walks being filled, innermost last: where a controller's line goes
 
     def _heard(self, index, line):
@@ -110,12 +113,42 @@ class TexmapConverter:
             self._counted.add(m.index)
             counter[self._class_name(m)] += 1
 
-    def convert(self, ref, kind, value=None):
+    def convert(self, ref, kind, value=None, shaded=True):
         """The TextureGraphIR of a materials.MapRef in an input of that kind whose own value is value; None when no
-        usable map drives it."""
-        key = (ref, kind, value)
-        if key in self._done:
-            return self._done[key]
+        usable map drives it. shaded: False where no surface is: for a displacement, which moves it before it is shaded,
+        as it is here for a bump or a normal, and for the World's map. No occlusion is known there, so a VRayDirt is
+        peeled at any depth, and a VRayCompTex in a color input (the World's: an image is all it can show)."""
+        peeled = (VRAY_DIRT, VRAY_COMP_TEX) if kind == COLOR else (VRAY_DIRT,)
+        shaded = (shaded and kind not in (NORMAL, BUMP)) or not self._holds(ref.index, *peeled)  # else the same graph
+        key = (ref, kind, value, shaded)
+        if key not in self._done:
+            self.shaded = shaded
+            try:
+                self._done[key] = self._converted(ref, kind, value)
+            finally:
+                self.shaded = True
+        return self._done[key]
+
+    def _holds(self, i, *class_ids):
+        """Whether map object i is of one of those classes or has one of them below."""
+        seen, stack = set(), [i]
+        while stack:
+            i = stack.pop()
+            if i is None or i in seen or self.graph.superclass(i) != classids.SC_TEXMAP:
+                continue
+            seen.add(i)
+            try:
+                m = self.graph.get(i)
+            except ChunkError:
+                continue
+            if ClassId(*m.class_id) in class_ids:
+                return True
+            stack.extend(m.children)
+        return False
+
+    def _converted(self, ref, kind, value):
+        if kind == BUMP and ref.amount == 0.0 and not self.corona and _map(self, ref.index)[1] == VRAY_EDGES_TEX:
+            return None  # V-Ray rounds no edge there (maxdrop-0nh.7): nothing is lost, so nothing is said
         walk = _Walk()
         # a gamma-off color input mixed with its own value by an amount below 1: V-Ray mixes the stored values and the
         # display-referred scene shows the result decoded (maxdrop-6n0.6.18), as a Mix at a color root; a scale (a
@@ -141,10 +174,11 @@ class TexmapConverter:
                 root = self._slot(image, ref, kind, value, walk) if image is not None else None
             if root is not None:
                 out = TextureGraphIR(root, kind, walk.approximated, tuple(walk.issues))
-        self._done[key] = out
         return out
 
     def _slot(self, root, ref, kind, value, walk):
+        if isinstance(root, Bevel):  # the slot's amount does not scale it (maxdrop-0nh.7)
+            return root
         amount = ref.amount
         if ref.invert:
             root = Invert(root)
@@ -190,14 +224,15 @@ class TexmapConverter:
 
     def _node(self, i, kind, walk, depth, chain):
         """The node of map object i in an input of that kind, None when nothing usable is there. Converted once per
-        (object, kind, depth): the same map reached again shares the node, its issues and its approximation."""
+        (object, kind, depth, shaded): the same map reached again shares the node, its issues and its
+        approximation."""
         # The key leaves out the chain, so a map met first through a cycle keeps the branch the cycle cut, also where
         # it is reached again without one: order-dependent, and only in a scene that has a cycle. Keying on the chain
         # (or not caching a cut) would make a shared map cost one conversion per path to it, not one in all
         # (test_shared_maps_do_not_blow_up).
         if i is None:
             return None
-        key = (i, kind, depth)
+        key = (i, kind, depth, self.shaded)
         hit = self._nodes.get(key)
         if hit is None:
             sub = _Walk()
@@ -216,6 +251,8 @@ class TexmapConverter:
             return self._image(m, kind, walk)
         if key in NORMAL_MAPS:
             return self._normal(m, NORMAL_MAPS[key], kind, walk, depth, chain)
+        if key == VRAY_DIRT and self.corona:  # Corona 12 does not render it: white, its map on or off, exact, so not
+            return self._swatch(WHITE, kind)  # counted (maxdrop-6n0.6.23: a light material's texmap; other slots assumed)
         rule = _KEEP.get(key)
         if rule is not None:
             mixes = key in MASK_MIXES or (key == CHECKER and checker_soft(m))
@@ -226,15 +263,6 @@ class TexmapConverter:
                     return self._decoded_mask(node, walk, depth, chain)
                 return self._decoded(node, walk, depth, chain)
             return rule(self, m, kind, walk, depth, chain)
-        if key == VRAY_DIRT and self.corona:  # what Corona 12 renders, not a peel (_vray_dirt)
-            return self._swatch(WHITE, kind)
-        rule = _PEEL.get(key)
-        if rule is not None:
-            node = rule(self, m, kind, walk, depth, chain)
-            if node is not None:
-                walk.approximated = True
-                self._count(self.stats.peeled, m)
-            return node
         return self._peel_to_image(m, kind, walk, depth, chain, "no bitmap below")
 
     def _decoded(self, node, walk, depth, chain):
@@ -369,7 +397,7 @@ class TexmapConverter:
         if key == classids.CORONA_BITMAP:
             return self._corona_image(m, kind, walk, entry, found, out)
         uv = next((p for _s, p in sorted(m.parts.items()) if p.superclass == classids.SC_UVGEN), None)
-        mapping = self._mapping(uv, m)
+        mapping = self._mapping(uv, m, by_size=True)
         if key == classids.VRAY_BITMAP:
             return self._vray_image(m, kind, walk, entry, found, out, mapping)
         self._placement_issues(m, walk, "Bitmap", mapping)
@@ -385,13 +413,13 @@ class TexmapConverter:
                                   self._output(out, m), colorspace(kind, gamma, stored), gamma, alpha), kind, stored)
 
     def _placement_issues(self, m, walk, cls, mapping):
-        """The issues of a UVGen's mapping that no UVs can draw."""
+        """The issues of a mapping that no UVs can draw, or whose real-world scale is not placed by its rule."""
         if mapping.environment:
             self._issue(walk, m.index, "%s %r: environment mapping, drawn with the UVs" % (cls, m.name))
         elif mapping.source in (OBJECT_XYZ, WORLD_XYZ):
             self._issue(walk, m.index, "%s %r: planar %s XYZ mapping, drawn with the UVs" % (
                 cls, m.name, "object" if mapping.source == OBJECT_XYZ else "world"))
-        if mapping.real_world:
+        if mapping.real_world and mapping.pivot != UV_ORIGIN:
             self._issue(walk, m.index, "%s %r: real-world scale, its tiling in scene units not converted"
                         % (cls, m.name))
 
@@ -401,7 +429,7 @@ class TexmapConverter:
         scales by the overall one; the render one applies when V-Ray renders)."""
         map_type = m.param(VB_MAP_TYPE, 0)
         if map_type not in (None, VB_STANDARD):
-            mapping = dataclasses.replace(mapping, environment=True)
+            mapping = dataclasses.replace(mapping, environment=True, pivot=TILE_CENTER)
             self._issue(walk, m.index, "VRayBitmap %r: environment mapping (type %r), drawn with the UVs"
                         % (m.name, map_type))
         else:
@@ -479,11 +507,11 @@ class TexmapConverter:
         return None
 
     def _corona_image(self, m, kind, walk, entry, found, out):
-        """A CoronaBitmap's Image. Its tiling, offset and W angle place the image (measured in 3ds Max), tiled before it
-        is turned (turned_first False, where a Bitmap's UVGen turns first: a CoronaBitmap is not a UVGen and its order
-        with unequal tiling and an angle is not measured); its environment mode applies only to an environment map. Its
-        gamma applies with the gamma on and off (Corona 12 renders the same internal value); with it off a color input
-        or a mask shows it decoded once more (_shown, maxdrop-em3.165)."""
+        """A CoronaBitmap's Image. Its tiling, offset and W angle place the image as a UVGen's (measured, turned before
+        it is tiled: maxdrop-0nh.8); with real-world scale its tiling is a size, whose inverse is a UVGen's (a size
+        without one, or on the vertex colors: drawn as the tiling, an issue); its environment mode applies only to an
+        environment map. Its gamma applies with the gamma on and off (Corona 12 renders the same internal value); with
+        it off a color input or a mask shows it decoded once more (_shown, maxdrop-em3.165)."""
         def mode(pid):
             v = m.param(pid, 0)
             return v if v in (0, 1, 2) else 1
@@ -491,15 +519,18 @@ class TexmapConverter:
         channel = m.param(CB_CHANNEL, 0)
         if not (isinstance(channel, int) and not isinstance(channel, bool) and 0 <= channel <= 99):
             channel = 1
+        tiling, pivot = _vec(m, CB_SCALE, (1.0, 1.0, 1.0))[:2], TILE_CENTER
+        real_world = _flag(m, CB_REAL_WORLD, False)
+        size = _vec(m, CB_SCALE, (0.0, 0.0, 0.0))[:2]  # 0 for one that is not stored or not finite
+        if real_world and channel != 0 and min(abs(s) for s in size) >= CB_SIZE_MIN:
+            tiling, pivot = tuple(1.0 / s for s in size), UV_ORIGIN
         mapping = Mapping(
-            channel=channel, tiling=_vec(m, CB_SCALE, (1.0, 1.0, 1.0))[:2],
+            channel=channel, tiling=tiling,
             offset=_vec(m, CB_OFFSET, (0.0, 0.0, 0.0))[:2],
             angle=(0.0, 0.0, _num(m, CB_W_ANGLE, 0.0)),
             tile=(tile_u != CB_NO_TILE, tile_v != CB_NO_TILE), mirror=(tile_u == CB_MIRROR, tile_v == CB_MIRROR),
-            real_world=_flag(m, CB_REAL_WORLD, False), blur=_num(m, CB_BLUR, 1.0), turned_first=False)
-        if mapping.real_world:
-            self._issue(walk, m.index, "CoronaBitmap %r: real-world scale, its tiling in scene units not converted"
-                        % (m.name,))
+            real_world=real_world, blur=_num(m, CB_BLUR, 1.0), pivot=pivot)
+        self._placement_issues(m, walk, "CoronaBitmap", mapping)
         crop = None
         clip = tuple(_num(m, pid, d) for pid, d in ((CB_CLIP_U, 0.0), (CB_CLIP_V, 0.0), (CB_CLIP_W, 1.0),
                                                      (CB_CLIP_H, 1.0)))
@@ -515,7 +546,10 @@ class TexmapConverter:
         return Image(m.index, entry.name, entry.path, entry.resolved, found, mapping, crop, self._output(out, m),
                      colorspace(kind, gamma), gamma, alpha)
 
-    def _mapping(self, uv, m):
+    def _mapping(self, uv, m, by_size=False):
+        """A UVGen's Mapping. by_size: the map's class is one real-world scale is measured on; with that switch it is
+        placed by its rule on a map channel's UVs (not 0, the vertex colors), in the plane UV, without a U or V angle.
+        Everything else stays about the tile's center (_placement_issues names it)."""
         if uv is None:
             return Mapping()
         p = reader_materials.placement(self.graph.scene, uv.index)
@@ -525,18 +559,22 @@ class TexmapConverter:
         def old(index, default):
             return self._old(uv, index, default, m, "Coordinates")
 
+        angle = (old(UV_U_ANGLE, 0.0), old(UV_V_ANGLE, 0.0), old(UV_W_ANGLE, 0.0))
+        by_size = (by_size and p.real_world and p.source in (None, EXPLICIT) and channel != 0 and not p.environment
+                   and p.axis in (None, 0) and not any(angle[:2]))
         return Mapping(
             channel=channel,
             tiling=(old(UV_U_TILING, 1.0), old(UV_V_TILING, 1.0)),
             offset=(old(UV_U_OFFSET, 0.0), old(UV_V_OFFSET, 0.0)),
-            angle=(old(UV_U_ANGLE, 0.0), old(UV_V_ANGLE, 0.0), old(UV_W_ANGLE, 0.0)),
+            angle=angle,
             tile=p.tile,
             mirror=p.mirror,
             axis=p.axis if p.axis in (0, 1, 2) else 0,
             source=source,
             environment=p.environment,
             real_world=p.real_world,
-            blur=old(UV_BLUR, 1.0))
+            blur=old(UV_BLUR, 1.0),
+            pivot=UV_ORIGIN if by_size else TILE_CENTER)
 
     def _output(self, part, m):
         """The TexOutput of map m's Output part, None when it changes nothing."""

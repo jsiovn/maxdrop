@@ -8,6 +8,124 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
+### Added
+
+- V-Ray proxies: a `.vrmesh` of the older V-Ray layout, common in downloaded scenes, is read as a newer one is, out of a
+  scene pack too: its proxies import as meshes where they were empties. A pack unpacked by 1.4.0, which left the older
+  layout out, is unpacked once more, into a new folder, when its folder lacks a `.vrmesh` the scene's asset list names. A
+  `.vrmesh` that holds 3ds Max's vertex illumination or alpha is read too, without these two; it was refused ("mapping
+  channel 998 has only one of its two parts").
+- Proxies: in a scene whose proxies have more than 10.5 million face corners, the V-Ray proxies past the limit come in as
+  the preview V-Ray keeps in the `.vrmesh`: a simplified mesh with the material IDs, without UVs and smoothing. They were
+  empties. A line in the report names each such file. A Corona proxy past the limit stays an empty: its file has no
+  preview mesh. The new import option **Proxies** picks what proxies are made of: *Up to the Budget*, the default, is that
+  limit; *Preview Meshes* builds every V-Ray proxy as its file's preview, light and fast, and a Corona proxy whole; *All*
+  builds every proxy whole without a limit for the scene: a large one can need more memory than the computer has.
+- Shapes: a Text imports as a curve, right below an Extrude as a mesh, from the letter outlines the file stores, so its
+  font need not be installed. It was an empty. A Text stored the way files of about 3ds Max 2013 to 2015 do is placed by the
+  same rule, with a line in the report; one that holds no outlines stays an empty, and its line says so.
+- Shapes: a Helix, a Star and a Donut import as curves, with the knots 3ds Max gives them. Each was an empty.
+- Primitives: a ChamferBox and a ChamferCyl import as the meshes 3ds Max builds, with their mapping and smoothing, from a
+  file of any format. Each was an empty. A ChamferBox's fillet past 3ds Max's limit is cut as there.
+- V-Ray: a VRayPlane imports as a large square in its plane, with its material: ten times as wide as the rest of the
+  scene, at least 100 m. V-Ray's has no end; a line in the report names the side. It was an empty.
+- Helpers: a Point imports as an empty with its size, drawn as a cube, arrows or plain axes and in front of the scene as
+  the Point is, and is no longer counted as a placeholder.
+- Compound objects: a ProBoolean imports as the mesh 3ds Max last made of it, with its smoothing, materials and mapping.
+  It was an empty. One whose stored mesh does not hold at frame 0 still is, with a line in the report. Its operands are
+  not imported. A V-Ray mesh light that picks a ProBoolean emits that mesh too.
+- Compound objects: a Boolean of the older class imports as Blender's Boolean modifier, the other operand a hidden
+  child object: the same solid as in 3ds Max, though its faces can differ. It was an empty. One MaxDrop cannot build
+  still is, as are most of those in downloaded scenes, with a line in the report that says why: most often an operand
+  has an Edit Mesh above a Boolean. The newer Boolean class is not read.
+- Maps: a Tiles imports as a Brick Texture with 3ds Max's layout: counts, gaps, line shift, the tiles' color or map and
+  the mortar's color, in a bump slot too. It was replaced by the first image below it, or left out. A fade variance on
+  the tiles' color gives each tile a shade of its own, not the same one as in 3ds Max. What is not converted (a fade
+  variance over a map, a color variance, a random shift, holes, rough edges, row and column edits, a map on the mortar)
+  is a line in the report.
+- Maps: a Gradient Ramp imports as nodes: its flags' colors or maps by position, its interpolations (Linear, Ease In,
+  Ease In Out, Ease Out, Solid, Custom) and the types Linear, Radial, Box, Spiral and Normal, as 3ds Max draws them. It
+  was replaced by the first image below it, or left out. Its noise is not drawn, with a line in the report; the other
+  types stay as they were, now with a line that names the type.
+- Maps: a VRayDirt imports as nodes: an Ambient Occlusion node at its radius mixes its two colors or maps, as V-Ray draws
+  it in Cycles. It was replaced by its unoccluded side. A distribution other than 1 and a falloff are drawn
+  approximately, with a line in the report. EEVEE draws a weaker occlusion. As a dome light's texture it still gives its
+  unoccluded side's image.
+- Maps: a VRayCompTex imports as nodes: its two maps added, subtracted, multiplied, divided, compared or laid one over the
+  other, as V-Ray computes them. It was replaced by the first image below it, or left out. Its alpha is not converted:
+  where that shows (subtract and difference, a VRayLightMtl) the report has a line. As a dome light's texture it still
+  gives the first image below it, now with a line in the report.
+- Maps: a VRayEdgesTex in a bump slot rounds the edges of the shading, as in V-Ray, by a Bevel node. It was left out. The
+  node works in Cycles only and makes its renders slower; in EEVEE the edges stay sharp. A line in the report names each.
+- Report: the line that counts Noise, Cellular and Tiles as "drawn with Blender's own pattern" now says "drawn
+  approximately", as it also counts a Gradient Ramp without its noise. So does the line of a CoronaLight's texture.
+- Report: a line names each image that alone is a material's base color and is not tiled: it is drawn once and black
+  outside, as before, where the renderer may show the material's own color (V-Ray does).
+- Particle Flow: the parts of a flow (its source, events, operators, groups, Particle Views) are counted by class in one
+  line of the report. Each was an empty, hundreds of them in some scenes. The flow is still not evaluated: its particles
+  are not imported.
+- Selection sets: each named selection set imports as a collection of its objects below the collection *Selection Sets*.
+  The objects stay in their layers' collections too, and Selection Sets is excluded from the view layer, so nothing shows
+  or renders differently. The report counts them.
+- V-Ray sun: its exclude or include list is followed. An object it leaves out is not lit by the sun, casts no shadow of it,
+  or both, as V-Ray renders it (Blender's light linking). A scene whose sky dome or backdrop blocks the sun, and is left
+  out of it for that reason, was black. In EEVEE from Blender 4.5; in 4.2 only Cycles follows it, with a line in the
+  report. The lists of other V-Ray, standard and photometric lights are not read yet.
+- Modifiers: a Material modifier is applied, giving every face below it its one material ID (so the right
+  sub-material of a Multi/Sub-Object material shows), or, above a sub-object face selection, the selected faces
+  alone. It was not evaluated: faces kept the IDs below it, the wrong sub-materials showed, and every modifier above
+  it was dropped. A TurboSmooth, Shell or Symmetry above an applied Material is now kept as a Blender modifier.
+  Refused, each a line in the report: an animated material ID, and an ID the file does not store or is not a whole
+  number. A Material above a modifier that becomes a Blender modifier is also not applied (its sub-material still
+  loads), counted like any unapplied modifier in the report's "Modifiers not applied" tally.
+
+### Changed
+
+- Proxies: a V-Ray proxy that 1.4.0 built whole can come in as its file's preview now, a simplified mesh without UVs and
+  smoothing, so its textures do not lie as they did; a Corona proxy, which has no preview, as an empty, and so can a
+  V-Ray proxy whose preview cannot be used. This happens only in a scene whose proxies have more than 10.5 million face
+  corners: files 1.4.0 could not read, most of them of the older layout, are read now and count toward that limit. The
+  report names each such file, and the import option **Proxies**: *All* builds it whole.
+
+### Fixed
+
+- Primitives: the Box, Pyramid, Sphere, Cylinder, Cone, Tube and Torus of a file in the 3ds Max 2017 format or older
+  (every scene of 3ds Max 2018 or older seen so far) are imported, as those of a newer file are. Each was an empty, with
+  the line "primitive: no parameter block (reference slot 0)". One with an animated parameter stays an empty, and its line
+  names the parameter.
+- Primitives: a Sphere, Cylinder, Cone, Tube or Torus with a Slice whose angles are whole turns apart has the shape 3ds
+  Max gives it, most often the whole turn: from 360 to 0 degrees was a sliver without width. On a sliced Cylinder or Cone
+  the mapping of the cut planes, and with Real-World Map Size that of a narrow slice's caps, sits where 3ds Max has it.
+- Modifiers: an Edit Poly in which a move was begun and let go without moving anything is read. It was not applied, with
+  a line that its edit cannot be read ("node data is not a container"). Its other operations now decide: it is applied
+  when MaxDrop evaluates them all, else the report names the first one it does not.
+- Textures: a scene saved by 3ds Max 2009 or older keeps its textures. Such a file has no list of its files, each map
+  names its own; every Bitmap of it was "no file". The names are looked up as those of a newer scene are.
+- Import options: the **File** line names the 3ds Max version of a file saved where Windows writes a decimal comma.
+- Scene packs: an archive that changes while it is unpacked, as one still being downloaded does, is refused with a message
+  that says so, and nothing of it is kept. Its files could be mixed up, or the import ended in a Python error.
+- V-Ray proxies: a `.vrmesh` whose two material IDs per face differ shows its materials. MaxDrop read the first, 0 on
+  most faces of such a file, so they got the first material of a Multi/Sub-Object; it now reads the second, as V-Ray
+  does.
+- Textures: a Bitmap, VRayBitmap, Checker or CoronaBitmap with **Use Real-World Scale** on is placed by its size and
+  offset in the scene's units, as V-Ray draws it. It was drawn about the wrong point, a CoronaBitmap also at a wrong
+  size, with the line "real-world scale, its tiling in scene units not converted". That line stays for what is not
+  measured (a U or V angle, another plane than UV, environment or XYZ mapping, the vertex colors, a Gradient) and for a
+  CoronaBitmap without a size.
+- Textures: a CoronaBitmap with unequal U and V tiling and a W angle is turned before it is tiled, as V-Ray and Corona
+  do. It was tiled first, so such a map now lies differently than in a scene imported before.
+- Shapes: a Rectangle, Circle, Arc or NGon with an animated parameter is an empty, with a line that names the parameter,
+  as an Ellipse was. It was drawn with 0 in place of that value, without a line. An animated rendering or interpolation
+  setting, and an Ellipse's animated outline switch, get a line. A shape with a radius or side below 0 is drawn as
+  3ds Max draws it, with 0, not as large as without the sign.
+- Shading: a hard-edged mesh (a Box with one smoothing group per side, as 3ds Max makes it) is shaded flat, so a Cycles
+  render draws it flat as EEVEE already did. Cycles rounded such a box by averaging its corner normals, darkening its
+  corners. A mesh a modifier or Boolean reshapes keeps 3ds Max's shading. Every face is marked flat, not only the edges
+  sharp, so a Subdivision Surface or Bevel added by hand in Blender afterwards can shade the box differently than before
+  (not measured).
+
 ## [1.4.0] - 2026-12-26
 
 ### Added

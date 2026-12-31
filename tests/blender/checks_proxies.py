@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """proxy_voxels and corona_proxy imported: the objects that show one proxy file share its mesh, each with its own
-materials; the sharp edges of a .cgeo; a damaged proxy file in a scene pack."""
+materials; the sharp edges of a .cgeo; the import option Proxies; a damaged proxy file in a scene pack."""
 import json
 import os
 import shutil
@@ -34,6 +34,7 @@ def check_proxies(path):
           len(set(ids)) == 3 and got == ["FixtureVoxSub%d" % k for k in ids], str(sorted(set(map(str, got)))))
     check("proxy_voxels: the instance keeps its own material on the shared mesh",
           set(drawn(obs["FixtureVoxProxyAInst"])) == {"FixtureVoxMtl"}, str(set(drawn(obs["FixtureVoxProxyAInst"]))))
+    check_proxy_option(path)
 
 
 def check_corona_proxies(path):
@@ -59,6 +60,40 @@ def check_corona_proxies(path):
         got = {tuple(sorted(e.vertices)) for e in ob.data.edges if flags[e.index].value}
         check("corona_proxy: %s's sharp edges are those of the file's normals" % ob.name, want and got == want,
               str(sorted(got ^ want)))
+
+
+def check_proxy_option(path):
+    """proxy_voxels imported again with each choice of the option Proxies: the same objects are meshes, with 'PREVIEW'
+    of the faces of their files' previews, with 'ALL' of the default import's; the report's line for the scene with
+    'PREVIEW' alone. Leaves the scene empty."""
+    from maxdrop.reader import vrmesh
+    prop = bpy.ops.import_scene.maxdrop.get_rna_type().properties.get("proxies")
+    check("option Proxies: an enum of three items, Up to the Budget its default",
+          prop is not None and prop.name == "Proxies" and prop.default == 'BUDGET'
+          and [(i.identifier, i.name, i.value) for i in prop.enum_items] == [
+              ('PREVIEW', "Preview Meshes", 0), ('BUDGET', "Up to the Budget", 1), ('ALL', "All", 2)])
+    faces, lines = {}, {}
+    for choice in (None, 'BUDGET', 'ALL', 'PREVIEW'):
+        empty_scene()
+        result = bpy.ops.import_scene.maxdrop(filepath=path, **({} if choice is None else {"proxies": choice}))
+        faces[choice] = {ob.name[len("FixtureVox"):]: len(ob.data.polygons) for ob in bpy.data.objects
+                         if ob.type == 'MESH' and ob.name != "FixtureVoxSource"} if result == {'FINISHED'} else None
+        body = bpy.data.texts["MaxDrop Report"].as_string()
+        lines[choice] = [line.strip() for line in body.splitlines() if "proxies:" in line or "proxy:" in line]
+    empty_scene()
+    of = {name: len(vrmesh.read(os.path.join(os.path.dirname(path), name + ".vrmesh"), preview=True).data.loop_starts)
+          for name in ("proxy_voxels", "proxy_frames", "proxy_cut")}
+    previews = {name: of["proxy_frames" if name.startswith("Frames") else "proxy_cut" if name == "Cut"
+                         else "proxy_voxels"] for name in faces[None] or ()}
+    check("option Proxies: All and Up to the Budget import proxy_voxels as the default does",
+          len(faces[None] or ()) == 8 and faces['ALL'] == faces[None] == faces['BUDGET']
+          and lines['ALL'] == lines[None] == lines['BUDGET'], "%s %s" % (faces, lines))
+    check("option Proxies: Preview Meshes gives the same objects the faces of their files' previews",
+          faces['PREVIEW'] == previews != faces[None], "%s %s" % (faces['PREVIEW'], previews))
+    added = [line for line in lines['PREVIEW'] if line not in lines[None]]
+    check("option Proxies: with Preview Meshes one line more in the report, with the number of files",
+          len(lines['PREVIEW']) == len(lines[None]) + 1 and len(added) == 1
+          and "the preview mesh is built for 3 files" in added[0], str(lines['PREVIEW']))
 
 
 def check_damaged_in_pack(max_path):

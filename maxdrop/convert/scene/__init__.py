@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The scene description: every node of a .max file with its transform and mesh, in meters, ready for build/.
+"""The scene description: the nodes of a .max file with their transforms and meshes, in meters, ready for build/.
 
     desc = read(path)                   # the file's own system unit; read(path, meters=0.01) overrides it
     desc.nodes                          # NodeDescription per node, pre-order: a parent before its children
@@ -17,7 +17,11 @@
     desc.view_exposure                  # the stops the scene's view exposure takes, None to leave it
     desc.render                         # convert.cameras RenderSettings (render size), None when not stored
     desc.placeholders                   # Counter: class name -> nodes built as an empty
+    desc.particle_flow                  # Counter: class name -> nodes of a Particle Flow, not in desc.nodes
+    desc.booleans[node.index]           # BooleanDescription of a Boolean's node (its operands' meshes), or the reason
+                                        #   there is none
     desc.layers                         # LayerDescription per layer that holds a node, a parent before its children
+    desc.selection_sets                 # SelectionSetDescription per named selection set: its name, its nodes' indices
     desc.unknown_controllers            # Counter: controller class name -> times met
     desc.issues                         # [(node object index, None for the whole scene or a scene-level label
                                         #   such as ENVIRONMENT, reason)] for the report
@@ -72,14 +76,40 @@ it says, found by describe(..., files) with the names of assets; without them it
 file, flip and scale share one mesh, as instances do: the first one's base object stands for the others' in the mesh
 key. A .cgeo has normals instead of smoothing groups: they make its sharp edges (normal_edges), which its Carrier takes
 through the modifiers evaluated on it (sharp) but not below a converted smoother. A file that is not found, an Alembic
-file, one the reader refuses and a mesh past convert.proxies.MAX_PROXY_CORNERS are a placeholder with an issue
-("proxy: ..."); desc.proxies_missing names the files not found.
+file and one the reader refuses are a placeholder with an issue ("proxy: ..."); desc.proxies_missing names the files not
+found. A mesh past convert.proxies.MAX_PROXY_CORNERS is made of the preview its .vrmesh holds, V-Ray's simplified mesh of
+the file, with everything above it as on the file's own mesh (an issue, once per file); its key has walk.PREVIEW after
+the offset when other meshes of the same base are the file's own. Without a preview, past MAX_PREVIEW_CORNERS and for a
+.cgeo it is a placeholder with an issue. describe(..., proxy_mode=convert.proxies.PREVIEWS) takes the preview of every
+.vrmesh instead (an issue of the scene, with the number of files), ALL every file's own mesh without a budget.
 
-A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a primitive built
-here, a proxy or a shape read here, when it has no object, or when the reader refuses its geometry or its record;
-placeholders counts them by the class name of the file's class directory ("" when there is none). A Dummy helper (a
-group head is one) and a Target (the node a target camera or light aims at) are EMPTYs too, but that is their
-conversion, not a placeholder. A group head keeps its members as children: that is how 3ds Max stores a group.
+A VRayPlane, endless in V-Ray and without a size in the file, becomes a MESH of one quad in the XY plane of its object
+(helpers), keyed (PLANE, node index): a square centered under the box of every other mesh and curve and 10 times as wide
+as the larger side of it along the plane, within 100 m and 100 km (an issue names the side). It is made after the walk;
+the modifiers above it are not applied. One whose matrix gives no plane or whose corners do not fit single precision is a
+placeholder (an issue).
+
+A ProBoolean is a MESH of the result its object stores (reader.geometry); one whose result is not valid at frame 0 is a
+placeholder (an issue). Its operands are not read. Its carrier has no kind, as a proxy's.
+
+A Boolean of the older class (booleans) stores its operands only. It becomes a MESH of the operand Blender's Boolean
+modifier starts from; desc.booleans[node.index] has the operations and the meshes that act on it, all of them in
+desc.meshes with the node as their user, keyed (BOOLEAN, ...). One without a description, and one of the newer class, is
+a placeholder (an issue says why).
+
+A node becomes an EMPTY placeholder when its base object is not an Editable Mesh, Editable Poly, a ProBoolean, a Boolean
+described here, a primitive built here, a proxy, a VRayPlane, a Point or a shape read here, when it has no object, or
+when the reader refuses its geometry or its record; placeholders counts them by the class name of the file's class
+directory ("" when there is none). A Dummy helper (a group head is one), a Target (the node a target camera or light
+aims at) and a Point are EMPTYs too, but that is their conversion, not a placeholder; a Point's node.display says how
+its empty is drawn, and one whose parameters cannot be read is a placeholder (an issue). A group head keeps its members
+as children: that is how 3ds Max stores a group.
+
+The nodes of a Particle Flow (reader.classids.is_particle_flow of the object at the bottom of the stack: its source,
+events, operators, engine, groups and views) are counted in particle_flow by class name and described nowhere else: no
+node or layer comes of them, and an issue only of the transform of one that a described node is aimed at. The flow is not
+evaluated, so there is nothing to place. One with a child node, whatever the child is, is an EMPTY placeholder, so the
+child keeps its place.
 
 A light becomes a LIGHT (convert.lights): a VRayLight's plane and disc an area light, its sphere a point light; a
 standard Omni, Spot and Direct a point, spot and sun light; a photometric light a point, spot or area light by its
@@ -89,10 +119,10 @@ VRaySun by its base and its height above the horizon (lights.sun_height), which 
 issues of its parameters are named on its first node, those of a description on the first node of that key. A
 VRayLight's mesh light is a MESH of its emitter (node.emitter, the key into desc.emitters of its
 lights.EmitterDescription, one per light object): its mesh object's base mesh (the light's own, else the picked
-node's object; an Editable Mesh, Editable Poly or primitive built here; a shape under an Extrude, extruded here) in
-object space with the light node's offset baked, keyed (EMITTER, light base, mesh base, offset), the light's nodes
-its users; its area (mesh_area, object space) sets the radiance in lm and W. The mesh object's modifiers that render
-above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
+node's object; an Editable Mesh, Editable Poly, ProBoolean or primitive built here; a shape under an Extrude, extruded
+here) in object space with the light node's offset baked, keyed (EMITTER, light base, mesh base, offset), the light's
+nodes its users; its area (mesh_area, object space) sets the radiance in lm and W. The mesh object's modifiers that
+render above it, but its UVW Maps (an emitter has no texture), are converted as a mesh node's (Blender modifiers in
 node.converted, with the light node's offset; build.emitters spreads the radiance over the mesh under them); the
 rest are an issue. A CoronaLight of cylinder shape without an IES file read is such a MESH too: the side of its cylinder
 (_cylinder), keyed (EMITTER, light base, light base, None) whatever its nodes' scales. A mesh light without such a
@@ -193,10 +223,14 @@ its own layer's when Rendering Control is By Layer (a layer that does not render
 the layers below it rendering). Blender has no per-object Receive Shadows, so a mesh or curve node with it off is
 an issue (NO_RECEIVE).
 
+Named selection sets: each keeps the nodes that are in desc.nodes, once each; a set without a name is called
+UNNAMED_SET, one without a node stays. What the reader cannot read of them is an issue, SELECTION_SETS its label.
+
 A local matrix with shear (a scale along a rotated axis) sets node.sheared: Blender's matrix_basis cannot hold
 it, so build/ puts the rest into matrix_parent_inverse. A base object's reader arrays (an extruded shape's too) are
 dropped once its last node is described. Once the primitives and extrusions made so far have MAX_BUILT_CORNERS face
-corners, the next primitive is a placeholder and the next extruded shape a curve (an issue each).
+corners, the next primitive is a placeholder and the next extruded shape a curve (an issue each); once the shapes
+drawn from a few values have MAX_DRAWN_KNOTS knots, the next one is a placeholder.
 Nothing here imports bpy; numpy is imported when a scene is described.
 """
 
@@ -210,18 +244,22 @@ from .. import cameras, colors, extrude, ies, lights, modifiers as rules, primit
 
 from .descriptions import (
     MESH, CURVE, EMPTY, LIGHT, CAMERA, EMITTER, ADAPTIVE, UV_FIRST, UV_NAME, MAX_EDGE_MASKS, MAX_BUILT_CORNERS,
-    MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE, SEAM_STAYS,
-    SEAM_UNTESTED, _SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING, EXPOSURE_CONTROL,
-    ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, LookAtDescription, _TRACK,
+    MAX_DRAWN_KNOTS, MAX_MIRRORED_CORNERS, MAX_MIRROR_IMAGES, PLANE_TOLERANCE, BISECT_DISTANCE, NORMAL_TOLERANCE,
+    SEAM_STAYS, SEAM_UNTESTED, _SPENT, _KNOTS_SPENT, SHEAR_TOLERANCE, OFFSET, NO_RECEIVE, ENVIRONMENT, TONE_MAPPING,
+    EXPOSURE_CONTROL, SELECTION_SETS, UNNAMED_SET,
+    ChunkError, CurveError, MeshError, Cancelled, _raising, NodeDescription, EmptyDisplay, LookAtDescription, _TRACK,
     NO_TRACK_ROLL, NO_TRACK_AXIS, look_at_description, MeshDescription, SplineDescription, CurveDescription,
-    LayerDescription, SceneDescription, blender_matrix, determinant3,
+    LayerDescription, SelectionSetDescription, SceneDescription, BooleanDescription, meshes_of, blender_matrix,
+    determinant3,
 )
 from .meshes import (
     sharp_edges, open_edges, _open_loops, _merged_edges, rim_corners, _disjoint, mesh_area, valid_faces,
     _reversed_loops, _positions, mesh_description, normal_edges,
 )
 from .curves import _straight, segment_ids, curve_description, rectangular_section, _fits, _flat, sheared
-from .nodes import _dome, _light, _camera, _primitive, _shape, _curve
+from .nodes import (
+    _dome, _light, _camera, _primitive, _knots_spent, _count_knots, _read_shape, _shape, _curve,
+)
 from .emitters import (
     _cylinder, _emitter, _emitter_mesh, _active, _emitter_rest, _emitter_shape, _source_object, _mesh_of,
 )
@@ -235,4 +273,8 @@ from .rims import (
     _face_normals, lowered, rim_issues, _name_rim, _rim_mirrors, _name_seam, _large,
 )
 from .smoothed import _below, _cut, _polygons_part, _smoothed
+from .helpers import (
+    PLANE, PLANE_LINE, NO_PLANE, ON_PLANE, MIN_SIDE, MAX_SIDE, point_display, world_box, plane_square, build_planes,
+)
+from .booleans import Booleans, is_boolean
 from .walk import describe, read, _base_mesh

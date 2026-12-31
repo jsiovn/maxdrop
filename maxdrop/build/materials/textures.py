@@ -3,12 +3,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """_Textures: normal and bump maps, UVs, image texture nodes, crops and repeats."""
+import math
+
 import bpy
 
 from ...convert import texmaps as tx
 from .sockets import (
-    _EPS, _in, _out, clip_axes, CLIP_LABEL, COLOR, extension, FLOAT, mirror_scale, MISSING, per_axis, repeat_axes,
-    uv_layer_name, uv_transform,
+    _default, _EPS, _in, _out, clip_axes, CLIP_LABEL, COLOR, extension, FLOAT, mirror_scale, MISSING, per_axis,
+    repeat_axes, uv_layer_name, uv_transform,
 )
 
 
@@ -17,7 +19,9 @@ class _Textures:
 
     def normal_root(self, n, depth, normal):
         """The Normal output of a normal or bump graph's root (normal when its images are missing); normal: a
-        normal to bump further, or None."""
+        normal to bump or bevel further, or None."""
+        if isinstance(n, tx.Bevel):
+            return self.bevel(n, depth, normal)
         if isinstance(n, tx.NormalMap):
             out = self.normal_map(n, depth + (1 if n.bump is not None else 0))
             out = normal if out is None else out
@@ -36,6 +40,14 @@ class _Textures:
         b.invert = n.strength < 0  # a negative bump amount inverts the height
         _in(b, "Strength").default_value = min(1.0, abs(n.strength))
         _in(b, "Distance").default_value = max(1.0, abs(n.strength))
+        if normal is not None:
+            self.links.new(normal, _in(b, "Normal"))
+        return _out(b, "Normal")
+
+    def bevel(self, n, depth, normal):
+        """A Bevel node over normal (None: the surface's), which EEVEE passes on as it is; its samples as created."""
+        b = self.node("ShaderNodeBevel", depth)
+        _in(b, "Radius").default_value = n.radius * tx.BEVEL_REACH
         if normal is not None:
             self.links.new(normal, _in(b, "Normal"))
         return _out(b, "Normal")
@@ -187,9 +199,9 @@ class _Textures:
         return _out(wrap, "Value")
 
     def checker_squares(self, mapping, depth, shift):
-        """The UV a Checker's UVGen places (texmaps.checker_uv: turned about the tile center, then tiled) in squares
-        (times CHECKER_SQUARES), x plus shift: uv_transform's Mapping nodes (the turn about (0.5, 0.5) + offset when
-        an angle is set, then the tiling). Its map channel is 1 or more: texmaps reported a channel 0 and drew it on
+        """The UV a Checker's UVGen places (texmaps.placed_uv: turned about its pivot, then tiled) in squares (times
+        CHECKER_SQUARES), x plus shift: uv_transform's Mapping nodes (the turn about the pivot + offset when an angle
+        is set, then the tiling). Its map channel is 1 or more: texmaps reported a channel 0 and drew it on
         UV channel 1, so self.channel() has nothing to say here."""
         placed = uv_transform(mapping, tx.CHECKER_SQUARES, shift)
         vector = self.uv(mapping.channel, depth + len(placed))
@@ -238,21 +250,24 @@ class _Textures:
     def gradient(self, n, depth):
         """A Gradient leaf's pattern x, a float socket (texmaps.gradient_value, drawn): the UV placed as a Bitmap's
         (uv_transform: a Mapping node, two when turned), wrapped to the tile (Vector Math FRACTION), then its Y
-        (linear) or twice the distance of (x, y, 0) from (0.5, 0.5, 0) (radial: Separate / Combine XYZ drop the z a U
-        or V angle gives, Vector Math DISTANCE, Math MULTIPLY). Its map channel is 1 or more, as a Checker's."""
+        (linear), its X (across) or twice the distance of (x, y, 0) from (0.5, 0.5, 0) (radial: Separate / Combine XYZ
+        drop the z a U or V angle gives, Vector Math DISTANCE, Math MULTIPLY); box and spiral: from_center. Its map
+        channel is 1 or more, as a Checker's."""
         placed = uv_transform(n.mapping) or (((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),)
-        radial = n.kind == tx.GRADIENT_RADIAL
-        top = depth + (2 if radial else -1)  # the leaf's last node in column depth
+        radial, centered = n.kind == tx.GRADIENT_RADIAL, n.kind in (tx.GRADIENT_BOX, tx.GRADIENT_SPIRAL)
+        top = depth + (3 if centered else 2 if radial else -1)  # the leaf's last node in column depth
         vector = self.uv(n.mapping.channel, top + 3 + len(placed))
         for k, p in enumerate(placed):
             vector = self.placement(vector, p, top + 2 + len(placed) - k)
         frac = self.node("ShaderNodeVectorMath", top + 2)
         frac.operation = 'FRACTION'
         self.links.new(vector, _in(frac, "Vector"))
+        if centered:
+            return self.from_center(_out(frac, "Vector"), n.kind == tx.GRADIENT_SPIRAL, depth)
         sep = self.node("ShaderNodeSeparateXYZ", top + 1)
         self.links.new(_out(frac, "Vector"), _in(sep, "Vector"))
         if not radial:
-            return _out(sep, "Y")
+            return _out(sep, "X" if n.kind == tx.GRADIENT_ACROSS else "Y")
         comb = self.node("ShaderNodeCombineXYZ", depth + 2)
         for axis in "XY":
             self.links.new(_out(sep, axis), _in(comb, axis))
@@ -265,6 +280,75 @@ class _Textures:
         self.links.new(_out(dist, "Value"), _in(twice, "Value"))
         _in(twice, "Value_001").default_value = 2.0
         return _out(twice, "Value")
+
+    def from_center(self, vector, spiral, depth):
+        """A Gradient Ramp's position from the wrapped UV less the tile's center (Vector Math SUBTRACT): spiral, its
+        angle in turns less a quarter (Math ARCTAN2, MULTIPLY_ADD), wrapped (FRACT); box, twice the larger of its
+        absolute x and y (Vector Math ABSOLUTE, Math MAXIMUM, MULTIPLY)."""
+        center = self.node("ShaderNodeVectorMath", depth + 4)
+        center.operation = 'SUBTRACT'
+        self.links.new(vector, _in(center, "Vector"))
+        _in(center, "Vector_001").default_value = (0.5, 0.5, 0.0)
+        vector = _out(center, "Vector")
+        if not spiral:
+            size = self.node("ShaderNodeVectorMath", depth + 3)
+            size.operation = 'ABSOLUTE'
+            self.links.new(vector, _in(size, "Vector"))
+            vector = _out(size, "Vector")
+        sep = self.node("ShaderNodeSeparateXYZ", depth + (3 if spiral else 2))
+        self.links.new(vector, _in(sep, "Vector"))
+        both = self.node("ShaderNodeMath", depth + (2 if spiral else 1))
+        both.operation = 'ARCTAN2' if spiral else 'MAXIMUM'
+        for axis, identifier in zip("YX", ("Value", "Value_001")):  # ARCTAN2: y, then x
+            self.links.new(_out(sep, axis), _in(both, identifier))
+        scaled = self.node("ShaderNodeMath", depth + (1 if spiral else 0))
+        scaled.operation = 'MULTIPLY_ADD' if spiral else 'MULTIPLY'
+        self.links.new(_out(both, "Value"), _in(scaled, "Value"))
+        _in(scaled, "Value_001").default_value = 1.0 / math.tau if spiral else 2.0
+        if not spiral:
+            return _out(scaled, "Value")
+        _in(scaled, "Value_002").default_value = -0.25
+        turn = self.node("ShaderNodeMath", depth)
+        turn.operation = 'FRACT'
+        self.links.new(_out(scaled, "Value"), _in(turn, "Value"))
+        return _out(turn, "Value")
+
+    def tiles(self, n, depth):
+        """A Tiles leaf's pattern, a float socket: the Brick Texture's Fac, 0 on a brick and 1 on the mortar."""
+        return _out(self.brick(n, depth), "Fac")
+
+    def tile_tint(self, n, depth):
+        """The tiles' side of a fade variance, a color socket: the Color of its leaf's own Brick Texture, which gives
+        each brick a value of its own between Color1 and Color2 (on the mortar the Mix above shows its other side)."""
+        tex = self.brick(n.input, depth)
+        for identifier, value in (("Color1", n.low), ("Color2", n.high)):
+            _default(_in(tex, identifier), value)
+        return _out(tex, "Color")
+
+    def brick(self, n, depth):
+        """The Brick Texture of a Tiles leaf, one per leaf: the UV placed as a Bitmap's (uv_transform), wrapped to the
+        tile (Vector Math FRACTION: 3ds Max's pattern starts again in each, Blender's does not), scaled and one row up,
+        at the numbers of texmaps.tiles_brick. Every input the layout needs is set: the node's defaults are not ours.
+        Its map channel is 1 or more, as a Checker's."""
+        if id(n) in self.texture_nodes:
+            return self.texture_nodes[id(n)]
+        numbers = tx.tiles_brick(n)
+        placed = uv_transform(n.mapping) or ()
+        vector = self.uv(n.mapping.channel, depth + 3 + len(placed))
+        for k, p in enumerate(placed):
+            vector = self.placement(vector, p, depth + 2 + len(placed) - k)
+        frac = self.node("ShaderNodeVectorMath", depth + 2)
+        frac.operation = 'FRACTION'
+        self.links.new(vector, _in(frac, "Vector"))
+        vector = self.placement(_out(frac, "Vector"), ((0.0, numbers.height, 0.0), (0.0, 0.0, 0.0),
+                                                       numbers.scale + (1.0,)), depth + 1)
+        tex = self.texture_nodes[id(n)] = self.node("ShaderNodeTexBrick", depth)
+        tex.offset, tex.offset_frequency, tex.squash = numbers.offset, 2, 1.0
+        self.links.new(vector, _in(tex, "Vector"))
+        for identifier, value in (("Scale", 1.0), ("Mortar Size", numbers.mortar), ("Mortar Smooth", 0.0),
+                                  ("Bias", 0.0), ("Brick Width", numbers.width), ("Row Height", numbers.height)):
+            _in(tex, identifier).default_value = value
+        return tex
 
     def coordinates(self, coords, depth):
         """The source point of a 3D map's Coordinates, one node per material and source: Texture Coordinate > Object

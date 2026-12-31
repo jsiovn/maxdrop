@@ -5,6 +5,7 @@
 """The primitives' parameter blocks: the classes, their parameters and read_params()."""
 import collections
 import math
+import struct
 
 from ...reader import chunks, classids, pblock, realworld
 
@@ -18,6 +19,12 @@ SLOT_BLOCK = 0
 MAX_CORNERS = 1 << 21
 _TAU = 2.0 * math.pi
 _SEAM = 1e-6
+_ANIMATED = "parameter %d is animated (a controller)"
+
+
+def _f32(x):
+    """x rounded to single precision, in which 3ds Max calculates."""
+    return struct.unpack("<f", struct.pack("<f", x))[0]
 
 
 class PrimitiveError(ChunkError):
@@ -68,7 +75,23 @@ _SPECS = {
                                # Torus alone keeps the slice's end before its start
                                "slice": (7, "b", False, None), "slice_to": (8, "f", 0.0, None),
                                "slice_from": (9, "f", 0.0, None), "mapping": (10, "b", True, None)}),
+    # no minimum for these two: chamfer.py refuses a count too low
+    classids.CHAMFER_BOX: ("ChamferBox", {"length": (0, "f", 0.0, None), "width": (1, "f", 0.0, None),
+                                          "height": (2, "f", 0.0, None), "fillet": (3, "f", 0.01, None),
+                                          "length_segs": (4, "i", 1, None), "width_segs": (5, "i", 1, None),
+                                          "height_segs": (6, "i", 1, None), "fillet_segs": (7, "i", 3, None),
+                                          "mapping": (8, "b", True, None), "smooth": (9, "b", True, None)}),
+    classids.CHAMFER_CYL: ("ChamferCyl", {"radius": (0, "f", 0.0, None), "height": (1, "f", 0.0, None),
+                                          "fillet": (2, "f", 0.0, None), "height_segs": (3, "i", 1, None),
+                                          "fillet_segs": (4, "i", 1, None), "sides": (5, "i", 12, None),
+                                          "cap_segs": (6, "i", 1, None), "smooth": (7, "b", True, None),
+                                          "slice": (8, "b", False, None), "slice_from": (9, "f", 0.0, None),
+                                          "slice_to": (10, "f", 0.0, None), "mapping": (11, "b", True, None)}),
 }
+# the classes that keep an old ParamBlock in a file of the 3ds Max 2017 format or older, a parameter's index there its
+# id above; Plane and GeoSphere keep a ParamBlock2 in every format (docs/FORMAT.md)
+_OLD_BLOCK = {classids.BOX, classids.PYRAMID, classids.SPHERE, classids.CYLINDER, classids.CONE, classids.TUBE,
+              classids.TORUS, classids.CHAMFER_BOX, classids.CHAMFER_CYL}
 
 
 class Params(collections.namedtuple("Params", "class_id name values real_world")):
@@ -93,7 +116,7 @@ def _value(block, pid, kind, default):
     if v is None:
         return default
     if isinstance(v, pblock.Animated):
-        raise PrimitiveError("parameter %d is animated (a controller)" % pid)
+        raise PrimitiveError(_ANIMATED % pid)
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
         raise PrimitiveError("parameter %d is not a number: %r" % (pid, v))
     if kind == "b":
@@ -104,8 +127,8 @@ def _value(block, pid, kind, default):
 
 
 def params_of(class_id, block, real_world=False):
-    """(Params of a primitive of class_id from its ParamBlock2 block, issues): parameters by id, the defaults for
-    those not stored; segments below 3ds Max's minimum raised to it (an issue)."""
+    """(Params of a primitive of class_id from its block, a ParamBlock2 or an old ParamBlock (_old_block), issues):
+    parameters by id, the defaults for those not stored; segments below 3ds Max's minimum raised to it (an issue)."""
     name, spec = _SPECS[class_id]
     issues = list(getattr(block, "issues", ()))
     values = {}
@@ -118,17 +141,34 @@ def params_of(class_id, block, real_world=False):
     return Params(class_id, name, values, real_world), issues
 
 
+def _old_block(chunk, class_id):
+    """The old ParamBlock of chunk for params_of. PrimitiveError when a controller holds one of the class's parameters
+    or its entry has no value that can be read: get() gives None there, as for one not stored, and the default would
+    build a wrong mesh."""
+    block = pblock.ParamBlock.from_chunk(chunk)
+    for pid, _kind, _default, _minimum in _SPECS[class_id][1].values():
+        if block.controller(pid) is not None:
+            raise PrimitiveError(_ANIMATED % pid)
+        if pid in block and block.get(pid) is None:
+            raise PrimitiveError("parameter %d has no value" % pid)
+    return block
+
+
 def read_params(scene, i):
-    """(Params of primitive object i, issues): its block in reference slot 0 (params_of) and its Real-World Map Size
-    flag."""
+    """(Params of primitive object i, issues): its block in reference slot 0 (params_of), of the kind found there, and
+    its Real-World Map Size flag."""
     entry = scene.entry(i)
     if not is_primitive(scene, i):
         raise PrimitiveError("object %d is not a primitive" % i)
     refs = scene.refs(i)
     target = refs.get(SLOT_BLOCK)
     te = scene.entry(target) if target is not None and 0 <= target < len(scene) else None
-    if te is None or te.superclass != classids.SC_PARAMETER_BLOCK2:
+    if te is not None and te.superclass == classids.SC_PARAMETER_BLOCK2:
+        block = pblock.ParamBlock2.from_chunk(scene.chunk(target), scene.refs(target), refs, len(scene),
+                                              (entry.superclass, entry.class_id))
+    elif te is not None and entry.class_id in _OLD_BLOCK and \
+            (te.superclass, te.class_id) == (classids.SC_PARAMETER_BLOCK, classids.PARAM_BLOCK):
+        block = _old_block(scene.chunk(target), entry.class_id)
+    else:
         raise PrimitiveError("no parameter block (reference slot 0)")
-    block = pblock.ParamBlock2.from_chunk(scene.chunk(target), scene.refs(target), refs, len(scene),
-                                          (entry.superclass, entry.class_id))
     return params_of(entry.class_id, block, realworld.flag(scene.chunk(i), entry.class_id))

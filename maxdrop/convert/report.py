@@ -62,19 +62,20 @@ class Report:
     "color swatches"). materials_built is None when the import made no materials."""
     __slots__ = ("source", "unit", "meters", "nodes", "objects_built", "meshes_built", "curves_built",
                  "lights_built", "cameras_built", "scene_camera", "scene_camera_note", "render_size", "layers",
-                 "hidden_layers", "hidden", "unrenderable", "frozen", "groups", "placeholders", "unknown_controllers", "modifiers",
+                 "hidden_layers", "selection_sets", "hidden", "unrenderable", "frozen", "groups", "placeholders",
+                 "unknown_controllers", "modifiers",
                  "modifiers_applied", "modifiers_converted",
                  "dropped_uv_layers", "unknown_controller_nodes", "geometry_errors", "issues", "pack", "pack_name",
                  "materials_built", "materials", "wrappers", "grey_materials", "undisplaced", "displacements", "maps_peeled", "maps_unsupported",
                  "maps_approximated",
                  "sockets_skipped", "blender", "textures_found", "textures_missing", "texture_search_stopped",
-                 "proxies_missing",
+                 "proxies_missing", "particle_flow",
                  "material_issues", "swatches", "world", "exposure", "exposure_source", "exposure_others")
 
     def __init__(self, source=""):
         self.source, self.unit, self.meters = source, None, 1.0
         self.nodes = self.objects_built = self.meshes_built = self.layers = self.hidden_layers = 0
-        self.curves_built = self.lights_built = self.cameras_built = 0
+        self.curves_built = self.lights_built = self.cameras_built = self.selection_sets = 0
         self.scene_camera = self.render_size = None  # the scene camera's name; "W x H" or NO_RENDER_SIZE
         self.scene_camera_note = None  # why the scene camera is the first one, when that is no issue
         self.exposure = None  # the scene's view exposure (stops): the scene camera's, else Corona's (view_exposure)
@@ -83,6 +84,7 @@ class Report:
         self.hidden = self.unrenderable = self.frozen = self.groups = self.dropped_uv_layers = 0
         self.unknown_controller_nodes = 0  # their issues, listed by class in unknown_controllers instead
         self.placeholders = collections.Counter()
+        self.particle_flow = collections.Counter()  # class name -> nodes of a Particle Flow, read and not placed
         self.unknown_controllers = collections.Counter()
         self.modifiers = collections.Counter()  # class name -> nodes whose stack holds it, ignored (not applied)
         self.modifiers_applied = collections.Counter()  # class name -> nodes, baked into the mesh
@@ -98,7 +100,7 @@ class Report:
         self.displacements = collections.Counter()  # MOVED, BUMPED or SKIPPED -> materials; the last two have a line each
         self.maps_peeled = collections.Counter()  # class name -> map objects peeled to the map below
         self.maps_unsupported = collections.Counter()  # class name -> map objects without a usable map below
-        self.maps_approximated = collections.Counter()  # class name -> map objects drawn with Blender's own pattern
+        self.maps_approximated = collections.Counter()  # class name -> map objects drawn approximately
         self.sockets_skipped = collections.Counter()  # Principled input name -> materials that needed it
         self.textures_found = []  # [(lookup rule name, files found)] in lookup order
         self.textures_missing, self.texture_search_stopped, self.material_issues = [], [], []
@@ -115,7 +117,7 @@ class Report:
     @property
     def approximated(self):
         """How many things were converted only in part: wrappers peeled to a sub-material, maps to the map below,
-        procedural maps drawn with Blender's own pattern."""
+        procedural maps drawn approximately."""
         return sum(self.wrappers.values()) + sum(self.maps_peeled.values()) + sum(self.maps_approximated.values())
 
     @property
@@ -130,9 +132,10 @@ class Report:
     @property
     def left_out(self):
         """How many things were not converted: placeholders (a proxy whose file was not found is one, its issue adds
-        nothing), nodes with modifiers not applied, texture files not found, and the issues (_problems)."""
-        return (sum(self.placeholders.values()) + sum(self.modifiers.values()) + len(self.textures_missing)
-                + self._problems())
+        nothing), Particle Flow nodes not placed, nodes with modifiers not applied, texture files not found, and the
+        issues (_problems)."""
+        return (sum(self.placeholders.values()) + sum(self.particle_flow.values()) + sum(self.modifiers.values())
+                + len(self.textures_missing) + self._problems())
 
     def _problems(self):
         """UV channels without room, unknown controllers, geometry errors, other issues but those of proxy files not
@@ -153,6 +156,8 @@ class Report:
         parts = []
         if self.placeholders:
             parts.append(_plural(sum(self.placeholders.values()), "placeholder"))
+        if self.particle_flow:
+            parts.append(_plural(sum(self.particle_flow.values()), "Particle Flow node") + " not placed")
         if self.modifiers:
             parts.append(_plural(sum(self.modifiers.values()), "modifier") + " not applied")
         if self.textures_missing:
@@ -192,6 +197,8 @@ class Report:
         if self.world:
             lines.append("World: " + self.world)
         lines.append("Layers: %d (%d hidden)" % (self.layers, self.hidden_layers))
+        if self.selection_sets:
+            lines.append("Selection sets: %d" % self.selection_sets)
         lines.append("Objects hidden: %d, not renderable: %d, frozen: %d" % (self.hidden, self.unrenderable,
                                                                              self.frozen))
         lines.append("Groups: %d" % self.groups)
@@ -219,8 +226,7 @@ class Report:
             if self.maps_peeled:
                 lines.append("  Maps peeled to the map below them, by class: " + _counts(self.maps_peeled))
             if self.maps_approximated:
-                lines.append("  Procedural maps drawn with Blender's own pattern, by class: "
-                             + _counts(self.maps_approximated))
+                lines.append("  Procedural maps drawn approximately, by class: " + _counts(self.maps_approximated))
         if not self.left_out:
             if not self.approximated:
                 lines.append("Nothing was left out.")
@@ -230,6 +236,9 @@ class Report:
         lines.append("Not converted:")
         if self.placeholders:
             lines.append("  Placeholders (empties) by class: " + _counts(self.placeholders))
+        if self.particle_flow:
+            lines.append("  Particle Flow nodes not placed (a flow is not evaluated), by class: "
+                         + _counts(self.particle_flow))
         if self.modifiers:
             lines.append("  Modifiers not applied (ignored: the object arrives as evaluated below it), nodes by "
                          "class: " + _counts(self.modifiers))
@@ -364,7 +373,8 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
     rep = Report(source)
     rep.unit = desc.unit.name if desc.unit is not None else None
     rep.meters = desc.meters
-    rep.nodes = len(desc.nodes)
+    rep.particle_flow.update(desc.particle_flow)
+    rep.nodes = len(desc.nodes) + sum(rep.particle_flow.values())  # those of the file
     rep.objects_built = len(desc.nodes) if objects_built is None else objects_built
     rep.meshes_built = len(desc.meshes) if meshes_built is None else meshes_built
     rep.curves_built = len(desc.curves) if curves_built is None else curves_built
@@ -380,6 +390,7 @@ def gather(desc, source="", objects_built=None, meshes_built=None, dropped_uv_la
     rep.dropped_uv_layers = dropped_uv_layers
     rep.layers = len(desc.layers)
     rep.hidden_layers = sum(1 for la in desc.layers if la.hidden)
+    rep.selection_sets = len(desc.selection_sets)
     for node in desc.nodes:
         rep.hidden += node.hidden
         rep.unrenderable += not node.renderable

@@ -127,6 +127,12 @@ def _own_output(conv, m, node):
     return node if node is None or out is None else Adjust(node, out)
 
 
+def _weighed(constant, node, percent):
+    """A side with a map amount: its color moved to its map's node by percent; without a node the color."""
+    amount = min(1.0, max(0.0, percent / 100.0))
+    return constant if node is None else node if amount >= 1.0 else Mix(constant, node, amount)
+
+
 def _falloff(conv, m, kind, walk, depth, chain):
     """Types 0, 1 and 2 in the viewing direction: Mix(side 1, side 2) by a Facing; side k is lerp(color k, map k,
     amount k) when map k is used, else color k (measured). An edited MixCurve: the Facing under a Remap (_mix_curve;
@@ -144,15 +150,9 @@ def _falloff(conv, m, kind, walk, depth, chain):
     (a, b), lost = _sides(conv, m, ids, kind, walk, depth, chain)
     if any(lost):
         return _other_side(conv, m, (a, b), walk)
-    sides = []
-    for node, color, amount_pid, default in ((a, FO_COLOR1, FO_AMOUNT1, (0.0, 0.0, 0.0)),
-                                              (b, FO_COLOR2, FO_AMOUNT2, (1.0, 1.0, 1.0))):
-        constant = conv._constant(m, color, kind, default)
-        if node is None:
-            sides.append(constant)
-            continue
-        amount = min(1.0, max(0.0, _num(m, amount_pid, 100.0) / 100.0))
-        sides.append(node if amount >= 1.0 else Mix(constant, node, amount))
+    sides = [_weighed(conv._constant(m, color, kind, default), node, _num(m, amount_pid, 100.0))
+             for node, color, amount_pid, default in ((a, FO_COLOR1, FO_AMOUNT1, (0.0, 0.0, 0.0)),
+                                                      (b, FO_COLOR2, FO_AMOUNT2, (1.0, 1.0, 1.0)))]
     mode, ior = FALLOFF_TYPES[ftype], 1.6
     if mode == FRESNEL:
         ior = _num(m, FO_IOR, 1.6)
@@ -167,12 +167,16 @@ def _falloff(conv, m, kind, walk, depth, chain):
 
 
 def _vray_dirt(conv, m, kind, walk, depth, chain):
-    """13 unoccluded_color, 17 texmap_unoccluded_color, 18 its switch. The color only when the map is not used. Corona
-    12 does not render a VRayDirt: white, its map on or off (maxdrop-6n0.6.23), so white in a Corona scene, exact
-    (TexmapConverter._node; measured in a light material's texmap, assumed for other slots)."""
+    """A VRayDirt whose occlusion is not drawn (maps_vray._dirt): 17 texmap_unoccluded_color, 18 its switch, else 13
+    unoccluded_color; the color only when the map is not used. Counted as a peel."""
     if conv._on(m, 17, 18) is not None:
-        return conv._sub(m, 17, 18, kind, walk, depth, chain)
-    return conv._constant(m, 13, kind, (1.0, 1.0, 1.0))
+        node = conv._sub(m, 17, 18, kind, walk, depth, chain)
+    else:
+        node = conv._constant(m, 13, kind, (1.0, 1.0, 1.0))
+    if node is not None:
+        walk.approximated = True
+        conv._count(conv.stats.peeled, m)
+    return node
 
 
 WHITE = (1.0, 1.0, 1.0)

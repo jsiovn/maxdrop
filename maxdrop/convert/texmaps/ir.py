@@ -8,15 +8,17 @@ import dataclasses
 
 from .ids import (
     CIRCULAR, EXPLICIT, GRADIENT_LINEAR, NORMAL_BLEND, OBJECT_XYZ, PERPENDICULAR, REGULAR, REWIRE_NONE, SRGB,
+    TILE_CENTER,
 )
 
 
 @dataclasses.dataclass(frozen=True)
 class Mapping:
-    """How a Bitmap is laid on the surface. angle: U, V, W in radians; axis 0 UV, 1 VW, 2 WU; source EXPLICIT (the
-    map channel), OBJECT_XYZ, VERTEX_COLOR (channel 0) or WORLD_XYZ. turned_first: the order of a UVGen, turned
-    about the tile center, then tiled (measured, maxdrop-o53.3.9); False tiles first (a CoronaBitmap's, not
-    measured with unequal tiling and an angle)."""
+    """How a Bitmap is laid on the surface (placed_uv). angle: U, V, W in radians; axis 0 UV, 1 VW, 2 WU; source
+    EXPLICIT (the map channel), OBJECT_XYZ, VERTEX_COLOR (channel 0) or WORLD_XYZ. real_world: the map's Use Real-World
+    Scale as stored. pivot: TILE_CENTER, or UV_ORIGIN for a map placed by the rule of that switch, whose tiling is the
+    inverse of its size and whose offset is a length, both in the UVs' unit (the file's, on a real-world object); a map
+    with the switch on that the rule is not measured for keeps TILE_CENTER."""
     channel: int = 1
     tiling: tuple = (1.0, 1.0)
     offset: tuple = (0.0, 0.0)
@@ -28,7 +30,7 @@ class Mapping:
     environment: bool = False
     real_world: bool = False
     blur: float = 1.0
-    turned_first: bool = True
+    pivot: float = TILE_CENTER
 
 
 @dataclasses.dataclass(frozen=True)
@@ -116,7 +118,7 @@ class Blend:
     add a + b, subtract a - b floored at 0, divide a / b (a where b is 0, as Blender divides), min, max, difference
     |a - b|, screen 1 - (1 - a)(1 - b), overlay 2ab where a < 0.5 else 1 - 2(1 - a)(1 - b), hard light overlay(b, a),
     dodge a / (1 - b) at most 1 (1 where b is 1), burn 1 - (1 - a) / b at least 0 (0 where b is 0), linear burn
-    a + b - 1 at least 0, linear light a + 2b - 1, exclusion a + b - 2ab. Not clamped otherwise (CoronaMix's
+    a + b - 1 at least 0, linear light a + 2b - 1, exclusion a + b - 2ab, minus a - b, multiply a b. Not clamped otherwise (CoronaMix's
     formulas, drawn as they are: maxdrop-em3.161). A CoronaMix in sRGB mode is gamma 2.2 (the magnitudes of a
     negative layer, as Corona takes them: renderMap, maxdrop-em3.161)."""
     op: str
@@ -167,9 +169,26 @@ class Facing:
 
 
 @dataclasses.dataclass(frozen=True)
+class ImageAlpha:
+    """The alpha of an Image that is drawn for its color beside it, a float: the same node's, as Blender gives a color
+    already times its alpha from a node whose alpha is not used (EEVEE, an sRGB image: maxdrop-0nh.26)."""
+    image: Image
+
+
+@dataclasses.dataclass(frozen=True)
+class Occlusion:
+    """A VRayDirt's occlusion W, a float: the cosine weighted share of the directions about the normal that meet a surface
+    within distance (a node: meters), 0 in the open, 1 closed in. inside: the directions into the object instead; local:
+    only the object's own surface counts. The Mix above it holds the two sides."""
+    distance: object
+    inside: bool = False
+    local: bool = False
+
+
+@dataclasses.dataclass(frozen=True)
 class Checker:
     """A Checker map's pattern, a float: 0 on the squares of its color 1, 1 on those of color 2, blended across the
-    edges by soften (checker_value), on the UV its Mapping places (checker_uv: turned, then tiled); soften 0 when
+    edges by soften (checker_value), on the UV its Mapping places (placed_uv: turned, then tiled); soften 0 when
     drawn hard. A leaf: the Mix above it holds the two sides."""
     mapping: Mapping = Mapping()
     soften: float = 0.0
@@ -179,16 +198,38 @@ class Checker:
 class Gradient:
     """A Gradient map's pattern x, a float: on the UV its Mapping places, wrapped to the tile, v (GRADIENT_LINEAR) or
     twice the distance from the tile's center (GRADIENT_RADIAL; past 1 toward the corners) (gradient_value). A
-    leaf: the ColorRamp or the Remaps above it hold the three sides."""
+    leaf: the ColorRamp or the Remaps above it hold the three sides. A Gradient Ramp's position too: u
+    (GRADIENT_ACROSS), twice the larger distance from the center along an axis (GRADIENT_BOX), the angle about it in
+    turns, 0 straight up (GRADIENT_SPIRAL), or radial."""
     mapping: Mapping = Mapping()
     kind: str = GRADIENT_LINEAR
+
+
+@dataclasses.dataclass(frozen=True)
+class Tiles:
+    """A Tiles map's pattern, a float: 0 on a tile, 1 on the mortar (tiles_value), on the UV its Mapping places, wrapped
+    to the tile. count and gap per axis (u, v): the tiles of a UV tile, and half a joint's width in UV units; shift the
+    line shift, 0.5 a stack, 0 a running bond. A leaf: the Mix above it holds the tiles' side and the mortar's."""
+    mapping: Mapping = Mapping()
+    count: tuple = (4.0, 4.0)
+    gap: tuple = (0.005, 0.005)
+    shift: float = 0.5
+
+
+@dataclasses.dataclass(frozen=True)
+class TileTint:
+    """The tiles' side of a Tiles map with a fade variance: on each tile of input, its Tiles leaf, one value of its own
+    between low and high (a color or a float of the graph's kind)."""
+    input: object
+    low: object
+    high: object
 
 
 @dataclasses.dataclass(frozen=True)
 class ColorRamp:
     """A float input through a ramp of constants: stops, (position, value) pairs with the position ascending, each
     value a color or a float of the graph's kind, joined by straight lines and flat past the ends (Blender's Color
-    Ramp, linear). A Gradient's three colors."""
+    Ramp, linear). A Gradient's three colors, a Gradient Ramp's flags."""
     input: object
     stops: tuple
 
@@ -273,6 +314,13 @@ class Bump:
 
 
 @dataclasses.dataclass(frozen=True)
+class Bevel:
+    """A VRayEdgesTex' rounded edges, at the root of a bump input only: the normal turned from radius (meters) on, measured
+    from an edge, to halfway between the two faces at it. A leaf without a strength."""
+    radius: float
+
+
+@dataclasses.dataclass(frozen=True)
 class NormalMap:
     """A tangent-space normal image, its strength, its channel flips, the map channel of its tangents and an
     additional Bump (or None)."""
@@ -297,8 +345,10 @@ class TextureGraphIR:
 
 class TexmapStats:
     """peeled {class name: map objects peeled}, unsupported {class name: map objects without a usable map below},
-    approximated {class name: procedural map objects drawn with Blender's own pattern}, issues [(object index,
-    reason)]."""
+    approximated {class name: procedural map objects drawn approximately (with Blender's own pattern, a Gradient
+    Ramp without its noise or a flag's map, a VRayDirt of another distribution or falloff than Blender's, a
+    VRayEdgesTex' rounded edges)}, issues
+    [(object index, reason)]."""
     __slots__ = ("peeled", "unsupported", "approximated", "issues")
 
     def __init__(self):
@@ -319,12 +369,16 @@ class _Walk:
 
 
 def _children(node):
-    if isinstance(node, (Invert, Decode, Bump, ColorCorrect, Adjust, Tint, Remap, Smoothstep, ColorRamp)):
+    if isinstance(node, (Invert, Decode, Bump, ColorCorrect, Adjust, Tint, Remap, Smoothstep, ColorRamp, TileTint)):
         return (node.input,)
     if isinstance(node, Mix):
         return tuple(n for n in (node.a, node.b, node.mask) if n is not None)
     if isinstance(node, (Multiply, Blend)):
         return (node.a, node.b)
+    if isinstance(node, Occlusion):
+        return (node.distance,)
+    if isinstance(node, ImageAlpha):
+        return (node.image,)
     if isinstance(node, Composite):
         return tuple(n for layer in node.layers for n in (layer.node, layer.mask) if n is not None)
     if isinstance(node, NormalMap):

@@ -272,6 +272,17 @@ class TestSyntheticOldFile(unittest.TestCase):
             cf = FakeFile(ClassDirectory3=classes, doc_summary=doc)
             self.assertEqual(strings.of_file(cf), strings.Strings(False), version)
 
+    def test_utf16_names_keep_a_code_page_for_8_bit_strings(self):
+        """3ds Max 2009 and older: UTF-16 names, 8-bit strings in the parameter blocks."""
+        for version in ("11.00", None):
+            cf = old_file(wide("Box" + KOREAN), b"0", code_page=949, version=version, enc=wide)
+            for choice, codec in (("AUTO", "cp949"), ("cp1251", "cp1251")):
+                s = strings.of_file(cf, choice)
+                self.assertEqual((s.wide, s.codec, s.text(wide("Box" + KOREAN))), (True, codec, "Box" + KOREAN))
+                self.assertEqual(strings.eight_bit(s), strings.Strings(False, codec))
+        self.assertEqual(strings.eight_bit(chunks.WIDE), strings.Strings(False))
+        self.assertEqual(strings.eight_bit(strings.UNICODE).text(narrow("m\u00f6l", "cp1252")), "m\u00f6l")
+
     def test_version_when_bytes_say_nothing(self):
         empty = dict(ClassDirectory3=b"", Scene=scene_stream(narrow("Box"), narrow("0")))
         for version, is_wide in (("14.00", False), ("12.00", False), ("15.00", True), ("22.00", True)):

@@ -461,6 +461,7 @@ def _describe_sun(key, name, v, height, swatches, issues):
     strength, color = strength_and_color(vray_sun(v, height, swatches.color(v["filter"]), issues))
     ld = LightDescription(key, name, SUN_LIGHT, watts=strength * m, power=strength * m, color=color, on=bool(v["on"]),
                           invisible=bool(v["invisible"]), angle=min(math.pi, SUN_ANGLE * abs(v["size"])))
+    ld.links = v.get("links")
     _rays(ld, bool(v["diffuse"]), bool(v["specular"]), v["diffuse_contribution"], v["specular_contribution"], issues)
     return ld
 

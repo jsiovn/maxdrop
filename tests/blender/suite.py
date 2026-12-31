@@ -12,6 +12,7 @@ import traceback
 import bpy
 
 from .core import argv, check, ROOT
+from .checks_booleans import check_boolean_cleanup, check_boolean_materials
 from .checks_objects import check_camera_settings, check_ignore_option
 from .checks_lights import (
     check_dome_undo, check_ies_cleanup, check_ies_light, check_light_nodes, check_light_spread, check_spread_cancel,
@@ -51,8 +52,18 @@ from .checks_displace import check_displace
 from .checks_displaced import check_displacement_failures, check_displacement_textures
 from .checks_displacement_output import check_builder_displacement, check_displacement_report
 from .checks_layers import check_crease_open_edges, check_material_slots, check_shear
+from .checks_light_links import check_light_links, check_light_links_cleanup
+from .checks_ramp import check_builder_ramp, check_builder_ramp_touching, check_import_ramp
+from .checks_selection_sets import (
+    check_selection_sets, check_selection_sets_cleanup, check_selection_sets_flags, check_selection_sets_names,
+)
 from .checks_sky import check_sky_texture, check_world_sky, check_world_sky_manual, check_world_sky_not_made
+from .checks_tiles import check_builder_tiles, check_builder_tiles_inputs, check_import_tiles
 from .checks_two_sided import check_builder_two_sided
+from .checks_vray_maps import (
+    check_builder_comp, check_builder_dirt, check_builder_edges, check_import_comp, check_import_dirt, check_import_edges,
+    check_world_vray_maps,
+)
 from .checks_world import (
     check_split_tree, check_world_background, check_world_map, check_world_map_dome, check_world_map_lost,
     check_world_override_alone, check_world_overrides, check_world_skylight, check_world_skylight_map,
@@ -128,6 +139,16 @@ def main():
                                  ("builder xyz sources", check_builder_xyz_sources),
                                  ("builder cellular", check_builder_cellular),
                                  ("import procedurals", check_import_procedurals),
+                                 ("builder tiles", check_builder_tiles),
+                                 ("builder tiles inputs", check_builder_tiles_inputs),
+                                 ("import tiles", check_import_tiles),
+                                 ("builder ramp", check_builder_ramp),
+                                 ("builder ramp touching", check_builder_ramp_touching),
+                                 ("import ramp", check_import_ramp),
+                                 ("builder dirt", check_builder_dirt), ("import dirt", check_import_dirt),
+                                 ("builder comp", check_builder_comp), ("import comp", check_import_comp),
+                                 ("builder edges", check_builder_edges), ("import edges", check_import_edges),
+                                 ("world vray maps", check_world_vray_maps),
                                  ("builder mask mean", check_builder_mask_mean),
                                  ("builder saturation", check_builder_saturation),
                                  ("world shown sky", check_world_shown_sky),
@@ -200,6 +221,14 @@ def main():
                                  ("light texture", check_light_texture),
                                  ("spread cancel", lambda: check_spread_cancel(
                                      os.path.join(ROOT, "tests", "fixtures", "vray_mesh_light.max"))),
+                                 ("boolean materials", lambda: check_boolean_materials(modules)),
+                                 ("boolean cleanup", check_boolean_cleanup),
+                                 ("selection sets", check_selection_sets),
+                                 ("selection sets flags", check_selection_sets_flags),
+                                 ("selection sets names", check_selection_sets_names),
+                                 ("selection sets cleanup", check_selection_sets_cleanup),
+                                 ("light links", check_light_links),
+                                 ("light links cleanup", check_light_links_cleanup),
                                  ("displace", check_displace),
                                  ("displacement failures", check_displacement_failures),
                                  ("displacement textures", check_displacement_textures),

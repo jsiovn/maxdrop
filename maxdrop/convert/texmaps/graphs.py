@@ -5,8 +5,9 @@
 """A material's texture graphs, leveled to the node budget: texture_graphs()."""
 import dataclasses
 
-from .ids import BUMP, COLOR, DATA, MASK, MAX_NODES, NORMAL
-from .ir import Constant, Mix, Multiply, TextureGraphIR, Tint, tree_size
+from ...reader.classdir import ClassId
+from .ids import _IMAGE_FILES, BUMP, COLOR, DATA, MASK, MAX_NODES, NORMAL
+from .ir import Constant, Decode, Image, Mix, Multiply, TextureGraphIR, Tint, tree_size
 from .dispatch import SLOT_KINDS
 
 
@@ -46,6 +47,23 @@ def _leveled(ir, tex, plain):
     return TextureGraphIR(root, COLOR, any(g.approximated for g in parts), issues)
 
 
+def _drawn_once(tex, graph):
+    """The base color graph with a line when an image with an axis neither tiled nor mirrored is all it draws: V-Ray
+    shows the material's own color outside it (measured: realworld_maps), the nodes black."""
+    root = graph.root
+    while isinstance(root, Decode) or (isinstance(root, Mix) and root.mask is None and isinstance(root.a, Constant)):
+        root = root.input if isinstance(root, Decode) else root.b
+    if not isinstance(root, Image) or root.mapping.environment:
+        return graph
+    if all(tile or mirror for tile, mirror in zip(root.mapping.tile, root.mapping.mirror)):
+        return graph
+    m = tex.graph.get(root.index)
+    reason = "%s %r: drawn once: black outside the image, where the renderer may show the material's own color" % (
+        _IMAGE_FILES.get(ClassId(*m.class_id), ("Bitmap",))[0], m.name)
+    tex.note(root.index, reason)
+    return dataclasses.replace(graph, issues=graph.issues + (reason,))
+
+
 def texture_graphs(ir, tex):
     """{input name: TextureGraphIR} for the inputs of a MaterialIR that a usable map drives."""
     out = {}
@@ -59,6 +77,8 @@ def texture_graphs(ir, tex):
         g = _leveled(ir, tex, out.get("base_color"))
         if g is not None:
             out["base_color"] = g
+    if "base_color" in out:
+        out["base_color"] = _drawn_once(tex, out["base_color"])
     for name, kind in (("normal", NORMAL), ("bump", BUMP)):
         ref = getattr(ir, name)
         if ref is not None:
@@ -66,7 +86,7 @@ def texture_graphs(ir, tex):
             if g is not None:
                 out[name] = g
     if ir.displacement is not None:  # a height, as a data input reads the map: never a Bump's
-        g = tex.convert(ir.displacement.map, DATA)
+        g = tex.convert(ir.displacement.map, DATA, shaded=False)
         if g is not None:
             out["displacement"] = g
     return out

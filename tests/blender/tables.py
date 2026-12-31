@@ -80,6 +80,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_contexts": ["UVMap"],  # its shared Edit Meshes and Edit Polys are applied (the UVW Maps above too)
     # else UVMap; the extrusions: EXTRUDE_UV_LAYERS
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
+    # else UVMap; the Rectangle under an Extrude makes no mapping (Generate Mapping Coords off): EXTRUDE_UV_LAYERS
+    "stack_material": {"FixtureMatExtrude": []},
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
@@ -101,6 +103,7 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # dome light beside a background color, a VRaySky in use with its VRaySun
     "environment_color": ["UVMap"], "environment_vray_color": ["UVMap"], "environment_vray_map": ["UVMap"],
     "environment_dome": ["UVMap"], "daylight_vray": ["UVMap"],
+    "sun_lists": ["UVMap"],  # a floor and two boxes; VRaySuns with an exclude or include list each
     "corona_environment": ["UVMap"],  # a floor and a box; a CoronaSky in use with its CoronaSun, Corona current
     "exposure_control": ["UVMap"],  # a box; a Physical Camera Exposure Control, V-Ray current
     # the .vrmesh, its source and its two proxies with mapping channels 1 to 3, two boxes under displacement modifiers
@@ -117,6 +120,23 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     # boxes and planes under CoronaDisplacementMods or with a map in the material's displacement slot, Corona current
     "displacement_corona": ["UVMap"], "displacement_corona_dense": ["UVMap"],
     "exposure_vray": ["UVMap"],  # a box; V-Ray's exposure control, V-Ray current
+    # a box and a proxy of its file, channel 1 alone; the proxy of the older layout has those of proxies' file
+    "proxy_layouts": {"FixtureLayoutOld": ["UVMap", "UVChannel_2", "UVChannel_3"], None: ["UVMap"]},
+    # a box, an extruded Text, chamfer primitives (two with mapping off)
+    "parametric_objects": {"FixtureCBoxFlat": [], "FixtureCCylFlat": [], None: ["UVMap"]},
+    # boxes, those of its Booleans' operands too, and the stored results of its ProBooleans; its VRayPlanes have none
+    # (check_plane)
+    "compounds_helpers": ["UVMap"],
+    "particle_flow": ["UVMap"],  # a box; its Particle Flow is not evaluated
+    "procedurals_more": ["UVMap"],
+    "vray_utility_maps": ["UVMap"],  # V-Ray current
+    "realworld_maps": ["UVMap"],  # boxes; V-Ray current, the UVW Maps of two applied
+    "environment_wrapped": ["UVMap"],  # a floor and a box; V-Ray current
+    "stack_epoly_b": ["UVMap"],  # boxes; its Edit Polys are applied, among transforms that moved nothing
+    # else UVMap, as in primitives
+    "primitives_2017": {"FixtureBox17NoMap": [], "FixtureCBox17Flat": [], "FixtureCBox17Smooth": [],
+                        "FixtureCCyl17Flat": [], "FixtureCCyl17Smooth": [], "FixtureCCyl17Slice": []},
+    "chamfers": ["UVMap"],  # chamfer primitives, two under a TurboSmooth, and a Cylinder
 }
 # editable_mesh: group 1 on top and bottom, 2 on the sides; a box with a group per side: 12; modifier_pivot's box of
 # four height segments: 4 x 4 vertical side edges and both rims
@@ -178,6 +198,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes' Smooth acts on the selected faces alone, as
                # 3ds Max's (14 hard edges: between the selection's two sides and around it)
                "stack_select": {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14, None: 24},
+               # one-segment boxes, a group per side (the Material changes no edge); a TurboSmooth (Smooth Result) none,
+               # whether the Material is above it unapplied (FixtureMatTurbo) or below it applied (FixtureMatUnderTurbo)
+               "stack_material": {"FixtureMatTurbo": 0, "FixtureMatUnderTurbo": 0, None: 12},
                # boxes of 2 x 2 x 2 segments, a group per side; its Edit Meshes applied: 3ds Max's hard edges (its
                # sidecar's) where an edit changes them
                "stack_emesh": {"FixtureEMVertDelete": 20, "FixtureEMVertDeleteMove": 21, "FixtureEMWeld": 23,
@@ -216,7 +239,10 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "environment_vray_color": {"FixtureEnvVRayFloor": 0, None: 12},
                "environment_vray_map": {"FixtureEnvPicFloor": 0, None: 12},
                "environment_dome": {"FixtureEnvDomeFloor": 0, None: 12},
-               "daylight_vray": {"FixtureDayFloor": 0, None: 12},
+               "environment_wrapped": {"FixtureEnvWrapFloor": 0, None: 12},
+               # boxes of 2 x 2 x 2 segments; the deletes open a corner, and a top polygon beside two box edges
+               "stack_epoly_b": {"FixtureEPBBetween": 19, "FixtureEPBRecords": 21, None: 24},
+               "daylight_vray": {"FixtureDayFloor": 0, None: 12}, "sun_lists": {"FixtureListFloor": 0, None: 12},
                "corona_environment": {"FixtureCrnDayFloor": 0, None: 12},
                # a box of groups 0 (one face), 1 and 6, and its proxies; the displaced boxes
                "proxies": {"FixtureDispVRay": 12, "FixtureDispCorona": 12, None: 9},
@@ -230,12 +256,35 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                "corona_proxy": 9,  # the same groups; its proxies: what their file's normals make sharp
                # boxes with a group per side whose top is an element of its own (no edge at its rim), but one; a plane
                "displacement_corona": {"FixtureDCWelded": 12, "FixtureDCMtlPlane": 0, "FixtureDCTurbo": 0, None: 8},
-               "displacement_corona_dense": 0}  # a plane
+               "displacement_corona_dense": 0,  # a plane
+               "proxy_layouts": 9,  # a box of groups 0 (one face), 1 and 6, and its proxies
+               # as SHARP_EDGES_PRIMITIVES of tests/unit/convert_scene_tables_support.py
+               "primitives_2017": {"FixtureBox17": 36, "FixturePyramid17": 26, "FixtureSphere17": 143,
+                                   "FixtureSphere17Slice": 29, "FixtureSphere17Squash": 10, "FixtureCylinder17": 22,
+                                   "FixtureCylinder17Slice": 37, "FixtureCone17": 20, "FixtureCone17Slice": 48,
+                                   "FixtureTube17": 36, "FixtureTube17Slice": 40, "FixtureTorus17": 91,
+                                   "FixtureTorus17Slice": 60, "FixturePlane17": 0, "FixtureGeoSphere17": 0,
+                                   "FixtureCBox17": 0, "FixtureCBox17Flat": 196, "FixtureCBox17Smooth": 0,
+                                   "FixtureCCyl17": 36, "FixtureCCyl17Flat": 147, "FixtureCCyl17Smooth": 0,
+                                   "FixtureCCyl17Slice": 200, None: 12},  # its boxes without segments
+               # as SHARP_EDGES_CHAMFERS there; its box
+               "parametric_objects": {"FixtureCBox": 0, "FixtureCBoxReal": 0, "FixtureCBoxFlat": 48,
+                                      "FixtureCBoxSharp": 0, "FixtureCCyl": 0, "FixtureCCylSlice": 28,
+                                      "FixtureCCylFlat": 63, "FixtureCCylSharp": 0, None: 12},
+               "chamfers": {"FixtureCCylOne": 24, "FixtureCCylSliceDown": 24, "FixtureCCylSliceDownReal": 41,
+                            "FixtureCCylWhole": 17, "FixtureCCylTurn": 20, "FixtureCCylHalfSlice": 20,
+                            "FixtureCylinderTurn": 24, None: 0},
+               # its ProBooleans: the edges the sidecar's smoothing groups make sharp; its box and its Booleans' boxes
+               "compounds_helpers": {"FixtureProSubtract": 39, "FixtureProMixed": 42, None: 12}}
 SHARP_EDGES_DEFAULT = 12
 # the class directory's name of a placeholder (maxdrop_class) where it is not MAXScript's (the oracle's)
 CLASS_NAMES = {"Targetobject": "Target", "Targetcamera": "Target",
-               "BoneGeometry": "Bone"}  # stack_rest: its bones
-FLAT_SHADED = {"FixtureGeoOcta"}  # a GeoSphere not smoothed: no smoothing group, every face flat
+               "BoneGeometry": "Bone",  # stack_rest: its bones
+               "Boolean2": "Boolean", "Boolean3": "Boolean"}  # compounds_helpers: the older and the newer Boolean
+# a GeoSphere and a Sphere not smoothed: no smoothing group, every face flat
+FLAT_SHADED = {"FixtureGeoOcta", "FixtureSphere17"}
+# the chamfer primitives with Smooth off
+FLAT_SHADED.update({"FixtureCBoxFlat", "FixtureCCylFlat", "FixtureCBox17Flat", "FixtureCCyl17Flat", "FixtureCCyl17Slice"})
 # meshes with some faces in no smoothing group (flat), as many as 3ds Max's: stack_emesh's extruded sides and a
 # chamfer face (group 0)
 PARTLY_FLAT = {"FixtureEMExtrude": 8, "FixtureEMChamfer": 1}
@@ -246,6 +295,9 @@ PARTLY_FLAT.update({"FixtureProxy": 1, "FixtureProxyFlip": 1})  # the same face 
 # that face and the pyramid's eight
 PARTLY_FLAT.update({"FixtureVoxProxy" + k: 1 + 8 for k in ("", "A", "B", "AInst", "Flip")})
 PARTLY_FLAT.update({"FixtureGeoSource": 1})  # corona_proxy: its face of group 0
+# proxy_layouts: the face of group 0 of its box and of the two files
+PARTLY_FLAT.update({"FixtureLayoutSource": 1, "FixtureLayoutOld": 1, "FixtureLayoutHidden": 1})
+PARTLY_FLAT.update({"FixtureCone17Slice": 16})  # primitives_2017: Smooth off, all but its two cut planes
 # primitives whose normals are not "away from the box center": a Plane's point up or down (by its sizes' signs), and
 # a Box of width -12 keeps 3ds Max's faces, which point in
 PLANE_NORMALS = {"FixturePlane": 1.0, "FixturePlaneDown": -1.0, "FixturePlaneReal": 1.0,
@@ -262,10 +314,11 @@ PLANE_NORMALS.update({"FixtureSm" + k: 1.0 for k in (
 # the floors of the World fixtures (environment_color to daylight_vray, corona_environment)
 PLANE_NORMALS.update({p + "Floor": 1.0 for p in (
     "FixtureEnvColor", "FixtureEnvVRay", "FixtureEnvPic", "FixtureEnvDome", "FixtureDay",
-    "FixtureCrnDay")})
+    "FixtureCrnDay", "FixtureEnvWrap", "FixtureList")})  # sun_lists too
 PLANE_NORMALS.update({"FixtureDVMtlPlane": 1.0, "FixtureDVPlane": 1.0})  # displacement_vray, displacement_vray_dense
 PLANE_NORMALS.update({"FixtureVoxCut": 1.0})  # proxy_voxels: a plane
 PLANE_NORMALS.update({"FixtureDCMtlPlane": 1.0, "FixtureDCPlane": 1.0})  # displacement_corona, displacement_corona_dense
+PLANE_NORMALS.update({"FixturePlane17": 1.0})  # primitives_2017
 INSIDE_OUT = {"FixtureBoxInside"}
 # fixtures with a smoother over an Editable Mesh, whose triangles it joins
 JOINED = {"stack_smoothed", "displacement_vray", "displacement_corona"}
@@ -320,8 +373,20 @@ FOV_TOLERANCE = 0.05  # degrees
 KEPT_SIZE = (1234, 567, 50)  # the scene's render size before each import (empty_scene)
 KEPT_EXPOSURE = -0.25  # the scene's view exposure before each import (empty_scene), kept by a scene camera without one
 USER_WORLD = "UserWorld"  # the scene's World before each import (empty_scene)
-BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource"}  # meshes a fixture leaves without a material: the
-# mesh lights' sources (vray_dome, vray_mesh_light)
+# meshes a fixture leaves without a material: the mesh lights' sources (vray_dome, vray_mesh_light) and the extruded
+# Text of parametric_objects
+BARE_MESHES = {"FixtureMeshSource", "FixtureEmitterSource", "FixtureTextExtrude"}
+# parametric_objects' chamfer primitives
+BARE_MESHES.update({"FixtureCBox" + k for k in ("", "Real", "Flat", "Sharp")})
+BARE_MESHES.update({"FixtureCCyl" + k for k in ("", "Slice", "Flat", "Sharp")})
+# sun_lists'
+BARE_MESHES |= {"FixtureListFloor", "FixtureListPlate", "FixtureListPost"}
+# chamfers' (its Cylinder has a material)
+BARE_MESHES.update({"FixtureCBox" + k for k in ("Segs", "Five", "Down", "DownReal", "Limit", "Past", "Thin", "Turbo")})
+BARE_MESHES.update({"FixtureCCyl" + k for k in (
+    "Down", "DownReal", "Real", "One", "SliceDown", "SliceDownReal", "Whole", "Turn", "Round", "Half", "HalfSlice",
+    "Turbo")})
+BARE_MESHES.update({"FixtureVRayPlane", "FixtureVRayPlaneBare", "FixtureProMixed"})  # compounds_helpers
 # mesh lights (tools/fixtures/vray_mesh_light.ms, vray_dome.ms): the radiance in W/m2/sr by hand (docs/FORMAT.md,
 # "VRayLight": default units m 1500 / (683 pi); W m / (pi a), a double-sided one over 2 a; lm m / (683 pi a); a the
 # object-space mesh area), the world box of the emitter's mesh in file units from the scripts (the source's mesh at
@@ -447,11 +512,22 @@ STOCK_NO_TRANSMISSION = {"FixtureCrnHidden"}  # not visible in refractions
 STOCK_SHADOWS = {"StdOmni", "StdOmniInst", "StdSpot", "StdTargetDirect", "StdSun", "PhPoint", "PhPointInst",
                  "PhSpot", "IesPower",
                  "FixtureSkySun", "FixtureDaySun"} | {name for name in STOCK_LIGHTS if name.startswith("FixtureCrn")}
+# sun_lists: suns of multiplier 1 at the zenith; the lists, by its script: (include, light, shadows, the objects that count)
+SUN_LISTS = {"FixtureSunPlain": None, "FixtureSunGone": None,
+             "FixtureSunShadow": (False, False, True, {"FixtureListPlate"}),
+             "FixtureSunLight": (False, True, False, {"FixtureListPlate"}),
+             "FixtureSunBoth": (False, True, True, {"FixtureListPlate", "FixtureListGroup", "FixtureListPost"}),
+             "FixtureSunOnly": (True, True, False, {"FixtureListGroup", "FixtureListPost"}),
+             "FixtureSunCast": (True, False, True, {"FixtureListFloor"}), "FixtureSunNone": (True, True, True, set())}
+STOCK_SUNS.update(dict.fromkeys(SUN_LISTS, (80.39, 66.54, 58.52)))
+STOCK_LIGHTS.update(dict.fromkeys(SUN_LISTS, ('SUN', 0.0, 0.0, 80.39 * 1500.0 / 683.0)))
+STOCK_SHADOWS |= set(SUN_LISTS)
 # hollow: a tube's inner side and a torus's inner half face the box center; closed, they enclose a positive volume
 # the oracle's base_class_id of the primitives MaxDrop builds (convert/primitives/)
 PRIMITIVE_CLASSES = {("0x00000010", "0x00000000"), ("0x00000011", "0x00000000"), ("0x00000012", "0x00000000"),
                      ("0x00000020", "0x00000000"), ("0xa86c23dd", "0x00000000"), ("0x00007b21", "0x00000000"),
-                     ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10")}
+                     ("0x00000000", "0x00007f9e"), ("0x081f1dfc", "0x77566f65"), ("0x76bf318a", "0x4bf37b10"),
+                     ("0x1ad73f40", "0x48ea0f97"), ("0x7b9a546e", "0x21a446a1")}  # ChamferBox, ChamferCyl
 # closed meshes checked by their volume: tubes and tori have no inside point, a Slice's cut planes run through the
 # axis (beside the box center), a chopped hemisphere has a ring of flat faces; stack_epoly's FixtureEPScale leans (its
 # Edit Poly scales the top about the world origin: four +x sides face the box center, as in 3ds Max's mesh)
@@ -462,6 +538,14 @@ HOLLOW = {"FixtureTube", "FixtureTubeSwap", "FixtureTubeDown", "FixtureTorus", "
 HOLLOW.update({"FixtureCap" + k for k in ("Tube", "TubeSlice", "TubeSliceTwo", "TubeSliceDown", "Torus",
                                           "TorusSlice")})  # stack_smoothed_caps' tubes and tori
 HOLLOW.update({"FixtureVoxProxy" + k for k in ("", "A", "B", "AInst", "Flip")})  # a box, a sphere and a pyramid
+HOLLOW.update({"Fixture" + k for k in ("Sphere17Slice", "Sphere17Squash", "Cylinder17Slice", "Cone17Slice", "Tube17",
+                                       "Tube17Slice", "Torus17", "Torus17Slice")})  # primitives_2017
+HOLLOW.update({"FixtureCCylSlice", "FixtureCCyl17", "FixtureCCyl17Slice"})  # sliced ChamferCyls
+HOLLOW.update({"FixtureCCyl" + k for k in ("SliceDown", "SliceDownReal", "Whole", "Turn", "HalfSlice", "Turbo")})
+HOLLOW.update({"FixtureCylinderTurn"})  # a Cylinder's slice of a whole turn: its cut planes meet on the axis
+HOLLOW.update({"FixtureProSubtract", "FixtureProMixed"})  # boxes cut by and joined with others
+HOLLOW.update({"FixtureBoolUnion", "FixtureBoolIntersect", "FixtureBoolSubtract", "FixtureBoolReverse",
+               "FixtureBoolNested"})  # the box each carries: the oracle's box is the result's
 # faces that face the box center, as in 3ds Max's mesh, where every other face points out: stack_contexts' node B, whose
 # Edit Mesh lifts a bottom corner by [3.23205, 1.59808, 4] (its object space; the sidecar's vertices within 1e-4)
 FACING_IN = {"FixtureCtxEMeshB": 1, "FixtureCtxEMeshUVWB": 1}
@@ -477,6 +561,10 @@ FACING_IN.update({"FixtureFFDBoxFalloff": 4})
 FACING_IN.update({"FixtureFFDBoxAll": 9, "FixtureFFDCylAll": 7})
 # stack_smoothed: three triangles on one edge through the middle of their box, the two joined ones facing up
 FACING_IN.update({"FixtureSmThree": 2})
+FACING_IN.update({"FixtureEPBRecords": 1})  # stack_epoly_b: its flipped polygon
+# chamfers: the box of 0.008 grows by 0.001 all round, so its fillets' quads fold over (3ds Max's mesh in its sidecar: 64
+# of its triangles)
+FACING_IN.update({"FixtureCBoxThin": 32})
 # extrude (Generate Mapping Coords on two nodes); sharp edges: the vertical edges at corner knots, one per level, and
 # both rims of every capped outline; V - E + F: a solid 2, one with a round tunnel 0, a ring and its island 0 + 2
 EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"],
@@ -488,7 +576,8 @@ EXTRUDE_UV_LAYERS = {"FixtureExtRect": ["UVMap"], "FixtureExtAdaptive": ["UVMap"
                      "FixtureCapExtMorph": ["UVMap"], "FixtureCapExtHole": ["UVMap"], "FixtureCapExtGrid": ["UVMap"],
                      "FixtureCapExtGridHole": ["UVMap"], "FixtureCapExtCircle": ["UVMap"],
                      "FixtureCapExtDown": ["UVMap"], "FixtureCapExtGridDown": ["UVMap"],
-                     "FixtureCapExtIslands": ["UVMap"], "FixtureCapExtGridIslands": ["UVMap"]}
+                     "FixtureCapExtIslands": ["UVMap"], "FixtureCapExtGridIslands": ["UVMap"],
+                     "FixtureTextExtrude": ["UVMap"]}
 EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole": 68, "FixtureExtIsland": 36,
                        "FixtureExtOpen": 0, "FixtureExtMirror": 72, "FixtureExtAdaptive": 256,
                        "FixtureExtShapeIDs": 41, "FixtureExtShapeIDsRect": 12, "FixtureUVWExtrude": 12,
@@ -508,7 +597,9 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        # stack_smoothed_caps: below a TurboSmooth (Smooth Result): none
                        "FixtureCapExtMorph": 0, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 0,
                        "FixtureCapExtGridHole": 0, "FixtureCapExtCircle": 0, "FixtureCapExtDown": 0,
-                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0}
+                       "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0,
+                       "FixtureTextExtrude": 135,  # parametric_objects: the letters A, I and O
+                       "FixtureMatExtrude": 12}  # stack_material: a Rectangle extruded to a closed box
 EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "FixtureExtIsland": 2,
                  "FixtureExtOpen": None, "FixtureExtMirror": 2, "FixtureExtAdaptive": 2, "FixtureExtShapeIDs": 0,
                  "FixtureExtShapeIDsRect": 2, "FixtureUVWExtrude": 2, "FixturePieRevExt": 2,
@@ -523,7 +614,9 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  # stack_smoothed_caps: the base meshes, caps joined (the holed ones kept: a hole through each)
                  "FixtureCapExtMorph": 2, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 2, "FixtureCapExtGridHole": 0,
                  "FixtureCapExtCircle": None, "FixtureCapExtDown": 2, "FixtureCapExtGridDown": 2,
-                 "FixtureCapExtIslands": 4, "FixtureCapExtGridIslands": 4}
+                 "FixtureCapExtIslands": 4, "FixtureCapExtGridIslands": 4,
+                 "FixtureTextExtrude": 2,  # parametric_objects: A and O 0 each (a hole), I 2
+                 "FixtureMatExtrude": 2}  # stack_material: a closed box
 # stack_bases: the extrusion under an Edit Mesh whose moves are refused (3ds Max's triangles of the caps are not
 # known), the oracle's values after it: the checks it changes (the moved vertices the box)
 EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}}
@@ -532,12 +625,25 @@ EDIT_SPLINE_REFUSED = set()
 # stack_bases: an Editable Poly with a dead vertex (and its four faces): the oracle's base counts count them, the mesh
 # and 3ds Max's evaluated one not
 LIVE_COUNTS = {"FixtureBaseEPolyDead": (25, 20)}
-# (vertices, faces) of each proxy whose file is beside the scene (proxies, proxy_voxels, corona_proxy), from the sidecars'
-# meshes: the oracle has no base mesh of a proxy
+# (vertices, faces) of each proxy whose file is beside the scene (proxies, proxy_voxels, corona_proxy, proxy_layouts),
+# from the sidecars' meshes: the oracle has no base mesh of a proxy
 PROXY_COUNTS = {"FixtureProxy": (8, 12), "FixtureProxyFlip": (8, 12), "FixtureVoxFrames": (8, 12),
                 "FixtureVoxFramesAnim": (8, 12), "FixtureVoxCut": (40, 48)}
 PROXY_COUNTS.update({"FixtureVoxProxy" + k: (40, 68) for k in ("", "A", "B", "AInst", "Flip")})
 PROXY_COUNTS.update({"FixtureGeo" + k: (8, 12) for k in ("Proxy", "Inches", "Millimeters", "Anim", "Pair", "PairInst")})
+PROXY_COUNTS.update({"FixtureLayoutOld": (8, 12), "FixtureLayoutHidden": (8, 12)})
+# (vertices, faces) of the stored results of compounds_helpers' ProBooleans, from the sidecar as well
+COMPOUND_COUNTS = {"FixtureProSubtract": (26, 56), "FixtureProMixed": (28, 52)}
+# compounds_helpers' older Booleans: the operation of each Boolean modifier, the object's own first, then its operands'
+# (checks_booleans.py), and (vertices, faces) of the box each carries
+BOOLEANS = {"FixtureBoolUnion": ('UNION',), "FixtureBoolIntersect": ('INTERSECT',),
+            "FixtureBoolSubtract": ('DIFFERENCE',), "FixtureBoolReverse": ('DIFFERENCE',),
+            "FixtureBoolNested": ('DIFFERENCE', 'UNION')}
+COMPOUND_COUNTS.update({name: (8, 6) for name in BOOLEANS})
+BARE_MESHES.update(BOOLEANS)
+# (vertices, faces, side in meters) of the squares compounds_helpers' VRayPlanes are built as (checks_objects.check_plane):
+# the oracle has no counts, and its box is that of their icons
+PLANE_COUNTS = {"FixtureVRayPlane": (4, 1, 100.0), "FixtureVRayPlaneBare": (4, 1, 100.0)}
 # of an animated file: the oracle's box is that of the frame V-Ray plays at frame 0, the import builds the file's first
 PLAYED_PROXIES = {"FixtureVoxFrames", "FixtureVoxFramesAnim"}
 # the proxies that show one file with one flip and scale: objects of their own in 3ds Max, one mesh here
@@ -597,3 +703,13 @@ DISPLACED_MATERIALS = {
         "FixtureDCMtlShared": ("FixtureDCMtlSharedA",) + _CORONA,
         "FixtureDCMtlUnevenMtl": (None, "BUMP", "WORLD", 2.5, 0.2, None),  # Corona's move there depends on the direction
         "FixtureDCMtlPlaneMtl": ("FixtureDCMtlPlane", "BUMP", "WORLD", 2.5, 0.2, None)}}
+# the oracle's base_class_id of the shape classes a fixture holds and MaxDrop does not read: none now. A node of one is
+# a placeholder, also under an Extrude (tests/unit/convert_scene_tables_support.py holds the same table)
+UNREAD_SHAPES = set()
+# fixtures whose Principled inputs name an image of tests/fixtures/ (fixture_dome.png): drawn, where the others' are not
+# found
+IMAGE_BESIDE = {"realworld_maps"}
+# the nodes of a class of PRIMITIVE_CLASSES that arrive as placeholders: primitives_2017's Cylinder whose height a
+# controller holds. It stays one: the old ParamBlock has no value there, and animated parameters are not evaluated
+# (tests/unit/convert_scene_tables_support.py holds the same table)
+UNREAD_PRIMITIVES = {"FixtureCylinder17Anim"}

@@ -25,9 +25,10 @@ VertexChannels 0x0340, HiddenVertices 0x0430; Selection 0x0400, 0x0410, 0x0420 w
 then one f32 per vertex (VertexValues 0x0360), or a u32 (Constant 0x0300, 0x0320, 0x0324, 0x0328); any other record
 is kept as Unknown(id, size), never dropped. Edit Poly: selections, then per operation 0x0230 u32 id,
 0x0234{0x0600{0x0400 the selection, 0x0410 per parameter: u32 id and its raw value}} and an optional 0x0238 (0x12C3 u32
-count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name); the selections before them: 0x0200 vertices, 0x0210
-edges, 0x0220 faces, each a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit
-Mesh 0x2800 (u16: EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS); its soft selection switch (0 off, 1 on:
+count, 0x12C4 that many 3 x f32 offsets, 0x12C5 the node's name; empty after a transform that moved nothing, which
+is left out of the operations); the selections before them: 0x0200 vertices, 0x0210 edges, 0x0220 faces, each
+a container of a BitArray. The level each was left in is the modifier's own chunk's: Edit Mesh 0x2800 (u16:
+EDIT_MESH_LEVELS), Edit Poly 0x0100 (u32: EDIT_POLY_LEVELS); its soft selection switch (0 off, 1 on:
 geometry.SOFT_SWITCH): Edit Mesh u32 0x2820 in the same chunk, Edit Poly parameter 5 of its ParamBlock2 of block id
 0. Edit Spline: 0x2512{0x1000{0x1020 u32 state, 0x1030{0x1000 u32 input splines, 0x1010{0x1010: u32 n, n records of i32 output
 spline, i32 output vertex, 3 x f32 offset, u32}}, 0x1040 the shape as of the last edit, Editable Spline splines}}. A
@@ -36,9 +37,9 @@ BitArray 0x2700: u32 bit count, then the bits, 8 to a byte. docs/FORMAT.md ("Edi
 
 The file comes from anywhere: a count is checked against its chunk's size before anything is made; a record cut
 short or longer than its items, a BitArray longer than its chunk, a float that is not finite, a leaf where a
-container belongs, raise EditError (a ChunkError) with a short reason: the modifier is not applied. Everything
-returned is plain data (ints, floats, bytes, tuples): nothing holds the file. One read makes at most MAX_ITEMS
-records, items, set bits and offsets. No bpy.
+container belongs (but an empty 0x0238), raise EditError (a ChunkError) with a short reason: the modifier is not
+applied. Everything returned is plain data (ints, floats, bytes, tuples): nothing holds the file. One read makes at
+most MAX_ITEMS records, items, set bits and offsets. No bpy.
 """
 import collections
 import contextvars
@@ -67,6 +68,7 @@ _CONSTANTS = frozenset((0x0300, 0x0320, 0x0324, 0x0328))
 _SELECTIONS = frozenset((0x0400, 0x0410, 0x0420))
 # Edit Poly
 _OPERATION, _PARAMETERS, _NODE_DATA = 0x0230, 0x0234, 0x0238
+_TRANSFORM = 53
 _PARAMETER_LIST, _SELECTION, _PARAMETER = 0x0600, 0x0400, 0x0410
 _PARAMETER_KNOWN = frozenset((_SELECTION, _PARAMETER, 0x0440, 0x0450))  # 0x0440, 0x0450: in every fixture, not decoded
 _OFFSET_COUNT, _OFFSETS, _NODE_NAME = 0x12C3, 0x12C4, 0x12C5
@@ -284,6 +286,9 @@ class NodeData(collections.namedtuple("NodeData", "offsets name")):
     __slots__ = ()
 
 
+_UNMOVED = NodeData(None, None)  # an empty 0x0238: a transform begun, nothing moved (stack_epoly_b)
+
+
 class Operation(collections.namedtuple("Operation", "op selection parameters data unknown")):
     """One Edit Poly operation: its id, the selection it was applied to (Bits; None when empty), its Parameters in
     file order, its NodeData (None without 0x0238) and the chunks of it not read (Unknown: beside 0x0234, or in its
@@ -492,9 +497,13 @@ def _parameters(chunk, k):
     return _selection(params.first(_SELECTION)), tuple(out), unknown
 
 
-def _node_data(chunk, k):
-    held = _container(chunk, "operation %d's node data" % k)
-    count, values = held.first(_OFFSET_COUNT), held.first(_OFFSETS)
+def _node_data(chunk, k, op):
+    if not chunk.container:
+        if chunk.payload_size == 0:
+            return _UNMOVED
+        raise EditError("operation %d (%s): node data of %d bytes that is not a container"
+                        % (k, EDIT_POLY_OPERATIONS.get(op, "id %d" % op), chunk.payload_size))
+    count, values = chunk.first(_OFFSET_COUNT), chunk.first(_OFFSETS)
     if (count is None) != (values is None):
         raise EditError("operation %d: offsets without their count, or a count without offsets" % k)
     offsets = None
@@ -505,14 +514,15 @@ def _node_data(chunk, k):
         _take(n, "operation %d's offsets" % k)
         offsets = tuple(_finite(v, "operation %d's offset %d" % (k, i))
                         for i, v in enumerate(_VECTOR.iter_unpack(values.view())))
-    name = held.first(_NODE_NAME)
+    name = chunk.first(_NODE_NAME)
     return NodeData(offsets, None if name is None else _leaf(name).text())
 
 
 @_refusing
 def read_edit_poly(data):
     """The EditPoly of an Edit Poly's per-node data (the 0x2512 chunk): its operations; the selections stored before
-    them are skipped (read_edit_poly_selection). EditError when it cannot be read."""
+    them are skipped (read_edit_poly_selection), and so is a transform that moved nothing (an empty 0x0238). EditError
+    when it cannot be read."""
     held = _container(data, "per-node data")
     ops = []
     for c in held.children:
@@ -529,10 +539,11 @@ def read_edit_poly(data):
         elif c.id == _NODE_DATA:
             if ops[-1][3] is not None:
                 raise EditError("operation %d has two node data records" % (len(ops) - 1))
-            ops[-1][3] = _node_data(c, len(ops) - 1)
+            ops[-1][3] = _node_data(c, len(ops) - 1, ops[-1][0])
         else:
             ops[-1][4].append(Unknown(c.id, c.payload_size))
-    return EditPoly(tuple(Operation(op, sel, params or (), nd, tuple(unknown)) for op, sel, params, nd, unknown in ops))
+    return EditPoly(tuple(Operation(op, sel, params or (), nd, tuple(unknown)) for op, sel, params, nd, unknown in ops
+                          if op != _TRANSFORM or nd is not _UNMOVED))
 
 
 @_refusing

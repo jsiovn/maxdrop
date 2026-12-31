@@ -33,13 +33,14 @@ and the other named in a warning; that file alone: cancelled with its name in th
 After every import the text "MaxDrop Report" exists and its first line names the .max (and the archive of a pack);
 for the fixtures the operator reported INFO with the report's summary, nothing left out, or WARNING when the
 only things listed are on the material side: wrappers and maps approximated, map classes without a map below
-(Gradient Ramp and Dent: Checker, Gradient, Noise and Cellular are drawn), texture files not found (the fixtures carry no
-images), material issues or, on
+(Dent, Speckle, Smoke, Splat and Stucco: the other procedural maps are drawn), texture files not found (the fixtures carry
+no images), material issues or, on
 Blender 4, Principled inputs that Blender lacks; and the modifiers not applied, as many as the oracle lists, in a
 fixture whose oracle lists some (modifier_pivot; the ones converted to Blender modifiers are not counted), the
-issues a fixture is made to raise (uvwmap, stack_convert, stack_shell, vray_lights) and the placeholders of classes
-not built yet (lookat's Point helper). lookat, saved with a Perspective viewport active, names its first camera as
-the scene camera in the report's render line, not as an issue. Two scenes in one run: the text holds both reports;
+issues a fixture is made to raise (uvwmap, stack_convert, stack_shell, vray_lights), the placeholders of classes
+not built yet (compounds_helpers' new Boolean) and the nodes of a Particle Flow, not placed (particle_flow). lookat, saved
+with a Perspective viewport active, names its first camera as the scene camera in the report's render line, not as an
+issue. Two scenes in one run: the text holds both reports;
 a file that was not imported is named after them.
 Prints `IMPORT PASSED` (exit 0) or `IMPORT FAILED` (exit 1).
 """
@@ -73,6 +74,7 @@ SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
              ("0x21325596", "0x2cd10bd0"), ("0x21325596", "0x2cd10bd9"), ("0x21325596", "0x2cd10bd8"),
              ("0x25215824", "0x00000000")}
+EVALUATED.add(("0x000f8612", "0x00000000"))  # Material: one material ID per face (convert/stackeval/material.py)
 # Attribute Holder: it changes nothing, applied (convert/stackeval/rest.py)
 EVALUATED.add(("0x6335c722", "0x86dab700"))
 NOISE = ("0xf997b124", "0x00000000")
@@ -91,8 +93,10 @@ REFUSED_ON_EXTRUSION = {("0x000f8613", "0x00000000"), ("0x79aa6e1d", "0x71a075b7
 # TurboSmooth, MeshSmooth, Shell, Symmetry: kept as Blender modifiers (convert/modifiers.py)
 CONVERTIBLE = {("0x0d727b3e", "0x491d29a7"), ("0x00000032", "0x00007f9e"), ("0x3b9b1a16", "0x6d84e8d0"),
                ("0x2d7e702b", "0x0be41a6e")}
+# the shape classes a fixture holds and MaxDrop does not read, none now: a placeholder, nothing on it applied
+UNREAD_SHAPES = set()
 # modifiers the current fixture's report must name as not applied (modifier_pivot: 2), issues it must list
-FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "unfound": 0, "lights_only": False}
+FIXTURE = {"modifiers": 0, "issues": 0, "placeholders": 0, "unfound": 0, "not_placed": 0, "lights_only": False}
 # What the oracle does not tell: a UVW Map of a type MaxDrop does not evaluate (shrink-wrap), and the issues each
 # fixture is made to raise (ISSUES in tests/unit/convert_scene_tables_support.py)
 NOT_EVALUATED = {"FixtureUVWShrink",
@@ -113,6 +117,9 @@ REFUSED.update({"FixtureSharedA": NOISE, "FixtureSharedB": NOISE})
 # stack_soft: an FFD 2x2x2 above a soft selection (its weights are not measured)
 FFD_2X2X2 = ("0x21325596", "0x2cd10bd0")
 REFUSED.update({"FixtureSoft%sVertFFDSoft" % k: FFD_2X2X2 for k in ("Poly", "Mesh", "EMesh", "EPoly")})
+# stack_material: the Material with an animated ID is refused (convert/stackeval/material.py), so it is not applied
+MATERIAL = ("0x000f8612", "0x00000000")
+REFUSED["FixtureMatAnim"] = MATERIAL
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 14, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
@@ -131,6 +138,9 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # mesh), the Edit Meshes on a Box, the one moving an extrusion's vertices and the Edit Poly on a
                   # Box refused
                   "stack_bases.max": 6,
+                  # stack_material: FixtureMatAnim's animated ID is refused (one issue line). A Material above a
+                  # converted TurboSmooth/Shell/Symmetry is not applied, but adds no issue line -- only the class tally.
+                  "stack_material.max": 1,
                   "stack_select.max": 0,  # stack_select: its modifiers applied, on the selection a Sub node passes up
                   "stack_emesh.max": 0,  # stack_emesh: every Edit Mesh applied
                   "stack_ffd.max": 0,  # stack_ffd: every FFD applied, and the UVW Maps above them
@@ -158,6 +168,7 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "corona_environment.max": 4,
                   "environment_owner.max": 1,  # its Skylight (V-Ray current)
                   "daylight_vray.max": 1,  # its VRaySky's sky model
+                  "sun_lists.max": int(bpy.app.version < (4, 3, 0)),  # its suns' lists, which EEVEE of 4.2 ignores
                   # the displacement modifiers not built, what is left out of the others, their lowered subdivision,
                   # two of them each on an object whose material displaces
                   "displacement_vray.max": 11, "displacement_corona.max": 12,
@@ -166,7 +177,12 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   "exposure_vray.max": 1,  # its Omni without decay
                   "exposure_control.max": 1,  # FixtureCtlManual's white balance
                   "proxy_voxels.max": 2,  # its animated file, its .abc
-                  "corona_proxy.max": 1}  # the point cloud of its file
+                  "corona_proxy.max": 1,  # the point cloud of its file
+                  "proxy_layouts.max": 0,  # its two files read: the older layout, 3ds Max's hidden map channels
+                  "environment_wrapped.max": 2,  # its Color Corrections, in the slot and in the GI override
+                  "stack_epoly_b.max": 0,  # stack_epoly_b: every Edit Poly applied
+                  "compounds_helpers.max": 3,  # the squares its VRayPlanes are built as; its newer Boolean
+                  "primitives_2017.max": 1}  # its Cylinder with an animated height
 # issues a fixture adds when imported from a pack without its maps (two_scenes): vray_dome's dome texture and
 # environment_vray_map's environment map not found
 MAPLESS_ISSUES = {"vray_dome.max": 1, "environment_vray_map.max": 1}
@@ -177,19 +193,26 @@ DISPLACED = {"displacement_vray.max": (21, 20), "displacement_vray_dense.max": (
              "displacement_corona.max": (11, 10), "displacement_corona_dense.max": (1, 1)}
 MAPLESS_ISSUES.update({"displacement_vray.max": 20 - 4 - 2, "displacement_vray_dense.max": 1,
                        "displacement_corona.max": 10 - 2 - 2, "displacement_corona_dense.max": 1})
-# placeholders of classes MaxDrop does not build yet: lookat's Point, stack_rest's and stack_rest_b's bones
-FIXTURE_PLACEHOLDERS = {"lookat.max": 1, "stack_rest.max": 2, "stack_rest_b.max": 5,
+# placeholders of classes MaxDrop does not build yet: stack_rest's and stack_rest_b's bones
+FIXTURE_PLACEHOLDERS = {"stack_rest.max": 2, "stack_rest_b.max": 5,
                         "proxies.max": 1,  # a Corona proxy of a file that does not exist
-                        "proxy_voxels.max": 2}  # two VRayProxy, one of a file that does not exist, one of an .abc
+                        "proxy_voxels.max": 2,  # two VRayProxy, one of a file that does not exist, one of an .abc
+                        "compounds_helpers.max": 1,  # its newer Boolean
+                        "primitives_2017.max": 1}  # an animated Cylinder
+# nodes of a Particle Flow, counted in the report and not placed
+NOT_PLACED = {"particle_flow.max": 13}
 # "not found" lines of a fixture's proxy files: listed among the other issues, counted as their placeholders alone
 UNFOUND = {"proxies.max": 1, "proxy_voxels.max": 1}  # a file that does not exist
 # (placeholders, issues, "not found" lines) of a fixture imported from a pack without its proxy files (two_scenes):
 # every proxy is a placeholder, with such a line per file, flip and scale (a CProxy's forced unit); proxy_voxels' .abc
 # has its own, proxies its displacement modifiers' two
 PROXYLESS = {"proxies.max": (3, 2, 3), "proxy_voxels.max": (10, 1, 5), "corona_proxy.max": (6, 0, 3)}
-# fixtures of lights (without a mesh, or vray_dome's box without a material): a light must arrive instead of a mesh
-# with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the same verdict as no argument
-LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max"}
+PROXYLESS.update({"proxy_layouts.max": (2, 0, 2)})
+# fixtures of lights (without a mesh, or vray_dome's box and sun_lists' floor and boxes without a material): a light
+# must arrive instead of a mesh with a material. Decided by the file (committed_fixture): naming tests/fixtures gives the
+# same verdict as no argument
+LIGHTS_ONLY = {"vray_lights.max", "vray_dome.max", "lights_standard.max", "lights_photometric.max",
+               "sun_lists.max"}
 
 
 def oracle_modifiers(path):
@@ -211,7 +234,9 @@ def oracle_modifiers(path):
     def counted(n):
         mods = [m for m in reversed(n["modifiers"]) if m["enabled"] and m["enabled_in_renders"]]  # bottom first
         applied = []
-        if n["shape"] is not None:
+        if tuple(n["base_class_id"] or ()) in UNREAD_SHAPES:
+            mods = []
+        elif n["shape"] is not None:
             k = 0
             while (k < len(mods) and tuple(mods[k]["class_id"]) in SHAPE_EVALUATED
                    and REFUSED.get(n["name"]) != tuple(mods[k]["class_id"])):
@@ -294,7 +319,8 @@ def check_report(name, max_name, pack_name=None):
     if not argv:
         summaries = [(kind, m) for kind, m in REPORTS if m.startswith("Imported ")]
         modified, issues, held = FIXTURE["modifiers"], FIXTURE["issues"], FIXTURE["placeholders"]
-        clean = not modified and not issues and not held and summaries \
+        not_placed = FIXTURE["not_placed"]
+        clean = not modified and not issues and not held and not not_placed and summaries \
             and all(kind == 'INFO' and m.endswith("nothing left out.") for kind, m in summaries) \
             and "\nNothing was left out." in body
         missing = summaries and all(kind == 'WARNING' for kind, _m in summaries) and only_known_gaps(body) \
@@ -302,7 +328,8 @@ def check_report(name, max_name, pack_name=None):
                                      for _k, m in summaries)) \
             and (not issues or all(" %d issue%s." % (issues, "" if issues == 1 else "s") in m
                                    for _k, m in summaries)) \
-            and (not held or all("; %d placeholder%s" % (held, "" if held == 1 else "s") in m for _k, m in summaries))
+            and (not held or all("; %d placeholder%s" % (held, "" if held == 1 else "s") in m for _k, m in summaries)) \
+            and (not not_placed or all(" %d Particle Flow nodes not placed" % not_placed in m for _k, m in summaries))
         check("%s: the operator reported INFO, nothing left out (or only the known gaps of the fixtures)" % name,
               clean or missing, str(summaries))
         if max_name == "lookat.max":  # saved with a Perspective viewport active: a note, no issue
@@ -325,13 +352,14 @@ def _block_heads(lines, title):
 
 def only_known_gaps(body):
     """True when the report's only gaps are on the material side, which the fixtures have on purpose: wrappers and
-    maps approximated, map classes without a map below (Gradient Ramp and Dent: Checker, Gradient, Noise and Cellular are
-    drawn), proxy files not found where they are expected (UNFOUND, PROXYLESS), material classes without a rule
+    maps approximated, map classes without a map below (Dent, Speckle, Smoke, Splat and Stucco: the other procedural maps
+    are drawn), proxy files not found where they are expected (UNFOUND, PROXYLESS), material classes without a rule
     (none in the fixtures), texture files not found (the fixtures carry no images), material issues and,
     on Blender 4, the Principled inputs it lacks (vray_basic is thin-walled: Thin Wall exists from Blender 5);
     modifiers only in a fixture whose oracle lists
-    them (modifier_pivot), and the issues and placeholders a fixture is made to have (FIXTURE_ISSUES,
-    FIXTURE_PLACEHOLDERS). Other placeholders, geometry errors and other issues are no known gap."""
+    them (modifier_pivot), and the issues, placeholders and Particle Flow nodes a fixture is made to have
+    (FIXTURE_ISSUES, FIXTURE_PLACEHOLDERS, NOT_PLACED). Other placeholders, geometry errors and other issues are no
+    known gap."""
     lines = body.split("\n")
     approximated, left_out = _block_heads(lines, "Approximated:"), _block_heads(lines, "Not converted:")
     known = ("  Map classes without a map below ", "  Material classes without a rule ",
@@ -347,6 +375,8 @@ def only_known_gaps(body):
         known += ("  Other issues: %d" % (FIXTURE["issues"] + FIXTURE["unfound"]),)
     if FIXTURE["placeholders"]:
         known += ("  Placeholders (empties) by class: ",)
+    if FIXTURE["not_placed"]:
+        known += ("  Particle Flow nodes not placed (a flow is not evaluated), by class: ",)
     return bool(approximated or left_out) and all(head.startswith(known) for head in left_out)
 
 
@@ -794,6 +824,7 @@ def run():
             FIXTURE["issues"] = 0 if argv else FIXTURE_ISSUES.get(os.path.basename(path), 0)
             FIXTURE["placeholders"] = 0 if argv else FIXTURE_PLACEHOLDERS.get(os.path.basename(path), 0)
             FIXTURE["unfound"] = 0 if argv else UNFOUND.get(os.path.basename(path), 0)
+            FIXTURE["not_placed"] = 0 if argv else NOT_PLACED.get(os.path.basename(path), 0)
             FIXTURE["lights_only"] = committed_fixture(path) and os.path.basename(path) in LIGHTS_ONLY
             if path.lower().endswith(ARCHIVES):
                 import_one(path, pack_name=os.path.basename(path))
@@ -804,6 +835,7 @@ def run():
             two_scenes(path, work, ops)
             selections(path, work)
         FIXTURE["modifiers"] = FIXTURE["issues"] = FIXTURE["placeholders"] = FIXTURE["unfound"] = 0
+        FIXTURE["not_placed"] = 0
         FIXTURE["lights_only"] = False
         if not argv:
             units_and_preflight(ops)

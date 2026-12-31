@@ -21,23 +21,30 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
 - **Editable Mesh and Editable Poly** objects: vertices, faces, material IDs, UV channels, smoothing groups (as
   sharp edges), instances as shared meshes.
 - **Primitives** (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tube, Torus) as the meshes 3ds Max builds
-  from their parameters, Slice and hemispheres included.
-- **Shapes** (Line, Editable Spline, Rectangle, Circle, Ellipse, Arc, NGon) as curves, and **Extrude** on a shape as
-  the mesh 3ds Max makes of it: walls, floors and ceilings drawn as outlines arrive closed, with their caps.
+  from their parameters, Slice and hemispheres included; ChamferBox and ChamferCyl too, and a VRayPlane as a large
+  square.
+- **Shapes** (Line, Editable Spline, Rectangle, Circle, Ellipse, Arc, NGon, Star, Helix, Donut) as curves, a **Text**
+  too, from the letter outlines the file stores, without its font, and **Extrude** on a shape as the mesh 3ds Max
+  makes of it: walls, floors and ceilings drawn as outlines arrive closed, with their caps.
+- **Compound objects**: a ProBoolean as the mesh 3ds Max last made of it, a Boolean of the older class as Blender's
+  Boolean modifier where MaxDrop can build its operands.
 - **UVW Map** (planar, box, cylindrical, spherical) applied to its map channel, and **TurboSmooth, MeshSmooth, Shell
   and Symmetry** kept as Subdivision Surface, Solidify and Mirror modifiers.
-- **Smooth, Edit Spline, Edit Mesh, Edit Poly** (its moves, material IDs, smoothing, flips and deletes), **FFD
+- **Smooth, Material** (one material ID on every face below it)**, Edit Spline, Edit Mesh, Edit Poly** (its moves,
+  material IDs, smoothing, flips and deletes), **FFD
   2x2x2, 3x3x3, 4x4x4, FFD(box), FFD(cyl), XForm** and **Attribute Holder** applied as 3ds Max evaluates the stack,
   from the bottom up to the first modifier MaxDrop does not apply; **Noise** approximated (3ds Max's size and
   character, not the same spots); **Skin** and **Morpher** passed (the mesh at rest) so that what sits above them is
   applied too.
 - **Position, rotation, scale and the whole hierarchy**, matched by the file's own object references (two objects
-  with the same name stay apart); groups and Dummy helpers become empties.
+  with the same name stay apart); groups, Dummy and Point helpers become empties.
 - **Scene units**: a scene saved in millimeters, centimeters, inches or feet arrives at its real size in meters.
 - **Layers** as collections, nested like the layers; hidden and frozen layers and objects keep those flags, and
-  objects render and cast shadows as 3ds Max renders them (their own flags, or their layer's when set By Layer).
+  objects render and cast shadows as 3ds Max renders them (their own flags, or their layer's when set By Layer);
+  named selection sets as collections too.
 - **Materials** as a Principled BSDF with their maps as nodes (tiling, offset, rotation, cropping, Mix, Color
-  Correction, Falloff, Composite, Checker, Gradient, normal and bump maps; Noise and Cellular with Blender's own
+  Correction, Falloff, Composite, Checker, Gradient, normal and bump maps, Tiles, Gradient Ramp, VRayDirt and
+  VRayCompTex; a VRayEdgesTex in a bump slot as rounded edges in Cycles; Noise and Cellular with Blender's own
   patterns, approximately): VRayMtl and the other V-Ray materials and wrappers, VRayBlendMtl and Blend as their
   layers, VRay2SidedMtl with its translucency and back material, Standard, Physical, Multi/Sub-Object,
   CoronaPhysicalMtl, CoronaMtl, CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl and CoronaHairMtl (simplified),
@@ -60,18 +67,20 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   the one of V-Ray's exposure control or of the Physical Camera control at its default physical scale when V-Ray is the
   renderer, or else Corona's, the scene's view exposure) and the file's render size Blender's.
 - **Proxies**: a V-Ray proxy's `.vrmesh` and a Corona proxy's `.cgeo` as the mesh 3ds Max shows of them, when the file
-  is found (an animated one at its first frame). A `.vrmesh` must have the layout V-Ray 5.2 writes: files of older V-Ray
-  versions, common in downloaded scenes, are not read, and their proxies stay empties.
+  is found (an animated one at its first frame). A `.vrmesh` of the older V-Ray layout, common in downloaded scenes, is
+  read too. The import option **Proxies** picks whole meshes or V-Ray's light previews.
 - **Displacement**, with V-Ray or Corona as the renderer: a material's displacement map as its Displacement output,
   which moves the surface where the mesh is fine enough and is bump only elsewhere (MaxDrop adds no mesh detail for it),
   and VRayDisplacementMod and CoronaDisplacementMod with one image of their own as a Displace modifier over a
   subdivision.
 
-Not yet, in the order they are planned: the other modifiers (Bend, Taper, Twist, the Edit Poly operations that
-build new topology, Physique…: the object arrives as it was before them), CoronaCam, what is left of proxies and
-displacement (Alembic files, a proxy's playback, vector displacement, a displacement modifier whose map is not one
-image), Teapot, other shapes (Star, Text, Helix, Donut…), other procedural maps (Gradient Ramp, VRayDirt…:
-simplified to the image below them), animation, bones. EEVEE draws an IES light without its distribution. See
+Not yet, in the order they are planned: the other modifiers (Sweep, Lathe, the Edit Poly operations that build new
+topology, Bend, Taper, Twist, Physique…: the object arrives as it was before them), CoronaCam, an environment image
+behind a Color Correction or in screen mapping, what is left of proxies and displacement (Alembic files, a proxy's
+playback, vector displacement, a displacement modifier whose map is not one image), Teapot, Section, the extended
+primitives but ChamferBox and ChamferCyl (Capsule, OilTank…), Loft, the newer Boolean, other procedural maps
+(Speckle, Smoke…: simplified to the image below them), animation, bones. Particles, hair and NURBS are not
+scheduled. EEVEE draws an IES light without its distribution. See
 [docs/SUPPORT.md](docs/SUPPORT.md#what-comes-next).
 
 ## Install
@@ -114,6 +123,10 @@ above.
    - **Object Filter** picks whether materials and UV maps come along; **Forward** and **Up** turn the scene.
    - **Modifiers**: **Keep as Blender Modifiers** turns TurboSmooth, MeshSmooth, Shell and Symmetry into Subdivision
      Surface, Solidify and Mirror, and a displacement modifier into Displace; **Ignore** leaves them out.
+   - **Proxies**: **Up to the Budget** builds the proxies whole until they reach 10.5 million face corners (about 2 GB
+     of memory) and V-Ray's own previews past that; **Preview Meshes** builds every V-Ray proxy as its simplified
+     preview, light and fast; **All** builds every proxy whole, whatever memory that takes. A Corona proxy has no
+     preview: it comes in whole within that limit and as an empty past it, unless you pick **All**.
    - **Light Strength** scales every light and the World (default 1.43: Cycles then renders them as bright as V-Ray;
      use 1 for a Corona scene).
    - **Keep Targets** aims target cameras and lights at their targets with a Track To constraint, so they follow
@@ -171,12 +184,13 @@ modelled in another unit than it was saved with, pick that unit in **Units**; **
 
 **Objects are missing or misshapen.** A modifier MaxDrop does not apply (Bend, Taper, Twist, an Edit Poly that
 extrudes or bevels, Physique…) leaves the object as it was below it, and so does one whose case MaxDrop refuses;
-an object MaxDrop cannot convert arrives as an empty with its 3ds Max class in the custom property `maxdrop_class`.
+an object MaxDrop cannot convert arrives as an empty with its 3ds Max class in the custom property `maxdrop_class`
+(the parts of a Particle Flow are only counted).
 The text **MaxDrop Report** (Text Editor) lists them, and what became of the materials.
 
 **Which 3ds Max versions?** MaxDrop's own test files are saved by 3ds Max 2020, also in the 2017, 2018 and 2019
-formats, and scenes of 3ds Max 2015 and 2020 have been imported; files of 3ds Max 2013 and later are expected to
-work. A file of 3ds Max 2012 or older has not been tried yet: **Text Encoding** picks the code page of its names.
+formats, and scenes of 3ds Max 2009, 2015 and 2020 have been imported; files of 3ds Max 2013 and later are expected to
+work. A file of 3ds Max 2010 to 2012 has not been tried yet; **Text Encoding** picks the code page of older names.
 The table in [docs/SUPPORT.md](docs/SUPPORT.md#files) has the details. Tell us in an issue when a file does not open.
 
 **Can it export `.max`?** No, and that is not planned.

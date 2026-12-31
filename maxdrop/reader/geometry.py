@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The base geometry of Editable Mesh and Editable Poly objects as numpy arrays.
+"""The base geometry of Editable Mesh, Editable Poly and ProBoolean objects as numpy arrays.
 
     mesh = read_mesh(scene, i)          # MeshData, or None for an object of another class
     mesh.positions                      # float32 (N, 3), object space, file units
@@ -15,12 +15,16 @@
     mesh.subobject                      # SubObject: the level it was left in, its selected vertices and faces,
                                         # whether soft selection is on
 
-Both classes keep their mesh in a 0x08FE container. docs/FORMAT.md says which fixture shows what.
+The first two keep their mesh in a 0x08FE container. docs/FORMAT.md says which fixture shows what.
 
 Editable Mesh: 0x0914 = u32 count + 3 x f32 per vertex; 0x0912 = u32 count + 20 bytes per triangle (3 x u32 vertex,
 u32 smoothing groups, u32 flags: 0x1, 0x2, 0x4 the edges from corner 0, 1, 2 to the next one visible, high 16 bits
 the material ID). Each map channel is 0x0959 (i32 channel), then 0x2394 (u32 count + 3 x f32 per map vertex) and
 0x2396 (u32 count = face count, 3 x u32 per face).
+
+ProBoolean: 0x0150, its result as 3ds Max last evaluated it, in place of the 0x08FE of an Editable Mesh, with the same
+chunks. 0x0130 = 2 x i32, the ticks from and to which it is valid: read_mesh raises OutOfDate, before it reads the mesh,
+unless frame 0 is among them. The operands are not read.
 
 Editable Poly: 0x0100 = u32 count, per vertex u32 flags and, unless the vertex is dead (flag 0x2), 3 x f32.
 0x011A = u32 count, per face u32 degree, the vertices, a u16 field mask, then the fields the mask names, in this
@@ -97,6 +101,9 @@ _M_EDGES = (0x1, 0x2, 0x4)  # face flags: the edge from corner 0, 1, 2 to the ne
 _M_SOFT = 0x4020  # in the object's own chunk, not in 0x08FE
 _BITS = 0x2700
 
+# ProBoolean
+_B_RESULT, _B_VALID = 0x0150, 0x0130
+
 _U16 = struct.Struct("<H")
 _U32 = struct.Struct("<I")
 _I32 = struct.Struct("<i")
@@ -104,6 +111,10 @@ _I32 = struct.Struct("<i")
 
 class GeometryError(ChunkError):
     pass
+
+
+class OutOfDate(GeometryError):
+    """A compound object has no stored result that is known to be valid at frame 0."""
 
 
 class Asked:
@@ -146,7 +157,7 @@ class MeshData:
     it to the next loop of its face is hidden on that face; the convert side sets it on the polygons of a primitive or
     an extrusion where 3ds Max hides edges between them (convert.polygons.inside); None on anything else. subobject:
     the SubObject of an Editable Poly or Editable Mesh as read, None on anything else (an evaluated mesh: the convert
-    side carries the selection)."""
+    side carries the selection). A ProBoolean's mesh has what an Editable Mesh's has."""
     __slots__ = ("positions", "loop_vertices", "loop_starts", "smoothing_groups", "material_ids", "maps",
                  "stored_vertices", "stored_faces", "diagonals", "vertex_remap", "subobject", "hidden")
 
@@ -171,10 +182,10 @@ class MeshData:
         return numpy.diff(self.loop_starts, append=numpy.int32(len(self.loop_vertices))).astype(numpy.int32)
 
 
-def _geometry(chunk):
-    geo = chunk.first(GEOMETRY) if chunk.container else None
+def _geometry(chunk, cid=GEOMETRY):
+    geo = chunk.first(cid) if chunk.container else None
     if geo is None or not geo.container:
-        raise GeometryError("no 0x08FE geometry container")
+        raise GeometryError("no 0x%04X geometry container" % cid)
     return geo
 
 
@@ -285,7 +296,7 @@ def _bit_mask(geo, cid, n):
 
 
 def _mesh_subobject(chunk, geo, nv, nf):
-    """The SubObject of an Editable Mesh's chunk and its 0x08FE geo (nv vertices, nf faces)."""
+    """The SubObject of an Editable Mesh's chunk and its geometry container geo (nv vertices, nf faces)."""
     level, raw, error = _level(geo, _M_LEVEL, MESH_LEVELS)
     soft = _level(chunk, _M_SOFT, SOFT_SWITCH)[0]
     try:
@@ -316,10 +327,11 @@ def _poly_soft(scene, i):
     return None
 
 
-def read_editable_mesh(chunk, check=None):
-    """MeshData of an Editable Mesh object's chunk; check() before each large map channel's faces."""
+def read_editable_mesh(chunk, check=None, container=GEOMETRY):
+    """MeshData of an Editable Mesh object's chunk, or of another object's that holds the same chunks in container;
+    check() before each large map channel's faces."""
     import numpy
-    geo = _geometry(chunk)
+    geo = _geometry(chunk, container)
     positions = _points(_required(geo, _M_VERTS))
     faces = _required(geo, _M_FACES)
     nf = _count(faces, 20)
@@ -341,6 +353,18 @@ def read_editable_mesh(chunk, check=None):
     maps = _channels(geo, _M_MAP_CHANNEL, _M_MAP_VERTS, _M_MAP_FACES, map_faces, check)
     return MeshData(positions, loop_vertices, loop_starts, smoothing, materials, maps,
                     subobject=_mesh_subobject(chunk, geo, len(positions), nf), hidden=hidden)
+
+
+def read_pro_boolean(chunk, check=None):
+    """MeshData of the result a ProBoolean object's chunk stores; OutOfDate, its mesh not read, when that is not valid
+    at frame 0 or no interval says so."""
+    valid = chunk.first(_B_VALID)
+    if chunk.first(_B_RESULT) is not None and valid is not None and not valid.container and \
+            valid.payload_size == 8:
+        start, end = valid.unpack("<2i")
+        if start <= 0 <= end:
+            return read_editable_mesh(chunk, check, _B_RESULT)
+    raise OutOfDate("the ProBoolean's stored result is not valid at frame 0")
 
 
 def _poly_positions(chunk, check=None):
@@ -534,13 +558,15 @@ def read_editable_poly(chunk, check=None):
 _READERS = {
     classids.EDITABLE_MESH: read_editable_mesh,
     classids.EDITABLE_POLY: read_editable_poly,
+    classids.PRO_BOOLEAN: read_pro_boolean,
 }
 
 
 def read_mesh(scene, i, check=None):
-    """MeshData of object i when it is an Editable Mesh or Editable Poly, else None. A broken mesh raises
-    GeometryError naming the object. check, a callable, is called during the read (see the module docstring); what it
-    raises passes unchanged unless it is one of the errors turned into GeometryError."""
+    """MeshData of object i when it is an Editable Mesh, Editable Poly or ProBoolean, else None. A broken mesh raises
+    GeometryError naming the object, a ProBoolean's result that is not valid at frame 0 OutOfDate. check, a callable, is
+    called during the read (see the module docstring); what it raises passes unchanged unless it is one of the errors
+    turned into GeometryError."""
     entry = scene.entry(i)
     if entry is None or entry.superclass != classids.SC_GEOMOBJECT:
         return None
@@ -549,6 +575,8 @@ def read_mesh(scene, i, check=None):
         return None
     try:
         data = reader(scene.chunk(i), check)
+    except OutOfDate:
+        raise
     except (MaxFileError, MemoryError, OverflowError) as exc:
         raise GeometryError("object %d (%s): %s" % (i, entry.name, exc or type(exc).__name__)) from None
     if entry.class_id == classids.EDITABLE_POLY and data.subobject.level in (VERTEX, FACE):

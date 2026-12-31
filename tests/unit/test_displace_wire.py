@@ -117,6 +117,20 @@ class Wire(unittest.TestCase):
         self.assertEqual(dict(built), {"displacement_vray": 21, "displacement_vray_dense": 1,
                                        "displacement_corona": 11, "displacement_corona_dense": 1})
 
+    def test_a_built_displacement_leaves_its_mesh_unflattened(self):
+        """A mesh a DISPLACE reshapes has md.flatten_hard cleared, so build does not shade it flat and the modifier's
+        result is unchanged (maxdrop-0nh.43). wire() runs after the walk that sets the flag, so it clears it itself; a
+        mesh no converted modifier or Boolean reads stays flatten-eligible (the check is not vacuous)."""
+        desc, _files = _wired("displacement_vray")
+        displaced = [n for n in desc.nodes if any(m.kind == rules.DISPLACE for m in n.converted)]
+        self.assertTrue(displaced, "no built DISPLACE in the fixture")
+        for n in displaced:
+            with self.subTest(n.name):
+                self.assertTrue(all(not md.flatten_hard for md in conv.meshes_of(desc, n)))
+        eligible = [n for n in desc.nodes if not n.converted and n.index not in desc.booleans
+                    and n.mesh in desc.meshes and desc.meshes[n.mesh].flatten_hard]
+        self.assertTrue(eligible, "no flatten-eligible mesh left: the check would be vacuous")
+
     def test_what_is_left_out_of_one_that_is_built(self):
         for name, notes in (("displacement_vray", {"FixtureDVWater": displace.WATER_NOTE,
                                                    "FixtureDVUneven": displace.UNEVEN_NOTE,
@@ -127,6 +141,53 @@ class Wire(unittest.TestCase):
             self.assertEqual({k: v for k, v in got.items() if v}, {
                 k: [displace.NOTE % (("VRay" if name.endswith("vray") else "Corona") + "DisplacementMod", v)]
                 for k, v in notes.items()})
+
+    def test_one_above_a_boolean(self):
+        """It is kept on the node, whose box is that of the operand the node carries: the note of a relative one."""
+        facts = displace.Facts(0, "Mod", "VRayDisplacementMod", True, displace.OWN, None, 0.0, 1.0, None, None, None,
+                               True, True, None, ())
+        with patching.patch_all(conv.walk, "_displacements", return_value=(facts,)):
+            desc = conv.read(_path("compounds_helpers"))
+        nodes = {n.name: n for n in desc.nodes}
+        built = nodes["FixtureBoolSubtract"]
+        self.assertEqual([f.class_name for f in built.displacements], ["VRayDisplacementMod"])
+        self.assertGreater(built.displacements[0].diagonal, 0.0)
+        left = nodes["FixtureBoolNew"]
+        self.assertEqual(left.displacements, ())
+        self.assertIn((left.index, displace.NOT_APPLIED % ("VRayDisplacementMod", displace.NO_MESH)), desc.issues)
+
+        def on_a_boolean(desc):
+            desc.booleans[next(n.index for n in desc.nodes if n.name == "FixtureDVRel20")] = "stands on a Boolean"
+        desc, _files = _wired("displacement_vray", change=on_a_boolean)
+        self.assertEqual(_lines(desc)["FixtureDVRel20"],
+                         [displace.NOTE % ("VRayDisplacementMod", displace.BOX_NOTE)])
+
+    def test_the_operands_of_a_boolean_count(self):
+        """What is displaced is Blender's result: the faces of every operand are subdivided with those of the mesh the
+        node carries, and read the UV map."""
+        def with_operand(faces, uvs=True):
+            def change(desc):
+                node = next(n for n in desc.nodes if n.name == "FixtureDVType1")
+                own = desc.meshes[node.mesh]
+                md = copy.copy(own)
+                md.loop_vertices = numpy.tile(own.loop_vertices[:4], faces)
+                md.loop_starts, md.loop_totals = numpy.arange(faces) * 4, numpy.full(faces, 4)
+                md.uv_layers = own.uv_layers if uvs else []
+                desc.booleans[node.index] = conv.BooleanDescription("UNION", own, md)
+            return change
+
+        def node_of(desc):
+            return next(n for n in desc.nodes if n.name == "FixtureDVType1")
+        desc, _files = _wired("displacement_vray", change=with_operand(20000))
+        density = node_of(desc).converted[-1].displace.density
+        corners = 80000 + len(desc.meshes[node_of(desc).mesh].loop_vertices)
+        self.assertLessEqual(corners * 4 ** density.levels, displace.OBJECT_VIEWPORT)
+        self.assertLessEqual(corners * 4 ** density.render_levels, displace.OBJECT_RENDER)
+        self.assertGreater(density.render_levels, 0)
+        desc, _files = _wired("displacement_vray", change=with_operand(1, uvs=False))
+        self.assertEqual(node_of(desc).converted, ())
+        self.assertEqual(_lines(desc)["FixtureDVType1"],
+                         [displace.NOT_APPLIED % ("VRayDisplacementMod", displace.NO_UVS % 1)])
 
     def test_a_smoother_below_and_the_material_s_side(self):
         """The Displace comes after a TurboSmooth's Subdivision Surface; what the material's side needs stays on the

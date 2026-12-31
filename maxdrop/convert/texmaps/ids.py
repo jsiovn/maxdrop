@@ -28,6 +28,9 @@ SRGB, NON_COLOR, LINEAR = "sRGB", "Non-Color", "Linear Rec.709"  # Blender color
 EXPLICIT, OBJECT_XYZ, VERTEX_COLOR, WORLD_XYZ = (  # Placement coordinate source
     reader_materials.UV_EXPLICIT, reader_materials.UV_OBJECT_XYZ, reader_materials.UV_VERTEX_COLOR,
     reader_materials.UV_WORLD_XYZ)
+# Mapping.pivot: the point of the UVs, on both axes, a map is turned and tiled about; the origin with real-world scale
+# (measured, maxdrop-0nh.8)
+TILE_CENTER, UV_ORIGIN = 0.5, 0.0
 MAX_DEPTH = 8
 DEFAULT_METERS = 0.0254  # meters per system unit of a scene that does not say: 3ds Max's default, inches
 MAX_NODES = 256  # nodes of one graph drawn as a tree
@@ -39,6 +42,8 @@ SRGB_TWICE = 5.0
 # ClassIDs (texmap superclass), aliased from reader/classids.py.
 FALLOFF = classids.FALLOFF
 VRAY_DIRT = classids.VRAY_DIRT
+VRAY_COMP_TEX = classids.VRAY_COMP_TEX
+VRAY_EDGES_TEX = classids.VRAY_EDGES_TEX
 VRAY_COLOR2BUMP = classids.VRAY_COLOR2BUMP
 OUTPUT = classids.OUTPUT_MAP
 RGB_TINT = classids.RGB_TINT
@@ -50,6 +55,8 @@ CHECKER = classids.CHECKER
 NOISE = classids.NOISE
 CELLULAR = classids.CELLULAR
 GRADIENT = classids.GRADIENT
+TILES = classids.TILES
+GRADIENT_RAMP = classids.GRADIENT_RAMP
 NORMAL_BUMP = classids.NORMAL_BUMP
 CORONA_NORMAL = classids.CORONA_NORMAL
 IMAGES = (classids.BITMAP_TEX, classids.CORONA_BITMAP, classids.VRAY_BITMAP)  # map classes that are an image file
@@ -66,13 +73,15 @@ NORMAL_MAPS = {
 NORMAL_BUMP_METHOD, CORONA_ADD_GAMMA = 6, 502
 
 # CoronaBitmap, block 0: tiling 0 none, 1 repeat, 2 mirror; wAngle in radians. uAngle (130) is the U offset times
-# 2 pi (Corona keeps the two in step, for an environment map's turn): not read
+# 2 pi (Corona keeps the two in step, for an environment map's turn): not read. uvwScale is a size while
+# realWorldScale is on
 CB_FILE, CB_CHANNEL, CB_SCALE, CB_OFFSET, CB_BLUR, CB_TILE_U, CB_TILE_V, CB_REAL_WORLD = (
     101, 103, 105, 106, 107, 108, 109, 114)
 CB_MONO, CB_RGB, CB_CLIP_ON, CB_CLIP_MODE, CB_CLIP_U, CB_CLIP_V, CB_CLIP_W, CB_CLIP_H = (
     117, 118, 119, 120, 121, 122, 123, 124)
 CB_GAMMA, CB_W_ANGLE = 125, 129
 CB_NO_TILE, CB_MIRROR = 0, 2
+CB_SIZE_MIN = 1e-30  # a smaller size counts as 0: the nodes' floats cannot hold its inverse times an offset
 # VRayBitmap (VRayHDRI), block 0 (rgbColorSpace: block 3); its Placement is a standard UVGen, read as a Bitmap's.
 # mapType 4 is 3ds Max standard mapping (the UVGen), 0 to 3 environment projections; its own mapChannel (7) only
 # serves those: the UVGen's channel is the one used
@@ -104,9 +113,10 @@ BLEND_ADD, BLEND_SUBTRACT, BLEND_DIVIDE, BLEND_MIN, BLEND_MAX, BLEND_DIFFERENCE 
 BLEND_SCREEN, BLEND_OVERLAY, BLEND_HARD_LIGHT, BLEND_DODGE, BLEND_BURN, BLEND_LINEAR_BURN, BLEND_LINEAR_LIGHT = (
     "screen", "overlay", "hard_light", "dodge", "burn", "linear_burn", "linear_light")
 BLEND_EXCLUSION = "exclusion"
+BLEND_MINUS, BLEND_MULTIPLY = "minus", "multiply"  # VRayCompTex's: a - b not floored; a b whose mean comes after it
 BLEND_OPS = (BLEND_ADD, BLEND_SUBTRACT, BLEND_DIVIDE, BLEND_MIN, BLEND_MAX, BLEND_DIFFERENCE, BLEND_SCREEN,
              BLEND_OVERLAY, BLEND_HARD_LIGHT, BLEND_DODGE, BLEND_BURN, BLEND_LINEAR_BURN, BLEND_LINEAR_LIGHT,
-             BLEND_EXCLUSION)
+             BLEND_EXCLUSION, BLEND_MINUS, BLEND_MULTIPLY)
 # CoronaMix mixOperation (the names of Corona's Mix Operation list) -> Blend op (bottom op top), measured with
 # renderMap (maxdrop-em3.28, maxdrop-em3.117): 0 add, 1 subtract (bottom - top, at least 0), 3 divide (bottom /
 # top), 4 minimum, 5 maximum, 8 difference, 9 screen, 10 overlay, 11 color dodge, 12 color burn, 13 linear burn, 14
@@ -151,6 +161,26 @@ FALLOFF_TYPES = {0: TOWARDS, 1: PERPENDICULAR, 2: FRESNEL}
 # (Blender bakes a Float Curve into a table of 256 entries anyway): a curve of many points gets fewer steps per
 # segment, then is resampled at even x, so a hostile curve costs neither time nor a huge node
 CURVE_STEPS, CURVE_IDENTITY, MAX_CURVE_SAMPLES = 32, 1e-6, 256
+# VRayDirt, block 0 (docs/FORMAT.md; 2 and 32 the subdivs, noise only, and 11 invert_normal, which V-Ray 5.2 ignores,
+# are not read). mode 0 ambient occlusion, 1 to 3 occlusion of reflections, 4 inner occlusion
+VD_RADIUS, VD_DISTRIBUTION, VD_SAME_OBJECT, VD_FALLOFF = 0, 1, 7, 8
+VD_RADIUS_MAP, VD_RADIUS_ON, VD_OCCLUDED, VD_UNOCCLUDED = 9, 10, 12, 13
+VD_OCCLUDED_MAP, VD_OCCLUDED_ON, VD_OCCLUDED_AMOUNT = 14, 15, 16
+VD_UNOCCLUDED_MAP, VD_UNOCCLUDED_ON, VD_UNOCCLUDED_AMOUNT, VD_RADIUS_AMOUNT, VD_MODE = 17, 18, 19, 20, 24
+DIRT_AMBIENT, DIRT_INNER = 0, 4
+# VRayCompTex, block 0 (docs/FORMAT.md). operator: COMP_OPS A op B, 9 B over A, 10 the same with B's color premultiplied;
+# 7, 8 and those above 10 are not known
+CT_A, CT_B, CT_OPERATOR, CT_MULTIPLIER = 0, 1, 2, 3
+COMP_OPS = {0: BLEND_ADD, 1: BLEND_MINUS, 2: BLEND_DIFFERENCE, 3: BLEND_MULTIPLY, 4: BLEND_DIVIDE, 5: BLEND_MIN,
+            6: BLEND_MAX}
+COMP_OVER, COMP_OVER_PREMULTIPLIED = 9, 10
+# VRayEdgesTex, the block with id 10 (docs/FORMAT.md; 10, the radius a script reads, is transient and, like what draws
+# lines, 2 to 6, not read)
+VE_BLOCK, VE_THICKNESS, VE_RAYTRACED, VE_SAME_OBJECT, VE_MODE, VE_MAP, VE_MAP_ON = 10, 0, 7, 8, 9, 11, 12
+# The Radius of Blender's Bevel node per thickness: Cycles weighs what is near more than V-Ray does, whose normal turns
+# evenly from the thickness on. 1.6 is within 5.7 degrees of V-Ray at every distance from a 90 degree edge, 1.6 in the
+# mean, where 1 is up to 16.5 short; more is closer still but turns the normal past the thickness (maxdrop-0nh.31)
+BEVEL_REACH = 1.6
 # Mix, block 0: 1 lower, 2 upper (Use Curve's transition zone, 3ds Max's defaults 0.3 and 0.7)
 MIX_LOWER, MIX_UPPER = 1, 2
 # Checker, block 0: 0 soften, 1 / 2 color1 / 2, 3 / 4 map1 / 2, 5 / 6 their switches, 7 coords (its UVGen, a part)
@@ -173,8 +203,24 @@ CELL_TYPES = {0: CIRCULAR, 1: CHIPS}
 # coords and 20 output are not read: the coords and output are parts)
 (GD_COLOR1, GD_COLOR2, GD_COLOR3, GD_MAP1, GD_MAP2, GD_MAP3, GD_ON1, GD_ON2, GD_ON3, GD_POS, GD_TYPE,
  GD_NOISE) = range(12)
-GRADIENT_LINEAR, GRADIENT_RADIAL = "linear", "radial"  # Gradient kinds
+GRADIENT_LINEAR, GRADIENT_RADIAL = "linear", "radial"  # Gradient kinds; a Gradient Ramp's: radial and the three below
 GRADIENT_TYPES = {0: GRADIENT_LINEAR, 1: GRADIENT_RADIAL}
+# Gradient Ramp, the old ParamBlock at reference 1 (docs/FORMAT.md): 0 its type, 1 the noise amount (2 to 8 the noise's
+# other parameters; 9, 4 in every file, and 10, the Source Map switch of type 5, are not read); its flags are the
+# reader's gradient_ramp. The types with samples: 1 Box, 4 Linear (along u), 6 Normal, 8 Radial, 9 Spiral
+RP_TYPE, RP_NOISE = 0, 1
+GRADIENT_ACROSS, GRADIENT_BOX, GRADIENT_SPIRAL, RAMP_NORMAL = "across", "box", "spiral", "normal"
+RAMP_TYPES = {1: GRADIENT_BOX, 4: GRADIENT_ACROSS, 6: RAMP_NORMAL, 8: GRADIENT_RADIAL, 9: GRADIENT_SPIRAL}
+RAMP_CUSTOM = 0  # the ramp's interpolation: each flag's own; any other is a flag's code plus 1, for all of them
+EASE_IN, EASE_IN_OUT, EASE_OUT, RAMP_STRAIGHT, RAMP_SOLID = range(5)  # a flag's interpolation codes
+# Tiles, the old ParamBlock at reference 1 (docs/FORMAT.md; 10 the random seed, 11 lock gap symmetry, 14 show texture
+# swatches, 17 to 20 what a row or column edit does and 21 the preset are not read)
+(TL_MORTAR, TL_TILE, TL_COUNT_U, TL_COUNT_V, TL_COLOR_VARIANCE, TL_GAP_V, TL_GAP_U, TL_SHIFT, TL_RANDOM_SHIFT,
+ TL_HOLES) = range(10)
+TL_FADE, TL_ROUGHNESS, TL_ROW_EDIT, TL_COLUMN_EDIT = 12, 13, 15, 16
+TL_MORTAR_MAP, TL_TILE_MAP = 2, 3  # its references
+TILES_FLAWS = ((TL_RANDOM_SHIFT, "random shift"), (TL_HOLES, "holes"), (TL_ROUGHNESS, "edge roughness"),
+               (TL_ROW_EDIT, "row edit"), (TL_COLUMN_EDIT, "column edit"))  # drawn without, a line each
 # Composite blend modes (blendMode, per layer); measured with renderMap: result = lerp(below, blend(below, layer),
 # opacity x mask). 7 linear burn, 15 soft light (Photoshop's), 17 pin light and 18 hard mix are not drawn: peeled
 (NORMAL_BLEND, AVERAGE, ADDITION, SUBTRACT, DARKEN, MULTIPLY_BLEND, COLOR_BURN, LINEAR_BURN, LIGHTEN, SCREEN,
@@ -200,5 +246,6 @@ XYZ_SOURCES = reader_materials.XYZ_SOURCES  # stored coordinate source -> EXPLIC
 
 # the maps computed on the values the renderer holds in a gamma-off scene: at a color root in STORED under a Decode
 # (_convert_node), and those not a wrapper of their own (_wrapper_input) in a mask the mean of it decoded
-MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT)
+MASK_MIXES = (MIX, COMPOSITE, classids.CORONA_MIX, FALLOFF, NOISE, CELLULAR, GRADIENT, GRADIENT_RAMP, VRAY_DIRT,
+              VRAY_COMP_TEX)
 DISPLAY_MIXES = MASK_MIXES + (COLOR_CORRECTION, OUTPUT, RGB_TINT)

@@ -602,6 +602,20 @@ class StandInTests(StandIn):
         self.assertEqual(folder_files(result.folder), {"scene.max": b"MAX", "wood.jpg": b"WOOD"})
         self.assertEqual(archive._read_marker(result.folder)["scene"], "pack/scene.max")
 
+    def test_an_archive_that_changes_after_the_listing(self):
+        """Whether the program then writes the files or fails."""
+        def listed(tool, path):
+            with open(path, "ab") as f:
+                f.write(b"more")
+            return self._list(tool, path)
+        external.list_entries = listed
+        for end in ("", "sys.exit(3)\n"):
+            with self.subTest(end=end):
+                self.scripts[UNRAR] = self.WRITE + end
+                with self.assertRaisesRegex(PackError, r"scene\.rar changed while MaxDrop read it"):
+                    self.use(self.first)()
+                self.assertEqual(self.left(), ["scene.rar"])
+
     def test_next_program_on_a_fresh_folder(self):
         self.scripts[UNRAR] = self.WRITE + "open(os.path.join(out, 'junk.jpg'), 'wb').write(b'x')\nsys.exit(2)\n"
         self.scripts[SEVENZIP] = self.WRITE

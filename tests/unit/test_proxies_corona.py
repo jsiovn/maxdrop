@@ -31,7 +31,7 @@ from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402
     _described, _PKG, cfb, conv, numpy, reader_scene, ROOT, textures,
 )
 from maxdrop_unit_tests.proxies_support import (  # noqa: E402
-    FOLD, folded, lines_of, nodes_of, one_file, proxies, SQUARE, square,
+    described, FOLD, folded, lines_of, nodes_of, one_file, preview, proxies, SQUARE, square,
 )
 from maxdrop_unit_tests.vrmesh_support import vrmesh  # noqa: E402
 
@@ -233,6 +233,32 @@ class BothClasses(unittest.TestCase):
             self.assertEqual(len(past), 3 - built)
             self.assertTrue(all("proxies have more than 17 face corners with it" in r for r in past), past)
 
+    def test_past_the_cap_a_cgeo_has_no_preview(self):
+        """The .vrmesh files' previews stand in, the .cgeo leaves a placeholder and the line it always did."""
+        self.write("proxies.vrmesh", vrmesh([square() + preview()]))
+        self.write("proxies.cgeo", folded())
+        with mock.patch.object(proxies, "MAX_PROXY_CORNERS", 5):
+            desc = _described(self.scene)
+        self.assertEqual({n.kind for n in nodes_of(desc).values()}, {conv.MESH})
+        self.assertEqual({n.kind for n in nodes_of(desc, "CProxy").values()}, {conv.EMPTY})
+        self.assertEqual({r for _n, r in lines_of(desc, "CProxy")}, {
+            "proxy: 'proxies.cgeo' not built: the scene's proxies have more than 5 face corners with it"})
+
+    def test_a_cgeo_under_each_mode(self):
+        """Whole within the budget it shares with the previews (3 corners, 2 of the file's proxies), past it the line it
+        always had; whole whatever it takes when all are asked for."""
+        self.write("proxies.vrmesh", vrmesh([square() + preview()]))
+        self.write("proxies.cgeo", folded())
+        for mode, cap, faces, kind in ((proxies.PREVIEWS, 12, 1, conv.MESH), (proxies.PREVIEWS, 11, 1, conv.EMPTY),
+                                       (proxies.ALL, 1, 2, conv.MESH)):
+            desc = described(self.scene, mode, cap)
+            self.assertEqual({len(desc.meshes[n.mesh].loop_starts) for n in nodes_of(desc).values()}, {faces})
+            self.assertEqual({n.kind for n in nodes_of(desc, "CProxy").values()}, {kind})
+            self.assertEqual({len(desc.meshes[n.mesh].loop_starts) for n in nodes_of(desc, "CProxy").values()
+                              if n.mesh is not None}, {2} if kind == conv.MESH else set())
+            self.assertEqual({r for _n, r in lines_of(desc, "CProxy")}, set() if kind == conv.MESH else {
+                "proxy: 'proxies.cgeo' not built: the scene's proxies have more than 11 face corners with it"})
+
     def test_the_cap_counts_the_normals(self):
         """A mesh of 6 corners, 4 vertices, 13 map vertices and 6 normals weighs 7: a third of the last two together."""
         normals = [(0.0, 0.0, 1.0)] * 6
@@ -263,7 +289,7 @@ class BothClasses(unittest.TestCase):
             for stand, spent in ((0, 7), (1, 13)):
                 made, _normals, _lines = lookup.mesh(stand)
                 self.assertTrue(lookup.room(stand, made))
-                self.assertEqual(proxies.MAX_PROXY_CORNERS - lookup._left, spent)
+                self.assertEqual(proxies.MAX_PROXY_CORNERS - lookup._whole.left, spent)
 
     def test_the_class_names_the_reader_not_the_file(self):
         """Both classes name one file: each is read by its own reader."""
@@ -274,7 +300,7 @@ class BothClasses(unittest.TestCase):
             return None if found is None else found._replace(path="one.bin", resolved="")
         for data, right, wrong, reason in (
                 (folded(), "CProxy", "VRayProxy",
-                 "proxy: 'one.bin' not read: not a .vrmesh file of the layout V-Ray 5.2 writes"),
+                 "proxy: 'one.bin' not read: not a .vrmesh file of a layout MaxDrop reads"),
                 (vrmesh([square()]), "VRayProxy", "CProxy", "proxy: 'one.bin' not read: not a .cgeo file")):
             self.write("one.bin", data)
             with mock.patch.object(assets.AssetTable, "entry", entry):
@@ -336,6 +362,14 @@ class Modifiers(unittest.TestCase):
                 md = desc.meshes[node.mesh]
                 self.assertEqual(md.loop_vertices.tolist(), [0, 1, 2, 0, 2, 3], node.name)
                 self.assertEqual(md.sharp_edges.tolist(), FOLDED, node.name)
+
+    def test_a_further_mesh_past_the_cap_is_a_placeholder(self):
+        with one_file(proxies.cgeo), mock.patch.object(proxies, "MAX_PROXY_CORNERS", 6 * 3 + 5):
+            desc = _described(os.path.join(FIXTURES, "stack_xform.max"))
+        self.assertEqual(len(desc.meshes), 3)
+        self.assertEqual([r for _i, r in desc.issues], [
+            "proxy: 'a.cgeo' not built: the scene's proxies have more than 23 face corners with it"] * len(
+                [n for n in desc.nodes if n.kind == conv.EMPTY]))
 
     def test_below_a_smoother_they_go(self):
         """Its faces are joined (0 to 2 hidden) and the vertices numbered anew."""

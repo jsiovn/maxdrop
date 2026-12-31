@@ -14,7 +14,6 @@ switched-off one) keeps the stored channel; damaged and hostile parameters.
 """
 import glob
 import importlib
-import json
 import os
 import sys
 import types
@@ -55,6 +54,7 @@ if _TESTS not in sys.modules:
     _tests = types.ModuleType(_TESTS)
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
+from maxdrop_unit_tests.convert_scene_support import _placed_oracle  # noqa: E402 (after the loader)
 from maxdrop_unit_tests.stackeval_support import NOISE_REACH  # noqa: E402 (after the loader)
 
 # From tools/fixtures/uvwmap.ms: (type, U V W tile, U V W flip, cap, length width height, alignment, channel,
@@ -94,8 +94,7 @@ AT_REST = {"FixtureRestMorph": ("Morpher",), "FixtureRestBMorphClamped": ("Morph
 def _fixtures():
     out = []
     for path in sorted(glob.glob(os.path.join(FIXTURES, "*.max"))):
-        with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
-            oracle = json.load(f)
+        oracle = _placed_oracle(path)
         if any(n["eval_maps"] for n in oracle["nodes"]):
             out.append((path, oracle))
     return out
@@ -158,9 +157,10 @@ class Fixtures(unittest.TestCase):
 
     def test_the_fixtures_with_a_uvw_map(self):
         self.assertEqual(sorted(os.path.basename(p) for p, _o, _d in self.cases),
-                         ["modifier_pivot.max", "stack_basic.max", "stack_contexts.max", "stack_deform.max",
-                          "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_ffd_c.max", "stack_noise.max",
-                          "stack_rest.max", "stack_rest_b.max", "stack_select.max",
+                         ["modifier_pivot.max", "realworld_maps.max", "stack_basic.max", "stack_contexts.max",
+                          "stack_deform.max", "stack_edits.max", "stack_ffd.max", "stack_ffd_b.max", "stack_ffd_c.max",
+                          "stack_material.max",
+                          "stack_noise.max", "stack_rest.max", "stack_rest_b.max", "stack_select.max",
                           "stack_wsm.max", "stack_xform.max", "uvwmap.max", "uvwmap_oblique.max", "uvwmap_pole.max"])
 
     def triangles(self):
@@ -207,14 +207,16 @@ class Fixtures(unittest.TestCase):
                 numpy.zeros(3, dtype=bool)
             _compare(self, label, kind, tile[0], ours, tri[:, 6:8], poles, face_u)
             compared += 1
-        # the triangles of the 72 nodes whose stack is evaluated (stack_select's four object-level twins and four
+        # the triangles of the 76 nodes whose stack is evaluated (stack_select's four object-level twins and four
         # nodes over a face selection: 8 x 48; stack_contexts' Edit Mesh and Edit Poly pairs under a UVW Map: 4 x 48;
         # the boxes under stack_ffd's FFD 3x3x3s and 4x4x4s and stack_ffd_b's FixtureFFD2All: 5 x 192, its
         # FixtureFFDFlat: 32; stack_xform's FixtureXFormUVW: 48; stack_rest's two Attribute Holders and the Morpher at
         # rest and stack_rest_b's three Skins and Morpher at rest: 7 x 48; stack_ffd's five FFD(box) nodes and
         # stack_ffd_b's FFD(box) and FFD(cyl): 7 x 192; stack_ffd_c's FixtureFFDBoxCorners (6 x 6 x 6 segments): 432,
-        # its other three: 3 x 192)
-        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 7 * 48 + 7 * 192 + 432 + 3 * 192)
+        # its other three: 3 x 192; realworld_maps' two boxes under a UVW Map: 2 x 12; stack_material's two boxes with a
+        # UVW Map above or below the Material: 2 x 12)
+        self.assertEqual(compared, 3300 + 8 * 48 + 4 * 48 + 5 * 192 + 32 + 48 + 7 * 48 + 7 * 192 + 432 + 3 * 192 +
+                         2 * 12 + 2 * 12)
 
     def test_under_an_approximated_noise(self):
         """stack_noise's FixtureNoiseUVW: a planar UVW Map above an approximated Noise (NOISE_REACH), never compared

@@ -36,6 +36,8 @@ FIXTURES = os.path.join(support.ROOT, "tests", "fixtures")
 DEFAULT_UNIT = L.DOME_RADIANCE[L.UNITS_DEFAULT]
 VRAY, CORONA, SCANLINE = classids.VRAY_RENDERER, texmaps.CORONA_RENDERER, classids.SCANLINE_RENDERER
 COLOR, MAP = "the background color", "the environment map"  # the sources' labels
+WRAPPED = "the map of V-Ray's GI override is a Color Correction: not imported yet (environment -> World is later work)"
+READ_ISSUES = {"environment": [E.MATTE], "environment_wrapped": [WRAPPED]}  # of the environment itself, as it is read
 # fixture -> (camera, diffuse, glossy, transmission): "dome", "map" (the environment's), "sky" (its VRaySky's),
 # "color" (the background's),
 # the name of V-Ray's override or of the Skylight, or None; its lines
@@ -57,6 +59,7 @@ WORLDS = {
                        "is later work)"]),
     "corona_environment": (("sky",) * 4, []),
     "exposure_vray": (("color",) * 4, []),
+    "environment_wrapped": (("color", "V-Ray's GI override", "color", "color"), [WRAPPED, E.MAP % "Color Correction"]),
 }
 
 
@@ -103,7 +106,7 @@ class Read(unittest.TestCase):
             with self.subTest(name):
                 env, issues = E.read(_open(name))
                 self.assertEqual((issues, env.use_map, env.map is None),
-                                 ([E.MATTE] if name == "environment" else [], want["use_map"], want["map"] is None))
+                                 (READ_ISSUES.get(name, []), want["use_map"], want["map"] is None))
                 for key in ("background", "ambient", "tint"):
                     for got, value in zip(getattr(env, key), want[key]):
                         self.assertAlmostEqual(got, value, delta=1e-6, msg=key)

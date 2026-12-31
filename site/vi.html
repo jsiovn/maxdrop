@@ -256,33 +256,34 @@ footer p { margin: 0; }
           <h3>Vào được Blender</h3>
           <ul class="marks yes">
             <li><strong>Editable Mesh và Editable Poly</strong>: đỉnh, mặt, material ID, kênh UV, nhóm làm mịn (smoothing group), và các instance thành lưới dùng chung.</li>
-            <li><strong>Primitive</strong> (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tube, Torus) thành đúng lưới mà 3ds Max dựng từ tham số của chúng, kể cả Slice và bán cầu.</li>
-            <li><strong>Shape</strong> (Line, Editable Spline, Rectangle, Circle…) thành curve, và <strong>Extrude</strong> trên shape thành lưới của nó: tường, sàn và trần vẽ dạng đường viền được nhập vào ở dạng khép kín.</li>
+            <li><strong>Primitive</strong> (Box, Plane, Pyramid, Sphere, GeoSphere, Cylinder, Cone, Tube, Torus) thành đúng lưới mà 3ds Max dựng từ tham số của chúng, kể cả Slice và bán cầu; ChamferBox và ChamferCyl cũng vậy, còn VRayPlane thành một hình vuông lớn.</li>
+            <li><strong>Shape</strong> (Line, Editable Spline, Rectangle, Circle, Star, Helix, Donut…) thành curve, Text cũng vậy mà không cần font của nó, và <strong>Extrude</strong> trên shape thành lưới của nó: tường, sàn và trần vẽ dạng đường viền được nhập vào ở dạng khép kín.</li>
+            <li><strong>Đối tượng ghép (compound object)</strong>: ProBoolean thành lưới mà 3ds Max dựng lần cuối, Boolean kiểu cũ thành modifier Boolean của Blender khi MaxDrop dựng được các toán hạng của nó.</li>
             <li><strong>UVW Map</strong> (planar, box, cylindrical, spherical) áp vào kênh map của nó; <strong>TurboSmooth, MeshSmooth, Shell và Symmetry</strong> được giữ lại thành modifier của Blender.</li>
-            <li><strong>Smooth, Edit Spline, Edit Mesh, Edit Poly, FFD và XForm</strong> được áp dụng như cách 3ds Max tính ngăn xếp modifier, đến modifier đầu tiên mà MaxDrop không áp dụng; <strong>Noise</strong> được tính gần đúng (đúng kích thước và tính chất của 3ds Max, nhưng không cùng các đốm); Skin và Morpher được cho đi qua ở tư thế nghỉ.</li>
-            <li><strong>Vị trí, góc xoay, tỉ lệ và toàn bộ phân cấp</strong> của các đối tượng; group và helper Dummy thành empty.</li>
+            <li><strong>Smooth, Material, Edit Spline, Edit Mesh, Edit Poly, FFD và XForm</strong> được áp dụng như cách 3ds Max tính ngăn xếp modifier, đến modifier đầu tiên mà MaxDrop không áp dụng; <strong>Noise</strong> được tính gần đúng (đúng kích thước và tính chất của 3ds Max, nhưng không cùng các đốm); Skin và Morpher được cho đi qua ở tư thế nghỉ.</li>
+            <li><strong>Vị trí, góc xoay, tỉ lệ và toàn bộ phân cấp</strong> của các đối tượng; group, helper Dummy và helper Point thành empty.</li>
             <li><strong>Đơn vị cảnh</strong>: cảnh lưu bằng milimét, centimét, inch hay feet được nhập đúng kích thước thật.</li>
-            <li><strong>Layer</strong> thành collection, kèm các cờ ẩn, đóng băng (frozen) và không render.</li>
-            <li><strong>Vật liệu</strong>, dưới dạng Principled BSDF với các map thành node (lặp, dịch, xoay, cắt, Mix, Color Correction, Falloff, Composite, Checker, Gradient, normal map và bump map; Noise và Cellular bằng họa tiết của chính Blender, gần đúng): VRayMtl cùng các vật liệu và wrapper V-Ray khác, VRayBlendMtl và Blend thành các lớp của chúng, VRay2SidedMtl cùng độ trong mờ (translucency) và vật liệu mặt sau của nó, Standard, Physical, Multi/Sub-Object, CoronaPhysicalMtl, CoronaMtl, CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl và CoronaHairMtl (đơn giản hóa), CoronaVolumeMtl dưới dạng volume.</li>
+            <li><strong>Layer</strong> thành collection, kèm các cờ ẩn, đóng băng (frozen) và không render; các selection set có tên cũng thành collection.</li>
+            <li><strong>Vật liệu</strong>, dưới dạng Principled BSDF với các map thành node (lặp, dịch, xoay, cắt, Mix, Color Correction, Falloff, Composite, Checker, Gradient, normal map và bump map, Tiles, Gradient Ramp, VRayDirt và VRayCompTex; VRayEdgesTex ở kênh bump thành cạnh bo tròn trong Cycles; Noise và Cellular bằng họa tiết của chính Blender, gần đúng): VRayMtl cùng các vật liệu và wrapper V-Ray khác, VRayBlendMtl và Blend thành các lớp của chúng, VRay2SidedMtl cùng độ trong mờ (translucency) và vật liệu mặt sau của nó, Standard, Physical, Multi/Sub-Object, CoronaPhysicalMtl, CoronaMtl, CoronaLightMtl, CoronaLayeredMtl, CoronaSkinMtl và CoronaHairMtl (đơn giản hóa), CoronaVolumeMtl dưới dạng volume.</li>
             <li><strong>Texture</strong> là tệp ảnh thường, nằm cạnh tệp <code>.max</code>, trong thư mục <code>maps</code> hay <code>textures</code> bên cạnh, hoặc trong các thư mục bạn thêm ở phần preferences.</li>
             <li><strong>Đèn và camera</strong>: đèn V-Ray dạng plane, disc và sphere (plane hay disc có directional thành chùm sáng hẹp hơn trong Cycles), đèn mesh của V-Ray thành lưới phát sáng (chỉ chiếu sáng trong Cycles), đèn dome của V-Ray thành World, đèn standard và photometric, VRaySun và VRayIES, CoronaLight và CoronaSun (CoronaLight dạng cylinder thành lưới phát sáng như vậy), sáng đúng như V-Ray hay Corona render (của Corona khi Light Strength là 1), cùng phân bố của tệp IES trong Cycles khi tìm thấy tệp; camera Free, Target, Physical và VRayPhysicalCamera với khung hình của 3ds Max, Physical và VRayPhysicalCamera kèm độ sâu trường ảnh (depth of field) của chúng, và camera mà tệp dùng để render trở thành camera của cảnh (kèm exposure của VRayPhysicalCamera, hoặc exposure mà exposure control của V-Ray hay exposure control Physical Camera ở tỉ lệ mặc định đưa ra khi V-Ray là trình render, nếu không có thì của Corona).</li>
             <li><strong>Môi trường (environment)</strong> thành World: màu nền, một Bitmap hay VRayBitmap ở kiểu chiếu cầu (spherical), VRaySky hay CoronaSky thành Sky Texture của Blender, các thiết lập môi trường riêng của V-Ray và của Corona, và Skylight khi Scanline Renderer là trình render hiện hành.</li>
-            <li><strong>Proxy</strong>: tệp <code>.vrmesh</code> của proxy V-Ray và tệp <code>.cgeo</code> của proxy Corona thành lưới mà 3ds Max hiển thị từ chúng, khi tìm thấy tệp (tệp có hoạt ảnh thì lấy khung hình đầu tiên). Tệp <code>.vrmesh</code> theo cấu trúc V-Ray cũ, thường gặp trong các cảnh tải về, không đọc được: proxy của chúng vẫn là empty.</li>
+            <li><strong>Proxy</strong>: tệp <code>.vrmesh</code> của proxy V-Ray và tệp <code>.cgeo</code> của proxy Corona thành lưới mà 3ds Max hiển thị từ chúng, khi tìm thấy tệp (tệp có hoạt ảnh thì lấy khung hình đầu tiên). Tệp <code>.vrmesh</code> theo cấu trúc V-Ray cũ, thường gặp trong các cảnh tải về, cũng đọc được.</li>
             <li><strong>Displacement</strong>, khi V-Ray hay Corona là trình render: map displacement của vật liệu thành ngõ ra Displacement của nó, dịch chuyển bề mặt ở nơi lưới đủ mịn và chỉ là bump ở nơi khác (MaxDrop không thêm chi tiết lưới cho nó); VRayDisplacementMod và CoronaDisplacementMod có một ảnh riêng thành modifier Displace, trên một lớp chia nhỏ lưới.</li>
           </ul>
         </div>
         <div class="card">
           <h3>Chưa nhập được</h3>
           <ul class="marks no">
-            <li><strong>Các modifier khác</strong> (Bend, Taper, Twist, extrude và bevel của Edit Poly, Physique…): đối tượng được nhập ở trạng thái trước các modifier đó.</li>
-            <li><strong>Một số thiết lập của đèn và camera</strong>: các exposure control khác (Linear, Automatic, Logarithmic), CoronaCam, các map LightMix của Corona (EEVEE vẽ đèn IES mà không có phân bố của nó).</li>
+            <li><strong>Các modifier khác</strong> (Sweep, Lathe, extrude và bevel của Edit Poly, Bend, Taper, Twist, Physique…): đối tượng được nhập ở trạng thái trước các modifier đó.</li>
+            <li><strong>Một số thiết lập của đèn và camera</strong>: các exposure control khác (Linear, Automatic, Logarithmic), CoronaCam, các map LightMix của Corona, ảnh môi trường nằm sau một Color Correction hoặc ở kiểu chiếu màn hình (screen) (EEVEE vẽ đèn IES mà không có phân bố của nó).</li>
             <li><strong>Phần còn lại của proxy và displacement</strong>: tệp Alembic và việc phát hoạt ảnh của proxy; vector displacement, water level và các modifier displacement có map không phải là một ảnh.</li>
-            <li><strong>Teapot</strong>: được nhập thành empty cho đến một phiên bản sau.</li>
-            <li><strong>Star, Text, Helix, Donut</strong> và curve NURBS.</li>
-            <li><strong>Các map thủ tục khác</strong> (Gradient Ramp, VRayDirt…): đơn giản hóa thành ảnh bên dưới, hoặc kênh giữ màu đơn sắc.</li>
+            <li><strong>Teapot</strong>: được nhập thành empty cho đến một phiên bản sau, cũng như các extended primitive ngoài ChamferBox và ChamferCyl (Capsule, OilTank…), Loft và Boolean kiểu mới.</li>
+            <li>Shape <strong>Section</strong>, curve và bề mặt <strong>NURBS</strong>.</li>
+            <li><strong>Các map thủ tục khác</strong> (Speckle, Smoke…): đơn giản hóa thành ảnh bên dưới, hoặc kênh giữ màu đơn sắc.</li>
             <li><strong>Vật liệu khác</strong> (Arnold Standard Surface, Raytrace, Architectural, Corona Scanned và Slicer…): một vật liệu xám giữ nguyên tên.</li>
             <li><strong>Hoạt ảnh</strong>: đối tượng được nhập như ở khung hình 0.</li>
-            <li>Xương, hạt (particle) và tóc.</li>
+            <li>Xương, hạt (particle) và tóc; báo cáo có đếm các phần của một Particle Flow.</li>
           </ul>
         </div>
       </div>
@@ -333,7 +334,7 @@ footer p { margin: 0; }
           </ol>
           <p>Gói cảnh cũng dùng được: chọn tệp <code>.zip</code>, <code>.rar</code> hay <code>.7z</code> trong <em>File › Import</em>, hoặc thả tệp <code>.rar</code> hay <code>.7z</code>. MaxDrop giải nén cảnh cùng các map và tệp proxy nó dùng vào một thư mục mang tên tệp nén, nằm cạnh tệp đó, rồi nhập từ đó. Không gì khác trong gói được ghi ra hay chạy.</p>
           <figure>
-            <img src="assets/options.webp" width="408" height="538" loading="lazy"
+            <img src="assets/options.webp" width="386" height="553" loading="lazy"
                  alt="Các tùy chọn của MaxDrop: tệp với phiên bản 3ds Max, trình render, số đối tượng và đơn vị, rồi các thiết lập Include và Transform">
             <figcaption>Hộp tùy chọn hiện ra khi thả tệp, ở đây cho một tệp thử nghiệm của MaxDrop, lưu bằng 3ds Max 2020 theo milimét.</figcaption>
           </figure>
@@ -345,6 +346,7 @@ footer p { margin: 0; }
             <li><strong>Image Search</strong> tìm texture cả trong các thư mục con của thư mục cảnh.</li>
             <li><strong>Object Filter</strong> chọn có nhập vật liệu và UV map hay không.</li>
             <li><strong>Modifiers</strong> giữ TurboSmooth, MeshSmooth, Shell, Symmetry và các modifier displacement thành modifier của Blender, hoặc bỏ qua chúng.</li>
+            <li><strong>Proxies</strong> chọn cách nhập proxy: nguyên lưới cho đến 10,5 triệu góc mặt (face corner), quá mức đó thì dùng lưới xem trước của V-Ray (<strong>Up to the Budget</strong>), mọi proxy V-Ray thành lưới xem trước nhẹ (<strong>Preview Meshes</strong>), hoặc tất cả nguyên lưới, tốn bao nhiêu bộ nhớ cũng được (<strong>All</strong>). Proxy Corona không có lưới xem trước: quá mức đó nó thành một empty, trừ khi bạn chọn All.</li>
             <li><strong>Light Strength</strong> nhân độ sáng của mọi đèn và của World; giá trị mặc định làm Cycles sáng như V-Ray, giá trị 1 làm sáng như Corona. <strong>Keep Targets</strong> hướng camera và đèn có target vào target của chúng bằng ràng buộc Track To.</li>
             <li><strong>Units</strong> ghi đè đơn vị của tệp (milimét, centimét, mét, inch, feet); <strong>Scale</strong> là hệ số nhân thêm; <strong>Forward</strong> và <strong>Up</strong> xoay cảnh.</li>
             <li><strong>Text Encoding</strong> chọn bảng mã cho tên trong tệp của 3ds Max 2012 trở về trước; tệp của 3ds Max 2013 trở đi bỏ qua tùy chọn này.</li>
@@ -392,11 +394,11 @@ footer p { margin: 0; }
       </details>
       <details>
         <summary>Thiếu đối tượng, hoặc căn phòng không có tường</summary>
-        <p>Modifier mà MaxDrop không áp dụng (Bend, Twist, extrude của Edit Poly, Physique…) để lại đối tượng như ở bên dưới modifier đó; tường vẽ dạng đường viền có Extrude được nhập ở dạng khép kín. Xem <a href="#support">những gì phiên bản này nhập được</a>. Đối tượng MaxDrop không chuyển đổi được sẽ thành empty, giữ nguyên vị trí trong phân cấp.</p>
+        <p>Modifier mà MaxDrop không áp dụng (Bend, Twist, extrude của Edit Poly, Physique…) để lại đối tượng như ở bên dưới modifier đó; tường vẽ dạng đường viền có Extrude được nhập ở dạng khép kín. Xem <a href="#support">những gì phiên bản này nhập được</a>. Đối tượng MaxDrop không chuyển đổi được sẽ thành empty, giữ nguyên vị trí trong phân cấp; các phần của một Particle Flow chỉ được đếm trong báo cáo.</p>
       </details>
       <details>
         <summary>Vật liệu không có texture</summary>
-        <p>Đặt các tệp texture (và tệp <code>.vrmesh</code> hay <code>.cgeo</code> của proxy) vào thư mục của tệp <code>.max</code>, vào thư mục <code>maps</code> hay <code>textures</code> bên cạnh, hoặc thêm thư mục của chúng vào <strong>Texture Search Folders</strong> trong preferences của MaxDrop. <strong>Image Search</strong> tìm cả trong các thư mục con của thư mục cảnh. Mix, Color Correction, Falloff, Composite, Checker, Gradient và normal map được nhập thành node, Noise và Cellular thành họa tiết của chính Blender (gần đúng); các map thủ tục khác (Gradient Ramp, VRayDirt…) được đơn giản hóa thành ảnh bên dưới, và kênh không có ảnh bên dưới giữ màu đơn sắc.</p>
+        <p>Đặt các tệp texture (và tệp <code>.vrmesh</code> hay <code>.cgeo</code> của proxy) vào thư mục của tệp <code>.max</code>, vào thư mục <code>maps</code> hay <code>textures</code> bên cạnh, hoặc thêm thư mục của chúng vào <strong>Texture Search Folders</strong> trong preferences của MaxDrop. <strong>Image Search</strong> tìm cả trong các thư mục con của thư mục cảnh. Mix, Color Correction, Falloff, Composite, Checker, Gradient, Gradient Ramp, Tiles, VRayDirt, VRayCompTex và normal map được nhập thành node, Noise và Cellular thành họa tiết của chính Blender (gần đúng); các map thủ tục khác (Speckle, Smoke…) được đơn giản hóa thành ảnh bên dưới, và kênh không có ảnh bên dưới giữ màu đơn sắc.</p>
       </details>
       <details>
         <summary>Thả tệp <code>.zip</code> lại mở trình cài tiện ích của Blender</summary>

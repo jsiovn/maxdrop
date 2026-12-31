@@ -75,6 +75,7 @@ COUNTS = {
     "environment_vray_map": {"renderer": (37, 0, 0)},
     "environment_dome": {"VRayLight": (64, 3, 0), "renderer": (37, 0, 0)},
     "daylight_vray": {"VRaySun": (30, 0, 0), "renderer": (37, 0, 0)},
+    "sun_lists": {"VRaySun": (240, 0, 0)},
     "corona_environment": {"CoronaLight": (30, 0, 0), "CoronaSun": (23, 0, 5), "renderer": (39, 0, 0),
                            "operators": (32, 0, 0)},
     # skipped: active, processBG, use_physical_camera_controls and the two white balance previews (transient)
@@ -88,6 +89,9 @@ COUNTS = {
     # skipped: the camera picked in the control (VRayExposureControl below), its active and processBG (transient)
     "exposure_vray": {"Freecamera": (9, 0, 0), "Physical": (56, 0, 0), "VRayPhysicalCamera": (122, 0, 0),
                       "Omnilight": (24, 0, 0), "exposure_control": (10, 3, 0), "renderer": (37, 0, 0)},
+    "vray_utility_maps": {"renderer": (37, 0, 0)},
+    "realworld_maps": {"renderer": (37, 0, 0)},
+    "environment_wrapped": {"renderer": (37, 0, 0)},
 }
 
 

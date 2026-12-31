@@ -237,10 +237,29 @@ _CGEO_LEAD = struct.Struct("<cI")
 _CGEO_HEAD_MAX = 1 << 16
 _CGEO_LINE = re.compile(rb"^Version:", re.MULTILINE)
 _VRMESH_MAGIC = b"vrmesh\0"
+_VRMESH_OLD_MAGIC = b"vray"
+_VRMESH_OLD_HEAD = struct.Struct("<4sQ")  # the magic, the offset of the voxel table
+_VRMESH_UNREADABLE = "not a .vrmesh file MaxDrop can read: "
 
 
 def is_proxy(base):
     return extension(base) in PROXY_EXTENSIONS
+
+
+def _vrmesh_fault(head, size):
+    """proxy_fault() of a .vrmesh of size bytes that starts with head, in the reader's words, but led by what
+    _refuse_proxy's sentence needs: "the copy nearer the scene is ..."."""
+    if head.startswith(_VRMESH_MAGIC):
+        return None
+    if not head.startswith(_VRMESH_OLD_MAGIC):
+        return "not a .vrmesh file of a layout MaxDrop reads"
+    if len(head) < _VRMESH_OLD_HEAD.size:
+        return _VRMESH_UNREADABLE + "the file ends inside its head"
+    _magic, tables = _VRMESH_OLD_HEAD.unpack(head)
+    # four bytes are a weak sign, a text can start so: the table, a u32 at least, has to lie in the file
+    if not len(head) <= tables <= size - 4:
+        return _VRMESH_UNREADABLE + "its voxel tables are at %d, outside the file's %d bytes" % (tables, size)
+    return None
 
 
 def proxy_fault(path):
@@ -252,8 +271,7 @@ def proxy_fault(path):
         return None
     with open(path, "rb") as f:
         if extension(os.path.basename(path)) == "vrmesh":
-            return None if f.read(len(_VRMESH_MAGIC)) == _VRMESH_MAGIC else \
-                "not a .vrmesh file of the layout V-Ray 5.2 writes"
+            return _vrmesh_fault(f.read(_VRMESH_OLD_HEAD.size), st.st_size)
         lead = f.read(_CGEO_LEAD.size)
         if len(lead) == _CGEO_LEAD.size:
             first, length = _CGEO_LEAD.unpack(lead)

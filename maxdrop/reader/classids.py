@@ -66,6 +66,8 @@ CORONA_REINHARD = ClassId(0xE277C2BD, 0x271FF804)
 CORONA_FILMIC = ClassId(0x4E729964, 0x396F15E3)
 BASE_LAYER = ClassId(0x7E9858FE, 0x1DBA1DF0)
 LAYER_MANAGER = ClassId(0x0D7374FC, 0x51FF028E)
+NAMED_SEL_SET_LIST = ClassId(0x00008D52, 0)  # its references are the named selection sets (reader/selsets.py)
+NODE_NAMED_SEL_SET = ClassId(0x00008D51, 0)
 PARAM_BLOCK = ClassId(0x00000008, 0)
 PARAM_BLOCK2 = ClassId(0x00000082, 0)
 
@@ -76,6 +78,16 @@ DUMMY = ClassId(0x00876234, 0)
 TARGET_OBJECT = ClassId(0x00001020, 0)  # the node a Look At controller aims at (a target camera's, light's)
 VRAY_PROXY = ClassId(0x6CF53873, 0x1FF85498)  # its mesh is in a .vrmesh (convert/proxies.py)
 CORONA_PROXY = ClassId(0x2B0264BC, 0x05EC07F5)  # its mesh is in a .cgeo (convert/proxies.py)
+VRAY_PLANE = ClassId(0x628140F6, 0x3BDB0E0C)  # endless: no mesh and no size in the file (convert/scene/helpers.py)
+POINT = ClassId(0x00002013, 0)  # a helper
+PRO_BOOLEAN = ClassId(0x31CEA620, 0x2257F993)  # a compound object, its result stored (reader/geometry.py)
+# Both are "Boolean" in the class directory. Neither stores a result; the newer one is not read
+BOOLEAN = ClassId(0x51DB4F2F, 0x1C596B1A)  # MAXScript's Boolean2 (reader/compounds.py)
+BOOLEAN_NEW = ClassId(0x7BC209AF, 0x01BBAC5F)  # MAXScript's Boolean3
+PF_SOURCE = ClassId(0x50320C9A, 0)  # the source of a Particle Flow, the one class of it outside PARTICLE_FLOW_PARTS
+# The second part of the ClassID of every other Particle Flow class: an operator's or a test's, the engine's own
+# objects' (docs/FORMAT.md, "Particle Flow"). The first part alone does not tell a class.
+PARTICLE_FLOW_PARTS = (0x1EB34200, 0x1EB34300)
 
 # Lights (convert/lights/).
 VRAY_LIGHT = ClassId(0x3C5575A1, 0x5FD602DF)
@@ -122,6 +134,8 @@ TUBE = ClassId(0x00007B21, 0)
 GEOSPHERE = ClassId(0x00000000, 0x00007F9E)
 PLANE = ClassId(0x081F1DFC, 0x77566F65)
 PYRAMID = ClassId(0x76BF318A, 0x4BF37B10)
+CHAMFER_BOX = ClassId(0x1AD73F40, 0x48EA0F97)
+CHAMFER_CYL = ClassId(0x7B9A546E, 0x21A446A1)
 
 # Shapes.
 SPLINE_SHAPE = ClassId(0x0000000A, 0)  # an Editable Spline
@@ -131,6 +145,10 @@ CIRCLE = ClassId(0x00001999, 0)
 ELLIPSE = ClassId(0x00001097, 0)
 ARC = ClassId(0x00001996, 0)
 NGON = ClassId(0x00001050, 0)
+TEXT = ClassId(0x00001993, 0)
+HELIX = ClassId(0x00001994, 0)
+STAR = ClassId(0x00001995, 0)
+DONUT = ClassId(0x00001060, 0)
 
 # Modifiers.
 EXTRUDE = ClassId(0x000000A0, 0)
@@ -140,6 +158,7 @@ MESHSMOOTH = ClassId(0x00000032, 0x00007F9E)
 SHELL = ClassId(0x3B9B1A16, 0x6D84E8D0)
 SYMMETRY = ClassId(0x2D7E702B, 0x0BE41A6E)
 SMOOTH = ClassId(0x000F8613, 0)
+MATERIAL_MODIFIER = ClassId(0x000F8612, 0)
 FFD_2X2X2 = ClassId(0x21325596, 0x2CD10BD0)
 FFD_3X3X3 = ClassId(0x21325596, 0x2CD10BD9)
 FFD_4X4X4 = ClassId(0x21325596, 0x2CD10BD8)
@@ -179,6 +198,8 @@ VRAY_NORMAL_MAP = ClassId(0x71FA6E51, 0x72057C2F)
 VRAY_BITMAP = ClassId(0x6769144B, 0x02C1017D)  # MAXScript's VRayHDRI (before V-Ray 5) is the same class
 VRAY_COLOR = ClassId(0x58F82B74, 0x73B75D7F)
 VRAY_DIRT = ClassId(0x2F567899, 0x090D5EA4)
+VRAY_COMP_TEX = ClassId(0x20D9613E, 0x2AF82B3C)
+VRAY_EDGES_TEX = ClassId(0x275B64B5, 0x10D60363)
 VRAY_COLOR2BUMP = ClassId(0x31E15D1D, 0x7D7E2810)
 RGB_TINT = ClassId(0x00000224, 0)
 MIX = ClassId(0x00000230, 0)
@@ -186,6 +207,17 @@ NOISE = ClassId(0x00000234, 0)
 CHECKER = ClassId(0x00000200, 0)  # the same pair as MULTI_SUB_MTL, under the texmap superclass
 CELLULAR = ClassId(0xC90017A5, 0x111940BB)
 GRADIENT = ClassId(0x00000270, 0)
+TILES = ClassId(0x64035FB9, 0x69664CDC)
+GRADIENT_RAMP = ClassId(0x1DEC5B86, 0x43383A51)
+# a Gradient Ramp's flags and interpolation type, objects of superclass SC_REF_TARGET (reader/materials.py)
+RAMP_THIS_DATA = ClassId(0x46D56AA8, 0x1A0703D4)
+RAMP_GRAD_CTL_DATA = ClassId(0x54396DB6, 0x09715D1D)
+RAMP_FLAG_SET_DATA = ClassId(0x15CA4601, 0x62E43DD1)
+RAMP_FLAG_CTL_DATA = ClassId(0x181D5EE1, 0x69B06262)
+RAMP_COLOR_DATA = ClassId(0x41BE1C7A, 0x6ED25117)
+RAMP_PERCENT_DATA = ClassId(0x611F0BCA, 0x78D42A43)
+RAMP_FLOAT_DATA = ClassId(0x55756B07, 0x16AD0D15)
+RAMP_SUBTEX = ClassId(0x6AE30B7D, 0x37903626)
 DENT = ClassId(0x00000218, 0)  # no rule: its coordinates only (owner_slots.py)
 COMPOSITE = ClassId(0x00000280, 0)
 RGB_MULTIPLY = ClassId(0x00000290, 0)
@@ -270,6 +302,8 @@ CLASSES = {
     (SC_REF_TARGET, CORONA_FILMIC): "FilmicOperatorPlugin",
     (SC_LAYER, BASE_LAYER): "Base Layer",
     (SC_REF_TARGET, LAYER_MANAGER): "Layer Manager",
+    (SC_REF_MAKER, NAMED_SEL_SET_LIST): "NamedSelSetList",
+    (SC_REF_MAKER, NODE_NAMED_SEL_SET): "NodeNamedSelSet",
     (SC_PARAMETER_BLOCK, PARAM_BLOCK): "ParamBlock",
     (SC_PARAMETER_BLOCK2, PARAM_BLOCK2): "ParamBlock2",
     (SC_GEOMOBJECT, EDITABLE_MESH): "Editable Mesh",
@@ -278,6 +312,12 @@ CLASSES = {
     (SC_GEOMOBJECT, TARGET_OBJECT): "Target",
     (SC_GEOMOBJECT, VRAY_PROXY): "VRayProxy",
     (SC_GEOMOBJECT, CORONA_PROXY): "CProxy",
+    (SC_GEOMOBJECT, VRAY_PLANE): "VRayPlane",
+    (SC_HELPER, POINT): "Point",
+    (SC_GEOMOBJECT, PRO_BOOLEAN): "ProBoolean",
+    (SC_GEOMOBJECT, BOOLEAN): "Boolean",
+    (SC_GEOMOBJECT, BOOLEAN_NEW): "Boolean",
+    (SC_GEOMOBJECT, PF_SOURCE): "PF Source",
     (SC_GEOMOBJECT, BOX): "Box",
     (SC_GEOMOBJECT, SPHERE): "Sphere",
     (SC_GEOMOBJECT, CYLINDER): "Cylinder",
@@ -287,6 +327,8 @@ CLASSES = {
     (SC_GEOMOBJECT, GEOSPHERE): "GeoSphere",
     (SC_GEOMOBJECT, PLANE): "Plane",
     (SC_GEOMOBJECT, PYRAMID): "Pyramid",
+    (SC_GEOMOBJECT, CHAMFER_BOX): "ChamferBox",
+    (SC_GEOMOBJECT, CHAMFER_CYL): "ChamferCyl",
     (SC_LIGHT, VRAY_LIGHT): "VRayLight",
     (SC_LIGHT, VRAY_SUN): "VRaySun",
     (SC_LIGHT, VRAY_IES): "VRayIES",
@@ -323,6 +365,10 @@ CLASSES = {
     (SC_SHAPE, ELLIPSE): "Ellipse",
     (SC_SHAPE, ARC): "Arc",
     (SC_SHAPE, NGON): "NGon",
+    (SC_SHAPE, TEXT): "Text",
+    (SC_SHAPE, HELIX): "Helix",
+    (SC_SHAPE, STAR): "Star",
+    (SC_SHAPE, DONUT): "Donut",
     (SC_OSMODIFIER, EXTRUDE): "Extrude",
     (SC_OSMODIFIER, UVW_MAP): "UVW Map",
     (SC_OSMODIFIER, TURBOSMOOTH): "TurboSmooth",
@@ -330,6 +376,7 @@ CLASSES = {
     (SC_OSMODIFIER, SHELL): "Shell",
     (SC_OSMODIFIER, SYMMETRY): "Symmetry",
     (SC_OSMODIFIER, SMOOTH): "Smooth",
+    (SC_OSMODIFIER, MATERIAL_MODIFIER): "Material",
     (SC_OSMODIFIER, FFD_2X2X2): "FFD 2x2x2",
     (SC_OSMODIFIER, FFD_3X3X3): "FFD 3x3x3",
     (SC_OSMODIFIER, FFD_4X4X4): "FFD 4x4x4",
@@ -367,6 +414,8 @@ CLASSES = {
     (SC_TEXMAP, VRAY_BITMAP): "VRayBitmap",
     (SC_TEXMAP, VRAY_COLOR): "VRayColor",
     (SC_TEXMAP, VRAY_DIRT): "VRayDirt",
+    (SC_TEXMAP, VRAY_COMP_TEX): "VRayCompTex",
+    (SC_TEXMAP, VRAY_EDGES_TEX): "VRayEdgesTex",
     (SC_TEXMAP, VRAY_COLOR2BUMP): "VRayColor2Bump",
     (SC_TEXMAP, RGB_TINT): "RGB Tint",
     (SC_TEXMAP, MIX): "Mix",
@@ -374,6 +423,16 @@ CLASSES = {
     (SC_TEXMAP, CHECKER): "Checker",
     (SC_TEXMAP, CELLULAR): "Cellular",
     (SC_TEXMAP, GRADIENT): "Gradient",
+    (SC_TEXMAP, TILES): "Tiles",
+    (SC_TEXMAP, GRADIENT_RAMP): "Gradient Ramp",
+    (SC_REF_TARGET, RAMP_THIS_DATA): "This_Data",
+    (SC_REF_TARGET, RAMP_GRAD_CTL_DATA): "Gradient_GradCtlData",
+    (SC_REF_TARGET, RAMP_FLAG_SET_DATA): "JFlagSetData",
+    (SC_REF_TARGET, RAMP_FLAG_CTL_DATA): "JFlagCtlData",
+    (SC_REF_TARGET, RAMP_COLOR_DATA): "JColor3Data",
+    (SC_REF_TARGET, RAMP_PERCENT_DATA): "JPercentData",
+    (SC_REF_TARGET, RAMP_FLOAT_DATA): "JFloatData",
+    (SC_REF_TARGET, RAMP_SUBTEX): "JSubtex",
     (SC_TEXMAP, DENT): "Dent",
     (SC_TEXMAP, COMPOSITE): "Composite",
     (SC_TEXMAP, RGB_MULTIPLY): "RGB Multiply",
@@ -440,3 +499,12 @@ CLASSES = {
 def name_of(superclass, class_id):
     """The class name of a known (superclass, ClassId) pair, else None."""
     return CLASSES.get((superclass, ClassId(*class_id)))
+
+
+def is_particle_flow(superclass, class_id):
+    """Whether a node whose object (the one at the bottom of its stack) has this superclass and ClassID is a part of a
+    Particle Flow: a source, an event, an operator, a test, the engine, a particle group, the editor's view. Objects of
+    a flow that are no nodes have the family's ClassIDs too, under another superclass."""
+    if superclass not in (SC_GEOMOBJECT, SC_HELPER):
+        return False
+    return class_id[1] in PARTICLE_FLOW_PARTS or (superclass == SC_GEOMOBJECT and class_id == PF_SOURCE)

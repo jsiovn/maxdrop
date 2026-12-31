@@ -24,31 +24,37 @@ if _TESTS not in sys.modules:
     _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
     sys.modules[_TESTS] = _tests
 from maxdrop_unit_tests.convert_scene_support import (  # noqa: E402 (after the loader)
-    _described, _name, _oracle, _shading, _world_points, BBOX_TOLERANCE, conv, FIXTURES, MATRIX_TOLERANCE, numpy,
-    ROOT,
+    _described, _name, _oracle, _placed_oracle, _shading, _world_points, BBOX_TOLERANCE, conv, FIXTURES,
+    MATRIX_TOLERANCE, numpy, ROOT,
 )
 from maxdrop_unit_tests.convert_scene_tables_support import (  # noqa: E402
     UV_LAYERS, SHARP_EDGES_POLY_BOX, SHARP_EDGES_EDITABLE_MESH, SHARP_EDGES_TALL_BOX, SHARP_EDGES_OPEN_BOX,
-    SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, FLAT_MESHES,
-    ONE_FILE_PROXIES, PARTLY_FLAT, PLAYED_PROXIES, PROXY_COUNTS,
+    SHARP_EDGES_SHELL, SHARP_EDGES_EXTRUDE, SHARP_EDGES_UVWMAP, SHARP_EDGES_PRIMITIVES, SHARP_EDGES_CHAMFERS,
+    BOOLEANS, COMPOUND_COUNTS, FLAT_MESHES, ONE_FILE_PROXIES, PARTLY_FLAT, PLANE_COUNTS, PLAYED_PROXIES, PROXY_COUNTS,
     PRIMITIVE_CLASSES, PLACEHOLDERS, ISSUES, JOINED, LIGHT_CLASSES, UNBUILT_LIGHTS, EMITTERS, SHARP_EDGES_SMOOTHED,
     SHARP_EDGES_SEGMENTED_BOX, SHARP_EDGES_DEFORM, SHARP_EDGES_TWO_SEGMENT_BOX, SHARP_EDGES_EDITS,
     SHARP_EDGES_CONTEXTS, SHARP_EDGES_EMESH, CURVES_UNDER_EXTRUDE, BUILT_BELOW, SHARP_EDGES_BASES, SHARP_EDGES_FFD_B,
-    SHARP_EDGES_FFD_C, SHARP_EDGES_FFD, SHARP_EDGES_XFORM, SHARP_EDGES_SELECT, SHARP_EDGES_EPOLY, SHARP_EDGES_REST,
+    SHARP_EDGES_FFD_C, SHARP_EDGES_FFD, SHARP_EDGES_XFORM, SHARP_EDGES_SELECT, SHARP_EDGES_EPOLY, SHARP_EDGES_EPOLY_B,
+    SHARP_EDGES_REST,
     SHARP_EDGES_SMOOTHED_GRIDS, SHARP_EDGES_FLOORS, SHARP_EDGES_PROXIES, SHARP_EDGES_DETACHED_TOP,
+    UNREAD_SHAPES, UNREAD_PRIMITIVES, _shape,
 )
 from maxdrop_unit_tests.stackeval_support import NOISE_REACH  # noqa: E402
 
 
 def _run_py_table(name):
     """A module-level table of tests/blender/tables.py, whose package imports bpy: read from its source."""
-    path = os.path.join(ROOT, "tests", "blender", "tables.py")
+    return _table(os.path.join(ROOT, "tests", "blender", "tables.py"), name)
+
+
+def _table(path, name):
+    """The literal a module of path assigns to name, read from its source."""
     with open(path, encoding="utf-8") as f:
         tree = ast.parse(f.read(), path)
     for stmt in tree.body:
         if isinstance(stmt, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in stmt.targets):
             return ast.literal_eval(stmt.value)
-    raise AssertionError("no %s in tests/blender/tables.py" % name)
+    raise AssertionError("no %s in %s" % (name, path))
 
 
 def _uv_layers(fixture, mesh):
@@ -81,7 +87,7 @@ def _extruded_nodes():
     under an Extrude (an Extrude that is off leaves no eval_verts; test_counts_equal_the_oracle holds that rule to the
     node kinds). The tables are keyed by node name: an extruded object with instances would need its mesh's name."""
     return [(_name(p), o["name"]) for p in FIXTURES for o in _oracle(p)["nodes"]
-            if o["shape"] is not None and o["eval_verts"] is not None and o["name"] not in CURVES_UNDER_EXTRUDE]
+            if _shape(o) is not None and o["eval_verts"] is not None and o["name"] not in CURVES_UNDER_EXTRUDE]
 
 
 class FixtureTables(unittest.TestCase):
@@ -100,6 +106,13 @@ class FixtureTables(unittest.TestCase):
 
     def test_blender_run_uv_layers_lists_every_fixture(self):
         self._same_names(_run_py_table("UV_LAYERS"), "UV_LAYERS of tests/blender/tables.py")
+
+    def test_unread_shapes_is_one_table(self):
+        self.assertEqual(_run_py_table("UNREAD_SHAPES"), UNREAD_SHAPES)
+        self.assertEqual(_table(os.path.join(ROOT, "tests", "smoke_import.py"), "UNREAD_SHAPES"), UNREAD_SHAPES)
+
+    def test_unread_primitives_is_one_table(self):
+        self.assertEqual(_run_py_table("UNREAD_PRIMITIVES"), UNREAD_PRIMITIVES)
 
     def test_blender_run_extrude_tables_list_every_extruded_object(self):
         nodes = _extruded_nodes()
@@ -128,7 +141,7 @@ class Fixtures(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.cases = [(_name(p), _described(p), _oracle(p)) for p in FIXTURES]
+        cls.cases = [(_name(p), _described(p), _placed_oracle(p)) for p in FIXTURES]
 
     def test_units_follow_the_file(self):
         meters = {name: desc.meters for name, desc, _o in self.cases}
@@ -139,12 +152,17 @@ class Fixtures(unittest.TestCase):
 
     def test_order_names_and_parents_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
-            position = {n["handle"]: n["index"] for n in oracle["nodes"]}
+            position = {n["handle"]: k for k, n in enumerate(oracle["nodes"])}
             ours = {node.index: k for k, node in enumerate(desc.nodes)}
             self.assertEqual([n.name for n in desc.nodes], [n["name"] for n in oracle["nodes"]], name)
             self.assertEqual([None if n.parent is None else ours[n.parent] for n in desc.nodes],
                              [None if n["parent"] is None else position[n["parent"]] for n in oracle["nodes"]],
                              name)
+
+    def test_a_node_not_described_is_counted(self):
+        """The nodes the oracles hold beside those the tests here pair with: as many as the description counts."""
+        for path, (name, desc, oracle) in zip(FIXTURES, self.cases):
+            self.assertEqual(sum(desc.particle_flow.values()), len(_oracle(path)["nodes"]) - len(oracle["nodes"]), name)
 
     def test_world_matrices_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
@@ -172,7 +190,7 @@ class Fixtures(unittest.TestCase):
                 if node.kind != conv.MESH or any(m != "UVW Map" for m in node.modifiers) or node.converted or \
                         (o["modifiers"] and not node.applied) or node.emitter is not None:
                     continue
-                if node.name in PLAYED_PROXIES:
+                if node.name in PLAYED_PROXIES or node.name in PLANE_COUNTS or node.name in BOOLEANS:
                     continue
                 if any(not m["enabled_in_views"] for m in o["modifiers"]):  # the oracle's box is the viewport's
                     continue  # test_modifier_switches.py
@@ -184,30 +202,43 @@ class Fixtures(unittest.TestCase):
                     self.assertTrue((numpy.abs(got - numpy.asarray(want)) <= tolerance).all(),
                                     "%s %s: %s vs %s" % (name, node.name, got.tolist(), want))
 
+    def test_unread_shapes_are_those_no_shape_is_made_of(self):
+        """A class MaxDrop reads leaves UNREAD_SHAPES: its checks would not run."""
+        unread = {tuple(o["base_class_id"]) for _name, desc, oracle in self.cases
+                  for node, o in zip(desc.nodes, oracle["nodes"]) if o["shape"] is not None and node.kind == conv.EMPTY}
+        self.assertEqual(unread, UNREAD_SHAPES)
+
+    def test_unread_primitives_are_those_no_mesh_is_made_of(self):
+        """A node MaxDrop builds leaves UNREAD_PRIMITIVES: its checks would not run."""
+        unread = {o["name"] for _name, desc, oracle in self.cases for node, o in zip(desc.nodes, oracle["nodes"])
+                  if tuple(o["base_class_id"] or ()) in PRIMITIVE_CLASSES and node.kind == conv.EMPTY}
+        self.assertEqual(unread, UNREAD_PRIMITIVES)
+
     def test_counts_equal_the_oracle(self):
         for name, desc, oracle in self.cases:
             for node, o in zip(desc.nodes, oracle["nodes"]):
-                extruded = o["shape"] is not None and o["eval_verts"] is not None \
+                extruded = _shape(o) is not None and o["eval_verts"] is not None \
                     and o["name"] not in CURVES_UNDER_EXTRUDE  # an Extrude on the shape
-                primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES
+                primitive = tuple(o["base_class_id"]) in PRIMITIVE_CLASSES and o["name"] not in UNREAD_PRIMITIVES
                 light = tuple(o["base_class_id"] or ()) in LIGHT_CLASSES and o["name"] not in UNBUILT_LIGHTS | EMITTERS
-                proxy = PROXY_COUNTS.get(o["name"])
-                kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or proxy is not None or \
+                unmeshed = {**PROXY_COUNTS, **COMPOUND_COUNTS, **PLANE_COUNTS}.get(o["name"])
+                kind = conv.MESH if o["base_verts"] is not None or extruded or primitive or unmeshed is not None or \
                     o["name"] in EMITTERS else \
-                    conv.CURVE if o["shape"] else conv.LIGHT if light else \
+                    conv.CURVE if _shape(o) else conv.LIGHT if light else \
                     conv.CAMERA if o["camera"] is not None else conv.EMPTY
                 self.assertEqual(node.kind, kind, "%s %s" % (name, node.name))
                 self.assertEqual(node.emitter is not None, o["name"] in EMITTERS, "%s %s" % (name, node.name))
                 if node.kind == conv.MESH and node.emitter is None:
                     md = desc.meshes[node.mesh]
-                    if proxy is not None:
-                        self.assertEqual((len(md.positions), len(md.loop_starts)), proxy, "%s %s" % (name, node.name))
+                    if unmeshed is not None:
+                        self.assertEqual((len(md.positions), len(md.loop_starts)), unmeshed,
+                                         "%s %s" % (name, node.name))
                     elif o["name"] in BUILT_BELOW:
                         self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())),
                                          BUILT_BELOW[o["name"]], "%s %s" % (name, node.name))
                     elif name in JOINED and any(c.kind == "SUBSURF" for c in node.converted):
                         pass  # its triangles joined: test_polygons.py, test_displace_rules.py
-                    elif primitive and o["modifiers"]:  # 3ds Max's counts are after the TurboSmooth
+                    elif primitive and o["modifiers"] and not node.applied:  # 3ds Max's counts after the TurboSmooth
                         self.assertTrue(node.converted, "%s %s" % (name, node.name))
                     elif extruded or primitive:  # 3ds Max's counts are of triangles, after converted modifiers
                         if not node.converted:
@@ -305,12 +336,15 @@ class Fixtures(unittest.TestCase):
                     "stack_smoothed_caps": 0,
                     "stack_soft": SHARP_EDGES_TWO_SEGMENT_BOX,
                     "stack_rest_b": SHARP_EDGES_TWO_SEGMENT_BOX,
-                    "displacement_corona": SHARP_EDGES_DETACHED_TOP}.get(name, SHARP_EDGES_POLY_BOX)
+                    "displacement_corona": SHARP_EDGES_DETACHED_TOP,
+                    "stack_epoly_b": SHARP_EDGES_TWO_SEGMENT_BOX}.get(name, SHARP_EDGES_POLY_BOX)
             for md in desc.meshes.values():
-                if name == "primitives":  # FixtureBox is a name of other fixtures too
+                if name in ("primitives", "primitives_2017"):  # FixtureBox is a name of other fixtures too
                     want = SHARP_EDGES_PRIMITIVES[md.name]
                 want_here = SHARP_EDGES_SMOOTHED.get(md.name, SHARP_EDGES_EXTRUDE.get(
                     md.name, SHARP_EDGES_UVWMAP.get(md.name, want)))
+                if name in ("parametric_objects", "chamfers"):
+                    want_here = SHARP_EDGES_CHAMFERS.get(md.name, want_here)
                 if name == "stack_shell":
                     want_here = SHARP_EDGES_SHELL.get(md.name, want_here)
                 if name == "stack_deform":
@@ -335,6 +369,8 @@ class Fixtures(unittest.TestCase):
                     want_here = SHARP_EDGES_XFORM.get(md.name, want_here)
                 if name == "stack_epoly":
                     want_here = SHARP_EDGES_EPOLY.get(md.name, want_here)
+                if name == "stack_epoly_b":
+                    want_here = SHARP_EDGES_EPOLY_B.get(md.name, want_here)
                 if name == "stack_smoothed":
                     want_here = SHARP_EDGES_SMOOTHED_GRIDS.get(md.name, want_here)
                 if name == "stack_rest":
@@ -449,7 +485,7 @@ class Fixtures(unittest.TestCase):
         Bezier midpoint where 3ds Max interpolates it (straight segments included), resolution and bevel."""
         for name, desc, oracle in self.cases:
             for node, o in zip(desc.nodes, oracle["nodes"]):
-                if o["shape"] is None or node.kind == conv.MESH:  # an extruded shape is a mesh
+                if _shape(o) is None or node.kind == conv.MESH:  # an extruded shape is a mesh
                     self.assertIsNone(node.curve)
                     continue
                 label = "%s %s" % (name, node.name)
@@ -475,7 +511,8 @@ class Fixtures(unittest.TestCase):
                                3 * numpy.asarray(sp.left[j]) + numpy.asarray(sp.points[j])) / 8 / desc.meters
                         numpy.testing.assert_allclose(mid, knot["mid"], atol=1e-4, err_msg="%s knot %d" % (label, k))
                 s = o["shape"]
-                self.assertEqual(cd.resolution, conv.ADAPTIVE if s["adaptive"] else s["steps"] + 1, label)
+                # steps are null on a Helix, which has none: straight segments
+                self.assertEqual(cd.resolution, conv.ADAPTIVE if s["adaptive"] else (s["steps"] or 0) + 1, label)
                 if s["renderable"] and s["rectangular"]:
                     self.assertEqual(cd.bevel_depth, 0.0, label)
                     x, y = s["width"] / 2 * desc.meters, s["length"] / 2 * desc.meters

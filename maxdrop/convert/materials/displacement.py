@@ -162,8 +162,9 @@ def join(scene, desc, slots, displacing, uvs=True):
     heights in meters, a space and its Users; a relative one without an object to measure is dropped. Returns (material
     issues [(object index, line)], node issues of desc, likewise), changing nothing before all of it is known. scene,
     desc: the reader's Scene and the SceneDescription made from it; displacing: what the converter was given; uvs False:
-    the import leaves the UV maps out. The IRs in MaterialIR.layers are not joined: a layer's displacement does not
-    count."""
+    the import leaves the UV maps out. A VRayPlane is no such object: its square has a size of MaxDrop's own and no UVs.
+    The IRs in MaterialIR.layers are not joined: a layer's displacement does not count."""
+    from ..scene import meshes_of, PLANE
     nodes = {n.index: n for n in desc.nodes}
     users, irs = collections.defaultdict(dict), {}
     for plan in list(slots.values()) + list(slots.curves.values()):
@@ -171,7 +172,7 @@ def join(scene, desc, slots, displacing, uvs=True):
             for u, ir in zip(plan.users, slot_irs):
                 if ir is not None and ir.displacement is not None:
                     irs[id(ir)] = ir
-                    if u in nodes and nodes[u].mesh in desc.meshes:
+                    if u in nodes and nodes[u].mesh in desc.meshes and nodes[u].mesh[0] != PLANE:
                         users[id(ir)][u] = nodes[u]
     if not irs:
         return [], []
@@ -180,7 +181,7 @@ def join(scene, desc, slots, displacing, uvs=True):
         made, lines = _joined(ir.displacement, users[key].values(), measure, desc.meters, displacing)
         if made is not None and made.users is not None and SLOT in ir.textures:
             made = dataclasses.replace(made, users=dataclasses.replace(made.users, unmapped=_unmapped(
-                ir.textures[SLOT].root, [desc.meshes[n.mesh] for n in users[key].values()] if uvs else [])))
+                ir.textures[SLOT].root, [md for n in users[key].values() for md in meshes_of(desc, n)] if uvs else [])))
         found[key] = made
         issues.extend((ir.index, ISSUE % (ir.source, ir.name, x)) for x in lines)
     on_nodes = _precedence(desc, irs, users, found, displacing, measure)
@@ -221,11 +222,12 @@ class _Measure:
 
     def edge(self, node):
         """The mean edge in meters of node's mesh in the world, under the smoothers kept as its modifiers."""
+        from ..scene import meshes_of
         size = displace.scales(node.world)
         world = _scaling(_rounded(size)) if _straight(node.world) else tuple(_rounded(r[:3]) for r in node.world[:3])
         key = node.mesh, world
         if key not in self._edges:
-            self._edges[key] = displace.mean_edge(self.desc.meshes[node.mesh], world, 1.0)
+            self._edges[key] = displace.size(meshes_of(self.desc, node), world)[1]
         return displace.above(node.converted, 0, self._edges[key], "levels")[1]
 
 

@@ -85,6 +85,18 @@ def _mixed(cd, materials, conv):
     return None
 
 
+def _together(desc):
+    """{mesh key: the distinct face IDs, ascending, of its Boolean's meshes} for the meshes of desc.booleans."""
+    import numpy
+    out = {}
+    for d in getattr(desc, "booleans", {}).values():
+        meshes = () if isinstance(d, str) else d.meshes()
+        if meshes and meshes[0].key not in out:
+            ids = numpy.unique(numpy.concatenate([md.material_indices for md in meshes])).astype(numpy.int64)
+            out.update((md.key, ids) for md in meshes)
+    return out
+
+
 def assign(desc, materials, conv):
     """Slots {mesh key: MeshSlots} for the meshes of desc, its curves {curve key: MeshSlots} for the curves of desc.
     materials: {node object index: material object index or None} (node_materials). A mesh's distinct face IDs,
@@ -92,7 +104,9 @@ def assign(desc, materials, conv):
     in order of first appearance. A mesh whose only group has no material gets no slot. A curve's splines the same
     by their material IDs (SplineDescription.material), indices per spline; a curve none of whose users gets a
     material is left out. A spline mixing IDs that render differently adds an issue to desc.issues. A mesh light's
-    emitter mesh (its nodes' emitter set) is left out: build.objects gives it the emitter's Emission material."""
+    emitter mesh (its nodes' emitter set) is left out: build.objects gives it the emitter's Emission material. The
+    meshes of one Boolean (desc.booleans) get the slots of all their IDs together: a face Blender's modifier takes from
+    another object keeps its slot's number."""
     import numpy
     out, mixed = Slots(), []
     for key, cd in desc.curves.items():
@@ -104,6 +118,7 @@ def assign(desc, materials, conv):
             where = dict(zip(ids, slot_of_id))
             out.curves[key] = MeshSlots(users, slots, numpy.asarray([where[m] for m in per_spline], dtype=numpy.int32))
             mixed.append(_mixed(cd, materials, conv))
+    together = _together(desc)
     emitters = {n.mesh for n in getattr(desc, "nodes", ()) if getattr(n, "emitter", None) is not None}
     for key, md in desc.meshes.items():
         if key in emitters:
@@ -111,9 +126,10 @@ def assign(desc, materials, conv):
         users = list(md.users)
         faces = numpy.asarray(md.material_indices, dtype=numpy.int64).ravel()
         ids, inverse = numpy.unique(faces, return_inverse=True)
-        slots, slot_of_id = _group(users, ids.tolist(), materials, conv)
-        indices = numpy.asarray(slot_of_id, dtype=numpy.int32)[inverse.ravel()] if len(faces) else \
-            numpy.zeros(0, dtype=numpy.int32)
+        every = together.get(key, ids)
+        slots, slot_of_id = _group(users, every.tolist(), materials, conv)
+        indices = numpy.asarray(slot_of_id, dtype=numpy.int32)[numpy.searchsorted(every, ids)][inverse.ravel()] \
+            if len(faces) else numpy.zeros(0, dtype=numpy.int32)
         out[key] = MeshSlots(users, slots, numpy.ascontiguousarray(indices, dtype=numpy.int32))
     desc.issues.extend(x for x in mixed if x is not None)  # once every material converted: none if one raises
     return out

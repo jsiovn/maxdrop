@@ -336,6 +336,31 @@ def _check_corners(test, data, node, name):
 
 
 @unittest.skipIf(numpy is None, "numpy missing")
+class ExtrudedText(unittest.TestCase):
+    """parametric_objects' italic Text ("AO", "I": two letters with a hole) under an Extrude, a shape made from the
+    glyph outlines the file stores, against 3ds Max's evaluated mesh."""
+
+    def test_the_mesh_equals_the_oracle(self):
+        path, name = os.path.join(ROOT, "tests", "fixtures", "parametric_objects.max"), "FixtureTextExtrude"
+        desc, data = _read_meshes(path)
+        with open(path[:-4] + ".oracle.json", encoding="utf-8") as f:
+            want = next(n for n in json.load(f)["nodes"] if n["name"] == name)
+        node = next(n for n in desc.nodes if n.name == name)
+        self.assertEqual((node.kind, node.modifiers), (conv.MESH, ()))
+        md = desc.meshes[node.mesh]
+        self.assertEqual((len(md.positions), int((md.loop_totals - 2).sum())), (118, 232))
+        self.assertEqual((want["eval_verts"], want["eval_faces"]), (118, 232))
+        _check_eval_mesh(self, data[name], md, want["eval_mesh"], name)
+        _check_corners(self, data[name], want, name)
+        self.assertEqual(len(md.sharp_edges), want["eval_mesh"]["smoothing"]["hard_edges"])
+
+    def test_a_text_without_an_outline_is_an_empty_mesh(self):
+        """An empty string below an Extrude: nothing to extrude, and no error."""
+        data, issues = extrude.extrude(_shape([]), extrude.DEFAULT._replace(amount=5.0))
+        self.assertEqual((len(data.positions), len(data.loop_starts), issues), (0, 0, []))
+
+
+@unittest.skipIf(numpy is None, "numpy missing")
 @unittest.skipUnless(os.path.exists(PIES), "no arc_pie_reverse fixture")
 class ReversedPies(unittest.TestCase):
     """arc_pie_reverse: reversed pie Arcs (their outline runs clockwise), a pie, a reversed open arc, a clockwise

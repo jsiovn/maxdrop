@@ -49,6 +49,13 @@ def thin_surface(material, output):
     return node
 
 
+def eevee_light_linking():
+    """Whether EEVEE follows an object's light linking, as Cycles does on every version: not on 4.2 (rendered; 4.5 and
+    5.2 do, 4.3 and 4.4 were not rendered and count as 4.5: Blender 4.3 brought it to EEVEE)."""
+    import bpy
+    return bpy.app.version >= (4, 3, 0)
+
+
 def ies_gain(horizontal):
     """The gain at which Cycles' IES Texture node reads a file of these horizontal angles over its candelas, at 10 to
     90 degrees from the axis (docs/FORMAT.md, "The IES Texture node in Blender, measured"): on 4.2 and 4.5 35/32 for

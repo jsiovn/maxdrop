@@ -6,6 +6,7 @@
 
     add(desc, built, builder)           # after build.objects.build(desc, ...): every node.converted on its object
 
+The Boolean modifiers of a node that is a Boolean in 3ds Max come first (build.booleans), below its converted ones.
 Each node's converted modifiers are added in their order (3ds Max's, bottom first, but a Symmetry convert.scene moves
 below a Shell whose rim lies on its plane), named as in 3ds Max, with their settings; a setting this Blender lacks
 is skipped and counted in the result. A Mirror whose plane is not the object's own gets an empty as its mirror
@@ -29,7 +30,7 @@ import bpy
 from mathutils import Matrix
 
 from ..convert import displace as rule, modifiers as rules, scene as convert_scene, texmaps
-from . import displace
+from . import booleans, displace
 from .objects import HELPER_PROPERTY, _keep_shear
 
 MIRROR_HELPER = "mirror"
@@ -125,8 +126,9 @@ class _Displacements:
 
 
 def add(desc, built, builder):
-    """Add every node's converted modifiers to its object in built (a build.objects.Built); the number of settings
-    skipped because this Blender has no such attribute."""
+    """Add every node's converted modifiers to its object in built (a build.objects.Built), above its Boolean modifiers;
+    the number of settings skipped because this Blender has no such attribute."""
+    booleans.add(desc, built)
     skipped, displacements = 0, _Displacements(desc, builder)
     for node in desc.nodes:
         ob = built.objects.get(node.index) if node.converted else None

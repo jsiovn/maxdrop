@@ -1,0 +1,5 @@
+{"name":"FixtureSource","actions":["FixtureRender"],"events":["FixtureEvent"]}
+{"name":"FixtureEvent","actions":["FixtureBirth","FixturePositionIcon","FixtureSpeed","FixtureRotation","FixtureShape","FixtureDisplay"]}
+{"frame":0,"particles":1,"meshes":[["FixtureSource",0,0],["FixtureSource->FixtureSource",0,0],["FixtureSource->FixtureEvent",4,4]]}
+{"frame":15,"particles":6,"meshes":[["FixtureSource",0,0],["FixtureSource->FixtureSource",0,0],["FixtureSource->FixtureEvent",24,24]]}
+{"frame":30,"particles":12,"meshes":[["FixtureSource",0,0],["FixtureSource->FixtureSource",0,0],["FixtureSource->FixtureEvent",48,48]]}

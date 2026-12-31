@@ -252,6 +252,8 @@ def _fold(n, present):
         return tuple(colors.srgb_to_linear(c) for c in (v if isinstance(v, tuple) else (v,) * 3))
     if isinstance(n, tx.Mix):
         a, b = _fold(n.a, present), _fold(n.b, present)
+        if a is LOST and isinstance(n.mask, (tx.Tiles, tx.Occlusion)):  # the other side is not the surface's color
+            return LOST
         return (b if a is LOST else a) if LOST in (a, b) else MAP
     if isinstance(n, tx.Multiply):
         a, b = _fold(n.a, present), _fold(n.b, present)
@@ -277,8 +279,8 @@ def _fold(n, present):
     if isinstance(n, (tx.Adjust, tx.Tint)):  # made only when they change something: nodes
         v = _fold(n.input, present)
         return LOST if v is LOST else MAP
-    if isinstance(n, (tx.Facing, tx.Checker, tx.Gradient, tx.Noise, tx.Cellular)):  # a pattern of its own: no image
-        return MAP
+    if isinstance(n, (tx.Facing, tx.Occlusion, tx.Checker, tx.Gradient, tx.Tiles, tx.TileTint, tx.Noise, tx.Cellular)):
+        return MAP  # a pattern of its own: no image
     if isinstance(n, (tx.Remap, tx.Smoothstep, tx.ColorRamp)):  # a float through a curve: a node over its input
         v = _fold(n.input, present)
         return LOST if v is LOST else MAP
@@ -302,6 +304,8 @@ def _normal_linked(tex, present):
             if isinstance(r, tx.NormalMap):
                 linked = linked or _fold(r.input, present) is MAP or (
                     r.bump is not None and _fold(r.bump.input, present) is MAP)
+            elif isinstance(r, tx.Bevel):
+                linked = True
             else:
                 linked = linked or _fold(r.input if isinstance(r, tx.Bump) else r, present) is MAP
     return linked

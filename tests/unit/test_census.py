@@ -23,8 +23,12 @@ BOX = os.path.join(ROOT, "tests", "fixtures", "box_poly_standard.max")
 # saved_as_2018 and saved_as_2019 are 3ds Max 2020 files saved as 2017, 2018 and 2019.
 ROOT_IDS = {19000: "0x2022", 20000: "0x2023", 21000: "0x2023", 22000: "0x2025"}
 STACK_BASIC = os.path.join(ROOT, "tests", "fixtures", "stack_basic.max")
-# derived objects no node holds: vray_mesh_light's light keeps its own mesh under a Shell (Replace mesh with light)
-OWN_DERIVED = {"vray_mesh_light.max": 1}
+# derived objects no node holds: vray_mesh_light's light keeps its own mesh under a Shell (Replace mesh with light);
+# compounds_helpers' operands: one under a Smooth, and the three of the newer Boolean, each in a stack without a modifier
+OWN_DERIVED = {"vray_mesh_light.max": 1, "compounds_helpers.max": 4}
+# nodes whose whole stack is an instance of another node's (one shared derived object for both): the census counts the
+# derived object once, the oracle lists the modifiers of every node
+SHARED_STACKS = {"stack_material.max": ("FixtureMatInstB",)}
 
 
 def _load_tool():
@@ -73,16 +77,19 @@ class TestFixtures(unittest.TestCase):
                 self.assertEqual(got, want)
                 node_rows = [r for r in result["classes"] if r["name"] == "Node"]
                 self.assertEqual([r["count"] for r in node_rows], [oracle["node_count"]])
-                # no fixture shares a whole stack: one outermost derived object per node with modifiers, and one
-                # more under it when world-space modifiers (no context in the oracle) sit above object-space ones
+                # one outermost derived object per node with modifiers, and one more under it when world-space
+                # modifiers (no context in the oracle) sit above object-space ones; a node whose whole stack is an
+                # instance of another's (SHARED_STACKS) shares that derived object, so the census counts it once
                 mods = result["modifiers"]
+                shared = SHARED_STACKS.get(os.path.basename(path), ())
+                counted = [n["modifiers"] for n in oracle["nodes"] if n["modifiers"] and n["name"] not in shared]
                 depths = {}
-                for stack in stacks:
+                for stack in counted:
                     depths[str(len(stack))] = depths.get(str(len(stack)), 0) + 1
-                both = sum(1 for stack in stacks if len({m["context_tm"] is None for m in stack}) == 2)
+                both = sum(1 for stack in counted if len({m["context_tm"] is None for m in stack}) == 2)
                 own = OWN_DERIVED.get(os.path.basename(path), 0)
                 self.assertEqual((mods["stacks"], mods["stack_depths"], mods["derived_objects"], mods["unreadable"],
-                                  mods["nodes_with_issues"]), (len(stacks), depths, len(stacks) + both + own, 0, 0))
+                                  mods["nodes_with_issues"]), (len(counted), depths, len(counted) + both + own, 0, 0))
                 # nodes per modifier class, each class once per node
                 by_class = {}
                 for stack in stacks:

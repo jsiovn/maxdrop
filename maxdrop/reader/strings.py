@@ -10,8 +10,8 @@
     strings.text(raw)                       # a string chunk's payload as text
 
 3ds Max 2013 made its strings Unicode: since then a name chunk (node 0x0962, class 0x2042, material 0x4001, ...)
-holds UTF-16LE without a terminator. Older versions wrote the same chunks as 8-bit text in the code page of the
-machine that saved the file, ended by a NUL. What decides is the version that wrote the file (`3ds Max Version` of
+holds UTF-16LE without a terminator. By their SDK older versions wrote the same chunks as 8-bit text in the code
+page of the machine that saved the file, ended by a NUL; no file seen so far has such names (see the end). What decides is the version that wrote the file (`3ds Max Version` of
 the summary, 15 = 3ds Max 2013): from 15 on, UTF-16. The saved-as version does not: 3ds Max 2015 saving in the 2012
 format still writes UTF-16 (corpus scene A), and so does the root container id (0x2014 = the 2012 format, written
 by both). Below 15, or without a version, the DLL file names and class names of the directories vote: a name of
@@ -23,7 +23,11 @@ An 8-bit string is cut at its first NUL and decoded with, by choice:
     "AUTO"      the code page the summary streams record (property 1), when it is one of CODE_PAGES; else each
                 string as UTF-8 when it is valid UTF-8, else as cp1252
     a codec     one of CHOICES' codecs, errors replaced
-A UTF-16 file ignores the choice. No bpy.
+The names of a UTF-16 file ignore the choice. No bpy.
+
+Every file of 3ds Max 2009 or older seen so far has UTF-16 names, yet 8-bit strings in its parameter blocks (0x000E
+entries, pblock.py; so has a 3ds Max 2015 file in the 2012 format): eight_bit(strings) decodes those, with the codec
+of_file() keeps for them unless the file says it is of 3ds Max 2013 or later (then the per-string rule).
 """
 from . import chunks, metadata
 from .errors import MaxFileError
@@ -52,7 +56,7 @@ _SUMMARIES = ("\x05DocumentSummaryInformation", "\x05SummaryInformation")
 
 class Strings:
     """The strings of a file of 3ds Max 2012 or older (wide False): 8-bit, decoded with codec, or by the Auto rule
-    when codec is None. Strings(True) decodes UTF-16LE as chunks.WIDE does."""
+    when codec is None. Strings(True) decodes UTF-16LE as chunks.WIDE does; its codec is for eight_bit()."""
     __slots__ = ("wide", "codec")
 
     def __init__(self, wide, codec=None):
@@ -83,6 +87,11 @@ class Strings:
 
 
 UNICODE = Strings(True)
+
+
+def eight_bit(strings):
+    """How the 8-bit strings decode of a file whose names decode with strings (a Strings or chunks.WIDE)."""
+    return Strings(False, getattr(strings, "codec", None))
 
 
 def looks_wide(names):
@@ -166,6 +175,5 @@ def of_file(cf, choice="AUTO"):
     except MaxFileError:  # ChunkError or CfbError: the class directory's own reading reports the damage
         voted = None
     wide = voted is True if major is not None else voted is not False
-    if wide:
-        return UNICODE
-    return Strings(False, code_page(cf) if choice == "AUTO" else choice)
+    codec = code_page(cf) if choice == "AUTO" else choice
+    return UNICODE if wide and codec is None else Strings(wide, codec)

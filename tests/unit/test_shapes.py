@@ -14,10 +14,10 @@ import importlib
 import json
 import math
 import os
-import struct
 import sys
 import types
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURES = sorted(glob.glob(os.path.join(ROOT, "tests", "fixtures", "*.max")))
@@ -25,80 +25,86 @@ SHAPES = os.path.join(ROOT, "tests", "fixtures", "shapes.max")
 SHAPES_MORE = os.path.join(ROOT, "tests", "fixtures", "shapes_more.max")
 
 
-_PKG = "maxdrop_convert_test"  # the package the convert tests make: maxdrop/__init__.py (bpy) never runs
-if _PKG not in sys.modules:
-    _pkg = types.ModuleType(_PKG)
-    _pkg.__path__ = [os.path.join(ROOT, "maxdrop")]
-    sys.modules[_PKG] = _pkg
-cfb = importlib.import_module(_PKG + ".reader.cfb")
-chunks = importlib.import_module(_PKG + ".reader.chunks")
-classdir = importlib.import_module(_PKG + ".reader.classdir")
-scene = importlib.import_module(_PKG + ".reader.scene")
-shapes = importlib.import_module(_PKG + ".reader.shapes")
-TOLERANCE = 1e-4
-
-
-def _oracle(path):
-    with open(path[:-4] + ".oracle.json", encoding="ascii") as f:
-        return json.load(f)
-
-
-def _close(test, got, want, msg):
-    test.assertEqual(len(got), len(want), msg)
-    for g, w in zip(got, want):
-        test.assertTrue(math.isclose(g, w, rel_tol=1e-5, abs_tol=TOLERANCE), "%s: %r vs %r" % (msg, got, want))
-
-
-def read_fixture(path):
-    """{node name: Shape or None} of a fixture, the base object of each node's stack."""
-    with cfb.CompoundFile(path) as cf:
-        s = scene.Scene.from_file(cf)
-        out = {}
-        for n in s.nodes():
-            base = s.object_stack(n.object).base if n.object is not None else None
-            out[n.name] = shapes.read_shape(s, base) if base is not None else None
-        return out
+_TESTS = "maxdrop_unit_tests"  # tests/unit as a package: its files share their support modules
+if _TESTS not in sys.modules:
+    _tests = types.ModuleType(_TESTS)
+    _tests.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    sys.modules[_TESTS] = _tests
+_shape = importlib.import_module(_TESTS + ".convert_scene_tables_support")._shape
+_support = importlib.import_module(_TESTS + ".shapes_support")
+cfb, scene, shapes = _support.cfb, _support.scene, _support.shapes
+from maxdrop_unit_tests.shapes_support import (  # noqa: E402  (the package above)
+    _children, _close, _knot, _old_block, _oracle, _parametric, _refs, _scene, _spline, _spline_shape, GOOD, leaf, node,
+    read_fixture, RENDER)
 
 
 @unittest.skipUnless(FIXTURES, "no fixtures")
 class TestFixtures(unittest.TestCase):
     def test_every_fixture_against_the_oracle(self):
         """What 3ds Max's own conversion to an Editable Spline gives (the oracle) equals what the reader reads or
-        makes, knot by knot; a node that is no shape reads as None."""
+        makes, knot by knot; a node that is no shape, or of a class not read yet, reads as None."""
         for path in FIXTURES:
-            oracle = _oracle(path)
-            with self.subTest(fixture=os.path.basename(path)):
-                got = read_fixture(path)
-                for n in oracle["nodes"]:
-                    sh, want, label = got[n["name"]], n["shape"], n["name"]
-                    self.assertEqual(sh is None, want is None, label)
-                    if sh is None:
-                        continue
-                    self.assertEqual(sh.issues, (), label)
-                    self.assertEqual("0x%08x" % sh.class_id[0], n["base_class_id"][0], label)
-                    self.assertEqual((sh.steps, sh.optimize, sh.adaptive),
-                                     (want["steps"], want["optimize"], want["adaptive"]), label)
-                    r = sh.render
-                    self.assertEqual((r.renderable, r.viewport, r.sides, r.rectangular),
-                                     (want["renderable"], want["display_render_mesh"], want["sides"],
-                                      want["rectangular"]), label)
-                    _close(self, [r.thickness, r.angle, r.width, r.length],
-                           [want["thickness"], want["angle"], want["width"], want["length"]], label)
-                    self.assertEqual(len(sh.splines), len(want["splines"]), label)
-                    for k, (sp, w) in enumerate(zip(sh.splines, want["splines"])):
-                        where = "%s spline %d" % (label, k)
-                        self.assertEqual(sp.closed, w["closed"], where)
-                        self.assertEqual([shapes.KNOT_NAMES[x.kind] for x in sp.knots],
-                                         [x["type"] for x in w["knots"]], where)
-                        # the oracle names no segment after the last knot of an open spline
-                        self.assertEqual([shapes.SEGMENT_NAMES[x.segment] for x in sp.knots][:len(w["knots"]) - 1
-                                         + sp.closed], [x["segment"] for x in w["knots"] if x["segment"]], where)
-                        # each segment's material ID: zero-based here, 1-based in the oracle (parametric shapes: 1)
-                        self.assertEqual([x.material + 1 for x in sp.knots][:len(w["knots"]) - 1 + sp.closed],
-                                         [x["material"] for x in w["knots"] if x["segment"]], where)
-                        for j, (x, y) in enumerate(zip(sp.knots, w["knots"])):
-                            _close(self, x.point + x.in_vec + x.out_vec, y["pos"] + y["in"] + y["out"],
-                                   "%s knot %d" % (where, j))
+            got = read_fixture(path)
+            for n in _oracle(path)["nodes"]:
+                with self.subTest(fixture=os.path.basename(path), node=n["name"]):
+                    self.check_node(got, n)
+
+    def check_node(self, got, n):
+        sh, want, label = got[n["name"]], _shape(n), n["name"]
+        self.assertEqual(sh is None, want is None, label)
+        if sh is None:
+            return
+        self.assertEqual(sh.issues, (), label)
+        self.assertEqual("0x%08x" % sh.class_id[0], n["base_class_id"][0], label)
+        self.assertEqual((sh.steps, sh.optimize, sh.adaptive),  # null: a Helix has none of the three
+                         (want["steps"] or 0, bool(want["optimize"]), bool(want["adaptive"])), label)
+        r = sh.render
+        self.assertEqual((r.renderable, r.viewport, r.sides, r.rectangular),
+                         (want["renderable"], want["display_render_mesh"], want["sides"],
+                          want["rectangular"]), label)
+        _close(self, [r.thickness, r.angle, r.width, r.length],
+               [want["thickness"], want["angle"], want["width"], want["length"]], label)
+        self.assertEqual(len(sh.splines), len(want["splines"]), label)
+        for k, (sp, w) in enumerate(zip(sh.splines, want["splines"])):
+            where = "%s spline %d" % (label, k)
+            self.assertEqual(sp.closed, w["closed"], where)
+            self.assertEqual([shapes.KNOT_NAMES[x.kind] for x in sp.knots],
+                             [x["type"] for x in w["knots"]], where)
+            # the oracle names no segment after the last knot of an open spline
+            self.assertEqual([shapes.SEGMENT_NAMES[x.segment] for x in sp.knots][:len(w["knots"]) - 1
+                             + sp.closed], [x["segment"] for x in w["knots"] if x["segment"]], where)
+            # each segment's material ID: zero-based here, 1-based in the oracle (parametric shapes: 1)
+            self.assertEqual([x.material + 1 for x in sp.knots][:len(w["knots"]) - 1 + sp.closed],
+                             [x["material"] for x in w["knots"] if x["segment"]], where)
+            for j, (x, y) in enumerate(zip(sp.knots, w["knots"])):
+                _close(self, x.point + x.in_vec + x.out_vec, y["pos"] + y["in"] + y["out"],
+                       "%s knot %d" % (where, j))
+
+    def test_parameters_equal_3ds_max_s(self):
+        """Every parameter of parametric_objects' Texts, Helices, Stars and Donuts, by index and type, as 3ds Max
+        named them (its params.jsonl), the interpolation, and a Text's paragraph settings."""
+        path = os.path.join(ROOT, "tests", "fixtures", "parametric_objects.max")
+        with open(path[:-4] + ".params.jsonl", encoding="ascii") as f:
+            want = [d for d in map(json.loads, f) if d["class"] in ("text", "Helix", "Star", "Donut")]
+        self.assertEqual(len(want), 4 + 8)
+        with cfb.CompoundFile(path) as cf:
+            s = scene.Scene.from_file(cf)
+            base = {n.name: s.object_stack(n.object).base for n in s.nodes() if n.object is not None}
+            for d in want:
+                i = base[d["name"]]
+                for slot, key in ((shapes.SLOT_PARAMS, "params"), (shapes.SLOT_INTERPOLATION, "interpolation")):
+                    with self.subTest(name=d["name"], block=key):
+                        block = shapes._block(s, s.refs(i), slot, (shapes.classids.SC_PARAMETER_BLOCK,))
+                        self.assertEqual(block is None, key not in d)
+                        if block is None:
+                            continue
+                        self.assertEqual(block.indices(), [p[0] for p in d[key]])
+                        self.assertEqual([block.type(p[0]) for p in d[key]], [p[2] for p in d[key]])
+                        _close(self, [block.get(p[0]) for p in d[key]], [p[3] for p in d[key]], d["name"])
+                if d["class"] == "text":
+                    text = shapes.shapes_text.read(s.chunk(i), [])
+                    self.assertEqual([text.italic, text.underline, text.alignment + 1],
+                                     [d["object"][k] for k in ("italic", "underline", "alignment")], d["name"])
 
     @unittest.skipUnless(os.path.exists(SHAPES), "no shapes fixture")
     def test_shapes(self):
@@ -133,73 +139,11 @@ class TestFixtures(unittest.TestCase):
         self.assertAlmostEqual(shapes.veccalc(math.radians(0.5) / 3) * 10, 0.01098, places=4)  # the double: 0.0097
 
 
-def leaf(cid, payload=b""):
-    return struct.pack("<HI", cid, 6 + len(payload)) + payload
-
-
-def node(cid, *children):
-    body = b"".join(children)
-    return struct.pack("<HI", cid, (6 + len(body)) | 0x80000000) + body
-
-
-def _entry(a, b, superclass, name):
-    return node(0x2040, leaf(0x2060, struct.pack("<iIII", -1, a, b, superclass)),
-                leaf(0x2042, name.encode("utf-16-le")))
-
-
-def _refs(*values):
-    return leaf(0x2034, struct.pack("<%di" % len(values), *values))
-
-
-def _old_block(*values):
-    """An old ParamBlock: index k holds values[k] (a float, an int, a bool or a point3 tuple)."""
-    entries = []
-    for k, v in enumerate(values):
-        if isinstance(v, tuple):
-            value = leaf(0x0103, struct.pack("<3f", *v))
-        elif isinstance(v, float):
-            value = leaf(0x0100, struct.pack("<f", v))
-        else:
-            value = leaf(0x0101, struct.pack("<i", int(v)))
-        entries.append(node(0x0002, leaf(0x0003, struct.pack("<I", k)), value))
-    return node(0, leaf(0x0001, struct.pack("<I", len(values))), leaf(0x0005, b"\x02\x00"), *entries)
-
-
-def _knot(kind, segment, point, in_vec, out_vec, flags=0):
-    return struct.pack("<iif9fI", kind, segment, 0.5, *point, *in_vec, *out_vec, flags)
-
-
-def _spline(knots, closed=True, count=None):
-    data = b"".join(knots)
-    return node(0x1010, leaf(0x2900, struct.pack("<I", len(knots) if count is None else count)),
-                leaf(0x2904, b"\0\0\0\0"), leaf(0x290A, data), leaf(0x290D, struct.pack("<I", int(closed))))
-
-
-def _spline_shape(cls, splines, steps=6, inner=6, optimize=1):
-    body = node(0x1010, *splines, leaf(0x1050, struct.pack("<i", inner)), leaf(0x1060, struct.pack("<I", optimize)))
-    return node(cls, _refs(0, -1), leaf(0x204B, b"\x2e"), body, leaf(0x1060, struct.pack("<i", steps)))
-
-
-RENDER = (1.0, 12, 0.0, 1.0, 12, 0.0, 0, 0, 0, 0, 1, 0, 2.0, 6.0)
-CLASSES = ("ParamBlock", "SplineShape", "Line", "NGon", "Ellipse", "Rectangle", "Arc", "Circle")
-
-
-def _scene(*objects):
-    """Class indices: 0 ParamBlock, 1 SplineShape, 2 Line, 3 NGon, 4 Ellipse (here with an old block), 5 Rectangle,
-    6 Arc, 7 Circle. Object 0 is a rendering block."""
-    classes = classdir.ClassDirectory.parse(
-        _entry(8, 0, 8, "ParamBlock") + _entry(0xA, 0, 0x40, "SplineShape") + _entry(0x1040, 0, 0x40, "Line") +
-        _entry(0x1050, 0, 0x40, "NGon") + _entry(0x1097, 0, 0x40, "Ellipse") + _entry(0x1065, 0, 0x40, "Rectangle") +
-        _entry(0x1996, 0, 0x40, "Arc") + _entry(0x1999, 0, 0x40, "Circle"))
-    return scene.Scene(node(0x2025, _old_block(*RENDER), *objects), classes)
-
-
-def _parametric(cls, params, interp=(6, 1, 0)):
-    """Objects 1, 2, 3: the parameter block, the interpolation block, the shape (class cls)."""
-    return _scene(_old_block(*params), _old_block(*interp), node(cls, _refs(0, 1, 2), leaf(0x204B, b"\x2e")))
-
-
-GOOD = _knot(1, 0, (0, 0, 0), (0, 0, 0), (1, 0, 0))
+HELIX, STAR, DONUT = 9, 10, 11  # class indices of _scene
+# parameters of each parametric class
+DEFAULTS = {5: (20.0, 30.0, 3.0), 7: (10.0,), 3: (10.0, 6, 0, 0.0, 0), 4: (20.0, 40.0, 0.0, 0),
+            6: (15.0, 30.0, 200.0, 0, 0), HELIX: (10.0, 5.0, 20.0, 2.0, 0.5, 1), STAR: (20.0, 10.0, 5, 10.0, 1.0, 2.0),
+            DONUT: (20.0, 10.0)}
 
 
 class TestSynthetic(unittest.TestCase):
@@ -294,6 +238,12 @@ class TestSynthetic(unittest.TestCase):
         self.assertEqual((len(sh.splines), len(sh.issues)), (1, 1))
         self.assertIn("outline", sh.issues[0])
 
+    def test_an_ellipse_s_animated_outline_switch_is_named(self):
+        issues = []
+        params = shapes._Params({0: 20.0, 1: 10.0, 2: 3.0, 3: shapes.pblock.Animated(7)})
+        self.assertEqual(len(shapes._ellipse(params, issues)), 1)
+        self.assertEqual(issues, ["the outline is left out: its switch is animated (a controller)"])
+
     def test_arc_angles_clamped(self):
         """from and to are clamped to [0, 360] first: 400 -> 500 is a zero-length arc at 360, 0 -> 720 a full turn
         ending at 360, 0 -> -90 a zero-length arc at 0."""
@@ -310,6 +260,18 @@ class TestSynthetic(unittest.TestCase):
         k = shapes.read_shape(_parametric(6, (1000.0, 0.0, 0.0, 0, 0)), 3).splines[0].knots[0]
         _close(self, k.out_vec, (1000, 1.46484375, 0), "zero-length arc vector")
 
+    def test_a_size_below_0_is_drawn_as_0(self):
+        """As 3ds Max draws each of them (scratch, -10); an Ellipse and a Rectangle keep their other side."""
+        for cls, params, extent in ((7, (-10.0,), (0, 0)), (6, (-10.0, 20.0, 200.0, 0, 0), (0, 0)),
+                                    (3, (-10.0, 5, 0, 0.0, 0), (0, 0)), (3, (-10.0, 5, 1, 0.0, 1), (0, 0)),
+                                    (4, (-10.0, 20.0, 0.0, 0), (10, 0)), (5, (-10.0, 20.0, 0.0), (10, 0)),
+                                    (HELIX, (-10.0, -5.0, 0.0, 1.3, 0.0, 1), (0, 0)),
+                                    (STAR, (-20.0, -10.0, 5, 0.0, -1.0, -1.0), (0, 0)),
+                                    (DONUT, (-20.0, -10.0), (0, 0))):
+            with self.subTest(cls=cls, params=params):
+                points = [k.point for sp in shapes.read_shape(_parametric(cls, params), 3).splines for k in sp.knots]
+                _close(self, [max(abs(p[0]) for p in points), max(abs(p[1]) for p in points)], extent, "extent")
+
     def test_steps_clamped(self):
         sh = shapes.read_shape(_parametric(7, (5.0,), interp=(1000, 1, 0)), 3)
         self.assertEqual(sh.steps, shapes.MAX_STEPS)
@@ -317,9 +279,7 @@ class TestSynthetic(unittest.TestCase):
     def test_parameters_of_any_type(self):
         """Every parameter of every parametric class stored as a float, an int, a point3 or NaN gives a Shape or a
         ShapeError, never another exception: the file decides each value's type."""
-        defaults = {5: (20.0, 30.0, 3.0), 7: (10.0,), 3: (10.0, 6, 0, 0.0, 0), 4: (20.0, 40.0, 0.0, 0),
-                    6: (15.0, 30.0, 200.0, 0, 0)}
-        for cls, params in defaults.items():
+        for cls, params in DEFAULTS.items():
             for k in range(len(params)):
                 for bad in (6.5, 7, (1.0, 2.0, 3.0), float("nan"), -1e30, 1e30):
                     values = list(params)
@@ -339,6 +299,117 @@ class TestSynthetic(unittest.TestCase):
                     continue
                 self.assertTrue(0 <= sh.steps <= shapes.MAX_STEPS)
 
+    def test_helix_segments(self):
+        """The whole part of 40 x turns, the product in float32 (1.15 x 40 is 46 there), at least 1; no turn below 0."""
+        for turns, segments in ((1.15, 46), (0.35, 14), (0.7, 28), (2.5, 100), (0.026, 1), (0.024, 1), (0.0, 1),
+                                (-2.5, 1), (0.0499, 1), (0.05, 2)):
+            with self.subTest(turns=turns):
+                sh = shapes.read_shape(_parametric(HELIX, (10.0, 5.0, 20.0, turns, 0.0, 1)), 3)
+                self.assertEqual((len(sh.splines), sh.splines[0].closed, sh.issues), (1, False, ()))
+                knots = sh.splines[0].knots
+                self.assertEqual(len(knots), segments + 1)
+                self.assertEqual({(k.kind, k.segment) for k in knots}, {(shapes.CORNER, shapes.LINE)})
+                a = math.radians(360 * max(turns, 0))
+                _close(self, knots[0].point + knots[-1].point, (10, 0, 0, 5 * math.cos(a), 5 * math.sin(a), 20), "ends")
+        k = shapes.read_shape(_parametric(HELIX, (10.0, 5.0, 20.0, 0.0, 0.0, 1)), 3).splines[0].knots
+        _close(self, k[0].in_vec + k[0].out_vec + k[1].in_vec + k[1].out_vec,
+               (10, 0, 0, 10 - 5 / 3, 0, 20 / 3, 5 + 5 / 3, 0, 40 / 3, 5, 0, 20), "a third of the way")
+
+    def test_helix_without_interpolation(self):
+        """It has no such block: straight segments, whatever a slot 2 holds."""
+        block = _old_block(10.0, 5.0, 20.0, 1.0, 0.0, 1)
+        for refs in ((0, 1), (0, 1, -1), (0, 1, 2)):
+            for interp in (_old_block(9, 1, 1), _old_block((1.0, 2.0, 3.0), None)):
+                sh = shapes.read_shape(_scene(block, interp, node(HELIX, _refs(*refs))), 3)
+                self.assertEqual((sh.steps, sh.optimize, sh.adaptive, sh.issues), (0, False, False, ()))
+
+    def test_a_rendering_value_a_controller_holds_is_named(self):
+        """The default is drawn in its place: a line, when the shape renders or the switch itself is held."""
+        def issues(**held):
+            values = dict(enumerate(RENDER))
+            values.update({int(k[1:]): v for k, v in held.items()})
+            objects = _old_block(10.0, 5.0), _old_block(6, 1, 0), node(DONUT, _refs(0, 1, 2))
+            return shapes.read_shape(_scene(*objects, render=_old_block(*values.values())), 3).issues
+        ending = " animated (a controller): the default is drawn"
+        self.assertEqual(issues(_6=1), ())
+        self.assertEqual(issues(_0=None), ())  # not rendered: nothing is drawn with it
+        self.assertEqual(issues(_6=1, _0=None, _12=None), ("rendering: thickness, width" + ending,))
+        self.assertEqual(issues(_6=None, _0=None), ("rendering: Enable In Renderer" + ending,))
+        sh = shapes.read_shape(_parametric(DONUT, (10.0, 5.0), (None, 1, 0)), 3)
+        self.assertEqual((sh.steps, sh.issues), (shapes.DEFAULT_STEPS, ("interpolation: steps" + ending,)))
+
+    def test_what_a_damaged_block_lost_is_named(self):
+        """An entry without an index: its parameter is drawn with the default, the block's own issue says so."""
+        cut = node(0x0002, leaf(0x0003, b"\0"), leaf(0x0100, b"\0\0\0\0"))
+        for slot in range(3):
+            blocks = [_old_block(*RENDER), _old_block(10.0, 5.0), _old_block(6, 1, 0)]
+            blocks[slot] = _old_block(*(RENDER, (10.0, 5.0), (6, 1, 0))[slot], more=(cut,))
+            with self.subTest(slot=slot):
+                sh = shapes.read_shape(_scene(*blocks[1:], node(DONUT, _refs(0, 1, 2)), render=blocks[0]), 3)
+                self.assertEqual(len(sh.issues), 1, sh.issues)
+                self.assertIn("without an index", sh.issues[0])
+
+    def test_helix_direction_and_bias(self):
+        """Direction 1 turns counterclockwise, any other value clockwise; the bias is held to -1 .. 1."""
+        def middle(bias, direction=1):
+            sh = shapes.read_shape(_parametric(HELIX, (10.0, 10.0, 16.0, 0.5, bias, direction)), 3)
+            return sh.splines[0].knots[10]
+        _close(self, middle(0.0).point, (0, 10, 8), "bias 0")
+        for direction in (0, 2, -1):
+            _close(self, middle(0.0, direction).point, (0, -10, 8), "clockwise")
+        _close(self, [middle(b).point[2] for b in (1 / 9.0, -1 / 9.0)], (12, 4), "exponent 2")
+        for bias in (1.0, -1.0):
+            self.assertEqual(middle(bias * 7), middle(bias))
+            _close(self, [middle(bias).point[2]], [16 * (0.5 ** 10 if bias < 0 else 1 - 0.5 ** 10)], "exponent 10")
+
+    def test_a_helix_of_too_many_turns_is_refused_before_a_knot_is_made(self):
+        with mock.patch.object(shapes, "Knot", side_effect=AssertionError("a knot was made")):
+            for turns in (shapes.MAX_KNOTS / 40.0, 1e30):
+                with self.assertRaises(shapes.ShapeError) as caught:
+                    shapes.read_shape(_parametric(HELIX, (10.0, 5.0, 20.0, turns, 0.0, 1)), 3)
+                self.assertIn("more than %d knots" % shapes.MAX_KNOTS, str(caught.exception))
+
+    def test_star_points(self):
+        """3 to 100, as 3ds Max draws them, an issue names the stored count; one fillet makes two knots of its own
+        corners only."""
+        for stored, drawn in ((0, 3), (1, 3), (-7, 3), (101, 100), (1 << 30, 100), (6.5, 6)):
+            sh = shapes.read_shape(_parametric(STAR, (20.0, 10.0, stored, 0.0, 0.0, 0.0)), 3)
+            self.assertEqual((len(sh.splines[0].knots), sh.issues),
+                             (2 * drawn, ("%g points, drawn with %d" % (stored, drawn),)))
+        for fillets, kinds in (((2.0, 0.0), (1, 2)), ((0.0, 2.0), (2, 1)), ((2.0, -1.0), (1, 2)), ((2.0, 1.0), (2, 2))):
+            sh = shapes.read_shape(_parametric(STAR, (20.0, 10.0, 4, 0.0) + fillets), 3)
+            self.assertEqual((len(sh.splines[0].knots), sh.issues), (4 * sum(kinds), ()))
+        k = shapes.read_shape(_parametric(STAR, (20.0, 10.0, 4, 0.0, 0.0, 0.0)), 3).splines[0].knots
+        _close(self, k[0].point + k[1].point, (10, 0, 0, 20 / math.sqrt(2), 20 / math.sqrt(2), 0), "even at radius 2")
+        self.assertTrue(all(x.point == x.in_vec == x.out_vec for x in k))
+
+    def test_star_fillet_and_distort(self):
+        """A fillet's knots lie at its length from the corner, mirror images in the corner's radius; distort turns the
+        corners at radius 2 alone and is held to -180 .. 180."""
+        k = shapes.read_shape(_parametric(STAR, (20.0, 10.0, 4, 0.0, 0.0, 3.0)), 3).splines[0].knots
+        first, second = k[0], k[1]
+        self.assertAlmostEqual(math.dist(first.point, (10, 0, 0)), 3.0, places=5)
+        _close(self, second.point + second.in_vec + second.out_vec,
+               [c * s for p in (first.point, first.out_vec, first.in_vec) for c, s in zip(p, (1, -1, 1))], "mirrored")
+        self.assertAlmostEqual(math.dist(first.point, first.in_vec), 3 * 0.5517862, places=5)
+        self.assertAlmostEqual(math.dist((10, 0, 0), first.out_vec), 3 * (1 - 0.5517862), places=5)
+
+        def corners(distort):
+            return shapes.read_shape(_parametric(STAR, (20.0, 10.0, 4, distort, 0.0, 0.0)), 3).splines[0].knots
+        _close(self, corners(90.0)[0].point + corners(90.0)[1].point,
+               (0, 10, 0, 20 / math.sqrt(2), 20 / math.sqrt(2), 0), "distort 90")
+        self.assertEqual(corners(400.0), corners(180.0))
+        self.assertEqual(corners(-200.0), corners(-180.0))
+
+    def test_donut(self):
+        """Two circles, both counterclockwise, the larger second one too."""
+        for radii in ((30.0, 10.0), (10.0, 30.0)):
+            sh = shapes.read_shape(_parametric(DONUT, radii), 3)
+            self.assertEqual([sp.closed for sp in sh.splines], [True, True])
+            for sp, r in zip(sh.splines, radii):
+                self.assertEqual(sp, shapes.read_shape(_parametric(7, (r,)), 3).splines[0])
+                _close(self, sp.knots[1].point, (0, r, 0), "counterclockwise")
+
     def test_float_sides_and_point3_radius(self):
         sh = shapes.read_shape(_parametric(3, (10.0, 6.5, 0, 0.0, 1)), 3)
         self.assertEqual((len(sh.splines[0].knots), len(sh.issues)), (6, 1))
@@ -357,6 +428,20 @@ class TestSynthetic(unittest.TestCase):
         with self.assertRaises(shapes.ChunkError) as caught:
             shapes._ellipse(shapes._Params(Block()), [])
         self.assertIn("animated", str(caught.exception))
+
+    def test_a_parameter_an_old_block_has_no_value_for_is_refused(self):
+        """An old ParamBlock gives None for a parameter a controller holds, as for one not stored: a shape would be
+        drawn with 0 in its place. One not stored keeps its default."""
+        for cls, params in DEFAULTS.items():
+            for k in range(len(params)):
+                with self.subTest(cls=cls, index=k), self.assertRaises(shapes.ShapeError) as caught:
+                    shapes.read_shape(_parametric(cls, params[:k] + (None,) + params[k + 1:]), 3)
+                self.assertIn("parameter %d is animated (a controller)" % k, str(caught.exception))
+        self.assertEqual(shapes.read_shape(_parametric(5, (20.0, 30.0)), 3).issues, ())
+        cut = shapes.pblock.ParamBlock({0: (0, None)})
+        with self.assertRaises(shapes.ChunkError) as caught:
+            shapes._values(cut)
+        self.assertEqual(str(caught.exception), "parameter 0 has no value")
 
     def test_rendering_values_of_any_type(self):
         """A rendering value that is no number keeps 3ds Max's default: the shape is still read."""
@@ -381,16 +466,6 @@ class TestSynthetic(unittest.TestCase):
         _close(self, [c for k in sh.splines[0].knots for c in k.point[:2]],
                [0, 10, 10 * math.cos(math.radians(30)), 5, 10 * math.cos(math.radians(30)), -5, 0, -10], "reversed")
         self.assertFalse(sh.splines[0].closed)
-
-
-def _children(body):
-    """The chunks of a container payload, as bytes, in order."""
-    out, pos = [], 0
-    while pos < len(body):
-        size = struct.unpack_from("<I", body, pos + 2)[0] & 0x7FFFFFFF
-        out.append(body[pos:pos + size])
-        pos += size
-    return out
 
 
 if __name__ == "__main__":
