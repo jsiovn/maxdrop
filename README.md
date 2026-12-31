@@ -30,7 +30,8 @@ scene was downloaded as. Blender 4.2 or newer; tested on 4.2 LTS, 4.5 LTS and 5.
   Boolean modifier where MaxDrop can build its operands.
 - **UVW Map** (planar, box, cylindrical, spherical) applied to its map channel, and **TurboSmooth, MeshSmooth, Shell
   and Symmetry** kept as Subdivision Surface, Solidify and Mirror modifiers.
-- **Smooth, Edit Spline, Edit Mesh, Edit Poly** (its moves, material IDs, smoothing, flips and deletes), **FFD
+- **Smooth, Material** (one material ID on every face below it)**, Edit Spline, Edit Mesh, Edit Poly** (its moves,
+  material IDs, smoothing, flips and deletes), **FFD
   2x2x2, 3x3x3, 4x4x4, FFD(box), FFD(cyl), XForm** and **Attribute Holder** applied as 3ds Max evaluates the stack,
   from the bottom up to the first modifier MaxDrop does not apply; **Noise** approximated (3ds Max's size and
   character, not the same spots); **Skin** and **Morpher** passed (the mesh at rest) so that what sits above them is
