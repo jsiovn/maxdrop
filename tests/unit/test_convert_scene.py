@@ -238,7 +238,7 @@ class Fixtures(unittest.TestCase):
                                          BUILT_BELOW[o["name"]], "%s %s" % (name, node.name))
                     elif name in JOINED and any(c.kind == "SUBSURF" for c in node.converted):
                         pass  # its triangles joined: test_polygons.py, test_displace_rules.py
-                    elif primitive and o["modifiers"]:  # 3ds Max's counts are after the TurboSmooth
+                    elif primitive and o["modifiers"] and not node.applied:  # 3ds Max's counts after the TurboSmooth
                         self.assertTrue(node.converted, "%s %s" % (name, node.name))
                     elif extruded or primitive:  # 3ds Max's counts are of triangles, after converted modifiers
                         if not node.converted:

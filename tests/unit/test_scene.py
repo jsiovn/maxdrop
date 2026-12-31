@@ -743,7 +743,8 @@ class TestFixtures(unittest.TestCase):
                  "FixtureCrnDaySun.Target": 0x4800,  # corona_environment: its CoronaSun's target
                  "FixtureDVMtlInstB": 0,  # displacement_vray: an instance
                  "FixtureVoxProxyAInst": 0,  # proxy_voxels: an instance
-                 "FixtureGeoPairInst": 0}  # corona_proxy: an instance
+                 "FixtureGeoPairInst": 0,  # corona_proxy: an instance
+                 "FixtureMatInstB": 0}  # stack_material: an instance (shares its base and Material modifier)
         heads = {"Node": 16, "RootNode": 16, "Texmaps": 48, "Bezier Float": 2, "Bezier Scale": 2, "Bezier Color": 2,
                  "Bezier Position": 2, "Smooth Rotation": 2, "Linear Float": 2, "Linear Position": 2,
                  "Linear Rotation": 2, "Linear Scale": 2, "TCB Float": 2, "TCB Position": 2, "TCB Rotation": 2,

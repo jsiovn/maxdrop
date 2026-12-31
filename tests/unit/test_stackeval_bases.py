@@ -124,6 +124,7 @@ class StackBases(unittest.TestCase):
 # probed meshes are cut so after their vertices moved: the diagonals stay
 CUT_NODES = {"stack_bases": 3, "stack_contexts": 4, "stack_deform": 12, "stack_edits": 3, "stack_epoly": 17,
              "stack_ffd": 10, "stack_ffd_b": 5, "stack_ffd_c": 4,
+             "stack_material": 10,  # its Editable Poly boxes (the Material leaves the geometry, so eval cuts as the base)
              "stack_noise": 8, "stack_rest": 7, "stack_rest_b": 8, "stack_select": 10, "stack_smoothed": 1,
              "stack_soft": 4,
              "stack_xform": 12, "stack_epoly_b": 4}

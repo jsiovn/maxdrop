@@ -41,7 +41,9 @@ if _PKG not in sys.modules:
     sys.modules[_PKG] = _pkg
 conv = importlib.import_module(_PKG + ".convert.scene")
 stackeval = importlib.import_module(_PKG + ".convert.stackeval")
+stackeval_base = importlib.import_module(_PKG + ".convert.stackeval.base")
 smooth = importlib.import_module(_PKG + ".convert.stackeval.smooth")
+material = importlib.import_module(_PKG + ".convert.stackeval.material")
 edit_mesh = importlib.import_module(_PKG + ".convert.stackeval.edit_mesh")
 edit_spline = importlib.import_module(_PKG + ".convert.stackeval.edit_spline")
 edit_poly = importlib.import_module(_PKG + ".convert.stackeval.edit_poly")
@@ -123,6 +125,33 @@ def smooth_modifier(auto=1, threshold=0.5235987901687622, bits=0, indirect=0, in
     return reader_modifiers.Modifier(index, classids.SMOOTH, classids.SC_OSMODIFIER, "Smooth", True, True, True,
                                      reader_modifiers.Context(tm, None), {0: FakeBlock(values)} if blocks is None
                                      else blocks, {}, {}, None, 100, False, 0)
+
+
+class FakeLegacyBlock:
+    """An old ParamBlock stand-in: get(i) from a values dict, controller(i) from a controllers dict (its slot, or
+    None); a parameter absent from both reads as not stored."""
+
+    def __init__(self, values, controllers=None):
+        self.values = values
+        self.controllers = controllers or {}
+
+    def get(self, i, default=None):
+        value = self.values.get(i)
+        return default if value is None else value
+
+    def controller(self, i):
+        return self.controllers.get(i)
+
+
+def material_modifier(mat_id=1, index=9, context=None, legacy=None):
+    """A reader Modifier of class Material: the 1-based panel ID in legacy[0] parameter 0, identity context by
+    default. legacy overrides the legacy dict (for the no-block, not-stored and animated cases)."""
+    tm = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))
+    ctx = reader_modifiers.Context(tm, None) if context is None else context
+    if legacy is None:
+        legacy = {0: FakeLegacyBlock({0: mat_id})}
+    return reader_modifiers.Modifier(index, classids.MATERIAL_MODIFIER, classids.SC_OSMODIFIER, "Material",
+                                     True, True, True, ctx, {}, legacy, {}, None, 100, False, 0)
 
 
 def edits_mesh_nodes():

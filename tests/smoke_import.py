@@ -74,6 +74,7 @@ SHAPE_EVALUATED = {("0x00000060", "0x00000000")}
 EVALUATED = {("0x000f8613", "0x00000000"), ("0x00000050", "0x00000000"), ("0x79aa6e1d", "0x71a075b7"),
              ("0x21325596", "0x2cd10bd0"), ("0x21325596", "0x2cd10bd9"), ("0x21325596", "0x2cd10bd8"),
              ("0x25215824", "0x00000000")}
+EVALUATED.add(("0x000f8612", "0x00000000"))  # Material: one material ID per face (convert/stackeval/material.py)
 # Attribute Holder: it changes nothing, applied (convert/stackeval/rest.py)
 EVALUATED.add(("0x6335c722", "0x86dab700"))
 NOISE = ("0xf997b124", "0x00000000")
@@ -134,6 +135,9 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # mesh), the Edit Meshes on a Box, the one moving an extrusion's vertices and the Edit Poly on a
                   # Box refused
                   "stack_bases.max": 6,
+                  # stack_material: FixtureMatAnim's animated ID refused, the Material above a converted TurboSmooth,
+                  # Shell and Symmetry not applied
+                  "stack_material.max": 4,
                   "stack_select.max": 0,  # stack_select: its modifiers applied, on the selection a Sub node passes up
                   "stack_emesh.max": 0,  # stack_emesh: every Edit Mesh applied
                   "stack_ffd.max": 0,  # stack_ffd: every FFD applied, and the UVW Maps above them

@@ -53,6 +53,7 @@ FLOORS = {"vray_lights": 0, "vray_dome": 60, "lights_standard": 10, "lights_phot
           "stack_contexts": 170,
           "stack_bases": 170,
           "stack_select": 170,
+          "stack_material": 2800,  # a Multi/Sub-Object of 16 Standard sub-materials
           "stack_emesh": 170,
           "stack_ffd": 170,
           "stack_ffd_b": 170,

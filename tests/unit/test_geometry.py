@@ -757,8 +757,8 @@ class SubObjectTest(unittest.TestCase):
 
     def test_every_other_fixture_at_object_level(self):
         for path in FIXTURES:
-            if os.path.basename(path) in ("stack_select.max", "stack_soft.max"):
-                continue
+            if os.path.basename(path) in ("stack_select.max", "stack_soft.max", "stack_material.max"):
+                continue  # stack_material: FixtureMatSel's base keeps a face selection for the Material above it
             for entry, m in _meshes(path):
                 if m is not None:
                     self.assertEqual((m.subobject.level, m.subobject.error), (geometry.OBJECT, None),

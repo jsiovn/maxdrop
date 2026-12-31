@@ -90,6 +90,9 @@ UV_LAYERS = {
                                                                "FixtureBaseEMeshExtrudeVerts": [],
                                                                "FixtureBaseEMeshExtrudeDelete": [],
                                                                "FixtureBaseEMeshExtrudeMatID": []}),
+    # boxes, an Editable Mesh, a primitive and an extrusion; the Material modifier keeps the stored channel. Its
+    # Rectangle under an Extrude makes no mapping (Generate Mapping Coords off); the others have channel 1
+    "stack_material": collections.defaultdict(lambda: ["UVMap"], {"FixtureMatExtrude": []}),
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
@@ -194,7 +197,10 @@ SHARP_EDGES_EXTRUDE = {"FixtureExtRect": 4 * 2 + 8, "FixtureExtL": 6 + 12, "Fixt
                        "FixtureCapExtGridHole": 0, "FixtureCapExtCircle": 0, "FixtureCapExtDown": 0,
                        "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0,
                        # parametric_objects: the letters A, I and O, as many as 3ds Max has (hard_edges of its sidecar)
-                       "FixtureTextExtrude": 135}
+                       "FixtureTextExtrude": 135,
+                       # stack_material: a Rectangle extruded to a closed box, a group per side, the Material above it
+                       # applied (its ID changes no edge)
+                       "FixtureMatExtrude": 12}
 # uvwmap: boxes of 3 x 2 x 2 segments, a group per side: 28 edges; the cylinder's two rims; the sphere is smooth
 SHARP_EDGES_UVWMAP = {"FixtureUVWCyl": 32, "FixtureUVWSphere": 0, "FixtureUVWSharedB": SHARP_EDGES_POLY_BOX,
                       # uvwmap_oblique: smooth spheres, the rims of a 10-sided cylinder
@@ -338,6 +344,12 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is applied under its turned and moved context,
           # and so are the UVW Maps above the meshes; the Edit Spline pair's stays a curve
           "stack_contexts": ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
+          # stack_material: FixtureMatAnim's animated ID refused; the Material above a converted TurboSmooth, Shell or
+          # Symmetry not applied (its ID would set the base mesh below the conversion, which MaxDrop does not do)
+          "stack_material": ["modifiers: Material above Shell is not applied",
+                             "modifiers: Material above Symmetry is not applied",
+                             "modifiers: Material above TurboSmooth is not applied",
+                             "modifiers: Material not applied: its material ID is animated (a controller)"],
           # stack_bases: its Smooths are applied but FixtureBaseSmoothMeshIndirect's (prevent indirect smoothing on a
           # triangle mesh is open), its Edit Meshes on an Editable Poly and its Edit Polys on an Editable Mesh or an
           # Editable Poly with a dead vertex too, and the Edit Meshes on an extrusion's side faces; those on a Box (3ds
@@ -484,6 +496,9 @@ SHARP_EDGES_SMOOTHED = {"FixtureSmooth": 0, "FixtureTurbo": 0, "FixtureTurboOne"
                         "FixtureOrder": 0, "FixtureTurboSymHalf": 0}
 # displacement_vray, displacement_corona: a TurboSmooth above a displacement modifier
 SHARP_EDGES_SMOOTHED.update({"FixtureDVTurbo": 0, "FixtureDVRelTurbo": 0, "FixtureDCTurbo": 0})
+# stack_material: a box below a TurboSmooth (Smooth Result), a Material above it unapplied (the Symmetry and Shell nodes
+# keep the box's groups: the default 12)
+SHARP_EDGES_SMOOTHED.update({"FixtureMatTurbo": 0})
 # stack_deform: boxes of 4 x 4 x 4 segments, a group per side: every edge of the box, 12 x 4
 SHARP_EDGES_SEGMENTED_BOX = 48
 # stack_deform's Smooth nodes (raised tops): auto smooth the box's edges, prevent indirect two more, the bits none

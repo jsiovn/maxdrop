@@ -80,6 +80,8 @@ UV_LAYERS = {  # mapcoords:true in the script gives channel 1; kept literal: tes
     "stack_contexts": ["UVMap"],  # its shared Edit Meshes and Edit Polys are applied (the UVW Maps above too)
     # else UVMap; the extrusions: EXTRUDE_UV_LAYERS
     "stack_bases": {"FixtureBaseSmoothMesh": [], "FixtureBaseSmoothMeshIndirect": []},
+    # else UVMap; the Rectangle under an Extrude makes no mapping (Generate Mapping Coords off): EXTRUDE_UV_LAYERS
+    "stack_material": {"FixtureMatExtrude": []},
     "stack_select": ["UVMap"],  # boxes; its FFDs, Smooths, Edit Meshes and Edit Polys are applied
     "stack_emesh": ["UVMap"],  # boxes; its Edit Meshes are applied, channel 1 with the made faces' map faces
     "stack_ffd": ["UVMap"],  # boxes; its FFD 3x3x3s, 4x4x4s and FFD(box)s applied (the UVW Maps above too)
@@ -196,6 +198,9 @@ SHARP_EDGES = {"editable_mesh": 8, "modifier_pivot": {"FixtureSmooth": 0, None: 
                # boxes of 2 x 2 x 2 segments; the Smooth Sub nodes' Smooth acts on the selected faces alone, as
                # 3ds Max's (14 hard edges: between the selection's two sides and around it)
                "stack_select": {"FixtureSelPolyFaceSmoothSub": 14, "FixtureSelMeshFaceSmoothSub": 14, None: 24},
+               # one-segment boxes, a group per side (the Material changes no edge); FixtureMatTurbo's TurboSmooth
+               # (Smooth Result) above the unapplied Material none
+               "stack_material": {"FixtureMatTurbo": 0, None: 12},
                # boxes of 2 x 2 x 2 segments, a group per side; its Edit Meshes applied: 3ds Max's hard edges (its
                # sidecar's) where an edit changes them
                "stack_emesh": {"FixtureEMVertDelete": 20, "FixtureEMVertDeleteMove": 21, "FixtureEMWeld": 23,
@@ -593,7 +598,8 @@ EXTRUDE_SHARP_EDGES = {"FixtureExtRect": 16, "FixtureExtL": 18, "FixtureExtHole"
                        "FixtureCapExtMorph": 0, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 0,
                        "FixtureCapExtGridHole": 0, "FixtureCapExtCircle": 0, "FixtureCapExtDown": 0,
                        "FixtureCapExtGridDown": 0, "FixtureCapExtIslands": 0, "FixtureCapExtGridIslands": 0,
-                       "FixtureTextExtrude": 135}  # parametric_objects: the letters A, I and O
+                       "FixtureTextExtrude": 135,  # parametric_objects: the letters A, I and O
+                       "FixtureMatExtrude": 12}  # stack_material: a Rectangle extruded to a closed box
 EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "FixtureExtIsland": 2,
                  "FixtureExtOpen": None, "FixtureExtMirror": 2, "FixtureExtAdaptive": 2, "FixtureExtShapeIDs": 0,
                  "FixtureExtShapeIDsRect": 2, "FixtureUVWExtrude": 2, "FixturePieRevExt": 2,
@@ -609,7 +615,8 @@ EXTRUDE_EULER = {"FixtureExtRect": 2, "FixtureExtL": 2, "FixtureExtHole": 0, "Fi
                  "FixtureCapExtMorph": 2, "FixtureCapExtHole": 0, "FixtureCapExtGrid": 2, "FixtureCapExtGridHole": 0,
                  "FixtureCapExtCircle": None, "FixtureCapExtDown": 2, "FixtureCapExtGridDown": 2,
                  "FixtureCapExtIslands": 4, "FixtureCapExtGridIslands": 4,
-                 "FixtureTextExtrude": 2}  # parametric_objects: A and O 0 each (a hole), I 2
+                 "FixtureTextExtrude": 2,  # parametric_objects: A and O 0 each (a hole), I 2
+                 "FixtureMatExtrude": 2}  # stack_material: a closed box
 # stack_bases: the extrusion under an Edit Mesh whose moves are refused (3ds Max's triangles of the caps are not
 # known), the oracle's values after it: the checks it changes (the moved vertices the box)
 EXTRUDE_BELOW_EDITS = {"FixtureBaseEMeshExtrudeVerts": {"box"}}

@@ -109,6 +109,16 @@ def _above(scene, rest, issues, node):
                        (_class_name(scene, rest[0].index) or "another modifier")))
 
 
+def _material_above(scene, rest, issues, node):
+    """The issue of a Material modifier in rest (the modifiers above the run): it is not applied, so the one material
+    ID it would give every face below it is not set and the mesh keeps the IDs below. Applying it would mean writing
+    the ID onto the base mesh under the converted modifiers between it and the run, a change MaxDrop does not make
+    (docs/FORMAT.md "The Material modifier"); its sub-materials still load."""
+    if any(stackeval.is_material(m) for m in rest):
+        issues.append((node, "modifiers: Material above %s is not applied" %
+                       (_class_name(scene, rest[0].index) or "another modifier")))
+
+
 def _offset(t, i):
     """Node i's object offset (a reader matrix), None for the identity."""
     offset = t.offset(i)
