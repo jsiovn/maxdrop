@@ -686,6 +686,37 @@ def check_pro_boolean(path):
           got == [{1: "FixtureGrey", 2: "FixtureRed"}[f["mat"]] for f in faces], "%s %s" % (slots, got))
 
 
+# stack_material: the nodes whose whole stack MaxDrop evaluates, so their built per-face material IDs are 3ds Max's
+# (FixtureMatUnderTurbo applies the Material below a TurboSmooth, checked apart: its built mesh is the base box)
+MATERIAL_EVALUATED = ("FixtureMatPoly", "FixtureMatMesh", "FixtureMatPrim", "FixtureMatExtrude", "FixtureMatSel",
+                      "FixtureMatTwo", "FixtureMatUVWAbove", "FixtureMatUVWBelow", "FixtureMatOff", "FixtureMatBig",
+                      "FixtureMatInstA", "FixtureMatInstB")
+
+
+def check_material_modifier(path):
+    """stack_material: each built face resolves, through its object's (compacted) material slots, to the sub-material
+    its 3ds Max ID names (FixtureMatIDNN) -- so the Material modifier's one ID per face reaches Blender on the right
+    sub, not a wrong one. The wanted names come from the sidecar's own per-triangle IDs (3ds Max's, not MaxDrop's
+    slots), triangle-weighted (len(verts) - 2) to a MaxDrop polygon's triangles. FixtureMatUnderTurbo's Material is
+    applied below a TurboSmooth, so its built mesh is the base box: only the set of sub-materials can equal the
+    subdivided sidecar's."""
+    with open(path[:-4] + ".eval.jsonl", encoding="utf-8") as f:
+        records = {d["name"]: d for d in map(json.loads, f)}
+    for name in MATERIAL_EVALUATED:
+        ob = bpy.data.objects[name]
+        got = collections.Counter()
+        for p in ob.data.polygons:
+            got[ob.material_slots[p.material_index].material.name] += len(p.vertices) - 2
+        want = collections.Counter("FixtureMatID%02d" % m for m in records[name]["eval"]["mat"])
+        check("stack_material/%s: faces on the sub-materials of 3ds Max's IDs" % name, got == want,
+              "%s vs %s" % (dict(got), dict(want)))
+    ob = bpy.data.objects["FixtureMatUnderTurbo"]
+    got = {ob.material_slots[p.material_index].material.name for p in ob.data.polygons}
+    want = {"FixtureMatID%02d" % m for m in records["FixtureMatUnderTurbo"]["eval"]["mat"]}
+    check("stack_material/FixtureMatUnderTurbo: the Material's sub-material below a TurboSmooth reaches Blender",
+          got == want, "%s vs %s" % (sorted(got), sorted(want)))
+
+
 def check_lookat(path, desc, obs, nodes, meters):
     """lookat: the Target objects are empties, not placeholders; by default nothing is constrained (the rotation is
     baked, checked with every world matrix above). With Keep Targets each node whose Look At a Track To can follow

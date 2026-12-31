@@ -21,8 +21,8 @@ from .tables import (
 from .nodes import _irs, described
 from .checks_booleans import check_booleans
 from .checks_objects import (
-    check_camera, check_converted, check_curve, check_extruded, check_lookat, check_modifier_pivot, check_plane,
-    check_points, check_pro_boolean, check_render, check_shapes_more, edited_shape,
+    check_camera, check_converted, check_curve, check_extruded, check_lookat, check_material_modifier,
+    check_modifier_pivot, check_plane, check_points, check_pro_boolean, check_render, check_shapes_more, edited_shape,
 )
 from .checks_lights import check_dome, check_emitter, check_light, check_light_strength, check_spread
 from .checks_maps import check_fixture_materials, check_wrappers_report
@@ -245,6 +245,8 @@ def run_fixture(path, modules):
         check("instances: four objects share one mesh, the copy has its own", users == [1, 4], str(users))
     if name == "modifier_pivot":
         check_modifier_pivot(obs, meters)
+    if name == "stack_material":
+        check_material_modifier(path)
     if name == "compounds_helpers":
         check_points(path, desc, obs, nodes, meters)
         check_pro_boolean(path)

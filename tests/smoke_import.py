@@ -117,6 +117,9 @@ REFUSED.update({"FixtureSharedA": NOISE, "FixtureSharedB": NOISE})
 # stack_soft: an FFD 2x2x2 above a soft selection (its weights are not measured)
 FFD_2X2X2 = ("0x21325596", "0x2cd10bd0")
 REFUSED.update({"FixtureSoft%sVertFFDSoft" % k: FFD_2X2X2 for k in ("Poly", "Mesh", "EMesh", "EPoly")})
+# stack_material: the Material with an animated ID is refused (convert/stackeval/material.py), so it is not applied
+MATERIAL = ("0x000f8612", "0x00000000")
+REFUSED["FixtureMatAnim"] = MATERIAL
 FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3, "vray_dome.max": 1, "lookat.max": 1,
                   "lights_standard.max": 14, "lights_photometric.max": 11, "cameras.max": 1,
                   "stack_shell.max": 3,  # stack_shell: three Shell rims Blender cannot match
