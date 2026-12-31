@@ -138,9 +138,9 @@ FIXTURE_ISSUES = {"uvwmap.max": 2, "stack_convert.max": 1, "vray_lights.max": 3,
                   # mesh), the Edit Meshes on a Box, the one moving an extrusion's vertices and the Edit Poly on a
                   # Box refused
                   "stack_bases.max": 6,
-                  # stack_material: FixtureMatAnim's animated ID refused, the Material above a converted TurboSmooth,
-                  # Shell and Symmetry not applied
-                  "stack_material.max": 4,
+                  # stack_material: FixtureMatAnim's animated ID is refused (one issue line). A Material above a
+                  # converted TurboSmooth/Shell/Symmetry is not applied, but adds no issue line -- only the class tally.
+                  "stack_material.max": 1,
                   "stack_select.max": 0,  # stack_select: its modifiers applied, on the selection a Sub node passes up
                   "stack_emesh.max": 0,  # stack_emesh: every Edit Mesh applied
                   "stack_ffd.max": 0,  # stack_ffd: every FFD applied, and the UVW Maps above them

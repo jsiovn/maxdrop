@@ -127,8 +127,10 @@ class Key(unittest.TestCase):
         self.assertEqual(material.key(material_modifier(index=9, legacy={})), (9, None))
 
     def test_registry_uses_the_key(self):
-        # stackeval.key_part (what the scene walk puts in the mesh key) must route through material.key, so two
-        # instanced contexts of one Material share a mesh: the registration carries key=material.key
+        # stackeval.key_part (what the scene walk puts in the mesh key) must route through material.key, so one
+        # Material at two contexts gives one mesh: the registration carries key=material.key. The two contexts here
+        # are synthetic -- a real instanced or referenced Material was measured to share one context (module
+        # docstring), which the default key shares too, so only this hand-built pair tells the key from the default.
         a = reader_modifiers.Context(((2.0, 0, 0, 0), (0, 1.0, 0, 0), (0, 0, 1.0, 0), (5.0, 6.0, 7.0, 1.0)), None)
         b = reader_modifiers.Context(((1.0, 0, 0, 0), (0, 1.0, 0, 0), (0, 0, 1.0, 0), (0, 0, 0, 1.0)), None)
         self.assertEqual(stackeval.key_part(material_modifier(mat_id=2, index=9, context=a)),

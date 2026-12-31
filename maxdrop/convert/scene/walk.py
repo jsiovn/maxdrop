@@ -25,8 +25,8 @@ from .helpers import _point, build_planes, ON_PLANE
 from .booleans import Booleans, is_boolean
 from .stack import (
     _above, _class_name, _converted, _described, _displacements, _evaluated, _extruded, _Extrusions, _layer,
-    _layer_descriptions, _mapped_mesh, _material_above, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest,
-    _Runs, _shaped, _split,
+    _layer_descriptions, _mapped_mesh, _name_zeroed, _not_extruded, _offset, _out_of_sight, _rest, _Runs, _shaped,
+    _split,
 )
 from .rims import _lowered, _mirrors, _name_rim, _name_seam, _rim, _rim_mirrors, _seam, _shading, _unit
 from .smoothed import _below
@@ -129,7 +129,6 @@ def describe(scene, meters=1.0, unit=None, convert_modifiers=True, assets=None, 
                     offset = _offset(t, i)
                     ran = _extruded(scene, desc, extrusions, runs, mapped, base, ext, run, i, offset, meters, ranges,
                                     shaped)
-                    _material_above(scene, rest, desc.issues, i)  # rest: the modifiers above the run
                     rest = _rest(run, ran, rest)
                     _above(scene, rest, desc.issues, i)
                     if ran is not None:  # its modifiers' issues are named on a node whose Extrude is made
@@ -363,7 +362,6 @@ def _on_base(scene, desc, runs, mapped, ranges, told, node, name, run, rest, off
     """The _Made of node's mesh on the convert.stackeval Carrier carrier of its base, mesh key key, under the modifiers
     run and rest (_evaluated); room is _described's."""
     ran = _mapped_mesh(scene, desc, runs, mapped, key, carrier, run, node, offset, meters, ranges)
-    _material_above(scene, rest, desc.issues, node)  # rest: the modifiers above the run (not a refused run tail)
     rest = _rest(run, ran, rest)
     _above(scene, rest, desc.issues, node)
     if ran is None or ran.carrier is None:

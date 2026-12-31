@@ -77,8 +77,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   sub-material of a Multi/Sub-Object material shows), or, above a sub-object face selection, the selected faces
   alone. It was not evaluated: faces kept the IDs below it, the wrong sub-materials showed, and every modifier above
   it was dropped. A TurboSmooth, Shell or Symmetry above an applied Material is now kept as a Blender modifier.
-  Refused, each a line in the report: an animated material ID, an ID the file does not store, and a Material above a
-  modifier that becomes a Blender modifier (its sub-material still loads).
+  Refused, each a line in the report: an animated material ID, and an ID the file does not store or is not a whole
+  number. A Material above a modifier that becomes a Blender modifier is also not applied (its sub-material still
+  loads), counted like any unapplied modifier in the report's "Modifiers not applied" tally.
 
 ### Changed
 

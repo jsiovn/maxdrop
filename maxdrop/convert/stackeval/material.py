@@ -8,23 +8,25 @@ sub-object face selection, on the selected faces alone; no vertex moved, no face
 The ID is parameter 0 of the old ParamBlock in reference slot 0 (Modifier.legacy[0], not Modifier.blocks). It is the
 1-based number the modifier's panel shows; MaxDrop stores material IDs zero-based (reader.geometry: 3ds Max shows 1 for
 0), so the zero-based ID is the stored number minus one, clamped to a uint16: 3ds Max clamps a number below 1 to 1 and
-one above 65536 to 65536 (stack_material, measured against snapshotAsMesh's getFaceMatID), never refusing an integer, so
-MaxDrop clamps too. Above a face selection (base.selected) the selected faces take the ID and the others keep theirs;
-refused where selected() refuses (another level, a selection no fixture shows, a context that is not the selection's).
+one above 65536 to 65536 (probed in a scratch scene, not the committed fixture, whose IDs are all in range), never
+refusing an integer, so MaxDrop clamps too. Above a face selection (base.selected) the selected faces take the ID and
+the others keep theirs; refused where selected() refuses (another level, a selection no fixture shows, a context that
+is not the selection's).
 
 Its result does not depend on the modifier's context while nothing is selected below (the modifier reads nothing from
-it), so the mesh key is the modifier's index and its ID, never its context (key): nodes that reach one base and one
-Material modifier at several contexts (a referenced or instanced modifier) share one mesh, where the default key part,
-which carries the context matrix and box, would split them into one mesh each. test_stackeval_material.py's
-test_registry_uses_the_key pins that the registration carries this key. Above a face selection selected() does use the
-context, so a cached mesh can reach a node whose context would be judged otherwise; the applied result is the same for
-all of them (the selection is the base's), never a wrong ID.
+it), so the mesh key is the modifier's index and its ID, never its context (key). This is kept on the bead's word, to
+share a base-and-Material mesh across nodes whatever their context; a real instanced or referenced Material was
+measured to reach one base at one shared context (object space, so moving a node does not change it), which the default
+key part shares too, so no committed fixture tells this key from the default. test_stackeval_material.py's
+test_registry_uses_the_key pins the registration synthetically, with two hand-built contexts. Above a face selection
+selected() does use the context, so a cached mesh can reach a node whose context would be judged otherwise; the applied
+result is the same for all of them (the selection is the base's), never a wrong ID.
 
 Refused: no old block in slot 0, parameter 0 not stored, an animated ID (a controller on parameter 0), a value that is
 not a whole number, or a mesh below of no kind a rule knows (a proxy or a class read beside the meshes: not measured).
 No bpy; numpy is imported when a mesh is evaluated.
 """
-from ...reader import classids, geometry
+from ...reader import geometry
 from .base import (EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, FACE, PRIMITIVE, Refused, selected, TRIANGULATED)
 
 SLOT_BLOCK = 0  # the old ParamBlock in reference slot 0
@@ -34,11 +36,6 @@ MAX_ID = 0xFFFF  # material IDs are a uint16 per face (reader.geometry)
 # geometry, so the rule measured on these four (stack_material) is the same on triangles an Edit Mesh passes on; a
 # carrier of no kind (a proxy's mesh, a class read beside the meshes) is left to its report line
 APPLIED = (EDITABLE_POLY, EDITABLE_MESH, PRIMITIVE, EXTRUSION, TRIANGULATED)
-
-
-def is_material(modifier):
-    """Whether a reader Modifier is a Material modifier (dispatch on its ClassID, never its name)."""
-    return modifier.superclass == classids.SC_OSMODIFIER and modifier.class_id == classids.MATERIAL_MODIFIER
 
 
 def read_id(modifier):
@@ -77,8 +74,8 @@ def evaluate(_scene, modifier, carrier):
 
 
 def key(modifier):
-    """The modifier's mesh-key part: its index and its resolved ID (None when refused), never its context, so that
-    instances at several contexts share one mesh (the module docstring)."""
+    """The modifier's mesh-key part: its index and its resolved ID (None when refused), never its context, so that a
+    shared Material gives one mesh whatever each node's context (the module docstring: kept on the bead's word)."""
     try:
         value = read_id(modifier)
     except Refused:

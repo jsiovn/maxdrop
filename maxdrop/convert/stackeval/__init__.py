@@ -61,7 +61,6 @@ from .base import (  # noqa: F401  (the package's names)
     Carrier, EDITABLE_MESH, EDITABLE_POLY, EXTRUSION, FACE, of_base, of_mesh, order_of, POLYGONS, PRIMITIVE, Refused,
     selected, Selected, SUB_OBJECT, TRIANGLES, TRIANGULATED, Unknown, VERTEX,
 )
-from .material import is_material  # noqa: F401
 from .selection import passed  # noqa: F401
 
 

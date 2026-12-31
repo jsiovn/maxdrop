@@ -344,12 +344,10 @@ ISSUES = {"uvwmap": ["uvw map: a UVW Map above Bend is not evaluated",
           # stack_contexts: every Edit Spline, Edit Mesh and Edit Poly is applied under its turned and moved context,
           # and so are the UVW Maps above the meshes; the Edit Spline pair's stays a curve
           "stack_contexts": ["uvw map: a UVW Map above a shape is not evaluated: the shape is a curve"] * 2,
-          # stack_material: FixtureMatAnim's animated ID refused; the Material above a converted TurboSmooth, Shell or
-          # Symmetry not applied (its ID would set the base mesh below the conversion, which MaxDrop does not do)
-          "stack_material": ["modifiers: Material above Shell is not applied",
-                             "modifiers: Material above Symmetry is not applied",
-                             "modifiers: Material above TurboSmooth is not applied",
-                             "modifiers: Material not applied: its material ID is animated (a controller)"],
+          # stack_material: FixtureMatAnim's animated ID is refused (one line). A Material above a converted TurboSmooth,
+          # Shell or Symmetry is not applied either, but it needs no line of its own: it is counted in the report's
+          # "Modifiers not applied" class tally like any unapplied modifier (the bead keeps that, no per-node line).
+          "stack_material": ["modifiers: Material not applied: its material ID is animated (a controller)"],
           # stack_bases: its Smooths are applied but FixtureBaseSmoothMeshIndirect's (prevent indirect smoothing on a
           # triangle mesh is open), its Edit Meshes on an Editable Poly and its Edit Polys on an Editable Mesh or an
           # Editable Poly with a dead vertex too, and the Edit Meshes on an extrusion's side faces; those on a Box (3ds

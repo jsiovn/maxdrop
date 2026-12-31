@@ -220,12 +220,14 @@ Max's evaluated mesh (`snapshotAsMesh`: vertices, triangles, smoothing groups an
 The Material modifier (ClassID `0x000F8612`, superclass `0x810`) keeps the old ParamBlock in reference slot 0; its
 parameter 0 is the material ID the panel shows, a 1-based integer (animated: parameter 0 reads back as not stored with
 a controller on it). `getFaceMatID` is 1-based and MaxDrop stores material IDs zero-based, so MaxDrop's ID is the
-panel value minus one, clamped to a `uint16` (3ds Max clamps an out-of-range integer, never refusing it). The modifier
-gives every face below it that one ID, or, above a sub-object face selection passed up, the selected faces alone (the
-others keep theirs); `convert/stackeval/material.py` evaluates it, on any base the run reaches (a primitive and an
-Extrude included). A Material above a modifier converted to a Blender modifier (TurboSmooth, MeshSmooth, Shell,
-Symmetry) is not applied: 3ds Max writes the ID onto the mesh below the conversion, which MaxDrop does not do (a line
-in the report; the sub-material still loads).
+panel value minus one (the fixture's IDs 1, 2 and 12 become 0, 1, 11), stored in a `uint16`. An out-of-range value is
+clamped, which the committed fixture does not exercise: a scratch probe saw 3ds Max clamp such an integer and never
+refuse it, so MaxDrop clamps too. The modifier gives every face below it that one ID, or, above a sub-object face
+selection passed up, the selected faces alone (the others keep theirs); `convert/stackeval/material.py` evaluates it,
+on any base the run reaches (a primitive and an Extrude included). A Material above a modifier converted to a Blender
+modifier (TurboSmooth, MeshSmooth, Shell, Symmetry) is not applied: 3ds Max writes the ID onto the mesh below the
+conversion, which MaxDrop does not do (the sub-material still loads). It adds no report line of its own; like any
+unapplied modifier it is counted in the report's "Modifiers not applied" class tally.
 
 ### Smooth and FFD 2x2x2
 
