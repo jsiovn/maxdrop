@@ -194,7 +194,8 @@ a world-space modifier). Its references: `[-1, -1, a Map Scaler object]`. Neithe
 
 What MaxDrop evaluates of a stack (`convert/stackeval/`, `convert/scene/stack.py`) rests on the sections below, each
 with its fixtures and their sidecars `tests/fixtures/<fixture>.eval.jsonl` (3ds Max's evaluated mesh or knots per
-node, in object space): the deformers, [Smooth and FFD 2x2x2](#smooth-and-ffd-2x2x2) (stack_deform), [The FFD
+node, in object space): [The Material modifier](#the-material-modifier) (stack_material); the deformers, [Smooth and
+FFD 2x2x2](#smooth-and-ffd-2x2x2) (stack_deform), [The FFD
 family](#the-ffd-family) (stack_ffd, stack_ffd_b, stack_ffd_c) and [XForm](#xform) (stack_xform); the edit
 modifiers, [Edit Spline, Edit Mesh and Edit Poly](#edit-spline-edit-mesh-and-edit-poly) (stack_edits, stack_emesh,
 stack_epoly), under [another context matrix](#under-another-context-matrix) (stack_contexts) and [on other
@@ -205,6 +206,26 @@ rest](#attribute-holder-skin-morpher-and-physique-at-rest) (stack_rest, stack_re
 (stack_noise). UVW Map, Extrude and the modifiers MaxDrop keeps as Blender modifiers have chapters of their own:
 [UVW Map](#uvw-map), [Extrude](#extrude), [Modifiers converted to Blender
 modifiers](#modifiers-converted-to-blender-modifiers).
+
+### The Material modifier
+
+stack_material (`tools/fixtures/stack_material.ms`): Editable Poly, Editable Mesh, primitive and Extrude boxes under a
+Material modifier, one Multi/Sub-Object material of 16 subs named `FixtureMatID01`..`FixtureMatID16` so a built face's
+material names the ID it took; cases for a face selection below, two Material modifiers stacked, a UVW Map above and
+below, switched off, a large ID, an animated ID, an instanced pair, the three converted smoothers above a Material
+(FixtureMatTurbo, FixtureMatShell, FixtureMatSym) and one below a TurboSmooth (FixtureMatUnderTurbo). Its sidecar
+`tests/fixtures/stack_material.eval.jsonl` holds per node the panel `materialID` (null when none or animated) and 3ds
+Max's evaluated mesh (`snapshotAsMesh`: vertices, triangles, smoothing groups and `getFaceMatID` per triangle, 1-based).
+
+The Material modifier (ClassID `0x000F8612`, superclass `0x810`) keeps the old ParamBlock in reference slot 0; its
+parameter 0 is the material ID the panel shows, a 1-based integer (animated: parameter 0 reads back as not stored with
+a controller on it). `getFaceMatID` is 1-based and MaxDrop stores material IDs zero-based, so MaxDrop's ID is the
+panel value minus one, clamped to a `uint16` (3ds Max clamps an out-of-range integer, never refusing it). The modifier
+gives every face below it that one ID, or, above a sub-object face selection passed up, the selected faces alone (the
+others keep theirs); `convert/stackeval/material.py` evaluates it, on any base the run reaches (a primitive and an
+Extrude included). A Material above a modifier converted to a Blender modifier (TurboSmooth, MeshSmooth, Shell,
+Symmetry) is not applied: 3ds Max writes the ID onto the mesh below the conversion, which MaxDrop does not do (a line
+in the report; the sub-material still loads).
 
 ### Smooth and FFD 2x2x2
 

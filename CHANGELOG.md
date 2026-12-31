@@ -73,6 +73,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
   or both, as V-Ray renders it (Blender's light linking). A scene whose sky dome or backdrop blocks the sun, and is left
   out of it for that reason, was black. In EEVEE from Blender 4.5; in 4.2 only Cycles follows it, with a line in the
   report. The lists of other V-Ray, standard and photometric lights are not read yet.
+- Modifiers: a Material modifier is applied, giving every face below it its one material ID (so the right
+  sub-material of a Multi/Sub-Object material shows), or, above a sub-object face selection, the selected faces
+  alone. It was not evaluated: faces kept the IDs below it, the wrong sub-materials showed, and every modifier above
+  it was dropped. A TurboSmooth, Shell or Symmetry above an applied Material is now kept as a Blender modifier.
+  Refused, each a line in the report: an animated material ID, an ID the file does not store, and a Material above a
+  modifier that becomes a Blender modifier (its sub-material still loads).
 
 ### Changed
 
